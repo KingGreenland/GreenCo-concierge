@@ -12,7 +12,7 @@ from urllib.parse import urlparse
 import database
 
 STARTED_AT = time.time()
-VERSION = "0.6.0"
+VERSION = "0.7.0"
 ROOT = Path(__file__).resolve().parent
 RATE_WINDOW_SECONDS = 600
 RATE_MAX_REQUESTS = 5
@@ -141,6 +141,19 @@ class Handler(BaseHTTPRequestHandler):
                     "inquiry_storage": storage_ready,
                     "admin_queue": storage_ready and bool(admin_token()),
                     "accounts": False, "payments": False, "ai_agent_runtime": False
+                },
+                # These flags remain false until each payment rail is integrated,
+                # provider-approved, tested and explicitly enabled for launch.
+                "payment_methods": {
+                    "stripe_cards": False,
+                    "ach": False,
+                    "instant_bank": False,
+                    "bank_transfer": False,
+                    "wire": False,
+                    "stablecoin": False,
+                    "bitcoin": False,
+                    "instant_transfer": False,
+                    "investment_transfers": False
                 }
             }
             self.json_response(200, body)
