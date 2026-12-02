@@ -1,9 +1,9 @@
 import json
+import os
 import threading
 import unittest
 from http.client import HTTPConnection
 from http.server import ThreadingHTTPServer
-from pathlib import Path
 from unittest.mock import patch
 
 import app
@@ -23,20 +23,30 @@ class ConciergeHTTPTests(unittest.TestCase):
         cls.server.server_close()
         cls.thread.join(timeout=2)
 
-    def request(self, path):
+    def request(self, path, method="GET", payload=None, headers=None):
         connection = HTTPConnection("127.0.0.1", self.port, timeout=3)
-        connection.request("GET", path)
+        body = json.dumps(payload) if payload is not None else None
+        request_headers = dict(headers or {})
+        if payload is not None:
+            request_headers["Content-Type"] = "application/json"
+        connection.request(method, path, body=body, headers=request_headers)
         response = connection.getresponse()
-        body = response.read().decode("utf-8")
-        headers = dict(response.getheaders())
+        response_body = response.read().decode("utf-8")
+        response_headers = dict(response.getheaders())
         connection.close()
-        return response.status, headers, body
+        return response.status, response_headers, response_body
 
     def test_homepage_is_served(self):
         status, headers, body = self.request("/")
         self.assertEqual(status, 200)
         self.assertIn("GreenCo Concierge", body)
         self.assertEqual(headers.get("Content-Type"), "text/html; charset=utf-8")
+
+    def test_admin_page_is_served_without_caching(self):
+        status, headers, body = self.request("/admin")
+        self.assertEqual(status, 200)
+        self.assertIn("Private inquiry administration", body)
+        self.assertIn("no-store", headers.get("Cache-Control", ""))
 
     def test_privacy_and_terms_pages(self):
         for path, expected in (("/privacy", "Privacy notice"), ("/terms", "Website terms")):
@@ -46,17 +56,34 @@ class ConciergeHTTPTests(unittest.TestCase):
                 self.assertIn(expected, body)
 
     def test_health_and_status_are_honest_about_disabled_features(self):
-        for path in ("/health", "/api/status"):
-            with self.subTest(path=path):
-                status, headers, body = self.request(path)
-                payload = json.loads(body)
-                self.assertEqual(status, 200)
-                self.assertEqual(payload["status"], "ok")
-                self.assertFalse(payload["capabilities"]["inquiry_storage"])
-                self.assertFalse(payload["capabilities"]["accounts"])
-                self.assertFalse(payload["capabilities"]["payments"])
-                self.assertFalse(payload["capabilities"]["ai_agent_runtime"])
-                self.assertIn("no-store", headers.get("Cache-Control", ""))
+        with patch.dict(os.environ, {"INTAKE_ENABLED": "false"}):
+            for path in ("/health", "/api/status"):
+                with self.subTest(path=path):
+                    status, headers, body = self.request(path)
+                    payload = json.loads(body)
+                    self.assertEqual(status, 200)
+                    self.assertEqual(payload["status"], "ok")
+                    self.assertFalse(payload["capabilities"]["inquiry_storage"])
+                    self.assertFalse(payload["capabilities"]["admin_queue"])
+                    self.assertFalse(payload["capabilities"]["accounts"])
+                    self.assertFalse(payload["capabilities"]["payments"])
+                    self.assertFalse(payload["capabilities"]["ai_agent_runtime"])
+                    self.assertIn("no-store", headers.get("Cache-Control", ""))
+
+    def test_public_intake_stays_disabled_until_configured(self):
+        with patch.dict(os.environ, {"INTAKE_ENABLED": "false"}):
+            status, _, body = self.request(
+                "/api/inquiries",
+                method="POST",
+                payload={"name": "Test", "email": "test@example.com", "interest": "Research", "message": "Testing"},
+            )
+        self.assertEqual(status, 503)
+        self.assertIn("not enabled", body)
+
+    def test_admin_api_requires_authentication(self):
+        status, _, body = self.request("/api/admin/inquiries")
+        self.assertEqual(status, 401)
+        self.assertIn("authentication required", body)
 
     def test_unknown_route_returns_404(self):
         status, _, body = self.request("/not-a-real-page")
