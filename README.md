@@ -1,22 +1,24 @@
 # GreenCo Concierge
 
-A responsive business website and expandable service-platform foundation.
+A responsive business website and staged concierge application foundation.
 
 ## Run locally
 
 ```bash
+pip install -r requirements.txt
 python app.py
 ```
 
 Open http://localhost:10000.
 
-## Run the smoke tests
+## Run regression tests
 
 ```bash
+pip install -r requirements.txt
 python -m unittest -v
 ```
 
-The standard-library test suite exercises the homepage, privacy and terms routes, health/status endpoints, honest capability flags, 404 handling, and baseline HTTP security headers.
+The tests cover the homepage, private admin page, privacy and terms routes, health/status capabilities, disabled public intake, authentication boundaries, 404 handling and HTTP security headers.
 
 ## Current website features
 
@@ -25,18 +27,29 @@ The standard-library test suite exercises the homepage, privacy and terms routes
 - Operating principles and staged delivery process
 - Expandable-platform roadmap for future AI, research, marketplace and commerce capabilities
 - FAQ, privacy notice and website terms
-- Inquiry form that prepares an email draft in the visitor's email application
+- Inquiry form that currently prepares an email draft in the visitor's email application
 - Health endpoint at `/health` and JSON status at `/api/status`
-- Baseline HTTP security headers, restrictive content policy, and no-store status responses
+- Baseline HTTP security headers and no-store handling for private/admin responses
 
-## Current limitations — clearly disclosed
+## Application foundation added
 
-- The inquiry form does not transmit or store submissions; visitors must select a recipient and send the prepared email themselves.
-- No customer accounts, database, payment processing, subscriptions, or live AI agent runtime are connected.
-- The roadmap identifies planned features, not active functionality.
-- Do not collect payment details or confidential information through this website.
+- PostgreSQL data-access layer for inquiries
+- Public inquiry API at `POST /api/inquiries`, disabled by default
+- Private inquiry queue at `/admin`
+- Authenticated admin API at `GET /api/admin/inquiries` and `PATCH /api/admin/inquiries/{id}`
+- Inquiry validation, basic per-process rate limiting, a honeypot field, parameterized SQL and status workflow
+- Feature flags so intake and admin queue are not reported as active unless configured
 
-## Deployment
+## Current activation status and limitations
+
+- Public inquiry storage is **disabled by default**. It requires `INTAKE_ENABLED=true`, a configured `DATABASE_URL`, and an `ADMIN_TOKEN`.
+- The public website form remains draft-only until the privacy notice, retention period, database connection and owner contact process are approved and configured.
+- The admin page is a private tool surface; its API requires a bearer token configured as a secret environment variable.
+- Inquiry storage does not currently send email notifications. An administrator must review the queue.
+- No customer accounts, payments, subscriptions, or live AI agent runtime are connected.
+- Do not collect payment details, passwords or confidential information through this website.
+
+## Render deployment
 
 Configured for the existing Render Python web service:
 
@@ -45,13 +58,21 @@ Configured for the existing Render Python web service:
 - Reads Render's `PORT` environment variable.
 - Render is configured to deploy commits from the `main` branch.
 
-## Next implementation gates
+For a controlled prototype, set the service environment variables only after owner approval:
+- `DATABASE_URL`: the database's **Internal Database URL** (keep it secret).
+- `ADMIN_TOKEN`: a long random secret (keep it secret).
+- `INTAKE_ENABLED`: set to `true` only after the privacy notice and data-retention policy are finalized; otherwise leave unset or `false`.
 
-1. Verify the latest commit is deployed and run live route checks.
-2. Configure an approved business inquiry destination before changing the inquiry form from its current draft-only behavior.
-3. Add persistent inquiry/task storage only after selecting and approving a database and retention policy.
-4. Add authenticated administration and customer access before introducing private workspaces.
-5. Connect an AI provider only after credentials, model/provider choice, usage limits, and human approval boundaries are configured.
-6. Connect payment processing only after the owner creates and authorizes the merchant account and approves pricing, service terms, and refund policy.
+The currently provisioned Render free PostgreSQL database is temporary and expires on 2027-01-01. It must not be treated as permanent customer-record storage. Arrange a durable database plan before relying on it for live business operations.
 
-No paid service, account, financial integration, or external commitment is activated by this repository.
+## Delivery gates
+
+1. Confirm the deployed commit and run live route checks.
+2. Owner approves the public inquiry destination and data-retention policy.
+3. Configure a database connection and admin secret without placing credentials in Git.
+4. Test inquiry submission, admin authentication and status updates before enabling public intake.
+5. Add projects/tasks and audit history with human approval gates.
+6. Connect an AI provider only after credentials, model/provider choice, usage limits and human approval boundaries are configured.
+7. Connect payment processing only after the owner creates and authorizes the merchant account and approves pricing, service terms and refund policy.
+
+No paid service, financial integration or external commitment is activated by this repository.
