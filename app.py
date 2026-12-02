@@ -12,7 +12,7 @@ from urllib.parse import urlparse
 import database
 
 STARTED_AT = time.time()
-VERSION = "0.8.4"
+VERSION = "0.8.5"
 ROOT = Path(__file__).resolve().parent
 RATE_WINDOW_SECONDS = 600
 RATE_MAX_REQUESTS = 5
@@ -311,7 +311,7 @@ class Handler(BaseHTTPRequestHandler):
                     "service_details": True, "inquiry_draft": True,
                     "inquiry_storage": storage_ready,
                     "admin_queue": storage_ready and bool(admin_token()),
-                    "accounts": False, "payments": False, "transaction_billing": False, "provider_webhooks": False, "participation_registration": participation_intake_enabled(), "ai_agent_runtime": False, "ip_clearance_gate": db_connected, "independent_ip_guard_configured": bool(independent_ip_guard_token())
+                    "accounts": False, "payments": False, "transaction_billing": False, "provider_webhooks": False, "participation_registration": participation_intake_enabled(), "ai_agent_runtime": False, "ip_clearance_gate": False, "ip_clearance_registry_available": db_connected, "independent_ip_guard_token_configured": bool(independent_ip_guard_token()), "independent_ip_guard_active": False
                 },
                 # These flags remain false until each payment rail is integrated,
                 # provider-approved, tested and explicitly enabled for launch.
