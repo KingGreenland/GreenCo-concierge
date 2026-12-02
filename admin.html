@@ -127,13 +127,13 @@ async function loadLedger(){
    const card=document.createElement("article");card.className="item";
    const title=document.createElement("h3");title.textContent=item.provider+" · "+item.provider_transaction_id;
    const details=document.createElement("div");details.className="meta";details.textContent="Product "+item.product_id+" · "+item.currency+" · "+item.payment_status+" · settlement "+item.settlement_status;
-   const amounts=document.createElement("p");amounts.textContent="Gross "+item.gross_amount_minor+" minor units · qualifying base "+item.qualifying_base_minor+" · GreenCo 5% "+item.greenco_share_minor+" · customer remainder "+item.customer_remainder_minor;
+   const amounts=document.createElement("p");amounts.textContent="Gross "+item.gross_amount_minor+" minor units (10^"+item.currency_exponent+") · qualifying base "+item.qualifying_base_minor+" · GreenCo 5% "+item.greenco_share_minor+" · customer remainder "+item.customer_remainder_minor;
    card.append(title,details,amounts);out.appendChild(card);
   }
   for(const item of adj.adjustments){
    const card=document.createElement("article");card.className="item";
    const title=document.createElement("h3");title.textContent=item.adjustment_type+" · "+item.provider_transaction_id;
-   const details=document.createElement("div");details.className="meta";details.textContent="Transaction #"+item.transaction_id+" · "+item.currency+" "+item.amount_minor+" minor units · GreenCo reversal "+item.greenco_share_reversal_minor+" · customer reversal "+item.customer_reversal_minor+" · "+(item.reason||"No reason supplied");
+   const details=document.createElement("div");details.className="meta";details.textContent="Transaction #"+item.transaction_id+" · "+item.currency+" "+item.amount_minor+" minor units (10^"+item.currency_exponent+") · GreenCo reversal "+item.greenco_share_reversal_minor+" · customer reversal "+item.customer_reversal_minor+" · "+(item.reason||"No reason supplied");
    card.append(title,details);out.appendChild(card);
   }
  }catch(e){msg.textContent=e.message}
