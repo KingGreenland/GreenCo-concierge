@@ -22,10 +22,11 @@
 <div class="field"><label for="platform_account_ref">Payment-provider account / merchant reference (optional)</label><input id="platform_account_ref" maxlength="180" placeholder="Non-secret account identifier only"></div>
 <div class="field"><label for="platform_product_ref">Provider product / catalog ID (optional)</label><input id="platform_product_ref" maxlength="180" placeholder="Non-secret product identifier"></div>
 <div class="field"><label for="platform_price_ref">Provider price / plan ID (optional)</label><input id="platform_price_ref" maxlength="180" placeholder="Non-secret price or subscription plan identifier"></div>
-<div class="field"><label for="payout_currency">Transaction currency / asset code *</label><input id="payout_currency" maxlength="24" required placeholder="e.g. USD, EUR, JPY, BTC"></div>
+<div class="field"><label for="transaction_currency">Product sales / transaction currency or asset code *</label><input id="transaction_currency" maxlength="24" required placeholder="USD, EUR, JPY, BTC, USDC, etc."></div>
+<div class="field"><label for="payout_currency">Preferred payout currency (optional; defaults to sales currency)</label><input id="payout_currency" maxlength="24" placeholder="USD, EUR, BTC, USDC, etc."></div>
 </div>
 <div class="field"><label for="website">Leave this field empty</label><input id="website" tabindex="-1" autocomplete="off"></div>
-<label class="check"><input id="disclosure_acknowledged" type="checkbox" required><span>I understand the proposed 5% participation applies only to qualifying income from the identified GreenCo-created product, not my unrelated income or other products.</span></label>
+<label class="check"><input id="disclosure_acknowledged" type="checkbox" required><span>I understand the proposed 5% applies per qualifying paid transaction from only this identified GreenCo-created product. Separately stated sales taxes and ex-tax refunds are excluded; processing fees are not deducted before calculating the 5%. My unrelated income and other products are excluded.</span></label>
 <label class="check"><input id="setup_only_acknowledged" type="checkbox" required><span>I understand this is only a setup request. No transaction billing, payment split, or payout is authorized until the product is verified and I separately accept the complete product-specific agreement.</span></label>
 <button class="btn" type="submit" disabled>Registration currently closed</button>
 <p id="message" class="notice" role="status"></p>
