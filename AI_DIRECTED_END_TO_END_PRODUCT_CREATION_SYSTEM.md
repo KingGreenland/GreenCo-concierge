@@ -368,3 +368,61 @@ The complete service is measured by accepted, deliverable outcomes—not by how 
 ## 16. Current implementation truth
 
 This master specification combines the existing GreenCo incubation and manufacturing direction into one operating architecture. The previously committed manufacturing and incubation documents remain supporting specifications. The live website currently does not provide the complete AI orchestration, authenticated project workspace, global qualified supplier network, live sales forecasting, production execution, payment/funding integration, shipping integration or autonomous factory operation described here. Those capabilities must be implemented and tested in phases.
+
+## 17. Sales-mirrored production and product-line continuation decisions
+
+### Governing rule
+Production output mirrors verified sales demand. The system must not maintain production volume merely to keep a line, factory, supplier or workforce occupied. Production plans are recalculated from actual sales movement, confirmed orders, usable inventory, replenishment lead time and verified supply-chain capacity.
+
+Sales are the primary demand signal. Forecasts help plan ahead but must remain visibly distinct from actual sales and confirmed orders. Production should respond to sustained demand changes using an approved review cadence and sensible lead-time buffers, rather than overreacting to a single anomalous day or ignoring a persistent decline.
+
+### Sales decline trigger and customer decision
+When sales fall below the product line's approved continuation thresholds, the Project Director opens a product-line review and notifies the creator/customer. It presents:
+- actual sales trend, period-over-period change and sales velocity;
+- confirmed orders, cancellations, returns and qualified pipeline, shown separately;
+- saleable inventory, inventory in transit and expected stock exposure;
+- current and forecast supplier commitments, cancellation costs and minimum order obligations;
+- current unit economics, contribution margin, storage, support, warranty and ongoing operating costs;
+- cash required to continue at proposed production levels;
+- consequences of reducing, pausing or discontinuing production;
+- any supplier, tooling, facility, workforce or contractual restart consequences;
+- a recommended action with assumptions, confidence and alternatives.
+
+The authorized creator/customer decides whether to:
+1. **Continue with customer-funded support:** explicitly approve the amount, duration, purpose and funding source needed to keep the line active despite reduced sales. This may support minimum viable production, supplier reservations, tooling maintenance, inventory or other disclosed costs. It is not assumed to be an investment return or a GreenCo subsidy.
+2. **Reduce or pause production:** lower output to match sales and confirmed demand, complete or renegotiate existing commitments, and pause new production where commercially and contractually feasible.
+3. **Discontinue the product line:** stop new production, settle or manage existing supplier/customer obligations, plan remaining inventory disposition, warranty/service support, tooling and IP custody, and close or archive the line.
+
+No continuation funding is taken automatically. No new purchase order, supplier commitment, inventory build, production run or recurring expense is authorized merely because sales declined or a recommendation was generated. Explicit approval and available funds are required.
+
+### Product-line lifecycle states
+Use controlled states such as:
+- development;
+- validation;
+- launch;
+- active / sales-supported production;
+- review required;
+- customer-funded continuation;
+- reduced production;
+- production paused;
+- discontinuation pending;
+- discontinued / after-sales support;
+- archived.
+
+Every state transition records the evidence, decision owner, date, approved budget, effective date, affected orders and supplier commitments. A paused or discontinued line remains subject to existing contracts, safety notices, warranties, returns, regulatory obligations and customer support duties.
+
+### Production planning behavior
+- Increase or decrease production only in response to demand evidence, approved inventory policy, lead-time requirements and verified capacity.
+- Do not manufacture speculative surplus to preserve supplier utilization or meet arbitrary factory targets.
+- Do not abruptly stop work where doing so would breach accepted orders or signed supplier commitments; present obligations and obtain the necessary agreement.
+- Apply supplier minimum order quantities, batch constraints and restart costs transparently.
+- If demand is too low to support normal production economics, compare small batches, make-to-order, scheduled production windows, alternate processes or a controlled pause.
+- Recalculate sustainable output after any approved change in sales, inventory, supplier capacity, yield or lead time.
+- Keep customer-funded line-continuation money separate from GreenCo operating funds, customer investment assets and unrelated product budgets.
+
+### Decision and accountability
+The AI Project Director detects the trigger, assembles the evidence, calculates options and recommends a response. It cannot decide to subsidize, discontinue, continue spending or commit the customer. The creator/customer or other authorized product owner makes and records the decision. GreenCo may pause new uncommitted activity when funds or authorization are absent, while escalating contractual, safety, warranty and customer obligations for human resolution.
+
+### Reporting and safeguards
+Provide a product-line dashboard with sales trend, production output, inventory, backlog, unit economics, committed costs, forecast cash requirement and continuation decision status. Set review thresholds per product based on its sales cycle and lead time; do not impose one arbitrary decline percentage across all products. Flag poor data quality and seasonality. A decline alert is a request for review, not an automatic shutdown. A single sales spike is not sufficient evidence to scale production without checking repeatability, orders, capacity and cash.
+
