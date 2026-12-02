@@ -35,6 +35,8 @@ SCHEMA_STATEMENTS = (
         product_url TEXT,
         sales_platform VARCHAR(120) NOT NULL,
         platform_account_ref VARCHAR(180),
+        platform_product_ref VARCHAR(180),
+        platform_price_ref VARCHAR(180),
         payout_currency VARCHAR(24) NOT NULL,
         disclosure_version VARCHAR(40) NOT NULL,
         disclosure_acknowledged BOOLEAN NOT NULL DEFAULT FALSE,
@@ -50,6 +52,10 @@ SCHEMA_STATEMENTS = (
     "ALTER TABLE participation_enrollments ALTER COLUMN country_code TYPE VARCHAR(100)",
     "ALTER TABLE participation_enrollments ALTER COLUMN sales_platform TYPE VARCHAR(120)",
     "ALTER TABLE participation_enrollments ALTER COLUMN payout_currency TYPE VARCHAR(24)",
+    "ALTER TABLE participation_enrollments ADD COLUMN IF NOT EXISTS platform_product_ref VARCHAR(180)",
+    "ALTER TABLE participation_enrollments ADD COLUMN IF NOT EXISTS platform_price_ref VARCHAR(180)",
+    "ALTER TABLE participation_products ADD COLUMN IF NOT EXISTS platform_product_ref VARCHAR(180)",
+    "ALTER TABLE participation_products ADD COLUMN IF NOT EXISTS platform_price_ref VARCHAR(180)",
     """
     CREATE TABLE IF NOT EXISTS participation_products (
         product_id VARCHAR(80) PRIMARY KEY,
@@ -59,6 +65,8 @@ SCHEMA_STATEMENTS = (
         country VARCHAR(100) NOT NULL,
         sales_platform VARCHAR(120) NOT NULL,
         platform_account_ref VARCHAR(180),
+        platform_product_ref VARCHAR(180),
+        platform_price_ref VARCHAR(180),
         transaction_currency VARCHAR(24) NOT NULL,
         product_verification_status VARCHAR(24) NOT NULL DEFAULT 'pending'
             CHECK (product_verification_status IN ('pending', 'verified', 'rejected')),
@@ -235,10 +243,10 @@ def create_participation_enrollment(data):
             INSERT INTO participation_enrollments (
                 enrollment_ref, full_name, email, business_name, country_code,
                 product_id, product_name, product_url, sales_platform,
-                platform_account_ref, payout_currency, disclosure_version,
+                platform_account_ref, platform_product_ref, platform_price_ref, payout_currency, disclosure_version,
                 disclosure_acknowledged, setup_only_acknowledged
             ) VALUES (
-                %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s
+                %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s
             )
             RETURNING id, enrollment_ref, status, created_at
             """,
@@ -246,7 +254,8 @@ def create_participation_enrollment(data):
                 data["enrollment_ref"], data["full_name"], data["email"],
                 data["business_name"], data["country_code"], data["product_id"],
                 data["product_name"], data["product_url"], data["sales_platform"],
-                data["platform_account_ref"], data["payout_currency"],
+                data["platform_account_ref"], data["platform_product_ref"],
+                data["platform_price_ref"], data["payout_currency"],
                 data["disclosure_version"], data["disclosure_acknowledged"],
                 data["setup_only_acknowledged"],
             ),
@@ -255,13 +264,15 @@ def create_participation_enrollment(data):
             """
             INSERT INTO participation_products (
                 product_id, enrollment_id, product_name, product_url, country,
-                sales_platform, platform_account_ref, transaction_currency
-            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                sales_platform, platform_account_ref, platform_product_ref,
+                platform_price_ref, transaction_currency
+            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             """,
             (
                 data["product_id"], enrollment["id"], data["product_name"],
                 data["product_url"], data["country_code"], data["sales_platform"],
-                data["platform_account_ref"], data["payout_currency"],
+                data["platform_account_ref"], data["platform_product_ref"],
+                data["platform_price_ref"], data["payout_currency"],
             ),
         )
         return enrollment
@@ -272,7 +283,8 @@ def list_participation_enrollments(limit=100):
             """
             SELECT id, enrollment_ref, full_name, email, business_name,
                    country_code, product_id, product_name, product_url,
-                   sales_platform, platform_account_ref, payout_currency,
+                   sales_platform, platform_account_ref, platform_product_ref,
+                   platform_price_ref, payout_currency,
                    disclosure_version, disclosure_acknowledged,
                    setup_only_acknowledged, status, created_at, updated_at
             FROM participation_enrollments
@@ -301,7 +313,8 @@ def list_participation_products(limit=200):
         return conn.execute(
             """
             SELECT p.product_id, p.product_name, p.country, p.sales_platform,
-                   p.transaction_currency, p.product_verification_status,
+                   p.transaction_currency, p.platform_product_ref, p.platform_price_ref,
+                   p.product_verification_status,
                    p.provider_coverage_status, p.agreement_status,
                    p.participation_rate_bps, p.created_at, e.full_name, e.email,
                    e.enrollment_ref
