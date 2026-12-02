@@ -132,3 +132,14 @@ At the start of future GreenCo Concierge development sessions:
 - Corrected those dashboard labels in `app.py`; commit: `e00caecbd7e14feb8256b8b76e26d481117abdeb`. This commit is now on `main`; deployment and CI for this correction are pending verification.
 - Current implementation remains a public, read-only dashboard with health/status endpoints and navigation links. Authentication, durable storage, task management, and AI agent execution are not implemented.
 - Next safe engineering priority: verify CI and deployment for the label correction, then design authentication and durable storage before enabling any user-created task records. No paid services or spending were authorized or initiated.
+
+
+### 2026-12-02 — Prototype database provisioning and integration blocker
+- Created Render PostgreSQL instance `greenco-concierge-db` in Ohio using the Free plan, instance ID `dpg-dc8464h5efls73a8u210-a`.
+- Render reports the free database expiration date as `2027-01-01T16:10:58Z`. This is temporary prototype capacity, not a permanent production data guarantee.
+- The database was still in `creating` state at the last status check.
+- The available Render database retrieval tool returns instance metadata but does not expose a connection URI or password. The available SQL query tool is explicitly read-only. Therefore the app cannot yet be securely wired to this database using the available authorized interfaces.
+- No database credentials were guessed, exposed, or committed. No schema was initialized and no task data was written.
+- The public Concierge remains read-only; authentication, durable task storage, and live agent orchestration remain unimplemented.
+- Next integration requirement: obtain/attach the database's internal connection string through Render's supported service/database linking mechanism or a user-controlled secret entry, then add authenticated session handling, CSRF protection, input validation, task CRUD, audit events, and end-to-end tests before enabling writes.
+- The temporary free database must be migrated or replaced before its expiry; do not treat it as durable production storage.
