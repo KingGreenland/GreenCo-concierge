@@ -74,7 +74,7 @@ class ConciergeHTTPTests(unittest.TestCase):
                     self.assertFalse(payload["capabilities"]["admin_queue"])
                     self.assertFalse(payload["capabilities"]["accounts"])
                     self.assertFalse(payload["capabilities"]["payments"])
-                    self.assertFalse(payload["capabilities"]["ai_agent_runtime"])
+                    self.assertFalse(payload["capabilities"]["ai_agent_runtime"])\n                    self.assertTrue(all(value is False for value in payload["payment_methods"].values()))
                     self.assertIn("no-store", headers.get("Cache-Control", ""))
 
     def test_status_reports_database_connection_without_enabling_intake(self):
