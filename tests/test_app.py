@@ -86,6 +86,19 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertIn("gc-plot", page)
         self.assertIn("text/html", headers.get("Content-Type", ""))
 
+    def test_concierge_character_studio_supports_customizable_character_downloads(self):
+        status, headers, body = self.get("/concierge-avatar")
+        page = body.decode("utf-8")
+        self.assertEqual(status, 200)
+        self.assertIn("Create Your Concierge", page)
+        self.assertIn('value="dog"', page)
+        self.assertIn('value="cat"', page)
+        self.assertIn('value="dragon"', page)
+        self.assertIn('id="download"', page)
+        self.assertIn('id="import"', page)
+        self.assertIn("GreenCoConciergeCharacter", page)
+        self.assertIn("text/html", headers.get("Content-Type", ""))
+
     def test_unknown_route_returns_404(self):
         with self.assertRaises(HTTPError) as error:
             urlopen(self.base_url + "/not-a-route", timeout=3)

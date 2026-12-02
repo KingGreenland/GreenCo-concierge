@@ -14,10 +14,86 @@ footer{background:#0b1b13;color:#c1d0c5;padding:42px 0 25px}.footertop{display:f
 .studio-shell{display:grid;grid-template-columns:1.05fr .95fr;gap:22px;align-items:start}.studio-card,.evolution-card,.feed-card,.developer-card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:23px;box-shadow:var(--shadow)}.studio-card label{display:block;font-size:12px;font-weight:750;margin:12px 0 6px}.studio-card textarea,.studio-card select{width:100%;border:1px solid #d6dfd3;border-radius:10px;padding:12px;background:#fbfcf9;color:var(--ink);font:inherit}.studio-card textarea{min-height:120px}.studio-output{display:none;margin-top:17px;background:#edf4e9;border-radius:12px;padding:16px;color:#304b35;font-size:13px;white-space:pre-wrap}.choice-row{display:flex;flex-wrap:wrap;gap:9px;margin:12px 0}.choice-chip{border:1px solid var(--line);border-radius:99px;padding:7px 11px;font-size:11px;color:#526456;background:#fbfcf9}.evolution-grid,.feed-grid,.developer-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:15px}.evolution-card h3,.feed-card h3,.developer-card h3{font-size:17px;margin:12px 0 7px}.evolution-card p,.feed-card p,.developer-card p{font-size:13px;color:var(--muted);margin:0}.card-kicker{font-size:10px;letter-spacing:.15em;text-transform:uppercase;color:#66845d;font-weight:850}.feed-card{padding:0;overflow:hidden}.feed-art{height:112px;background:linear-gradient(135deg,#dcebd4,#f1e8cf);display:grid;place-items:center;font-size:32px;color:#416b48}.feed-body{padding:19px}.feed-meta{font-size:10px;color:#819087;margin-top:12px}.developer-card .ico{margin-bottom:12px}.human-note{border-left:3px solid var(--gold);padding:12px 16px;background:#f8f5eb;border-radius:0 10px 10px 0;color:#5e563f;font-size:13px;margin-top:20px}.section-dark{background:#edf2e9}.quiet-label{font-size:11px;color:#718075}.section-intro{max-width:730px;color:var(--muted)}
 @media(max-width:850px){.links{display:none;position:absolute;top:75px;left:0;right:0;padding:18px 22px;background:#10251c;flex-direction:column;align-items:flex-start}.links.open{display:flex}.menu{display:block}.nav>.btn{display:none}.services,.modules,.payment-grid{grid-template-columns:repeat(2,1fr)}.twocol,.contactgrid{grid-template-columns:1fr;gap:28px}.steps{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:560px){.wrap{width:calc(100% - 30px)}.hero-inner{padding:74px 0}.hero p{font-size:16px}.trustgrid,.services,.modules,.payment-grid,.faq,.steps{grid-template-columns:1fr}section{padding:62px 0}.service{min-height:0}.panel{padding:24px}}
+
+/* Premium GreenCo visual identity refresh */
+:root{--forest:#07150f;--forest2:#102b1e;--leaf:#b7f36b;--gold:#e6c36d;--paper:#09130f;--ink:#edf5ed;--muted:#a2b5a7;--line:#294536;--white:#102219;--shadow:0 24px 70px #0008}
+body{background:#09130f;color:#edf5ed}
+.wrap{width:min(1240px,calc(100% - 48px))}
+header{background:#07150feF;border-bottom:1px solid #b7f36b24;box-shadow:0 10px 40px #0003}
+.mark{background:linear-gradient(145deg,#b7f36b22,#e6c36d18);border-color:#b7f36b88;box-shadow:0 0 24px #b7f36b20}
+.brand strong{font-size:14px;letter-spacing:.2em}.brand small{letter-spacing:.2em}
+.links{gap:17px}.links a{font-size:12px;color:#d4e4d8}
+.btn{background:linear-gradient(120deg,#c5fb80,#8fcf57);box-shadow:0 8px 26px #9be65a28}
+.btn:hover{box-shadow:0 12px 32px #9be65a45;transform:translateY(-3px)}
+.btn.secondary{background:#ffffff09;border-color:#b7f36b77;color:#e9f6e9}
+.hero{position:relative;background:radial-gradient(ellipse at 76% 48%,#1d5637 0,transparent 32%),radial-gradient(ellipse at 15% 0%,#244c31 0,transparent 38%),linear-gradient(125deg,#06110c,#0b2117 56%,#102d1e);min-height:650px}
+.hero:before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.16;background-image:linear-gradient(#b7f36b12 1px,transparent 1px),linear-gradient(90deg,#b7f36b12 1px,transparent 1px);background-size:48px 48px;mask-image:linear-gradient(90deg,transparent,#000 65%)}
+.hero-inner{position:relative;z-index:1;max-width:none;min-height:650px;padding:86px 0 78px;display:grid;grid-template-columns:1.02fr .98fr;align-items:center;gap:25px}
+.hero h1{font-size:clamp(48px,6.4vw,86px);max-width:720px;text-shadow:0 8px 38px #0005}
+.hero h1 em{color:#c5fb80;text-shadow:0 0 35px #a9f06c35}
+.hero p{font-size:18px;color:#d3e2d7;max-width:590px}
+.hero-note{font-size:10px;letter-spacing:.13em;text-transform:uppercase;color:#a9c5b0}
+.hero-visual{height:440px;position:relative;display:grid;place-items:center;isolation:isolate}
+.hero-visual:before{content:"";position:absolute;width:310px;height:310px;border-radius:50%;background:#9bf36a12;filter:blur(40px)}
+.orbit{position:absolute;border:1px solid #b7f36b35;border-radius:50%;transform:rotate(-24deg)}
+.orbit-one{width:390px;height:230px;box-shadow:0 0 45px #9be65a0b}
+.orbit-two{width:300px;height:390px;transform:rotate(54deg);border-color:#e6c36d35}
+.core{width:156px;height:156px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;background:radial-gradient(circle at 35% 25%,#345e3c,#0a1a11 72%);border:1px solid #c5fb8080;box-shadow:0 0 0 12px #b7f36b0b,0 0 65px #8fe85b35,inset 0 0 35px #b7f36b16;z-index:2}
+.core-mark{font-size:46px;line-height:1;color:#c5fb80;font-weight:900;text-shadow:0 0 24px #b7f36b80}
+.core small{font-size:8px;line-height:1.4;text-align:center;letter-spacing:.2em;color:#d7e8d9}
+.node{position:absolute;z-index:3;min-width:165px;padding:12px 15px 12px 48px;border:1px solid #b7f36b40;border-radius:12px;background:linear-gradient(135deg,#142b1fef,#0b1a12f2);box-shadow:0 15px 35px #0006;backdrop-filter:blur(14px)}
+.node b{position:absolute;left:13px;top:13px;color:#c5fb80;font-size:21px}
+.node span{display:block;font-size:10px;font-weight:850;letter-spacing:.13em;color:#eff9ef}
+.node small{display:block;font-size:9px;color:#a9c2ae;margin-top:3px}
+.node-a{top:30px;right:4px}.node-b{left:0;top:180px}.node-c{right:12px;bottom:40px}
+.signal{position:absolute;width:8px;height:8px;border-radius:50%;background:#c5fb80;box-shadow:0 0 18px #b7f36b;z-index:2}
+.signal-one{top:95px;left:27%}.signal-two{right:18%;bottom:100px;background:#e6c36d;box-shadow:0 0 18px #e6c36d}
+.visual-caption{position:absolute;bottom:0;font-size:9px;letter-spacing:.18em;color:#92b19a;text-align:center}
+.visual-caption i{display:inline-block;width:7px;height:7px;border-radius:50%;background:#b7f36b;box-shadow:0 0 12px #b7f36b;margin-right:8px}
+.trustbar{background:#0d1e15;border-bottom:1px solid #b7f36b25;border-top:1px solid #b7f36b20}
+.trustgrid{padding:23px 0}.trustgrid div{color:#d1e2d4}.check{color:#b7f36b}
+section{background:#09130f}
+.head .eyebrow{color:#b7e58d}
+.head h2{color:#f0f7ef}
+.head p{color:#a9bcae}
+.service,.payment-card,.studio-card,.evolution-card,.feed-card,.developer-card,.faq details,.contactcard,.shopcard,.line-card{background:linear-gradient(145deg,#12251a,#0d1b13);border:1px solid #294735;color:#edf5ed;box-shadow:0 16px 42px #0003}
+.service:hover,.payment-card:hover,.shopcard:hover{transform:translateY(-5px);border-color:#8fcf57;box-shadow:0 22px 48px #0005,0 0 25px #a9ef6410;transition:.25s}
+.service p,.payment-card p,.evolution-card p,.feed-card p,.developer-card p,.faq p,.shopcard p,.line-content p{color:#a6b8aa}
+.service h3,.payment-card h3,.faq summary,.shopcard h3{color:#f0f7ef}
+.ico{background:#b7f36b18;color:#c5fb80;border:1px solid #b7f36b26}
+.service details{border-color:#294735}.service summary{color:#c5fb80}
+.band,.contact,.section-dark{background:#0e2117;color:#edf5ed}
+.panel{background:linear-gradient(145deg,#173a27,#0a1a11);border:1px solid #4d7652;box-shadow:0 20px 55px #0005}
+.principle{border-color:#ffffff20}.principle b{color:#c5fb80}.principle span{color:#d2e1d5}
+.step{background:#12251a;border:1px solid #294735;border-top:2px solid #d7b56d;color:#edf5ed}
+.step p{color:#a6b8aa}.step small{color:#c5fb80}
+.growth{background:radial-gradient(ellipse at 85% 20%,#1b4b30 0,transparent 36%),#07150f}
+.module{background:#ffffff08;border-color:#ffffff24}.module p{color:#b7c9bc}
+.payment-state{background:#4b3a18;color:#f1d88f}
+.payment-note,.notice,.human-note{background:#172c1d;border:1px solid #456342;color:#c9ddc9}
+.faq details{padding:20px}
+.contactcard input,.contactcard textarea,.contactcard select,.studio-card textarea,.studio-card select{background:#09150e;border-color:#36523c;color:#eff7ef}
+.contactcard input::placeholder,.contactcard textarea::placeholder{color:#7e9785}
+footer{background:#050d08;border-top:1px solid #b7f36b25}
+.fine{border-color:#294735}
+.feed-art{background:linear-gradient(135deg,#1c3e28,#27331d);color:#c5fb80}
+.studio-output{background:#172c1d;color:#d6e8d6}
+.choice-chip{background:#102219;border-color:#36523c;color:#c4d5c6}
+@media(max-width:850px){.hero-inner{grid-template-columns:1fr;padding:70px 0 55px;gap:0}.hero-visual{height:360px;margin-top:12px}.node-a{right:0}.node-b{left:0}.node-c{right:0}.links{background:#07150f}}
+@media(max-width:560px){.wrap{width:calc(100% - 30px)}.hero{min-height:0}.hero-inner{min-height:0;padding:66px 0 38px}.hero-visual{height:320px;transform:scale(.92);transform-origin:top center;margin-bottom:-15px}.orbit-one{width:300px;height:190px}.orbit-two{width:230px;height:310px}.core{width:130px;height:130px}.node{min-width:145px;padding:10px 10px 10px 40px}.node span{font-size:9px}.node small{font-size:8px}.node-a{top:15px}.node-b{top:135px}.node-c{bottom:28px}.visual-caption{font-size:7px;letter-spacing:.1em}.trustgrid{grid-template-columns:1fr;gap:12px}.services,.modules,.payment-grid,.faq,.steps{grid-template-columns:1fr}.hero p{font-size:16px}}
 </style></head>
 <body>
 <header><div class="wrap nav"><a class="brand" href="#top"><span class="mark">G</span><span><strong>GREENCO</strong><small>CONCIERGE · INTELLIGENCE IN MOTION</small></span></a><nav class="links" id="nav"><a href="#services">Services</a><a href="#studio">Create with us</a><a href="#evolution">Product evolution</a><a href="#feed">Discovery feed</a><a href="/products">Products & Shopping</a><a href="/programs">AI Programs</a><a href="/vendor-network">Vendor Network</a><a href="/funding">Funding & Markets</a><a href="#growth">Future capabilities</a><a href="#protection">Product protection</a><a href="#payments">Marketplace &amp; fees</a><a href="#faq">FAQ</a><a href="#contact">Contact</a></nav><a class="btn" href="#contact">Discuss a project ↗</a><button class="menu" id="menu">Menu</button></div></header>
-<main id="top"><div class="hero"><div class="wrap hero-inner"><div class="eyebrow">Human-led · AI-enabled · Built to evolve</div><h1>Good ideas deserve<br><em>intelligent action.</em></h1><p>GreenCo Concierge brings research, planning and practical AI-assisted services together — helping people and organizations turn complex ideas into clear next steps.</p><div class="actions"><a class="btn" href="#services">Explore services</a><a class="btn secondary" href="#approach">How we work</a></div><div class="hero-note">Responsible innovation · Transparent process · Human decisions stay human</div></div></div>
+<main id="top"><div class="hero"><div class="wrap hero-inner"><div class="eyebrow">Human-led · AI-enabled · Built to evolve</div><h1>Good ideas deserve<br><em>intelligent action.</em></h1><p>GreenCo Concierge brings research, planning and practical AI-assisted services together — helping people and organizations turn complex ideas into clear next steps.</p><div class="actions"><a class="btn" href="/concierge-avatar">Create your Concierge ✦</a><a class="btn secondary" href="#services">Explore services</a><a class="btn secondary" href="#approach">How we work</a></div><div class="hero-note">Responsible innovation · Transparent process · Human decisions stay human</div><div class="hero-visual" aria-label="GreenCo intelligence network illustration">
+  <div class="orbit orbit-one"></div><div class="orbit orbit-two"></div>
+  <div class="core"><span class="core-mark">G</span><small>GREENCO<br>INTELLIGENCE</small></div>
+  <div class="node node-a"><b>⌘</b><span>AI CONCIERGE</span><small>Coordinate · Create · Evolve</small></div>
+  <div class="node node-b"><b>⌕</b><span>RESEARCH</span><small>Evidence-led discovery</small></div>
+  <div class="node node-c"><b>↗</b><span>OPPORTUNITY</span><small>Ideas into action</small></div>
+  <div class="signal signal-one"></div><div class="signal signal-two"></div>
+  <div class="visual-caption"><i></i> HUMAN-LED · AI-ENABLED · ALWAYS EVOLVING</div>
+</div>
+</div></div>
 <div class="trustbar"><div class="wrap trustgrid"><div><span class="check">✓</span> Clear scope before work begins</div><div><span class="check">✓</span> Evidence-aware recommendations</div><div><span class="check">✓</span> No action or spending without approval</div></div></div>
 <section id="services"><div class="wrap"><div class="head"><div class="eyebrow">What we offer</div><h2>Practical support for ambitious work.</h2><p>Choose a starting point. Each service can expand as your needs, tools and projects grow. Scope, deliverables and fees are agreed before paid work begins.</p></div><div class="services">
 <article class="service"><div class="ico">✦</div><h3>AI Concierge &amp; Workflow Design</h3><p>Plan AI-assisted workflows that organize tasks, information and follow-through while keeping people in control.</p><details><summary>Explore this service</summary><p>Workflow mapping, role and agent design, task prioritization, operating procedures, escalation rules, human approval gates and phased implementation plans.</p></details></article>
