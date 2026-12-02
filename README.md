@@ -124,3 +124,6 @@ The admin workspace now includes product/provider verification, review audit his
 A draft agreement template is provided in [PRODUCT_PARTICIPATION_AGREEMENT_DRAFT.md](PRODUCT_PARTICIPATION_AGREEMENT_DRAFT.md); it is intentionally not signable while required legal/business terms remain bracketed. Provider-specific integration requirements are in [PROVIDER_ADAPTER_CONTRACT.md](PROVIDER_ADAPTER_CONTRACT.md).
 
 The registration page checks the server's capability flag and keeps submission disabled while participation intake is closed. No payment webhooks, provider OAuth, split settlement, customer accounts or payouts are active. Do not enable the intake flag until the public privacy contact and retention policy are finalized.
+
+
+The transaction and adjustment ledgers also persist the provider-confirmed currency exponent (0–18). Integer amounts are not interpreted as two-decimal currency values by default; each provider adapter must supply the exact smallest-unit precision, and adjustments must match the original transaction's currency and precision.
