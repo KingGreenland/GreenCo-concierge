@@ -4,6 +4,8 @@ from contextlib import contextmanager
 import psycopg
 from psycopg.rows import dict_row
 
+INQUIRY_RETENTION_DAYS = 365
+
 SCHEMA_STATEMENTS = (
     """
     CREATE TABLE IF NOT EXISTS inquiries (
@@ -40,6 +42,11 @@ def initialize():
     with connection() as conn:
         for statement in SCHEMA_STATEMENTS:
             conn.execute(statement)
+        # Enforce the approved retention window whenever the inquiry store is accessed.
+        conn.execute(
+            "DELETE FROM inquiries WHERE created_at < NOW() - (%s * INTERVAL '1 day')",
+            (INQUIRY_RETENTION_DAYS,),
+        )
 
 
 def create_inquiry(name, email, interest, message):
