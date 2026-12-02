@@ -251,7 +251,7 @@ class Handler(BaseHTTPRequestHandler):
             platform_ref = field("platform_account_ref", 180) or None
             platform_product_ref = field("platform_product_ref", 180) or None
             platform_price_ref = field("platform_price_ref", 180) or None
-            currency = field("payout_currency", 24)
+            currency = field("payout_currency", 24).upper()
             if not all([name, email, country, product_id, product_name, platform, currency]):
                 self.json_response(400, {"error": "Complete all required fields."})
                 return
