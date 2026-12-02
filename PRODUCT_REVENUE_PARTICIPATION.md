@@ -34,7 +34,7 @@ For each successfully paid transaction:
 - Apply the 5% rate to the resulting non-negative qualifying amount.
 - The customer's share is the remaining 95% before payment-processing fees and any other separately disclosed charges.
 
-Amounts are calculated in integer cents. The backend uses half-up rounding to the nearest cent. A refund or chargeback must create a corresponding adjustment/reversal so GreenCo does not retain a share of revenue the customer did not ultimately keep. Partial refunds reduce the qualifying base proportionally to the ex-tax refund amount.
+Amounts are calculated in integer minor units appropriate to the currency or asset; the provider adapter must apply the correct precision (some currencies use zero or three decimal places, and digital assets may use different base units). The backend uses half-up rounding to the nearest cent. A refund or chargeback must create a corresponding adjustment/reversal so GreenCo does not retain a share of revenue the customer did not ultimately keep. Partial refunds reduce the qualifying base proportionally to the ex-tax refund amount.
 
 Example: a $100.00 covered-product payment with $0.00 sales tax and no refund creates a $5.00 GreenCo participation amount and $95.00 customer amount, before processing fees. If the payment processor charges a fee, that fee is accounted for separately and does not reduce the 5% calculation base.
 
