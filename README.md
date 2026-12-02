@@ -104,3 +104,14 @@ The enrollment table and endpoints are gated by `PARTICIPATION_INTAKE_ENABLED=tr
 
 
 Worldwide participation registration accepts any country or territory, any customer-entered sales platform/payment provider, and any currency or asset code. Acceptance by the form does not mean the selected provider supports payouts or split settlement in that location; provider and legal eligibility are checked separately before activation.
+
+
+## Product verification and transaction ledger foundation
+
+Every participation enrollment now creates a separate product registry record with a unique GreenCo product ID, customer enrollment link, country, platform, currency, product-verification status, provider-coverage status, and fixed 500-basis-point (5%) participation rate. Product and provider reviews are administrator-only and audit logged. Agreement acceptance is deliberately separate and cannot be inferred from product approval.
+
+The database schema includes versioned product-specific agreements, idempotent provider-event transaction records, and append-only refund/dispute/chargeback adjustments. The ledger writer accepts only provider events already signature-verified by a provider-specific server adapter; it then checks that the product is verified, provider coverage is supported, the currency matches, and an accepted agreement is effective for the event date. Duplicate provider event IDs are idempotent.
+
+The administrator portal includes product/provider review and transaction/adjustment ledger views. Amounts are displayed in the currency's minor units because currency precision differs (for example, zero-decimal currencies and digital assets).
+
+**Not yet live:** provider OAuth/onboarding, provider-specific signed webhook adapters, real payment splitting/collection, customer accounts/statements, and payouts are not enabled or implemented. The database ledger is a protected foundation, not a payment processor. All payment capability flags remain false.
