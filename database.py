@@ -430,7 +430,17 @@ def record_verified_participation_transaction(data):
         raise ValueError("Provider event signature must be verified before ledger insertion")
     if data.get("payment_status") not in {"paid", "captured"}:
         raise ValueError("Only successfully paid or captured transactions qualify")
+    provider = str(data["provider"]).strip().lower()
     currency = str(data["currency"]).strip().upper()
+    for key in ("gross_amount_minor", "sales_tax_minor", "refunded_ex_tax_minor"):
+        value = data.get(key, 0)
+        if not isinstance(value, int) or isinstance(value, bool):
+            raise TypeError("Transaction amounts must be integer minor units")
+    for key in ("provider_event_id", "provider_transaction_id", "product_id"):
+        if not str(data.get(key, "")).strip():
+            raise ValueError("Provider event, transaction and product references are required")
+    if not str(data.get("provider_account_ref", "")).strip() or not str(data.get("provider_product_ref", "")).strip():
+        raise ValueError("A verified provider account and product mapping are required")
     occurred_at = data.get("occurred_at")
     with connection() as conn:
         eligible = conn.execute(
@@ -442,8 +452,10 @@ def record_verified_participation_transaction(data):
             JOIN participation_agreements a ON a.product_id = p.product_id
             WHERE p.product_id = %s
               AND LOWER(p.payment_provider) = LOWER(%s)
-              AND (p.platform_account_ref IS NULL OR p.platform_account_ref = %s)
-              AND (p.platform_product_ref IS NULL OR p.platform_product_ref = %s)
+              AND p.platform_account_ref IS NOT NULL
+              AND p.platform_account_ref = %s
+              AND p.platform_product_ref IS NOT NULL
+              AND p.platform_product_ref = %s
               AND (p.platform_price_ref IS NULL OR p.platform_price_ref = %s)
               AND p.product_verification_status = 'verified'
               AND p.provider_coverage_status = 'supported'
@@ -455,7 +467,7 @@ def record_verified_participation_transaction(data):
             ORDER BY a.effective_at DESC
             LIMIT 1
             """,
-            (data["product_id"], data["provider"], data.get("provider_account_ref"),
+            (data["product_id"], provider, data.get("provider_account_ref"),
              data.get("provider_product_ref"), data.get("provider_price_ref"), occurred_at, occurred_at),
         ).fetchone()
         if eligible is None:
@@ -486,7 +498,7 @@ def record_verified_participation_transaction(data):
                       greenco_share_minor, customer_remainder_minor
             """,
             (
-                data["provider"], data.get("provider_account_ref"),
+                provider, data.get("provider_account_ref"),
                 data["provider_event_id"], data["provider_transaction_id"],
                 data.get("event_type", "payment"), data["product_id"],
                 eligible["agreement_id"], currency,
@@ -508,8 +520,22 @@ def record_verified_participation_transaction(data):
             FROM participation_transactions
             WHERE provider = %s AND provider_event_id = %s
             """,
-            (data["provider"], data["provider_event_id"]),
+            (provider, data["provider_event_id"]),
         ).fetchone()
+        if existing is None:
+            raise RuntimeError("Idempotency record could not be reconciled")
+        expected = (
+            data["provider_transaction_id"], data["product_id"], currency,
+            amounts["gross_amount_cents"], amounts["sales_tax_cents"],
+            amounts["refunded_ex_tax_cents"],
+        )
+        actual = (
+            existing["provider_transaction_id"], existing["product_id"], existing["currency"],
+            existing["gross_amount_minor"], existing["sales_tax_minor"],
+            existing["refunded_ex_tax_minor"],
+        )
+        if actual != expected:
+            raise ValueError("Conflicting data received for an already processed provider event ID")
         return {"duplicate": True, "transaction": existing}
 
 
@@ -522,9 +548,12 @@ def record_verified_participation_adjustment(data):
     adjustment_type = data.get("adjustment_type")
     if adjustment_type not in {"refund", "chargeback", "dispute", "reversal", "correction"}:
         raise ValueError("Unsupported adjustment type")
-    amount = int(data["amount_minor"])
-    if amount < 0:
-        raise ValueError("Adjustment amount cannot be negative")
+    amount = data["amount_minor"]
+    if not isinstance(amount, int) or isinstance(amount, bool) or amount < 0:
+        raise ValueError("Adjustment amount must be a non-negative integer in minor units")
+    provider = str(data["provider"]).strip().lower()
+    if not str(data.get("provider_event_id", "")).strip() or not str(data.get("provider_transaction_id", "")).strip():
+        raise ValueError("Provider event and transaction references are required")
     currency = str(data["currency"]).strip().upper()
     split = calculate_product_participation(amount)
     with connection() as conn:
@@ -534,7 +563,7 @@ def record_verified_participation_adjustment(data):
             FROM participation_transactions
             WHERE provider = %s AND provider_transaction_id = %s
             """,
-            (data["provider"], data["provider_transaction_id"]),
+            (provider, data["provider_transaction_id"]),
         ).fetchone()
         if original is None:
             raise ValueError("Original provider transaction was not found")
@@ -553,7 +582,7 @@ def record_verified_participation_adjustment(data):
                       greenco_share_reversal_minor, customer_reversal_minor, currency
             """,
             (
-                data["provider"], data["provider_event_id"],
+                provider, data["provider_event_id"],
                 data["provider_transaction_id"], original["id"], adjustment_type,
                 amount, split["greenco_share_cents"],
                 split["customer_share_before_processing_fees_cents"],
@@ -569,6 +598,19 @@ def record_verified_participation_adjustment(data):
             FROM participation_transaction_adjustments
             WHERE provider = %s AND provider_event_id = %s
             """,
-            (data["provider"], data["provider_event_id"]),
+            (provider, data["provider_event_id"]),
         ).fetchone()
+        if existing is None:
+            raise RuntimeError("Adjustment idempotency record could not be reconciled")
+        expected = (
+            original["id"], adjustment_type, amount, split["greenco_share_cents"],
+            split["customer_share_before_processing_fees_cents"], currency,
+        )
+        actual = (
+            existing["transaction_id"], existing["adjustment_type"], existing["amount_minor"],
+            existing["greenco_share_reversal_minor"], existing["customer_reversal_minor"],
+            existing["currency"],
+        )
+        if actual != expected:
+            raise ValueError("Conflicting data received for an already processed adjustment event ID")
         return {"duplicate": True, "adjustment": existing}
