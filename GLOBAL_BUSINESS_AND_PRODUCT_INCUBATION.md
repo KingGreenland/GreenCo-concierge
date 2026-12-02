@@ -176,3 +176,22 @@ Recommended implementation order:
 6. Add country-specific provider, payments, professional, regulatory and funding integrations only after due diligence and explicit launch approval.
 
 The service may accept and organize international project inquiries before every country-specific partner or regulated funding feature is available, provided availability and limitations are accurately disclosed.
+
+
+## Global public product marketplace and outside-vendor participation
+
+GreenCo's product and distribution network is open to eligible outside manufacturers, existing producers, wholesalers, distributors and independent sellers, not only creators whose products were designed or manufactured through GreenCo. A vendor may join to list and distribute an existing product line without purchasing GreenCo design or manufacturing services.
+
+Each approved vendor/product listing should capture seller authorization and identity, product/SKU/variant/revision, accurate specifications and claims, approved images, price and currency, available units by location, reserved stock, replenishment lead time, minimum order quantity, fulfillment capacity, shipping destinations, returns/warranty terms, applicable compliance evidence and data freshness. Availability is time-stamped; stock is not promised until verified and accepted for the order. Integrations should synchronize inventory and orders where authorized, with explicit latency/oversell safeguards. Manual confirmation is required where live synchronization is unavailable.
+
+GreenCo provides one planned distribution layer for internal and external products: catalogue discovery, channel/market suitability, channel-specific listing and advertising drafts, creator/vendor approvals, orders, inventory, fulfillment, shipping, tracking, returns, customer support and sales reporting. Each seller remains responsible for truthful product data, ownership or resale authorization, seller eligibility, taxes, product compliance, account verification and fulfillment obligations. Marketplace credentials are created directly by the seller on official platform pages; GreenCo does not collect passwords or bypass identity checks.
+
+### Universal 5% network participation
+
+The intended standard fee is **5% of the eligible product-sale subtotal actually collected** for each completed sale facilitated, referred, listed, processed, fulfilled or managed through GreenCo, whether the item is GreenCo-created or supplied by an outside vendor. This is a network fee and applies on the same standard basis to internal and external sellers under accepted written terms. A seller's unrelated transactions made independently outside GreenCo are not chargeable merely because the seller has an account.
+
+Default fee base excludes separately itemized sales/VAT/GST taxes and separately itemized shipping; discounts reduce the product subtotal before calculation. Marketplace commissions, payment fees, advertising, manufacturing and seller expenses are separate and do not reduce the default fee base. Cancellations and full refunds produce no final fee; partial refunds, returns and chargebacks are adjusted proportionately under the seller agreement. Pending/unpaid orders, clicks, leads, abandoned carts, waitlists and forecasts are not completed sales. Any variation requires prospective written disclosure and acceptance.
+
+The fee must be visible in seller terms and transaction statements, with the fee base, attribution, timing, refunds/chargebacks, currency conversion, dispute and reconciliation rules disclosed before listing. Default collection is ledger accrual and transparent seller invoicing/payment request after settlement reconciliation. Marketplace split settlement, payout diversion, direct debit or automatic deduction is prohibited unless expressly supported by the platform/provider and separately cleared through legal, tax, contractual, security and authorization review. AI may calculate and reconcile but cannot debit accounts or pay itself.
+
+This marketplace is a planned public-facing service, not a claim that seller accounts, public inventory, marketplace integrations, listings, ads, checkout, order sync, shipping, payouts or fee collection are currently live. All live payment/collection features remain disabled until the existing provider, legal, tax, security, privacy, reconciliation and owner-approval gates are met.
