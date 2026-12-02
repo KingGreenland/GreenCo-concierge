@@ -32,6 +32,29 @@ input,button,select{font:inherit;border-radius:8px;padding:10px 12px}input{borde
 <div class="row" style="justify-content:space-between"><div><h2>Product and provider verification</h2><p class="muted">Review product ownership and check country/platform/currency coverage. Agreement acceptance is separate.</p></div><button id="loadProducts">Load product registry</button></div>
 <div id="productMessage" class="muted" role="status"></div><div id="productItems"></div>
 </section>
+<section class="panel hidden" id="agreementPanel">
+<div class="row" style="justify-content:space-between"><div><h2>Signed product agreement records</h2><p class="muted">Record only a completed, externally signed agreement after checking the final terms and signature evidence. This does not create or sign the contract.</p></div><button id="loadAgreements">Refresh agreements</button></div>
+<form id="agreementForm">
+<div class="row">
+<input id="agreementProduct" required maxlength="80" placeholder="GreenCo product ID">
+<input id="agreementVersion" required maxlength="40" placeholder="Final agreement version">
+<input id="agreementHash" required maxlength="64" pattern="[a-fA-F0-9]{64}" placeholder="Final terms SHA-256 (64 hex)">
+</div>
+<div class="row">
+<input id="agreementEmail" type="email" required maxlength="180" placeholder="Registered customer email">
+<input id="agreementMethod" required maxlength="80" placeholder="Signature method (e.g. DocuSign)">
+<input id="agreementEvidence" required maxlength="240" placeholder="External signed document reference">
+</div>
+<div class="row">
+<label class="muted">Accepted at <input id="agreementAcceptedAt" type="datetime-local" required></label>
+<label class="muted">Effective at <input id="agreementEffectiveAt" type="datetime-local" required></label>
+<label class="muted">Expires at (optional) <input id="agreementExpiresAt" type="datetime-local"></label>
+</div>
+<div class="row"><input id="agreementNote" maxlength="1000" placeholder="Administrator verification note (optional)"><button type="submit">Record signed agreement</button></div>
+<p id="agreementFormMessage" class="muted" role="status"></p>
+</form>
+<div id="agreementItems"></div>
+</section>
 <section class="panel hidden" id="ledgerPanel">
 <div class="row" style="justify-content:space-between"><div><h2>Per-transaction ledger</h2><p class="muted">Provider-confirmed transaction records and refund/dispute adjustments. No live payment connector is active.</p></div><button id="loadLedger">Refresh ledger</button></div>
 <div id="ledgerMessage" class="muted" role="status"></div><div id="ledgerItems"></div>
@@ -48,6 +71,7 @@ async function load(){
   el("workspace").classList.remove("hidden");
   el("participationPanel").classList.remove("hidden");
   el("productPanel").classList.remove("hidden");
+  el("agreementPanel").classList.remove("hidden");
   el("ledgerPanel").classList.remove("hidden");
   el("login").classList.add("hidden");
   try{
@@ -70,6 +94,7 @@ async function load(){
   }catch(e){el("message").textContent="Inquiry queue: "+e.message}
   await loadParticipation();
   await loadProducts();
+  await loadAgreements();
   await loadLedger();
  }catch(e){
   el("workspace").classList.add("hidden");el("participationPanel").classList.add("hidden");el("productPanel").classList.add("hidden");el("ledgerPanel").classList.add("hidden");el("login").classList.remove("hidden");
@@ -117,6 +142,45 @@ async function loadProducts(){
   }
  }catch(e){msg.textContent=e.message}
 }
+async function loadAgreements(){
+ const out=el("agreementItems"),msg=el("agreementFormMessage");out.textContent="";
+ try{
+  const data=await api("/api/admin/participation-agreements");
+  if(!data.agreements.length){out.textContent="No signed agreement records yet.";return}
+  for(const item of data.agreements){
+   const card=document.createElement("article");card.className="item";
+   const title=document.createElement("h3");title.textContent=item.agreement_ref+" — "+item.product_id+" · "+item.product_name;
+   const details=document.createElement("div");details.className="meta";details.textContent="Version "+item.version+" · "+item.status+" · customer "+item.accepted_by_email+" · "+item.acceptance_method+" · evidence "+item.acceptance_evidence_ref;
+   const timing=document.createElement("p");timing.textContent="Accepted "+new Date(item.accepted_at).toLocaleString()+" · effective "+new Date(item.effective_at).toLocaleString()+(item.expires_at?" · expires "+new Date(item.expires_at).toLocaleString():"");
+   const hash=document.createElement("p");hash.className="meta";hash.textContent="SHA-256 "+item.terms_sha256;
+   card.append(title,details,timing,hash);out.appendChild(card);
+  }
+ }catch(e){msg.textContent=e.message}
+}
+function agreementTimestamp(id){
+ const value=el(id).value;
+ return value?new Date(value).toISOString():"";
+}
+el("agreementForm").addEventListener("submit",async event=>{
+ event.preventDefault();const msg=el("agreementFormMessage");msg.textContent="Recording agreement evidence…";
+ const value=id=>el(id).value.trim();
+ const payload={
+  product_id:value("agreementProduct"),version:value("agreementVersion"),
+  terms_sha256:value("agreementHash"),accepted_by_email:value("agreementEmail"),
+  acceptance_method:value("agreementMethod"),acceptance_evidence_ref:value("agreementEvidence"),
+  accepted_at:agreementTimestamp("agreementAcceptedAt"),
+  effective_at:agreementTimestamp("agreementEffectiveAt"),
+  expires_at:agreementTimestamp("agreementExpiresAt"),
+  review_note:value("agreementNote")
+ };
+ try{
+  const result=await api("/api/admin/participation-agreements",{method:"POST",body:JSON.stringify(payload)});
+  msg.textContent="Recorded "+result.agreement.agreement_ref+". Product agreement status is now accepted; transaction billing remains disabled until provider integration and launch approval.";
+  await loadAgreements();await loadProducts();el("agreementForm").reset();
+ }catch(e){msg.textContent=e.message}
+});
+el("loadAgreements").addEventListener("click",loadAgreements);
+
 async function loadLedger(){
  const out=el("ledgerItems"),msg=el("ledgerMessage");out.textContent="";msg.textContent="Loading transaction ledger…";
  try{
