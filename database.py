@@ -563,8 +563,9 @@ def record_verified_participation_adjustment(data):
             SELECT id, currency, qualifying_base_minor
             FROM participation_transactions
             WHERE provider = %s AND provider_transaction_id = %s
+              AND provider_account_ref = %s
             """,
-            (provider, data["provider_transaction_id"]),
+            (provider, data["provider_transaction_id"], data.get("provider_account_ref")),
         ).fetchone()
         if original is None:
             raise ValueError("Original provider transaction was not found")
