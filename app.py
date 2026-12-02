@@ -252,6 +252,9 @@ class Handler(BaseHTTPRequestHandler):
             platform_product_ref = field("platform_product_ref", 180) or None
             platform_price_ref = field("platform_price_ref", 180) or None
             currency = field("payout_currency", 24).upper()
+            if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,79}", product_id):
+                self.json_response(400, {"error": "Use the GreenCo product reference supplied with delivery."})
+                return
             if not all([name, email, country, product_id, product_name, platform, currency]):
                 self.json_response(400, {"error": "Complete all required fields."})
                 return
