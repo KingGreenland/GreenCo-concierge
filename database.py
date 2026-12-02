@@ -224,7 +224,50 @@ SCHEMA_STATEMENTS = (
     "ALTER TABLE participation_transaction_adjustments ADD COLUMN IF NOT EXISTS greenco_share_reversal_minor BIGINT NOT NULL DEFAULT 0",
     "ALTER TABLE participation_transaction_adjustments ADD COLUMN IF NOT EXISTS customer_reversal_minor BIGINT NOT NULL DEFAULT 0",
     "ALTER TABLE participation_transactions ADD COLUMN IF NOT EXISTS currency_exponent SMALLINT NOT NULL DEFAULT 2 CHECK (currency_exponent BETWEEN 0 AND 18)",
-    "ALTER TABLE participation_transaction_adjustments ADD COLUMN IF NOT EXISTS currency_exponent SMALLINT NOT NULL DEFAULT 2 CHECK (currency_exponent BETWEEN 0 AND 18)",
+    "ALTER TABLE participation_transaction_adjustments ADD COLUMN IF NOT EXISTS currency_exponent SMALLINT NOT NULL DEFAULT 2 CHECK (currency_exponent BETWEEN 0 AND 18)",,
+    """
+    CREATE TABLE IF NOT EXISTS ip_clearance_cases (
+        product_id VARCHAR(80) PRIMARY KEY,
+        product_name VARCHAR(180) NOT NULL,
+        creator_reference VARCHAR(180),
+        protection_route VARCHAR(32) NOT NULL DEFAULT 'pending'
+            CHECK (protection_route IN ('pending','patent_application','patent_assignment','patent_license','trade_secret','copyright_design','other','no_patent_route')),
+        patent_search_status VARCHAR(24) NOT NULL DEFAULT 'pending'
+            CHECK (patent_search_status IN ('pending','in_progress','completed')),
+        protection_package_presented BOOLEAN NOT NULL DEFAULT FALSE,
+        rights_status VARCHAR(32) NOT NULL DEFAULT 'pending'
+            CHECK (rights_status IN ('pending','filed','acquired','licensed','counsel_no_patent_route')),
+        rights_evidence_ref TEXT,
+        jurisdictions TEXT,
+        ownership_verified BOOLEAN NOT NULL DEFAULT FALSE,
+        confidentiality_reviewed BOOLEAN NOT NULL DEFAULT FALSE,
+        public_disclosure_reviewed BOOLEAN NOT NULL DEFAULT FALSE,
+        freedom_to_operate_status VARCHAR(24) NOT NULL DEFAULT 'pending'
+            CHECK (freedom_to_operate_status IN ('pending','reviewed','concerns','blocked')),
+        counsel_review_ref TEXT,
+        implementation_verified BOOLEAN NOT NULL DEFAULT FALSE,
+        independent_review_status VARCHAR(24) NOT NULL DEFAULT 'pending'
+            CHECK (independent_review_status IN ('pending','blocked','passed')),
+        independent_review_ref TEXT,
+        owner_approval BOOLEAN NOT NULL DEFAULT FALSE,
+        decision_status VARCHAR(24) NOT NULL DEFAULT 'blocked'
+            CHECK (decision_status IN ('blocked','cleared')),
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS ip_clearance_events (
+        id BIGSERIAL PRIMARY KEY,
+        product_id VARCHAR(80) NOT NULL REFERENCES ip_clearance_cases(product_id) ON DELETE RESTRICT,
+        actor_type VARCHAR(24) NOT NULL CHECK (actor_type IN ('administrator','independent_guard')),
+        event_type VARCHAR(48) NOT NULL,
+        decision_status VARCHAR(24) NOT NULL,
+        details JSONB NOT NULL DEFAULT '{}'::jsonb,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+    """,
+    "CREATE INDEX IF NOT EXISTS ip_clearance_events_product_idx ON ip_clearance_events (product_id, created_at DESC)",
 )
 
 
@@ -891,3 +934,174 @@ def record_verified_participation_adjustment(data):
         if actual != expected:
             raise ValueError("Conflicting data received for an already processed adjustment event ID")
         return {"duplicate": True, "adjustment": existing}
+
+
+IP_CLEARANCE_FIELDS = {
+    "protection_route": {"pending", "patent_application", "patent_assignment", "patent_license", "trade_secret", "copyright_design", "other", "no_patent_route"},
+    "patent_search_status": {"pending", "in_progress", "completed"},
+    "rights_status": {"pending", "filed", "acquired", "licensed", "counsel_no_patent_route"},
+    "freedom_to_operate_status": {"pending", "reviewed", "concerns", "blocked"},
+}
+
+
+def _ip_clearance_decision(case):
+    reasons = []
+    if case["patent_search_status"] != "completed":
+        reasons.append("Independent patent and prior-art search is not recorded as complete")
+    if not case["protection_package_presented"]:
+        reasons.append("IP protection package has not been presented to the creator")
+    if case["rights_status"] not in {"filed", "acquired", "licensed", "counsel_no_patent_route"}:
+        reasons.append("Patent filing, acquisition, license, or counsel-approved alternative is not documented")
+    if not case["rights_evidence_ref"]:
+        reasons.append("Evidence of the selected IP protection route is missing")
+    if not case["ownership_verified"]:
+        reasons.append("Inventorship, ownership, assignment or license rights are not verified")
+    if not case["confidentiality_reviewed"]:
+        reasons.append("Confidentiality and access controls have not been reviewed")
+    if not case["public_disclosure_reviewed"]:
+        reasons.append("Patent-sensitive public disclosure review is incomplete")
+    if case["freedom_to_operate_status"] != "reviewed":
+        reasons.append("Qualified freedom-to-operate review is not recorded as clear")
+    if not case["counsel_review_ref"]:
+        reasons.append("Qualified patent counsel review evidence is missing")
+    if not case["implementation_verified"]:
+        reasons.append("Approved IP protection measures are not implemented and verified")
+    if case["independent_review_status"] != "passed" or not case["independent_review_ref"]:
+        reasons.append("Independent security/IP reviewer has not passed the case")
+    if not case["owner_approval"]:
+        reasons.append("Creator/owner has not approved the documented IP disposition")
+    return {"allowed": not reasons, "decision_status": "cleared" if not reasons else "blocked", "reasons": reasons}
+
+
+def create_ip_clearance_case(data):
+    product_id = str(data.get("product_id", "")).strip()
+    product_name = str(data.get("product_name", "")).strip()
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,79}", product_id):
+        raise ValueError("A valid GreenCo product reference is required")
+    if not product_name or len(product_name) > 180:
+        raise ValueError("Product name is required")
+    with connection() as conn:
+        row = conn.execute(
+            """
+            INSERT INTO ip_clearance_cases (product_id, product_name, creator_reference)
+            VALUES (%s, %s, %s)
+            ON CONFLICT (product_id) DO NOTHING
+            RETURNING *
+            """,
+            (product_id, product_name, data.get("creator_reference")),
+        ).fetchone()
+        if row is None:
+            raise ValueError("An IP clearance case already exists for this product reference")
+        conn.execute(
+            """
+            INSERT INTO ip_clearance_events (product_id, actor_type, event_type, decision_status, details)
+            VALUES (%s, 'administrator', 'case_created', 'blocked', %s::jsonb)
+            """,
+            (product_id, json.dumps({"product_name": product_name})),
+        )
+        return row
+
+
+def list_ip_clearance_cases(limit=200):
+    with connection() as conn:
+        rows = conn.execute(
+            "SELECT * FROM ip_clearance_cases ORDER BY updated_at DESC LIMIT %s",
+            (limit,),
+        ).fetchall()
+        result = []
+        for row in rows:
+            item = dict(row)
+            item["gate"] = _ip_clearance_decision(item)
+            result.append(item)
+        return result
+
+
+def update_ip_clearance_case(product_id, data, actor_type="administrator"):
+    allowed_boolean = {
+        "protection_package_presented", "ownership_verified", "confidentiality_reviewed",
+        "public_disclosure_reviewed", "implementation_verified", "owner_approval",
+    }
+    allowed_text = {"rights_evidence_ref", "jurisdictions", "counsel_review_ref"}
+    updates = {}
+    for key, allowed in IP_CLEARANCE_FIELDS.items():
+        if key in data:
+            if data[key] not in allowed:
+                raise ValueError("Invalid " + key)
+            updates[key] = data[key]
+    for key in allowed_boolean:
+        if key in data:
+            if not isinstance(data[key], bool):
+                raise ValueError(key + " must be true or false")
+            updates[key] = data[key]
+    for key in allowed_text:
+        if key in data:
+            value = str(data[key]).strip()
+            if len(value) > 2000:
+                raise ValueError(key + " is too long")
+            updates[key] = value or None
+    if not updates:
+        raise ValueError("No supported IP clearance fields were supplied")
+    if actor_type == "administrator" and "independent_review_status" in updates:
+        raise ValueError("Only the separately authenticated independent reviewer may set its review status")
+    if actor_type == "independent_guard":
+        if set(updates) - {"independent_review_status"}:
+            raise ValueError("Independent reviewer may only record its own review result")
+        if not data.get("independent_review_ref"):
+            raise ValueError("Independent review evidence reference is required")
+        updates["independent_review_ref"] = str(data["independent_review_ref"]).strip()[:1000]
+    with connection() as conn:
+        current = conn.execute(
+            "SELECT * FROM ip_clearance_cases WHERE product_id = %s FOR UPDATE",
+            (product_id,),
+        ).fetchone()
+        if current is None:
+            return None
+        merged = dict(current)
+        merged.update(updates)
+        gate = _ip_clearance_decision(merged)
+        updates["decision_status"] = gate["decision_status"]
+        assignments = ", ".join(key + " = %s" for key in updates)
+        values = list(updates.values()) + [product_id]
+        row = conn.execute(
+            "UPDATE ip_clearance_cases SET " + assignments + ", updated_at = NOW() WHERE product_id = %s RETURNING *",
+            values,
+        ).fetchone()
+        conn.execute(
+            """
+            INSERT INTO ip_clearance_events (product_id, actor_type, event_type, decision_status, details)
+            VALUES (%s, %s, 'case_updated', %s, %s::jsonb)
+            """,
+            (product_id, actor_type, gate["decision_status"], json.dumps(updates, default=str)),
+        )
+        result = dict(row)
+        result["gate"] = _ip_clearance_decision(result)
+        return result
+
+
+def get_ip_clearance_case(product_id):
+    with connection() as conn:
+        row = conn.execute("SELECT * FROM ip_clearance_cases WHERE product_id = %s", (product_id,)).fetchone()
+        if row is None:
+            return None
+        result = dict(row)
+        result["gate"] = _ip_clearance_decision(result)
+        return result
+
+
+def list_ip_clearance_events(product_id, limit=200):
+    with connection() as conn:
+        return conn.execute(
+            """
+            SELECT id, product_id, actor_type, event_type, decision_status, details, created_at
+            FROM ip_clearance_events WHERE product_id = %s
+            ORDER BY created_at DESC LIMIT %s
+            """,
+            (product_id, limit),
+        ).fetchall()
+
+
+def production_release_decision(product_id):
+    case = get_ip_clearance_case(product_id)
+    if case is None:
+        return {"allowed": False, "decision_status": "blocked", "reasons": ["No IP clearance case exists"]}
+    return case["gate"]
