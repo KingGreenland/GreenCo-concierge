@@ -2,6 +2,9 @@
 
 **Status: DRAFT TEMPLATE — NOT A LIVE OFFER OR SIGNABLE CONTRACT**
 
+> **Scope warning (2026-12-02):** This legacy template covers only a single GreenCo-created product. It is not a vendor marketplace agreement and does not implement the current platform-wide 5% commission for approved outside-vendor listings. Do not use it to enroll third-party vendors. A separate vendor/platform agreement must be prepared, legally reviewed and accepted before any covered vendor listing is activated. The current commercial design is in [PLATFORM_COMMISSION_AND_IP_RELEASE_POLICY.md](PLATFORM_COMMISSION_AND_IP_RELEASE_POLICY.md).
+
+
 This template is for review and completion by GreenCo and the customer. Do not enable billing or ask a customer to accept it until all bracketed fields are completed, the final wording has been reviewed for the relevant jurisdictions, and the provider payment flow has been approved.
 
 ## 1. Parties and covered product
