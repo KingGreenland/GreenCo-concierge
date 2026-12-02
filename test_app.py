@@ -207,6 +207,46 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertEqual(status, 400)
         self.assertIn("Invalid participation status", body)
 
+    def test_admin_product_registry_requires_authentication(self):
+        status, _, body = self.request("/api/admin/participation-products")
+        self.assertEqual(status, 401)
+        self.assertIn("authentication required", body)
+
+    def test_admin_transaction_ledger_requires_authentication(self):
+        status, _, body = self.request("/api/admin/participation-transactions")
+        self.assertEqual(status, 401)
+        self.assertIn("authentication required", body)
+
+    def test_admin_adjustment_ledger_requires_authentication(self):
+        status, _, body = self.request("/api/admin/participation-adjustments")
+        self.assertEqual(status, 401)
+        self.assertIn("authentication required", body)
+
+    def test_product_review_updates_only_verification_and_provider_coverage(self):
+        with patch.dict(os.environ, {"DATABASE_URL": "postgresql://configured", "ADMIN_TOKEN": "test-secret"}):
+            with patch("app.database.initialize"):
+                with patch("app.database.update_participation_product_review", return_value={"product_id": "GC-001", "product_verification_status": "verified", "provider_coverage_status": "supported", "agreement_status": "not_accepted"}) as update:
+                    status, _, body = self.request(
+                        "/api/admin/participation-products/GC-001",
+                        method="PATCH",
+                        payload={"product_verification_status": "verified", "provider_coverage_status": "supported", "review_note": "Provider checked"},
+                        headers={"Authorization": "Bearer test-secret"},
+                    )
+        self.assertEqual(status, 200)
+        self.assertIn("not_accepted", body)
+        update.assert_called_once_with("GC-001", "verified", "supported", "Provider checked")
+
+    def test_product_review_rejects_invalid_status(self):
+        with patch.dict(os.environ, {"DATABASE_URL": "postgresql://configured", "ADMIN_TOKEN": "test-secret"}):
+            status, _, body = self.request(
+                "/api/admin/participation-products/GC-001",
+                method="PATCH",
+                payload={"product_verification_status": "paid", "provider_coverage_status": "supported"},
+                headers={"Authorization": "Bearer test-secret"},
+            )
+        self.assertEqual(status, 400)
+        self.assertIn("Invalid product or provider review status", body)
+
     def test_unknown_route_returns_404(self):
         status, _, body = self.request("/not-a-real-page")
         self.assertEqual(status, 404)
