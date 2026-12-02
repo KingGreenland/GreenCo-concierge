@@ -215,13 +215,25 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertIn("authenticated", body)
 
+    def test_admin_can_review_existing_registrations_when_public_intake_is_closed(self):
+        with patch.dict(os.environ, {"PARTICIPATION_INTAKE_ENABLED": "false", "DATABASE_URL": "postgresql://configured", "ADMIN_TOKEN": "test-secret"}):
+            with patch("app.database.initialize"):
+                with patch("app.database.list_participation_enrollments", return_value=[]) as listing:
+                    status, _, body = self.request(
+                        "/api/admin/participation-enrollments",
+                        headers={"Authorization": "Bearer test-secret"},
+                    )
+        self.assertEqual(status, 200)
+        self.assertIn('"enrollments": []', body)
+        listing.assert_called_once_with()
+
     def test_participation_admin_endpoint_requires_authentication(self):
         status, _, body = self.request("/api/admin/participation-enrollments")
         self.assertEqual(status, 401)
         self.assertIn("authentication required", body)
 
     def test_participation_review_status_requires_admin_and_valid_status(self):
-        with patch.dict(os.environ, {"PARTICIPATION_INTAKE_ENABLED": "true", "DATABASE_URL": "postgresql://configured", "ADMIN_TOKEN": "test-secret"}):
+        with patch.dict(os.environ, {"PARTICIPATION_INTAKE_ENABLED": "false", "DATABASE_URL": "postgresql://configured", "ADMIN_TOKEN": "test-secret"}):
             with patch("app.database.initialize"):
                 with patch("app.database.update_participation_enrollment_status", return_value={"id": 7, "status": "reviewing"}) as update:
                     status, _, body = self.request(
