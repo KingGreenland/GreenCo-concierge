@@ -73,6 +73,19 @@ SCHEMA_STATEMENTS = (
     """,
     "CREATE INDEX IF NOT EXISTS participation_products_enrollment_idx ON participation_products (enrollment_id)",
     """
+    CREATE TABLE IF NOT EXISTS participation_product_review_events (
+        id BIGSERIAL PRIMARY KEY,
+        product_id VARCHAR(80) NOT NULL REFERENCES participation_products(product_id) ON DELETE RESTRICT,
+        previous_verification_status VARCHAR(24) NOT NULL,
+        new_verification_status VARCHAR(24) NOT NULL,
+        previous_provider_status VARCHAR(24) NOT NULL,
+        new_provider_status VARCHAR(24) NOT NULL,
+        review_note TEXT,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+    """,
+    "CREATE INDEX IF NOT EXISTS participation_product_reviews_idx ON participation_product_review_events (product_id, created_at DESC)",
+    """
     CREATE TABLE IF NOT EXISTS participation_agreements (
         id BIGSERIAL PRIMARY KEY,
         agreement_ref VARCHAR(48) NOT NULL UNIQUE,
@@ -327,3 +340,44 @@ def list_participation_adjustments(limit=200):
             """,
             (limit,),
         ).fetchall()
+
+
+def update_participation_product_review(product_id, verification_status, provider_status, review_note=None):
+    """Admin review only; agreement acceptance remains a separate customer action."""
+    with connection() as conn:
+        previous = conn.execute(
+            """
+            SELECT product_verification_status, provider_coverage_status
+            FROM participation_products
+            WHERE product_id = %s
+            FOR UPDATE
+            """,
+            (product_id,),
+        ).fetchone()
+        if previous is None:
+            return None
+        updated = conn.execute(
+            """
+            UPDATE participation_products
+            SET product_verification_status = %s,
+                provider_coverage_status = %s,
+                updated_at = NOW()
+            WHERE product_id = %s
+            RETURNING product_id, product_verification_status,
+                      provider_coverage_status, agreement_status, updated_at
+            """,
+            (verification_status, provider_status, product_id),
+        ).fetchone()
+        conn.execute(
+            """
+            INSERT INTO participation_product_review_events (
+                product_id, previous_verification_status, new_verification_status,
+                previous_provider_status, new_provider_status, review_note
+            ) VALUES (%s, %s, %s, %s, %s, %s)
+            """,
+            (
+                product_id, previous["product_verification_status"], verification_status,
+                previous["provider_coverage_status"], provider_status, review_note,
+            ),
+        )
+        return updated
