@@ -35,7 +35,7 @@ def calculate_product_participation(
         raise ValueError("Rate must be between 0% and 100%")
 
     qualifying_base_minor = gross_amount_minor - sales_tax_minor - refunded_ex_tax_minor
-    # Integer half-up rounding to the nearest cent.
+    # Integer half-up rounding to the nearest minor unit.
     greenco_share_minor = (
         qualifying_base_minor * rate_basis_points + BASIS_POINT_DENOMINATOR // 2
     ) // BASIS_POINT_DENOMINATOR
