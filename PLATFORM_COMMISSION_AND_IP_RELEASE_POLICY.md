@@ -72,3 +72,7 @@ The initial GreenCo capital ceiling remains **$300**. No paid service, model/API
 The website and application have product participation registration, product/provider review records, agreement evidence records, transaction-ledger foundations and an administrative IP clearance workflow. These are not equivalent to a live marketplace payment system.
 
 As of this policy version, provider OAuth/onboarding, signed production webhooks, live commission collection/splitting, vendor payouts and the separate AI reviewer worker are not confirmed live. The IP reviewer source exists, but it must not be described as operational until its separate service is deployed and tested. The public website must continue to disclose these limitations accurately.
+
+## 8. Production integration boundary
+
+The administrative IP clearance registry and API are a workflow scaffold. They do not yet automatically block a manufacturing system, product publication pipeline or external vendor storefront. Until those integrations are built and end-to-end tested, the operating rule is that GreenCo personnel must not authorize production or public release without a recorded clearance case and human approval. Do not advertise automatic enforcement as active.
