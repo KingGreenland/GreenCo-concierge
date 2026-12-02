@@ -1,0 +1,370 @@
+# GreenCo Global — AI-Directed End-to-End Product Creation, Sales and Manufacturing System
+
+**Status:** Master system architecture and implementation specification. This document defines the target system; it does not claim that the workflows, AI agents, supplier network, production facilities, sales integrations or payment functions are already operational.
+
+## 1. Mission and customer experience
+
+GreenCo is a one-stop creation-to-delivery service. A customer can describe an idea, need or desired product in ordinary language. A Project Director AI coordinates the work required to turn that brief into a researched, designed, costed, funded, manufacturable and deliverable product.
+
+The customer experiences one project, one accountable Project Director, one coordinated plan and one customer-facing progress record. Behind that experience, specialist AI agents research and coordinate the work across design, engineering, market demand, finance planning, sourcing, manufacturing, quality, logistics and sales operations.
+
+The target outcome is not merely a design file or supplier list. It is a finished product delivered to the agreed customer or sales channel, subject to approved scope, funding, legal requirements, qualified human/manufacturer approvals and verified supply-chain capability.
+
+**Core operating rule:** AI coordinates the complete lifecycle; each external commitment and safety-critical physical action remains within the authority of the customer, qualified professionals, contracted suppliers and authorized facility personnel.
+
+## 2. End-to-end lifecycle
+
+1. **Customer intake:** Capture the idea, intended use, target customers, market/geography, constraints, quantity expectations, target price range, budget, timing, product category, IP/confidentiality needs and customer-directed choices. Create an isolated project and preserve the original brief.
+2. **Discovery and clarification:** Project Director identifies missing requirements, separates mandatory requirements from preferences, creates measurable acceptance criteria and asks only necessary questions.
+3. **Research:** Specialist agents investigate existing products, patents/public technical information, standards, regulations, materials, processes, competitors, market evidence, pricing comparables and potential demand. Record sources, dates, jurisdiction, confidence and unresolved questions.
+4. **Concept and engineering:** Generate alternative concepts, product architecture, calculations, CAD/software assets, product structure, preliminary BOM, materials and process requirements. Label assumptions and unverified engineering estimates.
+5. **Feasibility and design review:** Assess technical feasibility, safety, reliability, maintainability, accessibility, environmental impacts, IP/freedom-to-operate questions and design-for-manufacture. Escalate regulated or safety-critical issues to qualified professionals.
+6. **Demand and commercial model:** Estimate customer segments, use cases, competing offers, realistic price bands, expected unit economics, sales channels and demand scenarios. Distinguish observed orders/commitments from surveys, expressions of interest and speculative forecasts.
+7. **Prototype and validation:** Prepare prototype scope and quote plan; coordinate customer-funded prototype work; define functional, performance, safety, usability, durability and acceptance tests. Preserve failed tests, changes and retests.
+8. **Global supply-chain design:** Decompose the approved product into components and processes; search existing qualified facilities globally; qualify suppliers; design logistics routes; select final assembly location unless customer specifies it.
+9. **Cost and funding plan:** Build a product-specific, line-item estimate and milestone budget. Offer the agreed development-fee route, optional customer-owned external income incubation where lawful, and independently researched financing pathways. Never treat speculative returns as committed funding.
+10. **Production readiness:** Obtain current written quotes, capacity confirmations, lead-time commitments, quality plans, tooling/material confirmations, compliance reviews and customer approvals. Produce a version-controlled manufacturing package.
+11. **Sales-led production planning:** Convert approved demand, orders, inventory targets and realistic sales scenarios into production quantities constrained by verified end-to-end capacity and working capital.
+12. **Manufacturing and fulfillment:** Coordinate component production, inspection, shipment, receiving, final assembly, testing, packaging, shipping and delivery. Suppliers and authorized personnel retain responsibility for their facilities and production release.
+13. **After-sales and evolution:** Track warranty/returns/defects, customer feedback, supplier performance, product reliability and sales results. Run evidence-based product reviews and propose upgrades for customer approval.
+
+## 3. AI command and specialist organization
+
+### Project Director AI
+One Project Director owns the project workflow. It:
+- translates customer intent into requirements and work packages;
+- assigns tasks to specialist agents based on capability and permissions;
+- maintains dependencies, versions, schedules, budgets, risks and decisions;
+- checks evidence and consistency between design, demand, costing and production plans;
+- identifies bottlenecks and escalates unresolved decisions;
+- presents customer approval gates;
+- creates the final delivery and handoff record.
+
+### Specialist agents
+Create independently permissioned roles for:
+- customer discovery and requirements;
+- research, patents and standards;
+- market intelligence and competitive pricing;
+- product design and engineering;
+- materials and process engineering;
+- software/electronics/mechanical specialists as needed;
+- design-for-manufacture and quality engineering;
+- supplier/manufacturer discovery and qualification;
+- procurement and component coordination;
+- capacity, bottleneck and production planning;
+- finance, project costing and funding research;
+- sales forecasting, order management and inventory;
+- logistics, customs and fulfillment research;
+- compliance, privacy, security and safety review;
+- customer support and product evolution.
+
+Agents return structured work products with source evidence, assumptions, confidence, version, limitations and recommended next action. The Project Director reconciles conflicting results rather than silently choosing whichever answer looks favorable.
+
+### Permission model
+AI may autonomously perform approved internal research, draft designs and documents, compare evidence, run simulations on authorized data, calculate estimates, monitor approved milestones and prepare recommendations. AI must not autonomously accept contracts, spend money, change approved budgets, place purchase orders, select an unapproved substitute, publish confidential work, transfer IP, initiate customer payments, execute trades, release products, or operate physical machinery.
+
+Use least-privilege, project-scoped permissions, immutable audit events, revocable credentials, approval records and versioned outputs. An agent cannot grant itself new permissions or bypass a stage gate.
+
+## 4. Product definition, engineering and design control
+
+Each product receives a unique product and revision identity. Maintain:
+- customer requirements and acceptance criteria;
+- product architecture and subsystem/component breakdown;
+- drawings, CAD, source files and neutral exchange formats;
+- BOM with part numbers, quantities, revisions and approved alternates;
+- materials, grades, finishes, tolerances, interfaces and critical-to-quality characteristics;
+- calculations with units, methods, input sources and uncertainty;
+- process routes, tooling, fixtures and equipment requirements;
+- prototype and production test plans;
+- hazards, safety assumptions and applicable compliance questions;
+- design decisions, change requests, approvals and superseded revisions.
+
+A design change triggers impact analysis across fit, function, materials, supplier capability, tooling, cost, quality, regulatory status, inventory, delivery schedule and existing orders. Do not mix revisions or substitute materials/components without the required approvals and revalidation.
+
+## 5. Global existing-capability-first manufacturing framework
+
+### Facility discovery and qualification
+Search the global directory by actual facility capability, not merely company marketing descriptions. Classify each facility by:
+- manufacturing process and specialist category;
+- material families and restrictions;
+- machine/equipment capability, work envelope, tooling and accuracy evidence;
+- prototype, pilot and mass-production scale;
+- assembly, integration and test capability;
+- demonstrated capacity and current available slots;
+- quality controls, inspection, calibration and relevant certifications;
+- workforce, shifts, maintenance and continuity;
+- geographic location, export/import constraints and logistics;
+- commercial terms, quote validity, lead time and total landed cost;
+- security, confidentiality and authorized technical interfaces.
+
+Supplier states must distinguish applicant, identity checked, evidence reviewed, agreement executed, qualified for specified process, job-specific confirmed, suspended and expired. Do not label a supplier verified beyond the checks actually completed.
+
+### Existing infrastructure before new setup
+Use qualified existing facilities wherever possible. Before proposing new machinery, tooling or a new plant, compare:
+1. another qualified existing supplier;
+2. approved multi-supplier allocation;
+3. approved subcontracting;
+4. design-for-manufacture or process alternatives;
+5. supplier capacity improvements;
+6. only then, new tooling/equipment/facility investment.
+
+Any new setup option requires a documented capability gap, alternatives, full installed cost, lead time, utilities, training, maintenance, calibration and explicit customer approval.
+
+### Multi-factory component production
+A product may have components manufactured in different facilities and countries. The system must:
+- create a parent/child BOM and component revision map;
+- allocate each part to a qualified specialist facility;
+- verify interface compatibility and revision consistency;
+- coordinate RFQs, quantities, slots and due dates;
+- define component inspection and release checkpoints;
+- track lots, serials, quality records and shipment status;
+- plan customs, insurance, packaging, route and receiving windows;
+- coordinate delivery to the selected final assembly facility;
+- retain traceability from finished unit back to component and material lots.
+
+### Final assembly selection
+Unless the customer specifies the final assembly location, search globally for the most suitable qualified existing assembly facility. Compare integration capability, workforce, equipment, test capability, quality, capacity, reliability, total cost, schedule, customs and logistics. If the customer specifies the location, honor it and disclose any capability gap. Never silently relocate final assembly. If the designated site cannot safely or technically perform the work, pause and request a decision.
+
+## 6. Supply-chain reliability and executable continuity
+
+Price is only one factor. Assess every critical supplier, process, inspection, transport and assembly step using dated evidence:
+- actual versus nameplate capacity;
+- demonstrated conforming output and yield;
+- on-time-in-full delivery and lead-time variation;
+- defects, scrap, rework and corrective-action closure;
+- equipment uptime, maintenance and critical-machine dependencies;
+- upstream material sources and single-source exposure;
+- workforce and shift coverage;
+- quality system scope and certification evidence;
+- route, customs, freight and receiving reliability;
+- business continuity and lawful operational risk signals.
+
+Record evidence source, date, observation period, sample size, confidence and gaps. Self-reported claims without evidence remain provisional.
+
+### Bottleneck calculation
+Calculate usable conforming capacity for each required component and process after yield, scrap, rework, shift availability, maintenance, reservations, material limits and lead time. Convert component rates into finished-product equivalents using BOM quantities. Include parallel supplier capacity only where suppliers are qualified, compatible and genuinely available. Include inspection, assembly, testing, receiving and logistics constraints.
+
+The effective finished-product rate is the constrained end-to-end rate across all required component streams and downstream steps—not the highest factory capacity and not simply the lowest raw units/month figure. Report:
+- theoretical and demonstrated capacity separately;
+- units of each component needed per finished unit;
+- yield and expected conforming output;
+- limiting step and evidence;
+- inventory coverage and stockout exposure;
+- realistic weekly/monthly output range;
+- lead-time range and confidence;
+- cost and delivery impact of alternative production rates.
+
+If a bottleneck appears, investigate qualified alternates, split sourcing, approved extra shifts/tooling/process improvements, controlled buffers or phased production. If no reliable improvement exists, slow production to the verified sustainable rate. Never use an unqualified source merely to increase volume.
+
+## 7. Sales and demand as the production driver
+
+Production quantities must be tied to a documented demand plan, not to an arbitrary factory target.
+
+Maintain separate demand classes:
+- **Confirmed demand:** paid, accepted customer orders or enforceable purchase commitments, after checking cancellation/return terms.
+- **Committed channel demand:** documented retailer/distributor orders or agreed purchase commitments.
+- **Qualified pipeline:** prospects with evidence of buying intent, clearly not yet orders.
+- **Forecast demand:** statistical or scenario estimate based on historical sales, seasonality, conversion and market evidence.
+- **Exploratory interest:** surveys, waitlists, clicks or expressions of interest; never treat these as guaranteed sales.
+
+For each SKU/variant and region, forecast demand over the replenishment lead time and planning horizon. Consider actual sales velocity, backlog, seasonality, channel conversion, price changes, returns, cancellations, promotion effects, inventory, shelf life, obsolescence and available working capital. Track forecast accuracy and bias over time.
+
+Production planning uses:
+- confirmed backlog and delivery dates;
+- conservative demand scenarios;
+- on-hand saleable inventory and inventory in transit;
+- safety stock policy approved for that product;
+- supplier and end-to-end replenishment lead time;
+- minimum order quantities and batch/setup costs;
+- cash actually available and approved for the build;
+- storage, shelf-life and obsolescence risks;
+- capacity and quality constraints.
+
+A replenishment recommendation can be calculated as forecast demand during replenishment lead time plus approved safety stock, less usable on-hand inventory and confirmed inbound stock, adjusted for backlog, cancellations and constraints. This is a planning method, not an automatic purchase order.
+
+Show low/base/high demand scenarios and resulting production quantities, inventory exposure, cash requirements, expected stockout risk and unsold-stock risk. Do not manufacture speculative volume solely because a factory offers a discount. Do not promise sales, demand or sell-through. The customer or authorized business owner approves launch assumptions, inventory policy, production quantities and purchase commitments.
+
+## 8. Product costing, pricing and customer funding
+
+For each design and revision, generate a dated, sourced cost model:
+- engineering and development;
+- prototype and validation;
+- materials and component production;
+- tooling, setup and amortization assumptions;
+- assembly and testing;
+- quality inspection and certification;
+- packaging and labeling;
+- freight, insurance, customs, duties and taxes;
+- warehousing, fulfillment and returns;
+- channel/distributor/payment fees;
+- warranty, support and contingency assumptions.
+
+Show low/base/high cases, quote expiry, currency, quantity breaks, minimum orders, lead-time assumptions, exclusions, uncertainty and source. Distinguish supplier quotes from AI estimates. Calculate unit cost and total landed cost at multiple volumes. Show gross-margin scenarios at proposed selling prices without implying the market will accept them.
+
+Funding routes:
+1. customer-approved GreenCo development fee and milestones;
+2. optional independent financing, grants, loans or other eligible external capital;
+3. optional customer-owned income incubation account with an eligible regulated provider, only where separately approved and legally supported.
+
+No trading or investment return is guaranteed. Trading is not mandatory for product development. Customer assets remain outside GreenCo custody and control. Only settled funds actually available and explicitly authorized count as project funding. GreenCo does not pay customer-specific manufacturing, tooling, inventory, freight or production from its own operating capital. The customer approves and contracts the suppliers unless a separate authorized arrangement is established.
+
+Keep development fees, customer project budgets, external finance, customer investment assets, manufacturing purchase orders and any product-specific revenue participation separate in the ledger. Record estimates, quotes, approvals, invoices, commitments, payments, refunds and remaining budget. No live financial services, brokerage, custody, automated trading or fundraising until jurisdiction-specific legal and provider controls are approved.
+
+## 9. Production execution and fulfillment control
+
+For every approved build, create a build ID and execution plan containing:
+- product and BOM revisions;
+- approved quantity and customer authorization;
+- suppliers, facilities and component allocations;
+- written capacity and delivery confirmations;
+- component milestones and inspection holds;
+- critical path and schedule buffers;
+- shipment routes and receiving windows;
+- final assembly instructions and test criteria;
+- packaging and labeling;
+- delivery destination and fulfillment method;
+- cost commitments, contingency and decision owners.
+
+Status flow: planned → awaiting approvals → supplier-confirmed → components in production → component inspection → ready to ship → in transit → received/accepted → assembly scheduled → assembling → final test/inspection → approved for release → shipped → delivered → closed.
+
+Use explicit exception states for supplier delay, quality hold, shortage, customs hold, damaged shipment, engineering change, funding shortfall and customer decision required. Never mark a build ready when required parts or approvals are missing. No unapproved substitutions, quantity increases or schedule promises.
+
+Manufacturers control their own processes, machine operation, safety and release. GreenCo coordinates status, evidence, escalation and customer communication but cannot guarantee interruption-free production. Continuity means investigating risks, maintaining qualified alternatives and responding early—not claiming that stoppages are impossible.
+
+## 10. Machine and industrial network boundary
+
+Start with offline manufacturing packets and secure document exchange. Progress only with written facility authorization to read-only capability/telemetry, then offline program preparation and controlled signed job-package transfer. Use vendor-supported interfaces, segmented OT networks, least privilege, authenticated encrypted transfer, revocable credentials, signed/versioned files, malware checks, machine identity verification, unit/coordinate/tool-offset checks, approved simulation, immutable logs and rollback.
+
+AI does not receive unrestricted industrial control access, bypass PLCs, guards, interlocks, emergency stops or safety controls, or autonomously start equipment. Manufacturer engineering and authorized operators independently validate setup and initiate production. Any future remote control requires separate hazard analysis, cybersecurity, legal, insurance, facility and owner approval.
+
+## 11. Customer-facing one-stop workspace
+
+Each customer sees:
+- conversational creation brief and project requirements;
+- Project Director and specialist work status;
+- research sources and confidence;
+- design previews and revision comparisons;
+- cost and pricing examples;
+- demand scenarios and proposed quantities;
+- funding route and project budget;
+- manufacturer/supplier shortlist and evidence;
+- component sourcing map and final assembly plan;
+- production milestones and delivery tracking;
+- quality results, issues and corrective actions;
+- approvals required and decision history;
+- final deliverables and product documentation.
+
+Provide ordinary-language revision requests. Customer instructions and approved changes are timestamped and versioned. Keep private projects private by default. External specialists see only the minimum authorized project materials. Customer can pause, cancel or change scope subject to accepted contracts and supplier commitments.
+
+## 12. Data and software architecture
+
+Build as modular services with stable APIs and project-scoped access:
+- identity, organizations, roles and consent;
+- tenant-isolated project/workspace service;
+- product requirements, designs and revision control;
+- agent orchestration, task queue and tool permissions;
+- research sources and evidence registry;
+- market, demand and sales analytics;
+- supplier/facility directory and qualification;
+- BOM, sourcing and quote management;
+- capacity, bottleneck and production planning;
+- project budget, invoices and approval ledger;
+- build execution, quality and traceability;
+- shipping, fulfillment and customer support;
+- notifications, audit log and reporting.
+
+Core records include Customer, Organization, Project, Product, ProductRevision, Requirement, DesignArtifact, BOM, Component, Supplier, Facility, Capability, Qualification, Agreement, Quote, DemandSignal, SalesOrder, Forecast, InventoryLot, CapacitySnapshot, ProductionPlan, Build, PurchaseCommitment, Shipment, Inspection, Nonconformance, Approval, BudgetEntry, FundingSource, Task, AgentRun, EvidenceSource and AuditEvent.
+
+All important records require stable IDs, timestamps, ownership/tenant scope, revision or status, provenance and audit history. Enforce tenant isolation at the database and API layers. Never rely on a UI filter as the only privacy boundary. Encrypt sensitive data, minimize retention, support access revocation and log external sharing.
+
+## 13. Human approval and responsibility matrix
+
+| Activity | AI role | Required authority |
+|---|---|---|
+| Research, compare, draft, calculate | Perform within approved scope | Project Director review |
+| Product design and simulations | Prepare alternatives and test evidence | Qualified review where required; customer design approval |
+| Supplier discovery and ranking | Research and recommend | Customer selection and supplier acceptance |
+| Quotes and cost plans | Collect/compare/estimate | Customer approves scope and budget |
+| Funding research | Explain options and risks | Customer decision; licensed provider/professional where required |
+| Purchase orders and contracts | Prepare drafts | Authorized customer/business signer |
+| Design substitutions or revisions | Analyze impact and propose | Customer and affected manufacturer approval |
+| Production scheduling | Calculate and coordinate | Customer and supplier confirmation |
+| Machine setup and operation | Prepare approved documentation only | Manufacturer engineer/operator |
+| Quality release | Organize records and flag gaps | Manufacturer's authorized quality/release authority |
+| Product publication and sales launch | Prepare materials and forecasts | Product owner/customer approval |
+| Customer payment, trading or custody | No autonomous activation | Authorized provider, legal controls and explicit launch approval |
+
+## 14. Implementation roadmap
+
+**Phase 1 — Working Concierge foundation**
+- authenticated customer accounts and tenant-isolated workspaces;
+- structured conversational intake;
+- Project Director task/status engine;
+- project stages, approvals, versioned decisions and audit log;
+- customer-facing dashboard and notifications;
+- project budget and milestone ledger.
+
+**Phase 2 — Product creation engine**
+- product requirements and revision records;
+- research/evidence registry;
+- specialist agent task interfaces and safe tool permissions;
+- design artifact storage and review;
+- cost model and pricing comparison;
+- prototype scope and validation records.
+
+**Phase 3 — Global supplier intelligence**
+- manufacturing taxonomy;
+- manufacturer/facility applications and evidence review;
+- agreement status and capability directory;
+- supplier qualification and reliability scorecards;
+- RFQ and quote comparison;
+- global component sourcing and final assembly matching.
+
+**Phase 4 — Demand-to-production planning**
+- sales order and demand signal records;
+- forecast scenarios and forecast accuracy;
+- inventory and replenishment planning;
+- BOM-based capacity conversion and bottleneck analysis;
+- production quantity recommendation;
+- build schedule, approvals and exception handling.
+
+**Phase 5 — Execution and delivery**
+- component lot and inspection tracking;
+- shipment and customs milestone tracking;
+- assembly, final test and traceability records;
+- customer delivery and after-sales support;
+- supplier performance monitoring and continuity alerts.
+
+**Phase 6 — Controlled industrial integrations**
+- pilot document-only handoff with one consenting manufacturer;
+- read-only capability/telemetry where authorized;
+- controlled signed job-package transfer and operator-controlled production;
+- expand only after security, safety, legal, insurance and operational reviews.
+
+**Phase 7 — Regulated finance and commerce integrations**
+- payment and invoicing providers;
+- external funding discovery;
+- any investment or trading functionality only after separate legal, licensing, provider, security and risk approval;
+- no customer asset custody or autonomous live trading by default.
+
+## 15. Acceptance criteria for the complete system
+
+A product is not considered production-ready until the system can demonstrate:
+1. approved customer requirements and design revision;
+2. traceable BOM and engineering assumptions;
+3. documented demand and sales scenarios;
+4. sourced, dated product cost and price examples;
+5. customer-approved funding and project budget;
+6. qualified component suppliers and final assembly facility;
+7. written, job-specific capacity and quote confirmations;
+8. end-to-end bottleneck and sustainable output calculation;
+9. approved production quantity and schedule;
+10. inspection, traceability, logistics and exception plans;
+11. signed customer/supplier agreements and required approvals;
+12. final product test, quality release and delivery evidence.
+
+The complete service is measured by accepted, deliverable outcomes—not by how many agents ran or how many suppliers were listed.
+
+## 16. Current implementation truth
+
+This master specification combines the existing GreenCo incubation and manufacturing direction into one operating architecture. The previously committed manufacturing and incubation documents remain supporting specifications. The live website currently does not provide the complete AI orchestration, authenticated project workspace, global qualified supplier network, live sales forecasting, production execution, payment/funding integration, shipping integration or autonomous factory operation described here. Those capabilities must be implemented and tested in phases.
