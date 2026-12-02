@@ -77,10 +77,14 @@ The first application milestone should be a private admin workspace plus a real 
 - No automatic financial or contractual actions.
 
 ### Phase 4 — accounts and commerce
+- Follow `PAYMENT_RAILS_POLICY.md` for the researched payment-method portfolio and agent routing rules.
+- Stripe is the initial primary payment processor; add bank rails and wallets only when enabled and eligible for the merchant account.
 - Owner creates and authorizes the merchant account.
 - Service prices, fulfillment terms, cancellation and refund policies are approved.
 - Checkout uses the provider's hosted or tokenized flow.
-- Test transactions and webhook verification pass before live payments.
+- Test transactions, webhook signature verification, idempotency and reconciliation pass before live payments.
+- AI agents may compare methods and reconcile records, but cannot approve payments, payouts, refunds, transfers, investment transactions or live routing changes.
+- Bitcoin, stablecoin custody, customer-to-customer transfers and brokerage/investment features are separate later phases requiring provider approval and compliance review.
 
 ### Phase 5 — marketplace and analytics
 - Identity, moderation, dispute and fraud controls are defined.
