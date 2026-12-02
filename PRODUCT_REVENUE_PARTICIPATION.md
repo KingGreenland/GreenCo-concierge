@@ -131,3 +131,8 @@ The global enrollment form also accepts optional non-secret provider-side mercha
 
 
 The enrollment now distinguishes the sales marketplace/storefront from the payment processor/provider. This matters because a product may be sold through one platform while payments are processed by another. Provider account, catalog/product and price/plan identifiers are matched against the payment provider's authenticated events, not merely the storefront name.
+
+
+For a future real-time event match, the enrollment separates the sales marketplace/storefront from the payment processor. Optional non-secret provider account, provider product/catalog and price/plan identifiers are captured. A ledger event is not eligible unless the server adapter can match the provider, merchant account and provider product reference exactly; if the required mapping is missing, the product remains ineligible even if registration was accepted.
+
+An open dispute is recorded as an auditable dispute event with no immediate GreenCo-share reversal. A final provider-confirmed chargeback or refund is recorded as a separate adjustment. Duplicate event IDs are accepted only when their transaction/amount data exactly match the original event; conflicting retries are rejected. Cumulative refund/chargeback adjustments cannot exceed the original qualifying base.
