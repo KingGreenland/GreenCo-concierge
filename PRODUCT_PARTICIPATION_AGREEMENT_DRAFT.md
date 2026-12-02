@@ -17,7 +17,8 @@ This template is for review and completion by GreenCo and the customer. Do not e
 - Payment processor / provider: [PROVIDER]
 - Provider merchant account reference: [ACCOUNT]
 - Provider product/catalog ID and price/plan ID: [PROVIDER IDS]
-- Transaction currency or asset: [CURRENCY / ASSET CODE]
+- Transaction / sales currency or asset: [CURRENCY / ASSET CODE]
+- Preferred settlement / payout currency (if different): [CURRENCY / ASSET CODE OR SAME AS TRANSACTION CURRENCY]
 
 Only the exact product identified above is covered. A separate product requires its own product ID and separately accepted agreement.
 
@@ -37,7 +38,7 @@ For each provider-confirmed successful payment for the covered product:
 4. Do not deduct payment-processing fees before calculating GreenCo's 5%.
 5. Apply 5% to the remaining non-negative qualifying amount.
 
-The customer retains the remaining 95% before payment-processing fees and other separately disclosed charges. Calculations use integer minor units appropriate to the transaction currency or asset. Currency precision must be confirmed for the selected provider and asset.
+The customer retains the remaining 95% before payment-processing fees and other separately disclosed charges. Calculations use integer minor units appropriate to the transaction currency or asset. Currency precision must be confirmed for the selected provider and asset. Any different payout/settlement currency is provider-reported separately; no exchange rate or conversion is assumed in the 5% calculation.
 
 Example: a 100.00-unit qualifying sale with no tax or refund produces a 5.00-unit GreenCo participation amount and a 95.00-unit customer remainder, before processing fees.
 
