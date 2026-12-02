@@ -601,6 +601,7 @@ def record_external_participation_agreement(data):
                 accepted_at, effective_at, expires_at, accepted_by_email,
                 acceptance_method, acceptance_evidence_ref, acceptance_recorded_at
             ) VALUES (%s, %s, %s, %s, 'accepted', %s, %s, %s, %s, %s, %s, NOW())
+            ON CONFLICT (product_id, version) DO NOTHING
             RETURNING id, agreement_ref, product_id, version, terms_sha256,
                       status, accepted_at, effective_at, expires_at,
                       accepted_by_email, acceptance_method, acceptance_evidence_ref
@@ -611,6 +612,8 @@ def record_external_participation_agreement(data):
                 method, evidence_ref,
             ),
         ).fetchone()
+        if agreement is None:
+            raise ValueError("An agreement with this product ID and version is already recorded")
         conn.execute(
             "UPDATE participation_products SET agreement_status = 'accepted', updated_at = NOW() WHERE product_id = %s",
             (product_id,),
