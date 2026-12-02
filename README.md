@@ -31,6 +31,12 @@ The tests cover the homepage, private admin page, privacy and terms routes, heal
 - Health endpoint at `/health` and JSON status at `/api/status` (includes a read-only `SELECT 1` database connectivity check; reports only a boolean)
 - Baseline HTTP security headers and no-store handling for private/admin responses
 
+## Create All Needs — coordinated end-to-end delivery
+
+The public service catalog now includes Create All Needs, a proposed universal project concierge. It is designed to discover existing programs and services, coordinate specialist agents and approved integrations, create or adapt components, combine them into one deliverable, validate the result and prepare a customer-ready handoff. The design includes a versioned tool registry, project dependency graph, quality gates and governed self-improvement loop. See [AGENT_PLATFORM_PLAN.md](AGENT_PLATFORM_PLAN.md).
+
+This is a product direction and public service description, not a claim that the autonomous orchestration engine is active. Tool discovery, agent coordination, code execution, client accounts and checkout require implementation and testing before launch.
+
 ## Research and custom software development concierge
 
 The public service catalog now includes custom software and application development, code repair/modernization, and research/technical feasibility request categories. The intended customer workflow is requirements discovery, cited web research, scoped quote, customer approval, isolated code generation/adaptation, automated testing, security review and documented delivery. See [AGENT_PLATFORM_PLAN.md](AGENT_PLATFORM_PLAN.md) for the architecture, security controls, commercial workflow and activation gates.
