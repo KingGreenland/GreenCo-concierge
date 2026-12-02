@@ -383,7 +383,7 @@ def list_participation_products(limit=200):
                    p.transaction_currency, p.platform_account_ref, p.platform_product_ref, p.platform_price_ref,
                    p.product_verification_status,
                    p.provider_coverage_status, p.agreement_status,
-                   p.participation_rate_bps, p.created_at, e.full_name, e.email,
+                   p.participation_rate_bps, p.created_at, e.full_name, e.email, e.payout_currency AS preferred_payout_currency,
                    e.enrollment_ref, review.review_note AS latest_review_note,
                    review.created_at AS latest_review_at,
                    mapping.review_note AS latest_mapping_note,
