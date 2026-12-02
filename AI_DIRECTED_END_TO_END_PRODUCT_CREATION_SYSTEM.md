@@ -426,3 +426,39 @@ The AI Project Director detects the trigger, assembles the evidence, calculates 
 ### Reporting and safeguards
 Provide a product-line dashboard with sales trend, production output, inventory, backlog, unit economics, committed costs, forecast cash requirement and continuation decision status. Set review thresholds per product based on its sales cycle and lead time; do not impose one arbitrary decline percentage across all products. Flag poor data quality and seasonality. A decline alert is a request for review, not an automatic shutdown. A single sales spike is not sufficient evidence to scale production without checking repeatability, orders, capacity and cash.
 
+## 18. Ninety-day product incubation and redesign lifecycle
+
+### Proposed model
+For suitable products—especially new-market offerings, fast-moving categories, experimental concepts and products whose value depends on changing technology or customer preferences—use a 90-day incubation and redesign cycle as the default review horizon. This is a proposed product-lifecycle model, not a universal expiration rule. Product category, safety requirements, sales cycle, seasonality, supplier lead times, customer commitments and demonstrated stability determine whether the cadence is appropriate.
+
+The 90-day cycle is a decision point: assess whether the current version should continue, be improved, be repositioned, spawn a new product variant, pause, or retire. It does not mean every product must be physically redesigned or replaced every three months.
+
+### Cycle stages
+1. **Days 1–30 — Launch and observe:** establish the approved baseline, market positioning, target users, pricing assumptions, sales channels, product quality measures and initial demand evidence. Capture actual orders, sales, returns, customer feedback, support issues and production performance.
+2. **Days 31–60 — Analyze and experiment:** compare actual performance with the original hypotheses; research competitor and technology changes; identify product defects, unmet needs, price/channel issues and adjacent opportunities. Prepare low-cost experiments and redesign candidates. Do not change production design without approval.
+3. **Days 61–90 — Decide and prepare next version:** compare evidence and unit economics; test approved candidates against the current baseline; prepare a versioned recommendation and business case. The product owner chooses to maintain the current version, approve a redesign, reposition, launch a variant, extend the incubation period, pause, or discontinue.
+
+For established products, the review may be lighter and focused on performance, maintenance and whether a material change is justified. For products with long certification, tooling or procurement lead times, decisions must be scheduled early enough to avoid unsafe or uneconomic last-minute changes.
+
+### New-market incubation
+Treat selected products as market experiments with a defined learning objective, target segment, capped and approved budget, measurable success criteria and review date. Use limited pilot quantities or make-to-order where practical. Distinguish paid sales and repeat purchases from expressions of interest, free trials and forecast demand. Do not scale production solely because an experiment generates attention.
+
+Each cycle should answer:
+- Is there evidence customers will pay at the proposed price?
+- Which customer segment and use case show the strongest verified demand?
+- Are unit economics and contribution margin sustainable at realistic volumes?
+- Are quality, returns, support and reliability acceptable?
+- Can the qualified supply chain meet the next-cycle quantity and schedule?
+- Does redesign solve a measured problem or improve a measurable outcome?
+- Is the next experiment worth its cost compared with maintaining or stopping?
+
+### Version and production transition
+A redesign creates a new product revision or distinct SKU where appropriate. Assess compatibility, certification, tooling, supplier qualification, inventory obsolescence, service/spares, warranties, existing customer orders and changeover cost. Do not silently mix versions. Sell through, rework, hold or retire existing inventory only under an approved disposition plan.
+
+Production follows verified sales and approved demand plans for the current version. A new version's production starts only after design approval, validation, supplier readiness, funding and an approved demand/launch plan. Where possible, pilot the redesign before committing to volume. Preserve the prior version's records and support obligations.
+
+### Ownership and cost decision
+The Project Director prepares the 90-day evidence report and recommends next steps. The creator/customer decides whether to fund a redesign, continue the current product, test a new market, maintain the line, pause or discontinue. No automatic redesign spend, new tooling, inventory build, supplier commitment or product retirement is permitted. The proposal must state who pays, the approved budget, expected learning or benefit, and stop conditions.
+
+### Product lifespan is evidence-led
+A 90-day cycle may become the practical lifespan of a market version for some products, after which a refreshed version or new market position is considered. It is not a promise that the product or customer relationship ends after 90 days. Successful products may remain active for many cycles; stable products may remain unchanged; unsuccessful products may be retired earlier after obligations are addressed. Measure lifecycle success by customer value, sales quality, margin, reliability, learning and responsible capital use—not by the number of redesigns.
