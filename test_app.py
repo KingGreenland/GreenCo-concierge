@@ -152,6 +152,7 @@ class ConciergeHTTPTests(unittest.TestCase):
             "country_code": "Curaçao",
             "product_id": "GC-PROD-001", "product_name": "Test Product",
             "sales_platform": "My Regional Creator Marketplace",
+            "payment_provider": "Example Global Processor",
             "platform_product_ref": "catalog-xy9", "platform_price_ref": "plan-monthly",
             "payout_currency": "USDC",
             "disclosure_acknowledged": True, "setup_only_acknowledged": True,
@@ -166,6 +167,7 @@ class ConciergeHTTPTests(unittest.TestCase):
         stored = create.call_args.args[0]
         self.assertEqual(stored["country_code"], "Curaçao")
         self.assertEqual(stored["sales_platform"], "My Regional Creator Marketplace")
+        self.assertEqual(stored["payment_provider"], "Example Global Processor")
         self.assertEqual(stored["platform_product_ref"], "catalog-xy9")
         self.assertEqual(stored["platform_price_ref"], "plan-monthly")
         self.assertEqual(stored["payout_currency"], "USDC")
