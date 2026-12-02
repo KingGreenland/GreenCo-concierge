@@ -173,6 +173,34 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertEqual(stored["payout_currency"], "USDC")
         self.assertEqual(stored["disclosure_version"], app.PARTICIPATION_DISCLOSURE_VERSION)
 
+    def test_participation_enrollment_rejects_missing_payment_provider(self):
+        payload = {
+            "full_name": "Test User", "email": "test@example.com",
+            "country_code": "US", "product_id": "GC-PROD-001",
+            "product_name": "Test Product", "sales_platform": "Storefront",
+            "payout_currency": "USD", "disclosure_acknowledged": True,
+            "setup_only_acknowledged": True,
+        }
+        with patch.dict(os.environ, {"PARTICIPATION_INTAKE_ENABLED": "true", "DATABASE_URL": "postgresql://configured"}):
+            with patch("app.rate_limited", return_value=False):
+                status, _, body = self.request("/api/participation/enrollments", method="POST", payload=payload)
+        self.assertEqual(status, 400)
+        self.assertIn("Complete all required fields", body)
+
+    def test_participation_enrollment_rejects_invalid_product_reference(self):
+        payload = {
+            "full_name": "Test User", "email": "test@example.com",
+            "country_code": "US", "product_id": "bad product / id",
+            "product_name": "Test Product", "sales_platform": "Storefront",
+            "payment_provider": "Processor", "payout_currency": "USD",
+            "disclosure_acknowledged": True, "setup_only_acknowledged": True,
+        }
+        with patch.dict(os.environ, {"PARTICIPATION_INTAKE_ENABLED": "true", "DATABASE_URL": "postgresql://configured"}):
+            with patch("app.rate_limited", return_value=False):
+                status, _, body = self.request("/api/participation/enrollments", method="POST", payload=payload)
+        self.assertEqual(status, 400)
+        self.assertIn("product reference", body)
+
     def test_admin_auth_check_requires_valid_token(self):
         status, _, body = self.request("/api/admin/auth-check")
         self.assertEqual(status, 401)
