@@ -297,11 +297,12 @@ class Handler(BaseHTTPRequestHandler):
             platform_ref = field("platform_account_ref", 180) or None
             platform_product_ref = field("platform_product_ref", 180) or None
             platform_price_ref = field("platform_price_ref", 180) or None
-            currency = field("payout_currency", 24).upper()
+            transaction_currency = field("transaction_currency", 24).upper()
+            payout_currency = field("payout_currency", 24).upper() or transaction_currency
             if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,79}", product_id):
                 self.json_response(400, {"error": "Use the GreenCo product reference supplied with delivery."})
                 return
-            if not all([name, email, country, product_id, product_name, platform, payment_provider, currency]):
+            if not all([name, email, country, product_id, product_name, platform, payment_provider, transaction_currency]):
                 self.json_response(400, {"error": "Complete all required fields."})
                 return
             if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
@@ -326,7 +327,8 @@ class Handler(BaseHTTPRequestHandler):
                 "platform_account_ref": platform_ref,
                 "platform_product_ref": platform_product_ref,
                 "platform_price_ref": platform_price_ref,
-                "payout_currency": currency,
+                "transaction_currency": transaction_currency,
+                "payout_currency": payout_currency,
                 "disclosure_version": PARTICIPATION_DISCLOSURE_VERSION,
                 "disclosure_acknowledged": True, "setup_only_acknowledged": True,
             }
