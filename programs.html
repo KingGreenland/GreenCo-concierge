@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GreenCo Programs | Working Demonstrations</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#142238;--line:#30435d;--muted:#a8b7cb;--green:#70d6a8;--blue:#9bc5ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#edf4fc;font:15px/1.55 system-ui,Arial,sans-serif}header,main{max-width:1050px;margin:auto;padding:24px}header{border-bottom:1px solid var(--line)}a{color:var(--blue)}h1{font-size:clamp(30px,5vw,46px);line-height:1.1;margin:12px 0}h2{font-size:21px;margin:0 0 12px}.muted,small{color:var(--muted)}.notice{border:1px solid #6c5b32;background:#302919;padding:12px 14px;border-radius:10px;margin:18px 0}.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:22px 0}.tabs button,button{background:#203652;color:#edf4fc;border:1px solid var(--line);border-radius:9px;padding:10px 14px;cursor:pointer}.tabs button[aria-selected=true],button.primary{background:#1d5b49;border-color:#34876a}.panel{display:none;background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:20px;margin:14px 0}.panel.active{display:block}label{display:block;margin:12px 0 5px;font-weight:650}input,textarea,select{width:100%;background:#0d1829;color:#fff;border:1px solid var(--line);border-radius:8px;padding:11px;font:inherit}textarea{min-height:90px;resize:vertical}.output{white-space:pre-wrap;background:#0b1728;border:1px solid var(--line);border-radius:9px;padding:14px;margin-top:15px;min-height:60px}.row{display:grid;grid-template-columns:1fr 1fr;gap:14px}.pattern-wrap{display:grid;grid-template-columns:minmax(180px,300px) 1fr;gap:18px;align-items:center}.pattern{width:100%;aspect-ratio:1;background:#fff;border-radius:12px}.foot{font-size:12px;color:var(--muted);margin:28px 0}@media(max-width:650px){.row,.pattern-wrap{grid-template-columns:1fr}}
+</style></head><body>
+<header><div><strong style="color:var(--green);letter-spacing:.15em">GREENCO · AI PROGRAMS</strong><div class="muted">Practical tools and guided demonstrations</div></div></header>
+<main><p class="muted"><a href="/">← Back to Concierge dashboard</a></p>
+<div class="muted">EARLY ACCESS · WORKING LOCAL DEMONSTRATIONS</div><h1>Programs you can use now.</h1>
+<p class="muted">These first tools work in your browser without an AI API, account, or payment. They create structured drafts and calculations—not expert decisions. Inputs are not sent to GreenCo or saved by this demo.</p>
+<div class="notice"><strong>Prototype notice:</strong> No paid AI model is connected. Do not enter confidential, personal, medical, legal, or financial account information. Review every output before using it.</div>
+<nav class="tabs" aria-label="Programs">
+<button data-tab="business" aria-selected="true">Business Assistant</button><button data-tab="research" aria-selected="false">Research Assistant</button><button data-tab="pattern" aria-selected="false">Scientific Pattern Trainer</button>
+</nav>
+<section class="panel active" id="business"><h2>Business workflow planner</h2><p class="muted">Turn a business problem into a bounded improvement plan.</p>
+<label for="biz">Business or workflow</label><input id="biz" placeholder="Example: customer appointment scheduling">
+<label for="problem">What is the current problem?</label><textarea id="problem" placeholder="Describe delays, repeated work, errors, or customer friction."></textarea>
+<label for="goal">What would a successful improvement look like?</label><input id="goal" placeholder="Example: reduce missed appointments">
+<label for="constraints">Constraints (time, budget, tools, people)</label><input id="constraints" placeholder="Example: no new software; one week">
+<button class="primary" id="makeBiz">Create improvement plan</button><div class="output" id="bizOut" aria-live="polite">Your structured plan will appear here.</div>
+</section>
+<section class="panel" id="research"><h2>Research question builder</h2><p class="muted">Separate a question, evidence needs, assumptions, and a testable next step.</p>
+<label for="topic">Research topic</label><input id="topic" placeholder="Example: vibration patterns in a metal plate">
+<label for="question">What do you want to find out?</label><textarea id="question" placeholder="Write the question in your own words."></textarea>
+<label for="known">What have you observed or found so far?</label><textarea id="known" placeholder="List observations separately from interpretations."></textarea>
+<label for="unknown">What remains uncertain?</label><textarea id="unknown" placeholder="What evidence would change your mind?"></textarea>
+<button class="primary" id="makeResearch">Build research brief</button><div class="output" id="researchOut" aria-live="polite">Your research brief will appear here.</div>
+</section>
+<section class="panel" id="pattern"><h2>Frequency pattern explorer</h2><p class="muted">Explore a mathematical Lissajous-style curve. This is a visualization, not a physical cymatics experiment.</p>
+<div class="pattern-wrap"><canvas class="pattern" id="plot" width="600" height="600" aria-label="Generated frequency ratio curve"></canvas><div>
+<div class="row"><div><label for="fx">Horizontal frequency ratio</label><input id="fx" type="number" min="1" max="12" value="3"></div><div><label for="fy">Vertical frequency ratio</label><input id="fy" type="number" min="1" max="12" value="2"></div></div>
+<label for="phase">Phase offset (degrees)</label><input id="phase" type="range" min="0" max="180" value="90"><div class="muted" id="phaseLabel">90°</div>
+<button class="primary" id="draw">Generate pattern</button><div class="output" id="patternOut">Pattern settings and observations will appear here.</div></div></div>
+<p class="muted">Model: x = sin(a·t), y = sin(b·t + phase). The drawing shows the relationship between two periodic signals. Real materials also depend on geometry, damping, boundary conditions, amplitude, and coupling.</p>
+</section>
+<div class="foot">GREENCO · Demonstration release · No API calls, customer accounts, payment collection, or persistent storage. Outputs are generated locally in this browser.</div>
+</main>
+<script>
+document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll("[data-tab]").forEach(x=>x.setAttribute("aria-selected",String(x===b)));document.querySelectorAll(".panel").forEach(p=>p.classList.toggle("active",p.id===b.dataset.tab));}));
+const val=id=>document.getElementById(id).value.trim()||"Not supplied";
+document.getElementById("makeBiz").onclick=()=>{const s=[
+"BUSINESS WORKFLOW IMPROVEMENT PLAN","Workflow: "+val("biz"),"Problem: "+val("problem"),"Desired outcome: "+val("goal"),"Constraints: "+val("constraints"),"",
+"1. Define the baseline: record current completion time, volume, error/rework rate, and customer impact.",
+"2. Map the current steps: identify handoffs, repeated entry, waiting, approvals, and failure points.",
+"3. Choose one small change: make it reversible, low-cost, and measurable.",
+"4. Run a limited pilot: specify owner, start/end dates, sample size, and a stop condition.",
+"5. Compare results with baseline: use the same measures and note unexpected effects.",
+"6. Decide: keep, revise, or stop the change based on evidence.",
+"",
+"NEXT INFORMATION TO COLLECT: current process steps; baseline measurements; responsible owner; pilot timeframe.",
+"CAUTION: This is a planning draft, not a guarantee of savings or business advice."
+];document.getElementById("bizOut").textContent=s.join("\n");};
+document.getElementById("makeResearch").onclick=()=>{const s=["RESEARCH BRIEF","Topic: "+val("topic"),"Research question: "+val("question"),"Observations / existing findings: "+val("known"),"Uncertainties: "+val("unknown"),"","EVIDENCE PLAN","- Search for primary sources and independent replications.","- Record source, date, method, sample, measurement, and limitations.","- Separate direct observation from interpretation and hypothesis.","","TESTABLE NEXT STEP","Define one measurable variable, a control condition, repeat trials, and a criterion that could disconfirm the proposed explanation.","","QUALITY CHECK","Do not treat correlation, visual similarity, or a single observation as proof of causation."];document.getElementById("researchOut").textContent=s.join("\n");};
+const canvas=document.getElementById("plot"),ctx=canvas.getContext("2d");
+function draw(){let a=Math.max(1,Math.min(12,Number(document.getElementById("fx").value)||1)),b=Math.max(1,Math.min(12,Number(document.getElementById("fy").value)||1)),deg=Number(document.getElementById("phase").value),p=deg*Math.PI/180;document.getElementById("phaseLabel").textContent=deg+"°";ctx.clearRect(0,0,600,600);ctx.strokeStyle="#17283e";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(300,20);ctx.lineTo(300,580);ctx.moveTo(20,300);ctx.lineTo(580,300);ctx.stroke();ctx.strokeStyle="#16865e";ctx.lineWidth=3;ctx.beginPath();for(let i=0;i<=6000;i++){let t=i/6000*Math.PI*2*Math.max(a,b),x=300+260*Math.sin(a*t),y=300-260*Math.sin(b*t+p);if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);}ctx.stroke();document.getElementById("patternOut").textContent="Horizontal ratio: "+a+"\nVertical ratio: "+b+"\nPhase: "+deg+"°\n\nCompare this curve with another ratio or phase. Record which features change and which remain stable. Repeat the same settings to check reproducibility.";}
+document.getElementById("draw").onclick=draw;document.getElementById("phase").oninput=()=>document.getElementById("phaseLabel").textContent=document.getElementById("phase").value+"°";draw();
+</script></body></html>
