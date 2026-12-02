@@ -12,7 +12,7 @@ from urllib.parse import urlparse
 import database
 
 STARTED_AT = time.time()
-VERSION = "0.8.0"
+VERSION = "0.8.1"
 ROOT = Path(__file__).resolve().parent
 RATE_WINDOW_SECONDS = 600
 RATE_MAX_REQUESTS = 5
