@@ -3,6 +3,36 @@ import unittest
 import database
 
 
+class FakeCursor:
+    def __init__(self, row):
+        self.row = row
+
+    def fetchone(self):
+        return self.row
+
+
+class FakeConnection:
+    def __init__(self, rows):
+        self.rows = iter(rows)
+        self.statements = []
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc, traceback):
+        return False
+
+    def execute(self, sql, params=None):
+        params = params or ()
+        placeholders = sql.count("%s")
+        if placeholders != len(params):
+            raise AssertionError(
+                f"SQL has {placeholders} placeholders but received {len(params)} parameters"
+            )
+        self.statements.append((sql, params))
+        return FakeCursor(next(self.rows))
+
+
 class ParticipationLedgerSafetyTests(unittest.TestCase):
     def valid_payment(self):
         return {
@@ -20,6 +50,49 @@ class ParticipationLedgerSafetyTests(unittest.TestCase):
             "sales_tax_minor": 0,
             "refunded_ex_tax_minor": 0,
         }
+
+    def test_transaction_writer_persists_provider_currency_precision(self):
+        connection = FakeConnection([
+            {
+                "transaction_currency": "USD", "participation_rate_bps": 500,
+                "product_verification_status": "verified",
+                "provider_coverage_status": "supported", "agreement_status": "accepted",
+                "agreement_id": 42,
+            },
+            {"id": 1, "provider_event_id": "evt-1"},
+        ])
+        with patch("database.connection", return_value=connection):
+            result = database.record_verified_participation_transaction(self.valid_payment())
+        self.assertFalse(result["duplicate"])
+        insert_sql, params = connection.statements[1]
+        self.assertIn("currency_exponent", insert_sql)
+        self.assertEqual(params[8], 2)
+
+    def test_adjustment_writer_persists_and_matches_currency_precision(self):
+        data = {
+            "provider_event_verified": True,
+            "adjustment_type": "refund",
+            "amount_minor": 1000,
+            "provider": "example-processor",
+            "provider_event_id": "evt-refund-2",
+            "provider_transaction_id": "txn-1",
+            "provider_account_ref": "acct-1",
+            "currency": "USD",
+            "currency_exponent": 2,
+            "occurred_at": None,
+        }
+        connection = FakeConnection([
+            {"id": 1, "currency": "USD", "currency_exponent": 2, "qualifying_base_minor": 10000},
+            None,
+            {"total": 0},
+            {"id": 2, "transaction_id": 1, "currency_exponent": 2},
+        ])
+        with patch("database.connection", return_value=connection):
+            result = database.record_verified_participation_adjustment(data)
+        self.assertFalse(result["duplicate"])
+        insert_sql, params = connection.statements[3]
+        self.assertIn("currency_exponent", insert_sql)
+        self.assertEqual(params[9], 2)
 
     def test_unverified_payment_event_is_rejected_before_database_access(self):
         data = self.valid_payment()
