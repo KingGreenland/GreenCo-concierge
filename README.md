@@ -140,3 +140,6 @@ The administrator workspace can record a final, externally signed product-specif
 
 
 Customer enrollment records the product's transaction/sales currency separately from the preferred payout currency. The preferred payout currency defaults to the sales currency when omitted. Product eligibility and the 5% calculation always use the provider-confirmed transaction currency; payout conversion is never assumed or silently applied.
+
+
+The registration disclosure is now version `setup-disclosure-1.2`. It distinguishes the product's sales/transaction currency from the customer's preferred payout currency. If no payout currency is entered, it defaults to the sales currency. The transaction currency is the basis for the 5% calculation; provider conversion to a different payout currency is never assumed.
