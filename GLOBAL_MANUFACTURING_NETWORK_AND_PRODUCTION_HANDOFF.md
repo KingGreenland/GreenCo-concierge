@@ -67,6 +67,59 @@ If the design needs equipment the chosen plant lacks, include an equipment secti
 
 No invented products, prices, supplier quotes or endorsements. Machinery acquisition is a separate customer/manufacturer decision with its own approval, budget and contract. GreenCo does not buy equipment from operating funds absent separate written authorization.
 
+## Product categorization and existing-capability-first matching
+
+Every approved product design is classified into a controlled manufacturing taxonomy before supplier selection. A product may have one primary category and multiple secondary categories, processes and specialist requirements. Classification records the rationale, required processes, material families, critical tolerances, quality requirements, expected quantities and target production scale.
+
+The default sourcing rule is **existing-capability-first**:
+- Search the contracted and evidence-reviewed manufacturer directory for facilities already equipped and qualified for the required category and processes.
+- Match actual facility-level capabilities, not just broad company descriptions or country labels.
+- Verify materials, equipment, tooling, capacity, quality controls, certifications, schedule and commercial fit for the specific product and quantity.
+- Prefer an existing qualified facility over creating a new setup, purchasing machinery or commissioning a new production line.
+- Identify any capability gap explicitly. Consider alternate qualified facilities, approved subcontracting, design-for-manufacture changes or process alternatives before proposing new equipment.
+- New equipment or facility setup is an exception requiring a documented gap analysis, alternatives, full cost/lead-time impact and explicit customer approval. Never assume that a customer must fund new machinery merely because the first matched facility lacks it.
+
+Matching output includes a ranked shortlist, capability evidence, unresolved gaps, quote status, location, shipping implications, lead time and reasons for ranking. A match is provisional until the manufacturer confirms the specific job, capacity and requirements in writing.
+
+## Multi-factory component sourcing and final assembly
+
+For products composed of multiple parts or subassemblies, Concierge decomposes the approved design into a structured product breakdown and manufacturing plan. Each component or subassembly is assigned its own part identifier, revision, quantity per finished unit, material/specification, manufacturing process, tolerances, inspection requirements, packaging/handling needs and approved supplier capability category.
+
+The system then:
+1. Creates a product structure/BOM with parent-child relationships, quantities, approved revisions and critical interfaces.
+2. Groups components by manufacturing process and specialist capability; different components may be assigned to different qualified factories.
+3. Selects existing specialist manufacturers for each component using the existing-capability-first rule.
+4. Checks component compatibility, interface dimensions, material/finish interactions, interchangeability and revision consistency across suppliers.
+5. Coordinates RFQs, production slots, required quantities, quality plans and component completion dates.
+6. Establishes inspection and acceptance checkpoints at component factories before parts are released for shipment.
+7. Plans consolidated or staged shipments to the designated final-assembly facility, including packaging, labeling, traceability, customs/import/export requirements, insurance and delivery windows.
+8. Tracks each component lot, quantity, revision, inspection status, dispatch, in-transit status, receipt and any nonconformance.
+9. Coordinates final assembly, integration, functional testing, final inspection, packaging and release documentation.
+10. Records finished-product serial/lot traceability back to component suppliers, material lots, revisions and inspection records.
+
+### Final-assembly facility selection
+
+Unless the customer expressly specifies the final assembly country, location or facility, Concierge must search for and recommend the most suitable existing assembly plant **regardless of country**. The selection is based on verified assembly capability, equipment and tooling, trained workforce, integration/test capability, quality systems, capacity, cost, schedule, logistics, import/export and regulatory considerations. The geographically closest facility is not automatically the best choice.
+
+If the customer expressly dictates the final assembly location or facility, that instruction governs the final-stage location. Concierge then sources components and plans logistics to that destination, while clearly identifying any capability, compliance, cost or schedule limitations. If the specified facility cannot safely or technically complete the assembly, pause and present the gap and alternatives for customer decision; do not silently relocate final assembly.
+
+The assembly plant is responsible for confirming incoming-component acceptance criteria, assembly instructions, tooling, work instructions, integration tests, final quality checks and its own production release. Customer approval of the overall plan and manufacturer acceptance are required before commitments are made.
+
+### Build coordination and readiness control
+
+Each finished-product build receives a coordinated build plan with:
+- Finished-product quantity and build identifier.
+- Approved master design, BOM and component revisions.
+- Component supplier, quantities, lot/serial traceability and due dates.
+- Critical-path dependencies and buffer assumptions.
+- Inspection, first-article and incoming-quality hold points.
+- Shipment routing, customs documents, delivery windows and receiving confirmation.
+- Assembly labor/process plan, tooling, test equipment and final acceptance criteria.
+- Exception handling for shortages, defects, delays, substitutions and engineering changes.
+- Cost roll-up separating component production, supplier setup, tooling, freight, duties/taxes, assembly, inspection, rework and contingency assumptions.
+
+The build cannot be marked ready for final assembly until all required components have been received and accepted, or a formally approved staged-assembly plan identifies the permitted sequence and outstanding items. Unapproved substitutions, mixed revisions or undocumented deviations are blocked and escalated for customer and relevant manufacturer approval. A completed build is not released until final assembly and required inspection/testing records are accepted.
+
 ## AI, machine networks and controlled handoff
 Direct machine connectivity is opt-in and requires written manufacturer/facility authorization. Use this progressive model:
 1. Offline packet export.
