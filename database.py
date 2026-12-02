@@ -38,6 +38,17 @@ def connection():
         yield conn
 
 
+def ping():
+    """Return whether PostgreSQL answers a minimal read-only health query."""
+    try:
+        with connection() as conn:
+            row = conn.execute("SELECT 1").fetchone()
+            return row is not None
+    except Exception:
+        # Never expose credentials, host details, or driver errors in public health output.
+        return False
+
+
 def initialize():
     with connection() as conn:
         for statement in SCHEMA_STATEMENTS:
