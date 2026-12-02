@@ -945,6 +945,7 @@ IP_CLEARANCE_FIELDS = {
     "patent_search_status": {"pending", "in_progress", "completed"},
     "rights_status": {"pending", "filed", "acquired", "licensed", "counsel_no_patent_route"},
     "freedom_to_operate_status": {"pending", "reviewed", "concerns", "blocked"},
+    "independent_review_status": {"pending", "blocked", "passed"},
 }
 
 
