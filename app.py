@@ -142,6 +142,17 @@ class Handler(BaseHTTPRequestHandler):
                     self.json_response(200, {"products": database.list_participation_products()})
                 except Exception:
                     self.json_response(503, {"error": "Product registry is temporarily unavailable"})
+        elif path == "/api/admin/participation-agreements":
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+            elif not database.database_url():
+                self.json_response(503, {"error": "Participation database is not configured"})
+            else:
+                try:
+                    database.initialize()
+                    self.json_response(200, {"agreements": database.list_participation_agreements()})
+                except Exception:
+                    self.json_response(503, {"error": "Agreement records are temporarily unavailable"})
         elif path == "/api/admin/participation-transactions":
             if not self.authorized():
                 self.json_response(401, {"error": "Administrator authentication required"})
@@ -227,6 +238,40 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlparse(self.path).path.rstrip("/")
+        if path == "/api/admin/participation-agreements":
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            if not database.database_url():
+                self.json_response(503, {"error": "Participation database is not configured"})
+                return
+            payload = self.read_json(5000)
+            if not isinstance(payload, dict):
+                self.json_response(400, {"error": "Invalid agreement record"})
+                return
+            import secrets
+            data = {
+                "agreement_ref": "GCA-" + secrets.token_hex(8).upper(),
+                "product_id": clean_text(payload.get("product_id"), 80),
+                "version": clean_text(payload.get("version"), 40),
+                "terms_sha256": clean_text(payload.get("terms_sha256"), 64),
+                "accepted_by_email": clean_text(payload.get("accepted_by_email"), 180).lower(),
+                "acceptance_method": clean_text(payload.get("acceptance_method"), 80),
+                "acceptance_evidence_ref": clean_text(payload.get("acceptance_evidence_ref"), 240),
+                "accepted_at": clean_text(payload.get("accepted_at"), 64),
+                "effective_at": clean_text(payload.get("effective_at"), 64),
+                "expires_at": clean_text(payload.get("expires_at"), 64) or None,
+                "review_note": clean_text(payload.get("review_note"), 1000),
+            }
+            try:
+                database.initialize()
+                record = database.record_external_participation_agreement(data)
+                self.json_response(201, {"agreement": record})
+            except ValueError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception:
+                self.json_response(503, {"error": "Agreement acceptance evidence could not be recorded"})
+            return
         if path == "/api/participation/enrollments":
             if not participation_intake_enabled():
                 self.json_response(503, {"error": "Participation registration is not open yet."})
