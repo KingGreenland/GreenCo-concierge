@@ -1,12 +1,13 @@
 # GreenCo Concierge infrastructure — existing Render resources only.
-# This Blueprint is intentionally limited to wiring the existing web service
-# to the existing temporary Free Postgres instance. No new paid resources.
+# This Blueprint wires the existing Ohio web service to the existing temporary
+# Free Postgres instance. No new resources or paid plans are requested.
 services:
   - type: web
     name: greenco-concierge
     runtime: python
     region: ohio
     plan: free
+    branch: main
     buildCommand: pip install -r requirements.txt
     startCommand: python app.py
     envVars:
