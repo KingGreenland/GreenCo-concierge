@@ -101,3 +101,13 @@ At the start of future GreenCo Concierge development sessions:
 - The tests have been authored but have **not yet been executed in this environment**. Do not report them as passing.
 - These changes are documentation/tests/workflow only; application runtime code was not modified by this safeguards pass. Render auto-deploy may still be triggered by commits to `main`; verify the deployment history separately.
 - Guardrail policy now requires a known-good commit before risky changes, small reversible changes, automated regression tests, deployment verification, no force-pushes, explicit approval before spending, and no confidential data on the unauthenticated public service.
+
+
+### 2026-12-02 — Program evolution: connected-site directory
+- Added a Connected GreenCo Sites section to the Concierge dashboard.
+- Added a direct link to the Render Concierge service and the known Hugging Face Open Discovery Initiative Space (KingGreenland/OpenDiscoveryInitiative).
+- Added a Hugging Face account link for the existing GreenCo Global Space because its exact Space slug could not be verified from available records; this is a discovery link, not confirmation of a direct integration.
+- Site links are navigation only. No cross-site API, shared authentication, shared database, or data synchronization has been implemented.
+- No external site was modified. No credentials, secrets, or personal data were added.
+- Current Render deploy history at start of this evolution cycle showed only the original deployment from commit f405a55d3c7406c8b6aec7bd93724f801232d8d3; deployment of the updated dashboard is pending automatic deployment and live verification.
+- The automated GitHub Actions workflow had no recorded run for the safeguards commit; CI remains unverified. Regression tests remain authored but not yet executed.
