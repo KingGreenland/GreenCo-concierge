@@ -510,10 +510,10 @@ def record_verified_participation_transaction(data):
                 data["provider_event_id"], data["provider_transaction_id"],
                 data.get("event_type", "payment"), data["product_id"],
                 eligible["agreement_id"], currency,
-                amounts["gross_amount_cents"], amounts["sales_tax_cents"],
-                amounts["refunded_ex_tax_cents"], amounts["qualifying_base_cents"],
-                amounts["greenco_share_cents"],
-                amounts["customer_share_before_processing_fees_cents"],
+                amounts["gross_amount_minor"], amounts["sales_tax_minor"],
+                amounts["refunded_ex_tax_minor"], amounts["qualifying_base_minor"],
+                amounts["greenco_share_minor"],
+                amounts["customer_share_before_processing_fees_minor"],
                 data["payment_status"], data.get("settlement_status", "pending"),
                 occurred_at,
             ),
@@ -536,8 +536,8 @@ def record_verified_participation_transaction(data):
             raise RuntimeError("Idempotency record could not be reconciled")
         expected = (
             data["provider_transaction_id"], data["product_id"], data.get("provider_account_ref"),
-            data.get("event_type", "payment"), currency, amounts["gross_amount_cents"],
-            amounts["sales_tax_cents"], amounts["refunded_ex_tax_cents"],
+            data.get("event_type", "payment"), currency, amounts["gross_amount_minor"],
+            amounts["sales_tax_minor"], amounts["refunded_ex_tax_minor"],
             data["payment_status"], data.get("settlement_status", "pending"),
         )
         actual = (
@@ -607,8 +607,8 @@ def record_verified_participation_adjustment(data):
             customer_reversal = 0
         else:
             split = calculate_product_participation(amount)
-            share_reversal = split["greenco_share_cents"]
-            customer_reversal = split["customer_share_before_processing_fees_cents"]
+            share_reversal = split["greenco_share_minor"]
+            customer_reversal = split["customer_share_before_processing_fees_minor"]
         row = conn.execute(
             """
             INSERT INTO participation_transaction_adjustments (
