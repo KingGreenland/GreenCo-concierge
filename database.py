@@ -156,6 +156,7 @@ SCHEMA_STATEMENTS = (
         product_id VARCHAR(80) NOT NULL REFERENCES participation_products(product_id) ON DELETE RESTRICT,
         agreement_id BIGINT NOT NULL REFERENCES participation_agreements(id) ON DELETE RESTRICT,
         currency VARCHAR(24) NOT NULL,
+        currency_exponent SMALLINT NOT NULL CHECK (currency_exponent BETWEEN 0 AND 18),
         gross_amount_minor BIGINT NOT NULL CHECK (gross_amount_minor >= 0),
         sales_tax_minor BIGINT NOT NULL DEFAULT 0 CHECK (sales_tax_minor >= 0),
         refunded_ex_tax_minor BIGINT NOT NULL DEFAULT 0 CHECK (refunded_ex_tax_minor >= 0),
@@ -185,6 +186,7 @@ SCHEMA_STATEMENTS = (
         greenco_share_reversal_minor BIGINT NOT NULL CHECK (greenco_share_reversal_minor >= 0),
         customer_reversal_minor BIGINT NOT NULL CHECK (customer_reversal_minor >= 0),
         currency VARCHAR(24) NOT NULL,
+        currency_exponent SMALLINT NOT NULL CHECK (currency_exponent BETWEEN 0 AND 18),
         reason TEXT,
         provider_event_verified BOOLEAN NOT NULL DEFAULT TRUE CHECK (provider_event_verified = TRUE),
         occurred_at TIMESTAMPTZ,
@@ -195,6 +197,8 @@ SCHEMA_STATEMENTS = (
     "CREATE INDEX IF NOT EXISTS participation_adjustments_transaction_idx ON participation_transaction_adjustments (transaction_id, recorded_at DESC)",
     "ALTER TABLE participation_transaction_adjustments ADD COLUMN IF NOT EXISTS greenco_share_reversal_minor BIGINT NOT NULL DEFAULT 0",
     "ALTER TABLE participation_transaction_adjustments ADD COLUMN IF NOT EXISTS customer_reversal_minor BIGINT NOT NULL DEFAULT 0",
+    "ALTER TABLE participation_transactions ADD COLUMN IF NOT EXISTS currency_exponent SMALLINT NOT NULL DEFAULT 2 CHECK (currency_exponent BETWEEN 0 AND 18)",
+    "ALTER TABLE participation_transaction_adjustments ADD COLUMN IF NOT EXISTS currency_exponent SMALLINT NOT NULL DEFAULT 2 CHECK (currency_exponent BETWEEN 0 AND 18)",
 )
 
 
@@ -376,7 +380,7 @@ def list_participation_transactions(limit=200):
         return conn.execute(
             """
             SELECT id, provider, provider_transaction_id, product_id, currency,
-                   gross_amount_minor, sales_tax_minor, refunded_ex_tax_minor,
+                   currency_exponent, gross_amount_minor, sales_tax_minor, refunded_ex_tax_minor,
                    qualifying_base_minor, greenco_share_minor,
                    customer_remainder_minor, payment_status, settlement_status,
                    occurred_at, recorded_at
@@ -394,7 +398,7 @@ def list_participation_adjustments(limit=200):
             """
             SELECT id, provider, provider_transaction_id, transaction_id,
                    adjustment_type, amount_minor, greenco_share_reversal_minor,
-                   customer_reversal_minor, currency, reason, occurred_at,
+                   customer_reversal_minor, currency, currency_exponent, reason, occurred_at,
                    recorded_at
             FROM participation_transaction_adjustments
             ORDER BY recorded_at DESC
@@ -516,6 +520,9 @@ def record_verified_participation_transaction(data):
             raise ValueError("Provider event, transaction and product references are required")
     if not str(data.get("provider_account_ref", "")).strip() or not str(data.get("provider_product_ref", "")).strip():
         raise ValueError("A verified provider account and product mapping are required")
+    exponent = data.get("currency_exponent")
+    if not isinstance(exponent, int) or isinstance(exponent, bool) or not 0 <= exponent <= 18:
+        raise ValueError("Provider currency exponent must be supplied as an integer from 0 to 18")
     event_type = str(data.get("event_type", "payment")).strip()
     if not event_type:
         raise ValueError("Provider event type is required")
@@ -563,12 +570,12 @@ def record_verified_participation_transaction(data):
             INSERT INTO participation_transactions (
                 provider, provider_account_ref, provider_event_id,
                 provider_transaction_id, event_type, product_id, agreement_id,
-                currency, gross_amount_minor, sales_tax_minor,
+                currency, currency_exponent, gross_amount_minor, sales_tax_minor,
                 refunded_ex_tax_minor, qualifying_base_minor, greenco_share_minor,
                 customer_remainder_minor, payment_status, settlement_status,
                 provider_event_verified, occurred_at
             ) VALUES (
-                %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, TRUE, %s
+                %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, TRUE, %s
             )
             ON CONFLICT (provider, provider_event_id) DO NOTHING
             RETURNING id, provider_event_id, provider_transaction_id,
@@ -579,7 +586,7 @@ def record_verified_participation_transaction(data):
                 provider, data.get("provider_account_ref"),
                 data["provider_event_id"], data["provider_transaction_id"],
                 event_type, data["product_id"],
-                eligible["agreement_id"], currency,
+                eligible["agreement_id"], currency, exponent,
                 amounts["gross_amount_minor"], amounts["sales_tax_minor"],
                 amounts["refunded_ex_tax_minor"], amounts["qualifying_base_minor"],
                 amounts["greenco_share_minor"],
@@ -593,7 +600,7 @@ def record_verified_participation_transaction(data):
         existing = conn.execute(
             """
             SELECT id, provider_event_id, provider_transaction_id, product_id,
-                   provider_account_ref, event_type, currency, gross_amount_minor,
+                   provider_account_ref, event_type, currency, currency_exponent, gross_amount_minor,
                    sales_tax_minor, refunded_ex_tax_minor, qualifying_base_minor,
                    greenco_share_minor, customer_remainder_minor, payment_status,
                    settlement_status
@@ -606,13 +613,13 @@ def record_verified_participation_transaction(data):
             raise RuntimeError("Idempotency record could not be reconciled")
         expected = (
             data["provider_transaction_id"], data["product_id"], data.get("provider_account_ref"),
-            event_type, currency, amounts["gross_amount_minor"],
+            event_type, currency, exponent, amounts["gross_amount_minor"],
             amounts["sales_tax_minor"], amounts["refunded_ex_tax_minor"],
             data["payment_status"], data.get("settlement_status", "pending"),
         )
         actual = (
             existing["provider_transaction_id"], existing["product_id"], existing["provider_account_ref"],
-            existing["event_type"], existing["currency"], existing["gross_amount_minor"],
+            existing["event_type"], existing["currency"], existing["currency_exponent"], existing["gross_amount_minor"],
             existing["sales_tax_minor"], existing["refunded_ex_tax_minor"],
             existing["payment_status"], existing["settlement_status"],
         )
@@ -639,13 +646,16 @@ def record_verified_participation_adjustment(data):
     if not str(data.get("provider_account_ref", "")).strip():
         raise ValueError("Provider account reference is required for adjustment matching")
     currency = str(data["currency"]).strip().upper()
+    exponent = data.get("currency_exponent")
     if not currency:
         raise ValueError("Adjustment currency is required")
+    if not isinstance(exponent, int) or isinstance(exponent, bool) or not 0 <= exponent <= 18:
+        raise ValueError("Provider currency exponent must be supplied as an integer from 0 to 18")
     split = calculate_product_participation(amount)
     with connection() as conn:
         original = conn.execute(
             """
-            SELECT id, currency, qualifying_base_minor
+            SELECT id, currency, currency_exponent, qualifying_base_minor
             FROM participation_transactions
             WHERE provider = %s AND provider_transaction_id = %s
               AND provider_account_ref = %s
@@ -656,6 +666,8 @@ def record_verified_participation_adjustment(data):
             raise ValueError("Original provider transaction was not found")
         if original["currency"].strip().upper() != currency:
             raise ValueError("Adjustment currency does not match the original transaction")
+        if original["currency_exponent"] != exponent:
+            raise ValueError("Adjustment currency precision does not match the original transaction")
         existing_event = conn.execute(
             """
             SELECT amount_minor
@@ -699,7 +711,7 @@ def record_verified_participation_adjustment(data):
                 provider, data["provider_event_id"],
                 data["provider_transaction_id"], original["id"], adjustment_type,
                 amount, share_reversal, customer_reversal,
-                currency, data.get("reason"), data.get("occurred_at"),
+                currency, exponent, data.get("reason"), data.get("occurred_at"),
             ),
         ).fetchone()
         if row is not None:
@@ -707,7 +719,7 @@ def record_verified_participation_adjustment(data):
         existing = conn.execute(
             """
             SELECT id, transaction_id, adjustment_type, amount_minor,
-                   greenco_share_reversal_minor, customer_reversal_minor, currency
+                   greenco_share_reversal_minor, customer_reversal_minor, currency, currency_exponent
             FROM participation_transaction_adjustments
             WHERE provider = %s AND provider_event_id = %s
             """,
@@ -717,12 +729,12 @@ def record_verified_participation_adjustment(data):
             raise RuntimeError("Adjustment idempotency record could not be reconciled")
         expected = (
             original["id"], adjustment_type, amount, share_reversal,
-            customer_reversal, currency,
+            customer_reversal, currency, exponent,
         )
         actual = (
             existing["transaction_id"], existing["adjustment_type"], existing["amount_minor"],
             existing["greenco_share_reversal_minor"], existing["customer_reversal_minor"],
-            existing["currency"],
+            existing["currency"], existing["currency_exponent"],
         )
         if actual != expected:
             raise ValueError("Conflicting data received for an already processed adjustment event ID")
