@@ -1,4 +1,5 @@
 import json
+import http.client
 import threading
 import unittest
 from http.server import ThreadingHTTPServer
@@ -61,6 +62,16 @@ class ConciergeHTTPTests(unittest.TestCase):
         status, _, body = self.get("/index.html")
         self.assertEqual(status, 200)
         self.assertIn(b"Foundation dashboard", body)
+
+    def test_huggingface_shortcut_redirects_to_profile(self):
+        connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+        connection.request("GET", "/huggingface")
+        response = connection.getresponse()
+        self.assertEqual(response.status, 302)
+        self.assertEqual(response.getheader("Location"), "https://huggingface.co/KingGreenland")
+        self.assertEqual(response.getheader("Cache-Control"), "no-store")
+        response.read()
+        connection.close()
 
     def test_unknown_route_returns_404(self):
         with self.assertRaises(HTTPError) as error:
