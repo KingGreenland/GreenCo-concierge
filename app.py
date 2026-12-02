@@ -1,21 +1,61 @@
+import hmac
 import json
 import os
+import re
+import threading
 import time
+from collections import defaultdict, deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
 
-STARTED_AT = time.time()
-VERSION = "0.4.0"
-ROOT = Path(__file__).resolve().parent
+import database
 
-PRIVACY = """<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Privacy | GreenCo Concierge</title><body style="font:16px/1.7 system-ui;max-width:760px;margin:60px auto;padding:0 22px;color:#203328"><p><a href="/">← GreenCo Concierge</a></p><h1>Privacy notice</h1><p>This informational website does not currently provide user accounts, payment processing, or server-side inquiry storage.</p><p>The inquiry form prepares a message in your device's email application. You choose the recipient and send it yourself. Information is not submitted to this website by that form. Your email provider may process the message under its own privacy terms.</p><p>Do not submit passwords, payment-card details, sensitive personal information, or confidential materials through this website.</p><p>If future features introduce accounts, analytics, data storage or payment processing, this notice must be updated before those features launch.</p><p><a href="/">Return to home</a></p></body></html>"""
+STARTED_AT = time.time()
+VERSION = "0.5.0"
+ROOT = Path(__file__).resolve().parent
+RATE_WINDOW_SECONDS = 600
+RATE_MAX_REQUESTS = 5
+RATE_LOCK = threading.Lock()
+RATE_BUCKETS = defaultdict(deque)
+ALLOWED_STATUSES = {"new", "reviewing", "waiting", "accepted", "closed"}
+
+PRIVACY = """<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Privacy | GreenCo Concierge</title><body style="font:16px/1.7 system-ui;max-width:760px;margin:60px auto;padding:0 22px;color:#203328"><p><a href="/">← GreenCo Concierge</a></p><h1>Privacy notice</h1><p>This informational website does not currently provide user accounts, payment processing, or server-side inquiry storage. Secure inquiry intake is not active until the service is explicitly configured and enabled by its owner.</p><p>While intake is disabled, the website inquiry form prepares a message in your device's email application. You choose the recipient and send it yourself. Information is not submitted to this website by that form. Your email provider may process the message under its own privacy terms.</p><p>If secure inquiry intake is enabled in the future, this notice must be updated before activation to identify the data collected, purpose, retention period and contact for privacy requests.</p><p>Do not submit passwords, payment-card details, sensitive personal information, or confidential materials through this website.</p><p><a href="/">Return to home</a></p></body></html>"""
 
 TERMS = """<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Terms | GreenCo Concierge</title><body style="font:16px/1.7 system-ui;max-width:760px;margin:60px auto;padding:0 22px;color:#203328"><p><a href="/">← GreenCo Concierge</a></p><h1>Website terms</h1><p>This website provides general information about GreenCo Concierge and potential service areas. Descriptions are informational and do not constitute an offer, contract, guarantee, or professional legal, financial, medical or engineering advice.</p><p>Specific services, scope, fees, timing and deliverables must be agreed in writing before paid work begins. Research summaries and AI-assisted outputs may contain errors and should be independently checked before consequential use.</p><p>AI systems may support research and coordination but do not independently authorize spending, contracts or consequential external actions.</p><p>Online payments are not currently enabled. Do not send payment-card information through this website.</p><p>Use of this website must be lawful. Content may be updated as the business and services develop.</p><p><a href="/">Return to home</a></p></body></html>"""
 
 
+def intake_enabled():
+    return (
+        os.environ.get("INTAKE_ENABLED", "").strip().lower() == "true"
+        and bool(database.database_url())
+    )
+
+
+def admin_token():
+    return os.environ.get("ADMIN_TOKEN", "")
+
+
+def rate_limited(client_ip):
+    now = time.time()
+    with RATE_LOCK:
+        bucket = RATE_BUCKETS[client_ip]
+        while bucket and now - bucket[0] > RATE_WINDOW_SECONDS:
+            bucket.popleft()
+        if len(bucket) >= RATE_MAX_REQUESTS:
+            return True
+        bucket.append(now)
+        return False
+
+
+def clean_text(value, maximum):
+    if not isinstance(value, str):
+        return ""
+    return value.strip()[:maximum]
+
+
 class Handler(BaseHTTPRequestHandler):
-    def respond(self, status, content_type, body):
+    def respond(self, status, content_type, body, no_store=False):
         data = body.encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", content_type + "; charset=utf-8")
@@ -30,10 +70,32 @@ class Handler(BaseHTTPRequestHandler):
             "base-uri 'self'; form-action 'self' mailto:; frame-ancestors 'none'"
         )
         self.send_header("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
-        if content_type == "application/json":
+        if no_store or content_type == "application/json":
             self.send_header("Cache-Control", "no-store")
         self.end_headers()
         self.wfile.write(data)
+
+    def json_response(self, status, payload):
+        self.respond(status, "application/json", json.dumps(payload, default=str), no_store=True)
+
+    def read_json(self, max_bytes=16000):
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            return None
+        if length < 1 or length > max_bytes:
+            return None
+        try:
+            return json.loads(self.rfile.read(length).decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            return None
+
+    def authorized(self):
+        configured = admin_token()
+        supplied = self.headers.get("Authorization", "")
+        if not configured or not supplied.startswith("Bearer "):
+            return False
+        return hmac.compare_digest(supplied[7:], configured)
 
     def do_GET(self):
         path = urlparse(self.path).path.rstrip("/") or "/"
@@ -43,24 +105,106 @@ class Handler(BaseHTTPRequestHandler):
                 self.respond(200, "text/html", page)
             except OSError:
                 self.respond(500, "text/plain", "Website page unavailable")
+        elif path == "/admin":
+            try:
+                page = (ROOT / "admin.html").read_text(encoding="utf-8")
+                self.respond(200, "text/html", page, no_store=True)
+            except OSError:
+                self.respond(500, "text/plain", "Admin page unavailable", no_store=True)
         elif path == "/privacy":
             self.respond(200, "text/html", PRIVACY)
         elif path == "/terms":
             self.respond(200, "text/html", TERMS)
+        elif path == "/api/admin/inquiries":
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+            elif not intake_enabled():
+                self.json_response(503, {"error": "Inquiry storage is not enabled"})
+            else:
+                try:
+                    database.initialize()
+                    rows = database.list_inquiries()
+                    self.json_response(200, {"inquiries": rows})
+                except Exception:
+                    self.json_response(503, {"error": "Inquiry database is temporarily unavailable"})
         elif path in ("/health", "/api/status"):
-            body = json.dumps({
+            storage_ready = intake_enabled()
+            body = {
                 "status": "ok", "service": "greenco-concierge", "version": VERSION,
                 "uptime_seconds": int(time.time() - STARTED_AT),
                 "capabilities": {
                     "website": True, "responsive_navigation": True,
                     "service_details": True, "inquiry_draft": True,
-                    "inquiry_storage": False, "accounts": False,
-                    "payments": False, "ai_agent_runtime": False
+                    "inquiry_storage": storage_ready,
+                    "admin_queue": storage_ready and bool(admin_token()),
+                    "accounts": False, "payments": False, "ai_agent_runtime": False
                 }
-            })
-            self.respond(200, "application/json", body)
+            }
+            self.json_response(200, body)
         else:
             self.respond(404, "text/plain", "Page not found")
+
+    def do_POST(self):
+        path = urlparse(self.path).path.rstrip("/")
+        if path != "/api/inquiries":
+            self.json_response(404, {"error": "Not found"})
+            return
+        if not intake_enabled():
+            self.json_response(503, {"error": "Online inquiry submission is not enabled yet. Use the email draft instead."})
+            return
+        if rate_limited(self.client_address[0]):
+            self.json_response(429, {"error": "Too many submissions. Please try again later."})
+            return
+        payload = self.read_json()
+        if not isinstance(payload, dict):
+            self.json_response(400, {"error": "Invalid request"})
+            return
+        # A filled honeypot is treated as a successful submission but discarded.
+        if clean_text(payload.get("website"), 200):
+            self.json_response(201, {"status": "received"})
+            return
+        name = clean_text(payload.get("name"), 100)
+        email = clean_text(payload.get("email"), 160).lower()
+        interest = clean_text(payload.get("interest"), 120)
+        message = clean_text(payload.get("message"), 3000)
+        if not name or not email or not interest or not message:
+            self.json_response(400, {"error": "Please complete all required fields."})
+            return
+        if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
+            self.json_response(400, {"error": "Enter a valid email address."})
+            return
+        try:
+            database.initialize()
+            record = database.create_inquiry(name, email, interest, message)
+            self.json_response(201, {"status": "received", "id": record["id"]})
+        except Exception:
+            self.json_response(503, {"error": "We could not save your inquiry. Please use the email draft instead."})
+
+    def do_PATCH(self):
+        match = re.fullmatch(r"/api/admin/inquiries/(\d+)", urlparse(self.path).path.rstrip("/"))
+        if not match:
+            self.json_response(404, {"error": "Not found"})
+            return
+        if not self.authorized():
+            self.json_response(401, {"error": "Administrator authentication required"})
+            return
+        if not intake_enabled():
+            self.json_response(503, {"error": "Inquiry storage is not enabled"})
+            return
+        payload = self.read_json(2000)
+        status = payload.get("status") if isinstance(payload, dict) else None
+        if status not in ALLOWED_STATUSES:
+            self.json_response(400, {"error": "Invalid inquiry status"})
+            return
+        try:
+            database.initialize()
+            record = database.update_inquiry_status(int(match.group(1)), status)
+            if record is None:
+                self.json_response(404, {"error": "Inquiry not found"})
+            else:
+                self.json_response(200, {"inquiry": record})
+        except Exception:
+            self.json_response(503, {"error": "Inquiry database is temporarily unavailable"})
 
     def log_message(self, fmt, *args):
         print("%s - %s" % (self.address_string(), fmt % args))
