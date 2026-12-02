@@ -13,7 +13,9 @@ This template is for review and completion by GreenCo and the customer. Do not e
 - GreenCo product ID: [UNIQUE PRODUCT ID]
 - Product name and version: [NAME / VERSION]
 - Delivery record and date: [DELIVERY REFERENCE / DATE]
-- Sales platform and merchant account reference: [PROVIDER / ACCOUNT]
+- Sales marketplace / storefront: [PLATFORM]
+- Payment processor / provider: [PROVIDER]
+- Provider merchant account reference: [ACCOUNT]
 - Provider product/catalog ID and price/plan ID: [PROVIDER IDS]
 - Transaction currency or asset: [CURRENCY / ASSET CODE]
 
