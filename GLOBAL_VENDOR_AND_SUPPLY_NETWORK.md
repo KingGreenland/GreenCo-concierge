@@ -104,3 +104,56 @@ The vendor profile should include preferred contact method, local time zone, ope
 ## Launch gates
 
 Do not enable real vendor accounts or operational commitments until privacy notice, retention, terms, onboarding verification, tenant isolation, authentication, access controls, audit logging, security review, manager staffing and escalation coverage are ready. Do not claim live integrations, verified capacity, current inventory, confirmed delivery or AI-managed scheduling until each is implemented, tested and evidenced.
+
+
+## Vendor production-line taxonomy and commitment controls
+
+Every production line or cell must be classified by the manufacturing work it is qualified and equipped to perform. A vendor may operate several lines with different processes and capability limits. Use a controlled taxonomy with primary and secondary process categories, such as machining, forming, casting, molding, additive manufacturing, electronics assembly, textiles, surface treatment, finishing, packaging, inspection/testing and final assembly. Categories are descriptive; they do not by themselves prove qualification.
+
+For each line, record:
+- process category and specific operations;
+- compatible material families, grades and approved product families;
+- equipment, machine/controller identity, work envelope, tooling and fixtures;
+- tolerances, achievable quality characteristics and inspection capability;
+- prototype, pilot, repeat-production and mass-production capability;
+- demonstrated output by time period, shift pattern, yield, scrap/rework and changeover time;
+- maintenance windows, downtime, workforce qualifications, utilities and constraints;
+- current workload, accepted contracts, vendor-reserved capacity and available capacity;
+- evidence source, date, verification state, confidence and next review.
+
+The vendor sets its own maximum commitment ceiling and may reserve capacity for its own customers or other obligations. GreenCo must not assume that nominal or unreserved-looking capacity is available to GreenCo. Track vendor-declared theoretical capacity separately from demonstrated usable capacity, confirmed available capacity and contractually reserved capacity.
+
+Vendor commitment states may include Available, Limited, Balanced, High Commitment, Full and Restricted. These are visibility indicators, not universal quotas. The vendor defines the underlying limits and can update them with an effective date. AI checks proposed work against the vendor's declared ceiling, existing commitments, line capability, materials, labor, maintenance, quality and delivery obligations. The vendor must explicitly accept a proposed contract or production slot before it becomes committed. Never allocate work beyond the vendor-authorized limit without a new written confirmation.
+
+## Customer project billing, production-cost attribution and ledger
+
+Every customer project has a separate project ledger associated with the customer's authenticated GreenCo profile. Production costs must be attributed to the correct customer, project, product/SKU, revision, purchase order, production batch, facility and cost category. Categories may include materials, consumables, component manufacture, labor, machine time, tooling, setup/changeover, inspection/testing, packaging, freight, customs, storage, approved rework and other explicitly scoped charges.
+
+The ledger distinguishes estimates, quotes, approved budgets, purchase commitments, invoices, payment requests, payments, refunds, credits, disputes and reconciled actual costs. Each entry records amount/currency, tax treatment where applicable, source document, vendor, timestamps, status, approver, payment-provider reference and links to the related order/batch. Preserve an immutable audit history; corrections use reversals or adjusting entries rather than silently overwriting prior records.
+
+AI may prepare itemized customer bills, reconcile vendor invoices against approved quotes/purchase orders/receipts, detect duplicates or price/quantity discrepancies, calculate project cost-to-date and remaining approved budget, and explain variances. It must flag uncertain, disputed, unsupported or out-of-scope charges for human review. A vendor invoice is not automatically a customer-approved charge.
+
+Payments are processed only through an authorized payment provider and only under the customer's explicit authorization and applicable agreements. The provider processes the payment; GreenCo records the provider's confirmed status and reference. AI may prepare a payment request and remind the customer, but may not independently withdraw funds, change payment destinations, create a new financial commitment, increase an approved spending limit or pay a disputed/unsupported bill. Customer payment credentials must not be stored in GreenCo. Do not treat a payment request, authorization attempt or pending transaction as settled funds.
+
+Customer sales receipts and expenses are tracked in the same customer project accounting view but remain separately classified. The ledger must not conflate customer-owned money with GreenCo operating funds, vendor funds, customer investment accounts or another customer's project. Any marketplace collection, split payment, escrow, stored balance, payout or money-transmission arrangement requires separate legal/provider review and explicit launch approval; it is not implied by this ledger design.
+
+## Sales-to-production decisions: build, hold, revise or continue
+
+The product control service combines verified sales and confirmed orders with available finished inventory, work in progress, returns, cancellations, actual production output, quality yield, lead times, material availability, vendor commitment limits, delivery performance and customer-approved budgets. Forecasts, inquiries, clicks, waitlists and unconfirmed opportunities remain clearly separate from actual paid sales and accepted orders.
+
+For each product, revision and market, the AI prepares a current operating recommendation:
+- **Build:** propose a production quantity and schedule when actual demand, inventory coverage, lead time, qualified capacity, materials and approved funding support it.
+- **Hold:** recommend pausing new production commitments when evidence is insufficient, costs or quality are unresolved, supply is constrained, or inventory already covers likely demand.
+- **Revise:** identify a product, process, packaging, price, supplier or market change supported by measured evidence; create a revision/change proposal and validation plan.
+- **Continue:** maintain the current approved version and production plan where sales, quality, margin, delivery and supply evidence support it.
+- **Reduce, pause or retire:** present these as additional customer decisions when demand or feasibility deteriorates, while preserving existing orders, warranties, returns, safety and after-sales obligations.
+
+The AI calculates demand coverage and recommended quantities using stated assumptions: actual sales rate, confirmed backlog, inventory, component BOM quantities, yield/scrap, replenishment and manufacturing lead times, supplier capacity, minimum batch sizes, changeover costs, seasonality where evidenced, and target service levels approved for the product. It shows the calculation, data freshness, confidence, constraints and alternative scenarios. It must not label a forecast as a guaranteed market need or commercial success.
+
+The Project Director presents a decision brief with current facts, proposed action, quantity, timing, customer cost, expected inventory exposure, supplier commitments, risks, assumptions and alternatives. The customer/authorized project owner approves or rejects the proposal. No production order, supplier commitment, material purchase, redesign spend, inventory build, line changeover or payment is initiated solely by an AI recommendation. Previously approved standing limits may be used only within their exact scope and expiry; changes outside those limits require fresh approval.
+
+## Implementation and financial launch gates
+
+Implement in stages: (1) line taxonomy and vendor-declared capability/commitment records; (2) authenticated customer project ledger and document links; (3) quote, purchase-order, invoice and approval reconciliation; (4) payment-provider sandbox and webhook verification; (5) customer-authorized live payment flows after legal, security and provider approval; (6) sales/inventory/production data integration; (7) explainable build/hold/revise/continue recommendations; (8) limited pilot with consenting vendors and customers.
+
+Before live billing or payment, establish customer/vendor terms, tax and invoicing rules, refunds/disputes, payment-provider onboarding, authorization evidence, reconciliation, fraud controls, role permissions, data retention, privacy/security, auditability, accounting treatment and jurisdiction-specific legal review. Keep payment collection, vendor payouts, automated billing, stored balances, customer funds custody and production automation disabled until the relevant controls and approvals are implemented and tested. This specification does not mean those features are currently live.
