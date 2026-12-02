@@ -97,7 +97,7 @@ async function load(){
   await loadAgreements();
   await loadLedger();
  }catch(e){
-  el("workspace").classList.add("hidden");el("participationPanel").classList.add("hidden");el("productPanel").classList.add("hidden");el("ledgerPanel").classList.add("hidden");el("login").classList.remove("hidden");
+  el("workspace").classList.add("hidden");el("participationPanel").classList.add("hidden");el("productPanel").classList.add("hidden");el("agreementPanel").classList.add("hidden");el("ledgerPanel").classList.add("hidden");el("login").classList.remove("hidden");
   showLogin(e.message,true);sessionStorage.removeItem("greenco_admin_token");
  }
 }
