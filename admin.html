@@ -99,14 +99,21 @@ async function loadProducts(){
   for(const item of data.products){
    const card=document.createElement("article");card.className="item";
    const title=document.createElement("h3");title.textContent=item.product_id+" — "+item.product_name;
-   const details=document.createElement("div");details.className="meta";details.textContent=item.full_name+" · "+item.email+" · "+item.country+" · "+item.sales_platform+" / "+item.payment_provider+" · "+item.transaction_currency+(item.platform_product_ref?" · Provider product "+item.platform_product_ref:"")+(item.platform_price_ref?" · Price/plan "+item.platform_price_ref:"");
+   const details=document.createElement("div");details.className="meta";details.textContent=item.full_name+" · "+item.email+" · "+item.country+" · "+item.sales_platform+" / "+item.payment_provider+" · "+item.transaction_currency+(item.platform_account_ref?" · Merchant "+item.platform_account_ref:"")+(item.platform_product_ref?" · Provider product "+item.platform_product_ref:"")+(item.platform_price_ref?" · Price/plan "+item.platform_price_ref:"");
    const state=document.createElement("p");state.textContent="Product: "+item.product_verification_status+" · Provider coverage: "+item.provider_coverage_status+" · Agreement: "+item.agreement_status+" · Participation: "+(item.participation_rate_bps/100)+"%"+(item.latest_review_note?" · Latest review: "+item.latest_review_note:"")+(item.latest_review_at?" · "+new Date(item.latest_review_at).toLocaleString():"");
+   const mapping=document.createElement("div");mapping.className="status";
+   const account=document.createElement("input");account.placeholder="Provider merchant/account ID";account.maxLength=180;account.value=item.platform_account_ref||"";
+   const productRef=document.createElement("input");productRef.placeholder="Provider product/catalog ID";productRef.maxLength=180;productRef.value=item.platform_product_ref||"";
+   const priceRef=document.createElement("input");priceRef.placeholder="Provider price/plan ID (optional)";priceRef.maxLength=180;priceRef.value=item.platform_price_ref||"";
+   const mappingNote=document.createElement("input");mappingNote.placeholder="Mapping verification note";mappingNote.maxLength=1000;
+   const saveMapping=document.createElement("button");saveMapping.textContent="Save provider mapping";saveMapping.addEventListener("click",async()=>{try{await api("/api/admin/participation-products/"+encodeURIComponent(item.product_id)+"/provider-mapping",{method:"PATCH",body:JSON.stringify({provider_account_ref:account.value,provider_product_ref:productRef.value,provider_price_ref:priceRef.value,review_note:mappingNote.value})});msg.textContent="Provider mapping saved for "+item.product_id+".";await loadProducts()}catch(e){msg.textContent=e.message}});
+   mapping.append(account,productRef,priceRef,mappingNote,saveMapping);
    const controls=document.createElement("div");controls.className="status";
    const verification=document.createElement("select");for(const value of ["pending","verified","rejected"]){const option=document.createElement("option");option.value=value;option.textContent="Product "+value;option.selected=value===item.product_verification_status;verification.appendChild(option)}
    const provider=document.createElement("select");for(const value of ["pending","supported","unsupported","review_required"]){const option=document.createElement("option");option.value=value;option.textContent="Provider "+value;option.selected=value===item.provider_coverage_status;provider.appendChild(option)}
    const note=document.createElement("input");note.placeholder="Review note (optional)";note.maxLength=1000;
    const save=document.createElement("button");save.textContent="Save review";save.addEventListener("click",async()=>{try{await api("/api/admin/participation-products/"+encodeURIComponent(item.product_id),{method:"PATCH",body:JSON.stringify({product_verification_status:verification.value,provider_coverage_status:provider.value,review_note:note.value})});msg.textContent="Product "+item.product_id+" review saved.";await loadProducts()}catch(e){msg.textContent=e.message}});
-   controls.append(verification,provider,note,save);card.append(title,details,state,controls);out.appendChild(card);
+   controls.append(verification,provider,note,save);card.append(title,details,state,mapping,controls);out.appendChild(card);
   }
  }catch(e){msg.textContent=e.message}
 }
