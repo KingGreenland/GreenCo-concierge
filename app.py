@@ -38,6 +38,13 @@ h2{font-size:19px;margin:0 0 16px}.projects{display:grid;grid-template-columns:r
 <section class="project"><div class="num">03 / CAPITAL</div><h3>Funding Foundation</h3><p>Planned funding readiness, resource planning, investor preparation, and controlled financial decisions.</p><span class="tag">Planning area</span></section>
 <section class="project"><div class="num">04 / EXPLORATION</div><h3>Pioneer Program</h3><p>Planned exploration research, autonomous investigation concepts, and mission-readiness development.</p><span class="tag">Planning area</span></section>
 </div>
+
+<h2>Connected GreenCo sites</h2>
+<div class="projects">
+<section class="project"><div class="num">01 / CENTRAL CONCIERGE</div><h3>GreenCo Concierge</h3><p>This dashboard and service. Foundation release 0.2.0 source; live deployment revision still requires verification.</p><a class="tag" href="https://greenco-concierge.onrender.com" target="_blank" rel="noopener noreferrer">Open Concierge</a></section>
+<section class="project"><div class="num">02 / OPEN DISCOVERY</div><h3>Open Discovery Initiative</h3><p>Existing Hugging Face Space for research discovery and human–AI collaboration. External runtime status is not currently verified.</p><a class="tag" href="https://huggingface.co/spaces/KingGreenland/OpenDiscoveryInitiative" target="_blank" rel="noopener noreferrer">Open Space</a></section>
+<section class="project"><div class="num">03 / GREENCO GLOBAL</div><h3>GreenCo Global Space</h3><p>Existing Hugging Face workspace identified in project records. Direct Space slug still needs verification; open the account page to locate it.</p><a class="tag" href="https://huggingface.co/KingGreenland" target="_blank" rel="noopener noreferrer">Open Hugging Face account</a></section>
+</div>
 <div class="lower">
 <section class="activity"><h2>Operating principles</h2><div class="authority">AI may organize information, surface risks, and recommend next steps. Authorized humans retain final decision authority.</div><p>Loss controls and stop conditions should be explicit. Verified gains and strong performance should be recognized. No spending or external commitments are made by this dashboard.</p></section>
 <section class="activity"><h2>Development status</h2><p><strong style="color:#edf4fc">Working now</strong><br>Dashboard delivery and live process-health endpoint.</p><p><strong style="color:#edf4fc">Not implemented</strong><br>Accounts, database, AI agent, task engine, and persistent records.</p><p><strong style="color:#edf4fc">Next engineering phase</strong><br>Define and implement the first authenticated, persistent workflow.</p></section>
