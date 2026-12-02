@@ -437,6 +437,7 @@ class ConciergeHTTPTests(unittest.TestCase):
 
     def test_independent_ip_guard_precheck_blocks_incomplete_case(self):
         case = {
+            "protection_route": "pending",
             "patent_search_status": "pending",
             "protection_package_presented": False,
             "rights_status": "pending",
@@ -453,6 +454,7 @@ class ConciergeHTTPTests(unittest.TestCase):
 
     def test_independent_ip_guard_precheck_accepts_complete_evidence_for_model_review(self):
         case = {
+            "protection_route": "patent_application",
             "patent_search_status": "completed",
             "protection_package_presented": True,
             "rights_status": "filed",
