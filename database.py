@@ -224,7 +224,7 @@ SCHEMA_STATEMENTS = (
     "ALTER TABLE participation_transaction_adjustments ADD COLUMN IF NOT EXISTS greenco_share_reversal_minor BIGINT NOT NULL DEFAULT 0",
     "ALTER TABLE participation_transaction_adjustments ADD COLUMN IF NOT EXISTS customer_reversal_minor BIGINT NOT NULL DEFAULT 0",
     "ALTER TABLE participation_transactions ADD COLUMN IF NOT EXISTS currency_exponent SMALLINT NOT NULL DEFAULT 2 CHECK (currency_exponent BETWEEN 0 AND 18)",
-    "ALTER TABLE participation_transaction_adjustments ADD COLUMN IF NOT EXISTS currency_exponent SMALLINT NOT NULL DEFAULT 2 CHECK (currency_exponent BETWEEN 0 AND 18)",,
+    "ALTER TABLE participation_transaction_adjustments ADD COLUMN IF NOT EXISTS currency_exponent SMALLINT NOT NULL DEFAULT 2 CHECK (currency_exponent BETWEEN 0 AND 18)",
     """
     CREATE TABLE IF NOT EXISTS ip_clearance_cases (
         product_id VARCHAR(80) PRIMARY KEY,
