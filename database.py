@@ -1,4 +1,6 @@
 import os
+import re
+from datetime import datetime, timezone
 from contextlib import contextmanager
 
 import psycopg
@@ -141,10 +143,30 @@ SCHEMA_STATEMENTS = (
         accepted_at TIMESTAMPTZ,
         effective_at TIMESTAMPTZ,
         expires_at TIMESTAMPTZ,
+        accepted_by_email VARCHAR(180),
+        acceptance_method VARCHAR(80),
+        acceptance_evidence_ref VARCHAR(240),
+        acceptance_recorded_at TIMESTAMPTZ,
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
         UNIQUE (product_id, version)
     )
     """,
+    "ALTER TABLE participation_agreements ADD COLUMN IF NOT EXISTS accepted_by_email VARCHAR(180)",
+    "ALTER TABLE participation_agreements ADD COLUMN IF NOT EXISTS acceptance_method VARCHAR(80)",
+    "ALTER TABLE participation_agreements ADD COLUMN IF NOT EXISTS acceptance_evidence_ref VARCHAR(240)",
+    "ALTER TABLE participation_agreements ADD COLUMN IF NOT EXISTS acceptance_recorded_at TIMESTAMPTZ",
+    """
+    CREATE TABLE IF NOT EXISTS participation_agreement_events (
+        id BIGSERIAL PRIMARY KEY,
+        agreement_id BIGINT NOT NULL REFERENCES participation_agreements(id) ON DELETE RESTRICT,
+        product_id VARCHAR(80) NOT NULL REFERENCES participation_products(product_id) ON DELETE RESTRICT,
+        event_type VARCHAR(48) NOT NULL,
+        actor_label VARCHAR(120) NOT NULL,
+        note TEXT,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+    """,
+    "CREATE INDEX IF NOT EXISTS participation_agreement_events_idx ON participation_agreement_events (agreement_id, created_at DESC)",
     """
     CREATE TABLE IF NOT EXISTS participation_transactions (
         id BIGSERIAL PRIMARY KEY,
@@ -506,6 +528,119 @@ def update_participation_provider_mapping(product_id, account_ref, provider_prod
             ),
         )
         return updated
+
+
+
+def _parse_agreement_timestamp(value, field_name):
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(field_name + " must be an ISO-8601 timestamp with a timezone")
+    try:
+        parsed = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise ValueError(field_name + " must be a valid ISO-8601 timestamp") from exc
+    if parsed.tzinfo is None:
+        raise ValueError(field_name + " must include a timezone")
+    return parsed.astimezone(timezone.utc)
+
+
+def record_external_participation_agreement(data):
+    """Record administrator-verified evidence of a separately signed, final product agreement."""
+    product_id = str(data.get("product_id", "")).strip()
+    version = str(data.get("version", "")).strip()
+    terms_hash = str(data.get("terms_sha256", "")).strip().lower()
+    accepted_email = str(data.get("accepted_by_email", "")).strip().lower()
+    method = str(data.get("acceptance_method", "")).strip()
+    evidence_ref = str(data.get("acceptance_evidence_ref", "")).strip()
+    if not product_id or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,79}", product_id):
+        raise ValueError("A valid GreenCo product ID is required")
+    if not version or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,39}", version):
+        raise ValueError("A valid agreement version is required")
+    if not re.fullmatch(r"[a-f0-9]{64}", terms_hash):
+        raise ValueError("The final agreement SHA-256 must be 64 hexadecimal characters")
+    if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", accepted_email):
+        raise ValueError("A valid accepting customer email is required")
+    if not method or len(method) > 80 or not evidence_ref or len(evidence_ref) > 240:
+        raise ValueError("An external signature method and evidence reference are required")
+    accepted_at = _parse_agreement_timestamp(data.get("accepted_at"), "Accepted timestamp")
+    effective_at = _parse_agreement_timestamp(data.get("effective_at"), "Effective timestamp")
+    expires_at = _parse_agreement_timestamp(data["expires_at"], "Expiry timestamp") if data.get("expires_at") else None
+    if accepted_at > datetime.now(timezone.utc):
+        raise ValueError("Accepted timestamp cannot be in the future")
+    if effective_at < accepted_at:
+        raise ValueError("Effective timestamp cannot precede acceptance")
+    if expires_at is not None and expires_at <= effective_at:
+        raise ValueError("Expiry timestamp must be later than the effective timestamp")
+    note = str(data.get("review_note", "")).strip()[:1000] or None
+    with connection() as conn:
+        product = conn.execute(
+            """
+            SELECT p.product_id, p.product_verification_status,
+                   p.provider_coverage_status, p.platform_account_ref,
+                   p.platform_product_ref, e.email
+            FROM participation_products p
+            JOIN participation_enrollments e ON e.id = p.enrollment_id
+            WHERE p.product_id = %s
+            FOR UPDATE OF p
+            """,
+            (product_id,),
+        ).fetchone()
+        if product is None:
+            raise ValueError("Registered product was not found")
+        if product["email"].strip().lower() != accepted_email:
+            raise ValueError("Accepting email must match the registered customer")
+        if product["product_verification_status"] != "verified":
+            raise ValueError("Product ownership must be verified before agreement acceptance is recorded")
+        if product["provider_coverage_status"] != "supported":
+            raise ValueError("Provider, country and currency coverage must be supported before agreement acceptance")
+        if not product["platform_account_ref"] or not product["platform_product_ref"]:
+            raise ValueError("Verified provider merchant and product mappings are required")
+        agreement = conn.execute(
+            """
+            INSERT INTO participation_agreements (
+                agreement_ref, product_id, version, terms_sha256, status,
+                accepted_at, effective_at, expires_at, accepted_by_email,
+                acceptance_method, acceptance_evidence_ref, acceptance_recorded_at
+            ) VALUES (%s, %s, %s, %s, 'accepted', %s, %s, %s, %s, %s, %s, NOW())
+            RETURNING id, agreement_ref, product_id, version, terms_sha256,
+                      status, accepted_at, effective_at, expires_at,
+                      accepted_by_email, acceptance_method, acceptance_evidence_ref
+            """,
+            (
+                data["agreement_ref"], product_id, version, terms_hash,
+                accepted_at, effective_at, expires_at, accepted_email,
+                method, evidence_ref,
+            ),
+        ).fetchone()
+        conn.execute(
+            "UPDATE participation_products SET agreement_status = 'accepted', updated_at = NOW() WHERE product_id = %s",
+            (product_id,),
+        )
+        conn.execute(
+            """
+            INSERT INTO participation_agreement_events (
+                agreement_id, product_id, event_type, actor_label, note
+            ) VALUES (%s, %s, 'external_acceptance_recorded', 'administrator', %s)
+            """,
+            (agreement["id"], product_id, note),
+        )
+        return agreement
+
+
+def list_participation_agreements(limit=200):
+    with connection() as conn:
+        return conn.execute(
+            """
+            SELECT a.agreement_ref, a.product_id, p.product_name, a.version,
+                   a.terms_sha256, a.status, a.accepted_at, a.effective_at,
+                   a.expires_at, a.accepted_by_email, a.acceptance_method,
+                   a.acceptance_evidence_ref, a.acceptance_recorded_at
+            FROM participation_agreements a
+            JOIN participation_products p ON p.product_id = a.product_id
+            ORDER BY a.created_at DESC
+            LIMIT %s
+            """,
+            (limit,),
+        ).fetchall()
 
 
 def record_verified_participation_transaction(data):
