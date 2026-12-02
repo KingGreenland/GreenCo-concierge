@@ -250,6 +250,8 @@ class Handler(BaseHTTPRequestHandler):
             product_url = field("product_url", 500) or None
             platform = field("sales_platform", 120)
             platform_ref = field("platform_account_ref", 180) or None
+            platform_product_ref = field("platform_product_ref", 180) or None
+            platform_price_ref = field("platform_price_ref", 180) or None
             currency = field("payout_currency", 24)
             if not all([name, email, country, product_id, product_name, platform, currency]):
                 self.json_response(400, {"error": "Complete all required fields."})
@@ -273,6 +275,8 @@ class Handler(BaseHTTPRequestHandler):
                 "country_code": country, "product_id": product_id,
                 "product_name": product_name, "product_url": product_url,
                 "sales_platform": platform, "platform_account_ref": platform_ref,
+                "platform_product_ref": platform_product_ref,
+                "platform_price_ref": platform_price_ref,
                 "payout_currency": currency,
                 "disclosure_version": PARTICIPATION_DISCLOSURE_VERSION,
                 "disclosure_acknowledged": True, "setup_only_acknowledged": True,
