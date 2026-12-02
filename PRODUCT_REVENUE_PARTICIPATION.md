@@ -74,3 +74,34 @@ No live collection, payout, connected-account onboarding, or automatic transfer 
 ## Operating principle
 
 GreenCo earns only when the covered GreenCo-created product earns. The 5% rule must never attach to a user's unrelated income, and the backend must enforce the product linkage rather than relying only on descriptive text or a customer's general account balance.
+
+
+## Customer participation registration
+
+The customer-facing setup form is served at `/participation`. It collects:
+- customer name and email;
+- optional business/organization name;
+- country code;
+- GreenCo product reference and product name;
+- optional public product/sales URL;
+- sales platform (Stripe, Shopify, Gumroad, Etsy, WooCommerce, or other);
+- optional non-secret platform account/merchant reference;
+- transaction currency;
+- acknowledgement of the product-only 5% disclosure and acknowledgement that registration is setup-only.
+
+The form must never request passwords, API keys, secret tokens, bank credentials, card details, seed phrases or private keys. A registration creates a **pending setup request**, not a customer account, final contract, billing mandate, connected payment account or payout authorization. GreenCo must verify that the submitted product ID corresponds to a product it actually created and delivered. The customer must then separately accept a complete product-specific agreement defining term, termination, modifications, transfers, sublicensing, reporting, disputes and refunds before any participation is billed.
+
+The API is `POST /api/participation/enrollments`; administrator retrieval is `GET /api/admin/participation-enrollments` with the existing admin bearer token. The database table is `participation_enrollments`. The endpoints are gated by `PARTICIPATION_INTAKE_ENABLED=true` and a configured database. Keep the flag false until the privacy contact, retention schedule, security review and public disclosures are approved.
+
+## Real-time transaction billing integration
+
+Registration only identifies the customer, product and sales platform. It does not itself provide real-time sales events. A later provider adapter must:
+1. verify provider ownership/connection through a provider-hosted OAuth or connected-account onboarding flow;
+2. map the provider account and product/price identifiers to the verified GreenCo product ID and accepted agreement;
+3. receive signed provider webhooks and verify signatures against a secret stored only in the deployment secret manager;
+4. process captured/paid events idempotently using provider event and transaction IDs;
+5. calculate the 5% using the verified ex-tax amount and apply later refunds/disputes as auditable adjustments;
+6. reconcile provider settlement and platform split records;
+7. expose transaction-level statements to the customer and GreenCo administrator.
+
+No generic browser form submission, customer-supplied transaction report or unverified webhook may trigger a charge. Prefer provider-supported platform/connected-account split settlement; do not improvise custody of customer proceeds. Provider eligibility, Connect configuration, legal/tax reporting, dispute liability and payout flow require review before activation. The current code contains enrollment collection only; it does not yet implement provider OAuth, webhooks, a transaction ledger, live billing or payouts.
