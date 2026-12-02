@@ -47,6 +47,8 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertFalse(data["capabilities"]["persistent_storage"])
         self.assertFalse(data["capabilities"]["ai_concierge_agent"])
         self.assertFalse(data["capabilities"]["task_management"])
+        self.assertTrue(data["capabilities"]["local_program_demos"])
+        self.assertFalse(data["capabilities"]["paid_ai_api"])
         self.assertEqual(headers.get("Cache-Control"), "no-store")
 
     def test_dashboard_is_served_and_warns_against_confidential_data(self):
@@ -62,6 +64,16 @@ class ConciergeHTTPTests(unittest.TestCase):
         status, _, body = self.get("/index.html")
         self.assertEqual(status, 200)
         self.assertIn(b"Foundation dashboard", body)
+
+    def test_programs_route_serves_working_local_tools(self):
+        status, headers, body = self.get("/programs")
+        page = body.decode("utf-8")
+        self.assertEqual(status, 200)
+        self.assertIn("Business workflow planner", page)
+        self.assertIn("Research question builder", page)
+        self.assertIn("Frequency pattern explorer", page)
+        self.assertIn("No API calls", page)
+        self.assertIn("text/html", headers.get("Content-Type", ""))
 
     def test_huggingface_shortcut_redirects_to_profile(self):
         connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
