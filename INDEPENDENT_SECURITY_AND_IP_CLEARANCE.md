@@ -91,3 +91,19 @@ Not yet implemented/live:
 - customer accounts and customer-facing IP approval workflow.
 
 The current production gate is a server-side readiness check. Before a production-order API or manufacturer connector is enabled, every such path must call the same gate and reject release unless it returns allowed=true. Do not create a parallel bypass.
+
+
+## Separate GPT reviewer worker
+
+A separate worker entry point, `ip_guard_service.py`, is now included. It polls the main Concierge's least-privilege internal review queue, performs a deterministic evidence-completeness precheck, and only then calls the OpenAI Responses API with web search and a strict JSON output schema. It reviews non-secret case metadata and public sources only. It does not receive confidential drawings, source files, passwords, private keys or full patent documents. It records a structured summary, public source URLs, response reference and pass/block result through the separately authenticated internal endpoint.
+
+Required environment variables on the separate worker:
+- `OPENAI_API_KEY`: secret API key for model calls; never place in browser code or repository.
+- `OPENAI_MODEL`: optional model identifier; defaults to `gpt-6.2-astra`.
+- `MAIN_SERVICE_URL`: base URL of the Concierge application.
+- `IP_GUARD_TOKEN`: high-entropy service-to-service secret configured separately on the main application and reviewer worker.
+- `IP_GUARD_POLL_SECONDS`: optional polling interval, minimum 120 seconds, default 300.
+
+The worker health endpoint reports whether configuration is present. It does not start making successful reviews without the required secrets. Model/API calls can incur charges; the worker must not be deployed or activated until API spending limits, model choice, data processing terms, privacy review and explicit owner approval are in place. No API key or IP_GUARD_TOKEN has been configured in the current deployment, and the separate worker is not running.
+
+The main service resets the independent review to pending whenever an administrator changes case evidence, forcing a fresh review. Only the separate reviewer credential can write the independent status, summary, source list and response reference. If the model is unavailable, the result is incomplete, or a public source cannot be verified, the case remains blocked.
