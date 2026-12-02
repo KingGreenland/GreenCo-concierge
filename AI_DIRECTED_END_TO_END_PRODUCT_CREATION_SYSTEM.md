@@ -642,3 +642,81 @@ Never bypass guarding, emergency stops, interlocks, controller protections, mach
 8. Scale by region and process only after demonstrated quality, delivery, capacity and economic performance.
 
 The long-term network goal is flexible, globally coordinated production that can adapt to demand and material constraints. It does not guarantee uninterrupted supply or unlimited manufacturing scope. Every product/process remains bounded by qualified equipment, materials, people, compliance, funding, quality and logistics.
+
+## 21. Country-level final assembly, employment development and advance line-changeover scheduling
+
+### Regional final assembly strategy
+Where demand, local capability, investment, workforce, regulatory requirements and total landed economics support it, GreenCo should develop a network of country-level or regional final-assembly facilities. These facilities receive components from qualified domestic and international vendors, complete integration and final assembly, conduct required inspection/testing, package finished goods and dispatch them to local, regional or export destinations.
+
+The purpose is to bring suitable final-stage manufacturing closer to customers, support local skilled employment and technical training, reduce avoidable finished-goods transport, improve regional delivery responsiveness and create opportunities for local supplier participation. This is a staged development objective, not a promise to build a factory in every country regardless of demand or feasibility.
+
+Before establishing or selecting a facility, compare existing qualified assembly plants, contract assembly, shared industrial space, local partnerships and a GreenCo-operated facility. Prefer existing capable infrastructure first. A new facility is justified only by documented demand/capability gaps and a customer/company-approved business case. Assess local labor law, worker safety, training, wages, utilities, land, permits, taxes, environmental obligations, insurance, import/export rules, logistics and long-term operating costs. AI may research workforce needs and training plans; employers and qualified local professionals retain hiring, employment and workplace responsibilities.
+
+### Advance production-line changeover work orders
+Line changes must be planned before the current production cycle reaches completion. The scheduling system should forecast when the current product run will finish using remaining approved orders, verified production rate, material availability, quality holds and delivery commitments. It then prepares an advance changeover work order for the next approved product or product family.
+
+A changeover work order may include:
+- current line, product revision and remaining committed production;
+- next product family, approved revision and target start window;
+- required machine, tooling, fixture, die, mold, workholding and program changes;
+- materials and consumables required for the next run, with verified availability and lot controls;
+- machine compatibility, controller/software version and approved setup package;
+- planned removal, cleaning, inspection, installation and calibration tasks;
+- operator qualifications, staffing, training and shift coverage;
+- safety assessment, lockout/tagout and other site-specific safe-work requirements;
+- first-article or test-batch plan, dimensional/functional checks and quality acceptance;
+- estimated changeover duration, cost, production impact and contingency;
+- responsible facility personnel, approvals, hold points and sign-off records;
+- rollback or recovery plan if the new setup fails validation.
+
+The AI prepares, sequences and tracks this work order. The facility's authorized engineers, supervisors, safety personnel and operators approve and execute physical changeover tasks. Machine-specific setup and programs must be validated for the actual equipment and configuration.
+
+### Staggered changeover and overlapping production pipeline
+The system should schedule transitions as a staggered pipeline rather than waiting for one entire production line to stop before beginning all preparations. Where facilities, machines and safety procedures permit:
+1. Complete and protect the remaining accepted orders on the current setup.
+2. Forecast the final production window and reserve the required current-line materials.
+3. Prepare the next product's materials, tooling, fixtures, programs, work instructions, inspection plans and operator training in advance.
+4. Pre-stage approved tooling and materials outside active machine hazard zones; use a separate cell or machine for preparation when available.
+5. Schedule changeover tasks in planned windows, using parallel work only where safe and authorized.
+6. Finish, inspect and release the current batch; reconcile its work-in-progress, scrap, traceability and customer commitments.
+7. Perform the approved machine changeover, calibration and safety checks.
+8. Run and inspect the required first article or validation batch.
+9. Release the new production run only after authorized quality and operational sign-off.
+10. Update the network schedule, downstream assembly plans, inventory and shipping reservations.
+
+Where a multi-cell facility exists, stagger different cells so that one can continue qualified production while another is prepared for the next line. Where only one machine or line exists, complete preparatory work off-line and schedule a controlled changeover window. Do not interrupt a current order, compromise machine safety or skip validation merely to claim zero downtime.
+
+The objective is to minimize avoidable idle time and transition losses. Some downtime is necessary for safe changeover, cleaning, calibration, maintenance, validation or process-specific requirements. Report planned and actual downtime rather than promising uninterrupted operation.
+
+### Production continuity and readiness gates
+Do not schedule the next line solely because the calendar says a cycle is ending. Require:
+- approved demand or a separately authorized pilot/market-incubation run;
+- confirmed materials, consumables and supplier delivery dates;
+- qualified machine/process capability and available tooling;
+- approved product revision and machine-specific job package;
+- trained and authorized workforce;
+- validated work instructions, safety and quality plans;
+- confirmed assembly, inspection, storage and logistics capacity;
+- approved funding, supplier commitments and production authorization.
+
+If the next product is not ready, keep the current line operating only against approved demand and commitments, perform planned maintenance/training, or schedule another already-qualified product. Do not create speculative inventory just to keep equipment occupied.
+
+### Regional jobs and skills development
+For each proposed assembly hub, estimate direct roles by shift and production volume: assembly and integration technicians, machine operators, maintenance technicians, quality inspectors, materials/warehouse staff, production planners, logistics coordinators, safety and training personnel, and facility management. Include apprenticeship and skills-development opportunities where locally appropriate. Distinguish estimated roles from funded and actually hired positions. Local employment plans must be based on approved facility economics, labor availability, training requirements and applicable local law.
+
+### Network coordination and metrics
+The global Project Director coordinates product and batch schedules across component vendors, regional assembly facilities and logistics providers. It must account for time zones, local holidays, customs, shipping lead times, facility calendars, material constraints and accepted customer delivery dates.
+
+Track:
+- current run completion forecast and order coverage;
+- next-line readiness and missing prerequisites;
+- planned versus actual changeover duration;
+- changeover first-pass success and post-change defects;
+- production uptime and avoidable versus necessary downtime;
+- schedule adherence, throughput, yield and on-time delivery;
+- material/consumable shortages and replenishment;
+- work-in-progress and inventory between production stages;
+- workforce training/authorization coverage;
+- batch release, dispatch and customer delivery status.
+
+Any change affecting product revision, machine configuration, process, quality, supplier, cost, quantity or delivery commitment must pass the relevant approval gates. The network's objective is a carefully staggered, locally capable and globally coordinated production flow—not unsafe continuous operation or an absolute guarantee of zero downtime.
