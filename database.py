@@ -138,6 +138,8 @@ SCHEMA_STATEMENTS = (
         adjustment_type VARCHAR(24) NOT NULL
             CHECK (adjustment_type IN ('refund', 'chargeback', 'dispute', 'reversal', 'correction')),
         amount_minor BIGINT NOT NULL CHECK (amount_minor >= 0),
+        greenco_share_reversal_minor BIGINT NOT NULL CHECK (greenco_share_reversal_minor >= 0),
+        customer_reversal_minor BIGINT NOT NULL CHECK (customer_reversal_minor >= 0),
         currency VARCHAR(24) NOT NULL,
         reason TEXT,
         provider_event_verified BOOLEAN NOT NULL DEFAULT TRUE CHECK (provider_event_verified = TRUE),
@@ -147,6 +149,8 @@ SCHEMA_STATEMENTS = (
     )
     """,
     "CREATE INDEX IF NOT EXISTS participation_adjustments_transaction_idx ON participation_transaction_adjustments (transaction_id, recorded_at DESC)",
+    "ALTER TABLE participation_transaction_adjustments ADD COLUMN IF NOT EXISTS greenco_share_reversal_minor BIGINT NOT NULL DEFAULT 0",
+    "ALTER TABLE participation_transaction_adjustments ADD COLUMN IF NOT EXISTS customer_reversal_minor BIGINT NOT NULL DEFAULT 0",
 )
 
 
@@ -381,3 +385,150 @@ def update_participation_product_review(product_id, verification_status, provide
             ),
         )
         return updated
+
+
+def record_verified_participation_transaction(data):
+    """Append a paid transaction only after a provider-specific adapter verifies its signed event."""
+    from revenue_share import calculate_product_participation
+
+    if data.get("provider_event_verified") is not True:
+        raise ValueError("Provider event signature must be verified before ledger insertion")
+    if data.get("payment_status") not in {"paid", "captured"}:
+        raise ValueError("Only successfully paid or captured transactions qualify")
+    currency = str(data["currency"]).strip().upper()
+    occurred_at = data.get("occurred_at")
+    with connection() as conn:
+        eligible = conn.execute(
+            """
+            SELECT p.transaction_currency, p.participation_rate_bps,
+                   p.product_verification_status, p.provider_coverage_status,
+                   p.agreement_status, a.id AS agreement_id
+            FROM participation_products p
+            JOIN participation_agreements a ON a.product_id = p.product_id
+            WHERE p.product_id = %s
+              AND p.product_verification_status = 'verified'
+              AND p.provider_coverage_status = 'supported'
+              AND p.agreement_status = 'accepted'
+              AND a.status = 'accepted'
+              AND a.accepted_at IS NOT NULL
+              AND a.effective_at <= COALESCE(%s, NOW())
+              AND (a.expires_at IS NULL OR a.expires_at > COALESCE(%s, NOW()))
+            ORDER BY a.effective_at DESC
+            LIMIT 1
+            """,
+            (data["product_id"], occurred_at, occurred_at),
+        ).fetchone()
+        if eligible is None:
+            raise ValueError("Product, provider coverage or accepted agreement is not eligible")
+        if eligible["transaction_currency"].strip().upper() != currency:
+            raise ValueError("Transaction currency does not match the registered product currency")
+        amounts = calculate_product_participation(
+            int(data["gross_amount_minor"]),
+            int(data.get("sales_tax_minor", 0)),
+            int(data.get("refunded_ex_tax_minor", 0)),
+            int(eligible["participation_rate_bps"]),
+        )
+        row = conn.execute(
+            """
+            INSERT INTO participation_transactions (
+                provider, provider_account_ref, provider_event_id,
+                provider_transaction_id, event_type, product_id, agreement_id,
+                currency, gross_amount_minor, sales_tax_minor,
+                refunded_ex_tax_minor, qualifying_base_minor, greenco_share_minor,
+                customer_remainder_minor, payment_status, settlement_status,
+                provider_event_verified, occurred_at
+            ) VALUES (
+                %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, TRUE, %s
+            )
+            ON CONFLICT (provider, provider_event_id) DO NOTHING
+            RETURNING id, provider_event_id, provider_transaction_id,
+                      product_id, currency, qualifying_base_minor,
+                      greenco_share_minor, customer_remainder_minor
+            """,
+            (
+                data["provider"], data.get("provider_account_ref"),
+                data["provider_event_id"], data["provider_transaction_id"],
+                data.get("event_type", "payment"), data["product_id"],
+                eligible["agreement_id"], currency,
+                amounts["gross_amount_cents"], amounts["sales_tax_cents"],
+                amounts["refunded_ex_tax_cents"], amounts["qualifying_base_cents"],
+                amounts["greenco_share_cents"],
+                amounts["customer_share_before_processing_fees_cents"],
+                data["payment_status"], data.get("settlement_status", "pending"),
+                occurred_at,
+            ),
+        ).fetchone()
+        if row is not None:
+            return {"duplicate": False, "transaction": row}
+        existing = conn.execute(
+            """
+            SELECT id, provider_event_id, provider_transaction_id, product_id,
+                   currency, qualifying_base_minor, greenco_share_minor,
+                   customer_remainder_minor
+            FROM participation_transactions
+            WHERE provider = %s AND provider_event_id = %s
+            """,
+            (data["provider"], data["provider_event_id"]),
+        ).fetchone()
+        return {"duplicate": True, "transaction": existing}
+
+
+def record_verified_participation_adjustment(data):
+    """Append a verified refund/dispute/chargeback event without overwriting the original sale."""
+    from revenue_share import calculate_product_participation
+
+    if data.get("provider_event_verified") is not True:
+        raise ValueError("Provider event signature must be verified before adjustment insertion")
+    adjustment_type = data.get("adjustment_type")
+    if adjustment_type not in {"refund", "chargeback", "dispute", "reversal", "correction"}:
+        raise ValueError("Unsupported adjustment type")
+    amount = int(data["amount_minor"])
+    if amount < 0:
+        raise ValueError("Adjustment amount cannot be negative")
+    currency = str(data["currency"]).strip().upper()
+    split = calculate_product_participation(amount)
+    with connection() as conn:
+        original = conn.execute(
+            """
+            SELECT id, currency
+            FROM participation_transactions
+            WHERE provider = %s AND provider_transaction_id = %s
+            """,
+            (data["provider"], data["provider_transaction_id"]),
+        ).fetchone()
+        if original is None:
+            raise ValueError("Original provider transaction was not found")
+        if original["currency"].strip().upper() != currency:
+            raise ValueError("Adjustment currency does not match the original transaction")
+        row = conn.execute(
+            """
+            INSERT INTO participation_transaction_adjustments (
+                provider, provider_event_id, provider_transaction_id,
+                transaction_id, adjustment_type, amount_minor,
+                greenco_share_reversal_minor, customer_reversal_minor,
+                currency, reason, provider_event_verified, occurred_at
+            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, TRUE, %s)
+            ON CONFLICT (provider, provider_event_id) DO NOTHING
+            RETURNING id, transaction_id, adjustment_type, amount_minor,
+                      greenco_share_reversal_minor, customer_reversal_minor, currency
+            """,
+            (
+                data["provider"], data["provider_event_id"],
+                data["provider_transaction_id"], original["id"], adjustment_type,
+                amount, split["greenco_share_cents"],
+                split["customer_share_before_processing_fees_cents"],
+                currency, data.get("reason"), data.get("occurred_at"),
+            ),
+        ).fetchone()
+        if row is not None:
+            return {"duplicate": False, "adjustment": row}
+        existing = conn.execute(
+            """
+            SELECT id, transaction_id, adjustment_type, amount_minor,
+                   greenco_share_reversal_minor, customer_reversal_minor, currency
+            FROM participation_transaction_adjustments
+            WHERE provider = %s AND provider_event_id = %s
+            """,
+            (data["provider"], data["provider_event_id"]),
+        ).fetchone()
+        return {"duplicate": True, "adjustment": existing}
