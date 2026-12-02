@@ -31,6 +31,17 @@ The tests cover the homepage, private admin page, privacy and terms routes, heal
 - Health endpoint at `/health` and JSON status at `/api/status` (includes a read-only `SELECT 1` database connectivity check; reports only a boolean)
 - Baseline HTTP security headers and no-store handling for private/admin responses
 
+## Human-centered creation studio, product evolution and discovery
+
+The public homepage now includes a customer-facing prototype experience:
+- An adaptive creation-studio brief builder that accepts plain-language goals and previews a staged project brief locally in the visitor's browser.
+- A human collaboration model for customer needs, creative changes, corrections, constraints, feedback, research objectives and approvals.
+- A product evolution section describing the three-month research/review cycle and evidence-backed upgrade or incubation offers.
+- Development pathways for GreenCo-coordinated work, a customer's own developer, or a future opt-in independent-specialist directory.
+- A discovery-feed preview for research, tools and technology, product examples, business incubation, permission-based community discoveries and developer opportunities.
+
+The brief builder is a browser-only demonstration. It does not create an account, transmit an inquiry, create a project, contact a developer or start work. The feed is a set of planned categories, not a live feed. The outside-developer directory is not active. Customer workspaces, authenticated project records, live agent orchestration, research ingestion, quarterly scheduling and notification controls remain implementation work. Do not represent these prototype elements as active backend capabilities.
+
 ## Create All Needs — coordinated end-to-end delivery
 
 The public service catalog now includes Create All Needs, a proposed universal project concierge. It is designed to discover existing programs and services, coordinate specialist agents and approved integrations, create or adapt components, combine them into one deliverable, validate the result and prepare a customer-ready handoff. The design includes a versioned tool registry, project dependency graph, quality gates and governed self-improvement loop. See [AGENT_PLATFORM_PLAN.md](AGENT_PLATFORM_PLAN.md).
