@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>Concierge Admin | GreenCo</title>
+<style>
+:root{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#1b2d22;background:#f4f6f1}
+*{box-sizing:border-box}body{margin:0}.wrap{max-width:1050px;margin:40px auto;padding:0 18px}
+header{background:#10251c;color:#fff;padding:20px 0}header .wrap{margin:0 auto;display:flex;justify-content:space-between;align-items:center}
+h1{font-size:23px;margin:0}small{color:#c6d4c9}.panel{background:white;border:1px solid #dce4d9;border-radius:15px;padding:22px;margin:20px 0}
+input,button,select{font:inherit;border-radius:8px;padding:10px 12px}input{border:1px solid #cbd6ca;width:min(100%,420px)}button{border:0;background:#a5cc82;color:#10251c;font-weight:700;cursor:pointer}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.muted{color:#647268;font-size:13px}.error{color:#a12f2f}.success{color:#2d6738}
+.item{border-top:1px solid #e4eae1;padding:17px 0}.item:first-child{border-top:0}.item h3{font-size:16px;margin:0 0 5px}.item p{white-space:pre-wrap;margin:10px 0}.meta{font-size:12px;color:#66766a}.status{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.hidden{display:none!important}
+</style></head>
+<body>
+<header><div class="wrap"><div><h1>GreenCo Concierge</h1><small>Private inquiry administration</small></div><a href="/" style="color:#d7e3d9">View website ↗</a></div></header>
+<main class="wrap">
+<section class="panel" id="login">
+<h2>Administrator access</h2><p class="muted">Enter the administrator access token configured privately in the Render service environment.</p>
+<div class="row"><input id="token" type="password" autocomplete="current-password" placeholder="Administrator token"><button id="connect">Connect</button></div><p id="loginMessage" class="muted" role="status"></p>
+</section>
+<section class="panel hidden" id="workspace">
+<div class="row" style="justify-content:space-between"><div><h2>Inquiry queue</h2><p class="muted">Review new requests and update their workflow status.</p></div><button id="refresh">Refresh</button></div>
+<div id="message" class="muted" role="status"></div><div id="items"></div>
+</section>
+</main>
+<script>
+let token=sessionStorage.getItem("greenco_admin_token")||"";
+const el=id=>document.getElementById(id);
+async function api(path,options={}){const response=await fetch(path,{...options,headers:{"Authorization":"Bearer "+token,"Content-Type":"application/json",...(options.headers||{})},cache:"no-store"});let data={};try{data=await response.json()}catch{}if(!response.ok)throw new Error(data.error||("Request failed ("+response.status+")"));return data}
+function showLogin(message,isError=false){el("loginMessage").textContent=message||"";el("loginMessage").className=isError?"error":"muted"}
+async function load(){try{const data=await api("/api/admin/inquiries");el("workspace").classList.remove("hidden");el("login").classList.add("hidden");el("message").textContent=data.inquiries.length+" inquiry record(s).";el("items").innerHTML="";if(!data.inquiries.length){el("items").textContent="No inquiries yet.";return}for(const item of data.inquiries){const card=document.createElement("article");card.className="item";const title=document.createElement("h3");title.textContent="#"+item.id+" — "+item.name;const meta=document.createElement("div");meta.className="meta";meta.textContent=item.email+" · "+item.interest+" · "+new Date(item.created_at).toLocaleString();const body=document.createElement("p");body.textContent=item.message;const controls=document.createElement("div");controls.className="status";const select=document.createElement("select");for(const value of ["new","reviewing","waiting","accepted","closed"]){const option=document.createElement("option");option.value=value;option.textContent=value;option.selected=value===item.status;select.appendChild(option)}const save=document.createElement("button");save.textContent="Update status";save.addEventListener("click",async()=>{try{await api("/api/admin/inquiries/"+item.id,{method:"PATCH",body:JSON.stringify({status:select.value})});el("message").textContent="Inquiry #"+item.id+" updated.";await load()}catch(e){el("message").textContent=e.message}});controls.append(select,save);card.append(title,meta,body,controls);el("items").appendChild(card)}}catch(e){el("workspace").classList.add("hidden");el("login").classList.remove("hidden");showLogin(e.message,true);sessionStorage.removeItem("greenco_admin_token")}}
+el("connect").addEventListener("click",()=>{token=el("token").value.trim();if(!token){showLogin("Enter the administrator token.",true);return}sessionStorage.setItem("greenco_admin_token",token);load()});
+el("refresh").addEventListener("click",load);
+if(token){el("token").value=token;load()}
+</script></body></html>
