@@ -79,6 +79,19 @@ SCHEMA_STATEMENTS = (
     """,
     "ALTER TABLE participation_products ADD COLUMN IF NOT EXISTS platform_product_ref VARCHAR(180)",
     "ALTER TABLE participation_products ADD COLUMN IF NOT EXISTS platform_price_ref VARCHAR(180)",
+    """
+    INSERT INTO participation_products (
+        product_id, enrollment_id, product_name, product_url, country,
+        sales_platform, platform_account_ref, platform_product_ref,
+        platform_price_ref, transaction_currency
+    )
+    SELECT product_id, id, product_name, product_url, country_code,
+           sales_platform, platform_account_ref, platform_product_ref,
+           platform_price_ref, payout_currency
+    FROM participation_enrollments
+    ON CONFLICT (product_id) DO NOTHING
+    """,
+    "CREATE INDEX IF NOT EXISTS participation_products_provider_product_idx ON participation_products (sales_platform, platform_product_ref)",
     "CREATE INDEX IF NOT EXISTS participation_products_enrollment_idx ON participation_products (enrollment_id)",
     """
     CREATE TABLE IF NOT EXISTS participation_product_review_events (
@@ -349,7 +362,8 @@ def list_participation_adjustments(limit=200):
         return conn.execute(
             """
             SELECT id, provider, provider_transaction_id, transaction_id,
-                   adjustment_type, amount_minor, currency, reason, occurred_at,
+                   adjustment_type, amount_minor, greenco_share_reversal_minor,
+                   customer_reversal_minor, currency, reason, occurred_at,
                    recorded_at
             FROM participation_transaction_adjustments
             ORDER BY recorded_at DESC
