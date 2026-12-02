@@ -115,6 +115,21 @@ SCHEMA_STATEMENTS = (
     """,
     "CREATE INDEX IF NOT EXISTS participation_product_reviews_idx ON participation_product_review_events (product_id, created_at DESC)",
     """
+    CREATE TABLE IF NOT EXISTS participation_provider_mapping_events (
+        id BIGSERIAL PRIMARY KEY,
+        product_id VARCHAR(80) NOT NULL REFERENCES participation_products(product_id) ON DELETE RESTRICT,
+        previous_account_ref VARCHAR(180),
+        new_account_ref VARCHAR(180) NOT NULL,
+        previous_product_ref VARCHAR(180),
+        new_product_ref VARCHAR(180) NOT NULL,
+        previous_price_ref VARCHAR(180),
+        new_price_ref VARCHAR(180),
+        review_note TEXT,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+    """,
+    "CREATE INDEX IF NOT EXISTS participation_provider_mapping_events_idx ON participation_provider_mapping_events (product_id, created_at DESC)",
+    """
     CREATE TABLE IF NOT EXISTS participation_agreements (
         id BIGSERIAL PRIMARY KEY,
         agreement_ref VARCHAR(48) NOT NULL UNIQUE,
@@ -425,6 +440,56 @@ def update_participation_product_review(product_id, verification_status, provide
             (
                 product_id, previous["product_verification_status"], verification_status,
                 previous["provider_coverage_status"], provider_status, review_note,
+            ),
+        )
+        return updated
+
+
+
+def update_participation_provider_mapping(product_id, account_ref, provider_product_ref, price_ref=None, review_note=None):
+    """Update non-secret provider catalog identifiers and preserve a mapping audit event."""
+    account_ref = str(account_ref or "").strip()
+    provider_product_ref = str(provider_product_ref or "").strip()
+    price_ref = str(price_ref or "").strip() or None
+    if not account_ref or not provider_product_ref:
+        raise ValueError("Provider merchant/account and product references are required")
+    if len(account_ref) > 180 or len(provider_product_ref) > 180 or (price_ref and len(price_ref) > 180):
+        raise ValueError("Provider mapping reference is too long")
+    with connection() as conn:
+        previous = conn.execute(
+            """
+            SELECT platform_account_ref, platform_product_ref, platform_price_ref
+            FROM participation_products
+            WHERE product_id = %s
+            FOR UPDATE
+            """,
+            (product_id,),
+        ).fetchone()
+        if previous is None:
+            return None
+        updated = conn.execute(
+            """
+            UPDATE participation_products
+            SET platform_account_ref = %s, platform_product_ref = %s,
+                platform_price_ref = %s, updated_at = NOW()
+            WHERE product_id = %s
+            RETURNING product_id, platform_account_ref, platform_product_ref,
+                      platform_price_ref, updated_at
+            """,
+            (account_ref, provider_product_ref, price_ref, product_id),
+        ).fetchone()
+        conn.execute(
+            """
+            INSERT INTO participation_provider_mapping_events (
+                product_id, previous_account_ref, new_account_ref,
+                previous_product_ref, new_product_ref,
+                previous_price_ref, new_price_ref, review_note
+            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+            """,
+            (
+                product_id, previous["platform_account_ref"], account_ref,
+                previous["platform_product_ref"], provider_product_ref,
+                previous["platform_price_ref"], price_ref, review_note,
             ),
         )
         return updated
