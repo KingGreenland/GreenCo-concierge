@@ -48,9 +48,14 @@ The tests cover the homepage, private admin page, privacy and terms routes, heal
 - The admin page is a private tool surface; its API requires a bearer token configured as a secret environment variable.
 - Inquiry storage does not currently send email notifications. An administrator must review the queue.
 - No customer accounts, payments, subscriptions, or live AI agent runtime are connected.
+- The public homepage includes a payment-method launch matrix. It describes planned options without implying they are currently available.
+- `/api/status` reports each payment rail separately under `payment_methods`; every method remains disabled until its provider integration, eligibility, security tests and launch approval are complete.
+- Planned first payment rail: Stripe Checkout for cards and eligible wallets. ACH Direct Debit and Instant Bank Payments are conditional on Stripe account and transaction eligibility. Bank transfer/wire may be offered by verified invoice workflow.
+- Stablecoin payments require Stripe's explicit crypto-product approval. Direct Bitcoin acceptance requires a separately approved wallet/custody and compliance design. RTP/FedNow require an eligible financial partner.
+- Brokerage deposits, investment funding and customer-to-customer transfers are not service checkout methods and are not enabled.
 - Do not collect payment details, passwords or confidential information through this website.
 
-## Render deployment
+## Payment-method launch plan\n\nSee [PAYMENT_RAILS_POLICY.md](PAYMENT_RAILS_POLICY.md) for the researched method comparison, agent routing rules, fee checks, daily research requirements and financial safety boundaries. Public payment availability is driven by explicit server-side launch flags; no checkout method is marked active merely because it appears in the roadmap.\n\n## Render deployment
 
 Configured for the existing Render Python web service:
 
