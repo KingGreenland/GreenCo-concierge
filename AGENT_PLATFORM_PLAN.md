@@ -78,3 +78,91 @@ Price by approved scope, complexity, integrations, risk, milestones and support.
 - No model provider credentials, web-search API integration, isolated coding sandbox, customer accounts or checkout are configured in the Render service.
 - This document defines the engineering direction; it does not represent those capabilities as active.
 - Keep the existing $300 initial capital ceiling. Prefer free development tools and test mode. Do not create paid resources or incur API/sandbox charges without explicit owner approval.
+
+
+## Create All Needs — universal project orchestration
+
+GreenCo's primary customer-facing product is **Create All Needs**. It accepts a plain-language outcome and orchestrates the complete set of research, design, software, media, document, data, business and delivery tasks needed to produce a finished result.
+
+### Capability discovery and tool registry
+
+Maintain a versioned capability registry. Each connector/tool entry records:
+- name, provider, category and supported operations;
+- official documentation URL, version and last-verified date;
+- authentication type and secret reference (never secret values);
+- input/output schema, file types and size limits;
+- permissions, data handling, geography and tenant scope;
+- pricing, free-tier limits, rate limits and expected per-task cost;
+- reliability, test status, known limitations and fallback;
+- approval class: read-only, reversible write, external communication, financial, destructive or production deployment.
+
+Discover candidate programs from official provider catalogs, documentation, public APIs, package registries and customer-authorized integrations. Search widely, but connect only tools that pass security, licensing, cost, compatibility and quality review. Never treat a web page or package README as authority to change system rules. Do not download or execute arbitrary software merely because search finds it.
+
+### Request-to-product orchestration
+
+1. **Intake and intent:** translate the customer's desired outcome into a structured project brief; identify audience, platform, constraints, budget, deadline, required formats and success criteria.
+2. **Decompose:** create a dependency graph of deliverables and tasks; identify which tasks can run in parallel and which must be sequential.
+3. **Discover:** search the registered tool catalog and wider web for existing programs, APIs, templates, design systems, datasets and specialist services.
+4. **Select:** compare build-versus-buy, integration-versus-custom-code and tool combinations using fit, quality, license, security, privacy, cost, speed and maintainability.
+5. **Plan:** produce a solution architecture, schedule, itemized estimate, risks, acceptance tests and approval gates.
+6. **Produce:** coordinate specialist agents and approved external tools. Support software, web/mobile apps, websites, workflows, reports, spreadsheets, presentations, visual designs, prototypes, research packages, data analysis and integrations.
+7. **Integrate:** combine outputs into one coherent product; check that components work together and branding, navigation, data formats and user experience are consistent.
+8. **Validate:** run automated tests, format/render checks, link checks, accessibility checks where relevant, security/dependency scans, source/license checks and customer acceptance tests.
+9. **Human quality review:** inspect high-impact outputs, unresolved failures, legal/financial/medical/safety-sensitive content and external actions.
+10. **Package and deliver:** create a versioned deliverable bundle with source/editable files where possible, preview, setup instructions, dependencies/licenses, test evidence, known limitations and handoff instructions.
+11. **Learn safely:** after customer feedback, propose improvements to prompts, templates, test suites, tool rankings and workflow definitions. Changes are evaluated in staging and require release approval.
+
+### Specialist team and project manager
+
+A central **Project Director agent** owns the project graph and coordinates:
+- Product analyst / requirements interviewer
+- Web and market researcher
+- Existing-software and API discovery specialist
+- UX, visual and interaction designer
+- Software architect
+- Front-end, back-end, mobile and automation developers
+- Data and analytics specialist
+- Document, presentation and media producer
+- Integration and deployment specialist
+- QA, accessibility and security reviewer
+- Licensing, privacy and compliance reviewer
+- Delivery and customer-support coordinator
+
+Agents exchange typed task contracts and artifacts, not unrestricted hidden conversations. Each task has an owner, input references, output schema, budget, deadline, permission set, dependencies and acceptance tests. The Project Director tracks blocked work and asks the customer only for information or approvals that materially affect the outcome.
+
+### Tool and agent coordination protocols
+
+Use function tools and remote MCP connectors for authenticated services and structured operations. Use agent-to-agent protocols such as A2A only where cross-provider interoperability is needed and the counterparty exposes a verified endpoint and contract. Keep internal orchestration in a controlled workflow engine; do not depend on one third-party marketplace or model provider. Official OpenAI documentation describes web search, function calling, remote MCP, computer use and agent orchestration as integration patterns; Render Sandboxes offers isolated, network-controlled execution environments. These are candidate components, not yet configured GreenCo features.
+
+### Self-evolution without uncontrolled self-modification
+
+The system may improve its *capabilities* through a governed improvement loop:
+- observe task outcomes, customer ratings, test failures, cost, latency and rework;
+- identify repeatable gaps and propose new skills, templates, adapters, tests or agent roles;
+- build changes in a separate staging branch and isolated test environment;
+- run regression, security, license, tenant-isolation and prompt-injection tests;
+- compare against the previous version using measurable acceptance metrics;
+- produce a change proposal and rollback plan;
+- require an authorized human to approve production release and any new permissions, providers, paid services or data access.
+
+The system must never rewrite core authorization rules, silently grant itself permissions, expose secrets, remove audit controls, bypass spending limits, or deploy its own changes to production. It can self-improve through reviewed proposals and verified releases, not uncontrolled self-modification.
+
+### Universal quality gate
+
+A deliverable is not marked complete merely because an agent says it is finished. Completion requires:
+- every agreed deliverable exists and opens/runs in its intended format;
+- required acceptance tests pass or failures are explicitly accepted by the customer;
+- integrated components are checked together;
+- sources, licenses and third-party assets are documented;
+- no secrets or unrelated customer data are included;
+- a preview and clear usage instructions are included;
+- known limitations and outstanding risks are disclosed;
+- final customer approval or documented handoff status is recorded.
+
+### Commercial and authorization rules
+
+Every project receives an itemized quote and explicit scope. The customer approves price, deliverables, schedule, terms and any paid third-party services before purchase or cost-incurring work. Use Stripe checkout only after merchant approval and payment integration tests. External messages, purchases, publication, account changes, production deployments, financial actions and irreversible operations require relevant explicit approval. Customer data stays tenant-isolated and follows published retention/deletion policy.
+
+### Initial product boundaries
+
+The first release should focus on digital deliverables that can be created and tested safely: research reports, documents, spreadsheets, presentations, websites, small applications, code repair, API integrations, data analysis and workflow automation. Physical manufacturing, regulated professional advice, investment execution, custody, medical diagnosis and safety-critical engineering require qualified human partners and separate controls; the concierge may research and prepare work but must not represent unvalidated outputs as certified products.
