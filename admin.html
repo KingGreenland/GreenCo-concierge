@@ -34,9 +34,52 @@ let token=sessionStorage.getItem("greenco_admin_token")||"";
 const el=id=>document.getElementById(id);
 async function api(path,options={}){const response=await fetch(path,{...options,headers:{"Authorization":"Bearer "+token,"Content-Type":"application/json",...(options.headers||{})},cache:"no-store"});let data={};try{data=await response.json()}catch{}if(!response.ok)throw new Error(data.error||("Request failed ("+response.status+")"));return data}
 function showLogin(message,isError=false){el("loginMessage").textContent=message||"";el("loginMessage").className=isError?"error":"muted"}
-async function load(){try{const data=await api("/api/admin/inquiries");el("workspace").classList.remove("hidden");el("participationPanel").classList.remove("hidden");el("login").classList.add("hidden");el("message").textContent=data.inquiries.length+" inquiry record(s).";el("items").innerHTML="";if(!data.inquiries.length){el("items").textContent="No inquiries yet.";return}for(const item of data.inquiries){const card=document.createElement("article");card.className="item";const title=document.createElement("h3");title.textContent="#"+item.id+" — "+item.name;const meta=document.createElement("div");meta.className="meta";meta.textContent=item.email+" · "+item.interest+" · "+new Date(item.created_at).toLocaleString();const body=document.createElement("p");body.textContent=item.message;const controls=document.createElement("div");controls.className="status";const select=document.createElement("select");for(const value of ["new","reviewing","waiting","accepted","closed"]){const option=document.createElement("option");option.value=value;option.textContent=value;option.selected=value===item.status;select.appendChild(option)}const save=document.createElement("button");save.textContent="Update status";save.addEventListener("click",async()=>{try{await api("/api/admin/inquiries/"+item.id,{method:"PATCH",body:JSON.stringify({status:select.value})});el("message").textContent="Inquiry #"+item.id+" updated.";await load()}catch(e){el("message").textContent=e.message}});controls.append(select,save);card.append(title,meta,body,controls);el("items").appendChild(card)}}catch(e){el("workspace").classList.add("hidden");el("participationPanel").classList.add("hidden");el("login").classList.remove("hidden");showLogin(e.message,true);sessionStorage.removeItem("greenco_admin_token")}}
+async function load(){
+ try{
+  await api("/api/admin/auth-check");
+  el("workspace").classList.remove("hidden");
+  el("participationPanel").classList.remove("hidden");
+  el("login").classList.add("hidden");
+  try{
+   const data=await api("/api/admin/inquiries");
+   el("message").textContent=data.inquiries.length+" inquiry record(s).";
+   el("items").innerHTML="";
+   if(!data.inquiries.length){el("items").textContent="No inquiries yet."}
+   for(const item of data.inquiries){
+    const card=document.createElement("article");card.className="item";
+    const title=document.createElement("h3");title.textContent="#"+item.id+" — "+item.name;
+    const meta=document.createElement("div");meta.className="meta";meta.textContent=item.email+" · "+item.interest+" · "+new Date(item.created_at).toLocaleString();
+    const body=document.createElement("p");body.textContent=item.message;
+    const controls=document.createElement("div");controls.className="status";
+    const select=document.createElement("select");
+    for(const value of ["new","reviewing","waiting","accepted","closed"]){const option=document.createElement("option");option.value=value;option.textContent=value;option.selected=value===item.status;select.appendChild(option)}
+    const save=document.createElement("button");save.textContent="Update status";
+    save.addEventListener("click",async()=>{try{await api("/api/admin/inquiries/"+item.id,{method:"PATCH",body:JSON.stringify({status:select.value})});el("message").textContent="Inquiry #"+item.id+" updated.";await load()}catch(e){el("message").textContent=e.message}});
+    controls.append(select,save);card.append(title,meta,body,controls);el("items").appendChild(card);
+   }
+  }catch(e){el("message").textContent="Inquiry queue: "+e.message}
+  await loadParticipation();
+ }catch(e){
+  el("workspace").classList.add("hidden");el("participationPanel").classList.add("hidden");el("login").classList.remove("hidden");
+  showLogin(e.message,true);sessionStorage.removeItem("greenco_admin_token");
+ }
+}
+async function loadParticipation(){
+ const out=el("participationItems"),msg=el("participationMessage");out.textContent="";msg.textContent="Loading…";
+ try{
+  const data=await api("/api/admin/participation-enrollments");msg.textContent=data.enrollments.length+" registration(s).";
+  if(!data.enrollments.length){out.textContent="No registrations yet.";return}
+  for(const item of data.enrollments){
+   const card=document.createElement("article");card.className="item";
+   const title=document.createElement("h3");title.textContent=item.enrollment_ref+" — "+item.product_name;
+   const details=document.createElement("div");details.className="meta";details.textContent=item.full_name+" · "+item.email+" · "+item.sales_platform+" · "+item.payout_currency+" · "+item.status+" · "+new Date(item.created_at).toLocaleString();
+   const ref=document.createElement("p");ref.textContent="Product ID: "+item.product_id+" · Country: "+item.country_code+(item.business_name?" · Business: "+item.business_name:"")+(item.platform_account_ref?" · Platform reference: "+item.platform_account_ref:"")+(item.product_url?" · "+item.product_url:"");
+   card.append(title,details,ref);out.appendChild(card);
+  }
+ }catch(e){msg.textContent=e.message}
+}
 el("connect").addEventListener("click",()=>{token=el("token").value.trim();if(!token){showLogin("Enter the administrator token.",true);return}sessionStorage.setItem("greenco_admin_token",token);load()});
 el("refresh").addEventListener("click",load);
-el("loadParticipation").addEventListener("click",async()=>{const out=el("participationItems"),msg=el("participationMessage");out.textContent="";msg.textContent="Loading…";try{const data=await api("/api/admin/participation-enrollments");msg.textContent=data.enrollments.length+" registration(s).";if(!data.enrollments.length){out.textContent="No registrations yet.";return}for(const item of data.enrollments){const card=document.createElement("article");card.className="item";const title=document.createElement("h3");title.textContent=item.enrollment_ref+" — "+item.product_name;const details=document.createElement("div");details.className="meta";details.textContent=item.full_name+" · "+item.email+" · "+item.sales_platform+" · "+item.payout_currency+" · "+item.status+" · "+new Date(item.created_at).toLocaleString();const ref=document.createElement("p");ref.textContent="Product ID: "+item.product_id+" · Country: "+item.country_code+(item.business_name?" · Business: "+item.business_name:"")+(item.platform_account_ref?" · Platform reference: "+item.platform_account_ref:"")+(item.product_url?" · "+item.product_url:"");card.append(title,details,ref);out.appendChild(card)}}catch(e){msg.textContent=e.message}});
+el("loadParticipation").addEventListener("click",loadParticipation);
 if(token){el("token").value=token;load()}
 </script></body></html>
