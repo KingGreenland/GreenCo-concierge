@@ -29,13 +29,13 @@ SCHEMA_STATEMENTS = (
         full_name VARCHAR(120) NOT NULL,
         email VARCHAR(180) NOT NULL,
         business_name VARCHAR(160),
-        country_code CHAR(2) NOT NULL,
+        country_code VARCHAR(100) NOT NULL,
         product_id VARCHAR(80) NOT NULL,
         product_name VARCHAR(180) NOT NULL,
         product_url TEXT,
-        sales_platform VARCHAR(60) NOT NULL,
+        sales_platform VARCHAR(120) NOT NULL,
         platform_account_ref VARCHAR(180),
-        payout_currency CHAR(3) NOT NULL,
+        payout_currency VARCHAR(24) NOT NULL,
         disclosure_version VARCHAR(40) NOT NULL,
         disclosure_acknowledged BOOLEAN NOT NULL DEFAULT FALSE,
         setup_only_acknowledged BOOLEAN NOT NULL DEFAULT FALSE,
@@ -47,6 +47,9 @@ SCHEMA_STATEMENTS = (
     """,
     "CREATE INDEX IF NOT EXISTS participation_enrollments_created_idx ON participation_enrollments (created_at DESC)",
     "CREATE INDEX IF NOT EXISTS participation_enrollments_email_idx ON participation_enrollments (email)",
+    "ALTER TABLE participation_enrollments ALTER COLUMN country_code TYPE VARCHAR(100)",
+    "ALTER TABLE participation_enrollments ALTER COLUMN sales_platform TYPE VARCHAR(120)",
+    "ALTER TABLE participation_enrollments ALTER COLUMN payout_currency TYPE VARCHAR(24)",
 )
 
 
