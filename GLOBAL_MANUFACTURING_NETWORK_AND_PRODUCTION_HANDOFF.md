@@ -120,6 +120,69 @@ Each finished-product build receives a coordinated build plan with:
 
 The build cannot be marked ready for final assembly until all required components have been received and accepted, or a formally approved staged-assembly plan identifies the permitted sequence and outstanding items. Unapproved substitutions, mixed revisions or undocumented deviations are blocked and escalated for customer and relevant manufacturer approval. A completed build is not released until final assembly and required inspection/testing records are accepted.
 
+## Supply-chain reliability, weakest-link capacity and production continuity
+
+Supplier selection and production planning must optimize dependable end-to-end delivery and conforming finished-product output, not purchase price alone. A low quote is not evidence of reliability, capacity, quality or delivery performance. Evaluate each supplier and each production/transport/inspection/assembly step using documented, time-bounded evidence.
+
+### Step-by-step investigation and qualification
+
+For every component supplier, logistics leg, inspection point and final-assembly operation, collect and assess, where relevant:
+- Verified practical capacity by component, process, shift and period; distinguish nameplate/theoretical capacity from demonstrated usable output.
+- Historical on-time-in-full delivery, lead-time variation, missed milestones, cancellation rates and recovery performance, with sample size and observation period.
+- First-pass yield, defect rates, scrap, rework, returns, corrective-action closure and inspection evidence.
+- Equipment availability, maintenance history, critical-machine dependencies, spare parts, tooling constraints, calibration and operator coverage.
+- Material sourcing, upstream supplier dependencies, lot traceability, single-source exposure and material lead-time variability.
+- Workforce, skills coverage, labor/shift constraints, seasonal closures, utility resilience and facility continuity arrangements.
+- Quality-system scope, relevant certifications and expiry, audit findings and product-specific process approval.
+- Financial/operational continuity signals that can lawfully and appropriately be verified; do not infer financial health from unsupported claims.
+- Freight capacity, route reliability, border/customs exposure, port/airport/road disruption, packaging risks, insurance and receiving capacity.
+- Cybersecurity, data integrity and change-notification practices where digital production coordination is used.
+
+Record evidence source, date, period, sample size, confidence and unresolved gaps. Treat unverified self-reported capacity or performance as provisional. Requalify suppliers periodically and after material changes, repeated failures or serious quality events.
+
+### Bottleneck and end-to-end output calculation
+
+Build a dependency graph from the product BOM and process route. For each required component, calculate the usable conforming supply rate over the planning period, taking account of yield, scrap/rework, available shifts, maintenance, capacity reservations, material constraints and realistic lead times. For serial operations, estimate effective throughput using the constrained step and its dependencies; for parallel interchangeable suppliers, combine only verified, compatible and actually available capacity. Assembly and test capacity, inspection capacity, logistics and receiving limits must also be included.
+
+The sustainable finished-product rate is constrained by the lowest effective capacity among all required component streams and downstream operations, adjusted for the product's required component quantities, yields, timing and inventory availability. Do not simply take the lowest raw units-per-month figure where components have different quantities per finished product or where yields/process routing differ.
+
+Calculate and show:
+- Theoretical capacity versus demonstrated effective capacity.
+- Required component consumption per finished unit.
+- Expected conforming component output and finished-product yield.
+- Capacity utilization, bottleneck step and constraint evidence.
+- Lead-time and schedule variation, expected completion range and confidence.
+- Buffer/inventory coverage and risk of stockout or line stoppage.
+- Planned finished-product output by week/month and the limiting assumptions.
+- Cost and delivery trade-offs for each feasible production rate.
+
+Use conservative planning assumptions and scenario ranges where evidence is incomplete. Never present a forecast as a guaranteed output.
+
+### Weakest-link response and recovery choices
+
+When a supplier or process is the constraint, Concierge must open a documented bottleneck investigation and compare options in this order:
+1. Confirm the constraint with current evidence and determine whether it is temporary, recurring or structural.
+2. Check whether an existing qualified alternate supplier can provide compatible components without compromising design, quality or traceability.
+3. Assess whether volume can be split across multiple qualified suppliers, with controlled part equivalence, revision and incoming inspection.
+4. Evaluate approved supplier capacity improvements, extra shifts, maintenance, tooling or process changes, with cost, time and validation requirements.
+5. Evaluate strategic buffer stock or earlier staged production where shelf life, storage, working capital, obsolescence and customer approval permit.
+6. If additional capacity is not available or justified, slow or phase the finished-product build to the verified sustainable rate.
+7. Escalate any design change, material substitution, supplier substitution, quality-plan change, added cost or delivery commitment for required customer and manufacturer approvals.
+
+Do not route work to an unqualified vendor simply to increase output. New suppliers must pass the applicable identity, agreement, capability, quality, safety, cybersecurity and product-specific qualification gates before production allocation.
+
+### Continuity controls and production governance
+
+Each build plan includes a risk register, critical-path schedule, supplier dependency map, delivery milestones, inventory coverage, escalation thresholds, contingency options and named decision owners. Monitor planned versus actual output and deliveries throughout the build. Trigger alerts for missed milestones, declining yield, capacity shortfalls, abnormal defects, material delays or logistics disruptions.
+
+Maintain a clear distinction between:
+- **Supplier performance score:** evidence-based historical reliability and quality.
+- **Current capacity confirmation:** written, time-specific availability for this build.
+- **Production forecast:** calculated expected output with assumptions and confidence.
+- **Approved production commitment:** only the quantity and schedule accepted by the customer and responsible manufacturers.
+
+Customer approval is required before material commercial changes, alternate supplier selection where it affects the approved plan, added inventory commitments, revised quantities or schedule commitments. Manufacturers retain responsibility for their process, quality and safe production release. GreenCo coordinates monitoring, investigation, comparison and escalation; it does not guarantee uninterrupted supply.
+
 ## AI, machine networks and controlled handoff
 Direct machine connectivity is opt-in and requires written manufacturer/facility authorization. Use this progressive model:
 1. Offline packet export.
