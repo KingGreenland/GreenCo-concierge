@@ -127,3 +127,8 @@ The registration page checks the server's capability flag and keeps submission d
 
 
 The transaction and adjustment ledgers also persist the provider-confirmed currency exponent (0–18). Integer amounts are not interpreted as two-decimal currency values by default; each provider adapter must supply the exact smallest-unit precision, and adjustments must match the original transaction's currency and precision.
+
+
+### Provider mapping administration
+
+The administrator product registry now allows the operator to add or correct the non-secret provider merchant/account ID, provider catalog/product ID and optional price/plan ID after initial registration. Each mapping change is stored in a dedicated append-only audit table with its previous and new values, timestamp and review note. These exact references are required before a transaction event can match the product.
