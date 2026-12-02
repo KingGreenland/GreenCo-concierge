@@ -205,7 +205,7 @@ class Handler(BaseHTTPRequestHandler):
                     "service_details": True, "inquiry_draft": True,
                     "inquiry_storage": storage_ready,
                     "admin_queue": storage_ready and bool(admin_token()),
-                    "accounts": False, "payments": False, "participation_registration": participation_intake_enabled(), "ai_agent_runtime": False
+                    "accounts": False, "payments": False, "transaction_billing": False, "provider_webhooks": False, "participation_registration": participation_intake_enabled(), "ai_agent_runtime": False
                 },
                 # These flags remain false until each payment rail is integrated,
                 # provider-approved, tested and explicitly enabled for launch.
