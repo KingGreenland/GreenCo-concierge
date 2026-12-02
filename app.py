@@ -28,6 +28,7 @@ h2{font-size:19px;margin:0 0 16px}.projects{display:grid;grid-template-columns:r
 <main>
 <div class="eyebrow">Foundation dashboard · Release 0.2.1</div><h1>Build deliberately.<br>Verify every step.</h1>
 <p class="intro">The GreenCo Concierge foundation dashboard organizes the initiative's major work areas. These are planning sections, not yet independent operational workspaces. Features will be activated incrementally and tested before being represented as working.</p>
+<p><a class="tag" href="/programs">Open GreenCo AI Programs &amp; working demonstrations</a></p>
 <div class="metrics">
 <div class="metric"><small>Project areas</small><strong>04</strong></div><div class="metric"><small>Decision authority</small><strong>Human-led</strong></div><div class="metric"><small>Hosting tier</small><strong>Render Free</strong></div><div class="metric"><small>Live process check</small><strong id="uptime">Checking…</strong></div>
 </div>
