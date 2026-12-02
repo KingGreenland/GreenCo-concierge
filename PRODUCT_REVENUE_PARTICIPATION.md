@@ -125,3 +125,6 @@ The protected ledger stores provider, provider account, unique provider event ID
 A server-side ledger writer requires the provider adapter to pass an explicit verified-event result and independently checks product, provider-coverage, currency and agreement eligibility. **No public endpoint accepts customer-supplied transactions as proof of payment.** A provider-specific adapter must verify each provider's signature/authentication before calling the ledger writer.
 
 The administrator portal can review products/providers and inspect transactions/adjustments. It does not allow administrators to bypass agreement acceptance. Provider OAuth/connected-account onboarding, signed webhook adapters, customer statements/login, live split settlement, payment collection and payouts remain future integration work. Payment flags remain disabled. This is a global customer-intake model, not a guarantee that every provider supports every currency or jurisdiction.
+
+
+The global enrollment form also accepts optional non-secret provider-side merchant/account, product/catalog, and price/subscription-plan identifiers. These identifiers help a future adapter map the exact provider event back to the GreenCo product. Customers must never enter API keys, access tokens, passwords, bank credentials or card details in these fields.
