@@ -1,35 +1,82 @@
 # GreenCo Current Release Status
-**Checked:** 2026-12-02  
+
+**Audit date:** 2026-12-02  
 **Repository:** `KingGreenland/GreenCo-concierge`  
 **Branch:** `main`  
-**Latest source/test commit:** `4e4b167e013ac36ab5f92ceeb34d6bc42e2ce51f`  
-**Latest documentation commit:** `295d5c9de40aa276cf19e0dc2ed34b7e8155ba2e`
+**Production URL:** https://greenco-concierge.onrender.com  
+**Latest audit source commits:** application `69cfdb9a81b839062fcaa66aca1304d60652e101`; tests `febfaf711357a4e8dcd9392a6321fb306295802d`; latest documentation checkpoint `71e726474b784e38f60a783674a1458b6fe9ca51`.
 
-## Completed in source
-- Homepage includes the platform-wide 5% commission disclosure and independent IP/security release-gate explanation.
-- Product marketplace page covers qualifying GreenCo-created and approved outside-vendor listings.
-- Website terms explain the 5% model, vendor acceptance requirement and IP-review boundary.
-- Current platform-wide commercial/IP policy is documented in `PLATFORM_COMMISSION_AND_IP_RELEASE_POLICY.md`.
-- Earlier product-only revenue policy is marked superseded.
-- Legacy product-specific agreement draft warns that it is not a vendor marketplace agreement.
-- Independent reviewer worker now requires an explicitly configured model ID and API key; it has no guessed default model.
-- Regression tests were added for homepage, marketplace, terms and independent-review configuration.
+## Verified and completed in source
 
-## Verification evidence
-- GitHub Actions run `46976739318` for commit `8e4083066127a357f1a7f1df0e9efe57bf376892` completed successfully. The regression-test job and all listed steps passed.
-- GitHub Actions run `46976986710` for commit `4e4b167e013ac36ab5f92ceeb34d6bc42e2ce51f` completed successfully. Its regression-test job passed, including the independent-review configuration tests.
-- The latest Render deployment record still reports live commit `90d3c78f6d594525b80582b50488b739e6ed0992`, deployment `dep-dc85q9rm8hqs73b2hm0g`.
-- Render service is configured for automatic deployment from `main`, but no deployment event for the newer commits was present at this checkpoint. The live site has therefore **not** been verified to contain these changes.
-- External direct HTTP verification was unavailable from this execution environment. Do not claim the updated site is live until Render deploys the latest commit and live route checks pass.
+- Homepage and marketplace disclosures describe the planned 5% commission for qualifying GreenCo and approved outside-vendor sales.
+- The commission policy defines scope, calculation, adjustments, vendor consent and payment-provider requirements. It is a policy, not active collection.
+- Terms and privacy pages distinguish current functionality from planned functionality.
+- The separate least-privilege IP reviewer worker source exists and requires explicit `OPENAI_MODEL`, `OPENAI_API_KEY`, main-service URL and separate token.
+- The app's health/status API was corrected so database connectivity does not imply an active IP production-release gate. Reviewer token configuration is now reported separately from actual worker activity. Both the release gate and worker runtime report inactive until integration and deployment are verified.
+- A regression test was added for the status-reporting defect.
+- README literal escaped-newline formatting was repaired.
+- A dated audit snapshot is in `RELEASE_STATUS_AUDIT_2026-12-02.md`.
 
-## Remaining activation work
-1. Resolve why Render automatic deployment has not picked up current `main` commits; then deploy the exact latest commit.
-2. Verify `/`, `/products`, `/terms`, `/health`, `/api/status` and `/ip-clearance` against the live service.
-3. Run and record the full regression suite on the latest commit.
-4. Deploy the independent IP reviewer only after selecting a verified API model, adding credentials through Render secrets, confirming its cost, and obtaining explicit owner approval for any spend.
-5. Connect the clearance gate to actual product publication/manufacturing workflows; the current admin case workflow is a scaffold and is not automatic production enforcement.
-6. Implement provider OAuth/onboarding, signed transaction webhooks, 5% commission ledger reconciliation, vendor agreements and provider-supported settlement. Payment collection and payouts remain disabled.
-7. Confirm repository access controls. The GitHub repository is currently public; do not store confidential inventions, credentials or patent documents in it.
+## Deployment verification
 
-## Capital guardrail
-Initial capital ceiling: **$300**. No spending or external commitment is authorized by this status document. No paid service or API usage may be activated without explicit owner approval.
+- Render service ID: `srv-dc83l9tg1s2s738k9cfg`; deployment ID: `dep-dc85q9rm8hqs73b2hm0g`.
+- Render service is running on the free plan and configured for GitHub branch `main` with automatic deploy on commit.
+- The latest confirmed Render deployment is still commit `90d3c78f6d594525b80582b50488b739e6ed0992`, completed successfully.
+- The source commits made during this audit are newer than that deployment. Render's deployment history did not yet show a deploy for them. Therefore the new health/status correction and documentation changes are **not confirmed live**.
+- Render service health-check path is blank even though the app exposes `/health`.
+- Live HTTP route checks could not be completed from the available web inspection environment. Do not claim that the public website routes have passed until checked directly.
+
+## Tests and CI
+
+- Earlier GitHub Actions runs `46976739318` and `46976986710` passed on earlier commits.
+- No GitHub Actions run was returned for the newly added regression test commit when queried by push event. The new test has not yet been independently confirmed passing.
+- Run `python -m unittest -v` against the current `main` checkout and record the result before calling the source change verified.
+
+## Database
+
+- Render Postgres ID: `dpg-dc8464h5efls73a8u210-a`; status available; free plan; expiry currently `2027-01-01T16:10:58Z`.
+- Direct read-only SQL inspection through the connected Render interface is blocked because the database IP allowlist is empty. This does not establish that the application cannot connect over Render's internal network.
+- Verify database connectivity from the running web service. Do not open the database to all IPs as a workaround.
+- Configure tested backups and a restore procedure; plan durable storage before the free database expires.
+
+## Remaining work — priority order
+
+### P0 — production reliability
+
+1. Resolve why Render automatic deployment has not picked up the latest `main` commits. Verify the repository connection/webhook and then confirm the exact new commit is live. Do not manually trigger a deployment while auto-deploy is enabled unless the configuration changes or the owner authorizes the action.
+2. Set Render's health-check path to `/health`.
+3. Verify live responses for `/`, `/health`, `/api/status`, `/products`, `/terms`, `/privacy`, `/ip-clearance` and unauthenticated admin endpoints.
+4. Verify the app-to-Postgres connection from inside the service.
+5. Configure tested backups, restore procedure and migration plan before 2027-01-01.
+6. Add monitoring, error review and rollback procedure.
+
+### P1 — security, privacy and IP protection
+
+1. Review repository visibility and commit history for accidentally committed secrets or confidential material. The repository is public; do not place confidential invention disclosures, patent documents, customer data or credentials in it. Keep secrets in protected service environment variables.
+2. Implement customer authentication and private customer workspaces before collecting/storing customer records.
+3. Deploy the independent IP reviewer as a separate least-privilege service with bounded usage, health monitoring and end-to-end tests. Do not claim it is active based on source code or token configuration alone.
+4. Integrate the IP gate with every production, publishing, manufacturing and vendor-release path. Until integration is tested, enforce the hold manually.
+5. Obtain qualified patent counsel review of prior art, ownership, filing strategy and freedom to operate. AI review and database records are not legal clearance or patent protection.
+
+### P2 — commission and payment infrastructure
+
+1. Align product-level participation records with the platform-wide 5% policy. Per-listing agreements can support the policy only if the outside-vendor terms clearly cover the listing and qualifying transaction types.
+2. Draft and approve a complete third-party vendor agreement and onboarding process.
+3. Implement provider-supported connected accounts/OAuth, authenticated signed webhooks, idempotent processing, refunds/chargebacks, append-only commission ledger, reconciliation and compliant settlement/payouts.
+4. Obtain legal, tax, accounting and payment-provider review before enabling live collection.
+5. Keep payment methods, collection and payouts disabled until the owner explicitly approves activation and tests pass.
+
+### P3 — Concierge and expansion
+
+1. Build the real Concierge orchestrator and specialist-agent runtime; the current role hierarchy is design/prototype, not running agents.
+2. Implement customer workspaces, investor training, customer-funded product creation, product incubation, vendor/supplier onboarding, manufacturing handoff and sales/distribution.
+3. Connect market data only after provider, legal and risk controls are ready. No brokerage or trading execution is active.
+4. Keep pioneer spacecraft and long-range science programs as separate staged projects, not current production web capabilities.
+
+## Capital and release constraints
+
+- Initial capital ceiling: **$300**.
+- No spending, paid API/model usage, subscriptions, database upgrades, vendor commitments, payment collection or payouts without explicit owner approval.
+- No product may enter production or public release until the required IP/security evidence, independent review, counsel review where applicable, and explicit human/owner approval are complete.
+- AI reviewer output is advisory, fail-closed and cannot replace qualified counsel or human authority.
+- Public descriptions must clearly distinguish planned capabilities from active, tested capabilities.
