@@ -54,8 +54,6 @@ SCHEMA_STATEMENTS = (
     "ALTER TABLE participation_enrollments ALTER COLUMN payout_currency TYPE VARCHAR(24)",
     "ALTER TABLE participation_enrollments ADD COLUMN IF NOT EXISTS platform_product_ref VARCHAR(180)",
     "ALTER TABLE participation_enrollments ADD COLUMN IF NOT EXISTS platform_price_ref VARCHAR(180)",
-    "ALTER TABLE participation_products ADD COLUMN IF NOT EXISTS platform_product_ref VARCHAR(180)",
-    "ALTER TABLE participation_products ADD COLUMN IF NOT EXISTS platform_price_ref VARCHAR(180)",
     """
     CREATE TABLE IF NOT EXISTS participation_products (
         product_id VARCHAR(80) PRIMARY KEY,
@@ -79,6 +77,8 @@ SCHEMA_STATEMENTS = (
         updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
     """,
+    "ALTER TABLE participation_products ADD COLUMN IF NOT EXISTS platform_product_ref VARCHAR(180)",
+    "ALTER TABLE participation_products ADD COLUMN IF NOT EXISTS platform_price_ref VARCHAR(180)",
     "CREATE INDEX IF NOT EXISTS participation_products_enrollment_idx ON participation_products (enrollment_id)",
     """
     CREATE TABLE IF NOT EXISTS participation_product_review_events (
