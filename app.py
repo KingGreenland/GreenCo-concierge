@@ -132,6 +132,39 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(401, {"error": "Administrator authentication required"})
             else:
                 self.json_response(200, {"authenticated": True})
+        elif path == "/api/admin/participation-products":
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+            elif not database.database_url():
+                self.json_response(503, {"error": "Participation database is not configured"})
+            else:
+                try:
+                    database.initialize()
+                    self.json_response(200, {"products": database.list_participation_products()})
+                except Exception:
+                    self.json_response(503, {"error": "Product registry is temporarily unavailable"})
+        elif path == "/api/admin/participation-transactions":
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+            elif not database.database_url():
+                self.json_response(503, {"error": "Participation database is not configured"})
+            else:
+                try:
+                    database.initialize()
+                    self.json_response(200, {"transactions": database.list_participation_transactions()})
+                except Exception:
+                    self.json_response(503, {"error": "Transaction ledger is temporarily unavailable"})
+        elif path == "/api/admin/participation-adjustments":
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+            elif not database.database_url():
+                self.json_response(503, {"error": "Participation database is not configured"})
+            else:
+                try:
+                    database.initialize()
+                    self.json_response(200, {"adjustments": database.list_participation_adjustments()})
+                except Exception:
+                    self.json_response(503, {"error": "Transaction adjustments are temporarily unavailable"})
         elif path == "/api/admin/participation-enrollments":
             if not self.authorized():
                 self.json_response(401, {"error": "Administrator authentication required"})
@@ -286,6 +319,31 @@ class Handler(BaseHTTPRequestHandler):
             self.json_response(503, {"error": "We could not save your inquiry. Please use the email draft instead."})
 
     def do_PATCH(self):
+        product_match = re.fullmatch(r"/api/admin/participation-products/([^/]+)", urlparse(self.path).path.rstrip("/"))
+        if product_match:
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            if not database.database_url():
+                self.json_response(503, {"error": "Participation database is not configured"})
+                return
+            payload = self.read_json(3000)
+            verification = payload.get("product_verification_status") if isinstance(payload, dict) else None
+            provider = payload.get("provider_coverage_status") if isinstance(payload, dict) else None
+            note = clean_text(payload.get("review_note"), 1000) if isinstance(payload, dict) else ""
+            if verification not in {"pending", "verified", "rejected"} or provider not in {"pending", "supported", "unsupported", "review_required"}:
+                self.json_response(400, {"error": "Invalid product or provider review status"})
+                return
+            try:
+                database.initialize()
+                record = database.update_participation_product_review(product_match.group(1), verification, provider, note or None)
+                if record is None:
+                    self.json_response(404, {"error": "Product not found"})
+                else:
+                    self.json_response(200, {"product": record})
+            except Exception:
+                self.json_response(503, {"error": "Product review could not be saved"})
+            return
         participation_match = re.fullmatch(r"/api/admin/participation-enrollments/(\d+)", urlparse(self.path).path.rstrip("/"))
         if participation_match:
             if not self.authorized():
