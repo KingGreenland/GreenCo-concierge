@@ -126,7 +126,7 @@ async function loadLedger(){
   for(const item of adj.adjustments){
    const card=document.createElement("article");card.className="item";
    const title=document.createElement("h3");title.textContent=item.adjustment_type+" · "+item.provider_transaction_id;
-   const details=document.createElement("div");details.className="meta";details.textContent="Transaction #"+item.transaction_id+" · "+item.currency+" "+item.amount_minor+" minor units · "+(item.reason||"No reason supplied");
+   const details=document.createElement("div");details.className="meta";details.textContent="Transaction #"+item.transaction_id+" · "+item.currency+" "+item.amount_minor+" minor units · GreenCo reversal "+item.greenco_share_reversal_minor+" · customer reversal "+item.customer_reversal_minor+" · "+(item.reason||"No reason supplied");
    card.append(title,details);out.appendChild(card);
   }
  }catch(e){msg.textContent=e.message}
