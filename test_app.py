@@ -7,6 +7,7 @@ from http.server import ThreadingHTTPServer
 from unittest.mock import patch
 
 import app
+import ip_guard_service
 
 
 class ConciergeHTTPTests(unittest.TestCase):
@@ -433,6 +434,38 @@ class ConciergeHTTPTests(unittest.TestCase):
                 {"independent_review_status": "passed"},
                 actor_type="administrator",
             )
+
+    def test_independent_ip_guard_precheck_blocks_incomplete_case(self):
+        case = {
+            "patent_search_status": "pending",
+            "protection_package_presented": False,
+            "rights_status": "pending",
+            "rights_evidence_ref": None,
+            "ownership_verified": False,
+            "confidentiality_reviewed": False,
+            "public_disclosure_reviewed": False,
+            "freedom_to_operate_status": "pending",
+            "counsel_review_ref": None,
+            "implementation_verified": False,
+            "owner_approval": False,
+        }
+        self.assertFalse(ip_guard_service.complete_for_model(case))
+
+    def test_independent_ip_guard_precheck_accepts_complete_evidence_for_model_review(self):
+        case = {
+            "patent_search_status": "completed",
+            "protection_package_presented": True,
+            "rights_status": "filed",
+            "rights_evidence_ref": "application-reference",
+            "ownership_verified": True,
+            "confidentiality_reviewed": True,
+            "public_disclosure_reviewed": True,
+            "freedom_to_operate_status": "reviewed",
+            "counsel_review_ref": "counsel-reference",
+            "implementation_verified": True,
+            "owner_approval": True,
+        }
+        self.assertTrue(ip_guard_service.complete_for_model(case))
 
     def test_ip_gate_blocks_missing_or_incomplete_clearance(self):
         import database
