@@ -104,3 +104,8 @@ Each program maintains versioned examples, test cases, user feedback, failure mo
 ## Current implementation status
 
 The GreenCo repository contains architecture specifications and static website pages. This program catalogue is a published design specification and prototype presentation only. There is no live AI API connection, paid program account system, checkout, subscription entitlement, customer usage meter, public interactive program runtime or cross-platform advertising automation. Payment and AI runtime flags remain disabled. No spending is authorized by this specification.
+
+
+## Integration with the Master Concierge hierarchy
+
+The Program Studio operates under the existing Master Concierge and six-division structure. Specialist agents are registered, trained, evaluated and advanced using documented performance evidence, versioned training packages, audit history, commendations and loss-protection controls. Program workflows preserve the overall sequence **Research → Invent → Engineer → Manufacture → Sell → Reinvest**. Agents may recommend and prepare work within their permissions; customer commitments, spending, external publication, financial execution and production release remain subject to the established human approval gates. Financial-market programs remain research/backtest/paper-trading only until separate legal, provider, risk and owner-approval gates are cleared.
