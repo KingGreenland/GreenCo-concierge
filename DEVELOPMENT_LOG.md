@@ -1,0 +1,91 @@
+# GreenCo Concierge — Development Log
+
+This file is the durable project handoff record. Add a dated entry whenever code, configuration, testing, or deployment work is performed. Distinguish verified results from pending checks.
+
+## Project access
+
+- GitHub repository: https://github.com/KingGreenland/GreenCo-concierge
+- Primary branch: `main`
+- Render service: `greenco-concierge`
+- Live service URL: https://greenco-concierge.onrender.com
+- Render dashboard: https://dashboard.render.com/web/srv-dc83l9tg1s2s738k9cfg
+- Render service ID: `srv-dc83l9tg1s2s738k9cfg`
+- Render workspace ID: `tea-dc82m7mtlv9c73c8utug`
+- Hosting: Render Free, Ohio
+- Runtime: Python
+- Build command: `pip install -r requirements.txt`
+- Start command: `python app.py`
+- Auto-deploy: enabled for commits to `main`
+
+## Operating constraints
+
+- Initial capital ceiling: $300. Do not incur charges, create paid resources, or make external financial commitments without explicit user approval.
+- Do not represent a feature as working unless it has been implemented and tested.
+- Human decision authority remains final for consequential decisions.
+- The dashboard is public. Do not enter confidential information until authentication and appropriate security controls are implemented.
+- Render Free's local filesystem must not be treated as durable persistent storage across restarts/redeploys.
+
+## Current implementation inventory
+
+### Implemented in source
+- Python standard-library HTTP server in `app.py`.
+- Dashboard routes: `/` and `/index.html`.
+- Health route: `/health`.
+- Status route: `/api/status`.
+- Status response includes software version, process uptime, and capability flags.
+- Dashboard requests `/api/status` and refreshes the process status every 30 seconds.
+- Unknown routes return HTTP 404.
+
+### Not implemented
+- User accounts or authentication.
+- Database or persistent task/notes storage.
+- AI Concierge agent or model integration.
+- Task creation, assignment, workflow routing, or progress management.
+- Durable audit/activity history.
+- Role-based permissions or administrative controls.
+- Confidential-data protections.
+
+## Work history
+
+### 2026-12-02 — Initial Render deployment
+- Confirmed GitHub repository `KingGreenland/GreenCo-concierge`, branch `main`, public visibility.
+- Confirmed Render service `greenco-concierge` configuration: Python runtime, Free plan, Ohio region, GitHub auto-deploy enabled.
+- Confirmed deployment `dep-dc83ladg1s2s738k9du0` reached status `live`.
+- Render build/start logs reported successful clone, build, application startup, and “Your service is live”.
+- Deployed source commit: `f405a55d3c7406c8b6aec7bd93724f801232d8d3`.
+- Source inspection confirmed the initial dashboard and `/health` route.
+- External HTTP verification from the available test environment was unsuccessful because that environment could not resolve/reach the host. This was not evidence that the service itself was down.
+- Accuracy review found that the first dashboard overstated functionality: “SYSTEM ONLINE”, “Operational”, “Active workspaces”, and copy implying task routing/progress features were hardcoded and not backed by working systems.
+- Security review: service allowed public access; no authentication or persistent storage was present. Do not use it for confidential information.
+
+### 2026-12-02 — Foundation release 0.2.0
+- Updated `app.py` and committed as `b05a7a987c01ac91f2c7d9f7f3bc2b8eb20c9999`.
+- Added version constant `0.2.0`.
+- Added `/api/status`, returning service name, version, process uptime, and explicit capability flags for dashboard, health, authentication, persistent storage, AI agent, and task management.
+- Updated `/health` to include the version.
+- Updated the dashboard to fetch live process status and refresh it every 30 seconds.
+- Replaced misleading claims with clear descriptions of planning areas and unimplemented functionality.
+- Added a visible warning not to enter confidential information.
+- Confirmed GitHub source update by fetching `app.py`; fetched blob SHA: `135e195d577aad08bc070be56713428537d4762e`.
+- Render service configuration still reports auto-deploy on commit to `main`.
+- At the time of the follow-up deployment check, Render's deploy list still showed only the earlier deployment for commit `f405a55...`; deployment of `b05a7a9...` was therefore **pending/unverified**. Do not claim release 0.2.0 is live until a matching Render deployment reaches `live` and endpoints are tested.
+
+### 2026-12-02 — Durable project log
+- Added this `DEVELOPMENT_LOG.md` to preserve repository access details, architecture inventory, operating constraints, verified work, and outstanding checks.
+- This log is committed to the same GitHub repository so it can be retrieved in future sessions.
+
+## Next steps — ordered
+
+1. Check Render deploy history for commit `b05a7a987c01ac91f2c7d9f7f3bc2b8eb20c9999`; wait for status `live`.
+2. Verify live HTTP responses for `/`, `/health`, and `/api/status`. Record actual status codes and response content. If the test route is inaccessible, record the limitation rather than guessing.
+3. Plan the first real Concierge workflow: task record, owner/assignee, priority, status, timestamps, and event history.
+4. Before storing user data, select and configure durable storage and implement authentication/authorization. Verify costs and obtain explicit approval before any paid resource or spend.
+5. Implement one workflow at a time; add automated tests; update this log after each code or deployment change.
+
+## Session handoff rule
+
+At the start of future GreenCo Concierge development sessions:
+1. Read this file and the current `app.py`.
+2. Check the latest GitHub commit and Render deployment status.
+3. Resume from the first incomplete item above.
+4. Update this log with code commit IDs, deployment IDs/status, tests run, results, and remaining blockers.
