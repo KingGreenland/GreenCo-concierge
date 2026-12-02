@@ -21,6 +21,7 @@ RATE_BUCKETS = defaultdict(deque)
 ALLOWED_STATUSES = {"new", "reviewing", "waiting", "accepted", "closed"}
 PARTICIPATION_DISCLOSURE_VERSION = "setup-disclosure-1.0"
 PARTICIPATION_PLATFORMS = {"stripe", "shopify", "gumroad", "etsy", "woocommerce", "other"}
+ALLOWED_PARTICIPATION_STATUSES = {"pending", "reviewing", "agreement_required", "approved", "declined"}
 
 PRIVACY = """<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Privacy | GreenCo Concierge</title><body style="font:16px/1.7 system-ui;max-width:760px;margin:60px auto;padding:0 22px;color:#203328"><p><a href="/">← GreenCo Concierge</a></p><h1>Privacy notice</h1><p>This website does not currently provide user accounts or payment processing. Online inquiry storage remains disabled until GreenCo completes configuration, testing and publication of its privacy contact details.</p><h2>When online inquiry intake is enabled</h2><p>GreenCo will collect the name, email address, area of interest and project message that a visitor submits, together with the submission time and inquiry status. This information will be used only to review, respond to and manage the inquiry.</p><p>Inquiry records are retained for 365 days from submission. Records older than 365 days are automatically deleted the next time the inquiry database is accessed; if the system is idle, cleanup may occur later. Status updates do not restart that period. Records may be retained longer only where required by law or necessary to establish, exercise or defend legal claims.</p><p>Before online intake is enabled, GreenCo will publish a privacy contact address for requests to access or delete inquiry information. Until then, the website form only prepares a message in the visitor's email application; the visitor chooses the recipient and sends it. The website does not receive or store that draft. The visitor's email provider may process it under its own privacy terms.</p><h2>Product participation registration</h2><p>When product participation registration is enabled, GreenCo will collect contact details, country, GreenCo product reference and name, optional product URL, sales platform and optional non-secret platform account reference, currency, and acknowledgement records. This information is used to review product eligibility and assess whether a supported transaction integration can be configured. Registration is a setup request only; it does not authorize billing or payouts. A retention schedule and privacy contact will be published before this registration is enabled.</p><p>Do not submit passwords, API keys, bank login details, payment-card details, private keys, sensitive personal information, or confidential materials through this website.</p><p><a href="/">Return to home</a></p></body></html>"""
 
@@ -291,6 +292,29 @@ class Handler(BaseHTTPRequestHandler):
             self.json_response(503, {"error": "We could not save your inquiry. Please use the email draft instead."})
 
     def do_PATCH(self):
+        participation_match = re.fullmatch(r"/api/admin/participation-enrollments/(\\d+)", urlparse(self.path).path.rstrip("/"))
+        if participation_match:
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            if not participation_intake_enabled():
+                self.json_response(503, {"error": "Participation enrollment storage is not enabled"})
+                return
+            payload = self.read_json(2000)
+            status = payload.get("status") if isinstance(payload, dict) else None
+            if status not in ALLOWED_PARTICIPATION_STATUSES:
+                self.json_response(400, {"error": "Invalid participation status"})
+                return
+            try:
+                database.initialize()
+                record = database.update_participation_enrollment_status(int(participation_match.group(1)), status)
+                if record is None:
+                    self.json_response(404, {"error": "Participation registration not found"})
+                else:
+                    self.json_response(200, {"enrollment": record})
+            except Exception:
+                self.json_response(503, {"error": "Participation registration is temporarily unavailable"})
+            return
         match = re.fullmatch(r"/api/admin/inquiries/(\d+)", urlparse(self.path).path.rstrip("/"))
         if not match:
             self.json_response(404, {"error": "Not found"})
