@@ -52,6 +52,31 @@ class ParticipationLedgerSafetyTests(unittest.TestCase):
             "refunded_ex_tax_minor": 0,
         }
 
+    def test_enrollment_stores_sales_currency_separately_from_payout_currency(self):
+        data = {
+            "enrollment_ref": "GCP-TEST-002",
+            "full_name": "Test User", "email": "test@example.com",
+            "business_name": None, "country_code": "Japan",
+            "product_id": "GC-PROD-002", "product_name": "Test Product",
+            "product_url": None, "sales_platform": "Storefront",
+            "payment_provider": "Processor", "platform_account_ref": None,
+            "platform_product_ref": None, "platform_price_ref": None,
+            "transaction_currency": "JPY", "payout_currency": "USDC",
+            "disclosure_version": "setup-disclosure-1.2",
+            "disclosure_acknowledged": True, "setup_only_acknowledged": True,
+        }
+        connection = FakeConnection([
+            {"id": 22, "enrollment_ref": "GCP-TEST-002"},
+            None,
+        ])
+        with patch("database.connection", return_value=connection):
+            database.create_participation_enrollment(data)
+        enrollment_params = connection.statements[0][1]
+        product_params = connection.statements[1][1]
+        self.assertEqual(enrollment_params[13], "JPY")
+        self.assertEqual(enrollment_params[14], "USDC")
+        self.assertEqual(product_params[10], "JPY")
+
     def test_external_agreement_record_requires_verified_product_and_stores_evidence(self):
         data = {
             "agreement_ref": "GCA-TEST-001",
