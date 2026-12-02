@@ -338,9 +338,17 @@ def list_participation_products(limit=200):
                    p.product_verification_status,
                    p.provider_coverage_status, p.agreement_status,
                    p.participation_rate_bps, p.created_at, e.full_name, e.email,
-                   e.enrollment_ref
+                   e.enrollment_ref, review.review_note AS latest_review_note,
+                   review.created_at AS latest_review_at
             FROM participation_products p
             JOIN participation_enrollments e ON e.id = p.enrollment_id
+            LEFT JOIN LATERAL (
+                SELECT review_note, created_at
+                FROM participation_product_review_events
+                WHERE product_id = p.product_id
+                ORDER BY created_at DESC
+                LIMIT 1
+            ) review ON TRUE
             ORDER BY p.created_at DESC
             LIMIT %s
             """,
