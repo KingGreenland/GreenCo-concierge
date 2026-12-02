@@ -297,6 +297,16 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertEqual(status, 400)
         self.assertIn("Invalid product or provider review status", body)
 
+    def test_participation_page_is_provider_neutral_and_closed_until_approved(self):
+        status, _, body = self.request("/participation")
+        self.assertEqual(status, 200)
+        for field in ('country_code', 'sales_platform', 'payment_provider', 'payout_currency'):
+            self.assertIn('id="' + field + '"', body)
+        self.assertIn("any country or territory", body.lower())
+        self.assertIn("any currency or asset code", body.lower())
+        self.assertIn('type="submit" disabled', body)
+        self.assertIn("No billing or payout starts", body)
+
     def test_unknown_route_returns_404(self):
         status, _, body = self.request("/not-a-real-page")
         self.assertEqual(status, 404)
