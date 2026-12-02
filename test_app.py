@@ -286,6 +286,29 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertIn("not_accepted", body)
         update.assert_called_once_with("GC-001", "verified", "supported", "Provider checked")
 
+    def test_admin_provider_mapping_requires_authentication(self):
+        status, _, body = self.request(
+            "/api/admin/participation-products/GC-001/provider-mapping",
+            method="PATCH",
+            payload={"provider_account_ref": "acct-1", "provider_product_ref": "prod-1"},
+        )
+        self.assertEqual(status, 401)
+        self.assertIn("authentication required", body)
+
+    def test_admin_provider_mapping_requires_both_exact_references(self):
+        with patch.dict(os.environ, {"DATABASE_URL": "postgresql://configured", "ADMIN_TOKEN": "test-secret"}):
+            with patch("app.database.initialize"):
+                with patch("app.database.update_participation_provider_mapping", side_effect=ValueError("Provider merchant/account and product references are required")) as update:
+                    status, _, body = self.request(
+                        "/api/admin/participation-products/GC-001/provider-mapping",
+                        method="PATCH",
+                        payload={"provider_account_ref": "", "provider_product_ref": ""},
+                        headers={"Authorization": "Bearer test-secret"},
+                    )
+        self.assertEqual(status, 400)
+        self.assertIn("merchant/account and product", body)
+        update.assert_called_once()
+
     def test_product_review_rejects_invalid_status(self):
         with patch.dict(os.environ, {"DATABASE_URL": "postgresql://configured", "ADMIN_TOKEN": "test-secret"}):
             status, _, body = self.request(
