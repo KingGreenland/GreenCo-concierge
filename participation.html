@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Product Participation Registration | GreenCo</title>
+<style>
+:root{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#1b2d22;background:#f4f6f1}*{box-sizing:border-box}body{margin:0;line-height:1.55}.wrap{max-width:780px;margin:34px auto;padding:0 18px}a{color:#315f3d}header{background:#10251c;color:white;padding:18px}header a{color:#d9e8dc}.card{background:white;border:1px solid #dce4d9;border-radius:16px;padding:25px;margin:20px 0}.muted{color:#627267;font-size:13px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.field{margin:12px 0}.field label{display:block;font-size:13px;font-weight:700;margin-bottom:5px}.field input,.field select{width:100%;padding:11px;border:1px solid #cbd6ca;border-radius:8px;font:inherit}.check{display:flex;gap:10px;align-items:flex-start;margin:16px 0;font-size:13px}.check input{margin-top:4px}.btn{background:#a5cc82;border:0;border-radius:9px;padding:13px 18px;font-weight:800;cursor:pointer}.notice{padding:13px;border-radius:9px;background:#edf4e9;color:#315a38;display:none}.error{background:#fff0ed;color:#8b2d20}.hidden{display:none!important}@media(max-width:600px){.grid{grid-template-columns:1fr}.card{padding:18px}}
+</style></head><body>
+<header><div class="wrap" style="margin:0 auto"><a href="/">← GreenCo Concierge</a></div></header>
+<main class="wrap"><div class="card">
+<p class="muted">GREENCO · PRODUCT PARTICIPATION</p><h1>Register a GreenCo-created product</h1>
+<p>Use this form to register the product and sales platform for a possible per-transaction participation setup. GreenCo's proposed share is 5% of qualifying income attributable only to the specific GreenCo-created product registered and covered by a separate accepted agreement.</p>
+<p class="muted"><strong>Important:</strong> This is an enrollment/setup request, not a live billing authorization or final revenue-share contract. No billing or payout starts from submitting this form. GreenCo must verify the product, review provider compatibility, and present the complete product-specific agreement for separate acceptance.</p>
+<form id="enroll">
+<div class="grid">
+<div class="field"><label for="full_name">Your full name *</label><input id="full_name" maxlength="120" required autocomplete="name"></div>
+<div class="field"><label for="email">Email address *</label><input id="email" type="email" maxlength="180" required autocomplete="email"></div>
+<div class="field"><label for="business_name">Business / organization (optional)</label><input id="business_name" maxlength="160" autocomplete="organization"></div>
+<div class="field"><label for="country_code">Country code (2 letters) *</label><input id="country_code" maxlength="2" minlength="2" value="US" required></div>
+<div class="field"><label for="product_id">GreenCo product reference *</label><input id="product_id" maxlength="80" required placeholder="Reference supplied with delivery"></div>
+<div class="field"><label for="product_name">Product name *</label><input id="product_name" maxlength="180" required></div>
+<div class="field"><label for="product_url">Public product / sales page (optional)</label><input id="product_url" type="url" maxlength="500" placeholder="https://"></div>
+<div class="field"><label for="sales_platform">Where does this product earn income? *</label><select id="sales_platform" required><option value="">Choose platform</option><option value="stripe">Stripe</option><option value="shopify">Shopify</option><option value="gumroad">Gumroad</option><option value="etsy">Etsy</option><option value="woocommerce">WooCommerce</option><option value="other">Other / not yet selected</option></select></div>
+<div class="field"><label for="platform_account_ref">Platform account / merchant reference (optional)</label><input id="platform_account_ref" maxlength="180" placeholder="Non-secret account identifier only"></div>
+<div class="field"><label for="payout_currency">Transaction currency *</label><input id="payout_currency" maxlength="3" minlength="3" value="USD" required></div>
+</div>
+<div class="field"><label for="website">Leave this field empty</label><input id="website" tabindex="-1" autocomplete="off"></div>
+<label class="check"><input id="disclosure_acknowledged" type="checkbox" required><span>I understand the proposed 5% participation applies only to qualifying income from the identified GreenCo-created product, not my unrelated income or other products.</span></label>
+<label class="check"><input id="setup_only_acknowledged" type="checkbox" required><span>I understand this is only a setup request. No transaction billing, payment split, or payout is authorized until the product is verified and I separately accept the complete product-specific agreement.</span></label>
+<button class="btn" type="submit">Submit product registration</button>
+<p id="message" class="notice" role="status"></p>
+</form></div>
+<div class="card muted"><strong>Security:</strong> Do not enter passwords, API keys, secret tokens, bank login details, card numbers, or private keys. GreenCo will use an approved provider-hosted authorization flow if a transaction integration is later available. Submission does not create a customer account or enable automatic collection.</div>
+</main>
+<script>
+const form=document.getElementById("enroll"),message=document.getElementById("message");
+form.addEventListener("submit",async event=>{event.preventDefault();message.style.display="none";message.className="notice";
+const value=id=>document.getElementById(id).value.trim();
+const payload={full_name:value("full_name"),email:value("email"),business_name:value("business_name"),country_code:value("country_code").toUpperCase(),product_id:value("product_id"),product_name:value("product_name"),product_url:value("product_url"),sales_platform:value("sales_platform"),platform_account_ref:value("platform_account_ref"),payout_currency:value("payout_currency").toUpperCase(),website:value("website"),disclosure_acknowledged:document.getElementById("disclosure_acknowledged").checked,setup_only_acknowledged:document.getElementById("setup_only_acknowledged").checked};
+try{const response=await fetch("/api/participation/enrollments",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload),cache:"no-store"});const result=await response.json();if(!response.ok)throw new Error(result.error||"Registration could not be submitted.");message.textContent="Registration received. Reference: "+(result.reference||"pending")+". This does not activate billing.";form.reset();document.getElementById("country_code").value="US";document.getElementById("payout_currency").value="USD"}catch(error){message.textContent=error.message;message.classList.add("error")}message.style.display="block"});
+</script></body></html>
