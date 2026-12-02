@@ -215,7 +215,7 @@ class Handler(BaseHTTPRequestHandler):
             if not all([name, email, country, product_id, product_name, platform, currency]):
                 self.json_response(400, {"error": "Complete all required fields."})
                 return
-            if not re.fullmatch(r"[^\\s@]+@[^\\s@]+\\.[^\\s@]+", email):
+            if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
                 self.json_response(400, {"error": "Enter a valid email address."})
                 return
             if not re.fullmatch(r"[A-Z]{2}", country) or not re.fullmatch(r"[A-Z]{3}", currency):
@@ -224,7 +224,7 @@ class Handler(BaseHTTPRequestHandler):
             if platform not in PARTICIPATION_PLATFORMS:
                 self.json_response(400, {"error": "Select a supported sales platform option."})
                 return
-            if product_url and not re.fullmatch(r"https://[^\\s]+", product_url):
+            if product_url and not re.fullmatch(r"https://[^\s]+", product_url):
                 self.json_response(400, {"error": "Product URL must begin with https://"})
                 return
             if payload.get("website"):
