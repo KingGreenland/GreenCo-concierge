@@ -126,6 +126,12 @@ class Handler(BaseHTTPRequestHandler):
                 self.respond(200, "text/html", page)
             except OSError:
                 self.respond(500, "text/plain", "Website page unavailable")
+        elif path in ("/concierge-avatar", "/concierge-avatar.html"):
+            try:
+                page = (ROOT / "concierge-avatar.html").read_text(encoding="utf-8")
+                self.respond(200, "text/html", page, no_store=True)
+            except OSError:
+                self.respond(500, "text/plain", "Concierge character studio unavailable", no_store=True)
         elif path in ("/vendor-network", "/vendor-network.html"):
             try:
                 page = (ROOT / "vendor-network.html").read_text(encoding="utf-8")
