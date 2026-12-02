@@ -115,3 +115,12 @@ The database schema includes versioned product-specific agreements, idempotent p
 The administrator portal includes product/provider review and transaction/adjustment ledger views. Amounts are displayed in the currency's minor units because currency precision differs (for example, zero-decimal currencies and digital assets).
 
 **Not yet live:** provider OAuth/onboarding, provider-specific signed webhook adapters, real payment splitting/collection, customer accounts/statements, and payouts are not enabled or implemented. The database ledger is a protected foundation, not a payment processor. All payment capability flags remain false.
+
+
+The registration also distinguishes the sales marketplace/storefront from the payment processor. Customers can optionally supply non-secret merchant-account, provider product/catalog, and provider price/plan references. These references are essential for exact transaction matching. Live ledger insertion requires a verified provider account reference and provider product reference; missing mappings leave the product ineligible.
+
+The admin workspace now includes product/provider verification, review audit history, transaction events and adjustment records. The database ledger writer is idempotent by provider event ID, rejects conflicting retries, checks provider/account/product/price mapping and agreement effectiveness, and records refunds/chargebacks as append-only adjustments. An open dispute is recorded without reversing the 5% share until a final chargeback is confirmed.
+
+A draft agreement template is provided in [PRODUCT_PARTICIPATION_AGREEMENT_DRAFT.md](PRODUCT_PARTICIPATION_AGREEMENT_DRAFT.md); it is intentionally not signable while required legal/business terms remain bracketed. Provider-specific integration requirements are in [PROVIDER_ADAPTER_CONTRACT.md](PROVIDER_ADAPTER_CONTRACT.md).
+
+The registration page checks the server's capability flag and keeps submission disabled while participation intake is closed. No payment webhooks, provider OAuth, split settlement, customer accounts or payouts are active. Do not enable the intake flag until the public privacy contact and retention policy are finalized.
