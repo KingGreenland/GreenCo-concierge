@@ -120,6 +120,18 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertFalse(payload["database_connected"])
         self.assertFalse(payload["capabilities"]["inquiry_storage"])
 
+    def test_ip_status_does_not_confuse_database_with_release_gate_or_worker(self):
+        with patch.dict(os.environ, {"INTAKE_ENABLED": "false", "DATABASE_URL": "postgresql://configured", "IP_GUARD_TOKEN": "configured-token"}):
+            with patch("app.database.ping", return_value=True):
+                status, _, body = self.request("/api/status")
+        payload = json.loads(body)
+        self.assertEqual(status, 200)
+        self.assertTrue(payload["database_connected"])
+        self.assertTrue(payload["capabilities"]["ip_clearance_registry_available"])
+        self.assertFalse(payload["capabilities"]["ip_clearance_gate"])
+        self.assertTrue(payload["capabilities"]["independent_ip_guard_token_configured"])
+        self.assertFalse(payload["capabilities"]["independent_ip_guard_active"])
+
     def test_public_intake_stays_disabled_until_configured(self):
         with patch.dict(os.environ, {"INTAKE_ENABLED": "false"}):
             status, _, body = self.request(
