@@ -402,6 +402,82 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertIn('type="submit" disabled', body)
         self.assertIn("No billing or payout starts", body)
 
+    def test_ip_clearance_console_is_served_without_indexing(self):
+        status, headers, body = self.request("/ip-clearance")
+        self.assertEqual(status, 200)
+        self.assertIn("Independent Security & IP Clearance", body)
+        self.assertIn("noindex,nofollow", body)
+        self.assertIn("Production gate", body)
+
+    def test_ip_clearance_admin_api_requires_authentication(self):
+        status, _, body = self.request("/api/admin/ip-clearance")
+        self.assertEqual(status, 401)
+        self.assertIn("authentication required", body)
+
+    def test_independent_ip_review_endpoint_requires_separate_authentication(self):
+        with patch.dict(os.environ, {"ADMIN_TOKEN": "admin-secret", "IP_GUARD_TOKEN": "guard-secret"}):
+            status, _, body = self.request(
+                "/api/internal/ip-guard/review",
+                method="POST",
+                payload={"product_id": "GC-IP-1", "independent_review_status": "passed", "independent_review_ref": "review-1"},
+                headers={"Authorization": "Bearer admin-secret"},
+            )
+        self.assertEqual(status, 401)
+        self.assertIn("Independent IP reviewer authentication required", body)
+
+    def test_admin_cannot_set_independent_review_status(self):
+        import database
+        with self.assertRaisesRegex(ValueError, "separately authenticated"):
+            database.update_ip_clearance_case(
+                "GC-IP-1",
+                {"independent_review_status": "passed"},
+                actor_type="administrator",
+            )
+
+    def test_ip_gate_blocks_missing_or_incomplete_clearance(self):
+        import database
+        case = {
+            "patent_search_status": "pending",
+            "protection_package_presented": False,
+            "rights_status": "pending",
+            "rights_evidence_ref": None,
+            "ownership_verified": False,
+            "confidentiality_reviewed": False,
+            "public_disclosure_reviewed": False,
+            "freedom_to_operate_status": "pending",
+            "counsel_review_ref": None,
+            "implementation_verified": False,
+            "independent_review_status": "pending",
+            "independent_review_ref": None,
+            "owner_approval": False,
+        }
+        decision = database._ip_clearance_decision(case)
+        self.assertFalse(decision["allowed"])
+        self.assertEqual(decision["decision_status"], "blocked")
+        self.assertGreater(len(decision["reasons"]), 5)
+
+    def test_ip_gate_clears_only_when_all_evidence_and_approvals_exist(self):
+        import database
+        case = {
+            "patent_search_status": "completed",
+            "protection_package_presented": True,
+            "rights_status": "filed",
+            "rights_evidence_ref": "PATENT-APPLICATION-REF",
+            "ownership_verified": True,
+            "confidentiality_reviewed": True,
+            "public_disclosure_reviewed": True,
+            "freedom_to_operate_status": "reviewed",
+            "counsel_review_ref": "COUNSEL-REVIEW-REF",
+            "implementation_verified": True,
+            "independent_review_status": "passed",
+            "independent_review_ref": "INDEPENDENT-REVIEW-REF",
+            "owner_approval": True,
+        }
+        decision = database._ip_clearance_decision(case)
+        self.assertTrue(decision["allowed"])
+        self.assertEqual(decision["decision_status"], "cleared")
+        self.assertEqual(decision["reasons"], [])
+
     def test_unknown_route_returns_404(self):
         status, _, body = self.request("/not-a-real-page")
         self.assertEqual(status, 404)
