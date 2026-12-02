@@ -286,6 +286,38 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertIn("not_accepted", body)
         update.assert_called_once_with("GC-001", "verified", "supported", "Provider checked")
 
+    def test_admin_agreement_list_requires_authentication(self):
+        status, _, body = self.request("/api/admin/participation-agreements")
+        self.assertEqual(status, 401)
+        self.assertIn("authentication required", body)
+
+    def test_admin_agreement_record_requires_authentication(self):
+        status, _, body = self.request(
+            "/api/admin/participation-agreements",
+            method="POST",
+            payload={"product_id": "GC-001"},
+        )
+        self.assertEqual(status, 401)
+        self.assertIn("authentication required", body)
+
+    def test_admin_agreement_record_validates_final_terms_hash(self):
+        payload = {
+            "product_id": "GC-001", "version": "v1",
+            "terms_sha256": "not-a-hash", "accepted_by_email": "customer@example.com",
+            "acceptance_method": "External e-sign", "acceptance_evidence_ref": "doc-123",
+            "accepted_at": "2026-01-01T00:00:00Z", "effective_at": "2026-01-01T00:00:00Z",
+        }
+        with patch.dict(os.environ, {"DATABASE_URL": "postgresql://configured", "ADMIN_TOKEN": "test-secret"}):
+            with patch("app.database.initialize"):
+                with patch("app.database.record_external_participation_agreement", side_effect=ValueError("The final agreement SHA-256 must be 64 hexadecimal characters")) as record:
+                    status, _, body = self.request(
+                        "/api/admin/participation-agreements", method="POST", payload=payload,
+                        headers={"Authorization": "Bearer test-secret"},
+                    )
+        self.assertEqual(status, 400)
+        self.assertIn("SHA-256", body)
+        record.assert_called_once()
+
     def test_admin_provider_mapping_requires_authentication(self):
         status, _, body = self.request(
             "/api/admin/participation-products/GC-001/provider-mapping",
