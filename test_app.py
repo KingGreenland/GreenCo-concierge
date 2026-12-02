@@ -127,7 +127,7 @@ class ConciergeHTTPTests(unittest.TestCase):
         payload = json.loads(body)
         self.assertEqual(status, 200)
         self.assertTrue(payload["database_connected"])
-        self.assertTrue(payload["capabilities"]["ip_clearance_registry_available"])
+        self.assertTrue(payload["capabilities"]["ip_clearance_database_connected"])
         self.assertFalse(payload["capabilities"]["ip_clearance_gate"])
         self.assertTrue(payload["capabilities"]["independent_ip_guard_token_configured"])
         self.assertFalse(payload["capabilities"]["independent_ip_guard_active"])
