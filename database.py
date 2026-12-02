@@ -4,21 +4,23 @@ from contextlib import contextmanager
 import psycopg
 from psycopg.rows import dict_row
 
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS inquiries (
-    id BIGSERIAL PRIMARY KEY,
-    name VARCHAR(100) NOT NULL,
-    email VARCHAR(160) NOT NULL,
-    interest VARCHAR(120) NOT NULL,
-    message TEXT NOT NULL,
-    status VARCHAR(20) NOT NULL DEFAULT 'new'
-        CHECK (status IN ('new', 'reviewing', 'waiting', 'accepted', 'closed')),
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-CREATE INDEX IF NOT EXISTS inquiries_created_at_idx ON inquiries (created_at DESC);
-CREATE INDEX IF NOT EXISTS inquiries_status_idx ON inquiries (status);
-"""
+SCHEMA_STATEMENTS = (
+    """
+    CREATE TABLE IF NOT EXISTS inquiries (
+        id BIGSERIAL PRIMARY KEY,
+        name VARCHAR(100) NOT NULL,
+        email VARCHAR(160) NOT NULL,
+        interest VARCHAR(120) NOT NULL,
+        message TEXT NOT NULL,
+        status VARCHAR(20) NOT NULL DEFAULT 'new'
+            CHECK (status IN ('new', 'reviewing', 'waiting', 'accepted', 'closed')),
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+    """,
+    "CREATE INDEX IF NOT EXISTS inquiries_created_at_idx ON inquiries (created_at DESC)",
+    "CREATE INDEX IF NOT EXISTS inquiries_status_idx ON inquiries (status)",
+)
 
 
 def database_url():
@@ -36,12 +38,13 @@ def connection():
 
 def initialize():
     with connection() as conn:
-        conn.execute(SCHEMA)
+        for statement in SCHEMA_STATEMENTS:
+            conn.execute(statement)
 
 
 def create_inquiry(name, email, interest, message):
     with connection() as conn:
-        row = conn.execute(
+        return conn.execute(
             """
             INSERT INTO inquiries (name, email, interest, message)
             VALUES (%s, %s, %s, %s)
@@ -49,7 +52,6 @@ def create_inquiry(name, email, interest, message):
             """,
             (name, email, interest, message),
         ).fetchone()
-        return row
 
 
 def list_inquiries(limit=100):
