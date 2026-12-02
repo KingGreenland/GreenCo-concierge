@@ -95,3 +95,9 @@ The currently provisioned Render free PostgreSQL database is temporary and expir
 
 No paid service, financial integration or external commitment is activated by this repository.
 \n\n## Product revenue participation\n\nGreenCo's no-upfront creation model is product-specific: 5% applies only to qualifying income from a GreenCo-created and delivered product covered by an accepted agreement. It excludes unrelated customer income. See [PRODUCT_REVENUE_PARTICIPATION.md](PRODUCT_REVENUE_PARTICIPATION.md). Payment collection and payouts remain disabled until separately integrated, reviewed and approved.\n
+
+## Product participation enrollment
+
+A customer-facing registration page is available at `/participation`. It collects only contact, product identification, sales-platform and currency details needed to review a possible product-specific transaction integration. It explicitly warns customers not to submit credentials, API keys, bank logins or payment details. Submission is a setup request only; it is not a final revenue-share contract or billing authorization.
+
+The enrollment table and endpoints are gated by `PARTICIPATION_INTAKE_ENABLED=true` plus a configured database. Leave this flag false until the privacy contact and retention policy are finalized and approved. Admins can retrieve requests at `/api/admin/participation-enrollments` using the existing administrator bearer token. Provider transaction webhooks, verified product-to-transaction mapping, split payments and payouts are not implemented by this registration feature.
