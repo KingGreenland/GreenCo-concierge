@@ -138,6 +138,49 @@ Do not treat views, clicks, likes, cart additions, waitlists or forecasts as sal
 
 Before live launch: review marketplace terms and API agreements; seller-of-record and agency status; business/tax registrations; sales tax/VAT/GST and marketplace-facilitator rules; consumer protection, advertising and product labeling; privacy and cross-border transfers; IP and licensing; payment services, money transmission/custody/split settlement; refunds, chargebacks and reserves; sanctions/export controls; product safety and restricted goods; insurance, accounting and jurisdiction-specific legal advice. Do not imply GreenCo is a broker, payment processor, merchant of record or authorized marketplace agent unless the structure and approvals actually establish that status.
 
-## 13. Current implementation status
+
+
+## 14. Network-wide 5% transaction participation — internal and external sellers
+
+### Universal network rule
+
+The GreenCo commercial model applies the same **5% network participation fee** to every eligible completed product sale facilitated, originated, listed, referred, processed, fulfilled or managed through GreenCo, whether the product was created/manufactured inside GreenCo or supplied by an independent outside vendor. The fee is not limited to GreenCo-created products.
+
+Covered participants may include GreenCo product creators, manufacturers, existing manufacturers joining the network, wholesalers, distributors and approved independent sellers. Covered transaction channels include GreenCo's own storefront/network and connected third-party marketplaces where a sale is attributable to a GreenCo listing, referral, campaign, integration, order workflow or fulfillment service.
+
+A vendor's unrelated sale made entirely outside GreenCo, with no GreenCo listing, referral, lead, order, payment, fulfillment, advertising or other distribution service, is not automatically chargeable merely because the vendor has a GreenCo profile. Participation terms must define attribution and any post-referral attribution window before onboarding.
+
+### Fee calculation and transaction events
+
+Default calculation: **5% of the product sale subtotal actually collected for the eligible transaction, before deducting marketplace commissions, payment-processing fees, advertising costs, manufacturing costs or other seller expenses.** Separately itemized sales/VAT/GST taxes and separately itemized shipping charges are excluded from the fee base by default. Discounts reduce the sale subtotal before the fee is calculated. Cancellations and fully refunded sales incur no final fee; partial refunds, returns, chargebacks, fraud losses, currency conversion and disputed transactions are adjusted proportionately under the published seller agreement. If the business later proposes a different fee base, it must be disclosed and accepted before it takes effect; no retroactive change.
+
+A sale becomes fee-eligible only when the order is valid and the relevant sale proceeds have actually settled/been collected, subject to the agreed refund/chargeback adjustment rules. Pending orders, unpaid invoices, abandoned carts, views, clicks, leads, waitlists, forecasts and uncollected amounts are not completed sales.
+
+### Seller disclosure and agreement
+
+Every internal creator and external vendor must accept clear participation terms before listing or selling through GreenCo. Terms disclose:
+- the universal 5% fee and exact calculation basis;
+- covered channels and transaction-attribution rules;
+- when the fee accrues and when it is invoiced/collected;
+- handling of discounts, taxes, shipping, refunds, returns, chargebacks, cancellations and currency conversion;
+- marketplace and payment-provider fees, which are separate;
+- statement, reconciliation, dispute, audit and record-retention processes;
+- termination, delisting and treatment of orders/attributions created before termination.
+
+The same base rate applies to internal and external eligible sales. Any exemption, promotional rate or negotiated variation requires an authorized written amendment and must be visible in the seller's account; AI cannot silently change rates.
+
+### Collection and accounting
+
+The default operating design is to record the fee in the seller's transaction ledger and reconcile it against marketplace statements or GreenCo order records. Where marketplace proceeds pay directly to the seller, GreenCo issues a transparent invoice or payment request under the accepted agreement. Automatic deduction, split settlement, marketplace payout diversion or direct debit is permitted only if the marketplace/payment provider supports it and the legal, tax, contractual, security and authorization requirements have been approved. GreenCo must not imply that it can collect from an external marketplace merely because a listing is present.
+
+Each transaction record stores channel/order reference, seller, product/SKU/revision, gross product subtotal, discounts, excluded taxes/shipping, fee base, 5% calculation, currency/rate source, refund/chargeback adjustments, settlement evidence, invoice/payment status and audit events. Sellers can inspect and reconcile every fee. Disputed amounts are flagged and handled under the agreement; AI cannot debit an account or pay itself without an authorized provider flow.
+
+### Legal and platform launch gate
+
+Before launch, obtain jurisdiction-specific legal and tax review of marketplace agency/commission arrangements, seller-of-record status, commercial agent or intermediary rules, platform terms, payment services/money transmission/custody, tax invoicing, VAT/GST/sales-tax treatment, consumer disclosures, refunds/chargebacks, cross-border transactions and data protection. Each marketplace's API/partner terms must permit the intended listing, referral, order and fee workflow. If a platform prohibits the arrangement, do not route that channel through a workaround; present a compliant alternative or do not offer it.
+
+This is the intended GreenCo commercial policy and target system behavior. It is not a claim that fee agreements have been signed, integrations are live, or fees are currently being collected.
+
+## 15. Current implementation status
 
 This is a target specification. The current GreenCo site has static product and vendor pages and previously documented planning workflows. It does not yet have a live marketplace catalogue, seller account creation, seller OAuth connections, marketplace API integrations, automated listings, advertising, unified inventory, order synchronization, settlement reconciliation, seller dashboard or automated 5% collection. Payment and AI runtime features remain disabled pending the previously defined legal, provider, security and owner-approval gates.
