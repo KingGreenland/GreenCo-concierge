@@ -29,8 +29,7 @@
 ## Tests and CI
 
 - Earlier GitHub Actions runs `46976739318` and `46976986710` passed on earlier commits.
-- No GitHub Actions run was returned for the newly added regression test commit when queried by push event. The new test has not yet been independently confirmed passing.
-- Run `python -m unittest -v` against the current `main` checkout and record the result before calling the source change verified.
+- GitHub Actions run `46979060081` (run 295) for the regression-test commit completed successfully. The `python -m unittest -v` step passed, including the new fail-closed IP/reviewer status regression test.
 
 ## Database
 
