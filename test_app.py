@@ -138,8 +138,8 @@ class ConciergeHTTPTests(unittest.TestCase):
         payload = {
             "full_name": "Test User", "email": "test@example.com",
             "country_code": "US", "product_id": "GC-PROD-001",
-            "product_name": "Test Product", "sales_platform": "stripe",
-            "payout_currency": "USD", "disclosure_acknowledged": True,
+            "product_name": "Test Product", "sales_platform": "Storefront",
+            "payment_provider": "Stripe", "payout_currency": "USD", "disclosure_acknowledged": True,
             "setup_only_acknowledged": False,
         }
         with patch.dict(os.environ, {"PARTICIPATION_INTAKE_ENABLED": "true", "DATABASE_URL": "postgresql://configured"}):
