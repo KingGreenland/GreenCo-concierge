@@ -958,6 +958,14 @@ def _ip_clearance_decision(case):
         reasons.append("Patent filing, acquisition, license, or counsel-approved alternative is not documented")
     if not case["rights_evidence_ref"]:
         reasons.append("Evidence of the selected IP protection route is missing")
+    route_matches = {
+        "filed": case["protection_route"] == "patent_application",
+        "acquired": case["protection_route"] == "patent_assignment",
+        "licensed": case["protection_route"] == "patent_license",
+        "counsel_no_patent_route": case["protection_route"] in {"trade_secret", "copyright_design", "other", "no_patent_route"},
+    }
+    if case["rights_status"] in route_matches and not route_matches[case["rights_status"]]:
+        reasons.append("Recorded rights disposition does not match the selected protection route")
     if not case["ownership_verified"]:
         reasons.append("Inventorship, ownership, assignment or license rights are not verified")
     if not case["confidentiality_reviewed"]:
@@ -1047,6 +1055,12 @@ def update_ip_clearance_case(product_id, data, actor_type="administrator"):
             updates[key] = value or None
     if not updates:
         raise ValueError("No supported IP clearance fields were supplied")
+    if actor_type == "administrator":
+        # Any administrator change to case evidence invalidates the previous independent review.
+        updates["independent_review_status"] = "pending"
+        updates["independent_review_ref"] = None
+        updates["independent_review_summary"] = None
+        updates["independent_review_sources"] = "[]"
     if actor_type == "administrator" and any(key.startswith("independent_review_") for key in updates):
         raise ValueError("Only the separately authenticated independent reviewer may set its review fields")
     if actor_type == "independent_guard":
