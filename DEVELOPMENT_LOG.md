@@ -111,3 +111,14 @@ At the start of future GreenCo Concierge development sessions:
 - No external site was modified. No credentials, secrets, or personal data were added.
 - Current Render deploy history at start of this evolution cycle showed only the original deployment from commit f405a55d3c7406c8b6aec7bd93724f801232d8d3; deployment of the updated dashboard is pending automatic deployment and live verification.
 - The automated GitHub Actions workflow had no recorded run for the safeguards commit; CI remains unverified. Regression tests remain authored but not yet executed.
+
+
+### 2026-12-02 — Hugging Face direct Concierge route
+- Added the internal shortcut `/huggingface` to the Concierge service. It issues an HTTP 302 redirect to the user-confirmed Hugging Face profile URL: https://huggingface.co/KingGreenland.
+- Updated the GreenCo Global card to use the internal shortcut, so the workspace link is part of the Concierge navigation flow and can be reused consistently.
+- Bumped application version to `0.2.1`.
+- Added a regression test checking the redirect status, destination, and no-store header.
+- Application source commit: `ac6b19015a7b6a8a33ca452f2ab5b2ceb72b0330`.
+- Test commit: `ca43ecfb3c102a506b62ac1f3df6449369852658`.
+- Tests have not yet been run in this environment. Render deployment and live redirect verification are pending; a GitHub commit alone does not mean the live site has changed.
+- This is a navigation shortcut only. It does not authenticate to Hugging Face, synchronize data, or establish an API integration.
