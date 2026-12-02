@@ -292,7 +292,7 @@ class Handler(BaseHTTPRequestHandler):
             self.json_response(503, {"error": "We could not save your inquiry. Please use the email draft instead."})
 
     def do_PATCH(self):
-        participation_match = re.fullmatch(r"/api/admin/participation-enrollments/(\\d+)", urlparse(self.path).path.rstrip("/"))
+        participation_match = re.fullmatch(r"/api/admin/participation-enrollments/(\d+)", urlparse(self.path).path.rstrip("/"))
         if participation_match:
             if not self.authorized():
                 self.json_response(401, {"error": "Administrator authentication required"})
