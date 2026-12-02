@@ -136,3 +136,6 @@ The enrollment now distinguishes the sales marketplace/storefront from the payme
 For a future real-time event match, the enrollment separates the sales marketplace/storefront from the payment processor. Optional non-secret provider account, provider product/catalog and price/plan identifiers are captured. A ledger event is not eligible unless the server adapter can match the provider, merchant account and provider product reference exactly; if the required mapping is missing, the product remains ineligible even if registration was accepted.
 
 An open dispute is recorded as an auditable dispute event with no immediate GreenCo-share reversal. A final provider-confirmed chargeback or refund is recorded as a separate adjustment. Duplicate event IDs are accepted only when their transaction/amount data exactly match the original event; conflicting retries are rejected. Cumulative refund/chargeback adjustments cannot exceed the original qualifying base.
+
+
+The registration records transaction currency and preferred payout currency separately. The 5% is calculated in the exact transaction currency using the provider-confirmed currency exponent. A different payout/settlement currency is only a provider-reported settlement choice; no exchange rate or conversion is assumed in the participation calculation.
