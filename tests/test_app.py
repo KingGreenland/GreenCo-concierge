@@ -73,6 +73,19 @@ class ConciergeHTTPTests(unittest.TestCase):
         response.read()
         connection.close()
 
+    def test_programs_page_includes_browser_local_demos(self):
+        status, headers, body = self.get("/programs")
+        page = body.decode("utf-8")
+        self.assertEqual(status, 200)
+        self.assertIn("Business Assistant", page)
+        self.assertIn("Research question builder", page)
+        self.assertIn("Frequency pattern explorer", page)
+        self.assertIn("do not call an AI API", page)
+        self.assertIn("gc-make-biz", page)
+        self.assertIn("gc-make-research", page)
+        self.assertIn("gc-plot", page)
+        self.assertIn("text/html", headers.get("Content-Type", ""))
+
     def test_unknown_route_returns_404(self):
         with self.assertRaises(HTTPError) as error:
             urlopen(self.base_url + "/not-a-route", timeout=3)
