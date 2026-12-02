@@ -176,3 +176,12 @@ See [CURRENT_RELEASE_STATUS.md](CURRENT_RELEASE_STATUS.md) for the latest tested
 The public homepage now describes the 5% platform commission and the mandatory independent IP/security release gate. The product marketplace page explains that the same planned 5% rule applies to qualifying GreenCo and approved outside-vendor listings. Both pages clearly state that payment processing, vendor settlement and payouts are not active. See [PLATFORM_COMMISSION_AND_IP_RELEASE_POLICY.md](PLATFORM_COMMISSION_AND_IP_RELEASE_POLICY.md).
 
 The repository currently contains `ip_guard_service.py`, a separately authenticated least-privilege reviewer worker. It is source code only until a separate worker service, valid model credentials, cost limits, health monitoring and end-to-end tests are configured. Do not describe it as a running independent GPT until those checks pass.
+
+## Growth AI program demonstrations and commercialization research
+
+The /programs page includes three browser-local demonstrations: Business Workflow Planner, Research Question Builder and Scientific Pattern Explorer. They generate local templates/calculations only; they do not call an AI API, submit user inputs, save customer data, create accounts or collect payments. They are not a production AI service.
+
+- [Growth AI collaboration and revenue plan](GROWTH_AI_COLLABORATION_REVENUE_PLAN.md)
+- [AI programs and paid-access plan](AI_PROGRAMS_PAID_ACCESS_PLAN.md)
+
+Paid AI access remains gated on authentication, customer data isolation, usage metering, privacy/security review, provider credentials and explicit spend approval. The $300 initial capital ceiling remains in force.
