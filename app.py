@@ -114,6 +114,12 @@ class Handler(BaseHTTPRequestHandler):
                 self.respond(200, "text/html", page)
             except OSError:
                 self.respond(500, "text/plain", "Website page unavailable")
+        elif path in ("/funding", "/funding.html"):
+            try:
+                page = (ROOT / "funding.html").read_text(encoding="utf-8")
+                self.respond(200, "text/html", page)
+            except OSError:
+                self.respond(500, "text/plain", "Funding and Markets page unavailable")
         elif path == "/admin":
             try:
                 page = (ROOT / "admin.html").read_text(encoding="utf-8")
