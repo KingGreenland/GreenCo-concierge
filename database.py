@@ -165,7 +165,7 @@ SCHEMA_STATEMENTS = (
         provider_transaction_id VARCHAR(220) NOT NULL,
         transaction_id BIGINT NOT NULL REFERENCES participation_transactions(id) ON DELETE RESTRICT,
         adjustment_type VARCHAR(24) NOT NULL
-            CHECK (adjustment_type IN ('refund', 'chargeback', 'dispute', 'reversal', 'correction')),
+            CHECK (adjustment_type IN ('refund', 'chargeback', 'dispute', 'correction')),
         amount_minor BIGINT NOT NULL CHECK (amount_minor >= 0),
         greenco_share_reversal_minor BIGINT NOT NULL CHECK (greenco_share_reversal_minor >= 0),
         customer_reversal_minor BIGINT NOT NULL CHECK (customer_reversal_minor >= 0),
@@ -515,8 +515,9 @@ def record_verified_participation_transaction(data):
         existing = conn.execute(
             """
             SELECT id, provider_event_id, provider_transaction_id, product_id,
-                   currency, qualifying_base_minor, greenco_share_minor,
-                   customer_remainder_minor
+                   currency, gross_amount_minor, sales_tax_minor,
+                   refunded_ex_tax_minor, qualifying_base_minor,
+                   greenco_share_minor, customer_remainder_minor
             FROM participation_transactions
             WHERE provider = %s AND provider_event_id = %s
             """,
@@ -546,7 +547,7 @@ def record_verified_participation_adjustment(data):
     if data.get("provider_event_verified") is not True:
         raise ValueError("Provider event signature must be verified before adjustment insertion")
     adjustment_type = data.get("adjustment_type")
-    if adjustment_type not in {"refund", "chargeback", "dispute", "reversal", "correction"}:
+    if adjustment_type not in {"refund", "chargeback", "dispute", "correction"}:
         raise ValueError("Unsupported adjustment type")
     amount = data["amount_minor"]
     if not isinstance(amount, int) or isinstance(amount, bool) or amount < 0:
@@ -559,7 +560,7 @@ def record_verified_participation_adjustment(data):
     with connection() as conn:
         original = conn.execute(
             """
-            SELECT id, currency
+            SELECT id, currency, qualifying_base_minor
             FROM participation_transactions
             WHERE provider = %s AND provider_transaction_id = %s
             """,
@@ -569,6 +570,24 @@ def record_verified_participation_adjustment(data):
             raise ValueError("Original provider transaction was not found")
         if original["currency"].strip().upper() != currency:
             raise ValueError("Adjustment currency does not match the original transaction")
+        previous_adjustments = conn.execute(
+            """
+            SELECT COALESCE(SUM(amount_minor), 0) AS total
+            FROM participation_transaction_adjustments
+            WHERE transaction_id = %s
+              AND adjustment_type IN ('refund', 'chargeback', 'correction')
+            """,
+            (original["id"],),
+        ).fetchone()
+        if adjustment_type in {"refund", "chargeback", "correction"} and previous_adjustments["total"] + amount > original["qualifying_base_minor"]:
+            raise ValueError("Cumulative refund/chargeback adjustments exceed the original qualifying amount")
+        if adjustment_type == "dispute":
+            share_reversal = 0
+            customer_reversal = 0
+        else:
+            split = calculate_product_participation(amount)
+            share_reversal = split["greenco_share_cents"]
+            customer_reversal = split["customer_share_before_processing_fees_cents"]
         row = conn.execute(
             """
             INSERT INTO participation_transaction_adjustments (
@@ -584,8 +603,7 @@ def record_verified_participation_adjustment(data):
             (
                 provider, data["provider_event_id"],
                 data["provider_transaction_id"], original["id"], adjustment_type,
-                amount, split["greenco_share_cents"],
-                split["customer_share_before_processing_fees_cents"],
+                amount, share_reversal, customer_reversal,
                 currency, data.get("reason"), data.get("occurred_at"),
             ),
         ).fetchone()
@@ -603,8 +621,8 @@ def record_verified_participation_adjustment(data):
         if existing is None:
             raise RuntimeError("Adjustment idempotency record could not be reconciled")
         expected = (
-            original["id"], adjustment_type, amount, split["greenco_share_cents"],
-            split["customer_share_before_processing_fees_cents"], currency,
+            original["id"], adjustment_type, amount, share_reversal,
+            customer_reversal, currency,
         )
         actual = (
             existing["transaction_id"], existing["adjustment_type"], existing["amount_minor"],
