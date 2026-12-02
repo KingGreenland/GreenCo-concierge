@@ -229,6 +229,18 @@ class Handler(BaseHTTPRequestHandler):
                 self.respond(200, "text/html", page, no_store=True)
             except OSError:
                 self.respond(500, "text/plain", "IP clearance console unavailable", no_store=True)
+        elif path == "/api/internal/ip-guard/cases":
+            if not self.independent_guard_authorized():
+                self.json_response(401, {"error": "Independent IP reviewer authentication required"})
+            elif not database.database_url():
+                self.json_response(503, {"error": "IP clearance database is not configured"})
+            else:
+                try:
+                    database.initialize()
+                    cases = database.list_ip_clearance_cases()
+                    self.json_response(200, {"cases": [case for case in cases if case["independent_review_status"] == "pending"]})
+                except Exception:
+                    self.json_response(503, {"error": "Independent IP review queue is temporarily unavailable"})
         elif path == "/api/admin/ip-clearance":
             if not self.authorized():
                 self.json_response(401, {"error": "Administrator authentication required"})
@@ -341,7 +353,12 @@ class Handler(BaseHTTPRequestHandler):
                 database.initialize()
                 record = database.update_ip_clearance_case(
                     clean_text(payload.get("product_id"), 80),
-                    {"independent_review_status": status, "independent_review_ref": evidence},
+                    {
+                        "independent_review_status": status,
+                        "independent_review_ref": evidence,
+                        "independent_review_summary": clean_text(payload.get("independent_review_summary"), 5000),
+                        "independent_review_sources": payload.get("independent_review_sources", []),
+                    },
                     actor_type="independent_guard",
                 )
                 if record is None:
