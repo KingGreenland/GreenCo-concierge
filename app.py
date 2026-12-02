@@ -45,6 +45,11 @@ def admin_token():
     return os.environ.get("ADMIN_TOKEN", "")
 
 
+def independent_ip_guard_token():
+    return os.environ.get("IP_GUARD_TOKEN", "")
+
+
+
 def rate_limited(client_ip):
     now = time.time()
     with RATE_LOCK:
@@ -101,6 +106,13 @@ class Handler(BaseHTTPRequestHandler):
 
     def authorized(self):
         configured = admin_token()
+        supplied = self.headers.get("Authorization", "")
+        if not configured or not supplied.startswith("Bearer "):
+            return False
+        return hmac.compare_digest(supplied[7:], configured)
+
+    def independent_guard_authorized(self):
+        configured = independent_ip_guard_token()
         supplied = self.headers.get("Authorization", "")
         if not configured or not supplied.startswith("Bearer "):
             return False
@@ -211,6 +223,53 @@ class Handler(BaseHTTPRequestHandler):
                     self.json_response(200, {"enrollments": rows})
                 except Exception:
                     self.json_response(503, {"error": "Participation enrollment records are temporarily unavailable"})
+        elif path in ("/ip-clearance", "/ip-clearance.html"):
+            try:
+                page = (ROOT / "ip-clearance.html").read_text(encoding="utf-8")
+                self.respond(200, "text/html", page, no_store=True)
+            except OSError:
+                self.respond(500, "text/plain", "IP clearance console unavailable", no_store=True)
+        elif path == "/api/admin/ip-clearance":
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+            elif not database.database_url():
+                self.json_response(503, {"error": "IP clearance database is not configured"})
+            else:
+                try:
+                    database.initialize()
+                    self.json_response(200, {"cases": database.list_ip_clearance_cases()})
+                except Exception:
+                    self.json_response(503, {"error": "IP clearance registry is temporarily unavailable"})
+        elif path.startswith("/api/admin/ip-clearance/") and path.endswith("/events"):
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+            elif not database.database_url():
+                self.json_response(503, {"error": "IP clearance database is not configured"})
+            else:
+                product_id = path[len("/api/admin/ip-clearance/"):-len("/events")].strip("/")
+                if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,79}", product_id):
+                    self.json_response(400, {"error": "Invalid product reference"})
+                else:
+                    try:
+                        database.initialize()
+                        self.json_response(200, {"events": database.list_ip_clearance_events(product_id)})
+                    except Exception:
+                        self.json_response(503, {"error": "IP audit history is temporarily unavailable"})
+        elif path.startswith("/api/admin/production-release-check/"):
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+            elif not database.database_url():
+                self.json_response(503, {"error": "IP clearance database is not configured"})
+            else:
+                product_id = path.rsplit("/", 1)[-1]
+                if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,79}", product_id):
+                    self.json_response(400, {"error": "Invalid product reference"})
+                else:
+                    try:
+                        database.initialize()
+                        self.json_response(200, {"product_id": product_id, "production_release": database.production_release_decision(product_id)})
+                    except Exception:
+                        self.json_response(503, {"error": "Production release check is temporarily unavailable"})
         elif path == "/privacy":
             self.respond(200, "text/html", PRIVACY)
         elif path == "/terms":
@@ -240,7 +299,7 @@ class Handler(BaseHTTPRequestHandler):
                     "service_details": True, "inquiry_draft": True,
                     "inquiry_storage": storage_ready,
                     "admin_queue": storage_ready and bool(admin_token()),
-                    "accounts": False, "payments": False, "transaction_billing": False, "provider_webhooks": False, "participation_registration": participation_intake_enabled(), "ai_agent_runtime": False
+                    "accounts": False, "payments": False, "transaction_billing": False, "provider_webhooks": False, "participation_registration": participation_intake_enabled(), "ai_agent_runtime": False, "ip_clearance_gate": db_connected, "independent_ip_guard_configured": bool(independent_ip_guard_token())
                 },
                 # These flags remain false until each payment rail is integrated,
                 # provider-approved, tested and explicitly enabled for launch.
@@ -262,6 +321,62 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlparse(self.path).path.rstrip("/")
+        if path == "/api/internal/ip-guard/review":
+            if not self.independent_guard_authorized():
+                self.json_response(401, {"error": "Independent IP reviewer authentication required"})
+                return
+            if not database.database_url():
+                self.json_response(503, {"error": "IP clearance database is not configured"})
+                return
+            payload = self.read_json(3000)
+            if not isinstance(payload, dict):
+                self.json_response(400, {"error": "Invalid independent review record"})
+                return
+            status = payload.get("independent_review_status")
+            evidence = clean_text(payload.get("independent_review_ref"), 1000)
+            if status not in {"blocked", "passed"} or not evidence:
+                self.json_response(400, {"error": "A blocked/passed result and independent evidence reference are required"})
+                return
+            try:
+                database.initialize()
+                record = database.update_ip_clearance_case(
+                    clean_text(payload.get("product_id"), 80),
+                    {"independent_review_status": status, "independent_review_ref": evidence},
+                    actor_type="independent_guard",
+                )
+                if record is None:
+                    self.json_response(404, {"error": "IP clearance case not found"})
+                else:
+                    self.json_response(200, {"case": record})
+            except ValueError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception:
+                self.json_response(503, {"error": "Independent IP review could not be recorded"})
+            return
+        if path == "/api/admin/ip-clearance":
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            if not database.database_url():
+                self.json_response(503, {"error": "IP clearance database is not configured"})
+                return
+            payload = self.read_json(5000)
+            if not isinstance(payload, dict):
+                self.json_response(400, {"error": "Invalid IP clearance case"})
+                return
+            try:
+                database.initialize()
+                record = database.create_ip_clearance_case({
+                    "product_id": clean_text(payload.get("product_id"), 80),
+                    "product_name": clean_text(payload.get("product_name"), 180),
+                    "creator_reference": clean_text(payload.get("creator_reference"), 180),
+                })
+                self.json_response(201, {"case": record})
+            except ValueError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception:
+                self.json_response(503, {"error": "IP clearance case could not be created"})
+            return
         if path == "/api/admin/participation-agreements":
             if not self.authorized():
                 self.json_response(401, {"error": "Administrator authentication required"})
@@ -398,6 +513,40 @@ class Handler(BaseHTTPRequestHandler):
             self.json_response(503, {"error": "We could not save your inquiry. Please use the email draft instead."})
 
     def do_PATCH(self):
+        ip_match = re.fullmatch(r"/api/admin/ip-clearance/([^/]+)", urlparse(self.path).path.rstrip("/"))
+        if ip_match:
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            if not database.database_url():
+                self.json_response(503, {"error": "IP clearance database is not configured"})
+                return
+            payload = self.read_json(6000)
+            if not isinstance(payload, dict):
+                self.json_response(400, {"error": "Invalid IP clearance update"})
+                return
+            try:
+                database.initialize()
+                record = database.update_ip_clearance_case(
+                    ip_match.group(1),
+                    {key: payload[key] for key in (
+                        "protection_route", "patent_search_status", "protection_package_presented",
+                        "rights_status", "rights_evidence_ref", "jurisdictions", "ownership_verified",
+                        "confidentiality_reviewed", "public_disclosure_reviewed",
+                        "freedom_to_operate_status", "counsel_review_ref",
+                        "implementation_verified", "owner_approval",
+                    ) if key in payload},
+                    actor_type="administrator",
+                )
+                if record is None:
+                    self.json_response(404, {"error": "IP clearance case not found"})
+                else:
+                    self.json_response(200, {"case": record})
+            except ValueError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception:
+                self.json_response(503, {"error": "IP clearance update could not be saved"})
+            return
         mapping_match = re.fullmatch(r"/api/admin/participation-products/([^/]+)/provider-mapping", urlparse(self.path).path.rstrip("/"))
         if mapping_match:
             if not self.authorized():
