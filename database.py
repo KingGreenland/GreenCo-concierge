@@ -40,6 +40,7 @@ SCHEMA_STATEMENTS = (
         platform_account_ref VARCHAR(180),
         platform_product_ref VARCHAR(180),
         platform_price_ref VARCHAR(180),
+        transaction_currency VARCHAR(24) NOT NULL,
         payout_currency VARCHAR(24) NOT NULL,
         disclosure_version VARCHAR(40) NOT NULL,
         disclosure_acknowledged BOOLEAN NOT NULL DEFAULT FALSE,
@@ -55,6 +56,9 @@ SCHEMA_STATEMENTS = (
     "ALTER TABLE participation_enrollments ALTER COLUMN country_code TYPE VARCHAR(100)",
     "ALTER TABLE participation_enrollments ALTER COLUMN sales_platform TYPE VARCHAR(120)",
     "ALTER TABLE participation_enrollments ALTER COLUMN payout_currency TYPE VARCHAR(24)",
+    "ALTER TABLE participation_enrollments ADD COLUMN IF NOT EXISTS transaction_currency VARCHAR(24)",
+    "UPDATE participation_enrollments SET transaction_currency = payout_currency WHERE transaction_currency IS NULL",
+    "ALTER TABLE participation_enrollments ALTER COLUMN transaction_currency SET NOT NULL",
     "ALTER TABLE participation_enrollments ADD COLUMN IF NOT EXISTS payment_provider VARCHAR(120)",
     "UPDATE participation_enrollments SET payment_provider = sales_platform WHERE payment_provider IS NULL",
     "ALTER TABLE participation_enrollments ALTER COLUMN payment_provider SET NOT NULL",
@@ -97,7 +101,7 @@ SCHEMA_STATEMENTS = (
     )
     SELECT product_id, id, product_name, product_url, country_code,
            sales_platform, COALESCE(payment_provider, sales_platform), platform_account_ref, platform_product_ref,
-           platform_price_ref, payout_currency
+           platform_price_ref, transaction_currency
     FROM participation_enrollments
     ON CONFLICT (product_id) DO NOTHING
     """,
@@ -305,10 +309,11 @@ def create_participation_enrollment(data):
             INSERT INTO participation_enrollments (
                 enrollment_ref, full_name, email, business_name, country_code,
                 product_id, product_name, product_url, sales_platform, payment_provider,
-                platform_account_ref, platform_product_ref, platform_price_ref, payout_currency, disclosure_version,
+                platform_account_ref, platform_product_ref, platform_price_ref,
+                transaction_currency, payout_currency, disclosure_version,
                 disclosure_acknowledged, setup_only_acknowledged
             ) VALUES (
-                %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s
+                %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s
             )
             RETURNING id, enrollment_ref, status, created_at
             """,
@@ -317,8 +322,8 @@ def create_participation_enrollment(data):
                 data["business_name"], data["country_code"], data["product_id"],
                 data["product_name"], data["product_url"], data["sales_platform"],
                 data["payment_provider"], data["platform_account_ref"], data["platform_product_ref"],
-                data["platform_price_ref"], data["payout_currency"],
-                data["disclosure_version"], data["disclosure_acknowledged"],
+                data["platform_price_ref"], data["transaction_currency"],
+                data["payout_currency"], data["disclosure_version"], data["disclosure_acknowledged"],
                 data["setup_only_acknowledged"],
             ),
         ).fetchone()
@@ -334,7 +339,7 @@ def create_participation_enrollment(data):
                 data["product_id"], enrollment["id"], data["product_name"],
                 data["product_url"], data["country_code"], data["sales_platform"],
                 data["payment_provider"], data["platform_account_ref"], data["platform_product_ref"],
-                data["platform_price_ref"], data["payout_currency"],
+                data["platform_price_ref"], data["transaction_currency"],
             ),
         )
         return enrollment
@@ -346,7 +351,7 @@ def list_participation_enrollments(limit=100):
             SELECT id, enrollment_ref, full_name, email, business_name,
                    country_code, product_id, product_name, product_url,
                    sales_platform, payment_provider, platform_account_ref, platform_product_ref,
-                   platform_price_ref, payout_currency,
+                   platform_price_ref, transaction_currency, payout_currency,
                    disclosure_version, disclosure_acknowledged,
                    setup_only_acknowledged, status, created_at, updated_at
             FROM participation_enrollments
