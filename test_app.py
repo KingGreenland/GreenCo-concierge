@@ -426,6 +426,10 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertEqual(status, 401)
         self.assertIn("Independent IP reviewer authentication required", body)
 
+    def test_independent_review_status_is_a_separate_guard_only_field(self):
+        import database
+        self.assertEqual(database.IP_CLEARANCE_FIELDS["independent_review_status"], {"pending", "blocked", "passed"})
+
     def test_admin_cannot_set_independent_review_status(self):
         import database
         with self.assertRaisesRegex(ValueError, "separately authenticated"):
@@ -472,6 +476,7 @@ class ConciergeHTTPTests(unittest.TestCase):
     def test_ip_gate_blocks_missing_or_incomplete_clearance(self):
         import database
         case = {
+            "protection_route": "pending",
             "patent_search_status": "pending",
             "protection_package_presented": False,
             "rights_status": "pending",
@@ -494,6 +499,7 @@ class ConciergeHTTPTests(unittest.TestCase):
     def test_ip_gate_clears_only_when_all_evidence_and_approvals_exist(self):
         import database
         case = {
+            "protection_route": "patent_application",
             "patent_search_status": "completed",
             "protection_package_presented": True,
             "rights_status": "filed",
