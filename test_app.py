@@ -146,13 +146,14 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertIn("acknowledgements", body)
         create.assert_not_called()
 
-    def test_participation_enrollment_stores_setup_request_without_billing(self):
+    def test_participation_enrollment_accepts_any_country_platform_and_currency(self):
         payload = {
             "full_name": "Test User", "email": "test@example.com",
-            "country_code": "US", "product_id": "GC-PROD-001",
-            "product_name": "Test Product", "sales_platform": "stripe",
-            "payout_currency": "USD", "disclosure_acknowledged": True,
-            "setup_only_acknowledged": True,
+            "country_code": "Curaçao",
+            "product_id": "GC-PROD-001", "product_name": "Test Product",
+            "sales_platform": "My Regional Creator Marketplace",
+            "payout_currency": "USDC",
+            "disclosure_acknowledged": True, "setup_only_acknowledged": True,
         }
         with patch.dict(os.environ, {"PARTICIPATION_INTAKE_ENABLED": "true", "DATABASE_URL": "postgresql://configured"}):
             with patch("app.rate_limited", return_value=False):
@@ -161,8 +162,11 @@ class ConciergeHTTPTests(unittest.TestCase):
                         status, _, body = self.request("/api/participation/enrollments", method="POST", payload=payload)
         self.assertEqual(status, 201)
         self.assertIn("GCP-TEST", body)
-        self.assertEqual(create.call_args.args[0]["product_id"], "GC-PROD-001")
-        self.assertEqual(create.call_args.args[0]["disclosure_version"], app.PARTICIPATION_DISCLOSURE_VERSION)
+        stored = create.call_args.args[0]
+        self.assertEqual(stored["country_code"], "Curaçao")
+        self.assertEqual(stored["sales_platform"], "My Regional Creator Marketplace")
+        self.assertEqual(stored["payout_currency"], "USDC")
+        self.assertEqual(stored["disclosure_version"], app.PARTICIPATION_DISCLOSURE_VERSION)
 
     def test_admin_auth_check_requires_valid_token(self):
         status, _, body = self.request("/api/admin/auth-check")
