@@ -137,3 +137,6 @@ The administrator product registry now allows the operator to add or correct the
 ### Product agreement acceptance evidence
 
 The administrator workspace can record a final, externally signed product-specific agreement after verifying the customer email against the registration, product verification, supported provider coverage, final terms SHA-256, signature method and external signed-document reference. The record stores acceptance/effective/optional expiry timestamps and an audit event, then marks only that product's agreement status accepted. This is an administrator evidence-registration step, not an online signature service and not a substitute for completing or reviewing the draft contract. No agreement should be recorded against the current bracketed draft.
+
+
+Customer enrollment records the product's transaction/sales currency separately from the preferred payout currency. The preferred payout currency defaults to the sales currency when omitted. Product eligibility and the 5% calculation always use the provider-confirmed transaction currency; payout conversion is never assumed or silently applied.
