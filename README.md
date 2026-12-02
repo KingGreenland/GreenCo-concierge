@@ -78,7 +78,11 @@ This is currently a service-request pathway, not an active self-service AI codin
 - Brokerage deposits, investment funding and customer-to-customer transfers are not service checkout methods and are not enabled.
 - Do not collect payment details, passwords or confidential information through this website.
 
-## Payment-method launch plan\n\nSee [PAYMENT_RAILS_POLICY.md](PAYMENT_RAILS_POLICY.md) for the researched method comparison, agent routing rules, fee checks, daily research requirements and financial safety boundaries. Public payment availability is driven by explicit server-side launch flags; no checkout method is marked active merely because it appears in the roadmap.\n\n## Render deployment
+## Payment-method launch plan
+
+See [PAYMENT_RAILS_POLICY.md](PAYMENT_RAILS_POLICY.md) for the researched method comparison, agent routing rules, fee checks, daily research requirements and financial safety boundaries. Public payment availability is driven by explicit server-side launch flags; no checkout method is marked active merely because it appears in the roadmap.
+
+## Render deployment
 
 Configured for the existing Render Python web service:
 
@@ -105,7 +109,14 @@ The currently provisioned Render free PostgreSQL database is temporary and expir
 7. Connect payment processing only after the owner creates and authorizes the merchant account and approves pricing, service terms and refund policy.
 
 No paid service, financial integration or external commitment is activated by this repository.
-\n\n## Current platform commission and product-release rule (2026-12-02)\n\nThe current design supersedes the earlier GreenCo-created-product-only description: GreenCo's planned **5% platform commission** applies to qualifying product sales through the GreenCo marketplace/site and approved, connected outside-vendor sales channels, for both GreenCo-created products and approved third-party vendor listings. It does not attach to unrelated vendor income or unconnected off-platform sales. The complete calculation, vendor consent, transaction evidence, refund treatment and activation gates are in [PLATFORM_COMMISSION_AND_IP_RELEASE_POLICY.md](PLATFORM_COMMISSION_AND_IP_RELEASE_POLICY.md).\n\nEvery new GreenCo product, and vendor product requiring GreenCo design, integration, modification or production work, must pass the fail-closed IP/security release gate before production or public release. The independent reviewer source is separate from product-creation code, but the reviewer worker is not yet confirmed deployed or operational. A patent application is not a granted patent; qualified patent counsel remains necessary.\n
+
+
+## Current platform commission and product-release rule (2026-12-02)
+
+The current design supersedes the earlier GreenCo-created-product-only description: GreenCo's planned **5% platform commission** applies to qualifying product sales through the GreenCo marketplace/site and approved, connected outside-vendor sales channels, for both GreenCo-created products and approved third-party vendor listings. It does not attach to unrelated vendor income or unconnected off-platform sales. The complete calculation, vendor consent, transaction evidence, refund treatment and activation gates are in [PLATFORM_COMMISSION_AND_IP_RELEASE_POLICY.md](PLATFORM_COMMISSION_AND_IP_RELEASE_POLICY.md).
+
+Every new GreenCo product, and vendor product requiring GreenCo design, integration, modification or production work, must pass the fail-closed IP/security release gate before production or public release. The independent reviewer source is separate from product-creation code, but the reviewer worker is not yet confirmed deployed or operational. A patent application is not a granted patent; qualified patent counsel remains necessary.
+
 
 ## Product participation enrollment
 
@@ -154,4 +165,14 @@ Customer enrollment records the product's transaction/sales currency separately 
 
 
 The registration disclosure is now version `setup-disclosure-1.2`. It distinguishes the product's sales/transaction currency from the customer's preferred payout currency. If no payout currency is entered, it defaults to the sales currency. The transaction currency is the basis for the 5% calculation; provider conversion to a different payout currency is never assumed.
-\n\n## Current release checkpoint\n\nSee [CURRENT_RELEASE_STATUS.md](CURRENT_RELEASE_STATUS.md) for the latest tested commit, Render deployment state and exact remaining steps.\n\n## December 2 design update\n\nThe public homepage now describes the 5% platform commission and the mandatory independent IP/security release gate. The product marketplace page explains that the same planned 5% rule applies to qualifying GreenCo and approved outside-vendor listings. Both pages clearly state that payment processing, vendor settlement and payouts are not active. See [PLATFORM_COMMISSION_AND_IP_RELEASE_POLICY.md](PLATFORM_COMMISSION_AND_IP_RELEASE_POLICY.md).\n\nThe repository currently contains `ip_guard_service.py`, a separately authenticated least-privilege reviewer worker. It is source code only until a separate worker service, valid model credentials, cost limits, health monitoring and end-to-end tests are configured. Do not describe it as a running independent GPT until those checks pass.\n
+
+
+## Current release checkpoint
+
+See [CURRENT_RELEASE_STATUS.md](CURRENT_RELEASE_STATUS.md) for the latest tested commit, Render deployment state and exact remaining steps.
+
+## December 2 design update
+
+The public homepage now describes the 5% platform commission and the mandatory independent IP/security release gate. The product marketplace page explains that the same planned 5% rule applies to qualifying GreenCo and approved outside-vendor listings. Both pages clearly state that payment processing, vendor settlement and payouts are not active. See [PLATFORM_COMMISSION_AND_IP_RELEASE_POLICY.md](PLATFORM_COMMISSION_AND_IP_RELEASE_POLICY.md).
+
+The repository currently contains `ip_guard_service.py`, a separately authenticated least-privilege reviewer worker. It is source code only until a separate worker service, valid model credentials, cost limits, health monitoring and end-to-end tests are configured. Do not describe it as a running independent GPT until those checks pass.
