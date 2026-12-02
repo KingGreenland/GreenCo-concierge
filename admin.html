@@ -28,6 +28,14 @@ input,button,select{font:inherit;border-radius:8px;padding:10px 12px}input{borde
 <div class="row" style="justify-content:space-between"><div><h2>Product participation registrations</h2><p class="muted">Setup requests only; no billing is activated by registration.</p></div><button id="loadParticipation">Load registrations</button></div>
 <div id="participationMessage" class="muted" role="status"></div><div id="participationItems"></div>
 </section>
+<section class="panel hidden" id="productPanel">
+<div class="row" style="justify-content:space-between"><div><h2>Product and provider verification</h2><p class="muted">Review product ownership and check country/platform/currency coverage. Agreement acceptance is separate.</p></div><button id="loadProducts">Load product registry</button></div>
+<div id="productMessage" class="muted" role="status"></div><div id="productItems"></div>
+</section>
+<section class="panel hidden" id="ledgerPanel">
+<div class="row" style="justify-content:space-between"><div><h2>Per-transaction ledger</h2><p class="muted">Provider-confirmed transaction records and refund/dispute adjustments. No live payment connector is active.</p></div><button id="loadLedger">Refresh ledger</button></div>
+<div id="ledgerMessage" class="muted" role="status"></div><div id="ledgerItems"></div>
+</section>
 </main>
 <script>
 let token=sessionStorage.getItem("greenco_admin_token")||"";
@@ -39,6 +47,8 @@ async function load(){
   await api("/api/admin/auth-check");
   el("workspace").classList.remove("hidden");
   el("participationPanel").classList.remove("hidden");
+  el("productPanel").classList.remove("hidden");
+  el("ledgerPanel").classList.remove("hidden");
   el("login").classList.add("hidden");
   try{
    const data=await api("/api/admin/inquiries");
@@ -59,8 +69,10 @@ async function load(){
    }
   }catch(e){el("message").textContent="Inquiry queue: "+e.message}
   await loadParticipation();
+  await loadProducts();
+  await loadLedger();
  }catch(e){
-  el("workspace").classList.add("hidden");el("participationPanel").classList.add("hidden");el("login").classList.remove("hidden");
+  el("workspace").classList.add("hidden");el("participationPanel").classList.add("hidden");el("productPanel").classList.add("hidden");el("ledgerPanel").classList.add("hidden");el("login").classList.remove("hidden");
   showLogin(e.message,true);sessionStorage.removeItem("greenco_admin_token");
  }
 }
@@ -78,8 +90,52 @@ async function loadParticipation(){
   }
  }catch(e){msg.textContent=e.message}
 }
+
+async function loadProducts(){
+ const out=el("productItems"),msg=el("productMessage");out.textContent="";msg.textContent="Loading product registry…";
+ try{
+  const data=await api("/api/admin/participation-products");msg.textContent=data.products.length+" product record(s).";
+  if(!data.products.length){out.textContent="No registered products yet.";return}
+  for(const item of data.products){
+   const card=document.createElement("article");card.className="item";
+   const title=document.createElement("h3");title.textContent=item.product_id+" — "+item.product_name;
+   const details=document.createElement("div");details.className="meta";details.textContent=item.full_name+" · "+item.email+" · "+item.country+" · "+item.sales_platform+" · "+item.transaction_currency;
+   const state=document.createElement("p");state.textContent="Product: "+item.product_verification_status+" · Provider coverage: "+item.provider_coverage_status+" · Agreement: "+item.agreement_status+" · Participation: "+(item.participation_rate_bps/100)+"%";
+   const controls=document.createElement("div");controls.className="status";
+   const verification=document.createElement("select");for(const value of ["pending","verified","rejected"]){const option=document.createElement("option");option.value=value;option.textContent="Product "+value;option.selected=value===item.product_verification_status;verification.appendChild(option)}
+   const provider=document.createElement("select");for(const value of ["pending","supported","unsupported","review_required"]){const option=document.createElement("option");option.value=value;option.textContent="Provider "+value;option.selected=value===item.provider_coverage_status;provider.appendChild(option)}
+   const note=document.createElement("input");note.placeholder="Review note (optional)";note.maxLength=1000;
+   const save=document.createElement("button");save.textContent="Save review";save.addEventListener("click",async()=>{try{await api("/api/admin/participation-products/"+encodeURIComponent(item.product_id),{method:"PATCH",body:JSON.stringify({product_verification_status:verification.value,provider_coverage_status:provider.value,review_note:note.value})});msg.textContent="Product "+item.product_id+" review saved.";await loadProducts()}catch(e){msg.textContent=e.message}});
+   controls.append(verification,provider,note,save);card.append(title,details,state,controls);out.appendChild(card);
+  }
+ }catch(e){msg.textContent=e.message}
+}
+async function loadLedger(){
+ const out=el("ledgerItems"),msg=el("ledgerMessage");out.textContent="";msg.textContent="Loading transaction ledger…";
+ try{
+  const [tx,adj]=await Promise.all([api("/api/admin/participation-transactions"),api("/api/admin/participation-adjustments")]);
+  msg.textContent=tx.transactions.length+" transaction event(s) · "+adj.adjustments.length+" adjustment(s).";
+  if(!tx.transactions.length){out.textContent="No provider-confirmed transactions recorded. Live billing is not enabled."}
+  for(const item of tx.transactions){
+   const card=document.createElement("article");card.className="item";
+   const title=document.createElement("h3");title.textContent=item.provider+" · "+item.provider_transaction_id;
+   const details=document.createElement("div");details.className="meta";details.textContent="Product "+item.product_id+" · "+item.currency+" · "+item.payment_status+" · settlement "+item.settlement_status;
+   const amounts=document.createElement("p");amounts.textContent="Gross "+item.gross_amount_minor+" minor units · qualifying base "+item.qualifying_base_minor+" · GreenCo 5% "+item.greenco_share_minor+" · customer remainder "+item.customer_remainder_minor;
+   card.append(title,details,amounts);out.appendChild(card);
+  }
+  for(const item of adj.adjustments){
+   const card=document.createElement("article");card.className="item";
+   const title=document.createElement("h3");title.textContent=item.adjustment_type+" · "+item.provider_transaction_id;
+   const details=document.createElement("div");details.className="meta";details.textContent="Transaction #"+item.transaction_id+" · "+item.currency+" "+item.amount_minor+" minor units · "+(item.reason||"No reason supplied");
+   card.append(title,details);out.appendChild(card);
+  }
+ }catch(e){msg.textContent=e.message}
+}
+
 el("connect").addEventListener("click",()=>{token=el("token").value.trim();if(!token){showLogin("Enter the administrator token.",true);return}sessionStorage.setItem("greenco_admin_token",token);load()});
 el("refresh").addEventListener("click",load);
 el("loadParticipation").addEventListener("click",loadParticipation);
+el("loadProducts").addEventListener("click",loadProducts);
+el("loadLedger").addEventListener("click",loadLedger);
 if(token){el("token").value=token;load()}
 </script></body></html>
