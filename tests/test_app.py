@@ -1,0 +1,73 @@
+import json
+import threading
+import unittest
+from http.server import ThreadingHTTPServer
+from urllib.request import urlopen
+from urllib.error import HTTPError
+
+from app import Handler
+
+
+class ConciergeHTTPTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
+        cls.thread.start()
+        cls.base_url = "http://127.0.0.1:%s" % cls.server.server_address[1]
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown()
+        cls.server.server_close()
+        cls.thread.join(timeout=2)
+
+    def get(self, path):
+        with urlopen(self.base_url + path, timeout=3) as response:
+            return response.status, response.headers, response.read()
+
+    def test_health_endpoint_reports_service_and_version(self):
+        status, headers, body = self.get("/health")
+        data = json.loads(body)
+        self.assertEqual(status, 200)
+        self.assertEqual(data["status"], "ok")
+        self.assertEqual(data["service"], "greenco-concierge")
+        self.assertIn("version", data)
+        self.assertIn("application/json", headers.get("Content-Type", ""))
+
+    def test_status_endpoint_reports_truthful_capabilities(self):
+        status, headers, body = self.get("/api/status")
+        data = json.loads(body)
+        self.assertEqual(status, 200)
+        self.assertGreaterEqual(data["uptime_seconds"], 0)
+        self.assertTrue(data["capabilities"]["dashboard"])
+        self.assertTrue(data["capabilities"]["live_process_health"])
+        self.assertFalse(data["capabilities"]["authentication"])
+        self.assertFalse(data["capabilities"]["persistent_storage"])
+        self.assertFalse(data["capabilities"]["ai_concierge_agent"])
+        self.assertFalse(data["capabilities"]["task_management"])
+        self.assertEqual(headers.get("Cache-Control"), "no-store")
+
+    def test_dashboard_is_served_and_warns_against_confidential_data(self):
+        status, headers, body = self.get("/")
+        page = body.decode("utf-8")
+        self.assertEqual(status, 200)
+        self.assertIn("GreenCo Concierge", page)
+        self.assertIn("Do not enter confidential information", page)
+        self.assertIn("/api/status", page)
+        self.assertIn("text/html", headers.get("Content-Type", ""))
+
+    def test_index_alias_serves_dashboard(self):
+        status, _, body = self.get("/index.html")
+        self.assertEqual(status, 200)
+        self.assertIn(b"Foundation dashboard", body)
+
+    def test_unknown_route_returns_404(self):
+        with self.assertRaises(HTTPError) as error:
+            urlopen(self.base_url + "/not-a-route", timeout=3)
+        self.assertEqual(error.exception.code, 404)
+        self.assertEqual(json.loads(error.exception.read())["error"], "not found")
+
+
+if __name__ == "__main__":
+    unittest.main()
