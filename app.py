@@ -167,8 +167,8 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/api/admin/participation-enrollments":
             if not self.authorized():
                 self.json_response(401, {"error": "Administrator authentication required"})
-            elif not participation_intake_enabled():
-                self.json_response(503, {"error": "Participation enrollment storage is not enabled"})
+            elif not database.database_url():
+                self.json_response(503, {"error": "Participation database is not configured"})
             else:
                 try:
                     database.initialize()
@@ -357,8 +357,8 @@ class Handler(BaseHTTPRequestHandler):
             if not self.authorized():
                 self.json_response(401, {"error": "Administrator authentication required"})
                 return
-            if not participation_intake_enabled():
-                self.json_response(503, {"error": "Participation enrollment storage is not enabled"})
+            if not database.database_url():
+                self.json_response(503, {"error": "Participation database is not configured"})
                 return
             payload = self.read_json(2000)
             status = payload.get("status") if isinstance(payload, dict) else None
