@@ -99,3 +99,8 @@ The customer must be shown the completed agreement, product ID, rate, calculatio
 - GreenCo acceptance timestamp: [UTC TIMESTAMP]
 
 **No transaction may be enrolled for live billing unless the product is verified, provider/country/currency coverage is marked supported, and this completed agreement is separately accepted and effective.**
+
+
+## Implementation note
+
+GreenCo's administrator workspace can record an externally executed agreement only after the final, jurisdiction-reviewed agreement has been signed outside this setup form. The administrator must provide the final terms SHA-256, customer email matching the registration, signature method, external document reference, acceptance time and effective time. This administrative record is evidence tracking only; it does not execute or replace the agreement, and the current bracketed draft must not be recorded as an accepted agreement.
