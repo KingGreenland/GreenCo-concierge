@@ -101,3 +101,6 @@ No paid service, financial integration or external commitment is activated by th
 A customer-facing registration page is available at `/participation`. It collects only contact, product identification, sales-platform and currency details needed to review a possible product-specific transaction integration. It explicitly warns customers not to submit credentials, API keys, bank logins or payment details. Submission is a setup request only; it is not a final revenue-share contract or billing authorization.
 
 The enrollment table and endpoints are gated by `PARTICIPATION_INTAKE_ENABLED=true` plus a configured database. Leave this flag false until the privacy contact and retention policy are finalized and approved. Admins can retrieve requests at `/api/admin/participation-enrollments` using the existing administrator bearer token. Provider transaction webhooks, verified product-to-transaction mapping, split payments and payouts are not implemented by this registration feature.
+
+
+Worldwide participation registration accepts any country or territory, any customer-entered sales platform/payment provider, and any currency or asset code. Acceptance by the form does not mean the selected provider supports payouts or split settlement in that location; provider and legal eligibility are checked separately before activation.
