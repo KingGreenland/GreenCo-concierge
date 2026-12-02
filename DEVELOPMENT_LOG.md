@@ -89,3 +89,15 @@ At the start of future GreenCo Concierge development sessions:
 2. Check the latest GitHub commit and Render deployment status.
 3. Resume from the first incomplete item above.
 4. Update this log with code commit IDs, deployment IDs/status, tests run, results, and remaining blockers.
+
+
+### 2026-12-02 — Engineering safeguards and regression protection
+- Created recovery branch `recovery/baseline-before-safeguards-2026-12-02` from `main` before adding guardrails. This preserves a named baseline pointer; it does not replace Git commit history.
+- Added `tests/test_app.py` with five HTTP regression tests covering `/health`, `/api/status` capability flags, homepage safety wording/status script, `/index.html`, and unknown-route 404 behavior.
+- Added `.github/workflows/tests.yml` to run Python unittest discovery on pushes and pull requests targeting `main`.
+- Added `ENGINEERING_GUARDRAILS.md` documenting checkpointing, change review, CI quality gates, deployment verification, security rules, human approvals, and safe rollback procedure.
+- GitHub commit after workflow creation: `8561b799af846564c4f77573d6fbda06f3eafd44`.
+- Queried GitHub Actions runs for that commit with push event; no workflow run was returned at the time of checking. CI execution is therefore **not yet verified**. Investigate Actions availability/workflow detection before treating CI as operational.
+- The tests have been authored but have **not yet been executed in this environment**. Do not report them as passing.
+- These changes are documentation/tests/workflow only; application runtime code was not modified by this safeguards pass. Render auto-deploy may still be triggered by commits to `main`; verify the deployment history separately.
+- Guardrail policy now requires a known-good commit before risky changes, small reversible changes, automated regression tests, deployment verification, no force-pushes, explicit approval before spending, and no confidential data on the unauthenticated public service.
