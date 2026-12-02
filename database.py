@@ -34,6 +34,7 @@ SCHEMA_STATEMENTS = (
         product_name VARCHAR(180) NOT NULL,
         product_url TEXT,
         sales_platform VARCHAR(120) NOT NULL,
+        payment_provider VARCHAR(120) NOT NULL,
         platform_account_ref VARCHAR(180),
         platform_product_ref VARCHAR(180),
         platform_price_ref VARCHAR(180),
@@ -52,6 +53,9 @@ SCHEMA_STATEMENTS = (
     "ALTER TABLE participation_enrollments ALTER COLUMN country_code TYPE VARCHAR(100)",
     "ALTER TABLE participation_enrollments ALTER COLUMN sales_platform TYPE VARCHAR(120)",
     "ALTER TABLE participation_enrollments ALTER COLUMN payout_currency TYPE VARCHAR(24)",
+    "ALTER TABLE participation_enrollments ADD COLUMN IF NOT EXISTS payment_provider VARCHAR(120)",
+    "UPDATE participation_enrollments SET payment_provider = sales_platform WHERE payment_provider IS NULL",
+    "ALTER TABLE participation_enrollments ALTER COLUMN payment_provider SET NOT NULL",
     "ALTER TABLE participation_enrollments ADD COLUMN IF NOT EXISTS platform_product_ref VARCHAR(180)",
     "ALTER TABLE participation_enrollments ADD COLUMN IF NOT EXISTS platform_price_ref VARCHAR(180)",
     """
@@ -62,6 +66,7 @@ SCHEMA_STATEMENTS = (
         product_url TEXT,
         country VARCHAR(100) NOT NULL,
         sales_platform VARCHAR(120) NOT NULL,
+        payment_provider VARCHAR(120) NOT NULL,
         platform_account_ref VARCHAR(180),
         platform_product_ref VARCHAR(180),
         platform_price_ref VARCHAR(180),
@@ -77,16 +82,19 @@ SCHEMA_STATEMENTS = (
         updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
     """,
+    "ALTER TABLE participation_products ADD COLUMN IF NOT EXISTS payment_provider VARCHAR(120)",
+    "UPDATE participation_products SET payment_provider = sales_platform WHERE payment_provider IS NULL",
+    "ALTER TABLE participation_products ALTER COLUMN payment_provider SET NOT NULL",
     "ALTER TABLE participation_products ADD COLUMN IF NOT EXISTS platform_product_ref VARCHAR(180)",
     "ALTER TABLE participation_products ADD COLUMN IF NOT EXISTS platform_price_ref VARCHAR(180)",
     """
     INSERT INTO participation_products (
         product_id, enrollment_id, product_name, product_url, country,
-        sales_platform, platform_account_ref, platform_product_ref,
+        sales_platform, payment_provider, platform_account_ref, platform_product_ref,
         platform_price_ref, transaction_currency
     )
     SELECT product_id, id, product_name, product_url, country_code,
-           sales_platform, platform_account_ref, platform_product_ref,
+           sales_platform, COALESCE(payment_provider, sales_platform), platform_account_ref, platform_product_ref,
            platform_price_ref, payout_currency
     FROM participation_enrollments
     ON CONFLICT (product_id) DO NOTHING
@@ -255,11 +263,11 @@ def create_participation_enrollment(data):
             """
             INSERT INTO participation_enrollments (
                 enrollment_ref, full_name, email, business_name, country_code,
-                product_id, product_name, product_url, sales_platform,
+                product_id, product_name, product_url, sales_platform, payment_provider,
                 platform_account_ref, platform_product_ref, platform_price_ref, payout_currency, disclosure_version,
                 disclosure_acknowledged, setup_only_acknowledged
             ) VALUES (
-                %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s
+                %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s
             )
             RETURNING id, enrollment_ref, status, created_at
             """,
@@ -267,7 +275,7 @@ def create_participation_enrollment(data):
                 data["enrollment_ref"], data["full_name"], data["email"],
                 data["business_name"], data["country_code"], data["product_id"],
                 data["product_name"], data["product_url"], data["sales_platform"],
-                data["platform_account_ref"], data["platform_product_ref"],
+                data["payment_provider"], data["platform_account_ref"], data["platform_product_ref"],
                 data["platform_price_ref"], data["payout_currency"],
                 data["disclosure_version"], data["disclosure_acknowledged"],
                 data["setup_only_acknowledged"],
@@ -277,14 +285,14 @@ def create_participation_enrollment(data):
             """
             INSERT INTO participation_products (
                 product_id, enrollment_id, product_name, product_url, country,
-                sales_platform, platform_account_ref, platform_product_ref,
+                sales_platform, payment_provider, platform_account_ref, platform_product_ref,
                 platform_price_ref, transaction_currency
-            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             """,
             (
                 data["product_id"], enrollment["id"], data["product_name"],
                 data["product_url"], data["country_code"], data["sales_platform"],
-                data["platform_account_ref"], data["platform_product_ref"],
+                data["payment_provider"], data["platform_account_ref"], data["platform_product_ref"],
                 data["platform_price_ref"], data["payout_currency"],
             ),
         )
@@ -296,7 +304,7 @@ def list_participation_enrollments(limit=100):
             """
             SELECT id, enrollment_ref, full_name, email, business_name,
                    country_code, product_id, product_name, product_url,
-                   sales_platform, platform_account_ref, platform_product_ref,
+                   sales_platform, payment_provider, platform_account_ref, platform_product_ref,
                    platform_price_ref, payout_currency,
                    disclosure_version, disclosure_acknowledged,
                    setup_only_acknowledged, status, created_at, updated_at
@@ -325,7 +333,7 @@ def list_participation_products(limit=200):
     with connection() as conn:
         return conn.execute(
             """
-            SELECT p.product_id, p.product_name, p.country, p.sales_platform,
+            SELECT p.product_id, p.product_name, p.country, p.sales_platform, p.payment_provider,
                    p.transaction_currency, p.platform_product_ref, p.platform_price_ref,
                    p.product_verification_status,
                    p.provider_coverage_status, p.agreement_status,
@@ -433,6 +441,10 @@ def record_verified_participation_transaction(data):
             FROM participation_products p
             JOIN participation_agreements a ON a.product_id = p.product_id
             WHERE p.product_id = %s
+              AND LOWER(p.payment_provider) = LOWER(%s)
+              AND (p.platform_account_ref IS NULL OR p.platform_account_ref = %s)
+              AND (p.platform_product_ref IS NULL OR p.platform_product_ref = %s)
+              AND (p.platform_price_ref IS NULL OR p.platform_price_ref = %s)
               AND p.product_verification_status = 'verified'
               AND p.provider_coverage_status = 'supported'
               AND p.agreement_status = 'accepted'
@@ -443,7 +455,8 @@ def record_verified_participation_transaction(data):
             ORDER BY a.effective_at DESC
             LIMIT 1
             """,
-            (data["product_id"], occurred_at, occurred_at),
+            (data["product_id"], data["provider"], data.get("provider_account_ref"),
+             data.get("provider_product_ref"), data.get("provider_price_ref"), occurred_at, occurred_at),
         ).fetchone()
         if eligible is None:
             raise ValueError("Product, provider coverage or accepted agreement is not eligible")
