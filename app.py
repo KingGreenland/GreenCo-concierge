@@ -120,6 +120,12 @@ class Handler(BaseHTTPRequestHandler):
                 self.respond(200, "text/html", page)
             except OSError:
                 self.respond(500, "text/plain", "Vendor network page unavailable")
+        elif path in ("/programs", "/programs.html"):
+            try:
+                page = (ROOT / "programs.html").read_text(encoding="utf-8")
+                self.respond(200, "text/html", page)
+            except OSError:
+                self.respond(500, "text/plain", "AI Program Studio page unavailable")
         elif path in ("/products", "/products.html"):
             try:
                 page = (ROOT / "products.html").read_text(encoding="utf-8")
