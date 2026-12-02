@@ -4,7 +4,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 STARTED_AT = time.time()
-VERSION = "0.2.1"
+VERSION = "0.3.0"
 
 PAGE = """<!doctype html>
 <html lang="en">
@@ -99,12 +99,25 @@ class Handler(BaseHTTPRequestHandler):
                     "authentication": False,
                     "persistent_storage": False,
                     "ai_concierge_agent": False,
-                    "task_management": False
+                    "task_management": False,
+                    "local_program_demos": True,
+                    "paid_ai_api": False
                 }
             }).encode()
             self.send_response(200)
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Cache-Control", "no-store")
+        elif path == "/programs":
+            try:
+                with open(os.path.join(os.path.dirname(__file__), "programs.html"), "rb") as program_file:
+                    body = program_file.read()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Cache-Control", "no-store")
+            except OSError:
+                body = b'{"error":"programs unavailable"}'
+                self.send_response(503)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
         elif path in ("/", "/index.html"):
             body = PAGE.encode()
             self.send_response(200)
