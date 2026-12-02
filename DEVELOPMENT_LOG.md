@@ -122,3 +122,13 @@ At the start of future GreenCo Concierge development sessions:
 - Test commit: `ca43ecfb3c102a506b62ac1f3df6449369852658`.
 - Tests have not yet been run in this environment. Render deployment and live redirect verification are pending; a GitHub commit alone does not mean the live site has changed.
 - This is a navigation shortcut only. It does not authenticate to Hugging Face, synchronize data, or establish an API integration.
+
+
+### 2026-12-02 — Deployment audit and release-label correction
+- Rechecked Render service configuration: service `greenco-concierge` remains on the Free plan in Ohio, is not suspended, and auto-deploy is enabled for `main`.
+- Confirmed current live deployment `dep-dc842c3rjlhs73djsah0` references commit `43379e9b31e5be0c857ef3cd6b6ee76968f53cdb` and has status `live`. Render event history records successful build and deploy completion.
+- Confirmed startup logs for that deployment show `python app.py` running and Render reporting “Your service is live”. These are platform/startup checks, not proof that every HTTP route has been externally exercised.
+- Inspected current source and found two stale dashboard labels still displaying release 0.2.0 even though the application version constant is 0.2.1.
+- Corrected those dashboard labels in `app.py`; commit: `e00caecbd7e14feb8256b8b76e26d481117abdeb`. This commit is now on `main`; deployment and CI for this correction are pending verification.
+- Current implementation remains a public, read-only dashboard with health/status endpoints and navigation links. Authentication, durable storage, task management, and AI agent execution are not implemented.
+- Next safe engineering priority: verify CI and deployment for the label correction, then design authentication and durable storage before enabling any user-created task records. No paid services or spending were authorized or initiated.
