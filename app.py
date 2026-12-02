@@ -167,7 +167,7 @@ class Handler(BaseHTTPRequestHandler):
                     "service_details": True, "inquiry_draft": True,
                     "inquiry_storage": storage_ready,
                     "admin_queue": storage_ready and bool(admin_token()),
-                    "accounts": False, "payments": False, "ai_agent_runtime": False
+                    "accounts": False, "payments": False, "participation_registration": participation_intake_enabled(), "ai_agent_runtime": False
                 },
                 # These flags remain false until each payment rail is integrated,
                 # provider-approved, tested and explicitly enabled for launch.
@@ -189,6 +189,68 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlparse(self.path).path.rstrip("/")
+        if path == "/api/participation/enrollments":
+            if not participation_intake_enabled():
+                self.json_response(503, {"error": "Participation registration is not open yet."})
+                return
+            if rate_limited(self.client_address[0]):
+                self.json_response(429, {"error": "Too many submissions. Please try again later."})
+                return
+            payload = self.read_json(12000)
+            if not isinstance(payload, dict):
+                self.json_response(400, {"error": "Invalid request"})
+                return
+            def field(key, maximum):
+                return clean_text(payload.get(key), maximum)
+            name = field("full_name", 120)
+            email = field("email", 180).lower()
+            business = field("business_name", 160) or None
+            country = field("country_code", 2).upper()
+            product_id = field("product_id", 80)
+            product_name = field("product_name", 180)
+            product_url = field("product_url", 500) or None
+            platform = field("sales_platform", 60).lower()
+            platform_ref = field("platform_account_ref", 180) or None
+            currency = field("payout_currency", 3).upper()
+            if not all([name, email, country, product_id, product_name, platform, currency]):
+                self.json_response(400, {"error": "Complete all required fields."})
+                return
+            if not re.fullmatch(r"[^\\s@]+@[^\\s@]+\\.[^\\s@]+", email):
+                self.json_response(400, {"error": "Enter a valid email address."})
+                return
+            if not re.fullmatch(r"[A-Z]{2}", country) or not re.fullmatch(r"[A-Z]{3}", currency):
+                self.json_response(400, {"error": "Use a two-letter country code and three-letter currency code."})
+                return
+            if platform not in PARTICIPATION_PLATFORMS:
+                self.json_response(400, {"error": "Select a supported sales platform option."})
+                return
+            if product_url and not re.fullmatch(r"https://[^\\s]+", product_url):
+                self.json_response(400, {"error": "Product URL must begin with https://"})
+                return
+            if payload.get("website"):
+                self.json_response(201, {"status": "received"})
+                return
+            if payload.get("disclosure_acknowledged") is not True or payload.get("setup_only_acknowledged") is not True:
+                self.json_response(400, {"error": "Both acknowledgements are required."})
+                return
+            import secrets
+            data = {
+                "enrollment_ref": "GCP-" + secrets.token_hex(8).upper(),
+                "full_name": name, "email": email, "business_name": business,
+                "country_code": country, "product_id": product_id,
+                "product_name": product_name, "product_url": product_url,
+                "sales_platform": platform, "platform_account_ref": platform_ref,
+                "payout_currency": currency,
+                "disclosure_version": PARTICIPATION_DISCLOSURE_VERSION,
+                "disclosure_acknowledged": True, "setup_only_acknowledged": True,
+            }
+            try:
+                database.initialize()
+                record = database.create_participation_enrollment(data)
+                self.json_response(201, {"status": "received", "reference": record["enrollment_ref"]})
+            except Exception:
+                self.json_response(503, {"error": "We could not save the registration. Please try again later."})
+            return
         if path != "/api/inquiries":
             self.json_response(404, {"error": "Not found"})
             return
