@@ -327,6 +327,36 @@ class Handler(BaseHTTPRequestHandler):
             self.json_response(503, {"error": "We could not save your inquiry. Please use the email draft instead."})
 
     def do_PATCH(self):
+        mapping_match = re.fullmatch(r"/api/admin/participation-products/([^/]+)/provider-mapping", urlparse(self.path).path.rstrip("/"))
+        if mapping_match:
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            if not database.database_url():
+                self.json_response(503, {"error": "Participation database is not configured"})
+                return
+            payload = self.read_json(3000)
+            if not isinstance(payload, dict):
+                self.json_response(400, {"error": "Invalid request"})
+                return
+            try:
+                database.initialize()
+                record = database.update_participation_provider_mapping(
+                    mapping_match.group(1),
+                    payload.get("provider_account_ref"),
+                    payload.get("provider_product_ref"),
+                    payload.get("provider_price_ref"),
+                    clean_text(payload.get("review_note"), 1000),
+                )
+                if record is None:
+                    self.json_response(404, {"error": "Product not found"})
+                else:
+                    self.json_response(200, {"product": record})
+            except ValueError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception:
+                self.json_response(503, {"error": "Provider mapping could not be saved"})
+            return
         product_match = re.fullmatch(r"/api/admin/participation-products/([^/]+)", urlparse(self.path).path.rstrip("/"))
         if product_match:
             if not self.authorized():
