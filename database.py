@@ -164,3 +164,16 @@ def list_participation_enrollments(limit=100):
             """,
             (limit,),
         ).fetchall()
+
+
+def update_participation_enrollment_status(enrollment_id, status):
+    with connection() as conn:
+        return conn.execute(
+            """
+            UPDATE participation_enrollments
+            SET status = %s, updated_at = NOW()
+            WHERE id = %s
+            RETURNING id, enrollment_ref, status, updated_at
+            """,
+            (status, enrollment_id),
+        ).fetchone()
