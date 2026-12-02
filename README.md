@@ -132,3 +132,8 @@ The transaction and adjustment ledgers also persist the provider-confirmed curre
 ### Provider mapping administration
 
 The administrator product registry now allows the operator to add or correct the non-secret provider merchant/account ID, provider catalog/product ID and optional price/plan ID after initial registration. Each mapping change is stored in a dedicated append-only audit table with its previous and new values, timestamp and review note. These exact references are required before a transaction event can match the product.
+
+
+### Product agreement acceptance evidence
+
+The administrator workspace can record a final, externally signed product-specific agreement after verifying the customer email against the registration, product verification, supported provider coverage, final terms SHA-256, signature method and external signed-document reference. The record stores acceptance/effective/optional expiry timestamps and an audit event, then marks only that product's agreement status accepted. This is an administrator evidence-registration step, not an online signature service and not a substitute for completing or reviewing the draft contract. No agreement should be recorded against the current bracketed draft.
