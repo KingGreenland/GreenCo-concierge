@@ -77,6 +77,26 @@ class ConciergeHTTPTests(unittest.TestCase):
                     self.assertFalse(payload["capabilities"]["ai_agent_runtime"])
                     self.assertIn("no-store", headers.get("Cache-Control", ""))
 
+    def test_status_reports_database_connection_without_enabling_intake(self):
+        with patch.dict(os.environ, {"INTAKE_ENABLED": "false", "DATABASE_URL": "postgresql://configured"}):
+            with patch("app.database.ping", return_value=True) as ping:
+                status, _, body = self.request("/api/status")
+        payload = json.loads(body)
+        self.assertEqual(status, 200)
+        self.assertTrue(payload["database_connected"])
+        self.assertFalse(payload["capabilities"]["inquiry_storage"])
+        self.assertFalse(payload["capabilities"]["admin_queue"])
+        ping.assert_called_once_with()
+
+    def test_status_reports_database_unavailable_safely(self):
+        with patch.dict(os.environ, {"INTAKE_ENABLED": "false"}):
+            with patch("app.database.ping", return_value=False):
+                status, _, body = self.request("/api/status")
+        payload = json.loads(body)
+        self.assertEqual(status, 200)
+        self.assertFalse(payload["database_connected"])
+        self.assertFalse(payload["capabilities"]["inquiry_storage"])
+
     def test_public_intake_stays_disabled_until_configured(self):
         with patch.dict(os.environ, {"INTAKE_ENABLED": "false"}):
             status, _, body = self.request(
