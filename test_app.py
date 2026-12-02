@@ -113,6 +113,62 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertEqual(status, 401)
         self.assertIn("authentication required", body)
 
+    def test_participation_registration_page_is_served(self):
+        status, _, body = self.request("/participation")
+        self.assertEqual(status, 200)
+        self.assertIn("Register a GreenCo-created product", body)
+        self.assertIn("No transaction billing", body)
+
+    def test_participation_enrollment_is_disabled_by_default(self):
+        with patch.dict(os.environ, {"PARTICIPATION_INTAKE_ENABLED": "false"}):
+            status, _, body = self.request(
+                "/api/participation/enrollments",
+                method="POST",
+                payload={"full_name": "Test User"},
+            )
+        self.assertEqual(status, 503)
+        self.assertIn("not open", body)
+
+    def test_participation_enrollment_validates_agreements_before_storage(self):
+        payload = {
+            "full_name": "Test User", "email": "test@example.com",
+            "country_code": "US", "product_id": "GC-PROD-001",
+            "product_name": "Test Product", "sales_platform": "stripe",
+            "payout_currency": "USD", "disclosure_acknowledged": True,
+            "setup_only_acknowledged": False,
+        }
+        with patch.dict(os.environ, {"PARTICIPATION_INTAKE_ENABLED": "true", "DATABASE_URL": "postgresql://configured"}):
+            with patch("app.rate_limited", return_value=False):
+                with patch("app.database.initialize"):
+                    with patch("app.database.create_participation_enrollment") as create:
+                        status, _, body = self.request("/api/participation/enrollments", method="POST", payload=payload)
+        self.assertEqual(status, 400)
+        self.assertIn("acknowledgements", body)
+        create.assert_not_called()
+
+    def test_participation_enrollment_stores_setup_request_without_billing(self):
+        payload = {
+            "full_name": "Test User", "email": "test@example.com",
+            "country_code": "US", "product_id": "GC-PROD-001",
+            "product_name": "Test Product", "sales_platform": "stripe",
+            "payout_currency": "USD", "disclosure_acknowledged": True,
+            "setup_only_acknowledged": True,
+        }
+        with patch.dict(os.environ, {"PARTICIPATION_INTAKE_ENABLED": "true", "DATABASE_URL": "postgresql://configured"}):
+            with patch("app.rate_limited", return_value=False):
+                with patch("app.database.initialize"):
+                    with patch("app.database.create_participation_enrollment", return_value={"enrollment_ref": "GCP-TEST"}) as create:
+                        status, _, body = self.request("/api/participation/enrollments", method="POST", payload=payload)
+        self.assertEqual(status, 201)
+        self.assertIn("GCP-TEST", body)
+        self.assertEqual(create.call_args.args[0]["product_id"], "GC-PROD-001")
+        self.assertEqual(create.call_args.args[0]["disclosure_version"], app.PARTICIPATION_DISCLOSURE_VERSION)
+
+    def test_participation_admin_endpoint_requires_authentication(self):
+        status, _, body = self.request("/api/admin/participation-enrollments")
+        self.assertEqual(status, 401)
+        self.assertIn("authentication required", body)
+
     def test_unknown_route_returns_404(self):
         status, _, body = self.request("/not-a-real-page")
         self.assertEqual(status, 404)
