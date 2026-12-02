@@ -54,6 +54,13 @@ class ConciergeHTTPTests(unittest.TestCase):
                 status, _, body = self.request(path)
                 self.assertEqual(status, 200)
                 self.assertIn(expected, body)
+                if path == "/privacy":
+                    self.assertIn("365 days", body)
+                    self.assertIn("remains disabled", body)
+
+    def test_inquiry_retention_policy_is_365_days(self):
+        import database
+        self.assertEqual(database.INQUIRY_RETENTION_DAYS, 365)
 
     def test_health_and_status_are_honest_about_disabled_features(self):
         with patch.dict(os.environ, {"INTAKE_ENABLED": "false"}):
