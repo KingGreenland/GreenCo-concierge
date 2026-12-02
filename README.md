@@ -94,3 +94,4 @@ The currently provisioned Render free PostgreSQL database is temporary and expir
 7. Connect payment processing only after the owner creates and authorizes the merchant account and approves pricing, service terms and refund policy.
 
 No paid service, financial integration or external commitment is activated by this repository.
+\n\n## Product revenue participation\n\nGreenCo's no-upfront creation model is product-specific: 5% applies only to qualifying income from a GreenCo-created and delivered product covered by an accepted agreement. It excludes unrelated customer income. See [PRODUCT_REVENUE_PARTICIPATION.md](PRODUCT_REVENUE_PARTICIPATION.md). Payment collection and payouts remain disabled until separately integrated, reviewed and approved.\n
