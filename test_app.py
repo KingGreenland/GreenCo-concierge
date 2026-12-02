@@ -117,7 +117,7 @@ class ConciergeHTTPTests(unittest.TestCase):
         status, _, body = self.request("/participation")
         self.assertEqual(status, 200)
         self.assertIn("Register a GreenCo-created product", body)
-        self.assertIn("No transaction billing", body)
+        self.assertIn("No billing or payout", body)
 
     def test_participation_enrollment_is_disabled_by_default(self):
         with patch.dict(os.environ, {"PARTICIPATION_INTAKE_ENABLED": "false"}):
@@ -163,6 +163,15 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertIn("GCP-TEST", body)
         self.assertEqual(create.call_args.args[0]["product_id"], "GC-PROD-001")
         self.assertEqual(create.call_args.args[0]["disclosure_version"], app.PARTICIPATION_DISCLOSURE_VERSION)
+
+    def test_admin_auth_check_requires_valid_token(self):
+        status, _, body = self.request("/api/admin/auth-check")
+        self.assertEqual(status, 401)
+        self.assertIn("authentication required", body)
+        with patch.dict(os.environ, {"ADMIN_TOKEN": "test-secret"}):
+            status, _, body = self.request("/api/admin/auth-check", headers={"Authorization": "Bearer test-secret"})
+        self.assertEqual(status, 200)
+        self.assertIn("authenticated", body)
 
     def test_participation_admin_endpoint_requires_authentication(self):
         status, _, body = self.request("/api/admin/participation-enrollments")
