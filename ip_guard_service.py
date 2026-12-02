@@ -78,6 +78,16 @@ def complete_for_model(case):
         bool(case.get("implementation_verified")),
         bool(case.get("owner_approval")),
     ]
+    route = case.get("protection_route")
+    rights = case.get("rights_status")
+    route_matches = {
+        "filed": route == "patent_application",
+        "acquired": route == "patent_assignment",
+        "licensed": route == "patent_license",
+        "counsel_no_patent_route": route in {"trade_secret", "copyright_design", "other", "no_patent_route"},
+    }
+    if rights in route_matches and not route_matches[rights]:
+        return False
     return all(required)
 
 def extract_output_text(response):
