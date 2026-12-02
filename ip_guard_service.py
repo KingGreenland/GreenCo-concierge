@@ -15,7 +15,7 @@ PORT = int(os.environ.get("PORT", "10000"))
 MAIN_SERVICE_URL = os.environ.get("MAIN_SERVICE_URL", "").rstrip("/")
 IP_GUARD_TOKEN = os.environ.get("IP_GUARD_TOKEN", "")
 OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY", "")
-OPENAI_MODEL = os.environ.get("OPENAI_MODEL", "gpt-6.2-astra")
+OPENAI_MODEL = os.environ.get("OPENAI_MODEL", "").strip()
 POLL_SECONDS = max(120, int(os.environ.get("IP_GUARD_POLL_SECONDS", "300")))
 MAX_OUTPUT_TOKENS = 1400
 
@@ -102,6 +102,8 @@ def extract_output_text(response):
 def run_model_review(case):
     if not OPENAI_API_KEY:
         raise RuntimeError("OPENAI_API_KEY is not configured")
+    if not OPENAI_MODEL:
+        raise RuntimeError("OPENAI_MODEL is not configured; set a verified API model explicitly")
     public_metadata = {
         "product_id": case.get("product_id"),
         "product_name": case.get("product_name"),
