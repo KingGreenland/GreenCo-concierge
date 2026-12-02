@@ -52,6 +52,60 @@ class ParticipationLedgerSafetyTests(unittest.TestCase):
             "refunded_ex_tax_minor": 0,
         }
 
+    def test_external_agreement_record_requires_verified_product_and_stores_evidence(self):
+        data = {
+            "agreement_ref": "GCA-TEST-001",
+            "product_id": "GC-PROD-001",
+            "version": "final-v1",
+            "terms_sha256": "a" * 64,
+            "accepted_by_email": "test@example.com",
+            "acceptance_method": "External e-sign",
+            "acceptance_evidence_ref": "signed-doc-987",
+            "accepted_at": "2026-01-01T12:00:00Z",
+            "effective_at": "2026-01-01T12:00:00Z",
+            "expires_at": "2027-01-01T12:00:00Z",
+            "review_note": "Signature evidence checked",
+        }
+        connection = FakeConnection([
+            {
+                "product_id": "GC-PROD-001",
+                "product_verification_status": "verified",
+                "provider_coverage_status": "supported",
+                "platform_account_ref": "acct-1",
+                "platform_product_ref": "prod-1",
+                "email": "test@example.com",
+            },
+            {"id": 10, "agreement_ref": "GCA-TEST-001", "status": "accepted"},
+            None,
+            None,
+        ])
+        with patch("database.connection", return_value=connection):
+            result = database.record_external_participation_agreement(data)
+        self.assertEqual(result["status"], "accepted")
+        self.assertIn("acceptance_evidence_ref", connection.statements[1][0])
+        self.assertEqual(connection.statements[1][1][3], "a" * 64)
+
+    def test_external_agreement_rejects_customer_email_mismatch(self):
+        data = {
+            "agreement_ref": "GCA-TEST-002", "product_id": "GC-PROD-001",
+            "version": "final-v1", "terms_sha256": "b" * 64,
+            "accepted_by_email": "other@example.com",
+            "acceptance_method": "External e-sign", "acceptance_evidence_ref": "signed-doc-988",
+            "accepted_at": "2026-01-01T12:00:00Z", "effective_at": "2026-01-01T12:00:00Z",
+        }
+        connection = FakeConnection([{
+            "product_id": "GC-PROD-001",
+            "product_verification_status": "verified",
+            "provider_coverage_status": "supported",
+            "platform_account_ref": "acct-1",
+            "platform_product_ref": "prod-1",
+            "email": "test@example.com",
+        }])
+        with patch("database.connection", return_value=connection):
+            with self.assertRaisesRegex(ValueError, "must match the registered customer"):
+                database.record_external_participation_agreement(data)
+        self.assertEqual(len(connection.statements), 1)
+
     def test_transaction_writer_persists_provider_currency_precision(self):
         connection = FakeConnection([
             {
