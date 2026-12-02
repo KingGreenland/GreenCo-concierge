@@ -179,6 +179,38 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertEqual(stored["payout_currency"], "USDC")
         self.assertEqual(stored["disclosure_version"], app.PARTICIPATION_DISCLOSURE_VERSION)
 
+    def test_participation_enrollment_defaults_payout_currency_to_sales_currency(self):
+        payload = {
+            "full_name": "Test User", "email": "test@example.com",
+            "country_code": "US", "product_id": "GC-PROD-001",
+            "product_name": "Test Product", "sales_platform": "Storefront",
+            "payment_provider": "Processor", "transaction_currency": "JPY",
+            "disclosure_acknowledged": True, "setup_only_acknowledged": True,
+        }
+        with patch.dict(os.environ, {"PARTICIPATION_INTAKE_ENABLED": "true", "DATABASE_URL": "postgresql://configured"}):
+            with patch("app.rate_limited", return_value=False):
+                with patch("app.database.initialize"):
+                    with patch("app.database.create_participation_enrollment", return_value={"enrollment_ref": "GCP-TEST"}) as create:
+                        status, _, _ = self.request("/api/participation/enrollments", method="POST", payload=payload)
+        self.assertEqual(status, 201)
+        stored = create.call_args.args[0]
+        self.assertEqual(stored["transaction_currency"], "JPY")
+        self.assertEqual(stored["payout_currency"], "JPY")
+
+    def test_participation_enrollment_requires_transaction_currency(self):
+        payload = {
+            "full_name": "Test User", "email": "test@example.com",
+            "country_code": "US", "product_id": "GC-PROD-001",
+            "product_name": "Test Product", "sales_platform": "Storefront",
+            "payment_provider": "Processor", "payout_currency": "USD",
+            "disclosure_acknowledged": True, "setup_only_acknowledged": True,
+        }
+        with patch.dict(os.environ, {"PARTICIPATION_INTAKE_ENABLED": "true", "DATABASE_URL": "postgresql://configured"}):
+            with patch("app.rate_limited", return_value=False):
+                status, _, body = self.request("/api/participation/enrollments", method="POST", payload=payload)
+        self.assertEqual(status, 400)
+        self.assertIn("Complete all required fields", body)
+
     def test_participation_enrollment_rejects_missing_payment_provider(self):
         payload = {
             "full_name": "Test User", "email": "test@example.com",
