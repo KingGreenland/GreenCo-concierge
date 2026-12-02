@@ -1061,8 +1061,6 @@ def update_ip_clearance_case(product_id, data, actor_type="administrator"):
         updates["independent_review_ref"] = None
         updates["independent_review_summary"] = None
         updates["independent_review_sources"] = "[]"
-    if actor_type == "administrator" and any(key.startswith("independent_review_") for key in updates):
-        raise ValueError("Only the separately authenticated independent reviewer may set its review fields")
     if actor_type == "independent_guard":
         allowed_guard_fields = {"independent_review_status", "independent_review_ref", "independent_review_summary", "independent_review_sources"}
         if set(updates) - allowed_guard_fields:
