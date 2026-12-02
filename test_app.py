@@ -139,7 +139,7 @@ class ConciergeHTTPTests(unittest.TestCase):
             "full_name": "Test User", "email": "test@example.com",
             "country_code": "US", "product_id": "GC-PROD-001",
             "product_name": "Test Product", "sales_platform": "Storefront",
-            "payment_provider": "Stripe", "payout_currency": "USD", "disclosure_acknowledged": True,
+            "payment_provider": "Stripe", "transaction_currency": "USD", "payout_currency": "USD", "disclosure_acknowledged": True,
             "setup_only_acknowledged": False,
         }
         with patch.dict(os.environ, {"PARTICIPATION_INTAKE_ENABLED": "true", "DATABASE_URL": "postgresql://configured"}):
@@ -159,7 +159,7 @@ class ConciergeHTTPTests(unittest.TestCase):
             "sales_platform": "My Regional Creator Marketplace",
             "payment_provider": "Example Global Processor",
             "platform_product_ref": "catalog-xy9", "platform_price_ref": "plan-monthly",
-            "payout_currency": "USDC",
+            "transaction_currency": "BTC", "payout_currency": "USDC",
             "disclosure_acknowledged": True, "setup_only_acknowledged": True,
         }
         with patch.dict(os.environ, {"PARTICIPATION_INTAKE_ENABLED": "true", "DATABASE_URL": "postgresql://configured"}):
@@ -175,6 +175,7 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertEqual(stored["payment_provider"], "Example Global Processor")
         self.assertEqual(stored["platform_product_ref"], "catalog-xy9")
         self.assertEqual(stored["platform_price_ref"], "plan-monthly")
+        self.assertEqual(stored["transaction_currency"], "BTC")
         self.assertEqual(stored["payout_currency"], "USDC")
         self.assertEqual(stored["disclosure_version"], app.PARTICIPATION_DISCLOSURE_VERSION)
 
@@ -183,7 +184,7 @@ class ConciergeHTTPTests(unittest.TestCase):
             "full_name": "Test User", "email": "test@example.com",
             "country_code": "US", "product_id": "GC-PROD-001",
             "product_name": "Test Product", "sales_platform": "Storefront",
-            "payout_currency": "USD", "disclosure_acknowledged": True,
+            "transaction_currency": "USD", "payout_currency": "USD", "disclosure_acknowledged": True,
             "setup_only_acknowledged": True,
         }
         with patch.dict(os.environ, {"PARTICIPATION_INTAKE_ENABLED": "true", "DATABASE_URL": "postgresql://configured"}):
@@ -197,7 +198,7 @@ class ConciergeHTTPTests(unittest.TestCase):
             "full_name": "Test User", "email": "test@example.com",
             "country_code": "US", "product_id": "bad product / id",
             "product_name": "Test Product", "sales_platform": "Storefront",
-            "payment_provider": "Processor", "payout_currency": "USD",
+            "payment_provider": "Processor", "transaction_currency": "USD", "payout_currency": "USD",
             "disclosure_acknowledged": True, "setup_only_acknowledged": True,
         }
         with patch.dict(os.environ, {"PARTICIPATION_INTAKE_ENABLED": "true", "DATABASE_URL": "postgresql://configured"}):
@@ -362,7 +363,7 @@ class ConciergeHTTPTests(unittest.TestCase):
     def test_participation_page_is_provider_neutral_and_closed_until_approved(self):
         status, _, body = self.request("/participation")
         self.assertEqual(status, 200)
-        for field in ('country_code', 'sales_platform', 'payment_provider', 'payout_currency'):
+        for field in ('country_code', 'sales_platform', 'payment_provider', 'transaction_currency', 'payout_currency'):
             self.assertIn('id="' + field + '"', body)
         self.assertIn("any country or territory", body.lower())
         self.assertIn("any currency or asset code", body.lower())
