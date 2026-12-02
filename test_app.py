@@ -121,6 +121,8 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertIn("Register a GreenCo-created product", body)
         self.assertIn("No billing or payout", body)
+        self.assertIn("Registration currently closed", body)
+        self.assertIn("disabled", body)
 
     def test_participation_enrollment_is_disabled_by_default(self):
         with patch.dict(os.environ, {"PARTICIPATION_INTAKE_ENABLED": "false"}):
