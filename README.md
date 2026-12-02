@@ -38,7 +38,7 @@ The tests cover the homepage, private admin page, privacy and terms routes, heal
 - Private inquiry queue at `/admin`
 - Authenticated admin API at `GET /api/admin/inquiries` and `PATCH /api/admin/inquiries/{id}`
 - Inquiry validation, basic per-process rate limiting, a honeypot field, parameterized SQL and status workflow
-- Approved 365-day inquiry retention, enforced by automatic deletion when the inquiry database is accessed
+- Approved 365-day inquiry retention, enforced by automatic deletion on the first database access after the retention deadline
 - Feature flags so intake and admin queue are not reported as active unless configured
 
 ## Current activation status and limitations
