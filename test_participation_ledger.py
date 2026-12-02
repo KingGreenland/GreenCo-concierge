@@ -83,6 +83,20 @@ class ParticipationLedgerSafetyTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "integer in minor units"):
             database.record_verified_participation_adjustment(data)
 
+    def test_adjustment_requires_provider_currency_precision(self):
+        data = {
+            "provider_event_verified": True,
+            "adjustment_type": "refund",
+            "amount_minor": 100,
+            "provider": "example-processor",
+            "provider_event_id": "evt-refund-precision",
+            "provider_transaction_id": "txn-1",
+            "provider_account_ref": "acct-1",
+            "currency": "JPY",
+        }
+        with self.assertRaisesRegex(ValueError, "currency exponent"):
+            database.record_verified_participation_adjustment(data)
+
     def test_unknown_adjustment_type_is_rejected(self):
         data = {
             "provider_event_verified": True,
