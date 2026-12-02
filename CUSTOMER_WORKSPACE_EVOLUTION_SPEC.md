@@ -127,3 +127,44 @@ This specification does not create customer accounts or activate a live evolutio
 7. Only then enable the customer workspace in production.
 
 Payments, product revenue participation, agent runtime and production auto-deployment remain separately gated and disabled until their own reviews and explicit launch approvals.
+
+
+## Continuous improvement, AI-monitored suggestions and service continuity
+
+GreenCo is an evolving service. Each major website/service section and each customer project should have a defined feedback and improvement pathway. Suggestions may come from customers, vendors, authorized developers, support staff and operational evidence, subject to permissions and confidentiality.
+
+### Suggestion intake and classification
+A suggestion record should capture the submitting party and authorized workspace, affected section/service/product/vendor/production line, description, requested outcome, urgency, impact, optional supporting evidence, confidentiality level, timestamp, status and consent for follow-up. Allow anonymous/general site feedback only if a separate safe intake route is implemented; do not expose customer or vendor private project details in public suggestions.
+
+AI triage classifies suggestions into:
+- customer requirement or scope change;
+- usability/accessibility or workflow friction;
+- service continuity or reliability issue;
+- production, materials, capacity or logistics issue;
+- billing, ledger or reconciliation issue;
+- safety, security, privacy, legal or compliance concern;
+- feature request, research opportunity or general improvement.
+
+AI checks duplicates and related feedback, identifies affected customers/projects/sections, estimates urgency and potential impact, and routes the item to the responsible Project Director, Vendor Manager or human owner. Critical safety, security, privacy, payment or legal concerns are escalated immediately under defined procedures rather than treated as ordinary feature requests.
+
+### Monitoring and continuity
+With appropriate customer/vendor consent and access controls, the AI monitor reviews authorized feedback, project events, unresolved actions, milestones, service incidents and measured outcomes. It looks for repeated friction, unmet requirements, stale information, missed handoffs, emerging dependencies, conflicting instructions and risks to an existing commitment. It must distinguish observed facts from inferred patterns and show evidence, source, time window and confidence.
+
+Each service section has an owner, purpose, current version, dependencies, known limitations, metrics, open suggestions and review date. AI may recommend updates to page content, workflows, forms, guidance, service routing or technical specifications. It must preserve established customer requirements and operational continuity while changes are evaluated.
+
+### Decision and change control
+Suggestion lifecycle: received → classified → duplicate/related check → impact assessment → routed → under review → proposed → customer/vendor/owner decision → approved for implementation → tested → released → outcome reviewed; rejected, deferred or withdrawn items retain their reason and history.
+
+A suggestion is not authorization. Changes to customer scope, price, billing, data sharing, IP rights, vendor, materials, product revision, quality requirements, delivery, production quantity, payment or contract require the relevant customer's/vendor's explicit approval. Safety/security/legal concerns may trigger protective pause or escalation under pre-agreed authority, but never silent commercial changes. Approved changes receive version identifiers, test evidence, release notes and rollback plans where applicable.
+
+### Website presentation and launch status
+The public website may explain the suggestion pathway and display a suggestion entry point. Until authenticated intake, secure storage, permissions, retention, AI triage, human escalation, notification and audit services are implemented and tested, a browser form must clearly say whether it only prepares an email draft or actually submits information. Do not claim AI monitoring is active when there is no connected queue or service.
+
+### Rollout
+1. Publish the evolving-service and suggestion pathway explanation.
+2. Define suggestion taxonomy, severity levels, ownership and escalation rules.
+3. Implement authenticated intake with tenant isolation, consent and confidentiality controls.
+4. Store append-only suggestion and decision history.
+5. Build AI classification, duplicate detection, impact summaries and routing with human oversight.
+6. Add continuity dashboards, owner review queues, customer notifications and status visibility.
+7. Pilot on one service section, measure false positives/missed escalations and customer outcomes, then expand across all sections.
