@@ -38,12 +38,13 @@ The tests cover the homepage, private admin page, privacy and terms routes, heal
 - Private inquiry queue at `/admin`
 - Authenticated admin API at `GET /api/admin/inquiries` and `PATCH /api/admin/inquiries/{id}`
 - Inquiry validation, basic per-process rate limiting, a honeypot field, parameterized SQL and status workflow
+- Approved 365-day inquiry retention, enforced by automatic deletion when the inquiry database is accessed
 - Feature flags so intake and admin queue are not reported as active unless configured
 
 ## Current activation status and limitations
 
 - Public inquiry storage is **disabled by default**. It requires `INTAKE_ENABLED=true`, a configured `DATABASE_URL`, and an `ADMIN_TOKEN`.
-- The public website form remains draft-only until the privacy notice, retention period, database connection and owner contact process are approved and configured.
+- The public website form remains draft-only until the privacy notice, 365-day retention policy, database connection and owner privacy contact process are configured and tested.
 - The admin page is a private tool surface; its API requires a bearer token configured as a secret environment variable.
 - Inquiry storage does not currently send email notifications. An administrator must review the queue.
 - No customer accounts, payments, subscriptions, or live AI agent runtime are connected.
