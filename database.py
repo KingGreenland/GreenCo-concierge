@@ -710,11 +710,11 @@ def record_verified_participation_adjustment(data):
                 provider, provider_event_id, provider_transaction_id,
                 transaction_id, adjustment_type, amount_minor,
                 greenco_share_reversal_minor, customer_reversal_minor,
-                currency, reason, provider_event_verified, occurred_at
-            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, TRUE, %s)
+                currency, currency_exponent, reason, provider_event_verified, occurred_at
+            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, TRUE, %s)
             ON CONFLICT (provider, provider_event_id) DO NOTHING
             RETURNING id, transaction_id, adjustment_type, amount_minor,
-                      greenco_share_reversal_minor, customer_reversal_minor, currency
+                      greenco_share_reversal_minor, customer_reversal_minor, currency, currency_exponent
             """,
             (
                 provider, data["provider_event_id"],
