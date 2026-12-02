@@ -36,6 +36,13 @@ class ProductRevenueParticipationTests(unittest.TestCase):
         self.assertEqual(result["qualifying_base_minor"], 0)
         self.assertEqual(result["greenco_share_minor"], 0)
 
+    def test_currency_neutral_minor_units(self):
+        # The calculation is unit-agnostic; the adapter supplies the right exponent.
+        jpy = calculate_product_participation(1_000)
+        self.assertEqual(jpy["greenco_share_minor"], 50)
+        satoshis = calculate_product_participation(100_000_000)
+        self.assertEqual(satoshis["greenco_share_minor"], 5_000_000)
+
     def test_rejects_invalid_amounts(self):
         with self.assertRaises(ValueError):
             calculate_product_participation(100, sales_tax_minor=101)
