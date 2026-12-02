@@ -286,6 +286,13 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertIn("not_accepted", body)
         update.assert_called_once_with("GC-001", "verified", "supported", "Provider checked")
 
+    def test_admin_page_includes_signed_agreement_evidence_panel(self):
+        status, _, body = self.request("/admin")
+        self.assertEqual(status, 200)
+        self.assertIn("Signed product agreement records", body)
+        self.assertIn("Record signed agreement", body)
+        self.assertIn("External signed document reference", body)
+
     def test_admin_agreement_list_requires_authentication(self):
         status, _, body = self.request("/api/admin/participation-agreements")
         self.assertEqual(status, 401)
