@@ -12,7 +12,7 @@ from urllib.parse import urlparse
 import database
 
 STARTED_AT = time.time()
-VERSION = "0.5.0"
+VERSION = "0.6.0"
 ROOT = Path(__file__).resolve().parent
 RATE_WINDOW_SECONDS = 600
 RATE_MAX_REQUESTS = 5
@@ -129,9 +129,12 @@ class Handler(BaseHTTPRequestHandler):
                     self.json_response(503, {"error": "Inquiry database is temporarily unavailable"})
         elif path in ("/health", "/api/status"):
             storage_ready = intake_enabled()
+            # Minimal read-only query; only a boolean is exposed, never connection details.
+            db_connected = database.ping()
             body = {
                 "status": "ok", "service": "greenco-concierge", "version": VERSION,
                 "uptime_seconds": int(time.time() - STARTED_AT),
+                "database_connected": db_connected,
                 "capabilities": {
                     "website": True, "responsive_navigation": True,
                     "service_details": True, "inquiry_draft": True,
