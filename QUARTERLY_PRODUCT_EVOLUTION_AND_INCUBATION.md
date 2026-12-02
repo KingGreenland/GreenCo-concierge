@@ -109,3 +109,20 @@ Measure useful outcomes, not offer volume:
 - Actual customer value versus estimated cost.
 
 The system should prefer fewer high-quality recommendations over frequent speculative upsells.
+
+## 90-day market-version lifecycle model
+
+For suitable new-market products, fast-moving categories and experimental offerings, the quarterly review can also serve as a 90-day market-version lifecycle decision. This is a proposed model to apply selectively, not a mandatory expiry date or automatic redesign requirement for every product.
+
+The cycle is:
+- **Days 1–30 — Launch and observe:** establish baseline version, target segment, pricing hypotheses, initial sales/orders, customer feedback, returns, quality and production performance.
+- **Days 31–60 — Analyze and experiment:** compare evidence with hypotheses, investigate competitors and technology, identify measured problems and prepare low-cost, approved experiments or redesign candidates.
+- **Days 61–90 — Decide and prepare:** test approved changes, assess demand and unit economics, confirm supplier readiness and present a versioned next-cycle proposal.
+
+At the cycle decision, the creator/customer may maintain the current version, fund a redesign, reposition it, test a new variant or market, extend incubation, pause production or discontinue the line. The Project Director recommends based on evidence; it does not spend, redesign, replace or retire the product automatically.
+
+For new-market incubation, use capped approved pilot budgets, limited production or make-to-order where feasible, measurable learning objectives and clear stop conditions. Separate paid orders and repeat purchases from waitlists, clicks, surveys and speculative forecasts. Do not scale output based on attention alone.
+
+A redesign may create a new revision or SKU. Review compatibility, validation, certifications, supplier/tooling changes, existing inventory, warranties, service/spares, customer orders and changeover costs. Do not mix product revisions without approval and traceability. A new version enters production only after required design, validation, funding, supplier and demand approvals.
+
+A 90-day market version may be refreshed after a cycle, but the underlying product line can continue across many cycles. Stable products may remain unchanged; successful products may continue for years; unsuccessful products may be stopped earlier. The cadence is a structured opportunity to learn and decide, not forced obsolescence.
