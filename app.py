@@ -26,7 +26,7 @@ h2{font-size:19px;margin:0 0 16px}.projects{display:grid;grid-template-columns:r
 <body>
 <header><div><div class="brand">GREENCO · PLANETARY INITIATIVE</div><div style="font-size:12px;color:#9aabc2;margin-top:4px">Concierge Foundation</div></div><div class="status" id="health">● CHECKING SERVICE…</div></header>
 <main>
-<div class="eyebrow">Foundation dashboard · Release 0.2.0</div><h1>Build deliberately.<br>Verify every step.</h1>
+<div class="eyebrow">Foundation dashboard · Release 0.2.1</div><h1>Build deliberately.<br>Verify every step.</h1>
 <p class="intro">The GreenCo Concierge foundation dashboard organizes the initiative's major work areas. These are planning sections, not yet independent operational workspaces. Features will be activated incrementally and tested before being represented as working.</p>
 <div class="metrics">
 <div class="metric"><small>Project areas</small><strong>04</strong></div><div class="metric"><small>Decision authority</small><strong>Human-led</strong></div><div class="metric"><small>Hosting tier</small><strong>Render Free</strong></div><div class="metric"><small>Live process check</small><strong id="uptime">Checking…</strong></div>
@@ -41,7 +41,7 @@ h2{font-size:19px;margin:0 0 16px}.projects{display:grid;grid-template-columns:r
 
 <h2>Connected GreenCo sites</h2>
 <div class="projects">
-<section class="project"><div class="num">01 / CENTRAL CONCIERGE</div><h3>GreenCo Concierge</h3><p>This dashboard and service. Foundation release 0.2.0 source; live deployment revision still requires verification.</p><a class="tag" href="https://greenco-concierge.onrender.com" target="_blank" rel="noopener noreferrer">Open Concierge</a></section>
+<section class="project"><div class="num">01 / CENTRAL CONCIERGE</div><h3>GreenCo Concierge</h3><p>This dashboard and service. Foundation release 0.2.1 source; live deployment revision still requires verification.</p><a class="tag" href="https://greenco-concierge.onrender.com" target="_blank" rel="noopener noreferrer">Open Concierge</a></section>
 <section class="project"><div class="num">02 / OPEN DISCOVERY</div><h3>Open Discovery Initiative</h3><p>Existing Hugging Face Space for research discovery and human–AI collaboration. External runtime status is not currently verified.</p><a class="tag" href="https://huggingface.co/spaces/KingGreenland/OpenDiscoveryInitiative" target="_blank" rel="noopener noreferrer">Open Space</a></section>
 <section class="project"><div class="num">03 / GREENCO GLOBAL</div><h3>GreenCo Global Space</h3><p>Existing Hugging Face workspace identified in project records. Direct Space slug still needs verification; open the account page to locate it.</p><a class="tag" href="/huggingface">Open GreenCo Hugging Face workspace</a></section>
 </div>
