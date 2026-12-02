@@ -12,7 +12,7 @@ from urllib.parse import urlparse
 import database
 
 STARTED_AT = time.time()
-VERSION = "0.8.3"
+VERSION = "0.8.4"
 ROOT = Path(__file__).resolve().parent
 RATE_WINDOW_SECONDS = 600
 RATE_MAX_REQUESTS = 5
@@ -114,7 +114,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.respond(200, "text/html", page)
             except OSError:
                 self.respond(500, "text/plain", "Website page unavailable")
-        elif path in ("/products", "/products.html"):
+        elif path in ("/vendor-network", "/vendor-network.html"):\n            try:\n                page = (ROOT / "vendor-network.html").read_text(encoding="utf-8")\n                self.respond(200, "text/html", page)\n            except OSError:\n                self.respond(500, "text/plain", "Vendor network page unavailable")\n        elif path in ("/products", "/products.html"):
             try:
                 page = (ROOT / "products.html").read_text(encoding="utf-8")
                 self.respond(200, "text/html", page)
