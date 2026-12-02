@@ -128,3 +128,6 @@ The administrator portal can review products/providers and inspect transactions/
 
 
 The global enrollment form also accepts optional non-secret provider-side merchant/account, product/catalog, and price/subscription-plan identifiers. These identifiers help a future adapter map the exact provider event back to the GreenCo product. Customers must never enter API keys, access tokens, passwords, bank credentials or card details in these fields.
+
+
+The enrollment now distinguishes the sales marketplace/storefront from the payment processor/provider. This matters because a product may be sold through one platform while payments are processed by another. Provider account, catalog/product and price/plan identifiers are matched against the payment provider's authenticated events, not merely the storefront name.
