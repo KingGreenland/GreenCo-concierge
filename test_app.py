@@ -87,6 +87,9 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertTrue(payload["database_connected"])
         self.assertFalse(payload["capabilities"]["inquiry_storage"])
         self.assertFalse(payload["capabilities"]["admin_queue"])
+        self.assertFalse(payload["capabilities"]["transaction_billing"])
+        self.assertFalse(payload["capabilities"]["provider_webhooks"])
+        self.assertFalse(payload["capabilities"]["participation_registration"])
         ping.assert_called_once_with()
 
     def test_status_reports_database_unavailable_safely(self):
