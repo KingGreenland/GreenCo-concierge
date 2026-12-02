@@ -349,7 +349,7 @@ def list_participation_products(limit=200):
         return conn.execute(
             """
             SELECT p.product_id, p.product_name, p.country, p.sales_platform, p.payment_provider,
-                   p.transaction_currency, p.platform_product_ref, p.platform_price_ref,
+                   p.transaction_currency, p.platform_account_ref, p.platform_product_ref, p.platform_price_ref,
                    p.product_verification_status,
                    p.provider_coverage_status, p.agreement_status,
                    p.participation_rate_bps, p.created_at, e.full_name, e.email,
