@@ -4,7 +4,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 STARTED_AT = time.time()
-VERSION = "0.2.0"
+VERSION = "0.2.1"
 
 PAGE = """<!doctype html>
 <html lang="en">
@@ -43,7 +43,7 @@ h2{font-size:19px;margin:0 0 16px}.projects{display:grid;grid-template-columns:r
 <div class="projects">
 <section class="project"><div class="num">01 / CENTRAL CONCIERGE</div><h3>GreenCo Concierge</h3><p>This dashboard and service. Foundation release 0.2.0 source; live deployment revision still requires verification.</p><a class="tag" href="https://greenco-concierge.onrender.com" target="_blank" rel="noopener noreferrer">Open Concierge</a></section>
 <section class="project"><div class="num">02 / OPEN DISCOVERY</div><h3>Open Discovery Initiative</h3><p>Existing Hugging Face Space for research discovery and human–AI collaboration. External runtime status is not currently verified.</p><a class="tag" href="https://huggingface.co/spaces/KingGreenland/OpenDiscoveryInitiative" target="_blank" rel="noopener noreferrer">Open Space</a></section>
-<section class="project"><div class="num">03 / GREENCO GLOBAL</div><h3>GreenCo Global Space</h3><p>Existing Hugging Face workspace identified in project records. Direct Space slug still needs verification; open the account page to locate it.</p><a class="tag" href="https://huggingface.co/KingGreenland" target="_blank" rel="noopener noreferrer">Open Hugging Face account</a></section>
+<section class="project"><div class="num">03 / GREENCO GLOBAL</div><h3>GreenCo Global Space</h3><p>Existing Hugging Face workspace identified in project records. Direct Space slug still needs verification; open the account page to locate it.</p><a class="tag" href="/huggingface">Open GreenCo Hugging Face workspace</a></section>
 </div>
 <div class="lower">
 <section class="activity"><h2>Operating principles</h2><div class="authority">AI may organize information, surface risks, and recommend next steps. Authorized humans retain final decision authority.</div><p>Loss controls and stop conditions should be explicit. Verified gains and strong performance should be recognized. No spending or external commitments are made by this dashboard.</p></section>
@@ -77,6 +77,12 @@ setInterval(refreshHealth,30000);
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path = self.path.split("?", 1)[0].rstrip("/") or "/"
+        if path == "/huggingface":
+            self.send_response(302)
+            self.send_header("Location", "https://huggingface.co/KingGreenland")
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            return
         if path == "/health":
             body = json.dumps({"status": "ok", "service": "greenco-concierge", "version": VERSION}).encode()
             self.send_response(200)
