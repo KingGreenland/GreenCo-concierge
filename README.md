@@ -31,6 +31,12 @@ The tests cover the homepage, private admin page, privacy and terms routes, heal
 - Health endpoint at `/health` and JSON status at `/api/status` (includes a read-only `SELECT 1` database connectivity check; reports only a boolean)
 - Baseline HTTP security headers and no-store handling for private/admin responses
 
+## Research and custom software development concierge
+
+The public service catalog now includes custom software and application development, code repair/modernization, and research/technical feasibility request categories. The intended customer workflow is requirements discovery, cited web research, scoped quote, customer approval, isolated code generation/adaptation, automated testing, security review and documented delivery. See [AGENT_PLATFORM_PLAN.md](AGENT_PLATFORM_PLAN.md) for the architecture, security controls, commercial workflow and activation gates.
+
+This is currently a service-request pathway, not an active self-service AI coding agent. The Render status endpoint continues to report the AI agent runtime as disabled until a model provider, web-search integration, isolated execution environment, usage limits and customer project controls are configured and tested.
+
 ## Application foundation added
 
 - PostgreSQL data-access layer for inquiries
