@@ -440,6 +440,8 @@ def record_verified_participation_transaction(data):
         raise ValueError("Only successfully paid or captured transactions qualify")
     provider = str(data["provider"]).strip().lower()
     currency = str(data["currency"]).strip().upper()
+    if not provider or not currency or "gross_amount_minor" not in data:
+        raise ValueError("Provider, currency and gross amount are required")
     for key in ("gross_amount_minor", "sales_tax_minor", "refunded_ex_tax_minor"):
         value = data.get(key, 0)
         if not isinstance(value, int) or isinstance(value, bool):
@@ -449,6 +451,9 @@ def record_verified_participation_transaction(data):
             raise ValueError("Provider event, transaction and product references are required")
     if not str(data.get("provider_account_ref", "")).strip() or not str(data.get("provider_product_ref", "")).strip():
         raise ValueError("A verified provider account and product mapping are required")
+    event_type = str(data.get("event_type", "payment")).strip()
+    if not event_type:
+        raise ValueError("Provider event type is required")
     occurred_at = data.get("occurred_at")
     with connection() as conn:
         eligible = conn.execute(
@@ -508,7 +513,7 @@ def record_verified_participation_transaction(data):
             (
                 provider, data.get("provider_account_ref"),
                 data["provider_event_id"], data["provider_transaction_id"],
-                data.get("event_type", "payment"), data["product_id"],
+                event_type, data["product_id"],
                 eligible["agreement_id"], currency,
                 amounts["gross_amount_minor"], amounts["sales_tax_minor"],
                 amounts["refunded_ex_tax_minor"], amounts["qualifying_base_minor"],
@@ -536,7 +541,7 @@ def record_verified_participation_transaction(data):
             raise RuntimeError("Idempotency record could not be reconciled")
         expected = (
             data["provider_transaction_id"], data["product_id"], data.get("provider_account_ref"),
-            data.get("event_type", "payment"), currency, amounts["gross_amount_minor"],
+            event_type, currency, amounts["gross_amount_minor"],
             amounts["sales_tax_minor"], amounts["refunded_ex_tax_minor"],
             data["payment_status"], data.get("settlement_status", "pending"),
         )
@@ -564,9 +569,13 @@ def record_verified_participation_adjustment(data):
     if not isinstance(amount, int) or isinstance(amount, bool) or amount < 0:
         raise ValueError("Adjustment amount must be a non-negative integer in minor units")
     provider = str(data["provider"]).strip().lower()
-    if not str(data.get("provider_event_id", "")).strip() or not str(data.get("provider_transaction_id", "")).strip():
-        raise ValueError("Provider event and transaction references are required")
+    if not provider or not str(data.get("provider_event_id", "")).strip() or not str(data.get("provider_transaction_id", "")).strip():
+        raise ValueError("Provider, event and transaction references are required")
+    if not str(data.get("provider_account_ref", "")).strip():
+        raise ValueError("Provider account reference is required for adjustment matching")
     currency = str(data["currency"]).strip().upper()
+    if not currency:
+        raise ValueError("Adjustment currency is required")
     split = calculate_product_participation(amount)
     with connection() as conn:
         original = conn.execute(
