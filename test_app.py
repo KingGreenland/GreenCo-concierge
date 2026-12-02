@@ -43,6 +43,20 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertIn("GreenCo Concierge", body)
         self.assertEqual(headers.get("Content-Type"), "text/html; charset=utf-8")
 
+    def test_homepage_discloses_platform_commission_and_product_release_gate(self):
+        status, _, body = self.request("/")
+        self.assertEqual(status, 200)
+        self.assertIn("5% platform commission", body)
+        self.assertIn("Every new product passes review before release", body)
+        self.assertIn("Separate AI security and IP reviewer", body)
+
+    def test_products_page_discloses_commission_for_outside_vendors(self):
+        status, _, body = self.request("/products")
+        self.assertEqual(status, 200)
+        self.assertIn("5% on qualifying sales through GreenCo", body)
+        self.assertIn("outside-vendor product", body)
+        self.assertIn("No charge or payout is active today", body)
+
     def test_admin_page_is_served_without_caching(self):
         status, headers, body = self.request("/admin")
         self.assertEqual(status, 200)
@@ -58,6 +72,10 @@ class ConciergeHTTPTests(unittest.TestCase):
                 if path == "/privacy":
                     self.assertIn("365 days", body)
                     self.assertIn("remains disabled", body)
+                if path == "/terms":
+                    self.assertIn("planned platform commission is 5%", body)
+                    self.assertIn("outside-vendor sales channels", body)
+                    self.assertIn("intellectual-property release gate", body)
 
     def test_inquiry_retention_policy_is_365_days(self):
         import database
