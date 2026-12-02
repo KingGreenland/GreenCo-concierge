@@ -22,6 +22,31 @@ SCHEMA_STATEMENTS = (
     """,
     "CREATE INDEX IF NOT EXISTS inquiries_created_at_idx ON inquiries (created_at DESC)",
     "CREATE INDEX IF NOT EXISTS inquiries_status_idx ON inquiries (status)",
+    """
+    CREATE TABLE IF NOT EXISTS participation_enrollments (
+        id BIGSERIAL PRIMARY KEY,
+        enrollment_ref VARCHAR(40) NOT NULL UNIQUE,
+        full_name VARCHAR(120) NOT NULL,
+        email VARCHAR(180) NOT NULL,
+        business_name VARCHAR(160),
+        country_code CHAR(2) NOT NULL,
+        product_id VARCHAR(80) NOT NULL,
+        product_name VARCHAR(180) NOT NULL,
+        product_url TEXT,
+        sales_platform VARCHAR(60) NOT NULL,
+        platform_account_ref VARCHAR(180),
+        payout_currency CHAR(3) NOT NULL,
+        disclosure_version VARCHAR(40) NOT NULL,
+        disclosure_acknowledged BOOLEAN NOT NULL DEFAULT FALSE,
+        setup_only_acknowledged BOOLEAN NOT NULL DEFAULT FALSE,
+        status VARCHAR(20) NOT NULL DEFAULT 'pending'
+            CHECK (status IN ('pending', 'reviewing', 'agreement_required', 'approved', 'declined')),
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+    """,
+    "CREATE INDEX IF NOT EXISTS participation_enrollments_created_idx ON participation_enrollments (created_at DESC)",
+    "CREATE INDEX IF NOT EXISTS participation_enrollments_email_idx ON participation_enrollments (email)",
 )
 
 
@@ -96,3 +121,46 @@ def update_inquiry_status(inquiry_id, status):
             """,
             (status, inquiry_id),
         ).fetchone()
+
+
+def create_participation_enrollment(data):
+    """Store a setup request; this does not authorize billing or payouts."""
+    with connection() as conn:
+        return conn.execute(
+            """
+            INSERT INTO participation_enrollments (
+                enrollment_ref, full_name, email, business_name, country_code,
+                product_id, product_name, product_url, sales_platform,
+                platform_account_ref, payout_currency, disclosure_version,
+                disclosure_acknowledged, setup_only_acknowledged
+            ) VALUES (
+                %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s
+            )
+            RETURNING id, enrollment_ref, status, created_at
+            """,
+            (
+                data["enrollment_ref"], data["full_name"], data["email"],
+                data["business_name"], data["country_code"], data["product_id"],
+                data["product_name"], data["product_url"], data["sales_platform"],
+                data["platform_account_ref"], data["payout_currency"],
+                data["disclosure_version"], data["disclosure_acknowledged"],
+                data["setup_only_acknowledged"],
+            ),
+        ).fetchone()
+
+
+def list_participation_enrollments(limit=100):
+    with connection() as conn:
+        return conn.execute(
+            """
+            SELECT id, enrollment_ref, full_name, email, business_name,
+                   country_code, product_id, product_name, product_url,
+                   sales_platform, platform_account_ref, payout_currency,
+                   disclosure_version, disclosure_acknowledged,
+                   setup_only_acknowledged, status, created_at, updated_at
+            FROM participation_enrollments
+            ORDER BY created_at DESC
+            LIMIT %s
+            """,
+            (limit,),
+        ).fetchall()
