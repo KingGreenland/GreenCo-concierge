@@ -105,3 +105,10 @@ Registration only identifies the customer, product and sales platform. It does n
 7. expose transaction-level statements to the customer and GreenCo administrator.
 
 No generic browser form submission, customer-supplied transaction report or unverified webhook may trigger a charge. Prefer provider-supported platform/connected-account split settlement; do not improvise custody of customer proceeds. Provider eligibility, Connect configuration, legal/tax reporting, dispute liability and payout flow require review before activation. The current code contains enrollment collection only; it does not yet implement provider OAuth, webhooks, a transaction ledger, live billing or payouts.
+
+
+## Worldwide customer eligibility and provider coverage
+
+Customer registration is open-ended: the form accepts any country or territory, any sales platform or payment provider entered by the customer, and any currency or asset code entered by the customer. The registration database stores the country/territory name, platform/provider name and currency/asset code as customer-supplied text; it does not restrict customers to a hard-coded list of countries, providers or currencies.
+
+This is a worldwide intake rule, **not a claim that every payment provider or currency is currently supported for live settlement**. After registration, GreenCo must verify the provider's country availability, merchant eligibility, supported presentment and settlement currencies, connected-account or marketplace split capability, sanctions/territorial restrictions, tax/reporting requirements and any applicable local rules. Unsupported combinations remain recorded as pending and cannot be billed until a compliant provider path exists. Never imply a live integration is available solely because the form accepts a value.
