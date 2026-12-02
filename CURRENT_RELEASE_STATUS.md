@@ -4,7 +4,7 @@
 **Repository:** `KingGreenland/GreenCo-concierge`  
 **Branch:** `main`  
 **Production URL:** https://greenco-concierge.onrender.com  
-**Latest audit source commits:** application `69cfdb9a81b839062fcaa66aca1304d60652e101`; tests `febfaf711357a4e8dcd9392a6321fb306295802d`; latest documentation checkpoint `71e726474b784e38f60a783674a1458b6fe9ca51`.
+**Latest audit source commits: application `35ada55a84cec6e507049857f947b147052a9838`; tests `d8e1f8eec8e232d7a6b87166de251e9b180ddaa0`; latest documentation checkpoint `a8362076d85eecf349b6e4def0a2ad3670fdee65`.
 
 ## Verified and completed in source
 
@@ -12,7 +12,7 @@
 - The commission policy defines scope, calculation, adjustments, vendor consent and payment-provider requirements. It is a policy, not active collection.
 - Terms and privacy pages distinguish current functionality from planned functionality.
 - The separate least-privilege IP reviewer worker source exists and requires explicit `OPENAI_MODEL`, `OPENAI_API_KEY`, main-service URL and separate token.
-- The app's health/status API was corrected so database connectivity does not imply an active IP production-release gate. Reviewer token configuration is now reported separately from actual worker activity. Both the release gate and worker runtime report inactive until integration and deployment are verified.
+- The app's health/status API was corrected so database connectivity is exposed only as database connectivity and does not imply that the IP registry, production-release gate or reviewer worker is active. Reviewer token configuration is reported separately from actual worker activity. Both the release gate and worker runtime report inactive until integration and deployment are verified.
 - A regression test was added for the status-reporting defect.
 - README literal escaped-newline formatting was repaired.
 - A dated audit snapshot is in `RELEASE_STATUS_AUDIT_2026-12-02.md`.
