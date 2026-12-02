@@ -462,3 +462,54 @@ The Project Director prepares the 90-day evidence report and recommends next ste
 
 ### Product lifespan is evidence-led
 A 90-day cycle may become the practical lifespan of a market version for some products, after which a refreshed version or new market position is considered. It is not a promise that the product or customer relationship ends after 90 days. Successful products may remain active for many cycles; stable products may remain unchanged; unsuccessful products may be retired earlier after obligations are addressed. Measure lifecycle success by customer value, sales quality, margin, reliability, learning and responsible capital use—not by the number of redesigns.
+
+## 19. Global market expansion across product lifecycle cycles
+
+### Two primary product decisions: keep or upgrade
+At each 90-day product review, the Project Director presents two primary paths for every active product and market:
+- **Keep:** retain the current approved product revision and continue selling it where demand, quality, economics and supply-chain performance support continuation.
+- **Upgrade:** develop and validate a new revision or variant where evidence shows a meaningful customer, competitive, technical, regulatory or operational reason to improve.
+
+Market expansion is a related growth path: introduce the existing approved product into additional countries, regions, customer segments or sales channels when local demand and delivery feasibility justify it. Expansion does not automatically require a redesign. A product may be kept in one market while a localized or upgraded version is tested in another.
+
+### Market-by-market portfolio decisions
+Do not treat a product as having one global sales result. Maintain a product-market record for each meaningful country/region, segment, channel and approved version. Compare:
+- actual sales, paid orders, repeat purchases, returns and cancellations;
+- customer needs, feedback, usage and support issues;
+- local competitor products and sourced price comparisons;
+- localization needs, language, labeling, packaging and user expectations;
+- local regulatory, certification, import/export, tax, privacy and consumer-protection requirements;
+- landed cost, currency exposure, duties, shipping time and returns logistics;
+- qualified supplier and fulfillment capacity;
+- contribution margin, working-capital needs and realistic demand.
+
+Keep evidence, assumptions, confidence and retrieval dates visible. A global opportunity score is a prioritization aid, not proof of demand or permission to launch.
+
+### Allocate versions and markets independently
+A single product family may simultaneously have:
+- a stable current version continuing in established markets;
+- a controlled upgrade pilot in one market or customer segment;
+- an existing-version launch in a newly researched market;
+- a localized variant under validation;
+- a market or version paused where economics, compliance, demand or supply reliability are inadequate.
+
+Preserve clear product revision, SKU, market, regulatory and inventory identities. Do not mix revisions or assume one country's approval, labeling or certification applies in another.
+
+### Global cycle workflow
+During each 90-day cycle:
+1. Review performance separately by market and product version.
+2. Identify markets where the current version should be retained and supported.
+3. Research additional markets where the current version may fit without redesign.
+4. Identify markets where a localized change, new variant or technical upgrade is justified.
+5. Compare entry costs, regulatory gates, landed pricing, demand evidence and supply-chain feasibility.
+6. Rank proposed actions by customer value, evidence strength, risk, required capital, expected learning and operational readiness.
+7. Present a portfolio plan: keep, enter, upgrade, pilot, defer or exit by market.
+8. Obtain product-owner approval and required local professional, supplier and regulatory confirmations before commitments.
+
+### Growth and production safeguards
+Expansion and upgrades must not outrun verified demand, available funding, qualified supply capacity, quality controls or customer approvals. Pilot new markets with limited, reversible commitments where practical. Sales-led production remains applicable by product version and market; aggregate demand only where products, approvals, inventory and supply are genuinely interchangeable.
+
+A decline in one market does not automatically justify discontinuing the global product line if other markets remain viable. Conversely, strong global sales do not justify continuing a loss-making or non-compliant market without a separate decision. The authorized creator/customer makes market-entry, upgrade, continuation and exit decisions after reviewing the evidence and obligations.
+
+### Portfolio measures
+Track product and version performance by market: revenue and paid units, repeat purchase, return/defect rates, contribution margin, landed cost, customer satisfaction, delivery reliability, inventory exposure, regulatory readiness, supplier capacity, acquisition cost where measurable, and capital committed. Compare actual outcomes with the approved market-entry or upgrade hypothesis. Feed the learning into the next cycle without treating speculative forecasts as realized growth.
