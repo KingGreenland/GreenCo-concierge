@@ -515,9 +515,10 @@ def record_verified_participation_transaction(data):
         existing = conn.execute(
             """
             SELECT id, provider_event_id, provider_transaction_id, product_id,
-                   currency, gross_amount_minor, sales_tax_minor,
-                   refunded_ex_tax_minor, qualifying_base_minor,
-                   greenco_share_minor, customer_remainder_minor
+                   provider_account_ref, event_type, currency, gross_amount_minor,
+                   sales_tax_minor, refunded_ex_tax_minor, qualifying_base_minor,
+                   greenco_share_minor, customer_remainder_minor, payment_status,
+                   settlement_status
             FROM participation_transactions
             WHERE provider = %s AND provider_event_id = %s
             """,
@@ -526,14 +527,16 @@ def record_verified_participation_transaction(data):
         if existing is None:
             raise RuntimeError("Idempotency record could not be reconciled")
         expected = (
-            data["provider_transaction_id"], data["product_id"], currency,
-            amounts["gross_amount_cents"], amounts["sales_tax_cents"],
-            amounts["refunded_ex_tax_cents"],
+            data["provider_transaction_id"], data["product_id"], data.get("provider_account_ref"),
+            data.get("event_type", "payment"), currency, amounts["gross_amount_cents"],
+            amounts["sales_tax_cents"], amounts["refunded_ex_tax_cents"],
+            data["payment_status"], data.get("settlement_status", "pending"),
         )
         actual = (
-            existing["provider_transaction_id"], existing["product_id"], existing["currency"],
-            existing["gross_amount_minor"], existing["sales_tax_minor"],
-            existing["refunded_ex_tax_minor"],
+            existing["provider_transaction_id"], existing["product_id"], existing["provider_account_ref"],
+            existing["event_type"], existing["currency"], existing["gross_amount_minor"],
+            existing["sales_tax_minor"], existing["refunded_ex_tax_minor"],
+            existing["payment_status"], existing["settlement_status"],
         )
         if actual != expected:
             raise ValueError("Conflicting data received for an already processed provider event ID")
