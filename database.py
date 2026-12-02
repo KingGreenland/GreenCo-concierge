@@ -1017,6 +1017,8 @@ def list_ip_clearance_cases(limit=200):
 
 
 def update_ip_clearance_case(product_id, data, actor_type="administrator"):
+    if actor_type == "administrator" and "independent_review_status" in data:
+        raise ValueError("Only the separately authenticated independent reviewer may set its review status")
     allowed_boolean = {
         "protection_package_presented", "ownership_verified", "confidentiality_reviewed",
         "public_disclosure_reviewed", "implementation_verified", "owner_approval",
