@@ -570,6 +570,14 @@ def record_verified_participation_adjustment(data):
             raise ValueError("Original provider transaction was not found")
         if original["currency"].strip().upper() != currency:
             raise ValueError("Adjustment currency does not match the original transaction")
+        existing_event = conn.execute(
+            """
+            SELECT amount_minor
+            FROM participation_transaction_adjustments
+            WHERE provider = %s AND provider_event_id = %s
+            """,
+            (provider, data["provider_event_id"]),
+        ).fetchone()
         previous_adjustments = conn.execute(
             """
             SELECT COALESCE(SUM(amount_minor), 0) AS total
@@ -579,7 +587,8 @@ def record_verified_participation_adjustment(data):
             """,
             (original["id"],),
         ).fetchone()
-        if adjustment_type in {"refund", "chargeback", "correction"} and previous_adjustments["total"] + amount > original["qualifying_base_minor"]:
+        prior_total_excluding_this_event = previous_adjustments["total"] - (existing_event["amount_minor"] if existing_event else 0)
+        if adjustment_type in {"refund", "chargeback", "correction"} and prior_total_excluding_this_event + amount > original["qualifying_base_minor"]:
             raise ValueError("Cumulative refund/chargeback adjustments exceed the original qualifying amount")
         if adjustment_type == "dispute":
             share_reversal = 0
