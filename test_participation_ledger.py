@@ -15,6 +15,7 @@ class ParticipationLedgerSafetyTests(unittest.TestCase):
             "provider_account_ref": "acct-1",
             "provider_product_ref": "prod-1",
             "currency": "USD",
+            "currency_exponent": 2,
             "gross_amount_minor": 10000,
             "sales_tax_minor": 0,
             "refunded_ex_tax_minor": 0,
@@ -30,6 +31,18 @@ class ParticipationLedgerSafetyTests(unittest.TestCase):
         data = self.valid_payment()
         data["payment_status"] = "pending"
         with self.assertRaisesRegex(ValueError, "successfully paid or captured"):
+            database.record_verified_participation_transaction(data)
+
+    def test_payment_requires_provider_currency_precision(self):
+        data = self.valid_payment()
+        data.pop("currency_exponent")
+        with self.assertRaisesRegex(ValueError, "currency exponent"):
+            database.record_verified_participation_transaction(data)
+
+    def test_payment_rejects_invalid_currency_precision(self):
+        data = self.valid_payment()
+        data["currency_exponent"] = 19
+        with self.assertRaisesRegex(ValueError, "currency exponent"):
             database.record_verified_participation_transaction(data)
 
     def test_payment_amounts_must_be_integer_minor_units(self):
