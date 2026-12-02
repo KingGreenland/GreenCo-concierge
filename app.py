@@ -19,6 +19,8 @@ RATE_MAX_REQUESTS = 5
 RATE_LOCK = threading.Lock()
 RATE_BUCKETS = defaultdict(deque)
 ALLOWED_STATUSES = {"new", "reviewing", "waiting", "accepted", "closed"}
+PARTICIPATION_DISCLOSURE_VERSION = "setup-disclosure-1.0"
+PARTICIPATION_PLATFORMS = {"stripe", "shopify", "gumroad", "etsy", "woocommerce", "other"}
 
 PRIVACY = """<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Privacy | GreenCo Concierge</title><body style="font:16px/1.7 system-ui;max-width:760px;margin:60px auto;padding:0 22px;color:#203328"><p><a href="/">← GreenCo Concierge</a></p><h1>Privacy notice</h1><p>This website does not currently provide user accounts or payment processing. Online inquiry storage remains disabled until GreenCo completes configuration, testing and publication of its privacy contact details.</p><h2>When online inquiry intake is enabled</h2><p>GreenCo will collect the name, email address, area of interest and project message that a visitor submits, together with the submission time and inquiry status. This information will be used only to review, respond to and manage the inquiry.</p><p>Inquiry records are retained for 365 days from submission. Records older than 365 days are automatically deleted the next time the inquiry database is accessed; if the system is idle, cleanup may occur later. Status updates do not restart that period. Records may be retained longer only where required by law or necessary to establish, exercise or defend legal claims.</p><p>Before online intake is enabled, GreenCo will publish a privacy contact address for requests to access or delete inquiry information. Until then, the website form only prepares a message in the visitor's email application; the visitor chooses the recipient and sends it. The website does not receive or store that draft. The visitor's email provider may process it under its own privacy terms.</p><p>Do not submit passwords, payment-card details, sensitive personal information, or confidential materials through this website.</p><p><a href="/">Return to home</a></p></body></html>"""
 
@@ -28,6 +30,13 @@ TERMS = """<!doctype html><html lang="en"><meta charset="utf-8"><meta name="view
 def intake_enabled():
     return (
         os.environ.get("INTAKE_ENABLED", "").strip().lower() == "true"
+        and bool(database.database_url())
+    )
+
+
+def participation_intake_enabled():
+    return (
+        os.environ.get("PARTICIPATION_INTAKE_ENABLED", "").strip().lower() == "true"
         and bool(database.database_url())
     )
 
@@ -111,6 +120,24 @@ class Handler(BaseHTTPRequestHandler):
                 self.respond(200, "text/html", page, no_store=True)
             except OSError:
                 self.respond(500, "text/plain", "Admin page unavailable", no_store=True)
+        elif path == "/participation":
+            try:
+                page = (ROOT / "participation.html").read_text(encoding="utf-8")
+                self.respond(200, "text/html", page)
+            except OSError:
+                self.respond(500, "text/plain", "Participation registration is unavailable")
+        elif path == "/api/admin/participation-enrollments":
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+            elif not participation_intake_enabled():
+                self.json_response(503, {"error": "Participation enrollment storage is not enabled"})
+            else:
+                try:
+                    database.initialize()
+                    rows = database.list_participation_enrollments()
+                    self.json_response(200, {"enrollments": rows})
+                except Exception:
+                    self.json_response(503, {"error": "Participation enrollment records are temporarily unavailable"})
         elif path == "/privacy":
             self.respond(200, "text/html", PRIVACY)
         elif path == "/terms":
