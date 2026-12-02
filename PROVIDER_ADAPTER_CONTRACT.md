@@ -14,7 +14,7 @@ Every provider adapter must implement these server-side operations:
 4. **Event authentication:** verify the provider's signature or equivalent authentication against the raw request body using that provider's documented algorithm and a secret stored outside source control.
 5. **Normalization:** return a normalized event containing provider, provider account reference, unique provider event ID, provider transaction ID, event type, product and price IDs, currency, integer minor-unit amounts, separately stated tax, ex-tax refund amount, payment status and event timestamp.
 6. **Ledger insertion:** call `database.record_verified_participation_transaction` only for provider-confirmed `paid` or `captured` events after setting the verified flag only as the result of successful provider signature verification.
-7. **Adjustments:** append verified refund, chargeback, dispute-resolution and reversal events with unique event IDs using `database.record_verified_participation_adjustment`. Never rewrite the original transaction row.
+7. **Adjustments:** append verified refund, chargeback, dispute and correction events with unique event IDs using `database.record_verified_participation_adjustment`. For refunds and final chargebacks, pass the ex-tax amount so the share reversal is calculated on the same basis as the original 5% calculation. An open dispute is logged with zero share reversal; record the financial adjustment only when the provider confirms the final outcome. Provider-specific reversal semantics must be reviewed before they are mapped to a correction event. Never rewrite the original transaction row.
 8. **Reconciliation:** reconcile provider events, settlement reports, split amounts, fees, refunds, disputes and payout records. Flag any difference for human review.
 
 ## Mandatory rejection conditions
@@ -30,7 +30,7 @@ Reject or quarantine events when:
 - no accepted, effective, unexpired product-specific agreement exists;
 - amounts are negative, inconsistent or exceed the provider's authoritative event data.
 
-A duplicate event with the same provider and event ID must be idempotent. A duplicate event ID with different transaction data must be quarantined and alerted, not silently treated as a harmless retry.
+A duplicate event with the same provider and event ID must be idempotent only when all material transaction fields match. A duplicate event ID with different transaction data must be quarantined and alerted, not silently treated as a harmless retry.
 
 ## Currency handling
 
