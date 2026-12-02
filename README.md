@@ -18,7 +18,7 @@ pip install -r requirements.txt
 python -m unittest -v
 ```
 
-The tests cover the homepage, private admin page, privacy and terms routes, health/status capabilities, disabled public intake, authentication boundaries, 404 handling and HTTP security headers.
+The tests cover the homepage, private admin page, privacy and terms routes, health/status capabilities, database connectivity reporting, disabled public intake, authentication boundaries, 404 handling and HTTP security headers.
 
 ## Current website features
 
@@ -28,7 +28,7 @@ The tests cover the homepage, private admin page, privacy and terms routes, heal
 - Expandable-platform roadmap for future AI, research, marketplace and commerce capabilities
 - FAQ, privacy notice and website terms
 - Inquiry form that currently prepares an email draft in the visitor's email application
-- Health endpoint at `/health` and JSON status at `/api/status`
+- Health endpoint at `/health` and JSON status at `/api/status` (includes a read-only `SELECT 1` database connectivity check; reports only a boolean)
 - Baseline HTTP security headers and no-store handling for private/admin responses
 
 ## Application foundation added
