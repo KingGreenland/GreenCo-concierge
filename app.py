@@ -126,6 +126,11 @@ class Handler(BaseHTTPRequestHandler):
                 self.respond(200, "text/html", page)
             except OSError:
                 self.respond(500, "text/plain", "Participation registration is unavailable")
+        elif path == "/api/admin/auth-check":
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+            else:
+                self.json_response(200, {"authenticated": True})
         elif path == "/api/admin/participation-enrollments":
             if not self.authorized():
                 self.json_response(401, {"error": "Administrator authentication required"})
