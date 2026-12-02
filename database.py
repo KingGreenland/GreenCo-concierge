@@ -249,6 +249,8 @@ SCHEMA_STATEMENTS = (
         independent_review_status VARCHAR(24) NOT NULL DEFAULT 'pending'
             CHECK (independent_review_status IN ('pending','blocked','passed')),
         independent_review_ref TEXT,
+        independent_review_summary TEXT,
+        independent_review_sources TEXT NOT NULL DEFAULT '[]',
         owner_approval BOOLEAN NOT NULL DEFAULT FALSE,
         decision_status VARCHAR(24) NOT NULL DEFAULT 'blocked'
             CHECK (decision_status IN ('blocked','cleared')),
@@ -268,6 +270,8 @@ SCHEMA_STATEMENTS = (
     )
     """,
     "CREATE INDEX IF NOT EXISTS ip_clearance_events_product_idx ON ip_clearance_events (product_id, created_at DESC)",
+    "ALTER TABLE ip_clearance_cases ADD COLUMN IF NOT EXISTS independent_review_summary TEXT",
+    "ALTER TABLE ip_clearance_cases ADD COLUMN IF NOT EXISTS independent_review_sources TEXT NOT NULL DEFAULT '[]'",
 )
 
 
@@ -1017,13 +1021,13 @@ def list_ip_clearance_cases(limit=200):
 
 
 def update_ip_clearance_case(product_id, data, actor_type="administrator"):
-    if actor_type == "administrator" and "independent_review_status" in data:
-        raise ValueError("Only the separately authenticated independent reviewer may set its review status")
+    if actor_type == "administrator" and any(key.startswith("independent_review_") for key in data):
+        raise ValueError("Only the separately authenticated independent reviewer may set its review fields")
     allowed_boolean = {
         "protection_package_presented", "ownership_verified", "confidentiality_reviewed",
         "public_disclosure_reviewed", "implementation_verified", "owner_approval",
     }
-    allowed_text = {"rights_evidence_ref", "jurisdictions", "counsel_review_ref"}
+    allowed_text = {"rights_evidence_ref", "jurisdictions", "counsel_review_ref", "independent_review_ref", "independent_review_summary"}
     updates = {}
     for key, allowed in IP_CLEARANCE_FIELDS.items():
         if key in data:
@@ -1043,14 +1047,22 @@ def update_ip_clearance_case(product_id, data, actor_type="administrator"):
             updates[key] = value or None
     if not updates:
         raise ValueError("No supported IP clearance fields were supplied")
-    if actor_type == "administrator" and "independent_review_status" in updates:
-        raise ValueError("Only the separately authenticated independent reviewer may set its review status")
+    if actor_type == "administrator" and any(key.startswith("independent_review_") for key in updates):
+        raise ValueError("Only the separately authenticated independent reviewer may set its review fields")
     if actor_type == "independent_guard":
-        if set(updates) - {"independent_review_status"}:
+        allowed_guard_fields = {"independent_review_status", "independent_review_ref", "independent_review_summary", "independent_review_sources"}
+        if set(updates) - allowed_guard_fields:
             raise ValueError("Independent reviewer may only record its own review result")
         if not data.get("independent_review_ref"):
             raise ValueError("Independent review evidence reference is required")
         updates["independent_review_ref"] = str(data["independent_review_ref"]).strip()[:1000]
+        if not data.get("independent_review_summary"):
+            raise ValueError("Independent review summary is required")
+        updates["independent_review_summary"] = str(data["independent_review_summary"]).strip()[:5000]
+        sources = data.get("independent_review_sources", [])
+        if not isinstance(sources, list) or len(sources) > 30 or any(not isinstance(x, str) or len(x) > 1000 for x in sources):
+            raise ValueError("Independent review sources must be a list of at most 30 short references")
+        updates["independent_review_sources"] = json.dumps(sources)
     with connection() as conn:
         current = conn.execute(
             "SELECT * FROM ip_clearance_cases WHERE product_id = %s FOR UPDATE",
