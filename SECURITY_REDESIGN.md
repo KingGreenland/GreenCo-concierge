@@ -12,7 +12,7 @@ Remove Google/Firebase as an authentication dependency. GreenCo owns its adminis
 - Fail closed if the secret file is absent, malformed, or has no enabled owners.
 
 ## Sensitive configuration file
-Do not generate or upload the previously created `greenco_owner_secrets.json` file. Its password hashes use PBKDF2 and do not match the approved Argon2id design; it also does not implement authentication, MFA, sessions, or recovery. Remove that preparation script from the active setup path. The replacement implementation must define and validate its secret-file schema before any owner credentials are created.
+Keep `scripts/generate_owner_secret_file.py` as a preparation utility. It currently creates PBKDF2-HMAC-SHA256 hashes and a session signing secret. The utility does not implement authentication, MFA, sessions, or recovery. Do not upload its output until the deployed authentication backend explicitly supports and validates its exact schema and PBKDF2 parameters. The longer-term password-storage design remains a maintained Argon2id implementation; before production use, either update the generator and schema to Argon2id or implement a carefully tested migration path. Never create owner credentials against an unsupported schema.
 
 Render Secret Files are readable by the running service and are not an HSM or application-level encrypted vault. Restrict Render workspace membership and use separate owner identities. Never put bank passwords, card numbers, seed phrases, private keys, or customer secrets into a general-purpose admin vault. Use purpose-built payment-provider tokenization and narrowly scoped API credentials instead.
 
