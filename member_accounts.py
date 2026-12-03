@@ -272,6 +272,6 @@ def delete_emergency_profile(member_id):
     with database.connection() as conn:
         conn.execute(
             """UPDATE member_accounts SET emergency_profile_ciphertext=NULL,
-               emergency_profile_consent=FALSE,updated_at=NOW() WHERE member_id=%s""",
+               emergency_profile_consent=FALSE,updated_at=NOW() WHERE member_id=%s::uuid""",
             (member_id,),
         )
