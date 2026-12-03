@@ -121,7 +121,7 @@ def resolve_command(message, *, current_path="/", conversation=None, permitted_a
 
 def personalize_result(result, preferences):
     """Apply member-selected communication preferences to supported navigation replies."""
-    if not isinstance(result, dict) or not isinstance(preferences, dict):
+    if not isinstance(result, dict) or not isinstance(preferences, dict) or not preferences:
         return result
     conversation = preferences.get("conversation", {})
     work_style = preferences.get("work_style", {})
