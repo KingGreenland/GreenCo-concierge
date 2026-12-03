@@ -23,7 +23,7 @@ def is_video_request(message: Any) -> bool:
     text = message.casefold()
     cues = (
         "make a video", "create a video", "make a movie", "create a movie",
-        "make a film", "create a film", "commercial", "advertisement",
+        "make a film", "create a film", "short film", "feature film", "film trailer", "commercial", "advertisement",
         "promo video", "promotional video", "animation", "documentary",
         "music video", "video ad", "film trailer", "storyboard",
     )
