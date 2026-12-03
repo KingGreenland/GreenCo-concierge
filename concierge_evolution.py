@@ -17,6 +17,13 @@ ALLOWED_FIELDS = {
     "goals": {"active_goals"},
     "work_style": {"planning_style", "initiative", "feedback_style"},
     "accessibility": {"plain_language", "captions", "reduced_motion"},
+    "personalization": {
+        "enabled", "conversation_enabled", "tone_enabled", "detail_level_enabled",
+        "humor_enabled", "format_enabled", "interests_enabled", "goals_enabled",
+        "work_style_enabled", "planning_style_enabled", "initiative_enabled",
+        "feedback_style_enabled", "accessibility_enabled", "plain_language_enabled",
+        "captions_enabled", "reduced_motion_enabled", "evolution_suggestions_enabled",
+    },
 }
 ENUMS = {
     "tone": {"warm", "direct", "professional", "casual", "encouraging"},
@@ -57,11 +64,87 @@ def validate_preferences(value):
                 if not isinstance(item, list) or len(item) > MAX_ITEMS:
                     raise ValueError(field + " must be a list of at most 30 items.")
                 clean[section][field] = list(dict.fromkeys(_text(x, field) for x in item))
-            elif field in {"plain_language", "captions", "reduced_motion"}:
+            elif field in {
+                "plain_language", "captions", "reduced_motion",
+                "enabled", "conversation_enabled", "tone_enabled", "detail_level_enabled",
+                "humor_enabled", "format_enabled", "interests_enabled", "goals_enabled",
+                "work_style_enabled", "planning_style_enabled", "initiative_enabled",
+                "feedback_style_enabled", "accessibility_enabled", "plain_language_enabled",
+                "captions_enabled", "reduced_motion_enabled", "evolution_suggestions_enabled",
+            }:
                 if not isinstance(item, bool):
                     raise ValueError(field + " must be true or false.")
                 clean[section][field] = item
     return clean
+
+
+PERSONALIZATION_DEFAULTS = {
+    "enabled": True,
+    "conversation_enabled": True,
+    "tone_enabled": True,
+    "detail_level_enabled": True,
+    "humor_enabled": True,
+    "format_enabled": True,
+    "interests_enabled": True,
+    "goals_enabled": True,
+    "work_style_enabled": True,
+    "planning_style_enabled": True,
+    "initiative_enabled": True,
+    "feedback_style_enabled": True,
+    "accessibility_enabled": True,
+    "plain_language_enabled": True,
+    "captions_enabled": True,
+    "reduced_motion_enabled": True,
+    "evolution_suggestions_enabled": False,
+}
+
+
+def personalization_settings(preferences):
+    clean = validate_preferences(preferences or {})
+    settings = dict(PERSONALIZATION_DEFAULTS)
+    settings.update(clean.get("personalization", {}))
+    return settings
+
+
+def effective_preferences(preferences):
+    """Return only member-enabled preferences for a future/live Concierge adapter."""
+    clean = validate_preferences(preferences or {})
+    settings = personalization_settings(clean)
+    if not settings["enabled"]:
+        return {}
+    effective = {}
+    category_switches = {
+        "conversation": "conversation_enabled",
+        "interests": "interests_enabled",
+        "goals": "goals_enabled",
+        "work_style": "work_style_enabled",
+        "accessibility": "accessibility_enabled",
+    }
+    field_switches = {
+        "conversation": {
+            "tone": "tone_enabled", "detail_level": "detail_level_enabled",
+            "humor": "humor_enabled", "format": "format_enabled",
+        },
+        "work_style": {
+            "planning_style": "planning_style_enabled", "initiative": "initiative_enabled",
+            "feedback_style": "feedback_style_enabled",
+        },
+        "accessibility": {
+            "plain_language": "plain_language_enabled", "captions": "captions_enabled",
+            "reduced_motion": "reduced_motion_enabled",
+        },
+    }
+    for section, fields in clean.items():
+        if section == "personalization" or not settings.get(category_switches.get(section, ""), False):
+            continue
+        allowed = {}
+        for field, value in fields.items():
+            switch = field_switches.get(section, {}).get(field)
+            if switch is None or settings.get(switch, False):
+                allowed[field] = value
+        if allowed:
+            effective[section] = allowed
+    return effective
 
 
 def create_evolution_proposal(current_preferences, observed_feedback, *, member_confirmed):
