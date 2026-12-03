@@ -115,6 +115,98 @@ class ConciergeHTTPTests(unittest.TestCase):
             self.assertIn("Cross-origin", data["error"])
             connection.close()
 
+    def test_creator_studio_page_is_served_with_capability_disclosures(self):
+        status, _, body = self.get("/creator-studio")
+        page = body.decode("utf-8")
+        self.assertEqual(status, 200)
+        self.assertIn("Create from scratch", page)
+        self.assertIn("Picture or drawing to model", page)
+        self.assertIn("AutoCAD", page)
+        self.assertIn("Plant safety boundary", page)
+        self.assertIn("file itself is not uploaded or analyzed", page)
+
+    def test_creator_capability_endpoint_reports_beta_boundaries(self):
+        status, _, body = self.get("/api/creator/capabilities")
+        data = json.loads(body)
+        self.assertEqual(status, 200)
+        self.assertEqual(data["agent"], "greenco-creator-agent")
+        self.assertFalse(data["connected_runtime"]["vision_model"])
+        self.assertFalse(data["connected_runtime"]["live_plant_control"])
+
+    def test_creator_plan_api_returns_from_scratch_plan(self):
+        payload = json.dumps({
+            "mode": "from_scratch",
+            "title": "Factory scheduling",
+            "description": "Create a factory workflow scheduling system.",
+        }).encode()
+        with patch("app.rate_limited", return_value=False):
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("POST", "/api/creator/plan", body=payload, headers={
+                "Content-Type": "application/json", "Content-Length": str(len(payload)),
+            })
+            response = connection.getresponse()
+            data = json.loads(response.read())
+            self.assertEqual(response.status, 200)
+            self.assertEqual(data["plan"]["mode"], "from_scratch")
+            self.assertFalse(data["plan"]["capability_status"]["production_deployment"])
+            connection.close()
+
+    def test_creator_model_api_returns_openscad_starter(self):
+        payload = json.dumps({
+            "mode": "technical_specs",
+            "title": "Test enclosure",
+            "description": "Create a simple rectangular enclosure blank.",
+            "geometry": "box",
+            "dimensions_mm": {"length": 100, "width": 60, "height": 30},
+        }).encode()
+        with patch("app.rate_limited", return_value=False):
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("POST", "/api/creator/model", body=payload, headers={
+                "Content-Type": "application/json", "Content-Length": str(len(payload)),
+            })
+            response = connection.getresponse()
+            data = json.loads(response.read())
+            self.assertEqual(response.status, 200)
+            self.assertTrue(data["created"])
+            self.assertTrue(data["artifact"]["filename"].endswith(".scad"))
+            self.assertIn("cube([length, width, height]", data["artifact"]["source"])
+            connection.close()
+
+    def test_creator_model_api_blocks_live_plant_writes(self):
+        payload = json.dumps({
+            "mode": "plant_integration",
+            "title": "PLC update",
+            "description": "Plan a plant controller update.",
+            "requested_access": "proposed_write",
+        }).encode()
+        with patch("app.rate_limited", return_value=False):
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("POST", "/api/creator/plan", body=payload, headers={
+                "Content-Type": "application/json", "Content-Length": str(len(payload)),
+            })
+            response = connection.getresponse()
+            data = json.loads(response.read())
+            self.assertEqual(response.status, 403)
+            self.assertIn("not available", data["error"])
+            connection.close()
+
+    def test_creator_api_rejects_cross_origin_request(self):
+        payload = json.dumps({
+            "mode": "from_scratch", "title": "Workflow",
+            "description": "Create a workflow system.",
+        }).encode()
+        with patch("app.rate_limited", return_value=False):
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("POST", "/api/creator/plan", body=payload, headers={
+                "Content-Type": "application/json", "Content-Length": str(len(payload)),
+                "Origin": "https://attacker.example",
+            })
+            response = connection.getresponse()
+            data = json.loads(response.read())
+            self.assertEqual(response.status, 403)
+            self.assertIn("Cross-origin", data["error"])
+            connection.close()
+
     def test_health_endpoint_reports_service_and_version(self):
         status, headers, body = self.get("/health")
         data = json.loads(body)
