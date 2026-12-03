@@ -499,8 +499,10 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertIn('type="submit" disabled', body)
         self.assertIn("No billing or payout starts", body)
 
-    def test_ip_clearance_console_is_served_without_indexing(self):
-        status, headers, body = self.request("/ip-clearance")
+    def test_ip_clearance_console_requires_owner_authentication(self):
+        status, _, _ = self.request("/ip-clearance")
+        self.assertEqual(status, 401)
+        status, headers, body = self.request("/ip-clearance", headers={"Authorization": "Bearer test-secret"})
         self.assertEqual(status, 200)
         self.assertIn("Independent Security & IP Clearance", body)
         self.assertIn("noindex,nofollow", body)
