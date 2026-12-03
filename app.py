@@ -169,7 +169,16 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Set-Cookie", owner_auth.SESSION_COOKIE + "=; Max-Age=0; Path=/; Secure; HttpOnly; SameSite=Strict")
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
-        if path in ("/", "/index.html"):
+        if path == "/business-development":
+            # Tier 2 is a separate identity boundary. The existing owner/admin
+            # session is not accepted as Tier 2 authentication.
+            self.respond(
+                503,
+                "text/plain",
+                "GreenCo Business Development is closed until dedicated Tier 2 authentication, phishing-resistant MFA, step-up authorization, role separation and audit controls are implemented.",
+                no_store=True,
+            )
+        elif path in ("/", "/index.html"):
             try:
                 page = (ROOT / "index.html").read_text(encoding="utf-8")
                 self.respond(200, "text/html", page)
