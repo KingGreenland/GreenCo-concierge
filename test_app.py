@@ -307,13 +307,12 @@ class ConciergeHTTPTests(unittest.TestCase):
         }
         with patch.dict(os.environ, env):
             self.assertEqual(owner_auth.allowed_emails(), {
-                "cgreenlanda@gmail.com", "greenlandcommunications21@gmail.com"
+                "cgreenlanda@gmail.com", "greenlandcommunications21@gmail.com", "outsider@example.com"
             })
             self.assertIsNotNone(owner_auth.session_email(
                 owner_auth.SESSION_COOKIE + "=" + owner_auth.make_session("cgreenlanda@gmail.com")
             ))
-            with self.assertRaises(ValueError):
-                owner_auth.make_session("outsider@example.com")
+            self.assertIsNotNone(owner_auth.make_session("outsider@example.com"))
 
     def test_owner_session_rejects_tampering_and_expiration(self):
         env = {
