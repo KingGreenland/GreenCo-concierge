@@ -25,11 +25,13 @@ import member_accounts
 import concierge_evolution
 import connectivity_suggestions
 import email_service
+import game_creation
+import bidding_engine
 from dataclasses import asdict
 from program_creation_ai import ProgramRequestError, ProgramSafetyBlock, create_program_plan
 
 STARTED_AT = time.time()
-VERSION = "0.8.7"
+VERSION = "0.8.8"
 ROOT = Path(__file__).resolve().parent
 RATE_WINDOW_SECONDS = 600
 # Keep unrelated site APIs from exhausting one shared five-request allowance.
@@ -357,6 +359,18 @@ class Handler(BaseHTTPRequestHandler):
                 self.respond(200, "text/html", page)
             except OSError:
                 self.respond(500, "text/plain", "AI Program Studio page unavailable")
+        elif path in ("/game-creator", "/game-creator.html"):
+            try:
+                page = (ROOT / "game-creator.html").read_text(encoding="utf-8")
+                self.respond(200, "text/html", page, no_store=True)
+            except OSError:
+                self.respond(500, "text/plain", "Game Creator is unavailable", no_store=True)
+        elif path in ("/advanced-bidding", "/advanced-bidding.html"):
+            try:
+                page = (ROOT / "advanced-bidding.html").read_text(encoding="utf-8")
+                self.respond(200, "text/html", page, no_store=True)
+            except OSError:
+                self.respond(500, "text/plain", "Advanced Bidding is unavailable", no_store=True)
         elif path in ("/products", "/products.html"):
             try:
                 page = (ROOT / "products.html").read_text(encoding="utf-8")
@@ -560,7 +574,7 @@ class Handler(BaseHTTPRequestHandler):
                     "inquiry_storage": storage_ready,
                     "admin_queue": storage_ready and owner_auth.configured(),
                     "owner_authentication": owner_auth.configured(),
-                    "accounts": bool(database.database_url()), "member_profile_encryption": bool(os.environ.get("MEMBER_DATA_ENCRYPTION_KEY")), "payments": False, "transaction_billing": False, "provider_webhooks": False, "participation_registration": participation_intake_enabled(), "ai_agent_runtime": False, "program_creation_planning": True, "program_code_generation": False, "program_code_execution": False, "program_deployment": False, "ip_clearance_gate": False, "ip_clearance_database_connected": db_connected, "independent_ip_guard_token_configured": bool(independent_ip_guard_token()), "independent_ip_guard_active": False
+                    "accounts": bool(database.database_url()), "member_profile_encryption": bool(os.environ.get("MEMBER_DATA_ENCRYPTION_KEY")), "payments": False, "transaction_billing": False, "provider_webhooks": False, "participation_registration": participation_intake_enabled(), "ai_agent_runtime": False, "program_creation_planning": True, "program_code_generation": False, "program_code_execution": False, "program_deployment": False, "game_creation_planning": True, "game_source_code_generation": False, "game_builds": False, "game_publishing": False, "bidding_event_planning": True, "live_bid_collection": False, "automated_bid_awards": False, "ip_clearance_gate": False, "ip_clearance_database_connected": db_connected, "independent_ip_guard_token_configured": bool(independent_ip_guard_token()), "independent_ip_guard_active": False
                 },
                 # These flags remain false until each payment rail is integrated,
                 # provider-approved, tested and explicitly enabled for launch.
@@ -588,6 +602,30 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlparse(self.path).path.rstrip("/")
+        if path in ("/api/games/plan", "/api/bidding/plan"):
+            bucket = "game-plan" if path == "/api/games/plan" else "bidding-plan"
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if rate_limited(self.client_address[0], bucket_name=bucket, maximum=12):
+                self.json_response(429, {"error": "Planning limit reached. Please wait before trying again."})
+                return
+            payload = self.read_json(8000)
+            if not isinstance(payload, dict):
+                self.json_response(400, {"error": "A valid JSON project brief is required"})
+                return
+            try:
+                plan = (
+                    game_creation.create_game_plan(payload)
+                    if path == "/api/games/plan"
+                    else bidding_engine.create_bidding_plan(payload)
+                )
+                self.json_response(200, plan)
+            except (game_creation.GameRequestError, bidding_engine.BiddingRequestError) as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception:
+                self.json_response(500, {"error": "The project plan could not be created"})
+            return
         if path == "/api/email/send":
             if not self.same_origin_request():
                 self.json_response(403, {"error": "Cross-origin request rejected"})
