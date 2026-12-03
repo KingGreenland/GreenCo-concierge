@@ -185,3 +185,9 @@ At the start of future GreenCo Concierge development sessions:
 - Candidate head `e7cbb3ea838e9e32f2b97d660c69e48365f442a2`; PR #21 regression run #494 succeeded (dependency install, compile, tests). CodeQL run #101 was still in progress at review time.
 - PR #21 body updated with the remediation details. PR remains draft/unmerged because Render auto-deploys `main` and live release checks remain incomplete.
 - Not completed by code-only changes: owner OAuth credentials, Render health-check setting, DB backup/restore drill and free DB expiry migration, external model runtime, Stripe onboarding and money movement, native media/device integrations, IP reviewer deployment and legal review.
+
+
+### Verification follow-up
+- Confirmed CodeQL workflow #101 completed with success on code candidate `e7cbb3ea838e9e32f2b97d660c69e48365f442a2`.
+- Confirmed regression workflow #494 completed with success on the same code candidate.
+- Latest branch head after documentation-only updates: `ea9c968150d3bf6fd00c67b21b8ba2981420013b`; no application code changed after the tested candidate.
