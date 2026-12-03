@@ -120,6 +120,49 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertEqual(app.member_accounts.LOGIN_MAX_FAILURES, 3)
         self.assertEqual(app.member_accounts.LOGIN_COOLDOWN_SECONDS, 300)
 
+    def test_member_forgot_password_returns_neutral_message(self):
+        payload = json.dumps({"email": "member@example.com"}).encode()
+        with patch("app.rate_limited", return_value=False), patch.object(
+            app.member_accounts, "initialize"
+        ), patch.object(app.member_accounts, "request_password_reset", return_value=False):
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("POST", "/api/member/password/forgot", body=payload, headers={
+                "Content-Type": "application/json", "Content-Length": str(len(payload)),
+                "Host": "127.0.0.1:%s" % self.server.server_address[1],
+            })
+            response = connection.getresponse()
+            data = json.loads(response.read())
+            self.assertEqual(response.status, 200)
+            self.assertIn("If an account matches", data["message"])
+            connection.close()
+
+    def test_member_password_reset_revokes_sessions_through_service(self):
+        payload = json.dumps({"token": "x" * 64, "password": "a-secure-new-password"}).encode()
+        with patch("app.rate_limited", return_value=False), patch.object(
+            app.member_accounts, "initialize"
+        ), patch.object(app.member_accounts, "reset_password", return_value=True) as reset:
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("POST", "/api/member/password/reset", body=payload, headers={
+                "Content-Type": "application/json", "Content-Length": str(len(payload)),
+                "Host": "127.0.0.1:%s" % self.server.server_address[1],
+            })
+            response = connection.getresponse()
+            data = json.loads(response.read())
+            self.assertEqual(response.status, 200)
+            self.assertTrue(data["password_reset"])
+            reset.assert_called_once()
+            connection.close()
+
+    def test_member_portal_exposes_forgot_password_and_backup_code_recovery(self):
+        status, headers, body = self.get("/member")
+        page = body.decode("utf-8")
+        self.assertEqual(status, 200)
+        self.assertIn('id="forgot-password"', page)
+        self.assertIn('id="backup-recovery"', page)
+        self.assertIn('id="generate-recovery-codes"', page)
+        self.assertIn('content="no-referrer"', page)
+        self.assertIn("/api/member/password/recover", page)
+
     def test_owner_login_unconfigured_returns_one_clean_response(self):
         with patch.object(app.owner_auth, "configured", return_value=False):
             connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
