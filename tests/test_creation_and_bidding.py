@@ -1,6 +1,7 @@
 import unittest
 from game_creation import GameRequestError, create_game_plan, generate_html5_prototype
 from bidding_engine import BiddingRequestError, create_bidding_plan, evaluate_bids
+from game_platforms import PlatformRequestError, create_market_quote, list_platforms
 
 
 class GameCreationTests(unittest.TestCase):
@@ -20,6 +21,24 @@ class GameCreationTests(unittest.TestCase):
         self.assertIn("WASD", starter["source"])
         with self.assertRaises(GameRequestError):
             generate_html5_prototype({"concept": "A cooperative moon base survival game", "platform": "ios"})
+    def test_platform_catalog_covers_pc_mobile_consoles_and_vr(self):
+        catalog = list_platforms()
+        ids = {item['id'] for item in catalog['platforms']}
+        self.assertTrue({'windows_pc_steam', 'ios_ipados', 'android_google_play', 'xbox_series', 'playstation5', 'nintendo_switch2', 'meta_quest'}.issubset(ids))
+        self.assertEqual(next(item for item in catalog['platforms'] if item['id'] == 'web_html5')['adapter_status'], 'available_html5_starter')
+
+    def test_market_quote_prices_production_and_multi_platform_adaptation(self):
+        quote = create_market_quote({'platforms':['web_html5','windows_pc_steam','playstation5'], 'production_tier':'small_2d', 'port_tier':'simple_2d'})
+        self.assertEqual(quote['platform_porting_budget']['selected_platform_count'], 3)
+        self.assertEqual(quote['platform_porting_budget']['market_low_usd'], 16600)
+        self.assertEqual(quote['platform_porting_budget']['market_high_usd'], 80000)
+        self.assertFalse(quote['commercial_policy']['automatic_charge'])
+        self.assertFalse(quote['brand_and_trademark_policy']['platform_logos_or_trade_dress_included'])
+        self.assertIn(100, [fee['amount_usd'] for fee in quote['published_third_party_fees']])
+
+    def test_market_quote_rejects_unknown_platform(self):
+        with self.assertRaises(PlatformRequestError):
+            create_market_quote({'platforms':['invented_console']})
     def test_rejects_short_brief_and_invalid_platform(self):
         with self.assertRaises(GameRequestError):
             create_game_plan({"concept": "tiny"})
@@ -95,6 +114,7 @@ class CreationAndBiddingRouteTests(unittest.TestCase):
         cases = [
             ("/api/games/plan", {"concept": "A cooperative moon base survival game"}, "game_creation_plan"),
             ("/api/games/plan", {"concept": "A Windows strategy game about rebuilding cities", "platform": "windows"}, "game_creation_plan"),
+            ("/api/games/plan", {"concept": "A cross-platform adventure for consoles and phones", "platforms": ["web_html5", "xbox_series", "ios_ipados"]}, "game_creation_plan"),
             ("/api/bidding/plan", {"title": "Steel supply tender", "description": "Supply recycled steel for a new facility"}, "bidding_event_plan"),
         ]
         for route, payload, kind in cases:
@@ -121,6 +141,10 @@ class CreationAndBiddingRouteTests(unittest.TestCase):
         caps = data["capabilities"]
         self.assertTrue(caps["game_creation_planning"])
         self.assertTrue(caps["game_starter_template_generation"])
+        self.assertTrue(caps["game_platform_catalog"])
+        self.assertTrue(caps["market_based_game_estimates"])
+        self.assertFalse(caps["native_platform_builds"])
+        self.assertFalse(caps["platform_brand_assets_licensed"])
         self.assertFalse(caps["game_source_code_generation"])
         self.assertTrue(caps["bidding_event_planning"])
         self.assertTrue(caps["advisory_bid_evaluation"])
