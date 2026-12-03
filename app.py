@@ -32,6 +32,7 @@ import bidding_engine
 import self_improvement
 import business_operations
 import creator_agent
+import creator_integrations
 from dataclasses import asdict
 from program_creation_ai import ProgramRequestError, ProgramSafetyBlock, create_program_plan
 
@@ -269,7 +270,10 @@ class Handler(BaseHTTPRequestHandler):
             self.json_response(200, creator_agent.learning_report())
             return
         if path == "/api/creator/capabilities":
-            self.json_response(200, creator_agent.capability_report())
+            report = creator_agent.capability_report()
+            report["integration_adapters"] = creator_integrations.list_adapters()
+            report["integration_status"] = creator_integrations.capability_status()
+            self.json_response(200, report)
             return
         if path == "/api/member/me":
             if not self.same_origin_request():
