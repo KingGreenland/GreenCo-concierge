@@ -1,0 +1,264 @@
+"""Privacy-conscious complaint intake and evidence preservation for GreenCo.
+
+Evidence is stored as submitted (BYTEA) with SHA-256 integrity metadata. Access is
+restricted to the existing administrator session. This module does not identify
+suspects, geolocate visitors, or transmit reports to authorities.
+"""
+import base64
+import hashlib
+import json
+import os
+import re
+from datetime import datetime, timezone
+
+import psycopg
+from psycopg.rows import dict_row
+
+MAX_EVIDENCE_FILES = 4
+MAX_EVIDENCE_BYTES = 2 * 1024 * 1024
+MAX_TOTAL_EVIDENCE_BYTES = 5 * 1024 * 1024
+ALLOWED_SEVERITIES = {"standard", "elevated", "high", "critical"}
+ALLOWED_STATUSES = {"received", "reviewing", "awaiting_information", "referred", "closed"}
+ALLOWED_TYPES = {
+    "scam", "impersonation", "payment_fraud", "account_takeover",
+    "phishing", "non_delivery", "extortion", "other",
+}
+
+
+class ComplaintValidationError(ValueError):
+    pass
+
+
+def _db():
+    url = os.environ.get("DATABASE_URL", "").strip()
+    if not url:
+        raise RuntimeError("DATABASE_URL is not configured")
+    return psycopg.connect(url, row_factory=dict_row, connect_timeout=5)
+
+
+def initialize():
+    with _db() as conn:
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS complaint_reports (
+                id BIGSERIAL PRIMARY KEY,
+                public_ref VARCHAR(32) NOT NULL UNIQUE,
+                reporter_name VARCHAR(120) NOT NULL,
+                reporter_email VARCHAR(180) NOT NULL,
+                incident_type VARCHAR(32) NOT NULL CHECK (incident_type IN
+                    ('scam','impersonation','payment_fraud','account_takeover','phishing','non_delivery','extortion','other')),
+                incident_date TEXT,
+                description TEXT NOT NULL,
+                claimed_loss_minor BIGINT CHECK (claimed_loss_minor IS NULL OR claimed_loss_minor >= 0),
+                currency VARCHAR(12),
+                payment_rail VARCHAR(80),
+                transaction_reference VARCHAR(220),
+                suspect_reference TEXT,
+                relevant_urls TEXT,
+                immediate_risk BOOLEAN NOT NULL DEFAULT FALSE,
+                authority_disclosure_consent BOOLEAN NOT NULL DEFAULT FALSE,
+                status VARCHAR(32) NOT NULL DEFAULT 'received'
+                    CHECK (status IN ('received','reviewing','awaiting_information','referred','closed')),
+                severity VARCHAR(16) NOT NULL DEFAULT 'standard'
+                    CHECK (severity IN ('standard','elevated','high','critical')),
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            )
+        """)
+        conn.execute("CREATE INDEX IF NOT EXISTS complaint_reports_queue_idx ON complaint_reports (severity, created_at DESC)")
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS complaint_evidence (
+                id BIGSERIAL PRIMARY KEY,
+                report_id BIGINT NOT NULL REFERENCES complaint_reports(id) ON DELETE RESTRICT,
+                filename VARCHAR(180) NOT NULL,
+                media_type VARCHAR(120) NOT NULL,
+                byte_length BIGINT NOT NULL CHECK (byte_length BETWEEN 1 AND 2097152),
+                sha256 CHAR(64) NOT NULL,
+                content BYTEA NOT NULL,
+                uploaded_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            )
+        """)
+        conn.execute("CREATE INDEX IF NOT EXISTS complaint_evidence_report_idx ON complaint_evidence (report_id, uploaded_at)")
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS complaint_audit_events (
+                id BIGSERIAL PRIMARY KEY,
+                report_id BIGINT NOT NULL REFERENCES complaint_reports(id) ON DELETE RESTRICT,
+                actor_type VARCHAR(24) NOT NULL CHECK (actor_type IN ('reporter','administrator')),
+                event_type VARCHAR(48) NOT NULL,
+                details JSONB NOT NULL DEFAULT '{}'::jsonb,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            )
+        """)
+        conn.execute("CREATE INDEX IF NOT EXISTS complaint_audit_report_idx ON complaint_audit_events (report_id, created_at)")
+
+
+def _text(data, key, maximum, required=False):
+    value = data.get(key, "")
+    if not isinstance(value, str):
+        raise ComplaintValidationError(key + " must be text")
+    value = value.strip()
+    if required and not value:
+        raise ComplaintValidationError(key + " is required")
+    if len(value) > maximum:
+        raise ComplaintValidationError(key + " is too long")
+    return value
+
+
+def _evidence_items(items):
+    if items is None:
+        return []
+    if not isinstance(items, list) or len(items) > MAX_EVIDENCE_FILES:
+        raise ComplaintValidationError("Attach up to four evidence files")
+    parsed, total = [], 0
+    for item in items:
+        if not isinstance(item, dict):
+            raise ComplaintValidationError("Invalid evidence item")
+        filename = _text(item, "filename", 180, True)
+        media_type = _text(item, "media_type", 120, True).lower()
+        encoded = item.get("content_base64")
+        if not isinstance(encoded, str) or not encoded:
+            raise ComplaintValidationError("Evidence file content is required")
+        try:
+            raw = base64.b64decode(encoded, validate=True)
+        except (ValueError, base64.binascii.Error):
+            raise ComplaintValidationError("Evidence file encoding is invalid")
+        if not raw or len(raw) > MAX_EVIDENCE_BYTES:
+            raise ComplaintValidationError("Each evidence file must be 1 byte to 2 MB")
+        total += len(raw)
+        if total > MAX_TOTAL_EVIDENCE_BYTES:
+            raise ComplaintValidationError("Combined evidence files exceed 5 MB")
+        parsed.append((filename, media_type, raw, hashlib.sha256(raw).hexdigest()))
+    return parsed
+
+
+def create_report(data):
+    if not isinstance(data, dict):
+        raise ComplaintValidationError("Invalid complaint report")
+    name = _text(data, "reporter_name", 120, True)
+    email = _text(data, "reporter_email", 180, True).lower()
+    if not re.fullmatch(r"[^\\s@]+@[^\\s@]+\\.[^\\s@]+", email):
+        raise ComplaintValidationError("Enter a valid contact email")
+    incident_type = data.get("incident_type")
+    if incident_type not in ALLOWED_TYPES:
+        raise ComplaintValidationError("Choose a valid incident type")
+    description = _text(data, "description", 8000, True)
+    incident_date = _text(data, "incident_date", 80)
+    currency = _text(data, "currency", 12).upper()
+    payment_rail = _text(data, "payment_rail", 80)
+    tx_ref = _text(data, "transaction_reference", 220)
+    suspect = _text(data, "suspect_reference", 2000)
+    urls = _text(data, "relevant_urls", 2000)
+    loss = data.get("claimed_loss_minor")
+    if loss in (None, ""):
+        loss = None
+    elif isinstance(loss, bool) or not isinstance(loss, int) or loss < 0 or loss > 10**15:
+        raise ComplaintValidationError("Claimed loss must be a non-negative integer in minor currency units")
+    if loss is not None and not currency:
+        raise ComplaintValidationError("Currency is required when reporting a financial loss")
+    if not isinstance(data.get("authority_disclosure_consent", False), bool):
+        raise ComplaintValidationError("Authority disclosure consent must be yes or no")
+    if not isinstance(data.get("immediate_risk", False), bool):
+        raise ComplaintValidationError("Immediate risk must be yes or no")
+    evidence = _evidence_items(data.get("evidence"))
+    immediate = data.get("immediate_risk", False)
+    severity = "critical" if immediate else ("high" if loss and loss > 0 else "elevated" if incident_type != "other" else "standard")
+    import secrets
+    public_ref = "GC-" + secrets.token_hex(6).upper()
+    with _db() as conn:
+        row = conn.execute("""
+            INSERT INTO complaint_reports (
+                public_ref, reporter_name, reporter_email, incident_type, incident_date,
+                description, claimed_loss_minor, currency, payment_rail,
+                transaction_reference, suspect_reference, relevant_urls, immediate_risk,
+                authority_disclosure_consent, severity
+            ) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+            RETURNING id, public_ref, severity, created_at
+        """, (public_ref, name, email, incident_type, incident_date, description,
+              loss, currency or None, payment_rail, tx_ref, suspect, urls,
+              immediate, data.get("authority_disclosure_consent", False), severity)).fetchone()
+        for filename, media_type, raw, digest in evidence:
+            conn.execute("""
+                INSERT INTO complaint_evidence (report_id, filename, media_type, byte_length, sha256, content)
+                VALUES (%s,%s,%s,%s,%s,%s)
+            """, (row["id"], filename, media_type, len(raw), digest, raw))
+        conn.execute("""
+            INSERT INTO complaint_audit_events (report_id, actor_type, event_type, details)
+            VALUES (%s, 'reporter', 'report_submitted', %s)
+        """, (row["id"], json.dumps({"evidence_count": len(evidence), "authority_disclosure_consent": data.get("authority_disclosure_consent", False)})))
+        return row
+
+
+def list_reports(limit=200):
+    with _db() as conn:
+        return conn.execute("""
+            SELECT r.id, r.public_ref, r.reporter_name, r.reporter_email, r.incident_type,
+                   r.description, r.claimed_loss_minor, r.currency, r.payment_rail,
+                   r.transaction_reference, r.suspect_reference, r.relevant_urls,
+                   r.immediate_risk, r.authority_disclosure_consent, r.status, r.severity,
+                   r.created_at, r.updated_at,
+                   (SELECT COUNT(*) FROM complaint_evidence e WHERE e.report_id=r.id) AS evidence_count
+            FROM complaint_reports r
+            ORDER BY CASE r.severity WHEN 'critical' THEN 0 WHEN 'high' THEN 1
+                WHEN 'elevated' THEN 2 ELSE 3 END, r.created_at DESC
+            LIMIT %s
+        """, (max(1, min(int(limit), 200)),)).fetchall()
+
+
+def get_report(report_id):
+    with _db() as conn:
+        return conn.execute("SELECT * FROM complaint_reports WHERE id=%s", (report_id,)).fetchone()
+
+
+def list_evidence(report_id):
+    with _db() as conn:
+        return conn.execute("""
+            SELECT id, filename, media_type, byte_length, sha256, uploaded_at
+            FROM complaint_evidence WHERE report_id=%s ORDER BY uploaded_at, id
+        """, (report_id,)).fetchall()
+
+
+def get_evidence(report_id, evidence_id):
+    with _db() as conn:
+        return conn.execute("""
+            SELECT filename, media_type, byte_length, sha256, content
+            FROM complaint_evidence WHERE report_id=%s AND id=%s
+        """, (report_id, evidence_id)).fetchone()
+
+
+def update_report(report_id, status, note, actor="administrator"):
+    if status not in ALLOWED_STATUSES:
+        raise ComplaintValidationError("Invalid complaint status")
+    note = str(note or "").strip()[:1000]
+    with _db() as conn:
+        row = conn.execute("""
+            UPDATE complaint_reports SET status=%s, updated_at=NOW()
+            WHERE id=%s RETURNING id, public_ref, status, updated_at
+        """, (status, report_id)).fetchone()
+        if row:
+            conn.execute("""
+                INSERT INTO complaint_audit_events (report_id, actor_type, event_type, details)
+                VALUES (%s, %s, 'status_updated', %s)
+            """, (report_id, actor, json.dumps({"status": status, "note": note})))
+        return row
+
+
+def record_disclosure(report_id, authority, legal_basis, approved_by):
+    """Record a human-reviewed disclosure event; never sends data externally."""
+    authority = str(authority or "").strip()[:180]
+    legal_basis = str(legal_basis or "").strip()[:1000]
+    approved_by = str(approved_by or "").strip()[:180]
+    if not authority or not legal_basis or not approved_by:
+        raise ComplaintValidationError("Authority, legal basis and approving reviewer are required")
+    with _db() as conn:
+        report = conn.execute("""
+            SELECT public_ref, authority_disclosure_consent FROM complaint_reports
+            WHERE id=%s FOR UPDATE
+        """, (report_id,)).fetchone()
+        if not report:
+            return None
+        if not report["authority_disclosure_consent"]:
+            raise ComplaintValidationError("Reporter did not consent to authority disclosure")
+        conn.execute("""
+            INSERT INTO complaint_audit_events (report_id, actor_type, event_type, details)
+            VALUES (%s, 'administrator', 'authority_disclosure_recorded', %s)
+        """, (report_id, json.dumps({"authority": authority, "legal_basis": legal_basis, "approved_by": approved_by})))
+        return report
