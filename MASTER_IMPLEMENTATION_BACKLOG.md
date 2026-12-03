@@ -206,3 +206,25 @@ This audit does not claim an autonomous GPT running 24/7, live AI program genera
 - Current Render deployment is still `adf890145e3d02b17b464e57754a200738d15957`; `main` is 16 commits ahead. Render auto-deploys `main`, so do not merge without release review and owner authorization.
 - Live direct route checks remain unverified in the current inspection environment; Render health-check path is still blank and requires dashboard setting to `/health`.
 - Continue with code/security review of PR #21, then P0 live route/database/backup recovery work, then owner authentication and tenant isolation. Keep all paid/runtime/payment activations off until their gates and owner approvals are satisfied.
+
+
+## December 3 remediation dispositions
+
+### Fixed in the staged integration branch
+- [x] Shared site Concierge iframe now starts hidden; launcher opens it on user activation.
+- [x] API rate limits now use isolated per-purpose buckets: 60 general API requests/10 minutes, 10 member registration/login requests/10 minutes, and 5 complaint-intake requests/10 minutes.
+- [x] OAuth login/callback/logout and Hugging Face redirect handlers now terminate their response path instead of falling through to subsequent route handling.
+- [x] Regression tests cover the above defects; latest PR #21 head `e7cbb3ea838e9e32f2b97d660c69e48365f442a2` passed GitHub regression workflow #494.
+
+### Still open; requires external configuration, live verification or additional implementation
+- [ ] Set Render service health-check path to `/health` in the Dashboard; connected Render tools expose no health-check-path update operation.
+- [ ] Verify owner Google OAuth client ID/secret, redirect URI, allowlist and successful production login without exposing secrets in chat.
+- [ ] Perform live HTTPS smoke tests for homepage, Concierge widget, member login/profile, admin authentication and API status.
+- [ ] Configure and test PostgreSQL backup/restore; migrate off the Free database before its 2027-01-01 expiry.
+- [ ] Complete security/privacy review of 104-commit integration candidate and confirm tenant isolation, session lifecycle, abuse controls and account recovery/MFA requirements.
+- [ ] Connect approved model provider and secure isolated code execution; no paid provider calls without owner approval.
+- [ ] Complete Stripe verification, checkout/webhooks, 5% ledger/reconciliation/refunds/payouts; no live money movement until owner approval.
+- [ ] Build native microphone/device connectivity and encrypted opt-in relay adapters; current Piggyback modules are policy/command foundations.
+- [ ] Deploy independent IP reviewer and fail-closed release integration; qualified patent/legal review and human release approval remain mandatory.
+
+PR #21 remains draft and unmerged. Render auto-deploys `main`; do not merge until the above P0/P1 release gates are satisfied and the owner explicitly authorizes production publication.
