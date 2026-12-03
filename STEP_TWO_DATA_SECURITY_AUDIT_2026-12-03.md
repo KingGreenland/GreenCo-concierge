@@ -61,3 +61,11 @@ These workflows have been committed but their first results must be reviewed. A 
 **Partially completed — repository hardening automation committed.** Database connectivity, repository history scanning, backup restoration, database role permissions, and owner-side Render/GitHub settings still require verification.
 
 No server migration, paid service, external IP allowlist change, or customer-data activation was performed. The $300 initial capital ceiling and explicit approval requirement remain in force.
+
+
+## CI results after hardening commits
+
+- Regression suite completed successfully in GitHub Actions run #317 on commit `c3ad6587992ccfb4d254c925192d73e6717d8db1`.
+- CodeQL Python analysis run #5 was still in progress at the time of this update; findings are not yet known.
+- Dependabot configuration is committed; no dependency update result has yet been reviewed.
+- The uptime monitor now also has a `push` trigger for `main`, in addition to its 15-minute schedule and manual trigger. No monitor run result was available during this audit, so the production database connection remains unverified.
