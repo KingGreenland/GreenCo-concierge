@@ -299,7 +299,7 @@ class ConciergeHTTPTests(unittest.TestCase):
 
     def test_owner_auth_accepts_only_the_two_explicit_owner_emails(self):
         env = {
-            "OWNER_EMAILS": "cgreenlanda@gmail.com,greenlandcommunications21@gmail.com,outsider@example.com",
+            "OWNER_EMAILS": "cgreenlanda@gmail.com,greenlandcommunications21@gmail.com",
             "OWNER_SESSION_SECRET": "test-owner-session-secret-" + ("x" * 32),
             "GOOGLE_CLIENT_ID": "test-client-id",
             "GOOGLE_CLIENT_SECRET": "test-client-secret",
@@ -312,7 +312,8 @@ class ConciergeHTTPTests(unittest.TestCase):
             self.assertIsNotNone(owner_auth.session_email(
                 owner_auth.SESSION_COOKIE + "=" + owner_auth.make_session("cgreenlanda@gmail.com")
             ))
-            self.assertIsNotNone(owner_auth.make_session("outsider@example.com"))
+            with self.assertRaises(ValueError):
+                owner_auth.make_session("outsider@example.com")
 
     def test_owner_session_rejects_tampering_and_expiration(self):
         env = {
