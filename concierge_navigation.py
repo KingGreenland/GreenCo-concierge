@@ -54,7 +54,7 @@ def _intent(message):
         ("food", r"\b(hungry|food|eat|meal|recipe|restaurant|order food|takeout|take out)\b"),
         ("programs", r"\b(program|app|application|software|code|coding|website|build a tool|create a tool)\b"),
         ("creators", r"\b(creator|vendor|supplier|collaborat|developer network)\b"),
-        ("products", r"\b(shop|shopping|product|buy|purchase|store|marketplace)\b"),
+        ("products", r"\b(shop|shopping|products?|buy|purchase|store|marketplace)\b"),
         ("funding", r"\b(funding|invest|investment|market|capital|finance)\b"),
         ("report", r"\b(report|complaint|scam|fraud|abuse|safety concern)\b"),
         ("business", r"\b(business development|start a business|business plan|incubat)\b"),
