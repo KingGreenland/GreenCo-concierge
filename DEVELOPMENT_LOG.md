@@ -398,3 +398,10 @@ At the start of future GreenCo Concierge development sessions:
 - The Creator Agent, Plant Automation demand-matching foundation, named Business Concierge federation contracts, PostgreSQL company matrix settings, and Business Operations settings UI are now together on this feature branch.
 - The latest full validation before incorporation completed successfully: Python module compilation and all unittest regression tests.
 - A fresh CI run is being requested for the updated PR #27 head. This remains a feature-branch integration; no merge to the default branch and no production deployment occurred.
+
+## 2026-12-03 — Creator and federated plant features integrated into Business Operations branch
+
+- PR #27 was squash-merged into this Business Operations feature branch after its updated stack passed Python compilation and the complete unittest regression suite.
+- The branch now contains the Creator Agent beta foundation, demand-driven Plant Automation planning, company-owned named Concierge Matrix contracts, persistent company settings/membership, and the Business Operations settings UI.
+- Plant Automation remains OFF by default. Enabling it permits matching/planning only; human acceptance, separate material-purchase approval and local safety authority remain required.
+- No production deployment or merge to the default branch occurred. A fresh CI run for this updated PR #26 branch is pending.
