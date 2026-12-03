@@ -208,3 +208,15 @@ Do not merge/deploy the entire feature chain as an unreviewed production change.
 - Added API regression tests for the 3-attempt/300-second policy, cooldown response and remaining-attempt response.
 - Feature branch commit containing the tests: `8492266bbae637d2fe1276c9c045590bbb50944a`. GitHub regression workflow #508 (`47210127588`) passed on this commit.
 - The change is staged on `feature/emergency-dispatch-script`; it is not merged to `main` and is not live on Render. Render continues to auto-deploy `main`. Production activation awaits the normal PR review and explicit release approval.
+
+
+## December 3 formal member account recovery addition
+
+- Added member-facing **Forgot password** and **Recover with a backup code** forms to the member portal.
+- Email reset tokens are cryptographically random, stored only as SHA-256 hashes, single-use, expire after 30 minutes, and invalidate prior reset links. A successful reset clears failed-login lockout state and revokes all member sessions. The reset page uses a no-referrer policy.
+- Added ten one-time backup recovery codes per member. Each code has 128 bits of random entropy; only hashes are stored. Members generate/replace codes while signed in after re-entering their current password. Codes are displayed once. Using one code resets the password, invalidates the remaining codes and reset links, and revokes all sessions.
+- Forgot-password responses are neutral for known/unknown addresses and email configuration failures. Reset requests are rate-limited with the existing member-auth bucket.
+- Added additive PostgreSQL tables for reset tokens and recovery-code hashes.
+- **Not live-ready until email delivery is configured:** Render environment variables required: `PUBLIC_BASE_URL` (trusted HTTPS site origin), `SMTP_HOST`, `SMTP_FROM`; optional `SMTP_PORT` (default 587), `SMTP_USERNAME`, and `SMTP_PASSWORD`. Store credentials only in Render environment settings, never in chat or source control.
+- Account email verification is still not implemented. Email reset proves access to the registered mailbox at the time of reset; do not represent existing email addresses as pre-verified.
+- Code is staged on `feature/emergency-dispatch-script`, not merged to `main` and not deployed. Production recovery requires email-provider setup, end-to-end delivery/reset/recovery tests, and release approval.
