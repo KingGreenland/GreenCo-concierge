@@ -6,8 +6,10 @@ authorize spending, or deploy changes.
 import json
 import re
 import uuid
+from dataclasses import asdict
 
 import database
+from program_creation_ai import ProgramRequestError, create_program_plan
 
 
 PROJECT_STATES = {"submitted", "scoping", "design", "awaiting_customer_approval",
@@ -49,6 +51,7 @@ def initialize():
                 existing_systems TEXT NOT NULL DEFAULT '',
                 constraints TEXT NOT NULL DEFAULT '',
                 requested_capabilities JSONB NOT NULL DEFAULT '[]'::jsonb,
+                development_plan JSONB NOT NULL DEFAULT '{}'::jsonb,
                 status VARCHAR(40) NOT NULL DEFAULT 'submitted'
                     CHECK (status IN ('submitted','scoping','design','awaiting_customer_approval',
                                       'approved_for_build','building','testing',
@@ -57,6 +60,7 @@ def initialize():
                 updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
             )
         """)
+        conn.execute("ALTER TABLE business_projects ADD COLUMN IF NOT EXISTS development_plan JSONB NOT NULL DEFAULT '{}'::jsonb")
         conn.execute("CREATE INDEX IF NOT EXISTS business_projects_workspace_idx ON business_projects(workspace_id, created_at DESC)")
         conn.execute("""
             CREATE TABLE IF NOT EXISTS business_project_events (
@@ -120,12 +124,28 @@ def validate_project(data):
     }
 
 
+
+def build_development_plan(clean):
+    """Create a reviewable deterministic plan; this is not a model-backed AI build."""
+    payload = {
+        "title": clean["title"],
+        "description": clean["description"],
+        "constraints": [clean["constraints"]] if clean.get("constraints") else [],
+        "data_sensitivity": "unknown",
+    }
+    try:
+        return asdict(create_program_plan(payload))
+    except ProgramRequestError as exc:
+        raise BusinessProjectError(str(exc)) from exc
+
+
 def create_project(member_id, data):
     try:
         owner_id = uuid.UUID(str(member_id))
     except (ValueError, TypeError, AttributeError) as exc:
         raise BusinessProjectError("A valid signed-in business account is required.") from exc
     clean = validate_project(data)
+    development_plan = build_development_plan(clean)
     project_id = uuid.uuid4()
     with database.connection() as conn:
         workspace = conn.execute("""
@@ -140,16 +160,16 @@ def create_project(member_id, data):
             INSERT INTO business_projects (
                 project_id, workspace_id, created_by_member_id, title, description,
                 objectives, current_workflow, existing_systems, constraints,
-                requested_capabilities, status
-            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb, 'submitted')
+                requested_capabilities, development_plan, status
+            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s::jsonb, 'submitted')
             RETURNING project_id, workspace_id, title, description, objectives,
                       current_workflow, existing_systems, constraints,
-                      requested_capabilities, status, created_at, updated_at
+                      requested_capabilities, development_plan, status, created_at, updated_at
         """, (
             project_id, workspace["workspace_id"], owner_id, clean["title"],
             clean["description"], clean["objectives"], clean["current_workflow"],
             clean["existing_systems"], clean["constraints"],
-            json.dumps(clean["requested_capabilities"]),
+            json.dumps(clean["requested_capabilities"]), json.dumps(development_plan),
         )).fetchone()
         conn.execute("""
             INSERT INTO business_project_events(project_id, actor_member_id, event_type, details)
@@ -166,7 +186,7 @@ def list_projects(member_id, limit=50):
         rows = conn.execute("""
             SELECT p.project_id, p.workspace_id, w.business_name, p.title, p.description,
                    p.objectives, p.current_workflow, p.existing_systems, p.constraints,
-                   p.requested_capabilities, p.status, p.created_at, p.updated_at
+                   p.requested_capabilities, p.development_plan, p.status, p.created_at, p.updated_at
             FROM business_projects p
             JOIN business_workspaces w ON w.workspace_id = p.workspace_id
             WHERE w.owner_member_id = %s
