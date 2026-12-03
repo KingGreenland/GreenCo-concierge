@@ -821,3 +821,22 @@ The current implementation provides a PostgreSQL case registry, append-only audi
 
 
 The separate reviewer worker entry point is `ip_guard_service.py`. It polls the internal queue, checks evidence completeness before spending model tokens, then uses the OpenAI Responses API with public web search and structured JSON output to produce a preliminary block/pass recommendation and source references. It receives case metadata only, not confidential invention files. It requires a separately configured `OPENAI_API_KEY`, `MAIN_SERVICE_URL` and high-entropy `IP_GUARD_TOKEN`; its polling interval and model are configurable. API and hosting charges require explicit approval and spend controls. The worker code is committed but is not deployed or running; no API key or reviewer token is configured. The main application invalidates the previous independent review after any administrator evidence change, and only the separate reviewer credential can record its review result.
+
+
+## 27. Payment Rail Separation and Proposed Agent Routing Policy (2026-12-03)
+
+The payment system must distinguish GreenCo service-payment acceptance, GreenCo-owned company treasury, customer project budgets, customer brokerage funding, crypto merchant checkout and crypto investment transfers. These are separate economic purposes, ownership classes, accounts and ledgers; an agent must never route one category as another.
+
+The proposed routing policy (not yet approved or active) is maintained in `PROPOSED_AI_AGENT_PAYMENT_ROUTING_POLICY_2026-12-03.md`, supported by the official provider/network research in `PAYMENT_RAIL_RESEARCH_2026-12-03.md`.
+
+For service payments, Stripe remains the intended primary provider subject to completed merchant approval and launch gates. Published domestic options include cards at 2.9% + $0.30 and ACH Direct Debit at 0.8% capped at $5. ACH debit has return and authorization risk; a payer-initiated ACH credit push or supported RTP/FedNow payment may reduce processing cost but bank fees and account support must be checked. Cards and wallets are convenience alternatives. Crypto checkout remains disabled pending separate approval and processor/legal review.
+
+Company treasury transfers may move only between verified GreenCo-owned accounts. Routine ACH push is preferred where suitable; RTP/FedNow for urgent supported payments; wire for time-critical larger payments after dual approval and out-of-band beneficiary verification.
+
+Customer project funding remains customer-controlled. A customer using an optional investment/incubation route must fund their own brokerage account directly from a bank account in the same name, subject to broker eligibility and holds. GreenCo must not custody, pool, debit, transmit, invest or sweep those funds. Customer brokerage funding is not GreenCo revenue, not a service payment and not subject to the 5% product-sales participation.
+
+Crypto merchant payments and crypto investment transfers are distinct. If crypto merchant checkout is later approved, use an authorized provider with screening and transparent fiat settlement/refund limitations; no GreenCo self-custody wallet default. Concierge does not route customer investment crypto or brokerage transfers.
+
+The 5% GreenCo participation applies only to eligible completed product sales facilitated through GreenCo under signed terms. It does not apply to brokerage deposits, investment capital, investment gains, loans, grants or unrelated service revenue. Contract terms must define the fee base and treatment of taxes, shipping, discounts, provider fees, FX, refunds and chargebacks.
+
+All routing in this section is a proposal, not a live change. Provider activation, bank changes, crypto, payouts, refunds above policy limits, connected brokerage accounts, custody, stored balances, split settlements, investment services and any automated financial commitment require explicit human approval and applicable legal/provider review. Unknown settlement, identity mismatch, beneficiary changes, suspicious activity, sanctions alert or reconciliation mismatch must fail closed and escalate.
