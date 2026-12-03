@@ -88,6 +88,7 @@ The same signature construction is used for polling and acknowledgements; the me
 - A reply is queued for the trusted central connector; it does not itself accept a production order or authorize spending.
 - Local plant safety systems and qualified operators remain authoritative.
 - Deployment must enforce HTTPS, protect the database, keep credentials in a secret manager, and monitor access. Do not expose the endpoint over plaintext HTTP.
+- The signed polling, inbound delivery and acknowledgement routes reject requests unless the connection is TLS or the trusted deployment reverse proxy supplies `X-Forwarded-Proto: https`. The proxy must overwrite—not pass through—client-supplied forwarding headers.
 - Remote connector pairing, managed credential distribution, automated central polling and production TLS/proxy verification remain deployment/integration work.
 
 ## Current implementation status
