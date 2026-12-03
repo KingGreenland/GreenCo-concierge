@@ -220,3 +220,5 @@ Do not merge/deploy the entire feature chain as an unreviewed production change.
 - **Not live-ready until email delivery is configured:** Render environment variables required: `PUBLIC_BASE_URL` (trusted HTTPS site origin), `SMTP_HOST`, `SMTP_FROM`; optional `SMTP_PORT` (default 587), `SMTP_USERNAME`, and `SMTP_PASSWORD`. Store credentials only in Render environment settings, never in chat or source control.
 - Account email verification is still not implemented. Email reset proves access to the registered mailbox at the time of reset; do not represent existing email addresses as pre-verified.
 - Code is staged on `feature/emergency-dispatch-script`, not merged to `main` and not deployed. Production recovery requires email-provider setup, end-to-end delivery/reset/recovery tests, and release approval.
+
+- Additional safeguard: best-effort security notification emails are sent after password reset, backup-code generation, and backup-code account recovery when SMTP is configured. Delivery is asynchronous and does not block recovery.
