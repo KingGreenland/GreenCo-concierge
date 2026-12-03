@@ -229,6 +229,28 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertFalse(data["mailbox_access"])
         self.assertEqual(data["send_policy"], "owner_authorized_only")
 
+    def test_email_studio_exposes_owner_only_send_control(self):
+        status, _, body = self.get("/email")
+        page = body.decode("utf-8")
+        self.assertEqual(status, 200)
+        self.assertIn("Send through GreenCo (owner only)", page)
+        self.assertIn("/api/email/send", page)
+
+    def test_email_send_api_rejects_unauthenticated_visitors(self):
+        payload = json.dumps({
+            "to": "client@example.com", "subject": "Test", "body": "Test message"
+        }).encode()
+        connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+        connection.request("POST", "/api/email/send", body=payload, headers={
+            "Content-Type": "application/json", "Content-Length": str(len(payload)),
+            "Host": "127.0.0.1:%s" % self.server.server_address[1],
+        })
+        response = connection.getresponse()
+        data = json.loads(response.read())
+        self.assertEqual(response.status, 401)
+        self.assertIn("Administrator authentication required", data["error"])
+        connection.close()
+
     def test_unknown_route_returns_404(self):
         with self.assertRaises(HTTPError) as error:
             urlopen(self.base_url + "/not-a-route", timeout=3)
