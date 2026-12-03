@@ -43,3 +43,7 @@ The code currently detects common device requests and translates them into typed
 5. Add home-condition and security event alerting with freshness, offline detection, notification acknowledgement, and failure escalation.
 6. Review appliance control separately; keep remote ignition disabled.
 7. Add isolated adapter tests, threat modeling, audit logs, rollback, and explicit owner activation before any live device control.
+
+
+## Structured command conversion now included
+The concierge API now attaches a versioned `greenco.device-command.v1` proposal to recognized device requests. The proposal identifies device class, operation, optional target/time hints, authorization and capability-check state, confirmation requirement, policy disposition, execution state, and result-receipt placeholder. All proposals explicitly remain non-executing; authorization and device identity are not treated as verified. This gives future AI-written adapters a stable contract to implement and test against without allowing generated language conversion code to issue device commands directly.
