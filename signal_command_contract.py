@@ -54,7 +54,12 @@ def build_command_proposal(message: str, interpreted: dict) -> dict:
     time_hint = re.search(r"\b(?:at|for) (\d{1,2}(?::\d{2})?\s?(?:am|pm)?)\b", message, re.I)
     target_hint = target.group(1).strip() if target else None
     if target_hint:
-        target_hint = re.sub(r"\s+(?:tv|television|screen)$", "", target_hint, flags=re.I)
+        lowered_target = target_hint.lower()
+        for suffix in (" tv", " television", " screen"):
+            if lowered_target.endswith(suffix):
+                target_hint = target_hint[:-len(suffix)].strip()
+                break
+
     allowed = operation in DEVICE_OPERATIONS.get(device, set())
     blocked = (device, operation) in BLOCKED_OPERATIONS or interpreted.get("status") == "blocked"
 
