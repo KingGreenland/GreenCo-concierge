@@ -21,11 +21,11 @@ Step Two covers verification of PostgreSQL connectivity and protection of reposi
 - Existing tests cover health status honesty, disabled intake, admin authentication, and several input validation paths.
 - Public repository visibility is intentional per owner direction. Public source code must never contain secrets or customer records.
 
-## Connectivity result — not yet verified
+## Connectivity result — application connection verified
 
-The Render database's IP allowlist is empty. The hosted Render management connection is therefore blocked from querying PostgreSQL directly. This is a useful network restriction, not proof that the application-to-database connection is broken. The application uses its configured `DATABASE_URL` and a live `SELECT 1` health probe.
+The GitHub Actions public uptime monitor completed successfully on 2026-12-03 (run #2). Its application/PostgreSQL check passed for both `/health` and `/api/status`, including `database_connected: true`. The monitor also passed all listed public routes and confirmed the unauthenticated admin API remains private. This verifies the deployed application's connection to PostgreSQL at the time of the run.
 
-The web inspection client could not retrieve the production `/health` endpoint during this audit. The first successful scheduled GitHub monitor run or a direct owner check is still required to confirm `database_connected: true`.
+The Render database's external IP allowlist remains empty. The hosted Render management connection is therefore blocked from querying PostgreSQL directly. Preserve this restriction; it is not evidence of an application connectivity failure. Do not add a broad public IP allowlist.
 
 Do not add a broad public IP allowlist. If direct administrative database access is later required, use a narrowly scoped, temporary trusted IP and remove it after the task. Prefer the application's internal connection and health probe for routine verification.
 
@@ -34,7 +34,7 @@ Do not add a broad public IP allowlist. If direct administrative database access
 - CodeQL static analysis for Python on pushes, pull requests, weekly schedule and manual dispatch.
 - Dependabot weekly update checks for Python packages and GitHub Actions.
 
-These workflows have been committed but their first results must be reviewed. A workflow being present is not proof that a scan passed.
+First successful results verified 2026-12-03: CodeQL Python analysis run #7 completed successfully; the public uptime monitor run #2 completed successfully; regression test run #319 completed successfully. CodeQL job success confirms analysis completed, but the available connector did not expose the repository's alert list, so do not interpret job success alone as proof that there are zero findings. Dependabot configuration is committed; alert/update status still needs review.
 
 ## Remaining controls before customer data is enabled
 
@@ -69,3 +69,17 @@ No server migration, paid service, external IP allowlist change, or customer-dat
 - CodeQL Python analysis run #5 was still in progress at the time of this update; findings are not yet known.
 - Dependabot configuration is committed; no dependency update result has yet been reviewed.
 - The uptime monitor now also has a `push` trigger for `main`, in addition to its 15-minute schedule and manual trigger. No monitor run result was available during this audit, so the production database connection remains unverified.
+
+
+## Verification update — 2026-12-03
+
+- **Application-to-PostgreSQL:** verified by successful public monitor run #2; `/health` and `/api/status` both reported healthy application status and `database_connected: true`.
+- **Public routes and access boundary:** all routes in the monitor passed; unauthenticated admin API remained private.
+- **Regression tests:** run #319 passed.
+- **CodeQL:** run #7 completed successfully. Alert inventory remains unverified.
+- **Render deployment:** latest inspected deployment is live; the Render service is on the free plan, one instance, Ohio region. The Render health-check path remains unset in service configuration.
+- **Database management query:** still blocked for the hosted management connector by the empty external IP allowlist. No allowlist change was made.
+- **Remaining owner/security checks:** GitHub secret-scanning and push-protection settings; full Git history secret scan and any required credential rotation; Dependabot alert review; backup retention and restore test; database role/grant least-privilege review; privacy contact and separate participation-record retention schedule; field-level encryption assessment before confidential client materials are accepted.
+- **Operational limitation:** the application rate limiter is process-local and resets on restart; this is not a distributed abuse-control layer. Do not enable confidential customer intake until the remaining privacy/data-protection controls are addressed.
+
+**Step Two remains open.** Application connectivity and the initial CI/security-monitor runs are now verified, but the remaining checks above have not been completed. No payment, customer intake, paid infrastructure, or database network exposure was enabled.
