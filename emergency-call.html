@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>GreenCo Emergency Call</title>
+<style>
+:root{color-scheme:light}body{font:17px/1.55 system-ui,sans-serif;max-width:680px;margin:0 auto;padding:24px;color:#18251c;background:#f6f8f5}
+main{background:white;border:1px solid #d9e2d8;border-radius:18px;padding:22px}
+h1{font-size:1.55rem;margin-top:0}.urgent{background:#fff0ed;border:1px solid #c92d20;padding:14px;border-radius:12px}
+a.call{display:block;text-align:center;background:#b42318;color:white;font-size:1.3rem;font-weight:800;padding:18px;border-radius:12px;text-decoration:none;margin:18px 0}
+button{font:inherit;font-weight:650;padding:12px 16px;border-radius:10px;border:1px solid #526b58;background:#eef5eb;color:#17251a}
+#location{overflow-wrap:anywhere;background:#f1f4f0;padding:12px;border-radius:10px;min-height:3em}
+.small{font-size:.9rem;color:#47564a}
+</style></head>
+<body><main>
+<h1>Emergency assistance</h1>
+<div class="urgent"><strong>If someone may be having a heart attack, stroke, is unconscious, is not breathing, has severe bleeding, or is in immediate danger: call 911 now.</strong> Do not wait for this page or an AI assessment.</div>
+<a class="call" href="tel:911" aria-label="Call 911 now">Call 911 now</a>
+<h2>Share your current coordinates</h2>
+<p>Location is requested only when you press the button below. This page does not send coordinates to GreenCo, store them, or create a location history. You can call 911 without using this feature.</p>
+<button id="locate" type="button">Get my location for this emergency</button>
+<p id="location" role="status" aria-live="polite">Location has not been requested.</p>
+<p class="small">If coordinates appear, read them to the 911 dispatcher and state the accuracy shown. Coordinates may be approximate. Also tell the dispatcher the street address, building, floor, apartment, entrance, and callback number if known. Stay on the line and follow instructions.</p>
+<h2>What this feature can and cannot do</h2>
+<p>This web page opens the device's normal phone dialer. It does not place a call in the background, speak to the dispatcher, transmit coordinates to the dispatcher, or confirm that help has been dispatched. The caller must complete the call and communicate with the dispatcher.</p>
+</main>
+<script>
+(function(){
+ const button=document.getElementById('locate'), output=document.getElementById('location');
+ button.addEventListener('click',function(){
+   if(!navigator.geolocation){output.textContent='This browser does not provide location access. Call 911 and state your address or best-known location.';return;}
+   button.disabled=true;output.textContent='Requesting one-time location permission…';
+   navigator.geolocation.getCurrentPosition(function(pos){
+     const c=pos.coords;
+     output.textContent='Latitude: '+c.latitude.toFixed(6)+'; Longitude: '+c.longitude.toFixed(6)+'; reported accuracy: '+Math.round(c.accuracy)+' metres. Captured: '+new Date(pos.timestamp).toISOString()+'. Read these details to the dispatcher; they have not been sent to GreenCo.';
+     button.disabled=false;
+   },function(){
+     output.textContent='Location unavailable or permission denied. Call 911 now and provide your street address or best-known location.';
+     button.disabled=false;
+   },{enableHighAccuracy:true,timeout:8000,maximumAge:0});
+ });
+})();
+</script></body></html>
