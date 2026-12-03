@@ -64,8 +64,20 @@ def create_market_quote(payload):
     if not isinstance(payload, dict):
         raise PlatformRequestError("Provide a game scope and at least one target platform.")
     raw_targets = payload.get("platforms")
-    if raw_targets is None and payload.get("platform"):
-        raw_targets = [payload.get("platform")]
+    if raw_targets is None:
+        legacy = payload.get("platform")
+        aliases = {
+            None: ["web_html5"],
+            "web": ["web_html5"],
+            "windows": ["windows_pc_steam"],
+            "macos": ["macos_pc"],
+            "linux": ["linux_pc"],
+            "ios": ["ios_ipados"],
+            "android": ["android_google_play"],
+            "console": ["xbox_series"],
+            "cross_platform": ["web_html5", "windows_pc_steam", "ios_ipados", "android_google_play"]
+        }
+        raw_targets = aliases.get(legacy, [legacy])
     if not isinstance(raw_targets, list) or not 1 <= len(raw_targets) <= len(PLATFORM_CATALOG):
         raise PlatformRequestError("Select between 1 and %d target platforms." % len(PLATFORM_CATALOG))
     ids = []
