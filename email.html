@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>GreenCo Email Studio</title>
+<style>
+:root{color-scheme:dark;--bg:#08140e;--panel:#102219;--line:#294735;--text:#edf6ef;--muted:#a2b5a7;--lime:#baf477}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{width:min(820px,calc(100% - 32px));margin:36px auto}.top{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:22px}.top a{color:var(--lime)}.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:22px}
+h1{margin:0 0 6px;font-size:30px}.muted{color:var(--muted);font-size:13px}.grid{display:grid;gap:13px;margin-top:20px}label{display:grid;gap:6px;font-size:12px;color:#c5d7c9}
+input,textarea{width:100%;border:1px solid var(--line);border-radius:10px;background:#091910;color:var(--text);padding:11px;font:inherit}textarea{min-height:260px;resize:vertical}
+.actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:16px}button{border:1px solid var(--line);border-radius:99px;padding:10px 16px;background:#193324;color:var(--text);font-weight:700;cursor:pointer}button.primary{background:var(--lime);color:#102016;border-color:var(--lime)}button:disabled{opacity:.5;cursor:not-allowed}
+#status{min-height:24px;margin-top:12px;color:var(--lime);font-size:13px}.note{margin-top:18px;padding:12px;border-left:3px solid var(--lime);background:#baf4770d;color:#c5d7c9;font-size:12px}
+</style></head>
+<body><main>
+<div class="top"><a href="/">← GreenCo Concierge</a><span class="muted">Email Studio · Drafts remain yours</span></div>
+<section class="panel">
+<div class="muted">GREENCO COMMUNICATIONS</div><h1>Email Studio</h1>
+<p class="muted">Prepare a clear, professional message for Gmail or another email application. The Code Creator can use this shared message format as the email interface for approved project and service integrations.</p>
+<form id="composer" class="grid">
+<label>To<input id="to" type="email" maxlength="254" autocomplete="email" placeholder="recipient@example.com" required></label>
+<label>Subject<input id="subject" maxlength="180" placeholder="Subject" required></label>
+<label>Message<textarea id="body" maxlength="12000" placeholder="Write your message…" required></textarea></label>
+<div class="actions">
+<button class="primary" type="button" id="gmail">Open in Gmail</button>
+<button type="button" id="mailto">Open in default email app</button>
+<button type="button" id="copy">Copy message</button>
+<button type="button" id="clear">Clear</button>
+</div>
+</form>
+<div id="status" role="status" aria-live="polite"></div>
+<div class="note"><strong>Sending and connections:</strong> Opening Gmail prepares a draft; you review it and press Send in Gmail. GreenCo does not read your mailbox. Direct site delivery is reserved for authorized site operations and requires GreenCo SMTP configuration. Gmail API, Microsoft 365 and other provider account connections are not yet connected. Never paste passwords, API keys, bank details or other secrets into an email draft.</div>
+</section></main>
+<script>
+const $=id=>document.getElementById(id);
+function values(){return {to:$("to").value.trim(),subject:$("subject").value.trim(),body:$("body").value.trim()};}
+function valid(){const v=values();if(!v.to||!$("to").checkValidity()||!v.subject||!v.body){$("status").textContent="Enter a valid recipient, subject and message.";return false;}return true;}
+function gmailUrl(v){const q=new URLSearchParams({view:"cm",fs:"1",to:v.to,su:v.subject,body:v.body});return "https://mail.google.com/mail/?"+q.toString();}
+$("gmail").addEventListener("click",()=>{if(valid())window.open(gmailUrl(values()),"_blank","noopener,noreferrer");});
+$("mailto").addEventListener("click",()=>{if(valid()){const v=values();window.location.href="mailto:"+encodeURIComponent(v.to)+"?"+new URLSearchParams({subject:v.subject,body:v.body}).toString();}});
+$("copy").addEventListener("click",async()=>{if(!valid())return;const v=values();try{await navigator.clipboard.writeText("To: "+v.to+"\nSubject: "+v.subject+"\n\n"+v.body);$("status").textContent="Message copied."; }catch(e){$("status").textContent="Clipboard access unavailable; select and copy the fields manually.";}});
+$("clear").addEventListener("click",()=>{$("composer").reset();$("status").textContent="Draft cleared from this page.";});
+</script></body></html>
