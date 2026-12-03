@@ -26,7 +26,7 @@ from dataclasses import asdict
 from program_creation_ai import ProgramRequestError, ProgramSafetyBlock, create_program_plan
 
 STARTED_AT = time.time()
-VERSION = "0.8.6"
+VERSION = "0.8.7"
 ROOT = Path(__file__).resolve().parent
 RATE_WINDOW_SECONDS = 600
 RATE_MAX_REQUESTS = 5
