@@ -28,3 +28,915 @@ PARTICIPATION_DISCLOSURE_VERSION = "setup-disclosure-1.2"
 ALLOWED_PARTICIPATION_STATUSES = {"pending", "reviewing", "agreement_required", "approved", "declined"}
 
 PRIVACY = """<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Privacy | GreenCo Concierge</title><body style="font:16px/1.7 system-ui;max-width:760px;margin:60px auto;padding:0 22px;color:#203328"><p><a href="/">← GreenCo Concierge</a></p><h1>Privacy notice</h1><p>This website does not currently provide user accounts or payment processing. Online inquiry storage remains disabled until GreenCo completes configuration, testing and publication of its privacy contact details.</p><h2>When online inquiry intake is enabled</h2><p>GreenCo will collect the name, email address, area of interest and project message that a visitor submits, together with the submission time and inquiry status. This information will be used only to review, respond to and manage the inquiry.</p><p>Inquiry records are retained for 365 days from submission. Records older than 365 days are automatically deleted the next time the inquiry database is accessed; if the system is idle, cleanup may occur later. Status updates do not restart that period. Records may be retained longer only where required by law or necessary to establish, exercise or defend legal claims.</p><p>Before online intake is enabled, GreenCo will publish a privacy contact address for requests to access or delete inquiry information. Until then, the website form only prepares a message in the visitor's email application; the visitor chooses the recipient and sends it. The website does not receive or store that draft. The visitor's email provider may process it under its own privacy terms.</p><h2>Product participation registration</h2><p>When product participation registration is enabled, GreenCo will collect contact details, country, GreenCo product reference and name, optional product URL, sales platform, optional non-secret merchant/account, product/catalog and price/plan references, currency, and acknowledgement records. This information is used to review product eligibility and assess whether a supported transaction integration can be configured. The product's sales/transaction currency is recorded separately from its preferred payout currency. Registration is a setup request only; it does not authorize billing or payouts. An administrator may later record the accepting customer's email, external signature method and document reference, final terms hash, acceptance/effective/expiry timestamps and review note for a separately signed product agreement. A retention schedule and privacy contact covering registration and agreement records will be published before this registration is enabled.</p><p>Do not submit passwords, API keys, bank login details, payment-card details, private keys, sensitive personal information, or confidential materials through this website.</p><p><a href="/">Return to home</a></p></body></html>"""
+
+TERMS = """<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Terms | GreenCo Concierge</title><body style="font:16px/1.7 system-ui;max-width:760px;margin:60px auto;padding:0 22px;color:#203328"><p><a href="/">← GreenCo Concierge</a></p><h1>Website terms</h1><p>This website provides general information about GreenCo Concierge and potential service areas. Descriptions are informational and do not constitute an offer, contract, guarantee, or professional legal, financial, medical or engineering advice.</p><p>Specific services, scope, fees, timing and deliverables must be agreed in writing before paid work begins. Research summaries and AI-assisted outputs may contain errors and should be independently checked before consequential use.</p><p>AI systems may support research and coordination but do not independently authorize spending, contracts or consequential external actions.</p><h2>Marketplace and vendor commission</h2><p>GreenCo's planned platform commission is 5% of qualifying sales through the GreenCo marketplace/site and approved, connected outside-vendor sales channels. It applies to eligible GreenCo-created products and approved third-party vendor listings, not unrelated income or unconnected off-platform sales. The commission is not currently being collected: checkout, transaction tracking, payment splitting and vendor payouts remain inactive. Each vendor must receive and accept complete written terms before a covered listing is activated.</p><h2>Product release and intellectual property</h2><p>New products requiring GreenCo production, design or integration work must pass the documented security and intellectual-property release gate before production or public release. An AI reviewer can research and recommend but cannot replace qualified patent counsel or final human approval. The separate reviewer service is not represented as active until it is deployed and tested.</p><p>Online payments are not currently enabled. Do not send payment-card information through this website.</p><p>Use of this website must be lawful. Content may be updated as the business and services develop.</p><p><a href="/">Return to home</a></p></body></html>"""
+
+
+def intake_enabled():
+    return (
+        os.environ.get("INTAKE_ENABLED", "").strip().lower() == "true"
+        and bool(database.database_url())
+    )
+
+
+def complaint_intake_enabled():
+    return (
+        os.environ.get("COMPLAINT_INTAKE_ENABLED", "").strip().lower() == "true"
+        and bool(database.database_url())
+    )
+
+
+def participation_intake_enabled():
+    return (
+        os.environ.get("PARTICIPATION_INTAKE_ENABLED", "").strip().lower() == "true"
+        and bool(database.database_url())
+    )
+
+
+def independent_ip_guard_token():
+    return os.environ.get("IP_GUARD_TOKEN", "")
+
+
+
+def rate_limited(client_ip):
+    now = time.time()
+    with RATE_LOCK:
+        bucket = RATE_BUCKETS[client_ip]
+        while bucket and now - bucket[0] > RATE_WINDOW_SECONDS:
+            bucket.popleft()
+        if len(bucket) >= RATE_MAX_REQUESTS:
+            return True
+        bucket.append(now)
+        return False
+
+
+def clean_text(value, maximum):
+    if not isinstance(value, str):
+        return ""
+    return value.strip()[:maximum]
+
+
+class Handler(BaseHTTPRequestHandler):
+    def respond(self, status, content_type, body, no_store=False):
+        request_path = urlparse(self.path).path
+        private_pages = {"/admin", "/admin/complaints", "/ip-clearance", "/concierge-widget"}
+        if content_type == "text/html" and request_path not in private_pages and "</body>" in body:
+            body = body.replace(
+                "</body>",
+                '<div id="greenco-concierge-launcher" style="position:fixed;right:16px;bottom:16px;z-index:9998">'
+                '<button type="button" onclick="document.getElementById(\'greenco-concierge-frame\').style.display=\'block\';this.style.display=\'none\'" '
+                'style="border:0;border-radius:24px;padding:13px 18px;background:#baf477;color:#102016;font-weight:800;box-shadow:0 8px 24px #0008">Ask GreenCo</button></div>'
+                '<iframe id="greenco-concierge-frame" title="GreenCo conversational concierge" src="/concierge-widget" '
+                'style="display:block;position:fixed;right:16px;bottom:16px;width:360px;height:520px;max-width:calc(100vw - 24px);max-height:calc(100vh - 24px);border:0;z-index:9999;background:transparent" '
+                'allow="clipboard-read; clipboard-write"></iframe>'
+                '<script>window.addEventListener("message",function(e){if(e.data&&e.data.type==="greenco-concierge-minimize"){document.getElementById("greenco-concierge-frame").style.display="none";document.getElementById("greenco-concierge-launcher").style.display="block";}});</script>'
+                "</body>"
+            )
+        data = body.encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", content_type + "; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "SAMEORIGIN" if request_path == "/concierge-widget" else "DENY")
+        self.send_header("Referrer-Policy", "strict-origin-when-cross-origin")
+        self.send_header(
+            "Content-Security-Policy",
+            "default-src 'self'; img-src 'self' data:; "
+            "style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; "
+            "base-uri 'self'; form-action 'self' mailto:; "
+            + ("frame-ancestors 'self'" if request_path == "/concierge-widget" else "frame-ancestors 'none'")
+        )
+        self.send_header("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+        if no_store or content_type == "application/json":
+            self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def json_response(self, status, payload):
+        self.respond(status, "application/json", json.dumps(payload, default=str), no_store=True)
+
+    def read_json(self, max_bytes=16000):
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            return None
+        if length < 1 or length > max_bytes:
+            return None
+        try:
+            return json.loads(self.rfile.read(length).decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            return None
+
+    def authenticated_email(self):
+        origin = self.headers.get("Origin")
+        host = self.headers.get("Host", "")
+        if origin and origin not in ("https://" + host, "http://" + host):
+            return None
+        return owner_auth.session_email(self.headers.get("Cookie", ""))
+
+    def authorized(self):
+        return self.authenticated_email() is not None
+
+    def independent_guard_authorized(self):
+        configured = independent_ip_guard_token()
+        supplied = self.headers.get("Authorization", "")
+        if not configured or not supplied.startswith("Bearer "):
+            return False
+        return hmac.compare_digest(supplied[7:], configured)
+
+    def do_GET(self):
+        path = urlparse(self.path).path.rstrip("/") or "/"
+        evidence_file = re.fullmatch(r"/api/admin/complaints/(\d+)/evidence/(\d+)", path)
+        evidence_list = re.fullmatch(r"/api/admin/complaints/(\d+)/evidence", path)
+        if evidence_file or evidence_list:
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            try:
+                complaint_reporting.initialize()
+                report_id = int((evidence_file or evidence_list).group(1))
+                if evidence_list:
+                    self.json_response(200, {"evidence": complaint_reporting.list_evidence(report_id)})
+                else:
+                    evidence_id = int(evidence_file.group(2))
+                    item = complaint_reporting.get_evidence(report_id, evidence_id)
+                    if item is None:
+                        self.json_response(404, {"error": "Evidence file not found"})
+                        return
+                    complaint_reporting.record_evidence_access(report_id, evidence_id, self.authenticated_email())
+                    self.send_response(200)
+                    self.send_header("Content-Type", item["media_type"])
+                    self.send_header("Content-Length", str(item["byte_length"]))
+                    self.send_header("Content-Disposition", "attachment; filename*=UTF-8''" + __import__("urllib.parse", fromlist=["quote"]).quote(item["filename"]))
+                    self.send_header("X-Content-Type-Options", "nosniff")
+                    self.send_header("Cache-Control", "no-store")
+                    self.send_header("X-File-SHA256", item["sha256"])
+                    self.end_headers()
+                    self.wfile.write(bytes(item["content"]))
+            except Exception:
+                self.json_response(503, {"error": "Evidence is temporarily unavailable"})
+            return
+        if path == "/auth/login":
+            if not owner_auth.configured():
+                self.respond(503, "text/plain", "Owner sign-in is not configured. Contact the GreenCo administrator.", no_store=True)
+                return
+            try:
+                state, nonce = owner_auth.new_state()
+                location = owner_auth.login_url(state, nonce)
+                self.send_response(302)
+                self.send_header("Location", location)
+                self.send_header("Set-Cookie", owner_auth.STATE_COOKIE + "=" + state + "." + nonce + "; Max-Age=" + str(owner_auth.STATE_TTL_SECONDS) + "; Path=/auth/callback; Secure; HttpOnly; SameSite=Lax")
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+            except Exception:
+                self.respond(503, "text/plain", "Google owner sign-in is unavailable.", no_store=True)
+        elif path == "/auth/callback":
+            query = parse_qs(urlparse(self.path).query)
+            state = (query.get("state") or [""])[0]
+            code = (query.get("code") or [""])[0]
+            error = (query.get("error") or [""])[0]
+            from http.cookies import SimpleCookie
+            cookies = SimpleCookie()
+            cookies.load(self.headers.get("Cookie", ""))
+            state_value = cookies.get(owner_auth.STATE_COOKIE)
+            expected = state_value.value if state_value else ""
+            parts = expected.split(".", 1)
+            if error or not code or len(parts) != 2 or not hmac.compare_digest(state, parts[0]):
+                self.respond(400, "text/plain", "Google sign-in was cancelled or could not be verified. Return to the admin page and try again.", no_store=True)
+                return
+            try:
+                email = owner_auth.exchange_and_verify(code, parts[1])
+                session = owner_auth.make_session(email)
+                self.send_response(303)
+                self.send_header("Location", "/admin")
+                self.send_header("Set-Cookie", owner_auth.SESSION_COOKIE + "=" + session + "; Max-Age=" + str(owner_auth.SESSION_TTL_SECONDS) + "; Path=/; Secure; HttpOnly; SameSite=Strict")
+                self.send_header("Set-Cookie", owner_auth.STATE_COOKIE + "=; Max-Age=0; Path=/auth/callback; Secure; HttpOnly; SameSite=Lax")
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+            except PermissionError:
+                self.respond(403, "text/plain", "This Google account is not authorized for GreenCo administration.", no_store=True)
+            except Exception:
+                self.respond(400, "text/plain", "Google sign-in could not be verified. Return to the admin page and try again.", no_store=True)
+        elif path == "/auth/logout":
+            self.send_response(303)
+            self.send_header("Location", "/admin")
+            self.send_header("Set-Cookie", owner_auth.SESSION_COOKIE + "=; Max-Age=0; Path=/; Secure; HttpOnly; SameSite=Strict")
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+        if path == "/concierge-widget":
+            try:
+                page = (ROOT / "concierge-widget.html").read_text(encoding="utf-8")
+                self.respond(200, "text/html", page, no_store=True)
+            except OSError:
+                self.respond(500, "text/plain", "Concierge interface unavailable", no_store=True)
+        elif path == "/business-development":
+            # Tier 2 is a separate identity boundary. The existing owner/admin
+            # session is not accepted as Tier 2 authentication.
+            self.respond(
+                503,
+                "text/plain",
+                "GreenCo Business Development is closed until dedicated Tier 2 authentication, phishing-resistant MFA, step-up authorization, role separation and audit controls are implemented.",
+                no_store=True,
+            )
+        elif path in ("/", "/index.html"):
+            try:
+                page = (ROOT / "index.html").read_text(encoding="utf-8")
+                self.respond(200, "text/html", page)
+            except OSError:
+                self.respond(500, "text/plain", "Website page unavailable")
+        elif path in ("/concierge-avatar", "/concierge-avatar.html"):
+            try:
+                page = (ROOT / "concierge-avatar.html").read_text(encoding="utf-8")
+                self.respond(200, "text/html", page, no_store=True)
+            except OSError:
+                self.respond(500, "text/plain", "Concierge character studio unavailable", no_store=True)
+        elif path in ("/vendor-network", "/vendor-network.html"):
+            try:
+                page = (ROOT / "vendor-network.html").read_text(encoding="utf-8")
+                self.respond(200, "text/html", page)
+            except OSError:
+                self.respond(500, "text/plain", "Vendor network page unavailable")
+        elif path in ("/programs", "/programs.html"):
+            try:
+                page = (ROOT / "programs.html").read_text(encoding="utf-8")
+                self.respond(200, "text/html", page)
+            except OSError:
+                self.respond(500, "text/plain", "AI Program Studio page unavailable")
+        elif path in ("/products", "/products.html"):
+            try:
+                page = (ROOT / "products.html").read_text(encoding="utf-8")
+                self.respond(200, "text/html", page)
+            except OSError:
+                self.respond(500, "text/plain", "Product sales page unavailable")
+        elif path in ("/funding", "/funding.html"):
+            try:
+                page = (ROOT / "funding.html").read_text(encoding="utf-8")
+                self.respond(200, "text/html", page)
+            except OSError:
+                self.respond(500, "text/plain", "Funding and Markets page unavailable")
+        elif path == "/admin":
+            try:
+                page = (ROOT / "admin.html").read_text(encoding="utf-8")
+                self.respond(200, "text/html", page, no_store=True)
+            except OSError:
+                self.respond(500, "text/plain", "Admin page unavailable", no_store=True)
+        elif path == "/report":
+            try:
+                page = (ROOT / "complaint-report.html").read_text(encoding="utf-8")
+                self.respond(200, "text/html", page, no_store=True)
+            except OSError:
+                self.respond(500, "text/plain", "Complaint report page unavailable", no_store=True)
+        elif path == "/admin/complaints":
+            if not self.authorized():
+                self.respond(401, "text/plain", "Administrator authentication required", no_store=True)
+            else:
+                try:
+                    page = (ROOT / "complaint-admin.html").read_text(encoding="utf-8")
+                    self.respond(200, "text/html", page, no_store=True)
+                except OSError:
+                    self.respond(500, "text/plain", "Complaint review page unavailable", no_store=True)
+        elif path == "/api/admin/complaints":
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+            else:
+                try:
+                    complaint_reporting.initialize()
+                    self.json_response(200, {"reports": complaint_reporting.list_reports()})
+                except Exception:
+                    self.json_response(503, {"error": "Complaint queue is unavailable"})
+        elif path == "/participation":
+            try:
+                page = (ROOT / "participation.html").read_text(encoding="utf-8")
+                self.respond(200, "text/html", page)
+            except OSError:
+                self.respond(500, "text/plain", "Participation registration is unavailable")
+        elif path == "/api/admin/auth-check":
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+            else:
+                self.json_response(200, {"authenticated": True, "email": self.authenticated_email()})
+        elif path == "/api/admin/participation-products":
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+            elif not database.database_url():
+                self.json_response(503, {"error": "Participation database is not configured"})
+            else:
+                try:
+                    database.initialize()
+                    self.json_response(200, {"products": database.list_participation_products()})
+                except Exception:
+                    self.json_response(503, {"error": "Product registry is temporarily unavailable"})
+        elif path == "/api/admin/participation-agreements":
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+            elif not database.database_url():
+                self.json_response(503, {"error": "Participation database is not configured"})
+            else:
+                try:
+                    database.initialize()
+                    self.json_response(200, {"agreements": database.list_participation_agreements()})
+                except Exception:
+                    self.json_response(503, {"error": "Agreement records are temporarily unavailable"})
+        elif path == "/api/admin/participation-transactions":
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+            elif not database.database_url():
+                self.json_response(503, {"error": "Participation database is not configured"})
+            else:
+                try:
+                    database.initialize()
+                    self.json_response(200, {"transactions": database.list_participation_transactions()})
+                except Exception:
+                    self.json_response(503, {"error": "Transaction ledger is temporarily unavailable"})
+        elif path == "/api/admin/participation-adjustments":
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+            elif not database.database_url():
+                self.json_response(503, {"error": "Participation database is not configured"})
+            else:
+                try:
+                    database.initialize()
+                    self.json_response(200, {"adjustments": database.list_participation_adjustments()})
+                except Exception:
+                    self.json_response(503, {"error": "Transaction adjustments are temporarily unavailable"})
+        elif path == "/api/admin/participation-enrollments":
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+            elif not database.database_url():
+                self.json_response(503, {"error": "Participation database is not configured"})
+            else:
+                try:
+                    database.initialize()
+                    rows = database.list_participation_enrollments()
+                    self.json_response(200, {"enrollments": rows})
+                except Exception:
+                    self.json_response(503, {"error": "Participation enrollment records are temporarily unavailable"})
+        elif path in ("/ip-clearance", "/ip-clearance.html"):
+            if not self.authorized():
+                self.json_response(401, {"error": "GreenCo owner authentication required"})
+            else:
+                try:
+                    page = (ROOT / "ip-clearance.html").read_text(encoding="utf-8")
+                    self.respond(200, "text/html", page, no_store=True)
+                except OSError:
+                    self.respond(500, "text/plain", "IP clearance console unavailable", no_store=True)
+        elif path == "/api/internal/ip-guard/cases":
+            if not self.independent_guard_authorized():
+                self.json_response(401, {"error": "Independent IP reviewer authentication required"})
+            elif not database.database_url():
+                self.json_response(503, {"error": "IP clearance database is not configured"})
+            else:
+                try:
+                    database.initialize()
+                    cases = database.list_ip_clearance_cases()
+                    self.json_response(200, {"cases": [case for case in cases if case["independent_review_status"] == "pending"]})
+                except Exception:
+                    self.json_response(503, {"error": "Independent IP review queue is temporarily unavailable"})
+        elif path == "/api/admin/ip-clearance":
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+            elif not database.database_url():
+                self.json_response(503, {"error": "IP clearance database is not configured"})
+            else:
+                try:
+                    database.initialize()
+                    self.json_response(200, {"cases": database.list_ip_clearance_cases()})
+                except Exception:
+                    self.json_response(503, {"error": "IP clearance registry is temporarily unavailable"})
+        elif path.startswith("/api/admin/ip-clearance/") and path.endswith("/events"):
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+            elif not database.database_url():
+                self.json_response(503, {"error": "IP clearance database is not configured"})
+            else:
+                product_id = path[len("/api/admin/ip-clearance/"):-len("/events")].strip("/")
+                if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,79}", product_id):
+                    self.json_response(400, {"error": "Invalid product reference"})
+                else:
+                    try:
+                        database.initialize()
+                        self.json_response(200, {"events": database.list_ip_clearance_events(product_id)})
+                    except Exception:
+                        self.json_response(503, {"error": "IP audit history is temporarily unavailable"})
+        elif path.startswith("/api/admin/production-release-check/"):
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+            elif not database.database_url():
+                self.json_response(503, {"error": "IP clearance database is not configured"})
+            else:
+                product_id = path.rsplit("/", 1)[-1]
+                if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,79}", product_id):
+                    self.json_response(400, {"error": "Invalid product reference"})
+                else:
+                    try:
+                        database.initialize()
+                        self.json_response(200, {"product_id": product_id, "production_release": database.production_release_decision(product_id)})
+                    except Exception:
+                        self.json_response(503, {"error": "Production release check is temporarily unavailable"})
+        elif path == "/privacy":
+            self.respond(200, "text/html", PRIVACY)
+        elif path == "/terms":
+            self.respond(200, "text/html", TERMS)
+        elif path == "/api/admin/inquiries":
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+            elif not intake_enabled():
+                self.json_response(503, {"error": "Inquiry storage is not enabled"})
+            else:
+                try:
+                    database.initialize()
+                    rows = database.list_inquiries()
+                    self.json_response(200, {"inquiries": rows})
+                except Exception:
+                    self.json_response(503, {"error": "Inquiry database is temporarily unavailable"})
+        elif path in ("/health", "/api/status"):
+            storage_ready = intake_enabled()
+            # Minimal read-only query; only a boolean is exposed, never connection details.
+            db_connected = database.ping()
+            body = {
+                "status": "ok", "service": "greenco-concierge", "version": VERSION,
+                "uptime_seconds": int(time.time() - STARTED_AT),
+                "database_connected": db_connected,
+                "capabilities": {
+                    "website": True, "responsive_navigation": True,
+                    "service_details": True, "inquiry_draft": True,
+                    "inquiry_storage": storage_ready,
+                    "admin_queue": storage_ready and owner_auth.configured(),
+                    "owner_authentication": owner_auth.configured(),
+                    "accounts": False, "payments": False, "transaction_billing": False, "provider_webhooks": False, "participation_registration": participation_intake_enabled(), "ai_agent_runtime": False, "program_creation_planning": True, "program_code_generation": False, "program_code_execution": False, "program_deployment": False, "ip_clearance_gate": False, "ip_clearance_database_connected": db_connected, "independent_ip_guard_token_configured": bool(independent_ip_guard_token()), "independent_ip_guard_active": False
+                },
+                # These flags remain false until each payment rail is integrated,
+                # provider-approved, tested and explicitly enabled for launch.
+                "payment_methods": {
+                    "stripe_cards": False,
+                    "ach": False,
+                    "instant_bank": False,
+                    "bank_transfer": False,
+                    "wire": False,
+                    "stablecoin": False,
+                    "bitcoin": False,
+                    "instant_transfer": False,
+                    "investment_transfers": False
+                }
+            }
+            self.json_response(200, body)
+        else:
+            self.respond(404, "text/plain", "Page not found")
+
+    def do_POST(self):
+        path = urlparse(self.path).path.rstrip("/")
+        if path == "/api/concierge/command":
+            # Stateless, bounded intent routing only. No profile or conversation data is stored.
+            if rate_limited(self.client_address[0]):
+                self.json_response(429, {"error": "Please pause briefly before trying another request."})
+                return
+            payload = self.read_json(8000)
+            if not isinstance(payload, dict):
+                self.json_response(400, {"error": "Send a short request in plain language."})
+                return
+            try:
+                import concierge_navigation
+                result = concierge_navigation.resolve_command(
+                    payload.get("message", ""),
+                    current_path=payload.get("current_path", "/"),
+                    conversation=payload.get("conversation", []),
+                    permitted_areas=payload.get("permitted_areas", []),
+                )
+                self.json_response(200, result)
+            except concierge_navigation.ConciergeCommandError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception:
+                self.json_response(503, {"error": "The concierge could not interpret that request right now."})
+            return
+        if path == "/api/complaints":
+            if not complaint_intake_enabled():
+                self.json_response(503, {"error": "Complaint intake is not enabled yet. GreenCo has not activated public evidence storage."})
+                return
+            if rate_limited(self.client_address[0]):
+                self.json_response(429, {"error": "Too many reports from this connection. Please try again later."})
+                return
+            payload = self.read_json(7 * 1024 * 1024)
+            if not isinstance(payload, dict):
+                self.json_response(400, {"error": "Provide a valid complaint report."})
+                return
+            try:
+                complaint_reporting.initialize()
+                record = complaint_reporting.create_report(payload)
+                self.json_response(201, {"status": "received", "report": record})
+            except complaint_reporting.ComplaintValidationError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception:
+                self.json_response(503, {"error": "Report could not be securely saved. Please retry later."})
+            return
+        if path == "/api/admin/complaints/disclosures":
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            payload = self.read_json(4000)
+            if not isinstance(payload, dict) or not isinstance(payload.get("report_id"), int):
+                self.json_response(400, {"error": "A valid report ID is required"})
+                return
+            try:
+                complaint_reporting.initialize()
+                record = complaint_reporting.record_disclosure(
+                    payload["report_id"], payload.get("authority"),
+                    payload.get("legal_basis"), self.authenticated_email()
+                )
+                if record is None:
+                    self.json_response(404, {"error": "Complaint report not found"})
+                else:
+                    self.json_response(201, {"status": "disclosure_recorded", "report_ref": record["public_ref"],
+                                             "message": "Disclosure decision recorded; no information was transmitted."})
+            except complaint_reporting.ComplaintValidationError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception:
+                self.json_response(503, {"error": "Disclosure record could not be saved"})
+            return
+        if path == "/api/programs/plan":
+            # This endpoint creates a plan only. It does not call an LLM, persist
+            # the brief, execute code, connect to customer systems, or deploy.
+            if rate_limited(self.client_address[0]):
+                self.json_response(429, {"error": "Too many requests. Please try again later."})
+                return
+            payload = self.read_json(16000)
+            if not isinstance(payload, dict):
+                self.json_response(400, {"error": "Provide a valid program brief."})
+                return
+            try:
+                plan = create_program_plan(payload)
+                self.json_response(200, {"plan": asdict(plan)})
+            except ProgramSafetyBlock as exc:
+                self.json_response(403, {"error": str(exc), "status": "blocked"})
+            except ProgramRequestError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception:
+                self.json_response(503, {"error": "Program planning is temporarily unavailable."})
+            return
+        if path == "/api/internal/ip-guard/review":
+            if not self.independent_guard_authorized():
+                self.json_response(401, {"error": "Independent IP reviewer authentication required"})
+                return
+            if not database.database_url():
+                self.json_response(503, {"error": "IP clearance database is not configured"})
+                return
+            payload = self.read_json(3000)
+            if not isinstance(payload, dict):
+                self.json_response(400, {"error": "Invalid independent review record"})
+                return
+            status = payload.get("independent_review_status")
+            evidence = clean_text(payload.get("independent_review_ref"), 1000)
+            if status not in {"blocked", "passed"} or not evidence:
+                self.json_response(400, {"error": "A blocked/passed result and independent evidence reference are required"})
+                return
+            try:
+                database.initialize()
+                record = database.update_ip_clearance_case(
+                    clean_text(payload.get("product_id"), 80),
+                    {
+                        "independent_review_status": status,
+                        "independent_review_ref": evidence,
+                        "independent_review_summary": clean_text(payload.get("independent_review_summary"), 5000),
+                        "independent_review_sources": payload.get("independent_review_sources", []),
+                    },
+                    actor_type="independent_guard",
+                )
+                if record is None:
+                    self.json_response(404, {"error": "IP clearance case not found"})
+                else:
+                    self.json_response(200, {"case": record})
+            except ValueError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception:
+                self.json_response(503, {"error": "Independent IP review could not be recorded"})
+            return
+        if path == "/api/admin/ip-clearance":
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            if not database.database_url():
+                self.json_response(503, {"error": "IP clearance database is not configured"})
+                return
+            payload = self.read_json(5000)
+            if not isinstance(payload, dict):
+                self.json_response(400, {"error": "Invalid IP clearance case"})
+                return
+            try:
+                database.initialize()
+                record = database.create_ip_clearance_case({
+                    "product_id": clean_text(payload.get("product_id"), 80),
+                    "product_name": clean_text(payload.get("product_name"), 180),
+                    "creator_reference": clean_text(payload.get("creator_reference"), 180),
+                })
+                self.json_response(201, {"case": record})
+            except ValueError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception:
+                self.json_response(503, {"error": "IP clearance case could not be created"})
+            return
+        if path == "/api/admin/participation-agreements":
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            if not database.database_url():
+                self.json_response(503, {"error": "Participation database is not configured"})
+                return
+            payload = self.read_json(5000)
+            if not isinstance(payload, dict):
+                self.json_response(400, {"error": "Invalid agreement record"})
+                return
+            import secrets
+            data = {
+                "agreement_ref": "GCA-" + secrets.token_hex(8).upper(),
+                "product_id": clean_text(payload.get("product_id"), 80),
+                "version": clean_text(payload.get("version"), 40),
+                "terms_sha256": clean_text(payload.get("terms_sha256"), 64),
+                "accepted_by_email": clean_text(payload.get("accepted_by_email"), 180).lower(),
+                "acceptance_method": clean_text(payload.get("acceptance_method"), 80),
+                "acceptance_evidence_ref": clean_text(payload.get("acceptance_evidence_ref"), 240),
+                "accepted_at": clean_text(payload.get("accepted_at"), 64),
+                "effective_at": clean_text(payload.get("effective_at"), 64),
+                "expires_at": clean_text(payload.get("expires_at"), 64) or None,
+                "review_note": clean_text(payload.get("review_note"), 1000),
+            }
+            try:
+                database.initialize()
+                record = database.record_external_participation_agreement(data)
+                self.json_response(201, {"agreement": record})
+            except ValueError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception:
+                self.json_response(503, {"error": "Agreement acceptance evidence could not be recorded"})
+            return
+        if path == "/api/participation/enrollments":
+            if not participation_intake_enabled():
+                self.json_response(503, {"error": "Participation registration is not open yet."})
+                return
+            if rate_limited(self.client_address[0]):
+                self.json_response(429, {"error": "Too many submissions. Please try again later."})
+                return
+            payload = self.read_json(12000)
+            if not isinstance(payload, dict):
+                self.json_response(400, {"error": "Invalid request"})
+                return
+            def field(key, maximum):
+                return clean_text(payload.get(key), maximum)
+            name = field("full_name", 120)
+            email = field("email", 180).lower()
+            business = field("business_name", 160) or None
+            country = field("country_code", 100)
+            product_id = field("product_id", 80)
+            product_name = field("product_name", 180)
+            product_url = field("product_url", 500) or None
+            platform = field("sales_platform", 120)
+            payment_provider = field("payment_provider", 120)
+            platform_ref = field("platform_account_ref", 180) or None
+            platform_product_ref = field("platform_product_ref", 180) or None
+            platform_price_ref = field("platform_price_ref", 180) or None
+            transaction_currency = field("transaction_currency", 24).upper()
+            payout_currency = field("payout_currency", 24).upper() or transaction_currency
+            if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,79}", product_id):
+                self.json_response(400, {"error": "Use the GreenCo product reference supplied with delivery."})
+                return
+            if not all([name, email, country, product_id, product_name, platform, payment_provider, transaction_currency]):
+                self.json_response(400, {"error": "Complete all required fields."})
+                return
+            if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
+                self.json_response(400, {"error": "Enter a valid email address."})
+                return
+            if product_url and not re.fullmatch(r"https://[^\s]+", product_url):
+                self.json_response(400, {"error": "Product URL must begin with https://"})
+                return
+            if payload.get("website"):
+                self.json_response(201, {"status": "received"})
+                return
+            if payload.get("disclosure_acknowledged") is not True or payload.get("setup_only_acknowledged") is not True:
+                self.json_response(400, {"error": "Both acknowledgements are required."})
+                return
+            import secrets
+            data = {
+                "enrollment_ref": "GCP-" + secrets.token_hex(8).upper(),
+                "full_name": name, "email": email, "business_name": business,
+                "country_code": country, "product_id": product_id,
+                "product_name": product_name, "product_url": product_url,
+                "sales_platform": platform, "payment_provider": payment_provider,
+                "platform_account_ref": platform_ref,
+                "platform_product_ref": platform_product_ref,
+                "platform_price_ref": platform_price_ref,
+                "transaction_currency": transaction_currency,
+                "payout_currency": payout_currency,
+                "disclosure_version": PARTICIPATION_DISCLOSURE_VERSION,
+                "disclosure_acknowledged": True, "setup_only_acknowledged": True,
+            }
+            try:
+                database.initialize()
+                record = database.create_participation_enrollment(data)
+                self.json_response(201, {"status": "received", "reference": record["enrollment_ref"]})
+            except Exception:
+                self.json_response(503, {"error": "We could not save the registration. Please try again later."})
+            return
+        if path != "/api/inquiries":
+            self.json_response(404, {"error": "Not found"})
+            return
+        if not intake_enabled():
+            self.json_response(503, {"error": "Online inquiry submission is not enabled yet. Use the email draft instead."})
+            return
+        if rate_limited(self.client_address[0]):
+            self.json_response(429, {"error": "Too many submissions. Please try again later."})
+            return
+        payload = self.read_json()
+        if not isinstance(payload, dict):
+            self.json_response(400, {"error": "Invalid request"})
+            return
+        # A filled honeypot is treated as a successful submission but discarded.
+        if clean_text(payload.get("website"), 200):
+            self.json_response(201, {"status": "received"})
+            return
+        name = clean_text(payload.get("name"), 100)
+        email = clean_text(payload.get("email"), 160).lower()
+        interest = clean_text(payload.get("interest"), 120)
+        message = clean_text(payload.get("message"), 3000)
+        if not name or not email or not interest or not message:
+            self.json_response(400, {"error": "Please complete all required fields."})
+            return
+        if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
+            self.json_response(400, {"error": "Enter a valid email address."})
+            return
+        try:
+            database.initialize()
+            record = database.create_inquiry(name, email, interest, message)
+            self.json_response(201, {"status": "received", "id": record["id"]})
+        except Exception:
+            self.json_response(503, {"error": "We could not save your inquiry. Please use the email draft instead."})
+
+    def do_PATCH(self):
+        complaint_match = re.fullmatch(r"/api/admin/complaints/(\d+)", urlparse(self.path).path.rstrip("/"))
+        if complaint_match:
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            payload = self.read_json(3000)
+            if not isinstance(payload, dict):
+                self.json_response(400, {"error": "Invalid complaint update"})
+                return
+            try:
+                complaint_reporting.initialize()
+                record = complaint_reporting.update_report(
+                    int(complaint_match.group(1)), payload.get("status"),
+                    clean_text(payload.get("note"), 1000), actor="administrator"
+                )
+                if record is None:
+                    self.json_response(404, {"error": "Complaint report not found"})
+                else:
+                    self.json_response(200, {"report": record})
+            except complaint_reporting.ComplaintValidationError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception:
+                self.json_response(503, {"error": "Complaint update could not be saved"})
+            return
+
+        ip_match = re.fullmatch(r"/api/admin/ip-clearance/([^/]+)", urlparse(self.path).path.rstrip("/"))
+        if ip_match:
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            if not database.database_url():
+                self.json_response(503, {"error": "IP clearance database is not configured"})
+                return
+            payload = self.read_json(6000)
+            if not isinstance(payload, dict):
+                self.json_response(400, {"error": "Invalid IP clearance update"})
+                return
+            try:
+                database.initialize()
+                record = database.update_ip_clearance_case(
+                    ip_match.group(1),
+                    {key: payload[key] for key in (
+                        "protection_route", "patent_search_status", "protection_package_presented",
+                        "rights_status", "rights_evidence_ref", "jurisdictions", "ownership_verified",
+                        "confidentiality_reviewed", "public_disclosure_reviewed",
+                        "freedom_to_operate_status", "counsel_review_ref",
+                        "implementation_verified", "owner_approval",
+                    ) if key in payload},
+                    actor_type="administrator",
+                )
+                if record is None:
+                    self.json_response(404, {"error": "IP clearance case not found"})
+                else:
+                    self.json_response(200, {"case": record})
+            except ValueError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception:
+                self.json_response(503, {"error": "IP clearance update could not be saved"})
+            return
+        mapping_match = re.fullmatch(r"/api/admin/participation-products/([^/]+)/provider-mapping", urlparse(self.path).path.rstrip("/"))
+        if mapping_match:
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            if not database.database_url():
+                self.json_response(503, {"error": "Participation database is not configured"})
+                return
+            payload = self.read_json(3000)
+            if not isinstance(payload, dict):
+                self.json_response(400, {"error": "Invalid request"})
+                return
+            try:
+                database.initialize()
+                record = database.update_participation_provider_mapping(
+                    mapping_match.group(1),
+                    payload.get("provider_account_ref"),
+                    payload.get("provider_product_ref"),
+                    payload.get("provider_price_ref"),
+                    clean_text(payload.get("review_note"), 1000),
+                )
+                if record is None:
+                    self.json_response(404, {"error": "Product not found"})
+                else:
+                    self.json_response(200, {"product": record})
+            except ValueError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception:
+                self.json_response(503, {"error": "Provider mapping could not be saved"})
+            return
+        product_match = re.fullmatch(r"/api/admin/participation-products/([^/]+)", urlparse(self.path).path.rstrip("/"))
+        if product_match:
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            if not database.database_url():
+                self.json_response(503, {"error": "Participation database is not configured"})
+                return
+            payload = self.read_json(3000)
+            verification = payload.get("product_verification_status") if isinstance(payload, dict) else None
+            provider = payload.get("provider_coverage_status") if isinstance(payload, dict) else None
+            note = clean_text(payload.get("review_note"), 1000) if isinstance(payload, dict) else ""
+            if verification not in {"pending", "verified", "rejected"} or provider not in {"pending", "supported", "unsupported", "review_required"}:
+                self.json_response(400, {"error": "Invalid product or provider review status"})
+                return
+            try:
+                database.initialize()
+                record = database.update_participation_product_review(product_match.group(1), verification, provider, note or None)
+                if record is None:
+                    self.json_response(404, {"error": "Product not found"})
+                else:
+                    self.json_response(200, {"product": record})
+            except Exception:
+                self.json_response(503, {"error": "Product review could not be saved"})
+            return
+        participation_match = re.fullmatch(r"/api/admin/participation-enrollments/(\d+)", urlparse(self.path).path.rstrip("/"))
+        if participation_match:
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            if not database.database_url():
+                self.json_response(503, {"error": "Participation database is not configured"})
+                return
+            payload = self.read_json(2000)
+            status = payload.get("status") if isinstance(payload, dict) else None
+            if status not in ALLOWED_PARTICIPATION_STATUSES:
+                self.json_response(400, {"error": "Invalid participation status"})
+                return
+            try:
+                database.initialize()
+                record = database.update_participation_enrollment_status(int(participation_match.group(1)), status)
+                if record is None:
+                    self.json_response(404, {"error": "Participation registration not found"})
+                else:
+                    self.json_response(200, {"enrollment": record})
+            except Exception:
+                self.json_response(503, {"error": "Participation registration is temporarily unavailable"})
+            return
+        match = re.fullmatch(r"/api/admin/inquiries/(\d+)", urlparse(self.path).path.rstrip("/"))
+        if not match:
+            self.json_response(404, {"error": "Not found"})
+            return
+        if not self.authorized():
+            self.json_response(401, {"error": "Administrator authentication required"})
+            return
+        if not intake_enabled():
+            self.json_response(503, {"error": "Inquiry storage is not enabled"})
+            return
+        payload = self.read_json(2000)
+        status = payload.get("status") if isinstance(payload, dict) else None
+        if status not in ALLOWED_STATUSES:
+            self.json_response(400, {"error": "Invalid inquiry status"})
+            return
+        try:
+            database.initialize()
+            record = database.update_inquiry_status(int(match.group(1)), status)
+            if record is None:
+                self.json_response(404, {"error": "Inquiry not found"})
+            else:
+                self.json_response(200, {"inquiry": record})
+        except Exception:
+            self.json_response(503, {"error": "Inquiry database is temporarily unavailable"})
+
+    def log_message(self, fmt, *args):
+        print("%s - %s" % (self.address_string(), fmt % args))
+
+
+if __name__ == "__main__":
+    port = int(os.environ.get("PORT", "10000"))
+    server = ThreadingHTTPServer(("0.0.0.0", port), Handler)
+    print("GreenCo Concierge v%s listening on port %s" % (VERSION, port))
+    server.serve_forever()
