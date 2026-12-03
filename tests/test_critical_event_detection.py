@@ -32,6 +32,29 @@ class CriticalEventScreenTests(unittest.TestCase):
         self.assertEqual(result["screening_result"], "not_determined")
         self.assertIn("does not rule out", result["instruction"])
 
+    def test_omitted_observations_remain_unknown(self):
+        result = screen_critical_event(BASE)
+        self.assertEqual(result["input_completeness"], "partial_or_unknown")
+        self.assertIn("chest_discomfort", result["unknown_observations"])
+
+    def test_explicit_negative_observations_are_complete(self):
+        payload = {**BASE, **{field: False for field in (
+            "chest_discomfort", "upper_body_discomfort", "shortness_of_breath",
+            "cold_sweat", "nausea", "lightheadedness", "sudden_balance_loss",
+            "sudden_vision_change", "face_drooping", "one_sided_arm_weakness",
+            "speech_difficulty", "sudden_confusion", "unresponsive",
+            "absent_or_abnormal_breathing", "onset_sudden",
+        )}}
+        result = screen_critical_event(payload)
+        self.assertEqual(result["input_completeness"], "all_fields_reported")
+        self.assertEqual(result["unknown_observations"], [])
+
+    def test_timestamp_must_be_timezone_aware_iso8601(self):
+        with self.assertRaises(ValueError):
+            screen_critical_event({**BASE, "observed_at": "not-a-date"})
+        with self.assertRaises(ValueError):
+            screen_critical_event({**BASE, "observed_at": "2026-12-03T12:00:00"})
+
     def test_invalid_source_rejected(self):
         with self.assertRaises(ValueError):
             screen_critical_event({**BASE, "source": "guess"})
