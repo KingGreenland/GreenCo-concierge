@@ -76,7 +76,7 @@ input,textarea{box-sizing:border-box;width:100%;font:inherit;padding:10px;border
      const captured=new Date(pos.timestamp).toISOString();
      const coordinateText=c.latitude.toFixed(6)+', '+c.longitude.toFixed(6)+' (reported accuracy '+Math.round(c.accuracy)+' metres; captured '+captured+')';
      document.getElementById('coords').value=coordinateText;
-     output.textContent='Current device coordinates: '+coordinateText+'. Automatically added to the dispatcher statement. These coordinates may be approximate and have not been sent to GreenCo.';
+     output.textContent='Current device coordinates: '+coordinateText+'. Automatically added to the dispatcher statement. These coordinates may be approximate and have not been sent to GreenCo or stored.';
      button.disabled=false;
    },function(){
      output.textContent='Location unavailable or permission denied. Call 911 now and provide your street address or best-known location.';
