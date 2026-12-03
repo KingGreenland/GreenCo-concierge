@@ -32,6 +32,8 @@ class GameCreationTests(unittest.TestCase):
         self.assertEqual(quote['platform_porting_budget']['selected_platform_count'], 3)
         self.assertEqual(quote['platform_porting_budget']['market_low_usd'], 16600)
         self.assertEqual(quote['platform_porting_budget']['market_high_usd'], 80000)
+        self.assertEqual(sum(item['market_adaptation_low_usd'] for item in quote['selected_platforms']), 16600)
+        self.assertEqual(sum(item['market_adaptation_high_usd'] for item in quote['selected_platforms']), 80000)
         self.assertFalse(quote['commercial_policy']['automatic_charge'])
         self.assertFalse(quote['brand_and_trademark_policy']['platform_logos_or_trade_dress_included'])
         self.assertIn(100, [fee['amount_usd'] for fee in quote['published_third_party_fees']])
