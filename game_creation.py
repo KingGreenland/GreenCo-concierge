@@ -3,6 +3,8 @@
 This module creates structured plans only. It does not generate executable game
 code, download assets, run builds, publish games, or access external accounts.
 """
+import html
+import json
 import re
 
 MAX_BRIEF = 4000
@@ -78,4 +80,70 @@ def create_game_plan(payload):
             "asset_generation": False,
             "build_and_publish": False
         }
+    }
+
+
+def generate_html5_prototype(payload):
+    """Generate a self-contained, safe starter game file for browser platforms.
+
+    This is a deterministic playable starter template, not model-generated
+    concept-specific game logic or a native platform build.
+    """
+    plan = create_game_plan(payload)
+    if plan["target_platform"] not in {"web", "cross_platform"}:
+        raise GameRequestError("The built-in starter project currently targets web or cross-platform browser delivery.")
+    title = html.escape(plan["concept"][:100], quote=True)
+    concept_js = json.dumps(plan["concept"][:500])
+    source = """<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GreenCo Game Prototype</title>
+<style>
+body{margin:0;background:#101b15;color:#eff7ef;font:16px system-ui;display:grid;place-items:center;min-height:100vh}
+main{width:min(900px,96vw);text-align:center}canvas{width:100%;max-width:800px;background:#162b20;border:2px solid #9ccc6c;border-radius:12px;touch-action:none}
+p{color:#c3d5c7}.score{font-weight:800;color:#baf477}
+</style></head>
+<body><main>
+<h1>""" + title + """</h1>
+<p id="concept"></p><p>Move with WASD or arrow keys. Collect the stars. Touch the screen to move on mobile.</p>
+<p class="score">Score: <span id="score">0</span> · <button id="restart" type="button">Restart</button></p>
+<canvas id="game" width="800" height="480" aria-label="Collect the stars game area"></canvas>
+</main>
+<script>
+"use strict";
+const concept = """ + concept_js + """;
+document.getElementById("concept").textContent = concept;
+const canvas=document.getElementById("game"),ctx=canvas.getContext("2d");
+const player={x:80,y:80,r:15,speed:3.4},keys=new Set();
+let stars=[],score=0,frame=0,target={x:350,y:240};
+function placeStar(){return {x:24+Math.random()*(canvas.width-48),y:24+Math.random()*(canvas.height-48),r:9};}
+function reset(){score=0;player.x=80;player.y=80;stars=Array.from({length:7},placeStar);document.getElementById("score").textContent=score;}
+addEventListener("keydown",e=>{if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"," "].includes(e.key))e.preventDefault();keys.add(e.key.toLowerCase());});
+addEventListener("keyup",e=>keys.delete(e.key.toLowerCase()));
+canvas.addEventListener("pointerdown",e=>{const r=canvas.getBoundingClientRect();target.x=(e.clientX-r.left)*canvas.width/r.width;target.y=(e.clientY-r.top)*canvas.height/r.height;});
+document.getElementById("restart").addEventListener("click",reset);
+function tick(){
+ if(keys.has("arrowleft")||keys.has("a"))player.x-=player.speed;
+ if(keys.has("arrowright")||keys.has("d"))player.x+=player.speed;
+ if(keys.has("arrowup")||keys.has("w"))player.y-=player.speed;
+ if(keys.has("arrowdown")||keys.has("s"))player.y+=player.speed;
+ player.x=Math.max(player.r,Math.min(canvas.width-player.r,player.x));
+ player.y=Math.max(player.r,Math.min(canvas.height-player.r,player.y));
+ ctx.clearRect(0,0,canvas.width,canvas.height);
+ ctx.fillStyle="#baf477";ctx.font="24px system-ui";ctx.fillText("✦",12,30);
+ for(const star of stars){ctx.beginPath();ctx.arc(star.x,star.y,star.r,0,Math.PI*2);ctx.fillStyle="#f3d36b";ctx.fill();}
+ for(let i=stars.length-1;i>=0;i--){const s=stars[i];if(Math.hypot(player.x-s.x,player.y-s.y)<player.r+s.r){stars.splice(i,1);score++;document.getElementById("score").textContent=score;stars.push(placeStar());}}
+ ctx.beginPath();ctx.arc(player.x,player.y,player.r,0,Math.PI*2);ctx.fillStyle="#9dc9f3";ctx.fill();
+ ctx.fillStyle="#eff7ef";ctx.font="14px system-ui";ctx.fillText("GreenCo HTML5 starter prototype",12,canvas.height-12);
+ requestAnimationFrame(tick);
+}
+reset();requestAnimationFrame(tick);
+</script></body></html>"""
+    return {
+        "filename": "greenco-game-prototype.html",
+        "language": "HTML5",
+        "source": source,
+        "template": "2D collect-the-stars starter",
+        "note": "Playable starter scaffold only; replace mechanics, art, audio and systems for the requested game."
     }
