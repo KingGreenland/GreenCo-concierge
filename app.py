@@ -708,8 +708,19 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 import concierge_navigation
                 import signal_finder
+                import piggyback_command
                 message = payload.get("message", "")
                 conversation = payload.get("conversation", [])
+                piggyback_result = piggyback_command.interpret_piggyback_command(message)
+                if piggyback_result is not None:
+                    piggyback_result["adaptive_context"] = {
+                        "version": "greenco.adaptive-context.v1",
+                        "command": "piggyback",
+                        "input_modes": ["typed_text", "speech_to_text"],
+                        "learning": {"mode": "command_only", "personal_memory_written": False, "shared_training_written": False},
+                    }
+                    self.json_response(200, piggyback_result)
+                    return
                 if video_evolution.is_video_request(message):
                     preferences = payload.get("video_preferences", {})
                     result = video_evolution.create_video_project(message, preferences)
