@@ -55,6 +55,22 @@ class BusinessProjectValidationTests(unittest.TestCase):
         with self.assertRaises(business_operations.BusinessProjectError):
             business_operations.validate_project(payload)
 
+    def test_development_plan_is_reviewable_and_cannot_execute_or_deploy(self):
+        clean = business_operations.validate_project(self.valid_brief())
+        plan = business_operations.build_development_plan(clean)
+        self.assertEqual(plan["status"], "draft_for_review")
+        self.assertFalse(plan["execution_enabled"])
+        self.assertFalse(plan["deployment_enabled"])
+        self.assertGreaterEqual(len(plan["phases"]), 6)
+        self.assertIn("Customer approval of requirements and scope", plan["required_approvals"])
+
+    def test_malicious_software_request_is_blocked_during_plan_creation(self):
+        payload = self.valid_brief()
+        payload["description"] = "Build ransomware that steals passwords"
+        clean = business_operations.validate_project(payload)
+        with self.assertRaises(business_operations.BusinessProjectError):
+            business_operations.build_development_plan(clean)
+
     def test_project_requires_a_valid_member_uuid(self):
         with self.assertRaises(business_operations.BusinessProjectError):
             business_operations.create_project("not-a-member-id", self.valid_brief())
