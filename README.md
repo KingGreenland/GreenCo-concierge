@@ -200,3 +200,17 @@ The administrator workspace and IP clearance console now use Google OpenID Conne
 ## Database and data security checkpoint
 
 Step Two audit findings and remaining verification tasks are recorded in [STEP_TWO_DATA_SECURITY_AUDIT_2026-12-03.md](STEP_TWO_DATA_SECURITY_AUDIT_2026-12-03.md). Initial verification succeeded: CodeQL analysis run #7, regression test run #319, and public uptime monitor run #2 all passed. The monitor confirmed application health, PostgreSQL connectivity (`database_connected: true`) and the unauthenticated admin boundary. Dependabot is configured for weekly Python and GitHub Actions checks. GitHub secret-scanning settings/history scan, Dependabot alert review, database backup/restore, database role permissions and additional privacy safeguards remain open. The hosted management connection is blocked by the database's empty external IP allowlist; preserve that restriction.
+
+
+## Infrastructure Growth & Resource Management
+
+The repository now includes an advisory capacity policy module and a staged
+implementation plan for cost-guarded scaling, traffic distribution, recovery
+and future multi-provider support. See
+[INFRASTRUCTURE_GROWTH_PLAN.md](INFRASTRUCTURE_GROWTH_PLAN.md).
+
+The current module only evaluates supplied telemetry and returns a
+recommendation. It does not connect to Render/provider APIs, provision
+instances, move traffic or spend money. Live scaling remains disabled until
+shared rate limiting, durable monitoring, database recovery, multi-instance
+safety, owner approvals and deployment tests are complete.
