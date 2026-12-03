@@ -2,6 +2,7 @@ import unittest
 from game_creation import GameRequestError, create_game_plan, generate_html5_prototype
 from bidding_engine import BiddingRequestError, create_bidding_plan, evaluate_bids
 from game_platforms import PlatformRequestError, create_market_quote, list_platforms
+from game_release import COMMON_RELEASE_GATES, PLATFORM_GATES, GameReleaseError, evaluate_release_readiness, calculate_greenmail_commission
 
 
 class GameCreationTests(unittest.TestCase):
@@ -52,6 +53,35 @@ class GameCreationTests(unittest.TestCase):
         with self.assertRaises(GameRequestError):
             create_game_plan({"concept": "A sufficiently detailed game idea", "platform": "unknown-os"})
 
+
+class GameReleaseAndRevenueTests(unittest.TestCase):
+    def test_ps5_release_stays_blocked_until_all_platform_and_common_gates_pass(self):
+        evidence = {gate: True for gate in COMMON_RELEASE_GATES}
+        evidence.update({gate: True for gate in PLATFORM_GATES['playstation5']})
+        evidence['sony_platform_certification_passed'] = False
+        result = evaluate_release_readiness({'platforms':['playstation5'], 'evidence':evidence})
+        self.assertEqual(result['status'], 'blocked')
+        self.assertIn('sony_platform_certification_passed', result['missing_gates'])
+        self.assertFalse(result['publishing_authorized'])
+        evidence['sony_platform_certification_passed'] = True
+        result = evaluate_release_readiness({'platforms':['playstation5'], 'evidence':evidence})
+        self.assertEqual(result['status'], 'evidence_complete_pending_independent_verification')
+        self.assertTrue(result['independent_verification_required'])
+        self.assertFalse(result['payment_collection_authorized'])
+
+    def test_greenmail_commission_preview_uses_five_percent_of_settled_net(self):
+        result = calculate_greenmail_commission({'settlement_confirmed':True, 'gross_sales':'10000', 'sales_tax':'700', 'refunds':'200', 'platform_store_fees':'300', 'payment_processing_fees':'100', 'currency':'USD'})
+        self.assertEqual(result['settled_net_receipts'], '8700.00')
+        self.assertEqual(result['greenco_commission'], '435.00')
+        self.assertEqual(result['creator_net_before_other_contractual_adjustments'], '8265.00')
+        self.assertFalse(result['automatic_collection'])
+        self.assertFalse(result['automatic_payout'])
+
+    def test_commission_preview_requires_settlement_and_rejects_invalid_deductions(self):
+        with self.assertRaises(GameReleaseError):
+            calculate_greenmail_commission({'gross_sales':'100', 'settlement_confirmed':False})
+        with self.assertRaises(GameReleaseError):
+            calculate_greenmail_commission({'gross_sales':'100', 'sales_tax':'110', 'settlement_confirmed':True})
 
 class BiddingPlanTests(unittest.TestCase):
     def test_creates_sealed_bid_plan_with_audit_controls(self):
