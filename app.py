@@ -300,12 +300,12 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
             return
-        elif path == "/email":
+        elif path in ("/email", "/greenmail"):
             try:
                 page = (ROOT / "email.html").read_text(encoding="utf-8")
                 self.respond(200, "text/html", page, no_store=True)
             except OSError:
-                self.respond(500, "text/plain", "Email Studio unavailable", no_store=True)
+                self.respond(500, "text/plain", "Greenmail unavailable", no_store=True)
         elif path == "/member":
             try:
                 page = (ROOT / "member.html").read_text(encoding="utf-8")
