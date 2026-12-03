@@ -13,19 +13,18 @@ The owner allowlist is held only in the private Render environment, not in this 
 3. Create an OAuth client ID with application type Web application.
 4. Add this exact Authorized redirect URI:
    https://greenco-concierge.onrender.com/auth/callback
-5. In Render, open the greenco-concierge service → Environment and add:
+5. In Render, open the greenco-concierge service → Environment and add these three remaining values:
    - GOOGLE_CLIENT_ID = the OAuth client ID from Google
    - GOOGLE_CLIENT_SECRET = the OAuth client secret from Google
    - GOOGLE_REDIRECT_URI = https://greenco-concierge.onrender.com/auth/callback
-   - OWNER_EMAILS = the two approved owner email addresses, comma-separated
-   - OWNER_SESSION_SECRET = a randomly generated secret of at least 32 characters
-6. Save the environment changes and wait for the service to redeploy.
-7. Visit https://greenco-concierge.onrender.com/admin and sign in with each approved Google account to verify both work. An unlisted account must receive an authorization denial.
+6. The OWNER_EMAILS allowlist and OWNER_SESSION_SECRET have already been set privately in Render. Do not replace the session secret.
+7. Save the environment changes and wait for the service to redeploy.
+8. Visit https://greenco-concierge.onrender.com/admin and sign in with each approved Google account to verify both work. An unlisted account must receive an authorization denial.
 
-Do not put the OAuth client secret or session-signing secret in GitHub, source files, chat messages, or the browser. Generate the session secret with a password manager or a cryptographically secure random generator and enter it directly in Render.
+Do not put the OAuth client secret in GitHub, source files, chat messages, or the browser. Enter it directly in Render.
 
 ## Current activation status
 
-Code is committed, but Google OAuth credentials have not been supplied/configured. Until all five environment variables are present and a live sign-in test passes, the admin login is intentionally unavailable. The public site remains available; private admin APIs and the IP clearance console remain inaccessible without an owner session. Client signup and public participation intake remain disabled.
+Code is committed and deployed. The private owner allowlist and session-signing secret are configured. Google OAuth credentials have not been supplied/configured; until GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and GOOGLE_REDIRECT_URI are added and a live sign-in test passes, the admin login is intentionally unavailable. The public site remains available; private admin APIs and the IP clearance console remain inaccessible without an owner session. Client signup and public participation intake remain disabled.
 
 The previous ADMIN_TOKEN environment variable is obsolete after this change. Remove it from Render only after both owner accounts have successfully signed in and the new access path has been verified.
