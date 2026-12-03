@@ -213,7 +213,7 @@ class ConciergeHTTPTests(unittest.TestCase):
         page = body.decode("utf-8")
         self.assertEqual(status, 200)
         self.assertIn("Greenmail", page)
-        self.assertIn("Prepare Greenmail message", page)
+        self.assertIn("Prepare draft", page)
         self.assertIn("Insert formal email template", page)
         self.assertIn("Open in email app", page)
         self.assertIn("username@greenmail.com", page)
