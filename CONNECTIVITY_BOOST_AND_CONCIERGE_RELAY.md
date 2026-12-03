@@ -41,3 +41,19 @@ encrypted peer transport. Browser-only code and a Render server cannot directly
 control a user's antenna or enumerate arbitrary device interfaces. A signed
 native client (or platform-specific app) and a GreenCo authenticated relay service
 are required before real-world operation.
+
+## Personal connectivity suggestions
+Members can opt in to connectivity recommendations in their own Concierge settings.
+The authenticated `POST /api/member/connectivity/suggestions` endpoint accepts
+bounded observations for one to four already-enabled, authorized links and
+whether a large update is pending. It returns explainable recommendations and,
+when a setting change is useful, stores a versioned member proposal using the
+existing approval/rollback mechanism. The member must approve the proposal;
+suggestion generation does not apply changes.
+
+The member portal currently supports manual connection estimates. Automatic
+telemetry requires the future native client. Suggestions can recommend a timed
+boost, multi-link scheduling, or discovery of consenting relay peers. A
+recommendation to discover relay peers does not grant permission for this
+member's device to upload data for others; peer upload participation is a
+separate explicit opt-in and per-session consent.
