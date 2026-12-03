@@ -36,7 +36,7 @@ def validate_emergency_profile(profile, *, member_subject, consented):
             value = ""
         if not isinstance(value, str) or len(value.strip()) > limit:
             raise ValueError("Invalid " + key + ".")
-        clean[key] = re.sub(r"\\s+", " ", value).strip()
+        clean[key] = re.sub(r"\s+", " ", value).strip()
     for key in ("callback_number", "emergency_contact_number"):
         if clean[key] and not re.fullmatch(r"[+0-9() .-]{7,40}", clean[key]):
             raise ValueError("Invalid " + key + ".")
