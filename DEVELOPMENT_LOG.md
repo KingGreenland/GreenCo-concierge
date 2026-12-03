@@ -254,3 +254,6 @@ At the start of future GreenCo Concierge development sessions:
 ### Greenmail domain and brand clearance warning
 - Public search surfaced an existing registration record for `greenmail.com` and historical Greenmail, Inc. trademark activity in electronic mail transmission. The cited secondary data is not conclusive or a substitute for current ICANN RDAP and USPTO TSDR checks.
 - No domain acquisition, account access, ownership confirmation or legal clearance was performed. Do not launch `@greenmail.com` addresses until verified.
+
+
+- Final Greenmail rebrand regression run #552 (`47213966324`) passed on branch head `94109eaa5ad9d5b47a031c2fe28cc702b8e8bc76`; Python compile and full unittest suite succeeded, including the explicit unverified-domain status test.
