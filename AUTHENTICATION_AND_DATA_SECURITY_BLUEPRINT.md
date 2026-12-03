@@ -29,6 +29,10 @@ The privileged tier protects business operations, owner/admin functions, confide
 - Test direct URL/API access, altered role claims, cross-tenant reads, export attempts, and session confusion to prove Tier 1 cannot reach Tier 2.
 - Do not open Tier 2 capabilities or customer access to restricted records until authorization, encryption/key management, audit, backup/restore, and negative tests pass.
 
+## 1B. Financial and payment security
+
+The approved payment security requirements are specified in `PAYMENT_SECURITY_AND_FUNDS_FLOW.md`. Apply the Tier 1/Tier 2 boundary to customer payment views and privileged financial operations. Keep card entry with a validated payment provider, do not store raw card or bank credentials, validate signed webhooks, enforce idempotency, reconcile an append-only ledger, and require strong privileged authentication and explicit approval for payouts and sensitive financial changes. The 5% commission basis must be contractually and legally defined before activation. Live payment collection, commission deductions, transfers, and payouts remain disabled until all launch gates are tested and explicitly authorized.
+
 ## 2. Owner login and two-step verification
 
 ### Primary method: WebAuthn/FIDO2 passkeys or hardware security keys
