@@ -11,6 +11,7 @@ from urllib.parse import parse_qs, urlparse
 
 import database
 import complaint_reporting
+import adaptive_learning
 import human_connection_flow
 import owner_auth
 from dataclasses import asdict
@@ -519,6 +520,30 @@ class Handler(BaseHTTPRequestHandler):
                         conversation=conversation,
                         permitted_areas=payload.get("permitted_areas", []),
                     )
+
+                # Platform-wide adaptive intent layer: annotate the existing
+                # concierge response without persisting member content or
+                # granting access. Tier 2 remains protected by its own route.
+                social_intent = adaptive_learning.classify_social_intent(
+                    message,
+                    addressed_to_concierge=payload.get("addressed_to_concierge", True) is True,
+                )
+                lower_message = message.casefold() if isinstance(message, str) else ""
+                tier = "tier2" if any(term in lower_message for term in (
+                    "business development", "business plan", "incubation",
+                    "project workspace", "program creation",
+                )) else "tier1"
+                result["adaptive_context"] = {
+                    "version": "greenco.adaptive-context.v1",
+                    "tier": tier,
+                    "social_intent": social_intent,
+                    "learning": {
+                        "mode": "consent_gated_proposal_only",
+                        "personal_memory_written": False,
+                        "shared_training_written": False,
+                        "member_profile_accessed": False,
+                    },
+                }
                 self.json_response(200, result)
             except (concierge_navigation.ConciergeCommandError, ValueError) as exc:
                 self.json_response(400, {"error": str(exc)})
