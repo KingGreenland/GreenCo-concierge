@@ -191,6 +191,8 @@ def match_market_opportunity(opportunity: dict[str, Any], equipment: list[dict[s
         raise PlantPermissionError("Plant Automation is OFF or the plant has not opted into market matching.")
     required_processes = set(_items(opportunity.get("required_processes"), "required_processes"))
     required_materials = set(_items(opportunity.get("materials"), "materials"))
+    if not required_processes or not required_materials:
+        raise PlantMarketplaceError("A market opportunity must specify at least one required process and material.")
     title = _text(opportunity.get("title"), "title", 160, True)
     demand_ref = _text(opportunity.get("demand_reference"), "demand_reference", 180, True)
     matches = []
