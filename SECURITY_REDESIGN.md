@@ -5,29 +5,28 @@ Remove Google/Firebase as an authentication dependency. GreenCo owns its adminis
 
 ## Administrator authentication target
 - Two exact owner email identities, allowlisted in a private Render secret file.
-- Local password verification using PBKDF2-HMAC-SHA256 with a unique random salt and 600,000 iterations per account.
+- Local password verification using a maintained Argon2id implementation, unique random salts, and parameters benchmarked against the production runtime. Do not deploy a custom password-hashing implementation.
 - Random server-side session signing secret, short-lived signed session cookies, Secure + HttpOnly + SameSite=Strict.
 - Login throttling, generic failure messages, logout invalidation, and CSRF/origin checks for state-changing requests.
 - No Google OAuth, Firebase, third-party identity provider, or bearer-token fallback.
 - Fail closed if the secret file is absent, malformed, or has no enabled owners.
 
 ## Sensitive configuration file
-The generator `scripts/generate_owner_secret_file.py` creates `greenco_owner_secrets.json` locally with restrictive file permissions. It contains owner password hashes (never plaintext passwords), salts, the allowlist, and the session signing secret. Do not commit it, email it, paste its contents into chat, or place it in public storage.
+Do not generate or upload the previously created `greenco_owner_secrets.json` file. Its password hashes use PBKDF2 and do not match the approved Argon2id design; it also does not implement authentication, MFA, sessions, or recovery. Remove that preparation script from the active setup path. The replacement implementation must define and validate its secret-file schema before any owner credentials are created.
 
-For the Render deployment, upload that file under **Service → Environment → Secret Files** with the exact filename `greenco_owner_secrets.json`. Render makes secret files available at `/etc/secrets/greenco_owner_secrets.json`. The file is readable by the running service, so anyone with sufficient Render service access can potentially access its contents. Restrict Render workspace membership and use a separate owner account for each administrator.
-
-Render documents secret files as plaintext files available to the service at runtime; this is platform-managed secret storage, not application-level encryption. Never put bank passwords, card numbers, seed phrases, private keys, or customer secrets into a general-purpose admin vault. Use purpose-built payment-provider tokenization and narrowly scoped API credentials instead.
+Render Secret Files are readable by the running service and are not an HSM or application-level encrypted vault. Restrict Render workspace membership and use separate owner identities. Never put bank passwords, card numbers, seed phrases, private keys, or customer secrets into a general-purpose admin vault. Use purpose-built payment-provider tokenization and narrowly scoped API credentials instead.
 
 ## Other sensitive values
 Store provider API keys and database credentials as separate Render environment secrets or narrowly scoped secret files, not in source code, GitHub issues, logs, or customer records. Preserve least privilege and rotate credentials if exposure is suspected.
 
 ## Rollout and safety gates
-1. Generate the owner secret file offline and upload it to Render.
-2. Deploy the local-auth code while keeping all admin APIs fail-closed.
-3. Verify both owners can sign in; verify a non-allowlisted account is denied.
-4. Verify session expiry, cookie flags, rate limits, CSRF/origin protections, logout, and secret-file failure behavior.
-5. Remove Google OAuth code/dependency only after the local login passes those tests.
-6. Re-run regression, CodeQL, and public health/admin-boundary monitoring.
+1. Implement the complete account and owner-authentication data model using maintained Argon2id, secure server-side sessions, and schema validation.
+2. Implement standard email/password login for registered users; keep public registration disabled until tenant and privacy protections are complete.
+3. Implement optional user MFA enrollment (passkeys/WebAuthn and TOTP), recovery codes, and mandatory owner MFA/step-up checks.
+4. Deploy the replacement behind fail-closed admin routes without enabling public registration.
+5. Verify both owners can authenticate and an unapproved identity is denied; test session expiry/revocation, cookie flags, CSRF/origin protections, throttling, MFA replay, recovery-code reuse, and missing/corrupt configuration.
+6. Remove Google OIDC and its dependency only after all replacement tests pass.
+7. Re-run regression, CodeQL, dependency review, and public health/admin-boundary monitoring.
 
 Do not enable public customer accounts, confidential client submissions, payment collection, or payouts as part of this authentication migration. Those remain separate security and launch gates.
 
