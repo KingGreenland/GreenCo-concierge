@@ -281,11 +281,14 @@ class Handler(BaseHTTPRequestHandler):
                 except Exception:
                     self.json_response(503, {"error": "Participation enrollment records are temporarily unavailable"})
         elif path in ("/ip-clearance", "/ip-clearance.html"):
-            try:
-                page = (ROOT / "ip-clearance.html").read_text(encoding="utf-8")
-                self.respond(200, "text/html", page, no_store=True)
-            except OSError:
-                self.respond(500, "text/plain", "IP clearance console unavailable", no_store=True)
+            if not self.authorized():
+                self.json_response(401, {"error": "GreenCo owner authentication required"})
+            else:
+                try:
+                    page = (ROOT / "ip-clearance.html").read_text(encoding="utf-8")
+                    self.respond(200, "text/html", page, no_store=True)
+                except OSError:
+                    self.respond(500, "text/plain", "IP clearance console unavailable", no_store=True)
         elif path == "/api/internal/ip-guard/cases":
             if not self.independent_guard_authorized():
                 self.json_response(401, {"error": "Independent IP reviewer authentication required"})
