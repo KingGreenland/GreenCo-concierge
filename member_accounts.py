@@ -587,7 +587,7 @@ def recover_password_with_code(email, recovery_code, new_password):
     password_hash = _hash_password(new_password)
     with database.connection() as conn:
         row = conn.execute(
-            "SELECT member_id FROM member_accounts WHERE email=%s FOR UPDATE",
+            "SELECT member_id,email FROM member_accounts WHERE email=%s FOR UPDATE",
             (email,),
         ).fetchone()
         if not row:
