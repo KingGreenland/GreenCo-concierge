@@ -22,9 +22,11 @@ class EmergencyHandoffTests(unittest.TestCase):
         self.assertIn('href="tel:911"', page)
         self.assertIn("getCurrentPosition", page)
         self.assertIn("maximumAge:0", page)
-        self.assertNotIn("fetch(", page)
+        self.assertIn('fetch("/api/member/me",{credentials:"same-origin"})', page)
+        self.assertNotIn('fetch("/api/member/location', page)
         self.assertNotIn("XMLHttpRequest", page)
         self.assertIn("not sent to GreenCo", page)
+        self.assertIn("saved address may not be your current location", page)
 
     def test_dispatcher_statement_is_honest_and_requests_no_delay(self):
         page = (ROOT / "emergency-call.html").read_text(encoding="utf-8")

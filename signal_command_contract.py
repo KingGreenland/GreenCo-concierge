@@ -50,8 +50,16 @@ def build_command_proposal(message: str, interpreted: dict) -> dict:
         "other_device_control": "approved_control",
     }.get(intent, "read_status")
 
-    target = re.search(r"\\b(?:in|on|for) the ([a-z0-9][a-z0-9 -]{0,35})", message, re.I)
-    time_hint = re.search(r"\\b(?:at|for) (\\d{1,2}(?::\\d{2})?\\s?(?:am|pm)?)\\b", message, re.I)
+    target = re.search(r"\b(?:in|on|for) the ([a-z0-9][a-z0-9 -]{0,35})", message, re.I)
+    time_hint = re.search(r"\b(?:at|for) (\d{1,2}(?::\d{2})?\s?(?:am|pm)?)\b", message, re.I)
+    target_hint = target.group(1).strip() if target else None
+    if target_hint:
+        lowered_target = target_hint.lower()
+        for suffix in (" tv", " television", " screen"):
+            if lowered_target.endswith(suffix):
+                target_hint = target_hint[:-len(suffix)].strip()
+                break
+
     allowed = operation in DEVICE_OPERATIONS.get(device, set())
     blocked = (device, operation) in BLOCKED_OPERATIONS or interpreted.get("status") == "blocked"
 
@@ -59,7 +67,7 @@ def build_command_proposal(message: str, interpreted: dict) -> dict:
         "schema_version": "greenco.device-command.v1",
         "device_type": device,
         "operation": operation,
-        "target_hint": target.group(1).strip() if target else None,
+        "target_hint": target_hint,
         "schedule_hint": time_hint.group(1).strip() if time_hint else None,
         "user_request": message,
         "authorization": "not_checked",

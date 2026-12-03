@@ -21,11 +21,14 @@ import critical_event_detection
 import health_program
 import human_connection_flow
 import owner_auth
+import member_accounts
+import concierge_evolution
+import connectivity_suggestions
 from dataclasses import asdict
 from program_creation_ai import ProgramRequestError, ProgramSafetyBlock, create_program_plan
 
 STARTED_AT = time.time()
-VERSION = "0.8.6"
+VERSION = "0.8.7"
 ROOT = Path(__file__).resolve().parent
 RATE_WINDOW_SECONDS = 600
 RATE_MAX_REQUESTS = 5
@@ -35,7 +38,7 @@ ALLOWED_STATUSES = {"new", "reviewing", "waiting", "accepted", "closed"}
 PARTICIPATION_DISCLOSURE_VERSION = "setup-disclosure-1.2"
 ALLOWED_PARTICIPATION_STATUSES = {"pending", "reviewing", "agreement_required", "approved", "declined"}
 
-PRIVACY = """<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Privacy | GreenCo Concierge</title><body style="font:16px/1.7 system-ui;max-width:760px;margin:60px auto;padding:0 22px;color:#203328"><p><a href="/">← GreenCo Concierge</a></p><h1>Privacy notice</h1><p>This website does not currently provide user accounts or payment processing. Online inquiry storage remains disabled until GreenCo completes configuration, testing and publication of its privacy contact details.</p><h2>When online inquiry intake is enabled</h2><p>GreenCo will collect the name, email address, area of interest and project message that a visitor submits, together with the submission time and inquiry status. This information will be used only to review, respond to and manage the inquiry.</p><p>Inquiry records are retained for 365 days from submission. Records older than 365 days are automatically deleted the next time the inquiry database is accessed; if the system is idle, cleanup may occur later. Status updates do not restart that period. Records may be retained longer only where required by law or necessary to establish, exercise or defend legal claims.</p><p>Before online intake is enabled, GreenCo will publish a privacy contact address for requests to access or delete inquiry information. Until then, the website form only prepares a message in the visitor's email application; the visitor chooses the recipient and sends it. The website does not receive or store that draft. The visitor's email provider may process it under its own privacy terms.</p><h2>Product participation registration</h2><p>When product participation registration is enabled, GreenCo will collect contact details, country, GreenCo product reference and name, optional product URL, sales platform, optional non-secret merchant/account, product/catalog and price/plan references, currency, and acknowledgement records. This information is used to review product eligibility and assess whether a supported transaction integration can be configured. The product's sales/transaction currency is recorded separately from its preferred payout currency. Registration is a setup request only; it does not authorize billing or payouts. An administrator may later record the accepting customer's email, external signature method and document reference, final terms hash, acceptance/effective/expiry timestamps and review note for a separately signed product agreement. A retention schedule and privacy contact covering registration and agreement records will be published before this registration is enabled.</p><p>Do not submit passwords, API keys, bank login details, payment-card details, private keys, sensitive personal information, or confidential materials through this website.</p><p><a href="/">Return to home</a></p></body></html>"""
+PRIVACY = """<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Privacy | GreenCo Concierge</title><body style="font:16px/1.7 system-ui;max-width:760px;margin:60px auto;padding:0 22px;color:#203328"><p><a href="/">← GreenCo Concierge</a></p><h1>Privacy notice</h1><p>The member portal supports individual accounts using password authentication. Member profiles and preferences are stored in the connected GreenCo database. Optional emergency profile details are encrypted with a separately configured server key. Email verification, password recovery, account export and MFA are not yet implemented. Members can permanently delete their own account after re-entering their current password. Payment processing is not enabled. Online inquiry storage remains disabled until GreenCo completes configuration, testing and publication of its privacy contact details.</p><h2>When online inquiry intake is enabled</h2><p>GreenCo will collect the name, email address, area of interest and project message that a visitor submits, together with the submission time and inquiry status. This information will be used only to review, respond to and manage the inquiry.</p><p>Inquiry records are retained for 365 days from submission. Records older than 365 days are automatically deleted the next time the inquiry database is accessed; if the system is idle, cleanup may occur later. Status updates do not restart that period. Records may be retained longer only where required by law or necessary to establish, exercise or defend legal claims.</p><p>Before online intake is enabled, GreenCo will publish a privacy contact address for requests to access or delete inquiry information. Until then, the website form only prepares a message in the visitor's email application; the visitor chooses the recipient and sends it. The website does not receive or store that draft. The visitor's email provider may process it under its own privacy terms.</p><h2>Product participation registration</h2><p>When product participation registration is enabled, GreenCo will collect contact details, country, GreenCo product reference and name, optional product URL, sales platform, optional non-secret merchant/account, product/catalog and price/plan references, currency, and acknowledgement records. This information is used to review product eligibility and assess whether a supported transaction integration can be configured. The product's sales/transaction currency is recorded separately from its preferred payout currency. Registration is a setup request only; it does not authorize billing or payouts. An administrator may later record the accepting customer's email, external signature method and document reference, final terms hash, acceptance/effective/expiry timestamps and review note for a separately signed product agreement. A retention schedule and privacy contact covering registration and agreement records will be published before this registration is enabled.</p><p>Do not submit passwords, API keys, bank login details, payment-card details, private keys, sensitive personal information, or confidential materials through this website.</p><p><a href="/">Return to home</a></p></body></html>"""
 
 TERMS = """<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Terms | GreenCo Concierge</title><body style="font:16px/1.7 system-ui;max-width:760px;margin:60px auto;padding:0 22px;color:#203328"><p><a href="/">← GreenCo Concierge</a></p><h1>Website terms</h1><p>This website provides general information about GreenCo Concierge and potential service areas. Descriptions are informational and do not constitute an offer, contract, guarantee, or professional legal, financial, medical or engineering advice.</p><p>Specific services, scope, fees, timing and deliverables must be agreed in writing before paid work begins. Research summaries and AI-assisted outputs may contain errors and should be independently checked before consequential use.</p><p>AI systems may support research and coordination but do not independently authorize spending, contracts or consequential external actions.</p><h2>Marketplace and vendor commission</h2><p>GreenCo's planned platform commission is 5% of qualifying sales through the GreenCo marketplace/site and approved, connected outside-vendor sales channels. It applies to eligible GreenCo-created products and approved third-party vendor listings, not unrelated income or unconnected off-platform sales. The commission is not currently being collected: checkout, transaction tracking, payment splitting and vendor payouts remain inactive. Each vendor must receive and accept complete written terms before a covered listing is activated.</p><h2>Product release and intellectual property</h2><p>New products requiring GreenCo production, design or integration work must pass the documented security and intellectual-property release gate before production or public release. An AI reviewer can research and recommend but cannot replace qualified patent counsel or final human approval. The separate reviewer service is not represented as active until it is deployed and tested.</p><p>Online payments are not currently enabled. Do not send payment-card information through this website.</p><p>Use of this website must be lawful. Content may be updated as the business and services develop.</p><p><a href="/">Return to home</a></p></body></html>"""
 
@@ -87,7 +90,7 @@ def clean_text(value, maximum):
 class Handler(BaseHTTPRequestHandler):
     def respond(self, status, content_type, body, no_store=False):
         request_path = urlparse(self.path).path
-        private_pages = {"/admin", "/admin/complaints", "/ip-clearance", "/concierge-widget"}
+        private_pages = {"/admin", "/admin/complaints", "/ip-clearance", "/concierge-widget", "/emergency-call", "/member"}
         if content_type == "text/html" and request_path not in private_pages and "</body>" in body:
             body = body.replace(
                 "</body>",
@@ -145,6 +148,37 @@ class Handler(BaseHTTPRequestHandler):
     def authorized(self):
         return self.authenticated_email() is not None
 
+    def member_id(self):
+        from http.cookies import SimpleCookie, CookieError
+        try:
+            cookies = SimpleCookie()
+            cookies.load(self.headers.get("Cookie", ""))
+            token = cookies[member_accounts.SESSION_COOKIE].value
+            return member_accounts.resolve_session(token)
+        except (KeyError, CookieError, ValueError):
+            return None
+
+    def member_json_response(self, status, payload, set_cookie=None):
+        data = json.dumps(payload, default=str).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "same-origin")
+        if set_cookie:
+            self.send_header("Set-Cookie", set_cookie)
+        self.end_headers()
+        self.wfile.write(data)
+
+    def same_origin_request(self):
+        origin = self.headers.get("Origin")
+        if not origin:
+            return True
+        host = self.headers.get("Host", "")
+        return origin in ("https://" + host, "http://" + host)
+
+
     def independent_guard_authorized(self):
         configured = independent_ip_guard_token()
         supplied = self.headers.get("Authorization", "")
@@ -183,6 +217,22 @@ class Handler(BaseHTTPRequestHandler):
                     self.wfile.write(bytes(item["content"]))
             except Exception:
                 self.json_response(503, {"error": "Evidence is temporarily unavailable"})
+            return
+        if path == "/api/member/me":
+            if not self.same_origin_request():
+                self.member_json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            try:
+                member_accounts.initialize()
+                member_id = self.member_id()
+                member = member_accounts.get_member(member_id) if member_id else None
+                if not member:
+                    self.member_json_response(401, {"error": "Please sign in to your personal Concierge"})
+                    return
+                emergency = member_accounts.get_emergency_profile(member_id)
+                self.member_json_response(200, {"member": member, "emergency_profile": emergency})
+            except Exception:
+                self.member_json_response(503, {"error": "Member profile service is unavailable"})
             return
         if path == "/auth/login":
             if not owner_auth.configured():
@@ -231,7 +281,18 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Set-Cookie", owner_auth.SESSION_COOKIE + "=; Max-Age=0; Path=/; Secure; HttpOnly; SameSite=Strict")
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
-        if path == "/emergency-call":
+        if path == "/huggingface":
+            self.send_response(302)
+            self.send_header("Location", "https://huggingface.co/KingGreenland")
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+        elif path == "/member":
+            try:
+                page = (ROOT / "member.html").read_text(encoding="utf-8")
+                self.respond(200, "text/html", page, no_store=True)
+            except OSError:
+                self.respond(500, "text/plain", "Member portal unavailable", no_store=True)
+        elif path == "/emergency-call":
             try:
                 page = (ROOT / "emergency-call.html").read_text(encoding="utf-8")
                 self.respond(200, "text/html", page, no_store=True)
@@ -472,12 +533,12 @@ class Handler(BaseHTTPRequestHandler):
                 "uptime_seconds": int(time.time() - STARTED_AT),
                 "database_connected": db_connected,
                 "capabilities": {
-                    "website": True, "responsive_navigation": True,
+                    "website": True, "dashboard": True, "live_process_health": True, "authentication": owner_auth.configured() or bool(database.database_url()), "persistent_storage": db_connected, "ai_concierge_agent": False, "task_management": False, "responsive_navigation": True,
                     "service_details": True, "inquiry_draft": True,
                     "inquiry_storage": storage_ready,
                     "admin_queue": storage_ready and owner_auth.configured(),
                     "owner_authentication": owner_auth.configured(),
-                    "accounts": False, "payments": False, "transaction_billing": False, "provider_webhooks": False, "participation_registration": participation_intake_enabled(), "ai_agent_runtime": False, "program_creation_planning": True, "program_code_generation": False, "program_code_execution": False, "program_deployment": False, "ip_clearance_gate": False, "ip_clearance_database_connected": db_connected, "independent_ip_guard_token_configured": bool(independent_ip_guard_token()), "independent_ip_guard_active": False
+                    "accounts": bool(database.database_url()), "member_profile_encryption": bool(os.environ.get("MEMBER_DATA_ENCRYPTION_KEY")), "payments": False, "transaction_billing": False, "provider_webhooks": False, "participation_registration": participation_intake_enabled(), "ai_agent_runtime": False, "program_creation_planning": True, "program_code_generation": False, "program_code_execution": False, "program_deployment": False, "ip_clearance_gate": False, "ip_clearance_database_connected": db_connected, "independent_ip_guard_token_configured": bool(independent_ip_guard_token()), "independent_ip_guard_active": False
                 },
                 # These flags remain false until each payment rail is integrated,
                 # provider-approved, tested and explicitly enabled for launch.
@@ -497,8 +558,144 @@ class Handler(BaseHTTPRequestHandler):
         else:
             self.respond(404, "text/plain", "Page not found")
 
+    def do_PUT(self):
+        self.do_POST()
+
+    def do_DELETE(self):
+        self.do_POST()
+
     def do_POST(self):
         path = urlparse(self.path).path.rstrip("/")
+        if path in ("/api/member/register", "/api/member/login", "/api/member/logout",
+                    "/api/member/evolution/proposals", "/api/member/evolution/approve", "/api/member/connectivity/suggestions"):
+            if rate_limited(self.client_address[0]):
+                self.member_json_response(429, {"error": "Please pause briefly before trying again."})
+                return
+            if not self.same_origin_request():
+                self.member_json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            try:
+                member_accounts.initialize()
+                if path == "/api/member/register":
+                    payload = self.read_json(4000)
+                    if not isinstance(payload, dict):
+                        raise ValueError("Invalid account details.")
+                    member_id = member_accounts.register(payload.get("email"), payload.get("password"), payload.get("full_name"))
+                    token = member_accounts.create_session(member_id)
+                    cookie = member_accounts.SESSION_COOKIE + "=" + token + "; Max-Age=" + str(member_accounts.SESSION_TTL_SECONDS) + "; Path=/; Secure; HttpOnly; SameSite=Strict"
+                    self.member_json_response(201, {"created": True}, cookie)
+                    return
+                if path == "/api/member/login":
+                    payload = self.read_json(4000)
+                    if not isinstance(payload, dict):
+                        raise ValueError("Invalid sign-in details.")
+                    member_id = member_accounts.login(payload.get("email"), payload.get("password"))
+                    if not member_id:
+                        self.member_json_response(401, {"error": "Email or password was not accepted"})
+                        return
+                    token = member_accounts.create_session(member_id)
+                    cookie = member_accounts.SESSION_COOKIE + "=" + token + "; Max-Age=" + str(member_accounts.SESSION_TTL_SECONDS) + "; Path=/; Secure; HttpOnly; SameSite=Strict"
+                    self.member_json_response(200, {"signed_in": True}, cookie)
+                    return
+                if path == "/api/member/logout":
+                    from http.cookies import SimpleCookie
+                    cookies = SimpleCookie()
+                    cookies.load(self.headers.get("Cookie", ""))
+                    token = cookies[member_accounts.SESSION_COOKIE].value if member_accounts.SESSION_COOKIE in cookies else ""
+                    member_accounts.revoke_session(token)
+                    cookie = member_accounts.SESSION_COOKIE + "=; Max-Age=0; Path=/; Secure; HttpOnly; SameSite=Strict"
+                    self.member_json_response(200, {"signed_out": True}, cookie)
+                    return
+                member_id = self.member_id()
+                if not member_id:
+                    self.member_json_response(401, {"error": "Sign in to your personal Concierge"})
+                    return
+                payload = self.read_json(12000)
+                if not isinstance(payload, dict):
+                    raise ValueError("Invalid request.")
+                if path == "/api/member/connectivity/suggestions":
+                    member = member_accounts.get_member(member_id)
+                    settings = concierge_evolution.personalization_settings(member["preferences"])
+                    current_connectivity = (member["preferences"] or {}).get("connectivity", {})
+                    generated = connectivity_suggestions.build_connectivity_recommendations(
+                        payload.get("observations"),
+                        suggestions_enabled=settings["connectivity_suggestions_enabled"],
+                        current_connectivity=current_connectivity,
+                    )
+                    proposal = None
+                    if generated["preference_patch"]:
+                        proposal = member_accounts.create_proposal(
+                            member_id, {"connectivity": generated["preference_patch"]}, True
+                        )
+                    self.member_json_response(200, {"recommendations": generated, "proposal": proposal})
+                    return
+                if path == "/api/member/evolution/proposals":
+                    proposal = member_accounts.create_proposal(
+                        member_id, payload.get("feedback"), payload.get("member_confirmed") is True
+                    )
+                    self.member_json_response(201, {"proposal": proposal})
+                    return
+                if path == "/api/member/evolution/approve":
+                    proposal_id = payload.get("proposal_id")
+                    result = member_accounts.approve_proposal(member_id, proposal_id)
+                    if result is None:
+                        self.member_json_response(404, {"error": "Personal evolution proposal not found"})
+                    else:
+                        self.member_json_response(200, {"approved": True, "evolution": result})
+                    return
+            except PermissionError as exc:
+                self.member_json_response(403, {"error": str(exc)})
+            except ValueError as exc:
+                self.member_json_response(400, {"error": str(exc)})
+            except Exception:
+                self.member_json_response(503, {"error": "Member account service is temporarily unavailable"})
+            return
+        if path in ("/api/member/preferences", "/api/member/emergency-profile", "/api/member/account"):
+            if not self.same_origin_request():
+                self.member_json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            try:
+                member_accounts.initialize()
+                member_id = self.member_id()
+                if not member_id:
+                    self.member_json_response(401, {"error": "Sign in to your personal Concierge"})
+                    return
+                if path == "/api/member/preferences" and self.command == "PUT":
+                    payload = self.read_json(12000)
+                    if not isinstance(payload, dict):
+                        raise ValueError("Invalid preferences.")
+                    saved = member_accounts.update_preferences(member_id, payload.get("preferences"))
+                    self.member_json_response(200, {"preferences": saved})
+                    return
+                if path == "/api/member/emergency-profile" and self.command == "PUT":
+                    payload = self.read_json(6000)
+                    if not isinstance(payload, dict):
+                        raise ValueError("Invalid emergency profile.")
+                    saved = member_accounts.save_emergency_profile(
+                        member_id, payload.get("profile"), payload.get("consented") is True
+                    )
+                    self.member_json_response(200, {"saved": saved})
+                    return
+                if path == "/api/member/emergency-profile" and self.command == "DELETE":
+                    member_accounts.delete_emergency_profile(member_id)
+                    self.member_json_response(200, {"deleted": True})
+                    return
+                if path == "/api/member/account" and self.command == "DELETE":
+                    payload = self.read_json(2000)
+                    if not isinstance(payload, dict) or not member_accounts.verify_member_password(member_id, payload.get("password")):
+                        self.member_json_response(403, {"error": "Current password was not accepted"})
+                        return
+                    member_accounts.delete_account(member_id)
+                    cookie = member_accounts.SESSION_COOKIE + "=; Max-Age=0; Path=/; Secure; HttpOnly; SameSite=Strict"
+                    self.member_json_response(200, {"deleted": True}, cookie)
+                    return
+            except PermissionError as exc:
+                self.member_json_response(403, {"error": str(exc)})
+            except ValueError as exc:
+                self.member_json_response(400, {"error": str(exc)})
+            except Exception:
+                self.member_json_response(503, {"error": "Personal profile service is temporarily unavailable"})
+            return
         if path == "/api/concierge/command":
             # Stateless, bounded intent routing only. No profile or conversation data is stored.
             if rate_limited(self.client_address[0]):
@@ -561,6 +758,23 @@ class Handler(BaseHTTPRequestHandler):
                         permitted_areas=payload.get("permitted_areas", []),
                     )
 
+                # Apply only the signed-in member's own enabled preferences.
+                member_profile_accessed = False
+                member_id = self.member_id()
+                if member_id:
+                    try:
+                        import concierge_evolution
+                        member_record = member_accounts.get_member(member_id)
+                        if member_record:
+                            member_profile_accessed = True
+                            active_preferences = concierge_evolution.effective_preferences(
+                                member_record.get("preferences") or {}
+                            )
+                            result = concierge_navigation.personalize_result(result, active_preferences)
+                    except Exception:
+                        # Personalization failure must not break basic concierge navigation.
+                        pass
+
                 # Platform-wide adaptive intent layer: annotate the existing
                 # concierge response without persisting member content or
                 # granting access. Tier 2 remains protected by its own route.
@@ -581,7 +795,7 @@ class Handler(BaseHTTPRequestHandler):
                         "mode": "consent_gated_proposal_only",
                         "personal_memory_written": False,
                         "shared_training_written": False,
-                        "member_profile_accessed": False,
+                        "member_profile_accessed": member_profile_accessed,
                     },
                 }
                 self.json_response(200, result)

@@ -13,13 +13,12 @@ MAX_COMMAND_CHARS = 1200
 
 DEVICE_PATTERNS = [
     ("tv_media", re.compile(r"\b(tv|television|screen|video|movie|youtube|stream|play on)\b", re.I)),
+    ("security", re.compile(r"\b(security system|security alarm|alarm system|motion sensor|door sensor|window sensor|intrusion|break.in|security alert)\b", re.I)),
     ("alarm_clock", re.compile(r"\b(alarm|wake me|wake-up|remind me|timer)\b", re.I)),
     ("stove", re.compile(r"\b(stove|oven|cooktop|burner|hob)\b", re.I)),
     ("home_health", re.compile(r"\b(home health|house health|air quality|temperature|humidity|leak|water leak|smoke|co2|carbon monoxide|sensor status)\b", re.I)),
-    ("security", re.compile(r"\b(security system|alarm system|motion sensor|door sensor|window sensor|intrusion|break.in|security alert)\b", re.I)),
     ("other_device", re.compile(r"\b(lights?|thermostat|garage door|door lock|sprinkler|vacuum|robot)\b", re.I)),
 ]
-
 def _clean(text: str) -> str:
     if not isinstance(text, str) or not text.strip() or len(text) > MAX_COMMAND_CHARS:
         raise ValueError("Please describe the device request in 1,200 characters or fewer.")
@@ -73,7 +72,7 @@ def interpret_signal_request(message: str) -> dict:
         return {
             "status": "alert_monitoring_request",
             "intent": "security_event_alert",
-            "message": "You want alerts if a security event activates. A verified security-provider connection and notification destination are required; neither is connected yet. This request will not change or disarm your system.",
+            "message": "You want alerts if a security event activates. A verified security-provider connection and notification destination are required; this integration is not connected yet. This request will not change or disarm your system.",
             "requires_confirmation": True,
             "actions": [],
         }

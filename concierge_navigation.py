@@ -54,7 +54,7 @@ def _intent(message):
         ("food", r"\b(hungry|food|eat|meal|recipe|restaurant|order food|takeout|take out)\b"),
         ("programs", r"\b(program|app|application|software|code|coding|website|build a tool|create a tool)\b"),
         ("creators", r"\b(creator|vendor|supplier|collaborat|developer network)\b"),
-        ("products", r"\b(shop|shopping|product|buy|purchase|store|marketplace)\b"),
+        ("products", r"\b(shop|shopping|products?|buy|purchase|store|marketplace)\b"),
         ("funding", r"\b(funding|invest|investment|market|capital|finance)\b"),
         ("report", r"\b(report|complaint|scam|fraud|abuse|safety concern)\b"),
         ("business", r"\b(business development|start a business|business plan|incubat)\b"),
@@ -117,3 +117,56 @@ def resolve_command(message, *, current_path="/", conversation=None, permitted_a
         "actions": [{"type": "navigate", "path": target["path"], "label": target["label"]}],
         "context_used": bool(turns),
     }
+
+
+def personalize_result(result, preferences):
+    """Apply member-selected communication preferences to supported navigation replies."""
+    if not isinstance(result, dict) or not isinstance(preferences, dict) or not preferences:
+        return result
+    conversation = preferences.get("conversation", {})
+    work_style = preferences.get("work_style", {})
+    interests = preferences.get("interests", {})
+    goals = preferences.get("goals", {})
+    if not isinstance(conversation, dict):
+        conversation = {}
+    if not isinstance(work_style, dict):
+        work_style = {}
+    if not isinstance(interests, dict):
+        interests = {}
+    if not isinstance(goals, dict):
+        goals = {}
+    message = result.get("message")
+    if not isinstance(message, str) or not message:
+        return result
+    tone = conversation.get("tone")
+    detail = conversation.get("detail_level")
+    fmt = conversation.get("format")
+    if tone == "warm":
+        message = "Absolutely — " + message
+    elif tone == "encouraging":
+        message = "You've got this. " + message
+    elif tone == "professional":
+        message = "Certainly. " + message
+    if fmt == "step_by_step" and result.get("status") == "navigate":
+        label = (result.get("actions") or [{}])[0].get("label", "the requested area")
+        message = "1. Open " + label + ". 2. Continue with your request there."
+    elif fmt == "bullets" and result.get("status") == "navigate":
+        label = (result.get("actions") or [{}])[0].get("label", "the requested area")
+        message = "• Open " + label + "\\n• Continue with your request there."
+    if detail == "detailed" and result.get("status") == "navigate":
+        message += " Your saved preference is for more detailed guidance; the current navigation preview can only provide these basic directions."
+    result["message"] = message
+    result["personalization"] = {
+        "applied": True,
+        "tone": tone or "default",
+        "detail_level": detail or "default",
+        "format": fmt or "default",
+        "planning_style": work_style.get("planning_style", "default"),
+        "initiative": work_style.get("initiative", "default"),
+        "feedback_style": work_style.get("feedback_style", "default"),
+        "humor": conversation.get("humor", "default"),
+        "interests": interests.get("topics", []),
+        "active_goals": goals.get("active_goals", []),
+        "engine_scope": "navigation_response_presentation_only",
+    }
+    return result

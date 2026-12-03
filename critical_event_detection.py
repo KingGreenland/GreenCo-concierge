@@ -81,7 +81,10 @@ def screen_critical_event(observations: dict) -> dict:
         "sudden_balance_loss", "sudden_vision_change", "face_drooping",
         "one_sided_arm_weakness", "speech_difficulty", "sudden_confusion",
     )
-    if onset_sudden and any(values[name] for name in stroke_fields):
+    # If a stroke warning sign is reported but onset is unknown, do not
+    # suppress the emergency route. Only an explicitly non-sudden report is
+    # excluded from this particular sudden-onset rule; it is never medical clearance.
+    if onset_sudden is not False and any(values[name] for name in stroke_fields):
         categories.append("possible_stroke")
         reasons.extend(name for name in stroke_fields if values[name])
 

@@ -53,15 +53,17 @@ class ConciergeHTTPTests(unittest.TestCase):
         status, headers, body = self.get("/")
         page = body.decode("utf-8")
         self.assertEqual(status, 200)
-        self.assertIn("GreenCo Concierge", page)
+        self.assertIn("GREENCO", page)
         self.assertIn("Do not enter confidential information", page)
-        self.assertIn("/api/status", page)
+        self.assertIn("My Concierge", page)
+        self.assertIn("/member", page)
         self.assertIn("text/html", headers.get("Content-Type", ""))
 
     def test_index_alias_serves_dashboard(self):
         status, _, body = self.get("/index.html")
         self.assertEqual(status, 200)
-        self.assertIn(b"Foundation dashboard", body)
+        self.assertIn(b"GREENCO", body)
+        self.assertIn(b"Discover. Connect. Create.", body)
 
     def test_huggingface_shortcut_redirects_to_profile(self):
         connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
@@ -103,7 +105,7 @@ class ConciergeHTTPTests(unittest.TestCase):
         with self.assertRaises(HTTPError) as error:
             urlopen(self.base_url + "/not-a-route", timeout=3)
         self.assertEqual(error.exception.code, 404)
-        self.assertEqual(json.loads(error.exception.read())["error"], "not found")
+        self.assertEqual(error.exception.read().decode("utf-8"), "Page not found")
 
 
 if __name__ == "__main__":

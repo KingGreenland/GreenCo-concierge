@@ -57,7 +57,7 @@ High-impact, unsafe, financial, security-sensitive, or irreversible operations r
 - Website concierge: conversational navigation foundation exists; not a full autonomous agent.
 - Human connection: consent-first conversational flow exists in an unmerged pull request; no real member directory, matching, or introductions.
 - Signal Finder: bounded device-intent proposal and command-contract code exists in an unmerged pull request; no device discovery, adapters, monitoring, notifications, or actuation.
-- Adaptive learning: consent and intent primitives are integrated into the request handler in an unmerged pull request; no persistent learning store, member profile access, live recommendations, voice/speaker detection, or model training.
+- Adaptive learning: consent and intent primitives are integrated in the development branch. A separate member-account path stores declared preferences and applies enabled settings to deterministic navigation replies; the platform-wide learning module itself has no persistent learning store, live recommendations, voice/speaker detection, or model training.
 - Governed self-evolution: proposal and approval scaffold exists in an unmerged pull request; no autonomous code execution or deployment.
 - Payments and 5% marketplace commission: policy/design code exists; no live checkout, payment splitting, vendor payout, or collection.
 - Tier 1 social network: interface prototype only; accounts, durable social graph, publishing, feed, messaging, moderation, and matching remain incomplete.
@@ -69,7 +69,7 @@ High-impact, unsafe, financial, security-sensitive, or irreversible operations r
 1. Review and validate the existing stacked pull requests in dependency order; do not merge a child branch before its prerequisite.
 2. Run the full regression suite and CodeQL on the exact final candidate commit. Resolve failures and review warnings.
 3. Integrate and test the shared concierge core without weakening Tier 1/Tier 2 or tenant boundaries.
-4. Implement customer identity, secure sessions, consent controls, tenant-isolated persistence, export/correction/deletion, audit, and recovery.
+4. Harden the basic member identity/profile foundation with verified email ownership, password recovery, MFA, export/correction/deletion workflows, audit, retention, and independent security/privacy review.
 5. Implement one real model-provider integration only after explicit owner approval of provider, cost, and usage limits; keep credentials server-side.
 6. Implement isolated code execution, dependency and secret scanning, adversarial testing, and human release review.
 7. Implement device adapters one capability at a time, beginning with low-risk read-only/status and notification paths; verify receipts end-to-end.
