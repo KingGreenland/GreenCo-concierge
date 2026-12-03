@@ -20,16 +20,9 @@ SESSION_TTL_SECONDS = 8 * 60 * 60
 STATE_TTL_SECONDS = 10 * 60
 GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
-ALLOWED_OWNER_EMAILS = {
-    "cgreenlanda@gmail.com",
-    "greenlandcommunications21@gmail.com",
-}
-
-
 def allowed_emails():
     configured = os.environ.get("OWNER_EMAILS", "")
-    values = {item.strip().lower() for item in configured.split(",") if item.strip()}
-    return values & ALLOWED_OWNER_EMAILS
+    return {item.strip().lower() for item in configured.split(",") if item.strip()}
 
 
 def configured():
