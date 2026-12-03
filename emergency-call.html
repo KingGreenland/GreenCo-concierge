@@ -12,6 +12,7 @@ a.call{display:block;text-align:center;background:#b42318;color:white;font-size:
 button{font:inherit;font-weight:650;padding:12px 16px;border-radius:10px;border:1px solid #526b58;background:#eef5eb;color:#17251a}
 #location{overflow-wrap:anywhere;background:#f1f4f0;padding:12px;border-radius:10px;min-height:3em}
 .small{font-size:.9rem;color:#47564a}
+input,textarea{box-sizing:border-box;width:100%;font:inherit;padding:10px;border:1px solid #9aa99b;border-radius:8px;margin:4px 0 12px}textarea{min-height:150px}label{font-weight:650;display:block}button.secondary{margin:8px 0}
 </style></head>
 <body><main>
 <h1>Emergency assistance</h1>
@@ -22,12 +23,37 @@ button{font:inherit;font-weight:650;padding:12px 16px;border-radius:10px;border:
 <button id="locate" type="button">Get my location for this emergency</button>
 <p id="location" role="status" aria-live="polite">Location has not been requested.</p>
 <p class="small">If coordinates appear, read them to the 911 dispatcher and state the accuracy shown. Coordinates may be approximate. Also tell the dispatcher the street address, building, floor, apartment, entrance, and callback number if known. Stay on the line and follow instructions.</p>
+<h2>Emergency dispatcher call notes</h2>
+<p class="small">Use this prepared statement only if you are the authorized person actually speaking with 911. GreenCo has not placed a call. Be truthful about who is speaking; do not present the concierge as a human witness or claim a dispatch connection.</p>
+<label for="person">Person needing help</label><input id="person" autocomplete="name" placeholder="Full name">
+<label for="issue">Health Monitor warning signs / observed concern</label><textarea id="issue" placeholder="Describe the warning signs and when they were observed. Say what is known and what is unknown."></textarea>
+<label for="address">Current street address, unit, floor, entrance</label><textarea id="address" placeholder="Street address, apartment or room, floor, building entrance, access instructions"></textarea>
+<label for="callback">Callback number for the person actually calling</label><input id="callback" type="tel" autocomplete="tel" placeholder="Phone number">
+<label for="coords">Coordinates (optional; only enter if obtained for this emergency)</label><input id="coords" placeholder="Latitude, longitude, accuracy">
+<button id="prepare" type="button">Prepare dispatcher statement</button>
+<label for="statement">Statement to read to 911</label>
+<textarea id="statement" readonly aria-live="polite">Fill in the details above, then prepare the statement.</textarea>
+<button id="copy" class="secondary" type="button">Copy statement</button>
+<p class="small">Ask the dispatcher to send help now based on the reported emergency. Do not make dispatch conditional on a callback or wait for the person to answer. Give the caller's callback number and any separate number for the person at risk, if known. Ask for an incident or call reference number only if the dispatcher can provide one; it is not a prerequisite for dispatch. Stay on the line and follow instructions.</p>
 <h2>What this feature can and cannot do</h2>
 <p>This web page opens the device's normal phone dialer. It does not place a call in the background, speak to the dispatcher, transmit coordinates to the dispatcher, or confirm that help has been dispatched. The caller must complete the call and communicate with the dispatcher.</p>
 </main>
 <script>
 (function(){
  const button=document.getElementById('locate'), output=document.getElementById('location');
+ const prepare=document.getElementById('prepare'), statement=document.getElementById('statement');
+ prepare.addEventListener('click',function(){
+   const person=document.getElementById('person').value.trim() || 'name not known';
+   const issue=document.getElementById('issue').value.trim() || 'specific warning signs not yet confirmed';
+   const address=document.getElementById('address').value.trim() || 'current street address not yet confirmed';
+   const callback=document.getElementById('callback').value.trim() || 'caller callback number not available';
+   const coords=document.getElementById('coords').value.trim();
+   statement.value='I am calling on behalf of '+person+'. I am [state your name and that you are the authorized human caller]. GreenCo Health Monitor identified possible emergency warning signs: '+issue+'. The person may be unable to respond. The reported current location is: '+address+'.'+(coords?' Coordinates, with stated accuracy if known: '+coords+'.':'')+' My callback number is '+callback+'. Please dispatch emergency services now based on this information; please do not delay dispatch while attempting to reach the person. I can provide any further details I know. Please tell me the incident or call reference number if one is available. I will stay on the line and follow your instructions.';
+ });
+ document.getElementById('copy').addEventListener('click',async function(){
+   try{await navigator.clipboard.writeText(statement.value);this.textContent='Copied';}
+   catch(e){statement.focus();statement.select();this.textContent='Select and copy the statement';}
+ });
  button.addEventListener('click',function(){
    if(!navigator.geolocation){output.textContent='This browser does not provide location access. Call 911 and state your address or best-known location.';return;}
    button.disabled=true;output.textContent='Requesting one-time location permission…';
