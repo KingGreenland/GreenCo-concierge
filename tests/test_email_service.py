@@ -28,13 +28,14 @@ class EmailServiceTests(unittest.TestCase):
                 with self.assertRaises(email_service.EmailValidationError):
                     email_service.build_draft(address, "Subject", "Body")
 
-    def test_gmail_url_contains_prefilled_compose_fields(self):
-        url = email_service.gmail_compose_url(
-            "client@example.com", "A subject", "Line one\nLine two"
-        )
-        self.assertTrue(url.startswith("https://mail.google.com/mail/?"))
-        self.assertIn("client%40example.com", url)
-        self.assertIn("A+subject", url)
+    def test_greenmail_address_uses_greenmail_domain(self):
+        self.assertEqual(email_service.greenmail_address("King.Green"), "king.green@greenmail.com")
+
+    def test_greenmail_address_rejects_invalid_usernames(self):
+        for username in ("", ".bad", "bad.", "bad..name", "two words", "x" * 65):
+            with self.subTest(username=username):
+                with self.assertRaises(email_service.EmailValidationError):
+                    email_service.greenmail_address(username)
 
     def test_smtp_delivery_uses_starttls_and_configured_sender(self):
         env = {
