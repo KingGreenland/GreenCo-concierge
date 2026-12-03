@@ -617,7 +617,11 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 if path == "/api/games/plan":
                     plan = game_creation.create_game_plan(payload)
-                    plan["starter_project"] = game_creation.generate_html5_prototype(payload)
+                    if plan["target_platform"] in {"web", "cross_platform"}:
+                        plan["starter_project"] = game_creation.generate_html5_prototype(payload)
+                    else:
+                        plan["starter_project"] = None
+                        plan["starter_project_note"] = "This target needs a platform-specific build adapter; planning is available, but no native build is generated."
                 else:
                     plan = bidding_engine.create_bidding_plan(payload)
                 self.json_response(200, plan)
