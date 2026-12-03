@@ -1,0 +1,42 @@
+# Member Accounts and Personal Concierge — Setup and Operational Boundaries
+
+## What is now implemented
+- Member registration and sign-in using Argon2id password hashes.
+- Opaque random sessions stored as SHA-256 hashes in PostgreSQL; HttpOnly, Secure, SameSite=Strict cookies.
+- Private member profiles keyed by server-resolved account UUID. Browser requests never choose a member ID.
+- Personal preferences for conversation tone, detail, format, interests, goals, planning, initiative and feedback style.
+- Signed-in member preferences are applied to the existing deterministic Concierge navigation replies. This is a limited presentation adaptation, not a general-purpose model personality engine.
+- Member-confirmed evolution proposals are stored per member and require a separate approval before changing preferences. Preference versions increment on updates.
+- Emergency identity/address/access/contact data is encrypted before database storage with Fernet. The emergency page reads only the current signed-in member's profile and pre-fills the name and saved address for human review.
+- Saved profile address is not treated as current device location. Fresh GPS coordinates remain a one-time local browser reading and are not sent to GreenCo.
+- A member can delete their saved emergency profile. The member can edit preferences and emergency information from the personal portal.
+
+## Required Render configuration
+1. Ensure the existing GreenCo PostgreSQL database is connected through `DATABASE_URL`.
+2. Generate a Fernet key locally with Python:
+   `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`
+3. Add the resulting value as Render environment variable `MEMBER_DATA_ENCRYPTION_KEY`. Treat it as a secret. Do not commit it to GitHub or share it in chat. Back it up securely: losing it makes encrypted emergency profiles unreadable.
+4. Deploy only after repository tests pass and the database migration is reviewed. Tables are created idempotently when the member service initializes.
+
+## Current limitations — do not describe as production-complete
+- Email ownership verification and password reset/recovery are not implemented. The email address is currently an account identifier, not proof of ownership.
+- No MFA/passkeys, account deletion, data export, or automated retention schedule for member accounts yet.
+- No independent penetration test, privacy/legal review, or formal threat model sign-off.
+- No AI model provider is connected to the Concierge command path. Preference adaptation currently changes the deterministic navigation response style only. Interests and goals are stored for future context but do not yet drive recommendations or agent behavior.
+- Evolution proposals are structured preference changes, not autonomous code/model rewrites. All system-code changes remain governed by repository review and deployment controls.
+- Emergency information is not monitored. No background sensing, automated 911 call, dispatch, or location transmission is implemented. The page prepares a statement for a human caller and opens the device dialer.
+- Member emergency profile encryption requires the environment key. Without it, saving an emergency profile fails closed; account sign-in and preference settings can still work.
+- Existing account sessions use a 14-day lifetime. There is no self-service password reset; members who forget their password cannot currently recover the account through the website.
+
+## API
+- `POST /api/member/register`
+- `POST /api/member/login`
+- `POST /api/member/logout`
+- `GET /api/member/me`
+- `PUT /api/member/preferences`
+- `POST /api/member/evolution/proposals`
+- `POST /api/member/evolution/approve`
+- `PUT /api/member/emergency-profile`
+- `DELETE /api/member/emergency-profile`
+
+All member-owned data access is scoped using the authenticated server-side session. Do not add routes that trust a client-supplied member identifier.
