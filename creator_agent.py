@@ -146,14 +146,14 @@ def create_creator_plan(payload: dict[str, Any]) -> CreatorPlan:
     if not isinstance(payload, dict):
         raise CreatorRequestError("A Creator Agent request must be a JSON object.")
     mode = payload.get("mode", "from_scratch")
-    if mode not in CREATION_MODES:
+    if not isinstance(mode, str) or mode not in CREATION_MODES:
         raise CreatorRequestError("Choose a supported Creator Agent mode.")
     title = _text(payload.get("title"), "title", MAX_TITLE, required=True)
     description = _text(payload.get("description"), "description", MAX_TEXT, required=True)
     objectives = _text(payload.get("objectives"), "objectives", 3000)
     material = _text(payload.get("material"), "material", 120)
     geometry = payload.get("geometry", "box")
-    if geometry not in {"box", "cylinder"}:
+    if not isinstance(geometry, str) or geometry not in {"box", "cylinder"}:
         raise CreatorRequestError("The beta parametric modeler supports box and cylinder starter geometry.")
     dimensions = _dimensions(payload.get("dimensions_mm"))
     tolerance = payload.get("tolerance_mm")
@@ -174,7 +174,7 @@ def create_creator_plan(payload: dict[str, Any]) -> CreatorPlan:
     outputs = _list(payload.get("output_formats"), "output_formats")
     if mode == "plant_integration":
         access = payload.get("requested_access", "read_only")
-        if access not in {"read_only", "offline_simulation", "proposed_write"}:
+        if not isinstance(access, str) or access not in {"read_only", "offline_simulation", "proposed_write"}:
             raise CreatorRequestError("Unsupported industrial access request.")
         if access == "proposed_write":
             raise CreatorSafetyBlock("Live plant writes are not available in this beta. Use read-only discovery and offline simulation planning.")
@@ -291,12 +291,12 @@ def record_job_outcome(payload: dict[str, Any]) -> dict[str, Any]:
         return {"recorded": False, "reason": "Aggregate learning requires explicit opt-in consent."}
     mode = payload.get("mode")
     outcome = payload.get("outcome")
-    if mode not in CREATION_MODES:
+    if not isinstance(mode, str) or mode not in CREATION_MODES:
         raise CreatorRequestError("Choose a supported Creator Agent mode.")
-    if outcome not in {"success", "partial", "blocked", "failed"}:
+    if not isinstance(outcome, str) or outcome not in {"success", "partial", "blocked", "failed"}:
         raise CreatorRequestError("Outcome must be success, partial, blocked or failed.")
     tags = payload.get("learning_tags", [])
-    if not isinstance(tags, list) or len(tags) > 8 or any(tag not in LEARNING_TAGS for tag in tags):
+    if not isinstance(tags, list) or len(tags) > 8 or any(not isinstance(tag, str) or tag not in LEARNING_TAGS for tag in tags):
         raise CreatorRequestError("Learning tags must use the approved non-sensitive tag list.")
     _LEARNING_COUNTS[(mode, outcome)] += 1
     for tag in set(tags):
