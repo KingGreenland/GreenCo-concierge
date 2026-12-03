@@ -10,6 +10,7 @@ from dataclasses import asdict
 
 import database
 from program_creation_ai import ProgramRequestError, create_program_plan
+import automation_capabilities
 
 
 PROJECT_STATES = {"submitted", "scoping", "design", "awaiting_customer_approval",
@@ -134,8 +135,19 @@ def build_development_plan(clean):
         "data_sensitivity": "unknown",
     }
     try:
-        return asdict(create_program_plan(payload))
-    except ProgramRequestError as exc:
+        plan = asdict(create_program_plan(payload))
+        plan["automation_capabilities"] = automation_capabilities.build_capability_plan({
+            "description": clean["description"],
+            "source_mode": clean.get("source_mode", "plain_language"),
+            "target_systems": clean.get("target_systems", []),
+            "requested_outputs": clean.get("requested_outputs", []),
+            "requested_capabilities": [
+                value for value in clean.get("requested_capabilities", [])
+                if value in automation_capabilities.CAPABILITY_CATALOG
+            ],
+        })
+        return plan
+    except (ProgramRequestError, automation_capabilities.CapabilityRequestError) as exc:
         raise BusinessProjectError(str(exc)) from exc
 
 
