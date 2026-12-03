@@ -1,9 +1,9 @@
 """Provider-neutral email composition and delivery for GreenCo Concierge.
 
-The composer creates Gmail-compatible drafts without accessing a user's mailbox.
-Server-side SMTP delivery is an optional, owner-authorized transport. Provider
-adapters are deliberately isolated so future Gmail API, Microsoft 365 and other
-connectors can be added without changing the message/template contract.
+Greenmail is the intended GreenCo email identity and messaging service. This module
+formats @greenmail.com addresses and provides provider-neutral message composition.
+Mailbox provisioning and hosted Greenmail delivery require verified domain ownership,
+DNS and a configured mail-hosting provider; they are not claimed active by this module.
 """
 import html
 import os
@@ -73,26 +73,26 @@ def build_draft(recipient, subject, body, *, sender_name="GreenCo Concierge"):
     }
 
 
-def gmail_compose_url(recipient, subject, body):
-    """Open a prefilled Gmail compose window; the user still presses Send."""
-    draft = build_draft(recipient, subject, body)
-    query = urlencode({
-        "view": "cm",
-        "fs": "1",
-        "to": draft["to"],
-        "su": draft["subject"],
-        "body": draft["text"],
-    })
-    return "https://mail.google.com/mail/?" + query
+def greenmail_address(username):
+    """Format a requested Greenmail address; this does not provision a mailbox."""
+    username = _single_line(username, "Greenmail username", 64).lower()
+    if not re.fullmatch(r"[a-z0-9][a-z0-9._-]{0,62}[a-z0-9]|[a-z0-9]", username):
+        raise EmailValidationError("Use 1–64 letters, numbers, dots, underscores or hyphens; start and end with a letter or number.")
+    if ".." in username or username.startswith(".") or username.endswith("."):
+        raise EmailValidationError("Greenmail username cannot contain consecutive or edge dots.")
+    return username + "@greenmail.com"
 
 
 def provider_status():
     smtp_ready = all(os.environ.get(key, "").strip() for key in ("SMTP_HOST", "SMTP_FROM"))
     return {
+        "service_name": "Greenmail",
+        "address_domain": "greenmail.com",
+        "address_format": "username@greenmail.com",
         "draft_composition": True,
-        "gmail_compose": True,
         "smtp_delivery_configured": smtp_ready,
-        "gmail_api_connected": False,
+        "greenmail_mailbox_provisioning_active": False,
+        "greenmail_inbound_mail_active": False,
         "microsoft_365_connected": False,
         "other_provider_adapters": "pluggable_not_connected",
     }
