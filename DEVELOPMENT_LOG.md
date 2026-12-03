@@ -175,3 +175,13 @@ At the start of future GreenCo Concierge development sessions:
 - Render health-check path still needs dashboard configuration to `/health`; no service-update action is available through the connected Render management tools.
 - No paid API/provider, paid Render plan, database migration, customer intake, payment, payout, production merge or deployment was activated. The $300 capital ceiling remains in force.
 - Next: review PR #21 code path-by-path, check CodeQL/dependency/security results, validate member isolation and route/API contracts, complete live P0 checks, and only then request explicit owner approval for any merge that would auto-deploy.
+
+
+### 2026-12-03 — Remediated shared UI, throttling and route fall-through defects
+- `app.py`: shared page wrapper now injects Concierge iframe with `display:none`; launcher click opens it. Previously the iframe was visible immediately, overlapping the page before user activation.
+- `app.py`: replaced one shared five-request/10-minute per-IP throttle with isolated per-purpose buckets. General APIs: 60/10 minutes; member registration/login: 10/10 minutes; complaint intake: 5/10 minutes. This prevents one API family or shared public IP from exhausting the tiny allowance for all Concierge and health workflows.
+- `app.py`: added explicit returns after OAuth login/callback/logout and Hugging Face redirect responses to prevent route fall-through and a second response attempt.
+- `tests/test_app.py`: added regression coverage for launcher visibility, rate-limit bucket isolation, owner login unconfigured response and clean redirect body.
+- Candidate head `e7cbb3ea838e9e32f2b97d660c69e48365f442a2`; PR #21 regression run #494 succeeded (dependency install, compile, tests). CodeQL run #101 was still in progress at review time.
+- PR #21 body updated with the remediation details. PR remains draft/unmerged because Render auto-deploys `main` and live release checks remain incomplete.
+- Not completed by code-only changes: owner OAuth credentials, Render health-check setting, DB backup/restore drill and free DB expiry migration, external model runtime, Stripe onboarding and money movement, native media/device integrations, IP reviewer deployment and legal review.
