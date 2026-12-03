@@ -1,0 +1,73 @@
+import json
+import threading
+import unittest
+from http.client import HTTPConnection
+from http.server import ThreadingHTTPServer
+from unittest.mock import patch
+
+import app
+
+
+class ConciergeApiTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.server = ThreadingHTTPServer(("127.0.0.1", 0), app.Handler)
+        cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
+        cls.thread.start()
+        cls.port = cls.server.server_address[1]
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown()
+        cls.server.server_close()
+        cls.thread.join(timeout=2)
+
+    def request(self, path, method="GET", payload=None):
+        body = json.dumps(payload) if payload is not None else None
+        with patch("app.rate_limited", return_value=False):
+            conn = HTTPConnection("127.0.0.1", self.port, timeout=3)
+            conn.request(method, path, body=body, headers={"Content-Type": "application/json"} if payload is not None else {})
+            response = conn.getresponse()
+            result = response.read().decode("utf-8")
+            status = response.status
+            conn.close()
+        return status, result
+
+    def test_public_pages_embed_concierge(self):
+        status, body = self.request("/")
+        self.assertEqual(status, 200)
+        self.assertIn('id="greenco-concierge-frame"', body)
+        self.assertIn('src="/concierge-widget"', body)
+
+    def test_widget_is_served(self):
+        status, body = self.request("/concierge-widget")
+        self.assertEqual(status, 200)
+        self.assertIn("GREENCO CONCIERGE", body)
+
+    def test_command_api_routes_without_clarification(self):
+        status, body = self.request("/api/concierge/command", "POST", {"message": "Help me build an app"})
+        self.assertEqual(status, 200)
+        result = json.loads(body)
+        self.assertEqual(result["status"], "navigate")
+        self.assertEqual(result["actions"][0]["path"], "/programs")
+        self.assertEqual(result["question_count"], 0)
+
+    def test_command_api_uses_one_clarification_for_ambiguous_food_request(self):
+        status, body = self.request("/api/concierge/command", "POST", {"message": "I'm hungry"})
+        self.assertEqual(status, 200)
+        result = json.loads(body)
+        self.assertEqual(result["status"], "clarification")
+        self.assertEqual(result["question_count"], 1)
+
+    def test_client_cannot_unlock_tier2(self):
+        status, body = self.request("/api/concierge/command", "POST", {
+            "message": "Open business development", "permitted_areas": ["tier2"]
+        })
+        self.assertEqual(status, 200)
+        result = json.loads(body)
+        self.assertEqual(result["status"], "restricted")
+        self.assertEqual(result["actions"], [])
+
+
+if __name__ == "__main__":
+    unittest.main()
