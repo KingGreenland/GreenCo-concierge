@@ -504,6 +504,18 @@ class Handler(BaseHTTPRequestHandler):
                     result = signal_finder.interpret_signal_request(message)
                     from signal_command_contract import build_command_proposal
                     result["command_proposal"] = build_command_proposal(message, result)
+                    result["adaptive_context"] = {
+                        "version": "greenco.adaptive-context.v1",
+                        "tier": "tier1",
+                        "social_intent": {"intent": "device_or_home_request", "confidence": 1.0,
+                                          "action": "prepare_authorized_workspace"},
+                        "learning": {
+                            "mode": "consent_gated_proposal_only",
+                            "personal_memory_written": False,
+                            "shared_training_written": False,
+                            "member_profile_accessed": False,
+                        },
+                    }
                     self.json_response(200, result)
                     return
                 connection_context = isinstance(conversation, list) and any(
