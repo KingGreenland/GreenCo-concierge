@@ -26,12 +26,13 @@ import concierge_evolution
 import connectivity_suggestions
 import email_service
 import game_creation
+import game_platforms
 import bidding_engine
 from dataclasses import asdict
 from program_creation_ai import ProgramRequestError, ProgramSafetyBlock, create_program_plan
 
 STARTED_AT = time.time()
-VERSION = "0.8.8"
+VERSION = "0.8.9"
 ROOT = Path(__file__).resolve().parent
 RATE_WINDOW_SECONDS = 600
 # Keep unrelated site APIs from exhausting one shared five-request allowance.
@@ -560,6 +561,8 @@ class Handler(BaseHTTPRequestHandler):
                     self.json_response(503, {"error": "Inquiry database is temporarily unavailable"})
         elif path == "/api/email/status":
             self.json_response(200, {"service": "greenmail", "address_domain": "greenmail.com", "address_format": "username@greenmail.com", "providers": email_service.provider_status(), "send_policy": "owner_authorized_only", "mailbox_access": False})
+        elif path == "/api/games/platforms":
+            self.json_response(200, game_platforms.list_platforms())
         elif path in ("/health", "/api/status"):
             storage_ready = intake_enabled()
             # Minimal read-only query; only a boolean is exposed, never connection details.
@@ -574,7 +577,7 @@ class Handler(BaseHTTPRequestHandler):
                     "inquiry_storage": storage_ready,
                     "admin_queue": storage_ready and owner_auth.configured(),
                     "owner_authentication": owner_auth.configured(),
-                    "accounts": bool(database.database_url()), "member_profile_encryption": bool(os.environ.get("MEMBER_DATA_ENCRYPTION_KEY")), "payments": False, "transaction_billing": False, "provider_webhooks": False, "participation_registration": participation_intake_enabled(), "ai_agent_runtime": False, "program_creation_planning": True, "program_code_generation": False, "program_code_execution": False, "program_deployment": False, "game_creation_planning": True, "game_starter_template_generation": True, "game_source_code_generation": False, "game_builds": False, "game_publishing": False, "bidding_event_planning": True, "advisory_bid_evaluation": True, "live_bid_collection": False, "automated_bid_awards": False, "ip_clearance_gate": False, "ip_clearance_database_connected": db_connected, "independent_ip_guard_token_configured": bool(independent_ip_guard_token()), "independent_ip_guard_active": False
+                    "accounts": bool(database.database_url()), "member_profile_encryption": bool(os.environ.get("MEMBER_DATA_ENCRYPTION_KEY")), "payments": False, "transaction_billing": False, "provider_webhooks": False, "participation_registration": participation_intake_enabled(), "ai_agent_runtime": False, "program_creation_planning": True, "program_code_generation": False, "program_code_execution": False, "program_deployment": False, "game_creation_planning": True, "game_starter_template_generation": True, "game_platform_catalog": True, "market_based_game_estimates": True, "native_platform_adapters": False, "native_platform_builds": False, "platform_brand_assets_licensed": False, "game_source_code_generation": False, "game_builds": False, "game_publishing": False, "bidding_event_planning": True, "advisory_bid_evaluation": True, "live_bid_collection": False, "automated_bid_awards": False, "ip_clearance_gate": False, "ip_clearance_database_connected": db_connected, "independent_ip_guard_token_configured": bool(independent_ip_guard_token()), "independent_ip_guard_active": False
                 },
                 # These flags remain false until each payment rail is integrated,
                 # provider-approved, tested and explicitly enabled for launch.
