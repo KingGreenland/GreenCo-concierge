@@ -57,9 +57,9 @@ def screen_critical_event(observations: dict) -> dict:
         raise ValueError("Observation timestamp must be ISO-8601.") from exc
     if parsed_timestamp.tzinfo is None:
         raise ValueError("Observation timestamp must include a timezone.")
-    onset_sudden = observations.get("onset_sudden", False)
-    if not isinstance(onset_sudden, bool):
-        raise ValueError("onset_sudden must be true or false.")
+    onset_sudden = observations.get("onset_sudden")
+    if onset_sudden is not None and not isinstance(onset_sudden, bool):
+        raise ValueError("onset_sudden must be true, false, or omitted as unknown.")
     values = {}
     for field in FIELDS:
         # Missing is unknown, never silently converted to "symptom absent".
@@ -125,8 +125,8 @@ def screen_critical_event(observations: dict) -> dict:
         ],
         "source": source,
         "observed_at": observed_at,
-        "unknown_observations": sorted(name for name, value in values.items() if value is None),
-        "input_completeness": "partial_or_unknown" if any(value is None for value in values.values()) else "all_fields_reported",
+        "unknown_observations": sorted(name for name, value in values.items() if value is None) + (["onset_sudden"] if onset_sudden is None else []),
+        "input_completeness": "partial_or_unknown" if onset_sudden is None or any(value is None for value in values.values()) else "all_fields_reported",
         "sources": SOURCES,
         "limitations": [
             "This rule-based screen recognizes selected warning signs; it does not diagnose.",
