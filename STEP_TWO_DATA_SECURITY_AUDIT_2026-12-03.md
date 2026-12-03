@@ -1,0 +1,63 @@
+# Step Two — Database and Data Security Audit
+
+**Date:** 2026-12-03  
+**Repository:** `KingGreenland/GreenCo-concierge`  
+**Production service:** https://greenco-concierge.onrender.com
+
+## Scope
+
+Step Two covers verification of PostgreSQL connectivity and protection of repository and customer data. This is an audit and hardening checkpoint, not authorization to activate customer intake, payments, or AI services.
+
+## Verified from repository source
+
+- `.gitignore` excludes `.env`, `.env.*`, virtual environments, Python bytecode and test artifacts; `.env.example` is explicitly allowed.
+- Application secrets are read from environment variables: `DATABASE_URL`, `ADMIN_TOKEN`, and `IP_GUARD_TOKEN`. No secret values are written into this audit.
+- Database connections use Psycopg with a 5-second connection timeout and parameterized SQL for data values.
+- Database health probe runs only `SELECT 1`, returns a boolean, and suppresses connection errors/credentials from public output.
+- Admin APIs require a Bearer token checked with constant-time `hmac.compare_digest`; missing tokens fail closed.
+- Independent IP reviewer endpoint uses a separate token and cannot write administrator-owned evidence fields.
+- Customer inquiry intake and participation registration are disabled by default. Payments, customer accounts and AI runtime remain inactive.
+- HTTP responses include `nosniff`, frame denial, a restrictive content security policy, referrer policy, permissions policy, and no-store for JSON/private pages.
+- Existing tests cover health status honesty, disabled intake, admin authentication, and several input validation paths.
+- Public repository visibility is intentional per owner direction. Public source code must never contain secrets or customer records.
+
+## Connectivity result — not yet verified
+
+The Render database's IP allowlist is empty. The hosted Render management connection is therefore blocked from querying PostgreSQL directly. This is a useful network restriction, not proof that the application-to-database connection is broken. The application uses its configured `DATABASE_URL` and a live `SELECT 1` health probe.
+
+The web inspection client could not retrieve the production `/health` endpoint during this audit. The first successful scheduled GitHub monitor run or a direct owner check is still required to confirm `database_connected: true`.
+
+Do not add a broad public IP allowlist. If direct administrative database access is later required, use a narrowly scoped, temporary trusted IP and remove it after the task. Prefer the application's internal connection and health probe for routine verification.
+
+## Security automation added
+
+- CodeQL static analysis for Python on pushes, pull requests, weekly schedule and manual dispatch.
+- Dependabot weekly update checks for Python packages and GitHub Actions.
+
+These workflows have been committed but their first results must be reviewed. A workflow being present is not proof that a scan passed.
+
+## Remaining controls before customer data is enabled
+
+1. Confirm live `database_connected: true` from `/health` and the scheduled monitor.
+2. Confirm Render environment variables are set as secrets and contain no credentials copied into GitHub files, issues or logs. Never paste secret values into chat.
+3. Review GitHub Actions CodeQL results and Dependabot alerts; resolve or document findings before customer intake.
+4. Enable/verify repository secret scanning and push protection in GitHub settings if available for this public repository; scan repository history and rotate any credential ever committed.
+5. Verify database backup configuration and perform a restore test. Confirm retention and access to backups.
+6. Confirm the database application role has only the permissions needed by the app; inspect roles/grants using a trusted, authorized database session.
+7. Before intake activation, define a privacy contact and retention/deletion process for inquiry and participation records. The current inquiry retention policy is 365 days; participation/agreement records need their own published schedule.
+8. Consider field-level encryption for sensitive customer-submitted content before storing confidential project materials. Do not accept passwords, payment credentials, API keys or private keys in inquiry fields.
+9. Use a long random administrator token, store it only in Render secrets, and rotate it if exposure is suspected.
+
+## Current risk notes
+
+- The database connectivity and schema/role state cannot be independently queried by the hosted management connection because the database blocks external IPs. This remains an owner/authorized-session verification task.
+- The current rate limiter is process-local memory and will reset on restart; it is not a distributed abuse-control layer.
+- Customer inquiry messages are stored as ordinary database text when intake is enabled. Do not enable intake for confidential or sensitive project data until the privacy and data-protection controls are reviewed.
+- The repository's public visibility increases the importance of history-wide secret scanning. The ignore file prevents normal future additions of `.env` files but does not remove secrets previously committed.
+- No customer intake, payment collection, or payout activation is approved by this audit.
+
+## Step Two status
+
+**Partially completed — repository hardening automation committed.** Database connectivity, repository history scanning, backup restoration, database role permissions, and owner-side Render/GitHub settings still require verification.
+
+No server migration, paid service, external IP allowlist change, or customer-data activation was performed. The $300 initial capital ceiling and explicit approval requirement remain in force.
