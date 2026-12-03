@@ -74,8 +74,8 @@ A feature is not production-ready merely because its source exists or unit tests
 
 - [ ] **P1.1 Activate owner OIDC.** Configure Google OAuth client settings in Render without exposing secrets; test both allowlisted owners and deny an unlisted account.
   - Pass when: sign-in, expiry, logout, state/CSRF protection and owner-only admin/IP routes work.
-- [ ] **P1.2 Customer identity.** Integrate member accounts into the release candidate; add verified email, recovery, MFA/passkey roadmap, session revocation, account deletion/export and abuse throttles.
-  - Pass when: cross-account access tests fail closed and every private object has server-side ownership checks.
+- [ ] **P1.2 Customer identity.** Integrate member accounts into the release candidate; add verified email, recovery, MFA/passkey roadmap, session revocation, account deletion/export and abuse throttles. **Implemented on feature branch:** persistent per-account lockout after 3 consecutive failed passwords for 5 minutes; successful login or cooldown expiry resets the counter. Regression workflow #508 passed on the implementation commit.
+  - Pass when: cross-account access tests fail closed and every private object has server-side ownership checks; email verification, recovery and MFA remain outstanding.
 - [ ] **P1.3 Private workspaces.** Build tenant-scoped projects, files, history, preferences, approvals, tasks and deliverables with encrypted storage and retention/deletion.
   - Pass when: test tenants cannot read/mutate one another's records; export/deletion/audit tests pass.
 - [ ] **P1.4 Repository/supply-chain review.** Review public Git history for secrets/confidential material; enable secret scanning/push protection where available; rotate exposed credentials; resolve/document CodeQL and dependency alerts.
