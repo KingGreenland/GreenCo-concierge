@@ -279,7 +279,12 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Set-Cookie", owner_auth.SESSION_COOKIE + "=; Max-Age=0; Path=/; Secure; HttpOnly; SameSite=Strict")
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
-        if path == "/member":
+        if path == "/huggingface":
+            self.send_response(302)
+            self.send_header("Location", "https://huggingface.co/KingGreenland")
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+        elif path == "/member":
             try:
                 page = (ROOT / "member.html").read_text(encoding="utf-8")
                 self.respond(200, "text/html", page, no_store=True)
@@ -526,7 +531,7 @@ class Handler(BaseHTTPRequestHandler):
                 "uptime_seconds": int(time.time() - STARTED_AT),
                 "database_connected": db_connected,
                 "capabilities": {
-                    "website": True, "responsive_navigation": True,
+                    "website": True, "dashboard": True, "live_process_health": True, "authentication": owner_auth.configured() or bool(database.database_url()), "persistent_storage": db_connected, "ai_concierge_agent": False, "task_management": False, "responsive_navigation": True,
                     "service_details": True, "inquiry_draft": True,
                     "inquiry_storage": storage_ready,
                     "admin_queue": storage_ready and owner_auth.configured(),
