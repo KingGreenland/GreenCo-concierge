@@ -262,3 +262,17 @@ def record_disclosure(report_id, authority, legal_basis, approved_by):
             VALUES (%s, 'administrator', 'authority_disclosure_recorded', %s)
         """, (report_id, json.dumps({"authority": authority, "legal_basis": legal_basis, "approved_by": approved_by})))
         return report
+
+def record_evidence_access(report_id, evidence_id, actor):
+    with _db() as conn:
+        exists = conn.execute(
+            "SELECT id FROM complaint_evidence WHERE report_id=%s AND id=%s",
+            (report_id, evidence_id),
+        ).fetchone()
+        if not exists:
+            return False
+        conn.execute("""
+            INSERT INTO complaint_audit_events (report_id, actor_type, event_type, details)
+            VALUES (%s, 'administrator', 'evidence_accessed', %s)
+        """, (report_id, json.dumps({"evidence_id": evidence_id, "actor": str(actor)[:180]})))
+        return True
