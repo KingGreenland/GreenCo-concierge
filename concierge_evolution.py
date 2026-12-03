@@ -153,6 +153,8 @@ def create_evolution_proposal(current_preferences, observed_feedback, *, member_
         raise PermissionError("Member confirmation is required before using feedback.")
     current = validate_preferences(current_preferences or {})
     proposed = validate_preferences(observed_feedback)
+    if "personalization" in proposed:
+        raise ValueError("Personalization and consent switches must be changed directly in Settings.")
     merged = copy.deepcopy(current)
     for section, fields in proposed.items():
         merged.setdefault(section, {}).update(fields)
