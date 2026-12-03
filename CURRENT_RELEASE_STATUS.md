@@ -253,3 +253,9 @@ Do not merge/deploy the entire feature chain as an unreviewed production change.
 - Historical USPTO records show Greenmail, Inc. previously registered a mark for electronic transmission of mail pieces; the registration record reports cancellation/expiration in 2022. This does not settle current rights or likelihood of confusion.
 - GreenCo domain control and trademark clearance are unverified. Greenmail is therefore a development label only; do not issue or market `@greenmail.com` addresses pending domain-control confirmation and qualified trademark review.
 - Provider status now reports `domain_control_verified: false` and mailbox provisioning/inbound mail inactive.
+
+
+### Greenmail regression verification — December 3
+- GitHub Actions run #552 (`47213966324`) completed successfully on branch head `94109eaa5ad9d5b47a031c2fe28cc702b8e8bc76`.
+- Python module compilation and full unittest regression discovery passed, including Greenmail address formatting, invalid-username rejection, `/greenmail` route, service status and explicit unverified-domain status.
+- This validates source behavior only; no domain control, mailbox, SMTP provider, inbound mail or live email send has been verified.
