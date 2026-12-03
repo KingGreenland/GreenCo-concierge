@@ -208,23 +208,32 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertIn("GreenCoConciergeCharacter", page)
         self.assertIn("text/html", headers.get("Content-Type", ""))
 
-    def test_email_studio_is_served_with_gmail_and_mailto_draft_controls(self):
+    def test_greenmail_is_served_with_greenmail_identity_and_draft_controls(self):
         status, headers, body = self.get("/email")
         page = body.decode("utf-8")
         self.assertEqual(status, 200)
-        self.assertIn("Email Studio", page)
-        self.assertIn("Open in Gmail", page)
+        self.assertIn("Greenmail", page)
+        self.assertIn("Prepare Greenmail message", page)
         self.assertIn("Insert formal email template", page)
-        self.assertIn("Open in default email app", page)
-        self.assertIn("press Send in Gmail", page)
+        self.assertIn("Open in email app", page)
+        self.assertIn("username@greenmail.com", page)
         self.assertEqual(headers.get("Cache-Control"), "no-store")
+
+    def test_greenmail_canonical_route_serves_same_service(self):
+        status, _, body = self.get("/greenmail")
+        self.assertEqual(status, 200)
+        self.assertIn(b"Greenmail", body)
+        self.assertIn(b"@greenmail.com", body)
 
     def test_email_status_reports_available_draft_paths_without_claiming_mailbox_access(self):
         status, _, body = self.get("/api/email/status")
         data = json.loads(body)
         self.assertEqual(status, 200)
         self.assertTrue(data["providers"]["draft_composition"])
-        self.assertTrue(data["providers"]["gmail_compose"])
+        self.assertEqual(data["service"], "greenmail")
+        self.assertEqual(data["address_format"], "username@greenmail.com")
+        self.assertFalse(data["providers"]["greenmail_mailbox_provisioning_active"])
+        self.assertFalse(data["providers"]["greenmail_inbound_mail_active"])
         self.assertFalse(data["providers"]["gmail_api_connected"])
         self.assertFalse(data["mailbox_access"])
         self.assertEqual(data["send_policy"], "owner_authorized_only")
@@ -233,7 +242,7 @@ class ConciergeHTTPTests(unittest.TestCase):
         status, _, body = self.get("/email")
         page = body.decode("utf-8")
         self.assertEqual(status, 200)
-        self.assertIn("Send through GreenCo (owner only)", page)
+        self.assertIn("Send through Greenmail (owner only)", page)
         self.assertIn("/api/email/send", page)
 
     def test_email_send_api_rejects_unauthenticated_visitors(self):
