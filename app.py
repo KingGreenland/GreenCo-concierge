@@ -34,6 +34,7 @@ import business_operations
 import creator_agent
 import creator_integrations
 import plant_marketplace
+import business_concierge_federation
 from dataclasses import asdict
 from program_creation_ai import ProgramRequestError, ProgramSafetyBlock, create_program_plan
 
@@ -278,6 +279,9 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path == "/api/plant-automation/capabilities":
             self.json_response(200, plant_marketplace.capability_report())
+            return
+        if path == "/api/business-concierge-federation/capabilities":
+            self.json_response(200, business_concierge_federation.capability_report())
             return
         if path == "/api/member/me":
             if not self.same_origin_request():
