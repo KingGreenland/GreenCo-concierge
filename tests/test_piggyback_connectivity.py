@@ -46,6 +46,12 @@ class PiggybackConnectivityTests(unittest.TestCase):
         self.assertEqual([x["chunk_id"] for x in chunks], [0, 1, 2, 3])
         self.assertEqual(set(x["link_id"] for x in chunks), {"wifi", "ethernet"})
 
+    def test_chunk_distribution_tracks_allocated_link_capacity(self):
+        chunks = plan_data_chunks(1600000, {"wifi": 5, "ethernet": 3}, chunk_size_bytes=200000)
+        counts = {key: sum(1 for item in chunks if item["link_id"] == key)
+                  for key in ("wifi", "ethernet")}
+        self.assertEqual(counts, {"wifi": 5, "ethernet": 3})
+
     def test_invalid_chunk_parameters_are_rejected(self):
         with self.assertRaises(ValueError):
             plan_data_chunks(10, {"wifi": 1}, chunk_size_bytes=0)
