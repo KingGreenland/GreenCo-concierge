@@ -501,6 +501,8 @@ class Handler(BaseHTTPRequestHandler):
                 conversation = payload.get("conversation", [])
                 if signal_finder.is_signal_request(message):
                     result = signal_finder.interpret_signal_request(message)
+                    from signal_command_contract import build_command_proposal
+                    result["command_proposal"] = build_command_proposal(message, result)
                     self.json_response(200, result)
                     return
                 connection_context = isinstance(conversation, list) and any(
