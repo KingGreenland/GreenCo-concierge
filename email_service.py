@@ -42,7 +42,7 @@ def validate_recipient(value):
 
 
 def build_draft(recipient, subject, body, *, sender_name="GreenCo Concierge"):
-    """Return safe text/HTML representations for Gmail and other composers."""
+    """Return safe text/HTML representations for Greenmail and other composers."""
     recipient = validate_recipient(recipient)
     subject = _single_line(subject, "Subject", MAX_SUBJECT_LENGTH)
     if not isinstance(body, str) or not body.strip() or len(body) > MAX_BODY_LENGTH:
