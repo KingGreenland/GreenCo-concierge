@@ -31,6 +31,11 @@ import game_release
 import bidding_engine
 import self_improvement
 import business_operations
+import creator_agent
+import creator_integrations
+import plant_marketplace
+import business_concierge_federation
+import business_tenants
 from dataclasses import asdict
 from program_creation_ai import ProgramRequestError, ProgramSafetyBlock, create_program_plan
 
@@ -256,6 +261,54 @@ class Handler(BaseHTTPRequestHandler):
                     self.member_json_response(200, {"projects": business_operations.list_projects(member_id)})
             except Exception:
                 self.member_json_response(503, {"error": "Business workspace is temporarily unavailable"})
+            return
+        business_matrix_match = re.fullmatch(r"/api/business-matrices/([0-9a-fA-F-]{36})", path)
+        if path == "/api/business-matrices" or business_matrix_match:
+            if not self.same_origin_request():
+                self.member_json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if rate_limited(self.client_address[0], bucket_name="business-matrices-read", maximum=30):
+                self.member_json_response(429, {"error": "Business matrix request limit reached"})
+                return
+            try:
+                member_accounts.initialize()
+                member_id = self.member_id()
+                if not member_id:
+                    self.member_json_response(401, {"error": "Sign in to access your business matrices"})
+                    return
+                business_tenants.initialize()
+                if business_matrix_match:
+                    matrix = business_tenants.get_business(member_id, business_matrix_match.group(1))
+                    if matrix is None:
+                        self.member_json_response(404, {"error": "Business matrix not found"})
+                    else:
+                        self.member_json_response(200, {"business_matrix": matrix})
+                else:
+                    self.member_json_response(200, {"business_matrices": business_tenants.list_businesses(member_id)})
+            except Exception:
+                self.member_json_response(503, {"error": "Business matrix settings are temporarily unavailable"})
+            return
+        if path in ("/creator-studio", "/creator-studio.html"):
+            try:
+                page = (ROOT / "creator-studio.html").read_text(encoding="utf-8")
+                self.respond(200, "text/html", page, no_store=True)
+            except OSError:
+                self.respond(500, "text/plain", "Creator Studio is unavailable", no_store=True)
+            return
+        if path == "/api/creator/learning/status":
+            self.json_response(200, creator_agent.learning_report())
+            return
+        if path == "/api/creator/capabilities":
+            report = creator_agent.capability_report()
+            report["integration_adapters"] = creator_integrations.list_adapters()
+            report["integration_status"] = creator_integrations.capability_status()
+            self.json_response(200, report)
+            return
+        if path == "/api/plant-automation/capabilities":
+            self.json_response(200, plant_marketplace.capability_report())
+            return
+        if path == "/api/business-concierge-federation/capabilities":
+            self.json_response(200, business_concierge_federation.capability_report())
             return
         if path == "/api/member/me":
             if not self.same_origin_request():
@@ -618,7 +671,7 @@ class Handler(BaseHTTPRequestHandler):
                 "uptime_seconds": int(time.time() - STARTED_AT),
                 "database_connected": db_connected,
                 "capabilities": {
-                    "website": True, "dashboard": True, "live_process_health": True, "business_project_intake": db_connected, "business_project_persistence": db_connected, "business_code_generation": False, "business_sandbox_execution": False, "business_production_deployment": False, "authentication": owner_auth.configured() or bool(database.database_url()), "persistent_storage": db_connected, "ai_concierge_agent": False, "task_management": False, "responsive_navigation": True,
+                    "website": True, "dashboard": True, "live_process_health": True, "business_project_intake": db_connected, "business_project_persistence": db_connected, "creator_agent_planning": True, "creator_parametric_openscad_export": True, "creator_vision_model": False, "creator_cad_adapters": False, "creator_workflow_connectors": False, "creator_industrial_read_only_connectors": False, "creator_live_plant_control": False, "business_code_generation": False, "business_sandbox_execution": False, "business_production_deployment": False, "authentication": owner_auth.configured() or bool(database.database_url()), "persistent_storage": db_connected, "ai_concierge_agent": False, "task_management": False, "responsive_navigation": True,
                     "service_details": True, "inquiry_draft": True,
                     "inquiry_storage": storage_ready,
                     "admin_queue": storage_ready and owner_auth.configured(),
@@ -820,6 +873,70 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(503, {"error": str(exc)})
             except Exception:
                 self.json_response(502, {"error": "Email could not be delivered through the configured provider"})
+            return
+        if path == "/api/creator/learning/observe":
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if rate_limited(self.client_address[0], bucket_name="creator-learning", maximum=20):
+                self.json_response(429, {"error": "Creator learning signal limit reached"})
+                return
+            payload = self.read_json(3000)
+            try:
+                self.json_response(201, creator_agent.record_job_outcome(payload))
+            except creator_agent.CreatorRequestError as exc:
+                self.json_response(400, {"error": str(exc)})
+            return
+        if path in ("/api/creator/plan", "/api/creator/model"):
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            bucket = "creator-model" if path == "/api/creator/model" else "creator-plan"
+            if rate_limited(self.client_address[0], bucket_name=bucket, maximum=10):
+                self.json_response(429, {"error": "Creator request limit reached. Please wait before trying again."})
+                return
+            payload = self.read_json(20000)
+            if not isinstance(payload, dict):
+                self.json_response(400, {"error": "A valid Creator Agent request is required"})
+                return
+            try:
+                if path == "/api/creator/model":
+                    result = creator_agent.generate_openscad(payload)
+                    self.json_response(200, {"created": True, "artifact": result})
+                else:
+                    plan = creator_agent.create_creator_plan(payload)
+                    self.json_response(200, {"plan": asdict(plan)})
+            except creator_agent.CreatorSafetyBlock as exc:
+                self.json_response(403, {"error": str(exc)})
+            except creator_agent.CreatorRequestError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception:
+                self.json_response(500, {"error": "Creator Agent could not prepare this request"})
+            return
+        if path == "/api/business-matrices":
+            if not self.same_origin_request():
+                self.member_json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if rate_limited(self.client_address[0], bucket_name="business-matrix-create", maximum=5):
+                self.member_json_response(429, {"error": "Please wait before creating another business matrix"})
+                return
+            try:
+                member_accounts.initialize()
+                member_id = self.member_id()
+                if not member_id:
+                    self.member_json_response(401, {"error": "Sign in before creating a business matrix"})
+                    return
+                payload = self.read_json(5000)
+                if not isinstance(payload, dict):
+                    self.member_json_response(400, {"error": "A valid business matrix request is required"})
+                    return
+                business_tenants.initialize()
+                matrix = business_tenants.create_business(member_id, payload)
+                self.member_json_response(201, {"created": True, "business_matrix": matrix})
+            except business_tenants.BusinessMatrixError as exc:
+                self.member_json_response(400, {"error": str(exc)})
+            except Exception:
+                self.member_json_response(503, {"error": "Business matrix could not be created. Please try again later."})
             return
         if path == "/api/business/projects":
             if not self.same_origin_request():
@@ -1517,6 +1634,36 @@ class Handler(BaseHTTPRequestHandler):
             self.json_response(503, {"error": "We could not save your inquiry. Please use the email draft instead."})
 
     def do_PATCH(self):
+        business_matrix_match = re.fullmatch(r"/api/business-matrices/([0-9a-fA-F-]{36})", urlparse(self.path).path.rstrip("/"))
+        if business_matrix_match:
+            if not self.same_origin_request():
+                self.member_json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if rate_limited(self.client_address[0], bucket_name="business-matrix-update", maximum=12):
+                self.member_json_response(429, {"error": "Business matrix update limit reached"})
+                return
+            try:
+                member_accounts.initialize()
+                member_id = self.member_id()
+                if not member_id:
+                    self.member_json_response(401, {"error": "Sign in to update this business matrix"})
+                    return
+                payload = self.read_json(5000)
+                if not isinstance(payload, dict):
+                    self.member_json_response(400, {"error": "Provide valid business matrix settings"})
+                    return
+                business_tenants.initialize()
+                matrix = business_tenants.update_settings(member_id, business_matrix_match.group(1), payload)
+                self.member_json_response(200, {"updated": True, "business_matrix": matrix})
+            except business_tenants.BusinessMatrixNotFound:
+                self.member_json_response(404, {"error": "Business matrix not found"})
+            except PermissionError as exc:
+                self.member_json_response(403, {"error": str(exc)})
+            except business_tenants.BusinessMatrixError as exc:
+                self.member_json_response(400, {"error": str(exc)})
+            except Exception:
+                self.member_json_response(503, {"error": "Business matrix settings could not be saved"})
+            return
         complaint_match = re.fullmatch(r"/api/admin/complaints/(\d+)", urlparse(self.path).path.rstrip("/"))
         if complaint_match:
             if not self.authorized():

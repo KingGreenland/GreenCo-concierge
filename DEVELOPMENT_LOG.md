@@ -66,6 +66,21 @@ This file is the durable project handoff record. Add a dated entry whenever code
 - Database persistence requires the existing PostgreSQL database and member-account schema. No AI coding runtime, stage-transition/admin workflow, employee role management, subscription billing, sandbox or production deployment is activated.
 - Changes remain on `feature/business-operations-custom-development` in draft PR #26; no merge, deployment, purchase or paid service activation.
 
+### 2026-12-03 — Creator Agent global automation beta foundation
+- Created `creator_agent.py` with six creation paths: from scratch, visual reference, technical specifications, workflow automation, CAD automation and plant integration.
+- Added structured specialist-agent role plans, bounded request validation, a conservative malicious-intent screen and approval phases.
+- Added a basic parametric OpenSCAD source exporter for explicitly dimensioned rectangular blocks and cylinders; no arbitrary code execution or manufacturing claims.
+- Created `creator_integrations.py` with a catalog/adapter contract for REST/webhooks, ERP/MES/WMS, AutoCAD, FreeCAD, OpenSCAD, Fusion, SOLIDWORKS, vision, sandbox and industrial protocols.
+- Added a hard policy that denies live PLC/robot/controller writes, program downloads and machine actuation even if an owner approval flag is supplied. Industrial read access remains unconnected.
+- Added opt-in anonymous aggregate outcome tags; no raw prompts, images, customer identifiers or source code are stored. Counters are in-memory only and do not train model weights.
+- Added `/creator-studio`, homepage navigation, `/api/creator/capabilities`, `/api/creator/plan`, `/api/creator/model`, and opt-in learning status/observe endpoints.
+- Added unit and HTTP tests for planning, parametric exports, input bounds, malicious requests, cross-origin rejection, adapter registry, learning consent and plant-write denial.
+- Added `CREATOR_AGENT_GLOBAL_AUTOMATION_BETA.md` documenting implemented scope, disconnected adapters, privacy boundaries and industrial safeguards.
+- GitHub Actions run #639 passed on commit `4c9fe510dc64ad4283a0e274914a1a7a82542fca`: Python module compilation and all 296 tests passed, including the Creator Agent, adapter registry, API, learning-consent and industrial write-denial tests.
+- The image reference UI previews files locally and sends metadata only; no file upload, pixel analysis or automatic geometry extraction is claimed. Vision provider integration is pending.
+- No CAD application, workflow system, plant network, PLC or safety controller is connected. No merge, deployment, SDK purchase or paid service activation occurred.
+- Work is on `feature/creator-agent-global-automation`, based on `feature/business-operations-custom-development` / draft PR #26, and is available as stacked draft PR #27. CI run #639 passed; PR #27 remains unmerged and undeployed.
+
 ## Work history
 
 ### 2026-12-02 — Initial Render deployment
@@ -354,3 +369,32 @@ At the start of future GreenCo Concierge development sessions:
 
 - GitHub Actions pull-request run #615 (commit `c95a17bba1f2c7af04075a906259e34f1096b7e7`) completed successfully. Verified steps: dependency installation, Python compilation and full `unittest discover -s tests -v` regression suite.
 - The branch is a draft PR (#25) targeting the prior game-creator feature branch. It is not merged and has not been deployed to Render.
+
+
+### 2026-12-03 — Creator Agent global automation beta checkpoint
+- Recovered the active Creator Agent work in draft PR #27 and reviewed its implementation against the requested workflow automation, AutoCAD/CAD, visual-reference creation, technical-specification conversion, from-scratch creation, plant integration and cross-project learning requirements.
+- Confirmed the Creator Studio, capability catalog, specialist planning roles, adapter registry, OpenSCAD starter export, API routes and opt-in aggregate learning are already implemented on `feature/creator-agent-global-automation`.
+- Confirmed GitHub Actions run #639 passed Python compilation and the complete **296-test** suite on implementation commit `4c9fe510dc64ad4283a0e274914a1a7a82542fca`.
+- PR #28 was created during recovery before the existing PR #27 was discovered. It duplicated the Creator Agent foundation and failed one integration test because selected output formats were not propagated. It was closed unmerged as superseded by PR #27; no code from PR #28 was merged.
+- Current boundary remains: local OpenSCAD starter export only; image pixel analysis, native CAD automation, desktop execution, plant read connectors, PLC program retrieval, sandbox code execution and production deployment remain disconnected. Live plant writes and machine actuation remain blocked.
+- No merge to `main`, Render deployment, paid service, purchase or external account activation occurred.
+- Next: review and resolve the prerequisite PR stack beginning with Business Operations PR #26, then re-run the full Creator Agent suite against the final combined branch before considering merge or deployment. Obtain explicit owner approval before merging or deploying.
+
+## 2026-12-03 — Persistent company Concierge matrices and Plant Automation settings
+
+- Added `business_tenants.py` with PostgreSQL-backed company matrices and company membership records.
+- A signed-in member who creates a matrix becomes its initial owner; company data is listed and retrieved only through that member's membership.
+- Added owner/administrator-only changes to the business name, local Concierge display name and Plant Automation setting.
+- Added authenticated same-origin GET/POST/PATCH API routes and the Business Operations settings UI.
+- Plant Automation remains OFF by default. ON enables demand opportunity matching/planning only; human order acceptance and separate material-purchase approval remain mandatory. Automatic purchasing and machine dispatch remain disabled.
+- Added business-matrix service tests and HTTP API tests.
+- PR #30 passed the full GitHub Actions workflow: Python compile and unittest regression suite. It was squash-merged into the PR #29 feature branch after the successful run (merge commit `5165c6304e1dd850a507517c4cac009832dfef6b`).
+- PR #29 remains open and draft, stacked on PR #27. No merge to the default branch or production deployment was performed.
+- Remaining blockers: company invitations/role management, secure remote Concierge transport and authentication, durable handoff queue, real demand ingestion, read-only equipment/document connectors, connected AI vision/CAD/workflow runtimes, and separately approved billing/payment integrations.
+
+## 2026-12-03 — Creator Agent, Plant Automation and company matrices incorporated
+
+- PR #29 (including the tested PR #30 Business Matrix settings increment) was squash-merged into the Creator Agent feature branch after the full regression suite passed on the stacked source.
+- The Creator Agent, Plant Automation demand-matching foundation, named Business Concierge federation contracts, PostgreSQL company matrix settings, and Business Operations settings UI are now together on this feature branch.
+- The latest full validation before incorporation completed successfully: Python module compilation and all unittest regression tests.
+- A fresh CI run is being requested for the updated PR #27 head. This remains a feature-branch integration; no merge to the default branch and no production deployment occurred.

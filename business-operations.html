@@ -15,7 +15,7 @@
 <section class="hero"><div class="eyebrow">GreenCo Business Operations · Custom development</div>
 <h1>Your business gets its own AI development department.</h1>
 <p>GreenCo designs and builds software around the way your company actually works. Start with a business problem, describe the result you need, and develop a purpose-built solution—from a focused workflow tool to a connected operating system.</p>
-<div class="actions"><a class="button primary" href="/programs">Describe a business need</a><a class="button secondary" href="#how-it-works">See how it works</a></div></section>
+<div class="actions"><a class="button primary" href="/creator-studio">Open Creator Agent & Automation</a><a class="button secondary" href="/programs">Describe a business need</a><a class="button secondary" href="#how-it-works">See how it works</a></div></section>
 <section class="grid">
 <article class="card"><div class="symbol">⌘</div><h3>Build from scratch</h3><p>Custom applications, databases, dashboards, integrations, automation and internal tools. Existing templates are starting points—not limits.</p></article>
 <article class="card"><div class="symbol">⚙</div><h3>Fit your operations</h3><p>Map the way your company works, then shape the software around its people, processes, systems, constraints and goals.</p></article>
@@ -107,6 +107,79 @@
    form.reset();await loadProjects();
   }catch(error){feedback.textContent=error.message;}
   finally{submit.disabled=false;}
+ });
+})();
+</script>
+<section class="card" id="business-matrix-settings" style="margin-top:34px">
+<h2 style="margin-top:0">Your company Concierge Matrix</h2>
+<p class="bodycopy">Create a company-owned workspace and give its local Concierge a name. Each company controls its own settings. Plant Automation starts OFF and, when enabled by an owner or administrator, only matches genuine customer demand to declared capabilities for review.</p>
+<div id="bm-auth-state" class="note" style="margin:14px 0">Checking your GreenCo account…</div>
+<form id="bm-create-form" style="display:none">
+<label for="bm-business-name">Company or business name</label>
+<input id="bm-business-name" maxlength="160" required placeholder="Your business name" style="width:100%;padding:11px;margin:6px 0 14px;border-radius:8px;border:1px solid #78966f;background:#0b1b13;color:#edf6ef">
+<label for="bm-concierge-name">Local Concierge name</label>
+<input id="bm-concierge-name" maxlength="100" placeholder="e.g. Acme Operations Concierge" style="width:100%;padding:11px;margin:6px 0 14px;border-radius:8px;border:1px solid #78966f;background:#0b1b13;color:#edf6ef">
+<button class="button primary" type="submit">Create company matrix</button>
+</form>
+<div id="bm-feedback" class="bodycopy" role="status" aria-live="polite"></div>
+<div id="bm-list" style="margin-top:18px">Sign in to manage company matrices.</div>
+</section>
+<script>
+(()=> {
+ const state=document.getElementById("bm-auth-state"),createForm=document.getElementById("bm-create-form");
+ const feedback=document.getElementById("bm-feedback"),list=document.getElementById("bm-list");
+ if(!state||!createForm||!list)return;
+ const request=async(url,options={})=>{
+  const response=await fetch(url,{credentials:"same-origin",headers:{"Accept":"application/json",...(options.body?{"Content-Type":"application/json"}:{})},...options});
+  const data=await response.json();if(!response.ok)throw new Error(data.error||"Business matrix request failed");return data;
+ };
+ const el=(tag,cls,value)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(value!==undefined)n.textContent=value;return n;};
+ async function loadMatrices(){
+  list.textContent="Loading your company matrices…";
+  const data=await request("/api/business-matrices");list.replaceChildren();
+  if(!data.business_matrices.length){list.appendChild(el("p","bodycopy","No company matrix yet. Create one above to establish your local Concierge identity."));return;}
+  data.business_matrices.forEach(matrix=>{
+   const card=el("article","card");card.style.margin="12px 0";
+   card.appendChild(el("h3","",matrix.business_name+" · "+matrix.role));
+   card.appendChild(el("p","bodycopy","Matrix ID: "+matrix.company_id));
+   const businessLabel=el("label","","Business name"),business=el("input");
+   business.maxLength=160;business.required=true;business.value=matrix.business_name;
+   const nameLabel=el("label","","Local Concierge display name"),name=el("input");
+   name.maxLength=100;name.required=true;name.value=matrix.concierge_name;
+   business.style.cssText=name.style.cssText="width:100%;padding:11px;margin:6px 0 14px;border-radius:8px;border:1px solid #78966f;background:#0b1b13;color:#edf6ef";
+   const wrap=el("label");wrap.style.cssText="display:flex;gap:10px;align-items:center;margin:14px 0;color:#edf6ef";
+   const toggle=el("input");toggle.type="checkbox";toggle.checked=matrix.plant_automation_enabled;
+   wrap.append(toggle,el("span","","Plant Automation (OFF by default)"));
+   const explanation=el("p","bodycopy",matrix.plant_automation_enabled
+    ?"ON: candidate matching and planning only. Every opportunity still needs company acceptance; material purchases need separate approval."
+    :"OFF: no market opportunity matching. Turning it on will not start machines, accept orders or purchase materials.");
+   const save=el("button","button primary","Save company settings");save.type="button";
+   const status=el("p","bodycopy","Machine dispatch: disabled · Automatic purchasing: disabled");
+   save.addEventListener("click",async()=>{
+    save.disabled=true;status.textContent="Saving settings…";
+    try{
+     const result=await request("/api/business-matrices/"+encodeURIComponent(matrix.company_id),{method:"PATCH",body:JSON.stringify({business_name:business.value,concierge_name:name.value,plant_automation_enabled:toggle.checked})});
+     status.textContent="Settings saved. Plant Automation is "+(result.business_matrix.plant_automation_enabled?"ON":"OFF")+".";
+     await loadMatrices();
+    }catch(error){status.textContent=error.message;}finally{save.disabled=false;}
+   });
+   if(matrix.role!=="owner"&&matrix.role!=="admin"){business.disabled=true;name.disabled=true;toggle.disabled=true;save.disabled=true;}
+   card.append(businessLabel,business,nameLabel,name,wrap,explanation,save,status);list.appendChild(card);
+  });
+ }
+ request("/api/member/me").then(async()=>{
+  state.textContent="Signed in. You control company matrices where you are an owner or administrator.";
+  createForm.style.display="block";await loadMatrices();
+ }).catch(error=>{
+  state.textContent="Sign in or create a GreenCo member account to manage a company matrix. "+error.message;
+  const link=el("a","","Open your GreenCo account");link.href="/member";link.style.color="var(--lime)";state.appendChild(link);
+ });
+ createForm.addEventListener("submit",async event=>{
+  event.preventDefault();const button=createForm.querySelector("button");button.disabled=true;feedback.textContent="Creating your company matrix…";
+  try{
+   await request("/api/business-matrices",{method:"POST",body:JSON.stringify({business_name:document.getElementById("bm-business-name").value,concierge_name:document.getElementById("bm-concierge-name").value})});
+   feedback.textContent="Company matrix created. Your account is its initial owner.";createForm.reset();await loadMatrices();
+  }catch(error){feedback.textContent=error.message;}finally{button.disabled=false;}
  });
 })();
 </script>
