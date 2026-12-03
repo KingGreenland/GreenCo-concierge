@@ -1,6 +1,6 @@
 import unittest
 from game_creation import GameRequestError, create_game_plan, generate_html5_prototype
-from bidding_engine import BiddingRequestError, create_bidding_plan
+from bidding_engine import BiddingRequestError, create_bidding_plan, evaluate_bids
 
 
 class GameCreationTests(unittest.TestCase):
@@ -44,6 +44,20 @@ class BiddingPlanTests(unittest.TestCase):
         with self.assertRaises(BiddingRequestError):
             create_bidding_plan({**base, "close_at": "2020-01-01T00:00:00Z"})
 
+    def test_weighted_bid_evaluation_ranks_without_authorizing_award(self):
+        result = evaluate_bids({"bids": [
+            {"id": "vendor-a", "price": 100, "quality": 90, "delivery": 80},
+            {"id": "vendor-b", "price": 120, "quality": 70, "delivery": 70}
+        ]})
+        self.assertEqual(result["ranked_bids"][0]["bid_id"], "vendor-a")
+        self.assertFalse(result["award_authorized"])
+        self.assertEqual(result["status"], "advisory_ranking_only")
+
+    def test_bid_evaluation_rejects_duplicate_ids_and_invalid_weights(self):
+        with self.assertRaises(BiddingRequestError):
+            evaluate_bids({"bids": [{"id": "same", "price": 10}, {"id": "same", "price": 12}]})
+        with self.assertRaises(BiddingRequestError):
+            evaluate_bids({"bids": [{"id": "one", "price": 10}], "weights": {"price": -1}})
     def test_rejects_timezone_free_deadline(self):
         with self.assertRaises(BiddingRequestError):
             create_bidding_plan({"title": "Tender", "description": "Supply equipment to the project", "close_at": "2030-01-01T12:00:00"})
@@ -109,6 +123,7 @@ class CreationAndBiddingRouteTests(unittest.TestCase):
         self.assertTrue(caps["game_starter_template_generation"])
         self.assertFalse(caps["game_source_code_generation"])
         self.assertTrue(caps["bidding_event_planning"])
+        self.assertTrue(caps["advisory_bid_evaluation"])
         self.assertFalse(caps["live_bid_collection"])
 
 
