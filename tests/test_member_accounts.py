@@ -25,6 +25,16 @@ class MemberAccountUnitTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 member_accounts._fernet()
 
+
+    def test_fernet_encryption_round_trip(self):
+        from cryptography.fernet import Fernet
+        key = Fernet.generate_key().decode()
+        with patch.dict(os.environ, {"MEMBER_DATA_ENCRYPTION_KEY": key}):
+            cipher = member_accounts._fernet()
+            encrypted = cipher.encrypt(b"private emergency profile")
+            self.assertNotEqual(encrypted, b"private emergency profile")
+            self.assertEqual(cipher.decrypt(encrypted), b"private emergency profile")
+
     def test_password_hash_and_verify(self):
         try:
             encoded = member_accounts._hash_password("correct horse battery staple")
