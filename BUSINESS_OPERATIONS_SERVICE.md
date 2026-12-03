@@ -73,6 +73,7 @@ No internal tool is automatically published, listed or charged a marketplace com
 - Homepage navigation and Business & Ideas entry point added.
 - Public service page: `/business-operations` includes an authenticated project intake form and a list of the signed-in customer's submitted projects.
 - `business_operations.py` creates a private business workspace per member/business name, stores structured project briefs and appends a submission event.
+- On submission, the existing Program Creation planning engine generates a deterministic, reviewable development plan and stores it with the project. The plan includes phases, approvals and explicit execution/deployment-disabled flags; it is not model-generated code.
 - `POST /api/business/projects` requires a valid signed-in member session and same-origin request; `GET /api/business/projects` and `GET /api/business/projects/{project_id}` return only records owned by that member.
 - Project intake validates field sizes and rejects common credential patterns. Project data is stored in PostgreSQL; the database and member account service must be configured.
 - New project status begins at `submitted`. There is no customer-facing or admin stage-transition endpoint yet.
