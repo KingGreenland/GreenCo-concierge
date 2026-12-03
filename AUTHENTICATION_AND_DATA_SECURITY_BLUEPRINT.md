@@ -106,3 +106,9 @@ Classify fields as public, internal, confidential, or restricted. Collect only d
 - Field-level encryption, separate KEK management, backup encryption/restore testing, and data-classification enforcement are not yet implemented.
 - Current Render Secret Files are plaintext at runtime. They reduce accidental source-control exposure but are not an independent HSM/KMS.
 - Customer intake, account registration, and payments must remain disabled until relevant security gates are verified.
+
+
+## Main website sign-in and optional security layers
+The default website sign-in is conventional email/username + password. MFA options are offered as additional account protections that users can enroll in after creating an account; they are not mandatory for every ordinary user. Once enrolled, the chosen factor is required at subsequent sign-ins. Offer passkeys/security keys and TOTP authenticator apps, with single-use recovery codes. Do not use email or SMS codes as a substitute for MFA.
+
+Apply role-based access independently of authentication: customer, collaborator, staff/operator, and owner/admin. A successful ordinary login never grants admin rights. Keep the two owner accounts on mandatory phishing-resistant MFA where feasible, and require step-up MFA for sensitive operations even when MFA is optional for ordinary users. Customer accounts must not be opened until tenant isolation, secure recovery, privacy/retention, database permissions, encryption and backup restoration have passed tests.
