@@ -21,6 +21,7 @@ import critical_event_detection
 import health_program
 import human_connection_flow
 import owner_auth
+import member_accounts
 from dataclasses import asdict
 from program_creation_ai import ProgramRequestError, ProgramSafetyBlock, create_program_plan
 
@@ -145,6 +146,37 @@ class Handler(BaseHTTPRequestHandler):
     def authorized(self):
         return self.authenticated_email() is not None
 
+    def member_id(self):
+        from http.cookies import SimpleCookie, CookieError
+        try:
+            cookies = SimpleCookie()
+            cookies.load(self.headers.get("Cookie", ""))
+            token = cookies[member_accounts.SESSION_COOKIE].value
+            return member_accounts.resolve_session(token)
+        except (KeyError, CookieError, ValueError):
+            return None
+
+    def member_json_response(self, status, payload, set_cookie=None):
+        data = json.dumps(payload, default=str).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "same-origin")
+        if set_cookie:
+            self.send_header("Set-Cookie", set_cookie)
+        self.end_headers()
+        self.wfile.write(data)
+
+    def same_origin_request(self):
+        origin = self.headers.get("Origin")
+        if not origin:
+            return True
+        host = self.headers.get("Host", "")
+        return origin in ("https://" + host, "http://" + host)
+
+
     def independent_guard_authorized(self):
         configured = independent_ip_guard_token()
         supplied = self.headers.get("Authorization", "")
@@ -183,6 +215,22 @@ class Handler(BaseHTTPRequestHandler):
                     self.wfile.write(bytes(item["content"]))
             except Exception:
                 self.json_response(503, {"error": "Evidence is temporarily unavailable"})
+            return
+        if path == "/api/member/me":
+            if not self.same_origin_request():
+                self.member_json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            try:
+                member_accounts.initialize()
+                member_id = self.member_id()
+                member = member_accounts.get_member(member_id) if member_id else None
+                if not member:
+                    self.member_json_response(401, {"error": "Please sign in to your personal Concierge"})
+                    return
+                emergency = member_accounts.get_emergency_profile(member_id)
+                self.member_json_response(200, {"member": member, "emergency_profile": emergency})
+            except Exception:
+                self.member_json_response(503, {"error": "Member profile service is unavailable"})
             return
         if path == "/auth/login":
             if not owner_auth.configured():
@@ -231,7 +279,13 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Set-Cookie", owner_auth.SESSION_COOKIE + "=; Max-Age=0; Path=/; Secure; HttpOnly; SameSite=Strict")
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
-        if path == "/emergency-call":
+        if path == "/member":
+            try:
+                page = (ROOT / "member.html").read_text(encoding="utf-8")
+                self.respond(200, "text/html", page, no_store=True)
+            except OSError:
+                self.respond(500, "text/plain", "Member portal unavailable", no_store=True)
+        elif path == "/emergency-call":
             try:
                 page = (ROOT / "emergency-call.html").read_text(encoding="utf-8")
                 self.respond(200, "text/html", page, no_store=True)
@@ -499,6 +553,111 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlparse(self.path).path.rstrip("/")
+        if path in ("/api/member/register", "/api/member/login", "/api/member/logout",
+                    "/api/member/evolution/proposals", "/api/member/evolution/approve"):
+            if rate_limited(self.client_address[0]):
+                self.member_json_response(429, {"error": "Please pause briefly before trying again."})
+                return
+            if not self.same_origin_request():
+                self.member_json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            try:
+                member_accounts.initialize()
+                if path == "/api/member/register":
+                    payload = self.read_json(4000)
+                    if not isinstance(payload, dict):
+                        raise ValueError("Invalid account details.")
+                    member_id = member_accounts.register(payload.get("email"), payload.get("password"), payload.get("full_name"))
+                    token = member_accounts.create_session(member_id)
+                    cookie = member_accounts.SESSION_COOKIE + "=" + token + "; Max-Age=" + str(member_accounts.SESSION_TTL_SECONDS) + "; Path=/; Secure; HttpOnly; SameSite=Strict"
+                    self.member_json_response(201, {"created": True}, cookie)
+                    return
+                if path == "/api/member/login":
+                    payload = self.read_json(4000)
+                    if not isinstance(payload, dict):
+                        raise ValueError("Invalid sign-in details.")
+                    member_id = member_accounts.login(payload.get("email"), payload.get("password"))
+                    if not member_id:
+                        self.member_json_response(401, {"error": "Email or password was not accepted"})
+                        return
+                    token = member_accounts.create_session(member_id)
+                    cookie = member_accounts.SESSION_COOKIE + "=" + token + "; Max-Age=" + str(member_accounts.SESSION_TTL_SECONDS) + "; Path=/; Secure; HttpOnly; SameSite=Strict"
+                    self.member_json_response(200, {"signed_in": True}, cookie)
+                    return
+                if path == "/api/member/logout":
+                    from http.cookies import SimpleCookie
+                    cookies = SimpleCookie()
+                    cookies.load(self.headers.get("Cookie", ""))
+                    token = cookies[member_accounts.SESSION_COOKIE].value if member_accounts.SESSION_COOKIE in cookies else ""
+                    member_accounts.revoke_session(token)
+                    cookie = member_accounts.SESSION_COOKIE + "=; Max-Age=0; Path=/; Secure; HttpOnly; SameSite=Strict"
+                    self.member_json_response(200, {"signed_out": True}, cookie)
+                    return
+                member_id = self.member_id()
+                if not member_id:
+                    self.member_json_response(401, {"error": "Sign in to your personal Concierge"})
+                    return
+                payload = self.read_json(12000)
+                if not isinstance(payload, dict):
+                    raise ValueError("Invalid request.")
+                if path == "/api/member/evolution/proposals":
+                    proposal = member_accounts.create_proposal(
+                        member_id, payload.get("feedback"), payload.get("member_confirmed") is True
+                    )
+                    self.member_json_response(201, {"proposal": proposal})
+                    return
+                if path == "/api/member/evolution/approve":
+                    proposal_id = payload.get("proposal_id")
+                    result = member_accounts.approve_proposal(member_id, proposal_id)
+                    if result is None:
+                        self.member_json_response(404, {"error": "Personal evolution proposal not found"})
+                    else:
+                        self.member_json_response(200, {"approved": True, "evolution": result})
+                    return
+            except PermissionError as exc:
+                self.member_json_response(403, {"error": str(exc)})
+            except ValueError as exc:
+                self.member_json_response(400, {"error": str(exc)})
+            except Exception:
+                self.member_json_response(503, {"error": "Member account service is temporarily unavailable"})
+            return
+        if path in ("/api/member/preferences", "/api/member/emergency-profile"):
+            if not self.same_origin_request():
+                self.member_json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            try:
+                member_accounts.initialize()
+                member_id = self.member_id()
+                if not member_id:
+                    self.member_json_response(401, {"error": "Sign in to your personal Concierge"})
+                    return
+                if path == "/api/member/preferences" and self.command == "PUT":
+                    payload = self.read_json(12000)
+                    if not isinstance(payload, dict):
+                        raise ValueError("Invalid preferences.")
+                    saved = member_accounts.update_preferences(member_id, payload.get("preferences"))
+                    self.member_json_response(200, {"preferences": saved})
+                    return
+                if path == "/api/member/emergency-profile" and self.command == "PUT":
+                    payload = self.read_json(6000)
+                    if not isinstance(payload, dict):
+                        raise ValueError("Invalid emergency profile.")
+                    saved = member_accounts.save_emergency_profile(
+                        member_id, payload.get("profile"), payload.get("consented") is True
+                    )
+                    self.member_json_response(200, {"saved": saved})
+                    return
+                if path == "/api/member/emergency-profile" and self.command == "DELETE":
+                    member_accounts.delete_emergency_profile(member_id)
+                    self.member_json_response(200, {"deleted": True})
+                    return
+            except PermissionError as exc:
+                self.member_json_response(403, {"error": str(exc)})
+            except ValueError as exc:
+                self.member_json_response(400, {"error": str(exc)})
+            except Exception:
+                self.member_json_response(503, {"error": "Personal profile service is temporarily unavailable"})
+            return
         if path == "/api/concierge/command":
             # Stateless, bounded intent routing only. No profile or conversation data is stored.
             if rate_limited(self.client_address[0]):
