@@ -73,9 +73,17 @@ def resolve_command(message, *, current_path="/", conversation=None, permitted_a
     if not isinstance(current_path, str) or not current_path.startswith("/") or current_path.startswith("//"):
         current_path = "/"
     turns = _safe_context(conversation)
-    # Conversation context can clarify a short follow-up without requiring repetition.
-    combined = " ".join([t["content"] for t in turns[-4:] if t["role"] == "user"] + [message])
-    intent = _intent(combined)
+    # Current wording takes priority. Prior context is used only for short follow-ups,
+    # so an old topic cannot override a new request.
+    intent = _intent(message)
+    follow_up = len(message.split()) <= 8 and bool(re.search(
+        r"\\b(it|that|this|there|same|continue|go ahead|do that|yes|please)\\b",
+        message.casefold(),
+    ))
+    if intent == "unknown" and follow_up:
+        prior_user = next((t["content"] for t in reversed(turns) if t["role"] == "user"), "")
+        if prior_user:
+            intent = _intent(prior_user)
     if intent == "food":
         return {
             "status": "clarification",
