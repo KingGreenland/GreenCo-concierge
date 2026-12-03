@@ -75,7 +75,41 @@ def detect_emergency_red_flags(symptoms: str) -> list[str]:
     return sorted(set(matches))
 
 
-def assess_reported_symptoms(symptoms: str, *, age_years: int | None = None) -> dict:
+def prepare_emergency_response(red_flags: list[str], location: Any = None) -> dict:
+    """Prepare immediate human/device emergency action; does not place a call or dispatch."""
+    if not red_flags:
+        return {"required": False, "call_number": None, "call_status": "not_required_by_this_check"}
+    location_status = "unavailable"
+    location_summary = None
+    if isinstance(location, dict):
+        lat, lon = location.get("latitude"), location.get("longitude")
+        accuracy, captured_at = location.get("accuracy_m"), location.get("captured_at")
+        if (isinstance(lat, (int, float)) and not isinstance(lat, bool) and -90 <= lat <= 90
+            and isinstance(lon, (int, float)) and not isinstance(lon, bool) and -180 <= lon <= 180
+            and isinstance(accuracy, (int, float)) and not isinstance(accuracy, bool)
+            and 0 <= accuracy <= 10000 and isinstance(captured_at, str) and captured_at.strip()):
+            location_status = "device_location_supplied_unverified"
+            location_summary = {"latitude": lat, "longitude": lon, "accuracy_m": accuracy,
+                                "captured_at": captured_at[:64],
+                                "warning": "Confirm the exact street address, building, floor, and access details with the dispatcher."}
+    return {
+        "required": True,
+        "priority": "immediate_life_threatening_emergency",
+        "call_number": "911",
+        "call_instruction": "Call 911 now. Put the phone on speaker if possible and follow the dispatcher instructions. Do not wait for this app.",
+        "call_status": "not_placed_by_server",
+        "dispatch_status": "not_contacted",
+        "location_status": location_status,
+        "location": location_summary,
+        "location_instruction": "Tell the dispatcher the exact location, including street address, apartment/room, floor, entrance, and callback number. Do not assume coordinates were transmitted.",
+        "matched_warning_signs": sorted(set(red_flags)),
+        "automated_calling_enabled": False,
+        "automated_dispatch_enabled": False,
+        "reason": "This server cannot place a 911 call, verify device location, or confirm dispatch. A native device emergency-call workflow and authorized emergency-services integration are not yet implemented or certified."
+    }
+
+
+def assess_reported_symptoms(symptoms: str, *, age_years: int | None = None, emergency_location: Any = None) -> dict:
     """Conservative safety routing for self-reported symptoms, not diagnosis."""
     cleaned = _clean_text(symptoms)
     if not cleaned:
