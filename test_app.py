@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 import app
 import ip_guard_service
+import owner_auth
 
 
 class ConciergeHTTPTests(unittest.TestCase):
@@ -25,17 +26,28 @@ class ConciergeHTTPTests(unittest.TestCase):
         cls.thread.join(timeout=2)
 
     def request(self, path, method="GET", payload=None, headers=None):
-        connection = HTTPConnection("127.0.0.1", self.port, timeout=3)
         body = json.dumps(payload) if payload is not None else None
         request_headers = dict(headers or {})
         if payload is not None:
             request_headers["Content-Type"] = "application/json"
-        connection.request(method, path, body=body, headers=request_headers)
-        response = connection.getresponse()
-        response_body = response.read().decode("utf-8")
-        response_headers = dict(response.getheaders())
-        connection.close()
-        return response.status, response_headers, response_body
+        legacy_test_token = request_headers.pop("Authorization", "")
+        test_owner_env = {
+            "OWNER_EMAILS": "cgreenlanda@gmail.com,greenlandcommunications21@gmail.com",
+            "OWNER_SESSION_SECRET": "test-owner-session-secret-" + ("x" * 32),
+            "GOOGLE_CLIENT_ID": "test-client-id",
+            "GOOGLE_CLIENT_SECRET": "test-client-secret",
+            "GOOGLE_REDIRECT_URI": "https://greenco.example/auth/callback",
+        }
+        with patch.dict(os.environ, test_owner_env):
+            if legacy_test_token in ("Bearer test-secret", "Bearer admin-secret"):
+                request_headers["Cookie"] = owner_auth.SESSION_COOKIE + "=" + owner_auth.make_session("cgreenlanda@gmail.com")
+            connection = HTTPConnection("127.0.0.1", self.port, timeout=3)
+            connection.request(method, path, body=body, headers=request_headers)
+            response = connection.getresponse()
+            response_body = response.read().decode("utf-8")
+            response_headers = dict(response.getheaders())
+            connection.close()
+            return response.status, response_headers, response_body
 
     def test_homepage_is_served(self):
         status, headers, body = self.request("/")
@@ -270,7 +282,46 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertEqual(status, 400)
         self.assertIn("product reference", body)
 
-    def test_admin_auth_check_requires_valid_token(self):
+    def test_owner_auth_accepts_only_the_two_explicit_owner_emails(self):
+        env = {
+            "OWNER_EMAILS": "cgreenlanda@gmail.com,greenlandcommunications21@gmail.com,outsider@example.com",
+            "OWNER_SESSION_SECRET": "test-owner-session-secret-" + ("x" * 32),
+            "GOOGLE_CLIENT_ID": "test-client-id",
+            "GOOGLE_CLIENT_SECRET": "test-client-secret",
+            "GOOGLE_REDIRECT_URI": "https://greenco.example/auth/callback",
+        }
+        with patch.dict(os.environ, env):
+            self.assertEqual(owner_auth.allowed_emails(), {
+                "cgreenlanda@gmail.com", "greenlandcommunications21@gmail.com"
+            })
+            self.assertIsNotNone(owner_auth.session_email(
+                owner_auth.SESSION_COOKIE + "=" + owner_auth.make_session("cgreenlanda@gmail.com")
+            ))
+            with self.assertRaises(ValueError):
+                owner_auth.make_session("outsider@example.com")
+
+    def test_owner_session_rejects_tampering_and_expiration(self):
+        env = {
+            "OWNER_EMAILS": "cgreenlanda@gmail.com,greenlandcommunications21@gmail.com",
+            "OWNER_SESSION_SECRET": "test-owner-session-secret-" + ("x" * 32),
+            "GOOGLE_CLIENT_ID": "test-client-id",
+            "GOOGLE_CLIENT_SECRET": "test-client-secret",
+            "GOOGLE_REDIRECT_URI": "https://greenco.example/auth/callback",
+        }
+        with patch.dict(os.environ, env):
+            token = owner_auth.make_session("cgreenlanda@gmail.com", now=1000)
+            self.assertIsNone(owner_auth.session_email(owner_auth.SESSION_COOKIE + "=" + token, now=1000 + owner_auth.SESSION_TTL_SECONDS))
+            self.assertIsNone(owner_auth.session_email(owner_auth.SESSION_COOKIE + "=" + token + "tampered", now=1001))
+
+    def test_legacy_admin_bearer_token_no_longer_authenticates(self):
+        with patch.dict(os.environ, {"ADMIN_TOKEN": "legacy-secret"}):
+            status, _, body = self.request(
+                "/api/admin/auth-check", headers={"Authorization": "Bearer legacy-secret"}
+            )
+        self.assertEqual(status, 401)
+        self.assertIn("authentication required", body)
+
+    def test_admin_auth_check_requires_owner_session(self):
         status, _, body = self.request("/api/admin/auth-check")
         self.assertEqual(status, 401)
         self.assertIn("authentication required", body)
