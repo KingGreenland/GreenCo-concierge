@@ -103,6 +103,8 @@ def prepare_emergency_response(red_flags: list[str], location: Any = None) -> di
         "location": location_summary,
         "location_instruction": "Tell the dispatcher the exact location, including street address, apartment/room, floor, entrance, and callback number. Do not assume coordinates were transmitted.",
         "matched_warning_signs": sorted(set(red_flags)),
+        "handoff_url": "/emergency-call",
+        "handoff_mode": "user_initiated_device_dialer",
         "automated_calling_enabled": False,
         "automated_dispatch_enabled": False,
         "reason": "This server cannot place a 911 call, verify device location, or confirm dispatch. A native device emergency-call workflow and authorized emergency-services integration are not yet implemented or certified."
@@ -143,6 +145,7 @@ def assess_reported_symptoms(symptoms: str, *, age_years: int | None = None, eme
         "diagnosis": None,
         "urgency": urgency,
         "matched_red_flags": red_flags,
+        "emergency_action": prepare_emergency_response(red_flags, emergency_location),
         "guidance": guidance,
         "limitations": [
             "A missing red-flag match does not rule out an emergency.",
