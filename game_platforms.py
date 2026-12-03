@@ -116,8 +116,13 @@ def create_market_quote(payload):
     port_high = first_high * (1 + ADDITIONAL_PLATFORM_FACTOR["high"] * (count - 1))
     selected = []
     third_party_fees = []
-    for platform_id in ids:
+    for index, platform_id in enumerate(ids):
         platform = dict(known[platform_id])
+        if index == 0:
+            platform_low, platform_high = first_low, first_high
+        else:
+            platform_low = round(first_low * ADDITIONAL_PLATFORM_FACTOR["low"])
+            platform_high = round(first_high * ADDITIONAL_PLATFORM_FACTOR["high"])
         if "published_fee_usd" in platform:
             third_party_fees.append({
                 "platform_id":platform_id,
@@ -128,6 +133,8 @@ def create_market_quote(payload):
             })
         selected.append({
             **platform,
+            "market_adaptation_low_usd":platform_low,
+            "market_adaptation_high_usd":platform_high,
             "downloadable_build_status":"starter_available" if platform_id == "web_html5" else "not_yet_implemented",
             "requires_platform_approval":platform["approval_required"]
         })
