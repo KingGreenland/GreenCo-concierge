@@ -23,7 +23,7 @@ input,textarea{width:100%;border:1px solid var(--line);border-radius:10px;backgr
 <label>Subject<input id="subject" maxlength="180" placeholder="Subject" required></label>
 <label>Message<textarea id="body" maxlength="12000" placeholder="Write your message…" required></textarea></label>
 <div class="actions">
-<button class="primary" type="button" id="gmail">Open in Gmail</button>
+<button type="button" id="formal">Insert formal email template</button>\n<button class="primary" type="button" id="gmail">Open in Gmail</button>
 <button type="button" id="mailto">Open in default email app</button>
 <button type="button" id="copy">Copy message</button>
 <button type="button" id="clear">Clear</button>
@@ -37,7 +37,7 @@ const $=id=>document.getElementById(id);
 function values(){return {to:$("to").value.trim(),subject:$("subject").value.trim(),body:$("body").value.trim()};}
 function valid(){const v=values();if(!v.to||!$("to").checkValidity()||!v.subject||!v.body){$("status").textContent="Enter a valid recipient, subject and message.";return false;}return true;}
 function gmailUrl(v){const q=new URLSearchParams({view:"cm",fs:"1",to:v.to,su:v.subject,body:v.body});return "https://mail.google.com/mail/?"+q.toString();}
-$("gmail").addEventListener("click",()=>{if(valid())window.open(gmailUrl(values()),"_blank","noopener,noreferrer");});
+$("formal").addEventListener("click",()=>{$("subject").value=$("subject").value||"GreenCo Global — Formal Correspondence";$("body").value="Dear [Recipient Name],\\n\\nI am writing regarding [purpose of this email].\\n\\n[Present the relevant information, request, decision or next steps in clear, concise paragraphs.]\\n\\nPlease let me know if you require any additional information. I appreciate your time and consideration.\\n\\nKind regards,\\n[Your Name]\\nGreenCo Global";$("status").textContent="Formal GreenCo email template inserted. Replace the bracketed fields before sending.";});\n$("gmail").addEventListener("click",()=>{if(valid())window.open(gmailUrl(values()),"_blank","noopener,noreferrer");});
 $("mailto").addEventListener("click",()=>{if(valid()){const v=values();window.location.href="mailto:"+encodeURIComponent(v.to)+"?"+new URLSearchParams({subject:v.subject,body:v.body}).toString();}});
 $("copy").addEventListener("click",async()=>{if(!valid())return;const v=values();try{await navigator.clipboard.writeText("To: "+v.to+"\nSubject: "+v.subject+"\n\n"+v.body);$("status").textContent="Message copied."; }catch(e){$("status").textContent="Clipboard access unavailable; select and copy the fields manually.";}});
 $("clear").addEventListener("click",()=>{$("composer").reset();$("status").textContent="Draft cleared from this page.";});
