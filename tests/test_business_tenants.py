@@ -44,6 +44,29 @@ class BusinessMatrixValidationTests(unittest.TestCase):
             business_tenants.update_settings("member", "00000000-0000-0000-0000-000000000001",
                                              {"endpoint_url": "https://example.test"})
 
+    def test_owner_setting_update_writes_matching_flag_and_reads_tenant_record(self):
+        company_id = "00000000-0000-0000-0000-000000000001"
+        member_id = "00000000-0000-0000-0000-000000000002"
+        update_conn = MagicMock()
+        read_conn = MagicMock()
+        update_conn.__enter__.return_value = update_conn
+        read_conn.__enter__.return_value = read_conn
+        update_conn.execute.return_value.fetchone.return_value = {"role": "owner"}
+        read_conn.execute.return_value.fetchone.return_value = {
+            "company_id": company_id, "business_name": "Example",
+            "concierge_name": "Example Concierge", "role": "owner",
+            "plant_automation_enabled": True, "opportunity_matching_enabled": True,
+            "created_at": None, "updated_at": None,
+        }
+        with patch("business_tenants.database.connection", side_effect=[update_conn, read_conn]):
+            result = business_tenants.update_settings(
+                member_id, company_id, {"plant_automation_enabled": True}
+            )
+        self.assertTrue(result["plant_automation_enabled"])
+        self.assertTrue(result["opportunity_matching_enabled"])
+        update_call = update_conn.execute.call_args_list[1]
+        self.assertEqual(update_call.args[1], [True, True, company_id, company_id, member_id])
+
     def test_member_role_cannot_change_company_settings(self):
         connection = MagicMock()
         connection.__enter__.return_value = connection
