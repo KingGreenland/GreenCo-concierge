@@ -164,7 +164,77 @@
     }catch(error){status.textContent=error.message;}finally{save.disabled=false;}
    });
    if(matrix.role!=="owner"&&matrix.role!=="admin"){business.disabled=true;name.disabled=true;toggle.disabled=true;save.disabled=true;}
-   card.append(businessLabel,business,nameLabel,name,wrap,explanation,save,status);list.appendChild(card);
+   const federationTitle=el("h4","","Secure Concierge communications");
+   const federationInfo=el("p","bodycopy","Pair this company's named Concierge with GreenCo central using a one-time credential. Signed messages are company-scoped, replay-protected and stored in the company inbox.");
+   const credentialButton=el("button","button","Generate / rotate secure credential");credentialButton.type="button";
+   const credentialArea=el("div","bodycopy");
+   credentialButton.addEventListener("click",async()=>{
+    if(!window.confirm("Generate a new credential? If a connector is already paired, this immediately invalidates its old credential."))return;
+    credentialButton.disabled=true;credentialArea.textContent="Generating credential…";
+    try{
+     const result=await request("/api/business-matrices/"+encodeURIComponent(matrix.company_id)+"/federation/credential",{method:"POST",body:"{}"});
+     credentialArea.replaceChildren();
+     credentialArea.appendChild(el("p","bodycopy","Copy this credential now. It is shown only once and is not recoverable from GreenCo."));
+     const secret=el("textarea");secret.readOnly=true;secret.rows=3;secret.value=result.endpoint.credential;
+     secret.style.cssText="width:100%;padding:10px;border-radius:8px;background:#0b1b13;color:#edf6ef;border:1px solid #78966f";
+     const copy=el("button","button","Copy credential");copy.type="button";
+     copy.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(secret.value);copy.textContent="Copied";}catch(e){secret.focus();secret.select();copy.textContent="Select and copy";}});
+     credentialArea.append(secret,copy,el("p","bodycopy","Credential rotation invalidates the previous key. Store this key in a trusted secret manager, never in source code or browser storage."));
+    }catch(error){credentialArea.textContent=error.message;}
+    finally{credentialButton.disabled=false;}
+   });
+   const inboxButton=el("button","button","Refresh secure inbox");inboxButton.type="button";
+   const inboxArea=el("div","bodycopy");
+   inboxButton.addEventListener("click",async()=>{
+    inboxButton.disabled=true;inboxArea.textContent="Loading company inbox…";
+    try{
+     const data=await request("/api/business-matrices/"+encodeURIComponent(matrix.company_id)+"/federation/messages?direction=inbound");
+     inboxArea.replaceChildren();
+     if(!data.messages.length){inboxArea.appendChild(el("p","bodycopy","No secure messages received yet."));return;}
+     data.messages.forEach(message=>{
+      const item=el("article","card");item.style.margin="10px 0";
+      item.append(el("strong","",message.message_type+" · "+message.status),
+       el("p","bodycopy","Reference: "+message.reference_id),
+       el("p","bodycopy",message.summary),
+       el("p","bodycopy","Requested action: "+message.requested_action));
+      if(matrix.role==="owner"||matrix.role==="admin"){
+       const replySummary=el("textarea");replySummary.rows=2;replySummary.placeholder="Reply summary";replySummary.style.cssText="width:100%;padding:10px;margin:6px 0;border-radius:8px;background:#0b1b13;color:#edf6ef";
+       const replyAction=el("input");replyAction.placeholder="Next action or clarification";replyAction.style.cssText="width:100%;padding:10px;margin:6px 0;border-radius:8px;background:#0b1b13;color:#edf6ef";
+       const sendReply=el("button","button primary","Queue secure reply");sendReply.type="button";
+       const replyStatus=el("p","bodycopy","");
+       sendReply.addEventListener("click",async()=>{
+        sendReply.disabled=true;replyStatus.textContent="Queuing reply…";
+        try{
+         const result=await request("/api/business-matrices/"+encodeURIComponent(matrix.company_id)+"/federation/messages/"+encodeURIComponent(message.message_id)+"/reply",{
+          method:"POST",body:JSON.stringify({message_type:"production_response",reference_id:message.reference_id,summary:replySummary.value,requested_action:replyAction.value})
+         });
+         replyStatus.textContent="Reply queued for GreenCo central. Message ID: "+result.message_id;
+         replySummary.disabled=true;replyAction.disabled=true;
+        }catch(error){replyStatus.textContent=error.message;sendReply.disabled=false;}
+       });
+       item.append(replySummary,replyAction,sendReply,replyStatus);
+      }
+      inboxArea.appendChild(item);
+     });
+    }catch(error){inboxArea.textContent=error.message;}
+    finally{inboxButton.disabled=false;}
+   });
+   const outboundButton=el("button","button","Refresh queued replies");outboundButton.type="button";
+   const outboundArea=el("div","bodycopy");
+   outboundButton.addEventListener("click",async()=>{
+    outboundButton.disabled=true;outboundArea.textContent="Loading queued replies…";
+    try{
+     const data=await request("/api/business-matrices/"+encodeURIComponent(matrix.company_id)+"/federation/messages?direction=outbound");
+     outboundArea.replaceChildren();
+     if(!data.messages.length){outboundArea.appendChild(el("p","bodycopy","No replies queued."));return;}
+     data.messages.forEach(message=>outboundArea.appendChild(el("p","bodycopy",message.message_type+" · "+message.status+" · "+message.summary)));
+    }catch(error){outboundArea.textContent=error.message;}
+    finally{outboundButton.disabled=false;}
+   });
+   if(matrix.role!=="owner"&&matrix.role!=="admin"){credentialButton.disabled=true;}
+   card.append(businessLabel,business,nameLabel,name,wrap,explanation,save,status,
+    federationTitle,federationInfo,credentialButton,credentialArea,inboxButton,inboxArea,outboundButton,outboundArea);
+   list.appendChild(card);
   });
  }
  request("/api/member/me").then(async()=>{
