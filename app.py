@@ -13,7 +13,7 @@ import database
 import owner_auth
 
 STARTED_AT = time.time()
-VERSION = "0.8.5"
+VERSION = "0.8.6"
 ROOT = Path(__file__).resolve().parent
 RATE_WINDOW_SECONDS = 600
 RATE_MAX_REQUESTS = 5
