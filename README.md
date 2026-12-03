@@ -83,7 +83,7 @@ The left navigation exposes a separate Tier 2 Business Development entry. The /b
 - The public website form remains draft-only until the privacy notice, 365-day retention policy, database connection and owner privacy contact process are configured and tested.
 - The admin page is a private tool surface; its API requires a bearer token configured as a secret environment variable.
 - Inquiry storage does not currently send email notifications. An administrator must review the queue.
-- No customer accounts, payments, subscriptions, or live AI agent runtime are connected.
+- Basic individual member registration, sign-in, preference settings and encrypted optional emergency profiles are implemented in the development branch. They are not yet production-ready: email verification, recovery, MFA, export, independent security/privacy review and required encryption-key configuration remain outstanding. Payments, subscriptions and a model-backed AI agent runtime are not connected.
 - The public homepage includes a payment-method launch matrix. It describes planned options without implying they are currently available.
 - `/api/status` reports each payment rail separately under `payment_methods`; every method remains disabled until its provider integration, eligibility, security tests and launch approval are complete.
 - Planned first payment rail: Stripe Checkout for cards and eligible wallets. ACH Direct Debit and Instant Bank Payments are conditional on Stripe account and transaction eligibility. Bank transfer/wire may be offered by verified invoice workflow.
