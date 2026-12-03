@@ -17,10 +17,11 @@ class CriticalEventScreenTests(unittest.TestCase):
         result = screen_critical_event({**BASE, "onset_sudden": True, "speech_difficulty": True})
         self.assertIn("possible_stroke", result["possible_event_categories"])
 
-    def test_stroke_sign_without_sudden_onset_not_classified_as_stroke(self):
+    def test_stroke_sign_with_unknown_onset_routes_to_emergency(self):
         result = screen_critical_event({**BASE, "speech_difficulty": True})
-        self.assertNotIn("possible_stroke", result["possible_event_categories"])
-        self.assertEqual(result["screening_result"], "not_determined")
+        self.assertIn("possible_stroke", result["possible_event_categories"])
+        self.assertEqual(result["screening_result"], "call_911_now")
+        self.assertIn("onset_sudden", result["unknown_observations"])
 
     def test_heart_attack_warning_sign_triggers_911(self):
         result = screen_critical_event({**BASE, "chest_discomfort": True})
