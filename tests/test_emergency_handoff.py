@@ -35,6 +35,13 @@ class EmergencyHandoffTests(unittest.TestCase):
         self.assertIn("incident or call reference number if one is available", page)
         self.assertIn("GreenCo has not placed a call", page)
 
+    def test_location_is_inserted_into_dispatch_statement_fields(self):
+        page = (ROOT / "emergency-call.html").read_text(encoding="utf-8")
+        self.assertIn("document.getElementById('coords').value=coordinateText", page)
+        self.assertIn("reported accuracy", page)
+        self.assertIn("captured '+captured", page)
+        self.assertIn("cannot infer those details from GPS coordinates", page)
+
     def test_non_emergency_does_not_require_call(self):
         result = assess_reported_symptoms("Mild seasonal sneezing")
         self.assertFalse(result["emergency_action"]["required"])
