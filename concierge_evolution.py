@@ -17,12 +17,13 @@ ALLOWED_FIELDS = {
     "goals": {"active_goals"},
     "work_style": {"planning_style", "initiative", "feedback_style"},
     "accessibility": {"plain_language", "captions", "reduced_motion"},
+    "connectivity": {"boost_duration_seconds", "multi_link_enabled", "relay_discovery_enabled", "relay_upload_opt_in", "relay_upload_limit_mbps", "allow_metered"},
     "personalization": {
         "enabled", "conversation_enabled", "tone_enabled", "detail_level_enabled",
         "humor_enabled", "format_enabled", "interests_enabled", "goals_enabled",
         "work_style_enabled", "planning_style_enabled", "initiative_enabled",
         "feedback_style_enabled", "accessibility_enabled", "plain_language_enabled",
-        "captions_enabled", "reduced_motion_enabled", "evolution_suggestions_enabled",
+        "captions_enabled", "reduced_motion_enabled", "evolution_suggestions_enabled", "connectivity_suggestions_enabled", "connectivity_suggestions_enabled",
     },
 }
 ENUMS = {
@@ -36,6 +37,7 @@ ENUMS = {
 }
 MAX_ITEMS = 30
 MAX_TEXT = 160
+CONNECTIVITY_NUMERIC_RANGES = {"boost_duration_seconds": (15, 1800), "relay_upload_limit_mbps": (0.1, 100.0)}
 
 
 def _text(value, field):
@@ -64,6 +66,13 @@ def validate_preferences(value):
                 if not isinstance(item, list) or len(item) > MAX_ITEMS:
                     raise ValueError(field + " must be a list of at most 30 items.")
                 clean[section][field] = list(dict.fromkeys(_text(x, field) for x in item))
+            elif field in CONNECTIVITY_NUMERIC_RANGES:
+                if isinstance(item, bool) or not isinstance(item, (int, float)):
+                    raise ValueError(field + " must be numeric.")
+                low, high = CONNECTIVITY_NUMERIC_RANGES[field]
+                if not low <= item <= high:
+                    raise ValueError(field + " is outside its permitted range.")
+                clean[section][field] = item
             elif field in {
                 "plain_language", "captions", "reduced_motion",
                 "enabled", "conversation_enabled", "tone_enabled", "detail_level_enabled",
@@ -96,6 +105,7 @@ PERSONALIZATION_DEFAULTS = {
     "captions_enabled": True,
     "reduced_motion_enabled": True,
     "evolution_suggestions_enabled": False,
+    "connectivity_suggestions_enabled": False,
 }
 
 
