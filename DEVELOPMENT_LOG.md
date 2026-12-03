@@ -379,3 +379,15 @@ At the start of future GreenCo Concierge development sessions:
 - Current boundary remains: local OpenSCAD starter export only; image pixel analysis, native CAD automation, desktop execution, plant read connectors, PLC program retrieval, sandbox code execution and production deployment remain disconnected. Live plant writes and machine actuation remain blocked.
 - No merge to `main`, Render deployment, paid service, purchase or external account activation occurred.
 - Next: review and resolve the prerequisite PR stack beginning with Business Operations PR #26, then re-run the full Creator Agent suite against the final combined branch before considering merge or deployment. Obtain explicit owner approval before merging or deploying.
+
+## 2026-12-03 — Persistent company Concierge matrices and Plant Automation settings
+
+- Added `business_tenants.py` with PostgreSQL-backed company matrices and company membership records.
+- A signed-in member who creates a matrix becomes its initial owner; company data is listed and retrieved only through that member's membership.
+- Added owner/administrator-only changes to the business name, local Concierge display name and Plant Automation setting.
+- Added authenticated same-origin GET/POST/PATCH API routes and the Business Operations settings UI.
+- Plant Automation remains OFF by default. ON enables demand opportunity matching/planning only; human order acceptance and separate material-purchase approval remain mandatory. Automatic purchasing and machine dispatch remain disabled.
+- Added business-matrix service tests and HTTP API tests.
+- PR #30 passed the full GitHub Actions workflow: Python compile and unittest regression suite. It was squash-merged into the PR #29 feature branch after the successful run (merge commit `5165c6304e1dd850a507517c4cac009832dfef6b`).
+- PR #29 remains open and draft, stacked on PR #27. No merge to the default branch or production deployment was performed.
+- Remaining blockers: company invitations/role management, secure remote Concierge transport and authentication, durable handoff queue, real demand ingestion, read-only equipment/document connectors, connected AI vision/CAD/workflow runtimes, and separately approved billing/payment integrations.
