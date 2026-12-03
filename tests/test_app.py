@@ -55,13 +55,15 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertIn("GreenCo Concierge", page)
         self.assertIn("Do not enter confidential information", page)
-        self.assertIn("/api/status", page)
+        self.assertIn("My Concierge", page)
+        self.assertIn("/member", page)
         self.assertIn("text/html", headers.get("Content-Type", ""))
 
     def test_index_alias_serves_dashboard(self):
         status, _, body = self.get("/index.html")
         self.assertEqual(status, 200)
-        self.assertIn(b"Foundation dashboard", body)
+        self.assertIn(b"GREENCO", body)
+        self.assertIn(b"Discover. Connect. Create.", body)
 
     def test_huggingface_shortcut_redirects_to_profile(self):
         connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
