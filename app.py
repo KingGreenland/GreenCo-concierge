@@ -229,7 +229,13 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Set-Cookie", owner_auth.SESSION_COOKIE + "=; Max-Age=0; Path=/; Secure; HttpOnly; SameSite=Strict")
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
-        if path == "/concierge-widget":
+        if path == "/emergency-call":
+            try:
+                page = (ROOT / "emergency-call.html").read_text(encoding="utf-8")
+                self.respond(200, "text/html", page, no_store=True)
+            except OSError:
+                self.respond(500, "text/plain", "Emergency call handoff page unavailable", no_store=True)
+        elif path == "/concierge-widget":
             try:
                 page = (ROOT / "concierge-widget.html").read_text(encoding="utf-8")
                 self.respond(200, "text/html", page, no_store=True)
