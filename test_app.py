@@ -282,6 +282,21 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertEqual(status, 400)
         self.assertIn("product reference", body)
 
+    def test_admin_page_uses_google_owner_sign_in_not_shared_token(self):
+        status, _, body = self.request("/admin")
+        self.assertEqual(status, 200)
+        self.assertIn("Continue with Google", body)
+        self.assertIn("Only the two approved GreenCo owner Google accounts", body)
+        self.assertNotIn("greenco_admin_token", body)
+        self.assertNotIn("Administrator token", body)
+
+    def test_google_owner_login_starts_oidc_redirect(self):
+        status, headers, _ = self.request("/auth/login")
+        self.assertEqual(status, 302)
+        self.assertTrue(headers.get("Location", "").startswith("https://accounts.google.com/"))
+        self.assertIn("greenco_oauth_state=", headers.get("Set-Cookie", ""))
+        self.assertIn("HttpOnly", headers.get("Set-Cookie", ""))
+
     def test_owner_auth_accepts_only_the_two_explicit_owner_emails(self):
         env = {
             "OWNER_EMAILS": "cgreenlanda@gmail.com,greenlandcommunications21@gmail.com,outsider@example.com",
