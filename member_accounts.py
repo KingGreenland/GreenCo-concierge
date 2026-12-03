@@ -209,7 +209,13 @@ def create_proposal(member_id, feedback, member_confirmed):
     if not member:
         return None
     settings = concierge_evolution.personalization_settings(member["preferences"])
-    if not settings["enabled"] or not settings["evolution_suggestions_enabled"]:
+    feedback_sections = set(feedback) if isinstance(feedback, dict) else set()
+    if not settings["enabled"]:
+        raise PermissionError("Enable personalization in Settings before creating a proposal.")
+    if feedback_sections == {"connectivity"}:
+        if not settings["connectivity_suggestions_enabled"]:
+            raise PermissionError("Enable connectivity suggestions in Settings before creating a proposal.")
+    elif not settings["evolution_suggestions_enabled"]:
         raise PermissionError("Enable personal evolution suggestions in Settings before creating a proposal.")
     proposal = concierge_evolution.create_evolution_proposal(
         member["preferences"], feedback, member_confirmed=member_confirmed
