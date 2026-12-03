@@ -13,6 +13,7 @@ import database
 import complaint_reporting
 import adaptive_learning
 import video_evolution
+import health_safety
 import human_connection_flow
 import owner_auth
 from dataclasses import asdict
@@ -577,6 +578,24 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(400, {"error": str(exc)})
             except Exception:
                 self.json_response(503, {"error": "The concierge could not interpret that request right now."})
+            return
+        if path == "/api/health/check":
+            # Self-reported symptom safety routing only; no diagnosis or sensor access.
+            if rate_limited(self.client_address[0]):
+                self.json_response(429, {"error": "Please pause briefly before trying another request."})
+                return
+            payload = self.read_json(8000)
+            if not isinstance(payload, dict):
+                self.json_response(400, {"error": "Send a symptom description for safety guidance."})
+                return
+            try:
+                result = health_safety.assess_reported_symptoms(
+                    payload.get("symptoms", ""),
+                    age_years=payload.get("age_years"),
+                )
+                self.json_response(200, result)
+            except ValueError as exc:
+                self.json_response(400, {"error": str(exc)})
             return
         if path == "/api/complaints":
             if not complaint_intake_enabled():
