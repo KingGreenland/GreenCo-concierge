@@ -293,3 +293,9 @@ Market reference links used by the estimator:
 - Xbox ID@Xbox approval and development process: https://developer.microsoft.com/en-us/games/articles/2023/11/publishing-pathways-id-at-xbox/
 - PlayStation Partners: https://partners.playstation.net/
 - The quote now breaks the platform-adaptation benchmark into a separate line for each selected target: the first target carries the base porting band and each additional target carries the modeled 33%–50% incremental band. The sum matches the displayed adaptation estimate. These are planning allocations, not platform-brand licensing fees.
+
+## Game release and marketplace revenue share
+
+The Game Creator now includes a PS5 release-readiness checklist and a decimal-safe preview of GreenCo's proposed 5% share from confirmed settled game-sale receipts. The model separates GreenCo QA/IP/human release approval from Sony's required developer-partner approval, authorized SDK/hardware access and platform certification. It also distinguishes direct GreenCo checkout from sales settled through PlayStation Store. See [GAME_RELEASE_AND_MARKETPLACE.md](GAME_RELEASE_AND_MARKETPLACE.md).
+
+These are planning/checking and accounting-preview capabilities only. There is no model-backed source-code generation, native PS5 build, Sony partner account, platform certification, persistent release dossier, live marketplace checkout, commission collection or creator payout enabled. The preview endpoints cannot move money.
