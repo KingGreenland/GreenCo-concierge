@@ -22,7 +22,7 @@
 - Email ownership verification and password reset/recovery are not implemented. The email address is currently an account identifier, not proof of ownership.
 - No MFA/passkeys, data export, or automated retention schedule for member accounts yet.
 - No independent penetration test, privacy/legal review, or formal threat model sign-off.
-- No AI model provider is connected to the Concierge command path. Preference adaptation currently changes the deterministic navigation response style only. Interests and goals are stored for future context but do not yet drive recommendations or agent behavior.
+- No AI model provider is connected to the Concierge command path. Preference adaptation currently changes the deterministic navigation response style only. Interests, goals, humor, feedback style and planning preferences are included in the member-specific personalization context returned with supported Concierge navigation responses. They do not yet drive a model-backed agent, broad recommendations or external tool behavior.
 - Evolution proposals are structured preference changes, not autonomous code/model rewrites. All system-code changes remain governed by repository review and deployment controls.
 - Emergency information is not monitored. No background sensing, automated 911 call, dispatch, or location transmission is implemented. The page prepares a statement for a human caller and opens the device dialer.
 - Member emergency profile encryption requires the environment key. Without it, saving an emergency profile fails closed; account sign-in and preference settings can still work.
