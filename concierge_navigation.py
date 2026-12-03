@@ -125,10 +125,16 @@ def personalize_result(result, preferences):
         return result
     conversation = preferences.get("conversation", {})
     work_style = preferences.get("work_style", {})
+    interests = preferences.get("interests", {})
+    goals = preferences.get("goals", {})
     if not isinstance(conversation, dict):
         conversation = {}
     if not isinstance(work_style, dict):
         work_style = {}
+    if not isinstance(interests, dict):
+        interests = {}
+    if not isinstance(goals, dict):
+        goals = {}
     message = result.get("message")
     if not isinstance(message, str) or not message:
         return result
@@ -157,6 +163,10 @@ def personalize_result(result, preferences):
         "format": fmt or "default",
         "planning_style": work_style.get("planning_style", "default"),
         "initiative": work_style.get("initiative", "default"),
+        "feedback_style": work_style.get("feedback_style", "default"),
+        "humor": conversation.get("humor", "default"),
+        "interests": interests.get("topics", []),
+        "active_goals": goals.get("active_goals", []),
         "engine_scope": "navigation_response_presentation_only",
     }
     return result
