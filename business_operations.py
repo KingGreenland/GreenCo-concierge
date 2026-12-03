@@ -122,6 +122,9 @@ def validate_project(data):
         "existing_systems": existing_systems,
         "constraints": constraints,
         "requested_capabilities": clean_capabilities,
+        "source_mode": data.get("source_mode", "plain_language"),
+        "target_systems": data.get("target_systems", []),
+        "requested_outputs": data.get("requested_outputs", []),
     }
 
 
