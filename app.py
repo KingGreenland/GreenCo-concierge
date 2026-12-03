@@ -123,6 +123,36 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urlparse(self.path).path.rstrip("/") or "/"
+        evidence_file = re.fullmatch(r"/api/admin/complaints/(\\d+)/evidence/(\\d+)", path)
+        evidence_list = re.fullmatch(r"/api/admin/complaints/(\\d+)/evidence", path)
+        if evidence_file or evidence_list:
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            try:
+                complaint_reporting.initialize()
+                report_id = int((evidence_file or evidence_list).group(1))
+                if evidence_list:
+                    self.json_response(200, {"evidence": complaint_reporting.list_evidence(report_id)})
+                else:
+                    evidence_id = int(evidence_file.group(2))
+                    item = complaint_reporting.get_evidence(report_id, evidence_id)
+                    if item is None:
+                        self.json_response(404, {"error": "Evidence file not found"})
+                        return
+                    complaint_reporting.record_evidence_access(report_id, evidence_id, self.authenticated_email())
+                    self.send_response(200)
+                    self.send_header("Content-Type", item["media_type"])
+                    self.send_header("Content-Length", str(item["byte_length"]))
+                    self.send_header("Content-Disposition", "attachment; filename*=UTF-8''" + __import__("urllib.parse", fromlist=["quote"]).quote(item["filename"]))
+                    self.send_header("X-Content-Type-Options", "nosniff")
+                    self.send_header("Cache-Control", "no-store")
+                    self.send_header("X-File-SHA256", item["sha256"])
+                    self.end_headers()
+                    self.wfile.write(bytes(item["content"]))
+            except Exception:
+                self.json_response(503, {"error": "Evidence is temporarily unavailable"})
+            return
         if path == "/auth/login":
             if not owner_auth.configured():
                 self.respond(503, "text/plain", "Owner sign-in is not configured. Contact the GreenCo administrator.", no_store=True)
