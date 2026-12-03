@@ -1,0 +1,36 @@
+# GreenCo Health Center Program
+
+Status: integrated stateless coordinator; non-diagnostic; not clinically validated or production clinical software.
+
+## Purpose
+The Health Center coordinates existing GreenCo health modules through one safety-first request:
+- Structured critical-event warning-sign screen
+- Self-reported symptom safety routing
+- Structured review-of-systems intake
+- Personal-history trend summaries
+- Skin observation and sleep/wake context summaries
+
+## Safety sequence
+1. Validate the request and identify supplied sections.
+2. Run structured critical-event screening first when supplied.
+3. Run free-text emergency red-flag routing before routine analysis.
+4. If either emergency screen detects a warning sign, return immediate emergency instructions and skip routine processing.
+5. Otherwise run only the explicitly supplied modules.
+6. Return unknown/limitations explicitly; never issue clinical clearance.
+
+## API
+POST /api/health/program
+
+The request accepts only these optional top-level keys:
+- critical_event: structured observations accepted by critical_event_detection.py
+- symptoms: non-empty self-reported symptom text
+- evaluation: object accepted by health_evaluation.py
+- observations: list accepted by health_monitor.py
+- skin_observations and/or sleep_events: lists accepted by health_context.py
+
+At least one section is required. Unsupported fields are rejected.
+
+## Privacy and limits
+The coordinator is stateless and does not store data, access device sensors, request location, run in the background, or use health data for advertising. Inputs are supplied directly in the request. It does not call 911, contact a dispatcher, diagnose, prescribe, or rule out emergencies. The browser emergency handoff remains user initiated. Missing data is not interpreted as normal.
+
+This coordinator does not activate HealthKit/Health Connect, continuous monitoring, autonomous emergency response, or product purchasing. Clinical protocols require licensed clinician review, representative independent validation, and regulatory/privacy/legal assessment before clinical deployment.
