@@ -61,6 +61,12 @@ The Program Studio now has a connected, server-side planning endpoint at `POST /
 
 This is **not yet a model-backed coding agent**. It does not generate source code, execute code, persist briefs, access external accounts, use customer credentials, or deploy. The runtime reports program planning as available while code generation, code execution and deployment remain disabled. The safety screen is not a complete security classifier. The next stage requires an approved model provider, isolated sandbox, tenant-isolated project storage, reviewed connectors, adversarial safety testing, dependency/secret scanning and human release approval. See [PROGRAM_CREATION_AND_INTEGRATION_AI.md](PROGRAM_CREATION_AND_INTEGRATION_AI.md).
 
+## Tier 1 Social Network and Tier 2 Business Development
+
+The homepage has been rebuilt as a responsive Tier 1 social discovery and collaboration interface: categorized feed, science/news/community/business discovery streams, topic controls, search, sample post interactions and a local draft preview. These are interface demonstrations only. Live member accounts, profiles, social graph, publishing, source ingestion, recommendations, moderation operations and persistent personalization are not active. See TIER1_SOCIAL_NETWORK_AND_TIER2_BUSINESS_DEVELOPMENT.md.
+
+The left navigation exposes a separate Tier 2 Business Development entry. The /business-development route currently fails closed with HTTP 503 until dedicated privileged authentication, phishing-resistant MFA, step-up authorization, role separation and audit controls are implemented. The existing owner Google OIDC session is not accepted as Tier 2. The workspace is intended for legitimate build-anything business development under strict safety, legal, privacy and human-approval rules.
+
 ## Application foundation added
 
 - PostgreSQL data-access layer for inquiries
