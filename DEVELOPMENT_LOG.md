@@ -60,6 +60,7 @@ This file is the durable project handoff record. Add a dated entry whenever code
 - Added authenticated `POST /api/business/projects`, `GET /api/business/projects` and owner-scoped `GET /api/business/projects/{project_id}` endpoints with same-origin checks, bounded payloads and rate limits.
 - Added a customer-facing project intake form and private project list to `/business-operations`, linked to the existing member account portal.
 - Added validation for required fields, maximum lengths, capability count and common credential patterns; project submissions start at `submitted` and are audit-recorded.
+- Connected the existing Program Creation planning engine to project intake: each valid brief receives a deterministic draft plan with review phases and explicit code-execution/deployment disabled flags. The plan is stored with the project; this is not an LLM code-generation runtime.
 - Added API regression tests for authentication, create/list/detail, non-owner 404 and cross-origin rejection, plus validation tests for input, credentials and UUIDs.
 - Database persistence requires the existing PostgreSQL database and member-account schema. No AI coding runtime, stage-transition/admin workflow, employee role management, subscription billing, sandbox or production deployment is activated.
 - Changes remain on `feature/business-operations-custom-development` in draft PR #26; no merge, deployment, purchase or paid service activation.
