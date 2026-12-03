@@ -4,9 +4,11 @@
 - Member registration and sign-in using Argon2id password hashes.
 - Opaque random sessions stored as SHA-256 hashes in PostgreSQL; HttpOnly, Secure, SameSite=Strict cookies.
 - Private member profiles keyed by server-resolved account UUID. Browser requests never choose a member ID.
-- Personal preferences for conversation tone, detail, format, interests, goals, planning, initiative and feedback style.
-- Signed-in member preferences are applied to the existing deterministic Concierge navigation replies. This is a limited presentation adaptation, not a general-purpose model personality engine.
-- Member-confirmed evolution proposals are stored per member and require a separate approval before changing preferences. Preference versions increment on updates; approval responses include the prior preference snapshot, but a persistent one-click rollback interface is not yet implemented.
+- Personal preferences for conversation tone, detail, humor, format, interests, goals, planning, initiative, feedback style and accessibility.
+- A member Settings menu provides a master personalization switch and independent switches for conversation settings, each conversation attribute, interests, goals, work-style settings and each accessibility preference. Switching a feature off preserves its saved value; the master switch pauses all personalization.
+- Preference updates merge into the existing profile rather than replacing unrelated settings. The Concierge filters saved preferences through the member's switches before applying them to deterministic navigation replies.
+- Personal evolution proposals are opt-in (off by default), require explicit member confirmation to prepare and a separate approval to apply. Evolution proposals cannot modify the member's consent/settings switches. Preference versions increment on updates; approval responses include the prior preference snapshot, but a persistent one-click rollback interface is not yet implemented.
+- These switches currently govern deterministic Concierge navigation presentation and evolution-proposal eligibility. They do not activate a model-backed personality engine, shared model training, or continuous/background learning.
 - Emergency identity/address/access/contact data is encrypted before database storage with Fernet. The emergency page reads only the current signed-in member's profile and pre-fills the name and saved address for human review.
 - Saved profile address is not treated as current device location. Fresh GPS coordinates remain a one-time local browser reading and are not sent to GreenCo.
 - A member can delete their saved emergency profile or permanently delete their account after re-entering their password. The member can edit preferences and emergency information from the personal portal.
