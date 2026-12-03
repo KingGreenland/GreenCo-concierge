@@ -192,3 +192,7 @@ Paid AI access remains gated on authentication, customer data isolation, usage m
 GitHub Actions workflow [uptime-monitor.yml](.github/workflows/uptime-monitor.yml) checks the public site routes, application health, the application's PostgreSQL connectivity probe, and the unauthenticated admin API boundary every 15 minutes and on manual dispatch. A failed check is recorded as a failed workflow run; owner alert delivery depends on GitHub notification settings. This is interval-based monitoring from a GitHub runner, not continuous multi-region monitoring or a 24/7 availability guarantee.
 
 See [STEP_ONE_COMPLETION_LOG_2026-12-03.md](STEP_ONE_COMPLETION_LOG_2026-12-03.md) for the current Step One status and the connection, backup, health-check configuration and recovery items to revisit. Step One remains open until those checks are completed.
+
+## Database and data security checkpoint
+
+Step Two audit findings and remaining verification tasks are recorded in [STEP_TWO_DATA_SECURITY_AUDIT_2026-12-03.md](STEP_TWO_DATA_SECURITY_AUDIT_2026-12-03.md). CodeQL Python analysis runs on pushes, pull requests and weekly schedule; Dependabot checks Python packages and GitHub Actions weekly. These scans must be reviewed after their first runs. Database connectivity still requires confirmation through the application's live health probe; the hosted management connection is blocked by the database's empty external IP allowlist.
