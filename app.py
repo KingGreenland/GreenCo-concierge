@@ -38,6 +38,13 @@ def intake_enabled():
     )
 
 
+def complaint_intake_enabled():
+    return (
+        os.environ.get("COMPLAINT_INTAKE_ENABLED", "").strip().lower() == "true"
+        and bool(database.database_url())
+    )
+
+
 def participation_intake_enabled():
     return (
         os.environ.get("PARTICIPATION_INTAKE_ENABLED", "").strip().lower() == "true"
@@ -457,6 +464,9 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         path = urlparse(self.path).path.rstrip("/")
         if path == "/api/complaints":
+            if not complaint_intake_enabled():
+                self.json_response(503, {"error": "Complaint intake is not enabled yet. GreenCo has not activated public evidence storage."})
+                return
             if rate_limited(self.client_address[0]):
                 self.json_response(429, {"error": "Too many reports from this connection. Please try again later."})
                 return
