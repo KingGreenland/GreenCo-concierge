@@ -116,12 +116,17 @@ def plan_data_chunks(data_size_bytes: int, allocations: dict[str, float], *,
     links = {key: value for key, value in allocations.items() if value > 0}
     if data_size_bytes == 0 or not links:
         return []
-    ordered = sorted(links, key=lambda key: (-links[key], key))
+    total_weight = sum(links.values())
+    current_weight = {key: 0.0 for key in links}
     remaining = data_size_bytes
     chunks = []
     index = 0
     while remaining:
-        link_id = ordered[index % len(ordered)]
+        # Smooth weighted round-robin follows each link's allocated Mbps share.
+        for key, weight in links.items():
+            current_weight[key] += weight
+        link_id = max(current_weight, key=lambda key: (current_weight[key], key))
+        current_weight[link_id] -= total_weight
         size = min(chunk_size_bytes, remaining)
         chunks.append({"chunk_id": index, "link_id": link_id, "offset": data_size_bytes - remaining,
                        "size_bytes": size})
