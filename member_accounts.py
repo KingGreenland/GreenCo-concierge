@@ -46,6 +46,7 @@ def initialize():
                 preferences JSONB NOT NULL DEFAULT '{}'::jsonb,
                 emergency_profile_ciphertext BYTEA,
                 emergency_profile_consent BOOLEAN NOT NULL DEFAULT FALSE,
+                profile_version INTEGER NOT NULL DEFAULT 1,
                 created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
                 updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
             )
@@ -170,7 +171,7 @@ def revoke_session(token):
 def get_member(member_id):
     with database.connection() as conn:
         row = conn.execute(
-            "SELECT member_id::text AS member_id,email,full_name,preferences,emergency_profile_consent,created_at,updated_at FROM member_accounts WHERE member_id=%s",
+            "SELECT member_id::text AS member_id,email,full_name,preferences,profile_version,emergency_profile_consent,created_at,updated_at FROM member_accounts WHERE member_id=%s",
             (member_id,),
         ).fetchone()
     if not row:
@@ -184,7 +185,7 @@ def update_preferences(member_id, preferences):
     clean = concierge_evolution.validate_preferences(preferences)
     with database.connection() as conn:
         row = conn.execute(
-            "UPDATE member_accounts SET preferences=%s::jsonb,updated_at=NOW() WHERE member_id=%s RETURNING preferences",
+            "UPDATE member_accounts SET preferences=%s::jsonb,profile_version=profile_version+1,updated_at=NOW() WHERE member_id=%s RETURNING preferences,profile_version",
             (json.dumps(clean), member_id),
         ).fetchone()
     if row is None:
@@ -211,7 +212,7 @@ def create_proposal(member_id, feedback, member_confirmed):
 def approve_proposal(member_id, proposal_id):
     with database.connection() as conn:
         row = conn.execute(
-            """SELECT p.proposal, a.preferences
+            """SELECT p.proposal, a.preferences, a.profile_version
                FROM member_evolution_proposals p
                JOIN member_accounts a USING(member_id)
                WHERE p.proposal_id=%s AND p.member_id=%s AND p.status='awaiting_member_approval'
@@ -222,10 +223,10 @@ def approve_proposal(member_id, proposal_id):
             return None
         result = concierge_evolution.approve_evolution(
             row["preferences"] or {}, row["proposal"], member_approved=True,
-            current_version=(row["proposal"].get("profile_version", 0) or 0),
+            current_version=row["profile_version"],
         )
         conn.execute(
-            "UPDATE member_accounts SET preferences=%s::jsonb,updated_at=NOW() WHERE member_id=%s",
+            "UPDATE member_accounts SET preferences=%s::jsonb,profile_version=profile_version+1,updated_at=NOW() WHERE member_id=%s",
             (json.dumps(result["preferences"]), member_id),
         )
         conn.execute(
