@@ -7,6 +7,7 @@ from http.server import ThreadingHTTPServer
 from unittest.mock import patch
 
 import app
+import business_operations
 import ip_guard_service
 import owner_auth
 
@@ -76,6 +77,76 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertIn("without a separate development fee for each program", body)
         self.assertIn("Internal use and selling are different paths", body)
         self.assertIn("not a claim that live AI development", body)
+
+    def test_business_project_api_requires_member_sign_in(self):
+        with patch("app.member_accounts.initialize"), patch.object(app.Handler, "member_id", return_value=None):
+            status, _, body = self.request("/api/business/projects")
+        self.assertEqual(status, 401)
+        self.assertIn("Sign in", body)
+
+    def test_business_project_submission_is_saved_to_signed_in_workspace(self):
+        member_id = "11111111-1111-4111-8111-111111111111"
+        project = {
+            "project_id": "22222222-2222-4222-8222-222222222222",
+            "business_name": "Example Manufacturing",
+            "title": "Inventory Manager",
+            "description": "Track parts and reorder points.",
+            "status": "submitted",
+        }
+        payload = {
+            "business_name": "Example Manufacturing",
+            "title": "Inventory Manager",
+            "description": "Track parts and reorder points.",
+            "objectives": "Reduce stockouts",
+            "current_workflow": "Spreadsheet updates",
+            "existing_systems": "Legacy ERP",
+            "constraints": "Pilot first",
+            "requested_capabilities": ["Inventory", "Reporting"],
+        }
+        with patch("app.member_accounts.initialize"), patch("app.business_operations.initialize"), \\
+             patch.object(app.Handler, "member_id", return_value=member_id), \\
+             patch("app.business_operations.create_project", return_value=project) as create, \\
+             patch("app.rate_limited", return_value=False):
+            status, headers, body = self.request("/api/business/projects", method="POST", payload=payload)
+        result = json.loads(body)
+        self.assertEqual(status, 201)
+        self.assertEqual(result["project"]["status"], "submitted")
+        self.assertTrue(result["created"])
+        self.assertEqual(headers.get("Cache-Control"), "no-store")
+        create.assert_called_once_with(member_id, payload)
+
+    def test_business_project_list_is_limited_to_signed_in_member(self):
+        member_id = "11111111-1111-4111-8111-111111111111"
+        projects = [{"project_id": "22222222-2222-4222-8222-222222222222", "title": "Private project"}]
+        with patch("app.member_accounts.initialize"), patch("app.business_operations.initialize"), \\
+             patch.object(app.Handler, "member_id", return_value=member_id), \\
+             patch("app.business_operations.list_projects", return_value=projects) as listing, \\
+             patch("app.rate_limited", return_value=False):
+            status, _, body = self.request("/api/business/projects")
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body)["projects"], projects)
+        listing.assert_called_once_with(member_id)
+
+    def test_business_project_detail_returns_not_found_for_non_owned_project(self):
+        member_id = "11111111-1111-4111-8111-111111111111"
+        project_id = "22222222-2222-4222-8222-222222222222"
+        with patch("app.member_accounts.initialize"), patch("app.business_operations.initialize"), \\
+             patch.object(app.Handler, "member_id", return_value=member_id), \\
+             patch("app.business_operations.get_project", return_value=None), \\
+             patch("app.rate_limited", return_value=False):
+            status, _, body = self.request("/api/business/projects/" + project_id)
+        self.assertEqual(status, 404)
+        self.assertIn("not found", body.lower())
+
+    def test_business_project_api_rejects_cross_origin_requests(self):
+        with patch("app.rate_limited", return_value=False):
+            status, _, body = self.request(
+                "/api/business/projects", method="POST",
+                payload={"business_name": "Example", "description": "Test"},
+                headers={"Origin": "https://attacker.example"},
+            )
+        self.assertEqual(status, 403)
+        self.assertIn("Cross-origin", body)
 
     def test_admin_page_is_served_without_caching(self):
         status, headers, body = self.request("/admin")
