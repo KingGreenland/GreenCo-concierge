@@ -120,3 +120,14 @@
 - Added Google OAuth dependency and OWNER_AUTH_SETUP.md.
 
 **Activation is pending, not yet live-verified.** Render must be configured with GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REDIRECT_URI, OWNER_EMAILS, and OWNER_SESSION_SECRET. Both approved Google accounts must complete a successful sign-in test; an unlisted account must be denied. Until then, administrator sign-in fails closed. Do not remove the obsolete ADMIN_TOKEN environment variable until both owner accounts have successfully signed in and the new path is verified.
+
+
+### Owner authentication deployment verification — December 3
+
+- Render deployment `dep-dc8om6s0916s738t9mqg` is live on application commit `adf890145e3d02b17b464e57754a200738d15957`.
+- Render private environment now contains the two-owner allowlist and a generated 64-character session-signing secret. Secret values are not stored in GitHub.
+- Latest regression run #347 passed; CodeQL run #34 passed. CodeQL run #35 for the monitor adjustment is still processing.
+- Latest uptime monitor run #25 passed: public routes, live application health, PostgreSQL connectivity, unauthenticated admin API denial, and unauthenticated IP clearance console denial.
+- The public uptime monitor was updated so the IP clearance console is tested as a protected route, not as a public page.
+- The service is live with the new code. Google OAuth client ID and client secret remain unconfigured, so Google sign-in is not yet active. This is the remaining activation dependency.
+- No client login or signup was enabled. No client can access admin records. Admin routes fail closed until a verified owner Google session exists.
