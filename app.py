@@ -2,6 +2,7 @@ import hmac
 import json
 import os
 import re
+import ssl
 import threading
 import time
 from collections import defaultdict, deque
@@ -197,6 +198,11 @@ class Handler(BaseHTTPRequestHandler):
         host = self.headers.get("Host", "")
         return origin in ("https://" + host, "http://" + host)
 
+    def secure_transport_request(self):
+        """Trust TLS termination only at the configured HTTPS reverse proxy."""
+        forwarded = self.headers.get("X-Forwarded-Proto", "").split(",")[0].strip().lower()
+        return forwarded == "https" or isinstance(self.connection, ssl.SSLSocket)
+
 
     def independent_guard_authorized(self):
         configured = independent_ip_guard_token()
@@ -264,6 +270,10 @@ class Handler(BaseHTTPRequestHandler):
                 self.member_json_response(503, {"error": "Business workspace is temporarily unavailable"})
             return
         federation_poll_match = re.fullmatch(r"/api/federation/businesses/([0-9a-fA-F-]{36})/messages", path)
+        if federation_poll_match:
+            if not self.secure_transport_request():
+                self.member_json_response(400, {"error": "Secure Concierge communications require HTTPS"})
+                return
         if federation_poll_match:
             try:
                 secure_concierge_transport.initialize()
@@ -968,6 +978,10 @@ class Handler(BaseHTTPRequestHandler):
             r"/api/federation/businesses/([0-9a-fA-F-]{36})/messages", path
         )
         if inbound_federation_match:
+            if not self.secure_transport_request():
+                self.member_json_response(400, {"error": "Secure Concierge communications require HTTPS"})
+                return
+        if inbound_federation_match:
             try:
                 try:
                     length = int(self.headers.get("Content-Length", "0"))
@@ -992,6 +1006,10 @@ class Handler(BaseHTTPRequestHandler):
         outbound_ack_match = re.fullmatch(
             r"/api/federation/businesses/([0-9a-fA-F-]{36})/messages/([0-9a-fA-F-]{36})/ack", path
         )
+        if outbound_ack_match:
+            if not self.secure_transport_request():
+                self.member_json_response(400, {"error": "Secure Concierge communications require HTTPS"})
+                return
         if outbound_ack_match:
             try:
                 length = int(self.headers.get("Content-Length", "0"))

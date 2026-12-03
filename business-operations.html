@@ -168,6 +168,17 @@
    const federationInfo=el("p","bodycopy","Pair this company's named Concierge with GreenCo central using a one-time credential. Signed messages are company-scoped, replay-protected and stored in the company inbox.");
    const credentialButton=el("button","button","Generate / rotate secure credential");credentialButton.type="button";
    const credentialArea=el("div","bodycopy");
+   const revokeButton=el("button","button","Revoke secure credential");revokeButton.type="button";
+   const revokeStatus=el("p","bodycopy","");
+   revokeButton.addEventListener("click",async()=>{
+    if(!window.confirm("Revoke this company's active Concierge credential? The central connector will immediately lose access."))return;
+    revokeButton.disabled=true;revokeStatus.textContent="Revoking credential…";
+    try{
+     const result=await request("/api/business-matrices/"+encodeURIComponent(matrix.company_id)+"/federation/revoke",{method:"POST",body:"{}"});
+     revokeStatus.textContent=result.revoked?"Credential revoked.":"No active credential was found.";
+    }catch(error){revokeStatus.textContent=error.message;}
+    finally{revokeButton.disabled=false;}
+   });
    credentialButton.addEventListener("click",async()=>{
     if(!window.confirm("Generate a new credential? If a connector is already paired, this immediately invalidates its old credential."))return;
     credentialButton.disabled=true;credentialArea.textContent="Generating credential…";
@@ -233,7 +244,7 @@
    });
    if(matrix.role!=="owner"&&matrix.role!=="admin"){credentialButton.disabled=true;}
    card.append(businessLabel,business,nameLabel,name,wrap,explanation,save,status,
-    federationTitle,federationInfo,credentialButton,credentialArea,inboxButton,inboxArea,outboundButton,outboundArea);
+    federationTitle,federationInfo,credentialButton,credentialArea,revokeButton,revokeStatus,inboxButton,inboxArea,outboundButton,outboundArea);
    list.appendChild(card);
   });
  }
