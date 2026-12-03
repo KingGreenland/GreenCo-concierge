@@ -726,6 +726,19 @@ class Handler(BaseHTTPRequestHandler):
                         permitted_areas=payload.get("permitted_areas", []),
                     )
 
+                # Apply only the signed-in member's own saved communication preferences.
+                member_id = self.member_id()
+                if member_id:
+                    try:
+                        member_record = member_accounts.get_member(member_id)
+                        if member_record:
+                            result = concierge_navigation.personalize_result(
+                                result, member_record.get("preferences") or {}
+                            )
+                    except Exception:
+                        # Personalization failure must not break basic concierge navigation.
+                        pass
+
                 # Platform-wide adaptive intent layer: annotate the existing
                 # concierge response without persisting member content or
                 # granting access. Tier 2 remains protected by its own route.
