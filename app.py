@@ -265,6 +265,9 @@ class Handler(BaseHTTPRequestHandler):
             except OSError:
                 self.respond(500, "text/plain", "Creator Studio is unavailable", no_store=True)
             return
+        if path == "/api/creator/learning/status":
+            self.json_response(200, creator_agent.learning_report())
+            return
         if path == "/api/creator/capabilities":
             self.json_response(200, creator_agent.capability_report())
             return
@@ -831,6 +834,19 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(503, {"error": str(exc)})
             except Exception:
                 self.json_response(502, {"error": "Email could not be delivered through the configured provider"})
+            return
+        if path == "/api/creator/learning/observe":
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if rate_limited(self.client_address[0], bucket_name="creator-learning", maximum=20):
+                self.json_response(429, {"error": "Creator learning signal limit reached"})
+                return
+            payload = self.read_json(3000)
+            try:
+                self.json_response(201, creator_agent.record_job_outcome(payload))
+            except creator_agent.CreatorRequestError as exc:
+                self.json_response(400, {"error": str(exc)})
             return
         if path in ("/api/creator/plan", "/api/creator/model"):
             if not self.same_origin_request():
