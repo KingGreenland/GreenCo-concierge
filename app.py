@@ -637,13 +637,10 @@ class Handler(BaseHTTPRequestHandler):
                     try:
                         member_accounts.request_password_reset(payload.get("email"))
                     except Exception:
-                        # Keep the public response generic; operational errors are not account-state signals.
-                        self.member_json_response(503, {
-                            "message": "If an account matches that address, recovery instructions will be sent when the email service is available."
-                        })
-                        return
+                        # Do not expose whether the account exists or whether email delivery is configured.
+                        pass
                     self.member_json_response(200, {
-                        "message": "If an account matches that address, recovery instructions will be sent."
+                        "message": "If an account matches that address, recovery instructions will be sent when recovery email is available."
                     })
                     return
                 if path == "/api/member/password/reset":
