@@ -34,3 +34,11 @@ At least one section is required. Unsupported fields are rejected.
 The coordinator is stateless and does not store data, access device sensors, request location, run in the background, or use health data for advertising. Inputs are supplied directly in the request. It does not call 911, contact a dispatcher, diagnose, prescribe, or rule out emergencies. The browser emergency handoff remains user initiated. Missing data is not interpreted as normal.
 
 This coordinator does not activate HealthKit/Health Connect, continuous monitoring, autonomous emergency response, or product purchasing. Clinical protocols require licensed clinician review, representative independent validation, and regulatory/privacy/legal assessment before clinical deployment.
+
+
+## Emergency dispatcher communication handoff
+The emergency-call page now prepares a read-aloud statement for an authorized human caller. It collects only information the caller enters for that emergency: person’s name, reported warning signs, location/access details, caller callback number, and optional coordinates. The page does not send this information to GreenCo or call 911 itself.
+
+The statement describes warning signs as possible, does not claim a diagnosis, identifies the speaker as the authorized human caller, requests dispatch without waiting for the person to answer, and asks for an incident/reference number only if available. A reference number is not a prerequisite for dispatch.
+
+An autonomous concierge-to-911 voice call is not implemented. It would require an authorized, staffed emergency-monitoring/telephony partner, legally reviewed consent and identity disclosures, reliable callback routing, PSAP acceptance, location validation, escalation and failover procedures, and extensive safety testing. Never claim a call was placed or help dispatched without authoritative confirmation.
