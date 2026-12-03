@@ -248,13 +248,14 @@ The member portal is available at `/member`. It provides individual password acc
 See [MEMBER_ACCOUNT_SETUP.md](MEMBER_ACCOUNT_SETUP.md) for the required Render environment configuration and current limitations. Member emergency profile storage requires `MEMBER_DATA_ENCRYPTION_KEY`; do not commit this secret. Account email verification, password recovery, MFA, export, and full model-backed adaptive behavior are not yet implemented.
 
 
-## GreenCo Email Studio and provider mediation
+## Greenmail — GreenCo email service
 
-- Open `/email` for a reusable, browser-local email composer.
-- The same message contract produces plain-text and HTML email content; the HTML is safe to use as a formal, branded GreenCo email template.
-- **Open in Gmail** prepares a Gmail compose window with recipient, subject and body filled in. The sender reviews and presses Send in Gmail; GreenCo does not read the user's mailbox.
-- The default email-app option uses a `mailto:` draft. The copy action supports other clients. The built-in formal correspondence template includes a professional greeting, purpose, detail, courteous close and GreenCo Global signature.
-- `email_service.py` provides a provider-neutral message contract and a STARTTLS SMTP adapter. The authenticated owner-only `POST /api/email/send` endpoint is rate-limited; public visitors cannot use GreenCo as an open email relay.
-- `GET /api/email/status` reports which paths are configured without exposing credentials.
-- Gmail API, Microsoft 365/Outlook and other direct account connectors are not connected yet. The provider boundary is designed so the Code Creator can implement reviewed adapters for supported technologies without changing the shared message format. OAuth consent, scopes, token storage, provider verification and security review are required before those account links can be enabled.
-- Account recovery still uses its existing SMTP delivery helper; migrating every system notification to the shared adapter remains follow-up work.
+- Open `/greenmail` (also available at `/email`) for the Greenmail-branded message composer.
+- Greenmail user identities are intended to use `username@greenmail.com`. The composer previews a requested address; it does not reserve or provision a mailbox.
+- The shared message contract produces plain-text and HTML messages, including a formal GreenCo correspondence template.
+- Until Greenmail hosting is activated, draft handoff opens the device's configured email application. It does not connect to an external mailbox or claim to be Greenmail webmail.
+- `email_service.py` validates Greenmail usernames and formats `@greenmail.com` addresses, and provides a provider-neutral message contract plus STARTTLS SMTP transport.
+- The authenticated owner-only `POST /api/email/send` endpoint is rate-limited; public visitors cannot use GreenCo as an open email relay. `GET /api/email/status` reports readiness without exposing credentials.
+- **Mailbox provisioning, inbound mail, per-user authentication, mailbox storage, spam/abuse controls, DNS, MX, SPF, DKIM, DMARC and operational mail hosting are not active yet.** They require verified ownership/control of `greenmail.com` and a selected mail-hosting infrastructure provider.
+- Microsoft 365 and other technology adapters may be added behind the same provider interface after security review. The Code Creator can assist with implementation, but no external account connection or mailbox is represented as active.
+- Account recovery and security notices use the shared SMTP adapter, but delivery is not operational until the Greenmail mail transport is configured and tested.
