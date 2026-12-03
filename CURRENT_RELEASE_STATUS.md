@@ -197,3 +197,14 @@ Do not merge/deploy the entire feature chain as an unreviewed production change.
 - The previously running security scan completed successfully: CodeQL workflow #101 passed on code candidate `e7cbb3ea838e9e32f2b97d660c69e48365f442a2`.
 - Regression workflow #494 also passed on that exact code candidate.
 - Latest branch head is `ea9c968150d3bf6fd00c67b21b8ba2981420013b`; subsequent commits only updated release/backlog documentation, not program code.
+
+
+## December 3 member login lockout update
+
+- Added persistent per-member-account failed-password tracking in PostgreSQL.
+- Three consecutive incorrect passwords activate a five-minute account cooldown. Login attempts during the cooldown return HTTP 429 and the remaining cooldown seconds.
+- After the cooldown expires, the failed-attempt counter resets for a new three-attempt window. A successful login also clears the counter.
+- The account row is locked during the check/update so concurrent requests for the same account cannot race the failure counter.
+- Added API regression tests for the 3-attempt/300-second policy, cooldown response and remaining-attempt response.
+- Feature branch commit containing the tests: `8492266bbae637d2fe1276c9c045590bbb50944a`. GitHub regression workflow #508 (`47210127588`) passed on this commit.
+- The change is staged on `feature/emergency-dispatch-script`; it is not merged to `main` and is not live on Render. Render continues to auto-deploy `main`. Production activation awaits the normal PR review and explicit release approval.
