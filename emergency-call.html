@@ -47,11 +47,11 @@ input,textarea{box-sizing:border-box;width:100%;font:inherit;padding:10px;border
    if(!response.ok) return null;
    return response.json();
  }).then(function(data){
-   if(!data || !data.emergency_profile) return;
-   const profile=data.emergency_profile;
+   if(!data) return;
+   const profile=data.emergency_profile || {};
    const person=document.getElementById('person');
    const address=document.getElementById('address');
-   if(!person.value && profile.full_name) person.value=profile.full_name;
+   if(!person.value && (profile.full_name || data.member.full_name)) person.value=profile.full_name || data.member.full_name;
    const parts=['street_address','unit','building','floor','entrance','access_instructions'].map(function(k){return profile[k]||'';}).filter(Boolean);
    if(!address.value && parts.length) address.value=parts.join(', ');
    document.getElementById('profile-notice').textContent='Your own saved emergency profile was loaded. Verify that the person and current location are correct; saved address may not be your current location. The caller callback number must be entered by the actual caller.';
