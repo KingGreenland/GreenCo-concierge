@@ -1,0 +1,198 @@
+# GreenCo Global — Master Implementation Backlog and Release Test Plan
+
+**Audit date:** 2026-12-03  
+**Repository:** KingGreenland/GreenCo-concierge  
+**Deployment:** https://greenco-concierge.onrender.com
+
+This is the single ordered checklist for requirements gathered across GreenCo Concierge conversations. It records source, test and deployment status honestly. It is not a claim that every feature is operational.
+
+## Status definitions
+
+- **Designed:** requirements or architecture documented.
+- **Coded:** source exists.
+- **Tested:** automated/manual tests passed for the identified commit.
+- **Deployed:** feature exists in the verified live deployment and its live behavior was checked.
+- **Blocked:** provider, owner setting, legal review, native client, user decision or infrastructure capability is missing.
+
+A feature is not production-ready merely because its source exists or unit tests pass.
+
+## Non-negotiable constraints
+
+1. Initial capital ceiling: **$300**. No purchases, paid model/API use, subscriptions, paid infrastructure, provider commitments or other financial commitments without explicit owner approval.
+2. Human authority remains final for money, legal agreements, patent decisions, production, publishing, vendor commitments, external communications, account access and irreversible actions.
+3. Keep member profiles, messages, files, projects and customer workspaces tenant-isolated. Private content is not global training data by default.
+4. Do not collect confidential customer project material until authentication, authorization, storage protection, retention, deletion and incident controls are verified.
+5. Public capability claims must match live, tested behavior.
+6. No GreenCo-created product is released for production/public distribution until the internal IP/security hold is cleared, evidence is recorded, required legal review is complete and an authorized human approves release. AI review is advisory, not a patent, legal opinion or freedom-to-operate guarantee.
+7. Piggyback uses only authorized, enabled links and consenting peers. It never overrides certified radio power, network-owner limits, carrier rules or metered-data consent.
+
+## Current verified baseline — 2026-12-03
+
+| Area | Repository state | Live/deployment state |
+|---|---|---|
+| Public website and Python service | Source exists; homepage, health and status routes implemented | Render service deploys from main; latest confirmed deployment commit: adf890145e3d02b17b464e57754a200738d15957 |
+| Owner authentication | Google OIDC/session implementation exists in main | Owner allowlist and session secret are configured; Google OAuth client ID/secret were still unconfigured in the last recorded audit |
+| Customer/member authentication | Member account/session implementation exists on Concierge feature branch | Not confirmed on main or live |
+| Personalized Concierge | Per-member preference/evolution foundation and navigation API exist on feature branch | Not confirmed live; no connected model-driven agent runtime |
+| Adaptive learning/social intent | Consent-bound proposal/scoring foundation exists on feature branch | Not confirmed live; persistent global learning and social network incomplete |
+| Signal Finder/device commands | Intent interpretation and command contracts exist on feature branch | No native device bridge or actual device actuation |
+| Piggyback | Link policy, timed boost policy, relay scheduler, suggestions, approval workflow, typed/voice-transcript command parser and tests exist on feature branch | No native radio adapter, live encrypted peer transport or microphone integration |
+| Health/emergency modules | Safety-oriented warning/context/program/handoff modules and tests exist on feature branch | Not confirmed live; not a substitute for emergency services or clinical care |
+| Video/media | Video project-planning module exists on feature branch | No connected generation/editing/rendering provider; not a finished media suite |
+| Program creation | program_creation_ai.py creates reviewable plans and performs initial safety screening | No model runtime, isolated code execution, durable customer workspace or automatic artifact delivery |
+| Independent IP reviewer | Separate worker source exists in ip_guard_service.py | Separate worker deployment, credentials/model, monitoring and release-gate end-to-end verification are not confirmed active |
+| Revenue participation | revenue_share.py calculates 5% in integer minor units | No verified checkout/webhooks, append-only ledger, connected-account settlement, refund/chargeback reconciliation or payouts |
+| Database | PostgreSQL connectivity probe and database code exist | Application-side connection was reported passing by prior monitor; backup/restore drill and migration plan remain open; free database expires 2027-01-01 |
+| Funding/markets | Planning/advisory documents and modules exist | No brokerage, trading, custody or automatic transfer capability |
+| Vendor/manufacturing/distribution | Requirements and workflow plans exist | No verified end-to-end vendor, factory, carrier or fulfillment integration |
+| Standalone Concierge product | Requirements documented | No packaged native phone/tablet/desktop app or signed update pipeline |
+
+### Git and CI facts
+
+- Main head observed in this audit: de0f2a2217ebc0ed73309e2409b34669480ac850.
+- feature/emergency-dispatch-script is 90 commits ahead of main and includes member Concierge, adaptive learning, Signal Finder, health/emergency, video planning and Piggyback work.
+- Latest observed Actions run for feature branch commit 4b4bd62469798e25edbfd0bca279e66c27289da9 completed successfully.
+- The feature branch is not the Render deploy branch. No live deployment of branch-only capabilities is claimed.
+- Open staged PRs #13–#19 form the feature integration chain; PR #20 was previously merged into the chain. Separate PRs #11 and #12 are also open. Review and integrate deliberately; do not merge to production solely because a branch test passed.
+
+## Ordered implementation work
+
+### P0 — Release integrity and live reliability
+
+- [ ] **P0.1 Source/deployment reconciliation.** Record exact main SHA, feature-chain SHA and deployed Render SHA. Review staged PR chain and conflicts. Produce one tested release candidate.
+  - Pass when: no unexplained source/deploy drift; CI green on exact candidate SHA; release notes identify included/excluded features.
+- [ ] **P0.2 Live route verification.** Externally test /, /health, /api/status, /products, /terms, /privacy, /ip-clearance, member endpoints and protected admin endpoints.
+  - Pass when: expected status codes/schemas are recorded, unauthorized calls are denied, and no secrets/personal data leak.
+- [ ] **P0.3 Render health check.** Set service health-check path to /health and verify it is retained.
+  - Pass when: Render reports healthy using the application health route.
+- [ ] **P0.4 Database continuity.** Verify app-side PostgreSQL access, role privileges, backup availability, restore into a test database, retention and migration path before free database expiry 2027-01-01.
+  - Pass when: a documented successful restore drill exists; no broad public database IP allowlist is added.
+- [ ] **P0.5 Monitoring/recovery.** Verify scheduled uptime monitor, CodeQL and Dependabot findings; add log review, alert ownership, rollback and incident checklists.
+  - Pass when: monitoring produces recorded results and an operator can identify the deployed SHA and restore the prior known-good release.
+
+### P1 — Identity, tenant isolation, security and privacy
+
+- [ ] **P1.1 Activate owner OIDC.** Configure Google OAuth client settings in Render without exposing secrets; test both allowlisted owners and deny an unlisted account.
+  - Pass when: sign-in, expiry, logout, state/CSRF protection and owner-only admin/IP routes work.
+- [ ] **P1.2 Customer identity.** Integrate member accounts into the release candidate; add verified email, recovery, MFA/passkey roadmap, session revocation, account deletion/export and abuse throttles.
+  - Pass when: cross-account access tests fail closed and every private object has server-side ownership checks.
+- [ ] **P1.3 Private workspaces.** Build tenant-scoped projects, files, history, preferences, approvals, tasks and deliverables with encrypted storage and retention/deletion.
+  - Pass when: test tenants cannot read/mutate one another's records; export/deletion/audit tests pass.
+- [ ] **P1.4 Repository/supply-chain review.** Review public Git history for secrets/confidential material; enable secret scanning/push protection where available; rotate exposed credentials; resolve/document CodeQL and dependency alerts.
+  - Pass when: scan and remediation evidence are recorded. No invention disclosures, customer files or secrets in public GitHub.
+- [ ] **P1.5 Security/abuse operations.** Add rate limits, abuse detection, incident reporting, audit events, backup encryption and breach response.
+  - Pass when: abuse cases, owner alerts and recovery procedures are tested.
+
+### P2 — Concierge runtime and Create All Needs pipeline
+
+- [ ] **P2.1 Model gateway.** Provider abstraction, strict schemas, timeouts, bounded retries, usage metering, model allowlist, tenant quotas and hard default-disabled spend ceiling.
+  - Pass when: no provider call occurs without credentials and owner-approved budget; test provider can be swapped without business-logic changes.
+- [ ] **P2.2 Durable project orchestrator.** Intake → clarification → research → scope/estimate → customer approval → build → test → independent review → delivery → support.
+  - Pass when: state, task dependencies, progress, retries, resumability and human escalation persist.
+- [ ] **P2.3 Specialist agents.** Typed contracts for requirements, research, architecture, coding, QA/security, media, delivery and support agents.
+  - Pass when: agents exchange validated artifacts and cannot grant permissions, approve their own work, spend, publish or deploy.
+- [ ] **P2.4 Research/source handling.** Dated citations, licensing checks and prompt-injection-resistant retrieval; external content remains untrusted data.
+  - Pass when: source URLs/timestamps are retained and external instructions cannot override system policy.
+- [ ] **P2.5 Isolated code execution.** Disposable per-project sandboxes, resource limits, egress policy, no production credentials, artifact scanning and cleanup.
+  - Pass when: generated/customer code never executes in the public web process; isolation and cleanup tests pass.
+- [ ] **P2.6 Delivery/quality gates.** Source/editable files, build/run instructions, dependencies/licenses, test report, limitations and change log.
+  - Pass when: every promised deliverable opens/runs and satisfies approved acceptance tests or is marked incomplete.
+
+### P3 — Individual Concierge and social/collaboration platform
+
+- [ ] **P3.1 Member-specific evolution.** Persistent member preferences, conversation style, interests, goals and feedback; user controls to inspect, correct, pause, reset and delete.
+  - Pass when: learning remains private to that member.
+- [ ] **P3.2 Consent-bound platform improvements.** Separate private personalization from aggregated learning; proposals include evidence, confidence, risks and rollback.
+  - Pass when: private content/sensitive traits are not shared by default; sensitive changes require human approval.
+- [ ] **P3.3 Social network.** Persistent posts, profiles, follow/connect, comments, reactions, groups, messaging, notifications, blocking, reporting and moderation.
+  - Pass when: ownership, privacy, deletion, blocking, spam/scam and moderation tests pass; chronological feed remains available.
+- [ ] **P3.4 Jobs/collaboration.** Verified listings, applications, collaboration requests, status and fraud reporting.
+  - Pass when: applicant data is limited to authorized parties and provenance/report flows work.
+- [ ] **P3.5 Human connection.** Consent-first introductions and contact exchange.
+  - Pass when: no contact data is disclosed before both parties consent.
+
+### P4 — Media and standalone Concierge products
+
+- [ ] **P4.1 Media adapters.** Approved providers for video, animation, effects, audio, captions, presentations, editing and rendering; job queues/progress.
+  - Pass when: a test project creates a real playable/rendered artifact with rights, cost and content checks.
+- [ ] **P4.2 Media workspace.** Asset uploads, versions, timeline/storyboard metadata, edit instructions, previews, exports and cleanup.
+  - Pass when: a test commercial/documentary/social clip can be created, revised, exported and reopened.
+- [ ] **P4.3 Standalone client.** Phone/tablet/desktop packages with secure authentication, sync, offline queue and signed updates.
+  - Pass when: supported builds, update/rollback, accessibility, privacy and sync tests pass.
+- [ ] **P4.4 Connected-device bridges.** Authorized platform APIs, explicit pairing, capability checks, revocation and audit.
+  - Pass when: unpaired devices cannot receive commands and sensitive commands require confirmation.
+
+### P5 — Piggyback connectivity
+
+- [ ] **P5.1 Native telemetry.** Signed adapter reports only user-authorized interface metrics/capabilities.
+  - Pass when: collection is transparent, unsupported platforms degrade safely, and no hidden network/credential discovery occurs.
+- [ ] **P5.2 Timed performance mode.** Connect start/stop command to OS-supported preferences and restoration.
+  - Pass when: activation is reported only after native confirmation; prior settings restore on expiry, stop, crash or error.
+- [ ] **P5.3 Multi-link transfer.** Real download chunking across authorized links with checksums, retries, reassembly and cancellation.
+  - Pass when: controlled downloads verify byte-for-byte and respect user/network-owner caps.
+- [ ] **P5.4 Concierge relay.** Rendezvous, authenticated pairing, end-to-end encryption, integrity checks, quotas, acknowledgements, retries and revocation.
+  - Pass when: peers opt in per session; revoked peers receive no further data; no covert bandwidth use/policy evasion.
+- [ ] **P5.5 Voice activation.** Native speech capture with OS permission and microphone indicator; transcript feeds existing parser.
+  - Pass when: spoken/typed activation and stop commands produce identical safe confirmations and audit events.
+
+### P6 — Payments, 5% participation and marketplace
+
+- [ ] **P6.1 Merchant readiness.** Complete Stripe business verification and website/legal requirements; test mode until provider approval.
+  - Pass when: approved account and test credentials exist; secrets never enter source/chat.
+- [ ] **P6.2 Product agreements.** Versioned product-specific agreements, customer/rights-holder acceptance, eligible product IDs, scope, base, refunds, term and termination.
+  - Pass when: no transaction accrues commission without accepted agreement linked to the product/rights holder.
+- [ ] **P6.3 Payment orchestration.** Hosted checkout, signed webhooks, idempotency, refunds, disputes/chargebacks and reconciliation.
+  - Pass when: duplicate/out-of-order events cannot double-charge or double-credit.
+- [ ] **P6.4 Commission ledger/settlement.** Append-only entries; 5% of qualifying ex-tax, ex-refund product proceeds; processor fees shown separately; internal and approved outside-vendor sales facilitated through GreenCo.
+  - Pass when: calculation, seller/GreenCo balances, refund reversals, exports and provider reconciliation agree.
+- [ ] **P6.5 Marketplace/fulfillment.** Seller onboarding, catalogue, inventory, cart/order state, shipping, tracking, returns and disputes.
+  - Pass when: provider sandbox order lifecycle completes and payment/shipping data remains private.
+- [ ] **P6.6 Launch approval.** Legal, tax, accounting and payment-provider review plus explicit owner approval.
+  - Pass when: no live money movement before all reviews/tests are recorded.
+
+### P7 — Independent IP/security review and release control
+
+- [ ] **P7.1 Deploy reviewer separately.** Deploy ip_guard_service.py as least-privilege worker with provider/model config, budget, separate token, logs and health monitoring.
+  - Pass when: synthetic test case is reviewed; customer source/secrets are not sent by default.
+- [ ] **P7.2 IP case registry.** Product ID, contributors/rights holders, disclosure controls, invention metadata, public search evidence, reviewer findings, counsel status, filing/license references and decision history.
+  - Pass when: private evidence access is restricted and confidential disclosures are absent from public GitHub.
+- [ ] **P7.3 Enforce gate everywhere.** Publishing, production, manufacturing, vendor handoff and marketplace release endpoints all fail closed.
+  - Pass when: missing/pending/rejected/expired clearance blocks each route; only authorized human approval releases.
+- [ ] **P7.4 Qualified legal review.** Patent counsel review of ownership, prior art, filing/acquisition/licensing and freedom to operate.
+  - Pass when: counsel decision is recorded privately; AI output alone never clears legal release.
+
+### P8 — Funding, vendors, manufacturing and future programs
+
+- [ ] **P8.1 Funding/markets.** Sourced research, watchlists, investor materials and scenarios; trades, custody, transfers and investment decisions stay disabled without separate controls and human approval.
+- [ ] **P8.2 Vendor/supplier network.** Verified onboarding, capability, quotes, compliance, insurance, quality and delivery records.
+- [ ] **P8.3 Manufacturing handoff.** Versioned specifications, bills of materials, quality plans, inspection evidence, traceability and change approvals.
+- [ ] **P8.4 Sales/distribution.** Licensing, orders, distribution, returns and vendor reconciliation after marketplace/payment gates.
+- [ ] **P8.5 Industrial campus/planetary settlement R&D.** Separate staged research programs; do not present facilities, robots, spacecraft or manufacturing lines as current web capabilities.
+- [ ] **P8.6 Open Discovery Initiative.** Keep Hugging Face project as a linked separate project until authentication, APIs, ownership and sync are deliberately integrated and tested.
+
+## Finished-product test gates
+
+A release candidate is ready for controlled testing only when all applicable gates are green:
+
+1. Build: dependency install, Python compile and reproducibility checks.
+2. Unit/regression: complete suite passes on exact candidate SHA.
+3. Integration: database, auth, member workspace, mocked/test model gateway, IP reviewer, sandbox payments and external adapters pass contracts.
+4. Security: CodeQL, dependency/secret scans, tenant isolation, IDOR, CSRF, session, rate limit, prompt injection, upload and sandbox tests.
+5. Privacy: consent, minimization, retention, export, correction and deletion tests.
+6. Functional: end-to-end request-to-artifact; member evolution; consented collaboration; media artifact; authorized Piggyback download; synthetic IP-gated release; Stripe sandbox purchase/refund/commission reconciliation.
+7. Operations: health route, scheduled monitor, backup restore, logs, alert, incident response and rollback.
+8. Human sign-off: owner approves launch scope; relevant legal/accounting/provider reviews complete.
+
+A feature missing a provider, native app, legal review, customer consent or owner approval remains **blocked**, not passed.
+
+## Immediate next actions
+
+1. Complete release-branch integration review; feature branch is not live.
+2. Revisit Render health-check configuration, OAuth client setup, live endpoint checks and database backup/restore.
+3. Keep member intake, AI provider calls, IP reviewer runtime, payment collection, payouts and product release disabled until their individual gates pass.
+4. Build durable customer workspaces/orchestration before enabling customer project intake.
+5. Work P0 through P7 in order; update this file and DEVELOPMENT_LOG.md with exact commits, CI runs and deployment evidence.
+
+## Explicitly not claimed
+
+This audit does not claim an autonomous GPT running 24/7, live AI program generation, a finished standalone app, production media generation, antenna power amplification, encrypted peer transfer, live Stripe billing, active 5% collection/payouts, a deployed independent patent reviewer, patent protection, manufacturing capacity or investment execution.
