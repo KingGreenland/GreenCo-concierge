@@ -227,3 +227,5 @@ At the start of future GreenCo Concierge development sessions:
 - Implementation commits include `14b71b2f1b958f5249464ddcdc7a838a98df3d08` through `ce7d56e514d371af645a27e20fe7f443a091af54`.
 - GitHub regression workflow #522 and CodeQL #115 were triggered for candidate `f406978598d5f122ed5a6adadd92441ef9deafdf`; the subsequent commits will trigger updated checks. No successful result for the latest head is confirmed yet.
 - Draft PR #21 remains unmerged. No production database migration, live email, or Render deployment was performed.
+
+- Added best-effort asynchronous security-notification emails after password reset, backup-code generation and backup-code recovery. SMTP configuration is shared with reset-email delivery.
