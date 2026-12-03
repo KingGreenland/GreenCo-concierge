@@ -9,7 +9,7 @@
 - Member-confirmed evolution proposals are stored per member and require a separate approval before changing preferences. Preference versions increment on updates.
 - Emergency identity/address/access/contact data is encrypted before database storage with Fernet. The emergency page reads only the current signed-in member's profile and pre-fills the name and saved address for human review.
 - Saved profile address is not treated as current device location. Fresh GPS coordinates remain a one-time local browser reading and are not sent to GreenCo.
-- A member can delete their saved emergency profile. The member can edit preferences and emergency information from the personal portal.
+- A member can delete their saved emergency profile or permanently delete their account after re-entering their password. The member can edit preferences and emergency information from the personal portal.
 
 ## Required Render configuration
 1. Ensure the existing GreenCo PostgreSQL database is connected through `DATABASE_URL`.
@@ -37,6 +37,8 @@
 - `POST /api/member/evolution/proposals`
 - `POST /api/member/evolution/approve`
 - `PUT /api/member/emergency-profile`
+
 - `DELETE /api/member/emergency-profile`
+- `DELETE /api/member/account` (requires current password)
 
 All member-owned data access is scoped using the authenticated server-side session. Do not add routes that trust a client-supplied member identifier.
