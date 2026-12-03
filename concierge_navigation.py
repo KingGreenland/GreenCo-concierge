@@ -117,3 +117,46 @@ def resolve_command(message, *, current_path="/", conversation=None, permitted_a
         "actions": [{"type": "navigate", "path": target["path"], "label": target["label"]}],
         "context_used": bool(turns),
     }
+
+
+def personalize_result(result, preferences):
+    """Apply member-selected communication preferences to supported navigation replies."""
+    if not isinstance(result, dict) or not isinstance(preferences, dict):
+        return result
+    conversation = preferences.get("conversation", {})
+    work_style = preferences.get("work_style", {})
+    if not isinstance(conversation, dict):
+        conversation = {}
+    if not isinstance(work_style, dict):
+        work_style = {}
+    message = result.get("message")
+    if not isinstance(message, str) or not message:
+        return result
+    tone = conversation.get("tone")
+    detail = conversation.get("detail_level")
+    fmt = conversation.get("format")
+    if tone == "warm":
+        message = "Absolutely — " + message
+    elif tone == "encouraging":
+        message = "You've got this. " + message
+    elif tone == "professional":
+        message = "Certainly. " + message
+    if fmt == "step_by_step" and result.get("status") == "navigate":
+        label = (result.get("actions") or [{}])[0].get("label", "the requested area")
+        message = "1. Open " + label + ". 2. Continue with your request there."
+    elif fmt == "bullets" and result.get("status") == "navigate":
+        label = (result.get("actions") or [{}])[0].get("label", "the requested area")
+        message = "• Open " + label + "\\n• Continue with your request there."
+    if detail == "detailed" and result.get("status") == "navigate":
+        message += " Your saved preference is for more detailed guidance; the current navigation preview can only provide these basic directions."
+    result["message"] = message
+    result["personalization"] = {
+        "applied": True,
+        "tone": tone or "default",
+        "detail_level": detail or "default",
+        "format": fmt or "default",
+        "planning_style": work_style.get("planning_style", "default"),
+        "initiative": work_style.get("initiative", "default"),
+        "engine_scope": "navigation_response_presentation_only",
+    }
+    return result
