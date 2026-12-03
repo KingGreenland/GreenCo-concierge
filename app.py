@@ -11,6 +11,8 @@ from urllib.parse import parse_qs, urlparse
 
 import database
 import owner_auth
+from dataclasses import asdict
+from program_creation_ai import ProgramRequestError, ProgramSafetyBlock, create_program_plan
 
 STARTED_AT = time.time()
 VERSION = "0.8.6"
@@ -368,7 +370,7 @@ class Handler(BaseHTTPRequestHandler):
                     "inquiry_storage": storage_ready,
                     "admin_queue": storage_ready and owner_auth.configured(),
                     "owner_authentication": owner_auth.configured(),
-                    "accounts": False, "payments": False, "transaction_billing": False, "provider_webhooks": False, "participation_registration": participation_intake_enabled(), "ai_agent_runtime": False, "ip_clearance_gate": False, "ip_clearance_database_connected": db_connected, "independent_ip_guard_token_configured": bool(independent_ip_guard_token()), "independent_ip_guard_active": False
+                    "accounts": False, "payments": False, "transaction_billing": False, "provider_webhooks": False, "participation_registration": participation_intake_enabled(), "ai_agent_runtime": False, "program_creation_planning": True, "program_code_generation": False, "program_code_execution": False, "program_deployment": False, "ip_clearance_gate": False, "ip_clearance_database_connected": db_connected, "independent_ip_guard_token_configured": bool(independent_ip_guard_token()), "independent_ip_guard_active": False
                 },
                 # These flags remain false until each payment rail is integrated,
                 # provider-approved, tested and explicitly enabled for launch.
@@ -390,6 +392,26 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlparse(self.path).path.rstrip("/")
+        if path == "/api/programs/plan":
+            # This endpoint creates a plan only. It does not call an LLM, persist
+            # the brief, execute code, connect to customer systems, or deploy.
+            if rate_limited(self.client_address[0]):
+                self.json_response(429, {"error": "Too many requests. Please try again later."})
+                return
+            payload = self.read_json(16000)
+            if not isinstance(payload, dict):
+                self.json_response(400, {"error": "Provide a valid program brief."})
+                return
+            try:
+                plan = create_program_plan(payload)
+                self.json_response(200, {"plan": asdict(plan)})
+            except ProgramSafetyBlock as exc:
+                self.json_response(403, {"error": str(exc), "status": "blocked"})
+            except ProgramRequestError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception:
+                self.json_response(503, {"error": "Program planning is temporarily unavailable."})
+            return
         if path == "/api/internal/ip-guard/review":
             if not self.independent_guard_authorized():
                 self.json_response(401, {"error": "Independent IP reviewer authentication required"})
