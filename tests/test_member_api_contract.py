@@ -35,6 +35,19 @@ class MemberApiContractTests(unittest.TestCase):
             self.assertIn('name="' + field + '"', page)
         self.assertIn('el.type==="checkbox"', page)
 
+    def test_personalization_settings_menu_has_independent_switches(self):
+        page = (ROOT / "member.html").read_text(encoding="utf-8")
+        for field in ("enabled", "conversation_enabled", "tone_enabled",
+                      "detail_level_enabled", "humor_enabled", "format_enabled",
+                      "interests_enabled", "goals_enabled", "work_style_enabled",
+                      "planning_style_enabled", "initiative_enabled",
+                      "feedback_style_enabled", "accessibility_enabled",
+                      "plain_language_enabled", "captions_enabled",
+                      "reduced_motion_enabled", "evolution_suggestions_enabled"):
+            self.assertIn('name="' + field + '"', page)
+        self.assertIn('id="personalization-settings"', page)
+        self.assertIn('role="switch"', page)
+
     def test_member_and_emergency_pages_are_not_overlaid(self):
         app = (ROOT / "app.py").read_text(encoding="utf-8")
         self.assertIn('"/emergency-call", "/member"', app)
