@@ -87,6 +87,20 @@ class ConciergeHTTPTests(unittest.TestCase):
             listing.assert_called_once_with(member_id)
             connection.close()
 
+    def test_business_project_detail_only_returns_owner_scoped_records(self):
+        member_id = "11111111-1111-4111-8111-111111111111"
+        project_id = "22222222-2222-4222-8222-222222222222"
+        project = {"project_id": project_id, "title": "Private", "status": "submitted"}
+        with patch.object(app.member_accounts, "initialize"), patch.object(app.business_operations, "initialize"), patch.object(Handler, "member_id", return_value=member_id), patch.object(app.business_operations, "get_project", return_value=project) as get_project, patch("app.rate_limited", return_value=False):
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("GET", "/api/business/projects/" + project_id)
+            response = connection.getresponse()
+            data = json.loads(response.read())
+            self.assertEqual(response.status, 200)
+            self.assertEqual(data["project"], project)
+            get_project.assert_called_once_with(member_id, project_id)
+            connection.close()
+
     def test_business_project_api_rejects_cross_origin_submission(self):
         payload = json.dumps({"business_name": "Example", "description": "Test"}).encode()
         with patch("app.rate_limited", return_value=False):
