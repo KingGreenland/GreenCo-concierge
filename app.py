@@ -42,10 +42,6 @@ def participation_intake_enabled():
     )
 
 
-def admin_token():
-    return os.environ.get("ADMIN_TOKEN", "")
-
-
 def independent_ip_guard_token():
     return os.environ.get("IP_GUARD_TOKEN", "")
 
