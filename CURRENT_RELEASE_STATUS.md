@@ -166,3 +166,16 @@ The live site is not confirmed to include the feature-branch Concierge, customer
 
 ### Release decision
 Do not merge/deploy the entire feature chain as an unreviewed production change. Use the master backlog's P0–P8 sequence and finished-product test gates. Keep customer intake, model spending, payment collection/payouts and production release disabled until the relevant security, legal, provider and owner approvals are complete. No paid services or financial commitments were made during this audit.
+
+
+## December 3 full-site integration review — PR #21
+
+- Opened draft integration PR [#21](https://github.com/KingGreenland/GreenCo-concierge/pull/21) from `feature/emergency-dispatch-script` to `main` so the member Concierge, navigation/widget, consent-bound adaptive learning, health/safety, Signal Finder, video planning and Piggyback work can be reviewed as one release candidate.
+- PR head: `1ca33a491861511f719a494bc3ba5f89b87dd5ca`; base: `de0f2a2217ebc0ed73309e2409b34669480ac850`.
+- GitHub reports 97 commits, 76 changed files, 5,986 additions and 17 deletions in the draft PR. It is not merged and is not deployed.
+- GitHub Actions test run #481 (`47204421821`) completed successfully on the exact PR head. Python dependency installation, module compilation and the regression-test step all succeeded. No PR reviews or inline review threads were present at the time of this check.
+- Render service is still configured to auto-deploy `main`; latest confirmed live deployment remains `adf890145e3d02b17b464e57754a200738d15957`. GitHub `main` is 16 commits ahead at `de0f2a2217ebc0ed73309e2409b34669480ac850`. The 16-commit delta includes application code, not only documentation.
+- Direct web inspection of live `/health` and `/api/status` remains unavailable in the inspection environment. Earlier scheduled monitor runs passed on their tested versions; no fresh direct HTTP success is claimed here.
+- Render health-check path remains blank. The available Render management interface does not expose a service health-check-path update operation; set it to `/health` in the Render Dashboard and verify.
+- The full-site feature set is not yet complete: PR source adds substantial member, navigation, personalization and safety foundations, but does not create a live model-backed GPT, customer-ready payment settlement, full social persistence, media generation, native device connectivity, encrypted peer relay, or deployed independent IP reviewer. The API status flags and documented launch gates must remain authoritative.
+- **Release decision:** keep PR #21 in draft pending full code/security/route review and live integration tests. Do not merge: a merge would auto-deploy to Render. No production deployment, payment activation, spending, database change or paid provider configuration was performed.
