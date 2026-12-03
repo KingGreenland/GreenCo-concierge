@@ -158,6 +158,8 @@ class CreationAndBiddingRouteTests(unittest.TestCase):
             ("/api/games/plan", {"concept": "A Windows strategy game about rebuilding cities", "platform": "windows"}, "game_creation_plan"),
             ("/api/games/plan", {"concept": "A cross-platform adventure for consoles and phones", "platforms": ["web_html5", "xbox_series", "ios_ipados"]}, "game_creation_plan"),
             ("/api/games/quote", {"platforms": ["web_html5", "windows_pc_steam"], "production_tier": "small_2d", "port_tier": "simple_2d"}, "game_market_quote"),
+            ("/api/games/release-check", {"platforms": ["playstation5"], "evidence": {}}, "game_release_readiness"),
+            ("/api/games/revenue-preview", {"settlement_confirmed": True, "gross_sales": "100", "sales_tax": "5", "refunds": "0", "platform_store_fees": "10", "payment_processing_fees": "2"}, "game_sale_commission_preview"),
             ("/api/bidding/plan", {"title": "Steel supply tender", "description": "Supply recycled steel for a new facility"}, "bidding_event_plan"),
         ]
         for route, payload, kind in cases:
@@ -175,6 +177,14 @@ class CreationAndBiddingRouteTests(unittest.TestCase):
                     self.assertEqual(data["status"], "indicative_estimate_only")
                     self.assertFalse(data["commercial_policy"]["automatic_charge"])
                     continue
+                if kind == "game_release_readiness":
+                    self.assertEqual(data["status"], "blocked")
+                    self.assertFalse(data["publishing_authorized"])
+                    continue
+                if kind == "game_sale_commission_preview":
+                    self.assertEqual(data["greenco_commission"], "4.15")
+                    self.assertFalse(data["automatic_collection"])
+                    continue
                 self.assertEqual(data["status"], "planning_only")
                 if kind == "game_creation_plan" and data["target_platform"] in {"web", "cross_platform"}:
                     self.assertIn("<canvas", data["starter_project"]["source"])
@@ -190,6 +200,10 @@ class CreationAndBiddingRouteTests(unittest.TestCase):
         self.assertTrue(caps["game_starter_template_generation"])
         self.assertTrue(caps["game_platform_catalog"])
         self.assertTrue(caps["market_based_game_estimates"])
+        self.assertTrue(caps["game_release_readiness_checks"])
+        self.assertTrue(caps["game_commission_preview"])
+        self.assertFalse(caps["game_marketplace_sales"])
+        self.assertFalse(caps["game_commission_collection"])
         self.assertFalse(caps["native_platform_builds"])
         self.assertFalse(caps["platform_brand_assets_licensed"])
         self.assertFalse(caps["game_source_code_generation"])
