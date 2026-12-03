@@ -12,6 +12,7 @@ from urllib.parse import parse_qs, urlparse
 import database
 import complaint_reporting
 import adaptive_learning
+import video_evolution
 import human_connection_flow
 import owner_auth
 from dataclasses import asdict
@@ -500,6 +501,21 @@ class Handler(BaseHTTPRequestHandler):
                 import signal_finder
                 message = payload.get("message", "")
                 conversation = payload.get("conversation", [])
+                if video_evolution.is_video_request(message):
+                    preferences = payload.get("video_preferences", {})
+                    result = video_evolution.create_video_project(message, preferences)
+                    result["adaptive_context"] = {
+                        "version": "greenco.adaptive-context.v1",
+                        "tier": "tier1",
+                        "media_intent": "video_production",
+                        "learning": {
+                            "mode": "explicit_project_feedback_only",
+                            "raw_media_shared_training": False,
+                            "automatic_model_or_code_changes": False,
+                        },
+                    }
+                    self.json_response(200, result)
+                    return
                 if signal_finder.is_signal_request(message):
                     result = signal_finder.interpret_signal_request(message)
                     from signal_command_contract import build_command_proposal
