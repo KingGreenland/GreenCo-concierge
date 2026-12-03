@@ -25,6 +25,10 @@ def _clean(text: str) -> str:
         raise ValueError("Please describe the device request in 1,200 characters or fewer.")
     return text.strip()
 
+def is_signal_request(message: str) -> bool:
+    return isinstance(message, str) and any(pattern.search(message[:MAX_COMMAND_CHARS]) for _, pattern in DEVICE_PATTERNS)
+
+
 def interpret_signal_request(message: str) -> dict:
     """Convert plain language into a bounded intent proposal, never an action."""
     text = _clean(message)
