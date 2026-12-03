@@ -94,3 +94,16 @@
 - PostgreSQL remains on the free plan with a currently listed expiry of 2027-01-01. Backup/restore and durable database planning remain open.
 
 **Decision:** Keep the current Python service and PostgreSQL. Do not switch servers based solely on idle connection metrics. Step One remains open pending live connection verification, first successful monitor run, Render health-check configuration, and backup/recovery review. Do not begin Step Two yet.
+
+
+## December 3 Step Two — database and data security
+
+- Added CodeQL static analysis for Python and Dependabot weekly checks for Python packages and GitHub Actions.
+- Added `STEP_TWO_DATA_SECURITY_AUDIT_2026-12-03.md` with source-verified controls, remaining risks and connection/security revisit tasks.
+- Source audit confirms secrets are environment-based, `.env` files are ignored, database health uses read-only `SELECT 1`, admin access fails closed with constant-time token comparison, and customer intake remains disabled by default.
+- Direct hosted database query remains blocked because the Render database IP allowlist is empty. Do not open it broadly. Confirm application-side connectivity through `/health` or the scheduled monitor.
+- Repository history-wide secret scanning, GitHub security settings, backup restore test, database role permissions, and first CodeQL/Dependabot results remain unverified.
+- Customer inquiry messages are stored as ordinary text if intake is enabled; do not accept confidential/sensitive project material until data protection and privacy controls are reviewed.
+- No customer intake, payments, server changes, database allowlist changes, or paid services were activated.
+
+**Step Two status: partially completed.** Do not mark complete until database connection, secret scanning/history, database backup restoration, and remaining owner-side settings are verified.
