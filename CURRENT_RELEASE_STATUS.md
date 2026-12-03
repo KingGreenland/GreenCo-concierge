@@ -107,3 +107,16 @@
 - No customer intake, payments, server changes, database allowlist changes, or paid services were activated.
 
 **Step Two status: partially completed.** Do not mark complete until database connection, secret scanning/history, database backup restoration, and remaining owner-side settings are verified.
+
+
+## December 3 owner authentication implementation
+
+- Added Google OpenID Connect login for the administrator workspace.
+- Admin API access now requires a signed, HttpOnly, Secure, SameSite=Strict owner session with an eight-hour lifetime.
+- Google identity verification checks token signature/audience, nonce, verified email, and the private owner allowlist.
+- Shared ADMIN_TOKEN bearer authentication was removed from admin authorization. The IP clearance console page is also owner-session protected.
+- Owner allowlist is configured only in private Render environment variables; no owner email addresses or OAuth credentials are stored in the public source.
+- Added tests for owner allowlist behavior, session expiry/tampering, Google login redirect, removal of legacy bearer authentication, and owner-only IP console access.
+- Added Google OAuth dependency and OWNER_AUTH_SETUP.md.
+
+**Activation is pending, not yet live-verified.** Render must be configured with GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REDIRECT_URI, OWNER_EMAILS, and OWNER_SESSION_SECRET. Both approved Google accounts must complete a successful sign-in test; an unlisted account must be denied. Until then, administrator sign-in fails closed. Do not remove the obsolete ADMIN_TOKEN environment variable until both owner accounts have successfully signed in and the new path is verified.
