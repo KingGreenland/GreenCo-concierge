@@ -95,6 +95,14 @@ class PlantMarketplaceTests(unittest.TestCase):
         result = pm.match_market_opportunity(demand, [equipment], settings, plant_owner_opted_in=True)
         self.assertEqual(result["matched_count"], 0)
 
+    def test_market_opportunity_requires_real_process_and_material_requirements(self):
+        settings = self.settings_on()
+        equipment = pm.validate_equipment(self.equipment(), owner_authorized=True)
+        demand = {"title": "Unspecified job", "demand_reference": "demand-4",
+                  "required_processes": [], "materials": ["aluminum"]}
+        with self.assertRaises(pm.PlantMarketplaceError):
+            pm.match_market_opportunity(demand, [equipment], settings, plant_owner_opted_in=True)
+
     def test_capability_report_is_honest_about_disconnected_features(self):
         report = pm.capability_report()
         self.assertFalse(report["default_enabled"])
