@@ -357,7 +357,9 @@ class Handler(BaseHTTPRequestHandler):
             self.json_response(200, plant_marketplace.capability_report())
             return
         if path == "/api/business-concierge-federation/capabilities":
-            self.json_response(200, business_concierge_federation.capability_report())
+            report = business_concierge_federation.capability_report()
+            report["secure_transport"] = secure_concierge_transport.capability_report()
+            self.json_response(200, report)
             return
         if path == "/api/member/me":
             if not self.same_origin_request():
@@ -1037,6 +1039,34 @@ class Handler(BaseHTTPRequestHandler):
                 self.member_json_response(403, {"error": str(exc)})
             except Exception:
                 self.member_json_response(503, {"error": "Concierge credential could not be created"})
+            return
+        matrix_revoke_match = re.fullmatch(
+            r"/api/business-matrices/([0-9a-fA-F-]{36})/federation/revoke", path
+        )
+        if matrix_revoke_match:
+            if not self.same_origin_request():
+                self.member_json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            try:
+                member_accounts.initialize()
+                member_id = self.member_id()
+                if not member_id:
+                    self.member_json_response(401, {"error": "Sign in to revoke the Concierge credential"})
+                    return
+                business_tenants.initialize()
+                matrix = business_tenants.get_business(member_id, matrix_revoke_match.group(1))
+                if not matrix:
+                    self.member_json_response(404, {"error": "Business matrix not found"})
+                    return
+                secure_concierge_transport.initialize()
+                revoked = secure_concierge_transport.revoke_endpoint(
+                    member_id, matrix["company_id"], matrix["role"]
+                )
+                self.member_json_response(200, {"revoked": revoked})
+            except secure_concierge_transport.SecureCommunicationUnauthorized as exc:
+                self.member_json_response(403, {"error": str(exc)})
+            except Exception:
+                self.member_json_response(503, {"error": "Concierge credential could not be revoked"})
             return
         matrix_reply_match = re.fullmatch(
             r"/api/business-matrices/([0-9a-fA-F-]{36})/federation/messages/([0-9a-fA-F-]{36})/reply", path
