@@ -54,6 +54,13 @@ The public service catalog now includes custom software and application developm
 
 This is currently a service-request pathway, not an active self-service AI coding agent. The Render status endpoint continues to report the AI agent runtime as disabled until a model provider, web-search integration, isolated execution environment, usage limits and customer project controls are configured and tested.
 
+
+## Program Creation and Integration AI
+
+The Program Studio now has a connected, server-side planning endpoint at `POST /api/programs/plan`. It accepts a bounded plain-language brief and returns a structured, reviewable software-development plan for accounting, workflow, inventory, integrations, repairs, research and other legitimate software needs. The initial Python module includes input validation, category recognition and a conservative first-pass malicious-intent screen.
+
+This is **not yet a model-backed coding agent**. It does not generate source code, execute code, persist briefs, access external accounts, use customer credentials, or deploy. The runtime reports program planning as available while code generation, code execution and deployment remain disabled. The safety screen is not a complete security classifier. The next stage requires an approved model provider, isolated sandbox, tenant-isolated project storage, reviewed connectors, adversarial safety testing, dependency/secret scanning and human release approval. See [PROGRAM_CREATION_AND_INTEGRATION_AI.md](PROGRAM_CREATION_AND_INTEGRATION_AI.md).
+
 ## Application foundation added
 
 - PostgreSQL data-access layer for inquiries
