@@ -215,7 +215,7 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertIn("Email Studio", page)
         self.assertIn("Open in Gmail", page)
         self.assertIn("Open in default email app", page)
-        self.assertIn("The user still presses Send", page)
+        self.assertIn("press Send in Gmail", page)
         self.assertEqual(headers.get("Cache-Control"), "no-store")
 
     def test_email_status_reports_available_draft_paths_without_claiming_mailbox_access(self):
