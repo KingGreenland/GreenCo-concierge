@@ -211,6 +211,10 @@ def create_proposal(member_id, feedback, member_confirmed):
 
 
 def approve_proposal(member_id, proposal_id):
+    try:
+        proposal_id = str(uuid.UUID(str(proposal_id)))
+    except (ValueError, TypeError, AttributeError):
+        raise ValueError("Invalid evolution proposal reference.")
     with database.connection() as conn:
         row = conn.execute(
             """SELECT p.proposal, a.preferences, a.profile_version
@@ -275,3 +279,13 @@ def delete_emergency_profile(member_id):
                emergency_profile_consent=FALSE,updated_at=NOW() WHERE member_id=%s::uuid""",
             (member_id,),
         )
+
+
+def delete_account(member_id):
+    """Delete one member and cascade their sessions and pending evolution proposals."""
+    with database.connection() as conn:
+        row = conn.execute(
+            "DELETE FROM member_accounts WHERE member_id=%s::uuid RETURNING member_id",
+            (member_id,),
+        ).fetchone()
+    return bool(row)
