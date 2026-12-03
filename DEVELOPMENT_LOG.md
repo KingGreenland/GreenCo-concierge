@@ -270,3 +270,6 @@ At the start of future GreenCo Concierge development sessions:
 - Application version set to 0.8.8. Status explicitly reports planning available while source-code generation, game builds, publishing, live bid collection and automated awards remain disabled.
 - No database writes, model-provider calls, external web retrieval, bidder onboarding, contracts, purchases, payments, deployments or paid services were activated. No spend occurred.
 - Next: run compile and complete test suite; fix any failures; inspect the branch diff; create a draft PR for review. Do not merge or deploy without explicit approval.
+
+
+- Validation checkpoint: GitHub Actions run #555 (`47215809329`) passed Python compilation and regression discovery on commit `d2609dbd61e91bede4373b39ba3917690888a2a4`. Additional direct POST API integration tests were added afterward in commit `1faae510389fe17093e8bc550cdec3896475a936`; those latest tests still require a fresh CI result.
