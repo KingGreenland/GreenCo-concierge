@@ -496,14 +496,24 @@ class Handler(BaseHTTPRequestHandler):
                 return
             try:
                 import concierge_navigation
-                result = concierge_navigation.resolve_command(
-                    payload.get("message", ""),
-                    current_path=payload.get("current_path", "/"),
-                    conversation=payload.get("conversation", []),
-                    permitted_areas=payload.get("permitted_areas", []),
+                message = payload.get("message", "")
+                conversation = payload.get("conversation", [])
+                connection_context = isinstance(conversation, list) and any(
+                    isinstance(turn, dict) and turn.get("role") == "assistant"
+                    and "Would you prefer a friendly conversation" in str(turn.get("content", ""))
+                    for turn in conversation[-6:]
                 )
+                if human_connection_flow.is_connection_request(message) or connection_context:
+                    result = human_connection_flow.resolve_connection_flow(message, conversation)
+                else:
+                    result = concierge_navigation.resolve_command(
+                        message,
+                        current_path=payload.get("current_path", "/"),
+                        conversation=conversation,
+                        permitted_areas=payload.get("permitted_areas", []),
+                    )
                 self.json_response(200, result)
-            except concierge_navigation.ConciergeCommandError as exc:
+            except (concierge_navigation.ConciergeCommandError, ValueError) as exc:
                 self.json_response(400, {"error": str(exc)})
             except Exception:
                 self.json_response(503, {"error": "The concierge could not interpret that request right now."})
