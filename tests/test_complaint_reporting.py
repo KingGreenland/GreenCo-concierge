@@ -19,6 +19,14 @@ class ComplaintValidationTests(unittest.TestCase):
         with self.assertRaises(cr.ComplaintValidationError):
             cr._evidence_items([{}] * 5)
 
+    def test_rejects_unsafe_media_type(self):
+        with self.assertRaisesRegex(cr.ComplaintValidationError, "file type"):
+            cr._evidence_items([{
+                "filename": "evidence.txt",
+                "media_type": "text/plain\\r\\nX-Injected: yes",
+                "content_base64": base64.b64encode(b"evidence").decode("ascii"),
+            }])
+
     def test_rejects_invalid_base64(self):
         with self.assertRaises(cr.ComplaintValidationError):
             cr._evidence_items([{"filename": "x", "media_type": "text/plain", "content_base64": "%%%"}])
