@@ -56,7 +56,7 @@ class MemberApiContractTests(unittest.TestCase):
     def test_member_setup_documents_settings_and_limitations(self):
         docs = (ROOT / "MEMBER_ACCOUNT_SETUP.md").read_text(encoding="utf-8")
         self.assertIn("master personalization switch", docs)
-        self.assertIn("not yet a model-backed personality engine", docs)
+        self.assertIn("model-backed personality engine", docs)
         self.assertIn("MEMBER_DATA_ENCRYPTION_KEY", docs)
 
     def test_member_and_emergency_pages_are_not_overlaid(self):
