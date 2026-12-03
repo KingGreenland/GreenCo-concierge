@@ -249,3 +249,8 @@ At the start of future GreenCo Concierge development sessions:
 - Added canonical `/greenmail` route and kept `/email` as an alias; updated site-wide navigation and service status.
 - Documented that mailbox provisioning, inbound mail and hosted webmail are not active. Domain control, DNS MX/SPF/DKIM/DMARC, mail hosting, per-user credentials, abuse controls and live end-to-end tests must be completed before issuing usable mailboxes.
 - No domain purchase, service subscription, mailbox creation, email send, merge or deployment occurred.
+
+
+### Greenmail domain and brand clearance warning
+- Public search surfaced an existing registration record for `greenmail.com` and historical Greenmail, Inc. trademark activity in electronic mail transmission. The cited secondary data is not conclusive or a substitute for current ICANN RDAP and USPTO TSDR checks.
+- No domain acquisition, account access, ownership confirmation or legal clearance was performed. Do not launch `@greenmail.com` addresses until verified.
