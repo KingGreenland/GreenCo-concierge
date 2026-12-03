@@ -1,10 +1,12 @@
 import json
+import app
 import http.client
 import threading
 import unittest
 from http.server import ThreadingHTTPServer
 from urllib.request import urlopen
 from urllib.error import HTTPError
+from unittest.mock import patch
 
 from app import Handler, rate_limited
 
@@ -79,6 +81,15 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertIn(b"GREENCO", body)
         self.assertIn(b"Discover. Connect. Create.", body)
 
+    def test_owner_login_unconfigured_returns_one_clean_response(self):
+        with patch.object(app.owner_auth, "configured", return_value=False):
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("GET", "/auth/login")
+            response = connection.getresponse()
+            self.assertEqual(response.status, 503)
+            self.assertIn(b"Owner sign-in is not configured", response.read())
+            connection.close()
+
     def test_huggingface_shortcut_redirects_to_profile(self):
         connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
         connection.request("GET", "/huggingface")
@@ -86,7 +97,7 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertEqual(response.status, 302)
         self.assertEqual(response.getheader("Location"), "https://huggingface.co/KingGreenland")
         self.assertEqual(response.getheader("Cache-Control"), "no-store")
-        response.read()
+        self.assertEqual(response.read(), b"")
         connection.close()
 
     def test_programs_page_includes_browser_local_demos(self):
