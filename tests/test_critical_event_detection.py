@@ -49,6 +49,11 @@ class CriticalEventScreenTests(unittest.TestCase):
         self.assertEqual(result["input_completeness"], "all_fields_reported")
         self.assertEqual(result["unknown_observations"], [])
 
+    def test_missing_stroke_onset_remains_unknown(self):
+        result = screen_critical_event({**BASE, "speech_difficulty": True})
+        self.assertIn("onset_sudden", result["unknown_observations"])
+        self.assertEqual(result["input_completeness"], "partial_or_unknown")
+
     def test_timestamp_must_be_timezone_aware_iso8601(self):
         with self.assertRaises(ValueError):
             screen_critical_event({**BASE, "observed_at": "not-a-date"})
