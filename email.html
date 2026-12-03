@@ -20,7 +20,7 @@ input,textarea{width:100%;border:1px solid var(--line);border-radius:10px;backgr
 <p class="muted">Greenmail is GreenCo’s planned email service. Greenmail addresses use the format username@greenmail.com. Prepare professional messages here; mailbox creation and incoming mail will activate after domain and mail-hosting setup.</p>
 <form id="composer" class="grid">
 <label>Your Greenmail username<input id="greenmail-user" type="text" maxlength="64" autocomplete="username" placeholder="yourname" pattern="[A-Za-z0-9][A-Za-z0-9._-]{0,62}[A-Za-z0-9]" title="Choose a username for yourname@greenmail.com"></label>
-<div class="muted" id="greenmail-preview">Your address preview: username@greenmail.com · mailbox activation pending</div>
+<div class="muted" id="greenmail-preview">Your address preview: username@greenmail.com · domain ownership and mailbox activation pending</div>
 <label>To<input id="to" type="email" maxlength="254" autocomplete="email" placeholder="recipient@example.com" required></label>
 <label>Subject<input id="subject" maxlength="180" placeholder="Subject" required></label>
 <label>Message<textarea id="body" maxlength="12000" placeholder="Write your message…" required></textarea></label>
@@ -34,7 +34,7 @@ input,textarea{width:100%;border:1px solid var(--line);border-radius:10px;backgr
 </div>
 </form>
 <div id="status" role="status" aria-live="polite"></div>
-<div class="note"><strong>Sending and connections:</strong> Greenmail is the planned first-party mailbox service. Until hosted mailboxes are activated, this page prepares drafts for the device’s configured email application. Direct GreenCo sending is owner-only and requires approved SMTP configuration. Incoming mail and mailbox provisioning are not active; greenmail.com domain ownership, DNS and mail hosting must be configured first. Never paste passwords, API keys, bank details or other secrets into an email draft.</div>
+<div class="note"><strong>Sending and connections:</strong> Greenmail is the planned first-party mailbox service. Until hosted mailboxes are activated, this page prepares drafts for the device’s configured email application. Direct GreenCo sending is owner-only and requires approved SMTP configuration. Important: domain ownership has not been verified. Public lookup results suggest greenmail.com is already registered; do not issue addresses or configure mail until GreenCo confirms legal control and brand clearance. Incoming mail and mailbox provisioning are not active. Never paste passwords, API keys, bank details or other secrets into an email draft.</div>
 </section></main>
 <script>
 const $=id=>document.getElementById(id);
