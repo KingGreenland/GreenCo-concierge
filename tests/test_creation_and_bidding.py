@@ -44,7 +44,7 @@ class BiddingPlanTests(unittest.TestCase):
 import json
 import threading
 from http.server import ThreadingHTTPServer
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 import app
 
 
