@@ -49,13 +49,13 @@ PLATFORM_CATALOG = [
 PRODUCTION_BENCHMARKS = {
     "small_2d": {"label":"Small 2D / casual", "low":30000, "high":400000, "source_note":"Published studio-scoped small 2D game budgets."},
     "mid_scale": {"label":"Mid-scale commercial game", "low":400000, "high":3000000, "source_note":"Published studio-scoped mid-scale indie budgets."},
-    "high_end_3d": {"label":"High-end 3D / multi-platform", "low":3000000, "high":15000000, "source_note":"Published studio-scoped high-end 3D and multiplatform budgets."},
-    "multiplayer_live": {"label":"Multiplayer / live service", "low":500000, "high":3000000, "source_note":"Published full-cycle multiplayer and live-service budgets; large projects can exceed this band."},
+    "high_end_3d": {"label":"High-end 3D / multi-platform", "low":3000000, "high":15000000, "high_is_open_ended":True, "source_note":"Published studio-scoped high-end 3D and multiplatform budgets; larger projects can exceed this band."},
+    "multiplayer_live": {"label":"Multiplayer / live service", "low":500000, "high":3000000, "high_is_open_ended":True, "source_note":"Published full-cycle multiplayer and live-service budgets; large projects can exceed this band."},
 }
 PORT_BENCHMARKS = {
     "simple_2d": {"label":"Simple 2D / light 3D port", "low":10000, "high":40000},
     "standard_3d": {"label":"3D / multiplayer / first console port", "low":40000, "high":120000},
-    "complex_custom": {"label":"Complex engine / multi-console port", "low":180000, "high":600000},
+    "complex_custom": {"label":"Complex engine / multi-console port", "low":180000, "high":600000, "high_is_open_ended":True},
 }
 ADDITIONAL_PLATFORM_FACTOR = {"low":0.33,"high":0.50}
 BENCHMARK_AS_OF = "2026-12-03"
@@ -141,6 +141,7 @@ def create_market_quote(payload):
             "label":production["label"],
             "market_low_usd":production["low"],
             "market_high_usd":production["high"],
+            "market_high_is_open_ended":production.get("high_is_open_ended", False),
             "basis":production["source_note"]
         },
         "platform_porting_budget":{
@@ -152,6 +153,7 @@ def create_market_quote(payload):
             "additional_platform_factor":ADDITIONAL_PLATFORM_FACTOR,
             "market_low_usd":round(port_low),
             "market_high_usd":round(port_high),
+            "market_high_is_open_ended":porting.get("high_is_open_ended", False),
             "basis":"Published game-porting vendor benchmarks; additional target platforms modeled at 33%-50% of the first platform port."
         },
         "selected_platforms":selected,
