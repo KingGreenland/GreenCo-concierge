@@ -143,3 +143,15 @@ At the start of future GreenCo Concierge development sessions:
 - The public Concierge remains read-only; authentication, durable task storage, and live agent orchestration remain unimplemented.
 - Next integration requirement: obtain/attach the database's internal connection string through Render's supported service/database linking mechanism or a user-controlled secret entry, then add authenticated session handling, CSRF protection, input validation, task CRUD, audit events, and end-to-end tests before enabling writes.
 - The temporary free database must be migrated or replaced before its expiry; do not treat it as durable production storage.
+
+
+### 2026-12-03 — Consolidated project audit and master implementation backlog
+- Reviewed the prior GreenCo project requirements and current GitHub repository state, including the Render service configuration, deployed commit history, database expiry, open pull requests, feature branch comparisons and latest CI runs.
+- Added MASTER_IMPLEMENTATION_BACKLOG.md as the ordered source of truth for P0 release integrity, P1 security/privacy, P2 Concierge runtime, P3 individualized/social features, P4 media and standalone client, P5 Piggyback, P6 payments/5% participation, P7 independent IP/release gate, and P8 funding/vendor/manufacturing/future R&D.
+- Main branch observed at de0f2a2217ebc0ed73309e2409b34669480ac850. Feature branch feature/emergency-dispatch-script is 90 commits ahead of main and contains member Concierge, adaptive learning, Signal Finder, health/emergency, video planning and Piggyback source/tests.
+- Latest observed feature-branch CI run for commit 4b4bd62469798e25edbfd0bca279e66c27289da9 completed successfully. This does not make those branch-only features live.
+- Render service remains configured to deploy main. Latest confirmed live deployment observed is adf890145e3d02b17b464e57754a200738d15957. Health-check path remains blank.
+- Render PostgreSQL remains free and is listed to expire 2027-01-01. Backup/restore drill and migration plan remain open.
+- Payment collection, 5% ledger settlement/payouts, connected model runtime, native client, real Piggyback transport, independent IP reviewer deployment and integrated fail-closed release gates remain unverified/inactive.
+- No purchases, paid services, deployment changes or payment activation were performed.
+- Next: review this backlog against each PR and close only the items with test/deployment evidence; complete P0 before public customer intake.
