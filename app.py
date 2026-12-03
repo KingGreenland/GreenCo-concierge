@@ -36,6 +36,7 @@ import creator_integrations
 import plant_marketplace
 import business_concierge_federation
 import business_tenants
+import secure_concierge_transport
 from dataclasses import asdict
 from program_creation_ai import ProgramRequestError, ProgramSafetyBlock, create_program_plan
 
@@ -261,6 +262,54 @@ class Handler(BaseHTTPRequestHandler):
                     self.member_json_response(200, {"projects": business_operations.list_projects(member_id)})
             except Exception:
                 self.member_json_response(503, {"error": "Business workspace is temporarily unavailable"})
+            return
+        federation_poll_match = re.fullmatch(r"/api/federation/businesses/([0-9a-fA-F-]{36})/messages", path)
+        if federation_poll_match:
+            try:
+                secure_concierge_transport.initialize()
+                limit_values = parse_qs(urlparse(self.path).query).get("limit", ["50"])
+                result = secure_concierge_transport.poll_outbound(
+                    federation_poll_match.group(1), self.headers, "GET", path, b"",
+                    limit=int(limit_values[0])
+                )
+                self.member_json_response(200, {"messages": result})
+            except secure_concierge_transport.SecureCommunicationUnauthorized as exc:
+                self.member_json_response(401, {"error": str(exc)})
+            except secure_concierge_transport.SecureCommunicationError as exc:
+                self.member_json_response(400, {"error": str(exc)})
+            except Exception:
+                self.member_json_response(503, {"error": "Secure Concierge message polling is unavailable"})
+            return
+        business_federation_messages = re.fullmatch(
+            r"/api/business-matrices/([0-9a-fA-F-]{36})/federation/messages", path
+        )
+        if business_federation_messages:
+            if not self.same_origin_request():
+                self.member_json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            try:
+                member_accounts.initialize()
+                member_id = self.member_id()
+                if not member_id:
+                    self.member_json_response(401, {"error": "Sign in to view company Concierge messages"})
+                    return
+                business_tenants.initialize()
+                matrix = business_tenants.get_business(member_id, business_federation_messages.group(1))
+                if not matrix:
+                    self.member_json_response(404, {"error": "Business matrix not found"})
+                    return
+                secure_concierge_transport.initialize()
+                direction = parse_qs(urlparse(self.path).query).get("direction", ["inbound"])[0]
+                messages = secure_concierge_transport.list_company_messages(
+                    member_id, matrix["company_id"], matrix["role"], direction
+                )
+                self.member_json_response(200, {"messages": messages})
+            except secure_concierge_transport.SecureCommunicationError as exc:
+                self.member_json_response(400, {"error": str(exc)})
+            except secure_concierge_transport.SecureCommunicationUnauthorized as exc:
+                self.member_json_response(403, {"error": str(exc)})
+            except Exception:
+                self.member_json_response(503, {"error": "Company Concierge messages are unavailable"})
             return
         business_matrix_match = re.fullmatch(r"/api/business-matrices/([0-9a-fA-F-]{36})", path)
         if path == "/api/business-matrices" or business_matrix_match:
@@ -912,6 +961,117 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(400, {"error": str(exc)})
             except Exception:
                 self.json_response(500, {"error": "Creator Agent could not prepare this request"})
+            return
+        inbound_federation_match = re.fullmatch(
+            r"/api/federation/businesses/([0-9a-fA-F-]{36})/messages", path
+        )
+        if inbound_federation_match:
+            try:
+                try:
+                    length = int(self.headers.get("Content-Length", "0"))
+                except ValueError:
+                    length = 0
+                if length < 1 or length > secure_concierge_transport.MAX_BODY_BYTES:
+                    self.member_json_response(413, {"error": "Signed Concierge message size is invalid"})
+                    return
+                raw_body = self.rfile.read(length)
+                secure_concierge_transport.initialize()
+                result = secure_concierge_transport.receive_inbound(
+                    inbound_federation_match.group(1), self.headers, "POST", path, raw_body
+                )
+                self.member_json_response(200 if result["duplicate"] else 201, result)
+            except secure_concierge_transport.SecureCommunicationUnauthorized as exc:
+                self.member_json_response(401, {"error": str(exc)})
+            except secure_concierge_transport.SecureCommunicationError as exc:
+                self.member_json_response(400, {"error": str(exc)})
+            except Exception:
+                self.member_json_response(503, {"error": "Secure Concierge message could not be received"})
+            return
+        outbound_ack_match = re.fullmatch(
+            r"/api/federation/businesses/([0-9a-fA-F-]{36})/messages/([0-9a-fA-F-]{36})/ack", path
+        )
+        if outbound_ack_match:
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                if length > 1000:
+                    self.member_json_response(413, {"error": "Acknowledgement body is too large"})
+                    return
+                raw_body = self.rfile.read(length) if length else b""
+                secure_concierge_transport.initialize()
+                result = secure_concierge_transport.acknowledge_outbound(
+                    outbound_ack_match.group(1), outbound_ack_match.group(2),
+                    self.headers, "POST", path, raw_body
+                )
+                self.member_json_response(200, result)
+            except secure_concierge_transport.SecureCommunicationUnauthorized as exc:
+                self.member_json_response(401, {"error": str(exc)})
+            except secure_concierge_transport.SecureCommunicationError as exc:
+                self.member_json_response(400, {"error": str(exc)})
+            except Exception:
+                self.member_json_response(503, {"error": "Secure Concierge acknowledgement could not be recorded"})
+            return
+        matrix_credential_match = re.fullmatch(
+            r"/api/business-matrices/([0-9a-fA-F-]{36})/federation/credential", path
+        )
+        if matrix_credential_match:
+            if not self.same_origin_request():
+                self.member_json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            try:
+                member_accounts.initialize()
+                member_id = self.member_id()
+                if not member_id:
+                    self.member_json_response(401, {"error": "Sign in to manage Concierge credentials"})
+                    return
+                business_tenants.initialize()
+                matrix = business_tenants.get_business(member_id, matrix_credential_match.group(1))
+                if not matrix:
+                    self.member_json_response(404, {"error": "Business matrix not found"})
+                    return
+                secure_concierge_transport.initialize()
+                credential = secure_concierge_transport.create_or_rotate_endpoint(
+                    member_id, matrix["company_id"], matrix["role"]
+                )
+                self.member_json_response(201, {"endpoint": credential})
+            except secure_concierge_transport.SecureCommunicationUnauthorized as exc:
+                self.member_json_response(403, {"error": str(exc)})
+            except Exception:
+                self.member_json_response(503, {"error": "Concierge credential could not be created"})
+            return
+        matrix_reply_match = re.fullmatch(
+            r"/api/business-matrices/([0-9a-fA-F-]{36})/federation/messages/([0-9a-fA-F-]{36})/reply", path
+        )
+        if matrix_reply_match:
+            if not self.same_origin_request():
+                self.member_json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            try:
+                member_accounts.initialize()
+                member_id = self.member_id()
+                if not member_id:
+                    self.member_json_response(401, {"error": "Sign in to reply as this company Concierge"})
+                    return
+                payload = self.read_json(5000)
+                if not isinstance(payload, dict):
+                    self.member_json_response(400, {"error": "A valid Concierge reply is required"})
+                    return
+                business_tenants.initialize()
+                matrix = business_tenants.get_business(member_id, matrix_reply_match.group(1))
+                if not matrix:
+                    self.member_json_response(404, {"error": "Business matrix not found"})
+                    return
+                secure_concierge_transport.initialize()
+                result = secure_concierge_transport.queue_reply(
+                    member_id, matrix["company_id"], matrix["role"],
+                    matrix_reply_match.group(2), payload
+                )
+                self.member_json_response(201, result)
+            except secure_concierge_transport.SecureCommunicationUnauthorized as exc:
+                self.member_json_response(403, {"error": str(exc)})
+            except secure_concierge_transport.SecureCommunicationError as exc:
+                self.member_json_response(400, {"error": str(exc)})
+            except Exception:
+                self.member_json_response(503, {"error": "Concierge reply could not be queued"})
             return
         if path == "/api/business-matrices":
             if not self.same_origin_request():
