@@ -48,6 +48,17 @@ class MemberApiContractTests(unittest.TestCase):
         self.assertIn('id="personalization-settings"', page)
         self.assertIn('role="switch"', page)
 
+    def test_concierge_navigation_applies_only_effective_member_preferences(self):
+        app = (ROOT / "app.py").read_text(encoding="utf-8")
+        self.assertIn("concierge_evolution.effective_preferences(", app)
+        self.assertIn("member_profile_accessed = True", app)
+
+    def test_member_setup_documents_settings_and_limitations(self):
+        docs = (ROOT / "MEMBER_ACCOUNT_SETUP.md").read_text(encoding="utf-8")
+        self.assertIn("master personalization switch", docs)
+        self.assertIn("not yet a model-backed personality engine", docs)
+        self.assertIn("MEMBER_DATA_ENCRYPTION_KEY", docs)
+
     def test_member_and_emergency_pages_are_not_overlaid(self):
         app = (ROOT / "app.py").read_text(encoding="utf-8")
         self.assertIn('"/emergency-call", "/member"', app)
