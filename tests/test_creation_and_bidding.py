@@ -80,6 +80,7 @@ class CreationAndBiddingRouteTests(unittest.TestCase):
     def test_game_and_bidding_plan_apis_return_structured_plans(self):
         cases = [
             ("/api/games/plan", {"concept": "A cooperative moon base survival game"}, "game_creation_plan"),
+            ("/api/games/plan", {"concept": "A Windows strategy game about rebuilding cities", "platform": "windows"}, "game_creation_plan"),
             ("/api/bidding/plan", {"title": "Steel supply tender", "description": "Supply recycled steel for a new facility"}, "bidding_event_plan"),
         ]
         for route, payload, kind in cases:
@@ -94,8 +95,11 @@ class CreationAndBiddingRouteTests(unittest.TestCase):
                 self.assertEqual(response.status, 200)
                 self.assertEqual(data["kind"], kind)
                 self.assertEqual(data["status"], "planning_only")
-                if kind == "game_creation_plan":
+                if kind == "game_creation_plan" and data["target_platform"] in {"web", "cross_platform"}:
                     self.assertIn("<canvas", data["starter_project"]["source"])
+                if kind == "game_creation_plan" and data["target_platform"] == "windows":
+                    self.assertIsNone(data["starter_project"])
+                    self.assertIn("platform-specific", data["starter_project_note"])
 
     def test_status_exposes_planning_but_not_live_execution(self):
         with urlopen(self.base_url + "/api/status", timeout=3) as response:
