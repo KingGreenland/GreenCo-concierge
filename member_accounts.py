@@ -460,6 +460,34 @@ def _send_recovery_email(recipient, reset_url):
         smtp.send_message(message)
 
 
+def _notify_security_event(email, event_text):
+    """Best-effort notification after sensitive recovery changes."""
+    def deliver():
+        try:
+            if not os.environ.get("SMTP_HOST") or not os.environ.get("SMTP_FROM"):
+                return
+            message = EmailMessage()
+            message["Subject"] = "GreenCo Concierge security notice"
+            message["From"] = os.environ["SMTP_FROM"].strip()
+            message["To"] = email
+            message.set_content(
+                "A security change was made to your GreenCo Concierge account: "
+                + event_text
+                + "\\n\\nIf you did not make this change, secure your email account and contact GreenCo support."
+            )
+            with smtplib.SMTP(os.environ["SMTP_HOST"].strip(), int(os.environ.get("SMTP_PORT", "587")), timeout=10) as smtp:
+                smtp.ehlo()
+                smtp.starttls()
+                smtp.ehlo()
+                username = os.environ.get("SMTP_USERNAME", "")
+                if username:
+                    smtp.login(username, os.environ.get("SMTP_PASSWORD", ""))
+                smtp.send_message(message)
+        except Exception:
+            pass
+    threading.Thread(target=deliver, name="greenco-security-notice", daemon=True).start()
+
+
 def request_password_reset(email):
     """Create a single-use reset token and send it through the configured email channel.
 
@@ -475,7 +503,7 @@ def request_password_reset(email):
     token_digest = _session_hash(token)
     with database.connection() as conn:
         row = conn.execute(
-            "SELECT member_id FROM member_accounts WHERE email=%s FOR UPDATE",
+            "SELECT member_id,email FROM member_accounts WHERE email=%s FOR UPDATE",
             (email,),
         ).fetchone()
         if not row:
@@ -507,13 +535,15 @@ def reset_password(token, new_password):
     password_hash = _hash_password(new_password)
     with database.connection() as conn:
         row = conn.execute(
-            """SELECT member_id FROM member_password_resets
-               WHERE token_hash=%s AND expires_at > NOW() FOR UPDATE""",
+            """SELECT r.member_id, a.email FROM member_password_resets r
+               JOIN member_accounts a USING(member_id)
+               WHERE r.token_hash=%s AND r.expires_at > NOW() FOR UPDATE OF r, a""",
             (_session_hash(token),),
         ).fetchone()
         if not row:
             return False
         member_id = row["member_id"]
+        email = row["email"]
         conn.execute(
             """UPDATE member_accounts SET password_hash=%s, failed_login_attempts=0,
                login_locked_until=NULL,updated_at=NOW() WHERE member_id=%s""",
@@ -521,6 +551,7 @@ def reset_password(token, new_password):
         )
         conn.execute("DELETE FROM member_password_resets WHERE member_id=%s", (member_id,))
         conn.execute("DELETE FROM member_sessions WHERE member_id=%s", (member_id,))
+    _notify_security_event(email, "your password was reset and all existing sessions were signed out")
     return True
 
 
@@ -542,6 +573,9 @@ def generate_recovery_codes(member_id, current_password):
                 "INSERT INTO member_recovery_codes(code_hash,member_id) VALUES(%s,%s::uuid)",
                 (_session_hash(code), member_id),
             )
+        email_row = conn.execute("SELECT email FROM member_accounts WHERE member_id=%s::uuid", (member_id,)).fetchone()
+    if email_row:
+        _notify_security_event(email_row["email"], "a new backup recovery-code set was generated; older codes were replaced")
     return codes
 
 
@@ -575,4 +609,5 @@ def recover_password_with_code(email, recovery_code, new_password):
         conn.execute("DELETE FROM member_recovery_codes WHERE member_id=%s", (member_id,))
         conn.execute("DELETE FROM member_password_resets WHERE member_id=%s", (member_id,))
         conn.execute("DELETE FROM member_sessions WHERE member_id=%s", (member_id,))
+    _notify_security_event(row["email"], "your account was recovered with a backup code; all sessions and remaining backup codes were invalidated")
     return True
