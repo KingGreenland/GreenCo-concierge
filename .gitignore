@@ -7,3 +7,6 @@ venv/
 !.env.example
 .pytest_cache/
 .coverage
+
+# Private GreenCo owner credentials (never commit)
+greenco_owner_secrets.json
