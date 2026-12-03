@@ -45,6 +45,14 @@ This file is the durable project handoff record. Add a dated entry whenever code
 - Role-based permissions or administrative controls.
 - Confidential-data protections.
 
+### 2026-12-03 — Business Operations service option
+- Added a public `/business-operations` service page describing GreenCo as a custom software and automation department for businesses.
+- Added homepage navigation and Business & Ideas feed links to the new service.
+- Documented the subscription concept: business workspace, authorized users/roles, ordinary internal program creation without a separate per-program development charge within agreed usage/hosting limits; pricing, seat definition and quotas remain undecided.
+- Clarified that private internal-use tools do not automatically require commercial marketplace IP clearance. Products intentionally offered for sale through GreenCo enter the separate commercial rights/release process.
+- Added an HTTP regression test for the route and key scope/limitation disclosures.
+- This is a public service description only. No model-backed development runtime, business tenant workspace, subscription billing or production deployment was activated. Changes are on `feature/business-operations-custom-development`, stacked on draft PR #25; not merged or deployed.
+
 ## Work history
 
 ### 2026-12-02 — Initial Render deployment
