@@ -33,3 +33,9 @@ Do not enable public customer accounts, confidential client submissions, payment
 
 ## Current state
 This document defines the target architecture and secret-file format. The existing deployed application still uses Google OIDC until the local-auth implementation is merged, deployed, and verified. Do not treat this redesign as active authentication yet.
+
+
+## Main website login experience (corrected requirement)
+The main GreenCo website uses a conventional email/username + password sign-in as the default entry point for registered users. Passkeys, hardware security keys, authenticator-app TOTP, and recovery codes are additional opt-in account-security methods, not mandatory barriers for every ordinary user. Users who enroll an additional factor must complete it at sign-in. GreenCo may require step-up MFA for owner/admin accounts and sensitive actions (account recovery, credential changes, confidential-data export, role changes, key management, database administration, and financial approvals), regardless of ordinary-user preferences.
+
+Use role-based authorization after sign-in: ordinary customer, project collaborator, staff/operator, and owner/admin. A normal login must never grant administrator privileges. Owner/admin identities remain restricted to the two explicitly approved owners. Customer registration and customer account access remain disabled until tenant isolation, privacy, recovery, and data protections are implemented and tested.
