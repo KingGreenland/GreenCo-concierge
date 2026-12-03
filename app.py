@@ -17,6 +17,7 @@ import health_safety
 import health_monitor
 import health_context
 import health_evaluation
+import critical_event_detection
 import human_connection_flow
 import owner_auth
 from dataclasses import asdict
@@ -112,7 +113,7 @@ class Handler(BaseHTTPRequestHandler):
             "base-uri 'self'; form-action 'self' mailto:; "
             + ("frame-ancestors 'self'" if request_path == "/concierge-widget" else "frame-ancestors 'none'")
         )
-        self.send_header("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+        self.send_header("Permissions-Policy", "camera=(), microphone=(), geolocation=(self)" if request_path == "/emergency-call" else "camera=(), microphone=(), geolocation=()")
         if no_store or content_type == "application/json":
             self.send_header("Cache-Control", "no-store")
         self.end_headers()
@@ -631,6 +632,21 @@ class Handler(BaseHTTPRequestHandler):
                 return
             try:
                 result = health_monitor.analyze_health_observations(payload.get("observations"))
+                self.json_response(200, result)
+            except ValueError as exc:
+                self.json_response(400, {"error": str(exc)})
+            return
+        if path == "/api/health/critical-event":
+            # Structured AHA warning-sign screen; not diagnosis or autonomous dispatch.
+            if rate_limited(self.client_address[0]):
+                self.json_response(429, {"error": "Please pause briefly before trying another request."})
+                return
+            payload = self.read_json(8000)
+            if not isinstance(payload, dict):
+                self.json_response(400, {"error": "Provide structured health observations."})
+                return
+            try:
+                result = critical_event_detection.screen_critical_event(payload)
                 self.json_response(200, result)
             except ValueError as exc:
                 self.json_response(400, {"error": str(exc)})
