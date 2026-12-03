@@ -251,8 +251,10 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_header("Set-Cookie", owner_auth.STATE_COOKIE + "=" + state + "." + nonce + "; Max-Age=" + str(owner_auth.STATE_TTL_SECONDS) + "; Path=/auth/callback; Secure; HttpOnly; SameSite=Lax")
                 self.send_header("Cache-Control", "no-store")
                 self.end_headers()
+                return
             except Exception:
                 self.respond(503, "text/plain", "Google owner sign-in is unavailable.", no_store=True)
+                return
         elif path == "/auth/callback":
             query = parse_qs(urlparse(self.path).query)
             state = (query.get("state") or [""])[0]
@@ -276,21 +278,26 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_header("Set-Cookie", owner_auth.STATE_COOKIE + "=; Max-Age=0; Path=/auth/callback; Secure; HttpOnly; SameSite=Lax")
                 self.send_header("Cache-Control", "no-store")
                 self.end_headers()
+                return
             except PermissionError:
                 self.respond(403, "text/plain", "This Google account is not authorized for GreenCo administration.", no_store=True)
+                return
             except Exception:
                 self.respond(400, "text/plain", "Google sign-in could not be verified. Return to the admin page and try again.", no_store=True)
+                return
         elif path == "/auth/logout":
             self.send_response(303)
             self.send_header("Location", "/admin")
             self.send_header("Set-Cookie", owner_auth.SESSION_COOKIE + "=; Max-Age=0; Path=/; Secure; HttpOnly; SameSite=Strict")
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
+            return
         if path == "/huggingface":
             self.send_response(302)
             self.send_header("Location", "https://huggingface.co/KingGreenland")
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
+            return
         elif path == "/member":
             try:
                 page = (ROOT / "member.html").read_text(encoding="utf-8")
