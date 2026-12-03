@@ -574,7 +574,7 @@ class Handler(BaseHTTPRequestHandler):
                     "inquiry_storage": storage_ready,
                     "admin_queue": storage_ready and owner_auth.configured(),
                     "owner_authentication": owner_auth.configured(),
-                    "accounts": bool(database.database_url()), "member_profile_encryption": bool(os.environ.get("MEMBER_DATA_ENCRYPTION_KEY")), "payments": False, "transaction_billing": False, "provider_webhooks": False, "participation_registration": participation_intake_enabled(), "ai_agent_runtime": False, "program_creation_planning": True, "program_code_generation": False, "program_code_execution": False, "program_deployment": False, "game_creation_planning": True, "game_starter_template_generation": True, "game_source_code_generation": False, "game_builds": False, "game_publishing": False, "bidding_event_planning": True, "live_bid_collection": False, "automated_bid_awards": False, "ip_clearance_gate": False, "ip_clearance_database_connected": db_connected, "independent_ip_guard_token_configured": bool(independent_ip_guard_token()), "independent_ip_guard_active": False
+                    "accounts": bool(database.database_url()), "member_profile_encryption": bool(os.environ.get("MEMBER_DATA_ENCRYPTION_KEY")), "payments": False, "transaction_billing": False, "provider_webhooks": False, "participation_registration": participation_intake_enabled(), "ai_agent_runtime": False, "program_creation_planning": True, "program_code_generation": False, "program_code_execution": False, "program_deployment": False, "game_creation_planning": True, "game_starter_template_generation": True, "game_source_code_generation": False, "game_builds": False, "game_publishing": False, "bidding_event_planning": True, "advisory_bid_evaluation": True, "live_bid_collection": False, "automated_bid_awards": False, "ip_clearance_gate": False, "ip_clearance_database_connected": db_connected, "independent_ip_guard_token_configured": bool(independent_ip_guard_token()), "independent_ip_guard_active": False
                 },
                 # These flags remain false until each payment rail is integrated,
                 # provider-approved, tested and explicitly enabled for launch.
@@ -602,6 +602,27 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlparse(self.path).path.rstrip("/")
+        if path == "/api/admin/bidding/evaluate":
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            if rate_limited(self.client_address[0], bucket_name="bid-evaluation", maximum=10):
+                self.json_response(429, {"error": "Bid evaluation limit reached. Please wait before trying again."})
+                return
+            payload = self.read_json(16000)
+            if not isinstance(payload, dict):
+                self.json_response(400, {"error": "A valid bidding evaluation is required"})
+                return
+            try:
+                self.json_response(200, bidding_engine.evaluate_bids(payload))
+            except bidding_engine.BiddingRequestError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception:
+                self.json_response(500, {"error": "Bid evaluation could not be completed"})
+            return
         if path in ("/api/games/plan", "/api/bidding/plan"):
             bucket = "game-plan" if path == "/api/games/plan" else "bidding-plan"
             if not self.same_origin_request():
