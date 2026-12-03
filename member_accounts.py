@@ -9,6 +9,7 @@ import json
 import os
 import secrets
 import smtplib
+import threading
 import uuid
 from email.message import EmailMessage
 from urllib.parse import quote
@@ -485,13 +486,18 @@ def request_password_reset(email):
         with database.connection() as conn:
             conn.execute("DELETE FROM member_password_resets WHERE token_hash=%s", (token_digest,))
         raise RuntimeError("Password recovery email is not configured")
-    reset_url = base_url + "/member/reset-password?token=" + quote(token, safe="")
-    try:
-        _send_recovery_email(email, reset_url)
-    except Exception:
-        with database.connection() as conn:
-            conn.execute("DELETE FROM member_password_resets WHERE token_hash=%s", (token_digest,))
-        raise
+    reset_url = base_url + "/member?token=" + quote(token, safe="")
+    def deliver():
+        try:
+            _send_recovery_email(email, reset_url)
+        except Exception:
+            # Do not leave a valid reset token behind if delivery fails.
+            try:
+                with database.connection() as conn:
+                    conn.execute("DELETE FROM member_password_resets WHERE token_hash=%s", (token_digest,))
+            except Exception:
+                pass
+    threading.Thread(target=deliver, name="greenco-password-reset-email", daemon=True).start()
     return True
 
 
