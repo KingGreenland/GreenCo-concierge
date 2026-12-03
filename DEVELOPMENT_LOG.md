@@ -241,3 +241,11 @@ At the start of future GreenCo Concierge development sessions:
 - Gmail compose handoff is implemented in source; it does not connect to or read a Gmail mailbox. Gmail API and Microsoft 365 OAuth adapters remain future integrations requiring explicit provider authorization and secure token storage.
 - No credentials, provider links, SMTP configuration, external sends, paid resources, merge or production deploy were performed.
 - Next: run full CI, fix any failures, review provider integration boundaries, then configure a no-cost/approved SMTP provider in Render only after the owner chooses one. Do not ask for credentials in chat.
+
+
+### 2026-12-03 — Greenmail naming and @greenmail.com address format
+- Rebranded the feature as Greenmail; removed Gmail compose-specific UI and helper references.
+- Added `greenmail_address(username)` validation/formatting and the intended `username@greenmail.com` identity.
+- Added canonical `/greenmail` route and kept `/email` as an alias; updated site-wide navigation and service status.
+- Documented that mailbox provisioning, inbound mail and hosted webmail are not active. Domain control, DNS MX/SPF/DKIM/DMARC, mail hosting, per-user credentials, abuse controls and live end-to-end tests must be completed before issuing usable mailboxes.
+- No domain purchase, service subscription, mailbox creation, email send, merge or deployment occurred.
