@@ -22,6 +22,11 @@ class MemberApiContractTests(unittest.TestCase):
         self.assertIn('member_accounts.verify_member_password(member_id', app)
         self.assertIn('member_accounts.delete_account(member_id)', app)
 
+    def test_member_page_has_a_valid_evolution_proposal_container(self):
+        page = (ROOT / "member.html").read_text(encoding="utf-8")
+        self.assertIn('<div id="proposal" aria-live="polite"></div>', page)
+        self.assertNotIn('</form>div id="proposal"', page)
+
     def test_member_and_emergency_pages_are_not_overlaid(self):
         app = (ROOT / "app.py").read_text(encoding="utf-8")
         self.assertIn('"/emergency-call", "/member"', app)
