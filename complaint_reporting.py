@@ -23,6 +23,10 @@ ALLOWED_TYPES = {
     "scam", "impersonation", "payment_fraud", "account_takeover",
     "phishing", "non_delivery", "extortion", "other",
 }
+ALLOWED_MEDIA_TYPES = {
+    "application/pdf", "image/jpeg", "image/png", "image/gif", "image/webp",
+    "text/plain", "message/rfc822", "application/octet-stream",
+}
 
 
 class ComplaintValidationError(ValueError):
@@ -114,6 +118,8 @@ def _evidence_items(items):
             raise ComplaintValidationError("Invalid evidence item")
         filename = _text(item, "filename", 180, True)
         media_type = _text(item, "media_type", 120, True).lower()
+        if media_type not in ALLOWED_MEDIA_TYPES:
+            raise ComplaintValidationError("Evidence file type is not supported")
         encoded = item.get("content_base64")
         if not isinstance(encoded, str) or not encoded:
             raise ComplaintValidationError("Evidence file content is required")
