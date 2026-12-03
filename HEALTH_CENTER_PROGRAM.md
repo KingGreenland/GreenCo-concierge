@@ -48,3 +48,15 @@ An autonomous concierge-to-911 voice call is not implemented. It would require a
 The emergency page automatically inserts the one-time device coordinates, reported accuracy, and capture timestamp into the prepared dispatcher statement after the user explicitly requests location. Coordinates are not transmitted to GreenCo and may be approximate. They do not establish a street address, apartment, floor, entrance, or access instructions.
 
 The current application does not yet expose a verified member display-name/profile field to the emergency page. Therefore the name remains an editable caller-entered field rather than hard-coding the site owner’s name into a page used by all members. A future profile integration must retrieve the authenticated member’s verified display name server-side, protect it from spoofing, and allow correction if the profile is stale.
+
+
+### Per-member personal Concierge identity and emergency profile
+Emergency personalization is scoped to the individual member's own independently built/evolved Concierge instance. It is not populated from a shared GreenCo owner identity or a global profile. The member's authenticated Concierge instance may use only that member's verified, explicitly authorized profile fields:
+- preferred full name and optional identifying details the member chooses to share;
+- saved home/current address and optional unit, floor, building, entrance, and access instructions;
+- emergency contacts and callback details, only where provided and authorized;
+- fresh, one-time device coordinates, reported accuracy, and capture timestamp when the member or authorized workflow explicitly requests location.
+
+Profile address and fresh device coordinates must be labelled separately; a saved address must not be represented as the device's current location, and GPS coordinates must not be presented as a verified street address. The member must be able to review/correct the dispatcher statement before a human caller reads it, unless a separately authorized and legally supported emergency dispatch workflow is later implemented. Each member's profile, health data, contacts, and location must be tenant-isolated and inaccessible to other members and their Concierge instances.
+
+Implementation status: the current application has no general member sign-in/profile service or tenant-scoped emergency profile store. The existing Google OIDC path is an owner/admin authorization path, not a general member profile system. Therefore this PR does not yet auto-populate member names, saved addresses, or emergency contacts. The emergency page currently accepts those details from the caller and inserts only the explicitly requested one-time device coordinates into the statement. Do not treat this feature as a completed member-profile integration.
