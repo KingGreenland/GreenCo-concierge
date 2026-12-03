@@ -24,8 +24,7 @@ ALLOWED_FIELDS = {
         "work_style_enabled", "planning_style_enabled", "initiative_enabled",
         "feedback_style_enabled", "accessibility_enabled", "plain_language_enabled",
         "captions_enabled", "reduced_motion_enabled", "evolution_suggestions_enabled",
-                "connectivity_suggestions_enabled", "multi_link_enabled", "relay_discovery_enabled",
-                "relay_upload_opt_in", "allow_metered", "connectivity_suggestions_enabled",
+                "connectivity_suggestions_enabled",
     },
 }
 ENUMS = {
@@ -81,7 +80,8 @@ def validate_preferences(value):
                 "humor_enabled", "format_enabled", "interests_enabled", "goals_enabled",
                 "work_style_enabled", "planning_style_enabled", "initiative_enabled",
                 "feedback_style_enabled", "accessibility_enabled", "plain_language_enabled",
-                "captions_enabled", "reduced_motion_enabled", "evolution_suggestions_enabled",
+                "captions_enabled", "reduced_motion_enabled", "evolution_suggestions_enabled", "connectivity_suggestions_enabled",
+                "multi_link_enabled", "relay_discovery_enabled", "relay_upload_opt_in", "allow_metered",
             }:
                 if not isinstance(item, bool):
                     raise ValueError(field + " must be true or false.")
