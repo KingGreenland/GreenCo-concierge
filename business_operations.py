@@ -1,0 +1,194 @@
+"""Tenant-scoped Business Operations project intake and tracking.
+
+This module stores customer briefs only. It does not generate code, execute jobs,
+authorize spending, or deploy changes.
+"""
+import json
+import re
+import uuid
+
+import database
+
+
+PROJECT_STATES = {"submitted", "scoping", "design", "awaiting_customer_approval",
+                  "approved_for_build", "building", "testing",
+                  "awaiting_release_approval", "complete", "paused"}
+SECRET_PATTERNS = (
+    re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----", re.I),
+    re.compile(r"\b(?:api[_ -]?key|access[_ -]?token|password|secret)\s*[:=]", re.I),
+    re.compile(r"\bsk_(?:live|test)_[A-Za-z0-9]{8,}\b", re.I),
+)
+
+
+class BusinessProjectError(ValueError):
+    pass
+
+
+def initialize():
+    with database.connection() as conn:
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS business_workspaces (
+                workspace_id UUID PRIMARY KEY,
+                owner_member_id UUID NOT NULL REFERENCES member_accounts(member_id) ON DELETE CASCADE,
+                business_name VARCHAR(160) NOT NULL,
+                business_name_key VARCHAR(160) NOT NULL,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                UNIQUE(owner_member_id, business_name_key)
+            )
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS business_projects (
+                project_id UUID PRIMARY KEY,
+                workspace_id UUID NOT NULL REFERENCES business_workspaces(workspace_id) ON DELETE CASCADE,
+                created_by_member_id UUID NOT NULL REFERENCES member_accounts(member_id) ON DELETE CASCADE,
+                title VARCHAR(160) NOT NULL,
+                description TEXT NOT NULL,
+                objectives TEXT NOT NULL DEFAULT '',
+                current_workflow TEXT NOT NULL DEFAULT '',
+                existing_systems TEXT NOT NULL DEFAULT '',
+                constraints TEXT NOT NULL DEFAULT '',
+                requested_capabilities JSONB NOT NULL DEFAULT '[]'::jsonb,
+                status VARCHAR(40) NOT NULL DEFAULT 'submitted'
+                    CHECK (status IN ('submitted','scoping','design','awaiting_customer_approval',
+                                      'approved_for_build','building','testing',
+                                      'awaiting_release_approval','complete','paused')),
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            )
+        """)
+        conn.execute("CREATE INDEX IF NOT EXISTS business_projects_workspace_idx ON business_projects(workspace_id, created_at DESC)")
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS business_project_events (
+                event_id BIGSERIAL PRIMARY KEY,
+                project_id UUID NOT NULL REFERENCES business_projects(project_id) ON DELETE CASCADE,
+                actor_member_id UUID REFERENCES member_accounts(member_id) ON DELETE SET NULL,
+                event_type VARCHAR(48) NOT NULL,
+                details JSONB NOT NULL DEFAULT '{}'::jsonb,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            )
+        """)
+        conn.execute("CREATE INDEX IF NOT EXISTS business_project_events_idx ON business_project_events(project_id, created_at DESC)")
+
+
+def _field(data, key, maximum, required=False):
+    value = data.get(key, "")
+    if not isinstance(value, str):
+        raise BusinessProjectError(key.replace("_", " ").capitalize() + " must be text.")
+    value = value.strip()
+    if required and not value:
+        raise BusinessProjectError(key.replace("_", " ").capitalize() + " is required.")
+    if len(value) > maximum:
+        raise BusinessProjectError(key.replace("_", " ").capitalize() + " is too long.")
+    if any(pattern.search(value) for pattern in SECRET_PATTERNS):
+        raise BusinessProjectError("The brief appears to contain a password, secret or API credential. Remove credentials and submit the requirements without them.")
+    return value
+
+
+def validate_project(data):
+    if not isinstance(data, dict):
+        raise BusinessProjectError("A valid business project brief is required.")
+    business_name = _field(data, "business_name", 160, required=True)
+    title = _field(data, "title", 160) or "Business development request"
+    description = _field(data, "description", 12000, required=True)
+    objectives = _field(data, "objectives", 4000)
+    current_workflow = _field(data, "current_workflow", 4000)
+    existing_systems = _field(data, "existing_systems", 2000)
+    constraints = _field(data, "constraints", 3000)
+    capabilities = data.get("requested_capabilities", [])
+    if not isinstance(capabilities, list) or len(capabilities) > 12:
+        raise BusinessProjectError("Choose no more than 12 requested capabilities.")
+    clean_capabilities = []
+    for item in capabilities:
+        if not isinstance(item, str) or not item.strip() or len(item.strip()) > 100:
+            raise BusinessProjectError("Each requested capability must be a short text label.")
+        label = item.strip()
+        if any(pattern.search(label) for pattern in SECRET_PATTERNS):
+            raise BusinessProjectError("Remove credentials from requested capability labels.")
+        if label not in clean_capabilities:
+            clean_capabilities.append(label)
+    return {
+        "business_name": business_name,
+        "business_name_key": business_name.casefold(),
+        "title": title,
+        "description": description,
+        "objectives": objectives,
+        "current_workflow": current_workflow,
+        "existing_systems": existing_systems,
+        "constraints": constraints,
+        "requested_capabilities": clean_capabilities,
+    }
+
+
+def create_project(member_id, data):
+    try:
+        owner_id = uuid.UUID(str(member_id))
+    except (ValueError, TypeError, AttributeError) as exc:
+        raise BusinessProjectError("A valid signed-in business account is required.") from exc
+    clean = validate_project(data)
+    project_id = uuid.uuid4()
+    with database.connection() as conn:
+        workspace = conn.execute("""
+            INSERT INTO business_workspaces (
+                workspace_id, owner_member_id, business_name, business_name_key
+            ) VALUES (%s, %s, %s, %s)
+            ON CONFLICT (owner_member_id, business_name_key)
+            DO UPDATE SET updated_at = NOW()
+            RETURNING workspace_id
+        """, (uuid.uuid4(), owner_id, clean["business_name"], clean["business_name_key"])).fetchone()
+        row = conn.execute("""
+            INSERT INTO business_projects (
+                project_id, workspace_id, created_by_member_id, title, description,
+                objectives, current_workflow, existing_systems, constraints,
+                requested_capabilities, status
+            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb, 'submitted')
+            RETURNING project_id, workspace_id, title, description, objectives,
+                      current_workflow, existing_systems, constraints,
+                      requested_capabilities, status, created_at, updated_at
+        """, (
+            project_id, workspace["workspace_id"], owner_id, clean["title"],
+            clean["description"], clean["objectives"], clean["current_workflow"],
+            clean["existing_systems"], clean["constraints"],
+            json.dumps(clean["requested_capabilities"]),
+        )).fetchone()
+        conn.execute("""
+            INSERT INTO business_project_events(project_id, actor_member_id, event_type, details)
+            VALUES (%s, %s, 'project_submitted', %s::jsonb)
+        """, (project_id, owner_id, json.dumps({"business_name": clean["business_name"]})))
+        result = dict(row)
+        result["business_name"] = clean["business_name"]
+        return result
+
+
+def list_projects(member_id, limit=50):
+    owner_id = uuid.UUID(str(member_id))
+    with database.connection() as conn:
+        rows = conn.execute("""
+            SELECT p.project_id, p.workspace_id, w.business_name, p.title, p.description,
+                   p.objectives, p.current_workflow, p.existing_systems, p.constraints,
+                   p.requested_capabilities, p.status, p.created_at, p.updated_at
+            FROM business_projects p
+            JOIN business_workspaces w ON w.workspace_id = p.workspace_id
+            WHERE w.owner_member_id = %s
+            ORDER BY p.created_at DESC
+            LIMIT %s
+        """, (owner_id, max(1, min(int(limit), 100)))).fetchall()
+        return [dict(row) for row in rows]
+
+
+def get_project(member_id, project_id):
+    owner_id = uuid.UUID(str(member_id))
+    try:
+        project_uuid = uuid.UUID(str(project_id))
+    except (ValueError, TypeError, AttributeError):
+        return None
+    with database.connection() as conn:
+        row = conn.execute("""
+            SELECT p.project_id, p.workspace_id, w.business_name, p.title, p.description,
+                   p.objectives, p.current_workflow, p.existing_systems, p.constraints,
+                   p.requested_capabilities, p.status, p.created_at, p.updated_at
+            FROM business_projects p
+            JOIN business_workspaces w ON w.workspace_id = p.workspace_id
+            WHERE p.project_id = %s AND w.owner_member_id = %s
+        """, (project_uuid, owner_id)).fetchone()
+        return dict(row) if row else None
