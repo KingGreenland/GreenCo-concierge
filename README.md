@@ -193,6 +193,10 @@ GitHub Actions workflow [uptime-monitor.yml](.github/workflows/uptime-monitor.ym
 
 See [STEP_ONE_COMPLETION_LOG_2026-12-03.md](STEP_ONE_COMPLETION_LOG_2026-12-03.md) for the current Step One status and the connection, backup, health-check configuration and recovery items to revisit. Step One remains open until those checks are completed.
 
+## Owner-only administrator authentication
+
+The administrator workspace and IP clearance console now use Google OpenID Connect owner sign-in with an exact allowlist stored in private Render environment variables. Shared bearer-token authentication has been removed from administrator routes. Setup and activation steps are documented in [OWNER_AUTH_SETUP.md](OWNER_AUTH_SETUP.md). Google OAuth credentials and the session-signing secret still need to be configured in Render before owner sign-in can be activated and live-tested.
+
 ## Database and data security checkpoint
 
 Step Two audit findings and remaining verification tasks are recorded in [STEP_TWO_DATA_SECURITY_AUDIT_2026-12-03.md](STEP_TWO_DATA_SECURITY_AUDIT_2026-12-03.md). Initial verification succeeded: CodeQL analysis run #7, regression test run #319, and public uptime monitor run #2 all passed. The monitor confirmed application health, PostgreSQL connectivity (`database_connected: true`) and the unauthenticated admin boundary. Dependabot is configured for weekly Python and GitHub Actions checks. GitHub secret-scanning settings/history scan, Dependabot alert review, database backup/restore, database role permissions and additional privacy safeguards remain open. The hosted management connection is blocked by the database's empty external IP allowlist; preserve that restriction.
