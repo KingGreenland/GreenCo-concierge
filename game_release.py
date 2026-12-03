@@ -1,0 +1,138 @@
+"""Release readiness gates and GreenCo game-sale commission preview.
+
+This module evaluates submitted evidence flags; it does not certify a title,
+grant platform access, publish a game, collect money, or issue payouts.
+"""
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+
+GREENCO_COMMISSION_RATE = Decimal("0.05")
+COMMON_RELEASE_GATES = (
+    "source_project_archived",
+    "build_artifact_verified",
+    "automated_qa_passed",
+    "security_privacy_review_passed",
+    "ip_and_asset_rights_cleared",
+    "age_rating_and_store_metadata_complete",
+    "creator_publishing_agreement_signed",
+    "human_release_approval",
+)
+PLATFORM_GATES = {
+    "playstation5": (
+        "platform_partner_approved",
+        "platform_agreement_executed",
+        "authorized_ps5_sdk_and_hardware",
+        "native_ps5_build_verified",
+        "sony_platform_certification_passed",
+    ),
+    "xbox_series": (
+        "platform_partner_approved",
+        "platform_agreement_executed",
+        "authorized_xbox_gdk_and_hardware",
+        "native_xbox_build_verified",
+        "xbox_platform_certification_passed",
+    ),
+    "nintendo_switch2": (
+        "platform_partner_approved",
+        "platform_agreement_executed",
+        "authorized_nintendo_sdk_and_hardware",
+        "native_nintendo_build_verified",
+        "nintendo_platform_certification_passed",
+    ),
+    "nintendo_switch": (
+        "platform_partner_approved",
+        "platform_agreement_executed",
+        "authorized_nintendo_sdk_and_hardware",
+        "native_nintendo_build_verified",
+        "nintendo_platform_certification_passed",
+    ),
+}
+
+
+class GameReleaseError(ValueError):
+    pass
+
+
+def evaluate_release_readiness(payload):
+    """Return blockers for a proposed release; evidence flags are not verified here."""
+    if not isinstance(payload, dict):
+        raise GameReleaseError("Provide a release checklist.")
+    platforms = payload.get("platforms")
+    if not isinstance(platforms, list) or not platforms or len(platforms) > 20:
+        raise GameReleaseError("Select at least one supported target platform.")
+    if any(not isinstance(item, str) or not item.strip() for item in platforms):
+        raise GameReleaseError("Platform identifiers must be non-empty strings.")
+    if len(set(platforms)) != len(platforms):
+        raise GameReleaseError("Duplicate target platforms are not allowed.")
+
+    evidence = payload.get("evidence")
+    if not isinstance(evidence, dict):
+        raise GameReleaseError("Provide release evidence status flags.")
+    required = list(COMMON_RELEASE_GATES)
+    for platform in platforms:
+        required.extend(PLATFORM_GATES.get(platform, ()))
+        if platform == "web_html5":
+            required.append("web_build_verified")
+    blockers = [gate for gate in required if evidence.get(gate) is not True]
+    return {
+        "kind": "game_release_readiness",
+        "status": "blocked" if blockers else "evidence_complete_pending_independent_verification",
+        "selected_platforms": platforms,
+        "missing_gates": blockers,
+        "evidence_flags_are_self_reported": True,
+        "independent_verification_required": True,
+        "publishing_authorized": False,
+        "payment_collection_authorized": False,
+        "note": (
+            "A completed checklist is not platform certification or legal clearance. "
+            "GreenCo must independently verify the evidence and a human must approve release."
+        ),
+    }
+
+
+def calculate_greenmail_commission(payload):
+    """Preview GreenCo's 5% share from settled sale proceeds; never moves money."""
+    if not isinstance(payload, dict):
+        raise GameReleaseError("Provide a settled sale breakdown.")
+    if payload.get("settlement_confirmed") is not True:
+        raise GameReleaseError("Commission can only be calculated after settlement is confirmed.")
+
+    def amount(key):
+        value = payload.get(key, "0")
+        try:
+            result = Decimal(str(value))
+        except (InvalidOperation, ValueError):
+            raise GameReleaseError(f"{key} must be a valid non-negative amount.")
+        if not result.is_finite() or result < 0:
+            raise GameReleaseError(f"{key} must be a valid non-negative amount.")
+        return result.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+    gross = amount("gross_sales")
+    tax = amount("sales_tax")
+    refunds = amount("refunds")
+    store_fees = amount("platform_store_fees")
+    payment_fees = amount("payment_processing_fees")
+    deductions = tax + refunds + store_fees + payment_fees
+    if deductions > gross:
+        raise GameReleaseError("Deductions cannot exceed gross sales.")
+    settled_net = (gross - deductions).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    commission = (settled_net * GREENCO_COMMISSION_RATE).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    creator = (settled_net - commission).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    return {
+        "kind": "game_sale_commission_preview",
+        "currency": str(payload.get("currency") or "USD").upper(),
+        "gross_sales": f"{gross:.2f}",
+        "deductions": {
+            "sales_tax": f"{tax:.2f}",
+            "refunds": f"{refunds:.2f}",
+            "platform_store_fees": f"{store_fees:.2f}",
+            "payment_processing_fees": f"{payment_fees:.2f}",
+        },
+        "settled_net_receipts": f"{settled_net:.2f}",
+        "greenco_commission_rate": "5.00%",
+        "greenco_commission": f"{commission:.2f}",
+        "creator_net_before_other_contractual_adjustments": f"{creator:.2f}",
+        "calculation_basis": "5% of confirmed settled receipts after sales tax, refunds, platform store fees and payment processing fees.",
+        "automatic_collection": False,
+        "automatic_payout": False,
+        "payment_provider_connected": False,
+    }
