@@ -466,6 +466,11 @@ def request_password_reset(email):
     The caller must always return the same public response for known and unknown emails.
     """
     email = _email(email)
+    # If the trusted public origin is not configured, do not create a usable token.
+    # The HTTP layer still returns the same neutral response for every address.
+    base_url = os.environ.get("PUBLIC_BASE_URL", "").strip().rstrip("/")
+    if not base_url.startswith("https://") or any(c in base_url for c in "\\r\\n"):
+        return False
     token = secrets.token_urlsafe(48)
     token_digest = _session_hash(token)
     with database.connection() as conn:
@@ -481,11 +486,6 @@ def request_password_reset(email):
                VALUES(%s,%s,NOW() + (%s * INTERVAL '1 second'))""",
             (token_digest, row["member_id"], PASSWORD_RESET_TTL_SECONDS),
         )
-    base_url = os.environ.get("PUBLIC_BASE_URL", "").strip().rstrip("/")
-    if not base_url.startswith("https://"):
-        with database.connection() as conn:
-            conn.execute("DELETE FROM member_password_resets WHERE token_hash=%s", (token_digest,))
-        raise RuntimeError("Password recovery email is not configured")
     reset_url = base_url + "/member?token=" + quote(token, safe="")
     def deliver():
         try:
