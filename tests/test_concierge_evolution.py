@@ -1,0 +1,38 @@
+import unittest
+import concierge_evolution as evolution
+
+
+class ConciergeEvolutionTests(unittest.TestCase):
+    def test_feedback_requires_member_confirmation(self):
+        with self.assertRaises(PermissionError):
+            evolution.create_evolution_proposal({}, {"conversation": {"tone": "warm"}}, member_confirmed=False)
+
+    def test_proposal_does_not_apply_automatically(self):
+        proposal = evolution.create_evolution_proposal(
+            {"conversation": {"tone": "direct"}},
+            {"conversation": {"detail_level": "detailed"}, "interests": {"topics": ["robotics"]}},
+            member_confirmed=True,
+        )
+        self.assertEqual(proposal["status"], "awaiting_member_approval")
+        self.assertFalse(proposal["applies_automatically"])
+        self.assertEqual(proposal["proposed_preferences"]["conversation"]["tone"], "direct")
+
+    def test_approval_versions_and_preserves_rollback(self):
+        old = {"conversation": {"tone": "direct"}}
+        proposal = evolution.create_evolution_proposal(old, {"conversation": {"tone": "warm"}}, member_confirmed=True)
+        result = evolution.approve_evolution(old, proposal, member_approved=True, current_version=4)
+        self.assertEqual(result["profile_version"], 5)
+        self.assertEqual(result["previous_preferences"], old)
+        self.assertTrue(result["rollback_available"])
+
+    def test_rollback_requires_approval(self):
+        with self.assertRaises(PermissionError):
+            evolution.rollback_evolution({}, member_approved=False)
+
+    def test_sensitive_or_unknown_preference_fields_rejected(self):
+        with self.assertRaises(ValueError):
+            evolution.validate_preferences({"conversation": {"political_affiliation": "x"}})
+
+
+if __name__ == "__main__":
+    unittest.main()
