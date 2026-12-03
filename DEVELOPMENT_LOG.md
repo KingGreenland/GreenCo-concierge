@@ -229,3 +229,15 @@ At the start of future GreenCo Concierge development sessions:
 - Draft PR #21 remains unmerged. No production database migration, live email, or Render deployment was performed.
 
 - Added best-effort asynchronous security-notification emails after password reset, backup-code generation and backup-code recovery. SMTP configuration is shared with reset-email delivery.
+
+
+### 2026-12-03 — Provider-neutral GreenCo Email Studio
+- Created feature branch `feature/universal-email-service` from `feature/emergency-dispatch-script`; the existing draft PR and production branch were not changed.
+- Added `email_service.py` as the shared email message/transport boundary. It validates single recipients and headers, produces text and HTML variants, generates Gmail compose handoff URLs, reports provider readiness and sends through configured SMTP using STARTTLS.
+- Added `email.html` at `/email`, with a branded GreenCo composer, Gmail and default-mail-app draft actions, copy action and formal correspondence template. The site-wide public-page link opens Email Studio.
+- Added `GET /api/email/status` and owner-authenticated, same-origin, rate-limited `POST /api/email/send`. The server does not expose a public open relay.
+- Routed member password-reset and account-security notification email through the shared SMTP adapter.
+- Added `tests/test_email_service.py` and HTTP tests in `tests/test_app.py`.
+- Gmail compose handoff is implemented in source; it does not connect to or read a Gmail mailbox. Gmail API and Microsoft 365 OAuth adapters remain future integrations requiring explicit provider authorization and secure token storage.
+- No credentials, provider links, SMTP configuration, external sends, paid resources, merge or production deploy were performed.
+- Next: run full CI, fix any failures, review provider integration boundaries, then configure a no-cost/approved SMTP provider in Render only after the owner chooses one. Do not ask for credentials in chat.
