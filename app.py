@@ -642,6 +642,7 @@ class Handler(BaseHTTPRequestHandler):
                 result = health_safety.assess_reported_symptoms(
                     payload.get("symptoms", ""),
                     age_years=payload.get("age_years"),
+                    emergency_location=payload.get("emergency_location"),
                 )
                 self.json_response(200, result)
             except ValueError as exc:
