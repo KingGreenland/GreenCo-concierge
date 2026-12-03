@@ -222,3 +222,17 @@ Do not merge/deploy the entire feature chain as an unreviewed production change.
 - Code is staged on `feature/emergency-dispatch-script`, not merged to `main` and not deployed. Production recovery requires email-provider setup, end-to-end delivery/reset/recovery tests, and release approval.
 
 - Additional safeguard: best-effort security notification emails are sent after password reset, backup-code generation, and backup-code account recovery when SMTP is configured. Delivery is asynchronous and does not block recovery.
+
+
+## 2026-12-03 — Email Studio feature branch (not deployed)
+
+- Working branch: `feature/universal-email-service`.
+- Added `email_service.py`: shared message validation, plain-text/HTML formatting, Gmail compose URL generation, provider status, and STARTTLS SMTP delivery adapter.
+- Added `email.html` and the `/email` route. A site-wide Email Studio link is injected into public pages. The composer offers Gmail draft, default mail application draft, copy, and a reusable formal GreenCo correspondence template.
+- Added `GET /api/email/status` with truthful connector status. It reports Gmail compose support but does not claim Gmail API mailbox access or Microsoft 365 connection.
+- Added owner-authenticated, same-origin, rate-limited `POST /api/email/send`. Public visitors cannot use GreenCo as an open SMTP relay.
+- Account password-recovery messages and security notices now use the shared email transport.
+- Added unit tests for formatting, recipient/header validation, Gmail compose URL, SMTP STARTTLS dispatch and fail-closed configuration, plus HTTP tests for the composer and status endpoint.
+- Provider status: Gmail compose is a draft handoff only. Gmail API, Microsoft 365/Outlook and other provider OAuth connections are not configured. The Code Creator's future integration work can add reviewed provider adapters behind the shared contract; no autonomous code-creator integration runtime is represented as active.
+- No SMTP provider credentials were added, no mailbox was connected, no email was sent, no spending occurred, and no production deployment was triggered.
+- Automated test execution for this feature branch is pending CI. Live email delivery and external provider authorization remain untested.
