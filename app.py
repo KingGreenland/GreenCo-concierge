@@ -7,9 +7,10 @@ import time
 from collections import defaultdict, deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 import database
+import owner_auth
 
 STARTED_AT = time.time()
 VERSION = "0.8.5"
@@ -104,12 +105,15 @@ class Handler(BaseHTTPRequestHandler):
         except (UnicodeDecodeError, json.JSONDecodeError):
             return None
 
+    def authenticated_email(self):
+        origin = self.headers.get("Origin")
+        host = self.headers.get("Host", "")
+        if origin and origin not in ("https://" + host, "http://" + host):
+            return None
+        return owner_auth.session_email(self.headers.get("Cookie", ""))
+
     def authorized(self):
-        configured = admin_token()
-        supplied = self.headers.get("Authorization", "")
-        if not configured or not supplied.startswith("Bearer "):
-            return False
-        return hmac.compare_digest(supplied[7:], configured)
+        return self.authenticated_email() is not None
 
     def independent_guard_authorized(self):
         configured = independent_ip_guard_token()
@@ -120,6 +124,53 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urlparse(self.path).path.rstrip("/") or "/"
+        if path == "/auth/login":
+            if not owner_auth.configured():
+                self.respond(503, "text/plain", "Owner sign-in is not configured. Contact the GreenCo administrator.", no_store=True)
+                return
+            try:
+                state, nonce = owner_auth.new_state()
+                location = owner_auth.login_url(state, nonce)
+                self.send_response(302)
+                self.send_header("Location", location)
+                self.send_header("Set-Cookie", owner_auth.STATE_COOKIE + "=" + state + "." + nonce + "; Max-Age=600; Path=/auth/callback; Secure; HttpOnly; SameSite=Lax")
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+            except Exception:
+                self.respond(503, "text/plain", "Google owner sign-in is unavailable.", no_store=True)
+        elif path == "/auth/callback":
+            query = parse_qs(urlparse(self.path).query)
+            state = (query.get("state") or [""])[0]
+            code = (query.get("code") or [""])[0]
+            error = (query.get("error") or [""])[0]
+            from http.cookies import SimpleCookie
+            cookies = SimpleCookie()
+            cookies.load(self.headers.get("Cookie", ""))
+            state_value = cookies.get(owner_auth.STATE_COOKIE)
+            expected = state_value.value if state_value else ""
+            parts = expected.split(".", 1)
+            if error or not code or len(parts) != 2 or not hmac.compare_digest(state, parts[0]):
+                self.respond(400, "text/plain", "Google sign-in was cancelled or could not be verified. Return to the admin page and try again.", no_store=True)
+                return
+            try:
+                email = owner_auth.exchange_and_verify(code, parts[1])
+                session = owner_auth.make_session(email)
+                self.send_response(303)
+                self.send_header("Location", "/admin")
+                self.send_header("Set-Cookie", owner_auth.SESSION_COOKIE + "=" + session + "; Max-Age=" + str(owner_auth.SESSION_TTL_SECONDS) + "; Path=/; Secure; HttpOnly; SameSite=Strict")
+                self.send_header("Set-Cookie", owner_auth.STATE_COOKIE + "=; Max-Age=0; Path=/auth/callback; Secure; HttpOnly; SameSite=Lax")
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+            except PermissionError:
+                self.respond(403, "text/plain", "This Google account is not authorized for GreenCo administration.", no_store=True)
+            except Exception:
+                self.respond(400, "text/plain", "Google sign-in could not be verified. Return to the admin page and try again.", no_store=True)
+        elif path == "/auth/logout":
+            self.send_response(303)
+            self.send_header("Location", "/admin")
+            self.send_header("Set-Cookie", owner_auth.SESSION_COOKIE + "=; Max-Age=0; Path=/; Secure; HttpOnly; SameSite=Strict")
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
         if path in ("/", "/index.html"):
             try:
                 page = (ROOT / "index.html").read_text(encoding="utf-8")
@@ -172,7 +223,7 @@ class Handler(BaseHTTPRequestHandler):
             if not self.authorized():
                 self.json_response(401, {"error": "Administrator authentication required"})
             else:
-                self.json_response(200, {"authenticated": True})
+                self.json_response(200, {"authenticated": True, "email": self.authenticated_email()})
         elif path == "/api/admin/participation-products":
             if not self.authorized():
                 self.json_response(401, {"error": "Administrator authentication required"})
@@ -316,7 +367,8 @@ class Handler(BaseHTTPRequestHandler):
                     "website": True, "responsive_navigation": True,
                     "service_details": True, "inquiry_draft": True,
                     "inquiry_storage": storage_ready,
-                    "admin_queue": storage_ready and bool(admin_token()),
+                    "admin_queue": storage_ready and owner_auth.configured(),
+                    "owner_authentication": owner_auth.configured(),
                     "accounts": False, "payments": False, "transaction_billing": False, "provider_webhooks": False, "participation_registration": participation_intake_enabled(), "ai_agent_runtime": False, "ip_clearance_gate": False, "ip_clearance_database_connected": db_connected, "independent_ip_guard_token_configured": bool(independent_ip_guard_token()), "independent_ip_guard_active": False
                 },
                 # These flags remain false until each payment rail is integrated,
