@@ -100,7 +100,7 @@ class Handler(BaseHTTPRequestHandler):
         if content_type == "text/html" and request_path not in private_pages and "</body>" in body:
             body = body.replace(
                 "</body>",
-                '<a href="/email" style="position:fixed;left:16px;bottom:16px;z-index:9997;border:1px solid #baf47766;border-radius:24px;padding:11px 15px;background:#102219;color:#baf477;font:700 12px system-ui;text-decoration:none;box-shadow:0 8px 24px #0008">Email Studio</a>'
+                '<a href="/email" style="position:fixed;left:16px;bottom:16px;z-index:9997;border:1px solid #baf47766;border-radius:24px;padding:11px 15px;background:#102219;color:#baf477;font:700 12px system-ui;text-decoration:none;box-shadow:0 8px 24px #0008">Greenmail</a>'
                 '<div id="greenco-concierge-launcher" style="position:fixed;right:16px;bottom:16px;z-index:9998">'
                 '<button type="button" onclick="document.getElementById(\'greenco-concierge-frame\').style.display=\'block\';this.style.display=\'none\'" '
                 'style="border:0;border-radius:24px;padding:13px 18px;background:#baf477;color:#102016;font-weight:800;box-shadow:0 8px 24px #0008">Ask GreenCo</button></div>'
