@@ -32,6 +32,23 @@ class CreatorAgentTests(unittest.TestCase):
         self.assertIn("geometry_interpreter_pending", plan.recommended_agents)
         self.assertTrue(any("does not claim to inspect image pixels" in phase for phase in plan.phases))
 
+    def test_malformed_mode_and_geometry_types_are_rejected(self):
+        for payload in (
+            self.base(mode={"unexpected": "object"}),
+            self.base(mode="technical_specs", geometry=["box"], dimensions_mm={"length": 1, "width": 1, "height": 1}),
+        ):
+            with self.subTest(payload=payload):
+                with self.assertRaises(creator_agent.CreatorRequestError):
+                    creator_agent.create_creator_plan(payload)
+
+    def test_learning_rejects_non_string_tags(self):
+        with self.assertRaises(creator_agent.CreatorRequestError):
+            creator_agent.record_job_outcome({
+                "mode": "from_scratch", "outcome": "success",
+                "consent": True, "share_aggregate": True,
+                "learning_tags": [{"secret": "value"}],
+            })
+
     def test_visual_mode_requires_reference(self):
         with self.assertRaises(creator_agent.CreatorRequestError):
             creator_agent.create_creator_plan(self.base(mode="visual_to_model"))
