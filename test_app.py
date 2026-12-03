@@ -307,7 +307,7 @@ class ConciergeHTTPTests(unittest.TestCase):
         }
         with patch.dict(os.environ, env):
             self.assertEqual(owner_auth.allowed_emails(), {
-                "cgreenlanda@gmail.com", "greenlandcommunications21@gmail.com", "outsider@example.com"
+                "cgreenlanda@gmail.com", "greenlandcommunications21@gmail.com"
             })
             self.assertIsNotNone(owner_auth.session_email(
                 owner_auth.SESSION_COOKIE + "=" + owner_auth.make_session("cgreenlanda@gmail.com")
