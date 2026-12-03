@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<title>GreenCo Email Studio</title>
+<title>Greenmail</title>
 <style>
 :root{color-scheme:dark;--bg:#08140e;--panel:#102219;--line:#294735;--text:#edf6ef;--muted:#a2b5a7;--lime:#baf477}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
@@ -14,31 +14,33 @@ input,textarea{width:100%;border:1px solid var(--line);border-radius:10px;backgr
 #status{min-height:24px;margin-top:12px;color:var(--lime);font-size:13px}.note{margin-top:18px;padding:12px;border-left:3px solid var(--lime);background:#baf4770d;color:#c5d7c9;font-size:12px}
 </style></head>
 <body><main>
-<div class="top"><a href="/">← GreenCo Concierge</a><span class="muted">Email Studio · Drafts remain yours</span></div>
+<div class="top"><a href="/">← GreenCo Concierge</a><span class="muted">Greenmail · Drafts remain yours</span></div>
 <section class="panel">
-<div class="muted">GREENCO COMMUNICATIONS</div><h1>Email Studio</h1>
-<p class="muted">Prepare a clear, professional message for Gmail or another email application. The Code Creator can use this shared message format as the email interface for approved project and service integrations.</p>
+<div class="muted">GREENMAIL BY GREENCO</div><h1>Greenmail</h1>
+<p class="muted">Greenmail is GreenCo’s planned email service. Greenmail addresses use the format username@greenmail.com. Prepare professional messages here; mailbox creation and incoming mail will activate after domain and mail-hosting setup.</p>
 <form id="composer" class="grid">
-<label>To<input id="to" type="email" maxlength="254" autocomplete="email" placeholder="recipient@example.com" required></label>
+<label>Your Greenmail username<input id="greenmail-user" type="text" maxlength="64" autocomplete="username" placeholder="yourname" pattern="[A-Za-z0-9][A-Za-z0-9._-]{0,62}[A-Za-z0-9]" title="Choose a username for yourname@greenmail.com"></label>\n<div class="muted" id="greenmail-preview">Your address preview: username@greenmail.com · mailbox activation pending</div>\n<label>To<input id="to" type="email" maxlength="254" autocomplete="email" placeholder="recipient@example.com" required></label>
 <label>Subject<input id="subject" maxlength="180" placeholder="Subject" required></label>
 <label>Message<textarea id="body" maxlength="12000" placeholder="Write your message…" required></textarea></label>
 <div class="actions">
 <button type="button" id="formal">Insert formal email template</button>
-<button class="primary" type="button" id="gmail">Open in Gmail</button>
-<button type="button" id="mailto">Open in default email app</button>
+<button class="primary" type="button" id="greenmail-draft">Prepare Greenmail message</button>
+<button type="button" id="mailto">Open in email app</button>
 <button type="button" id="copy">Copy message</button>
 <button type="button" id="send" disabled>Send through GreenCo (owner only)</button>
 <button type="button" id="clear">Clear</button>
 </div>
 </form>
 <div id="status" role="status" aria-live="polite"></div>
-<div class="note"><strong>Sending and connections:</strong> Opening Gmail prepares a draft; you review it and press Send in Gmail. GreenCo does not read your mailbox. Direct site delivery is reserved for authorized site operations and requires GreenCo SMTP configuration. Gmail API, Microsoft 365 and other provider account connections are not yet connected. Never paste passwords, API keys, bank details or other secrets into an email draft.</div>
+<div class="note"><strong>Sending and connections:</strong> Opening Greenmail prepares a draft; you review it and press Send in Greenmail. GreenCo does not read your mailbox. Direct site delivery is reserved for authorized site operations and requires GreenCo SMTP configuration. Greenmail API, Incoming Greenmail mailboxes are not provisioned yet. The greenmail.com domain, DNS and mail-hosting provider must be configured before users can receive email. Never paste passwords, API keys, bank details or other secrets into an email draft.</div>
 </section></main>
 <script>
 const $=id=>document.getElementById(id);
 function values(){return {to:$("to").value.trim(),subject:$("subject").value.trim(),body:$("body").value.trim()};}
 function valid(){const v=values();if(!v.to||!$("to").checkValidity()||!v.subject||!v.body){$("status").textContent="Enter a valid recipient, subject and message.";return false;}return true;}
-function gmailUrl(v){const q=new URLSearchParams({view:"cm",fs:"1",to:v.to,su:v.subject,body:v.body});return "https://mail.google.com/mail/?"+q.toString();}
+function mailtoUrl(v){return "mailto:"+encodeURIComponent(v.to)+"?"+new URLSearchParams({subject:v.subject,body:v.body}).toString();}
+$("greenmail-user").addEventListener("input",()=>{const name=$("greenmail-user").value.trim().toLowerCase();$("greenmail-preview").textContent=name?"Your Greenmail address preview: "+name+"@greenmail.com · mailbox activation pending":"Your address preview: username@greenmail.com · mailbox activation pending";});
+
 $("formal").addEventListener("click",()=>{
   $("subject").value=$("subject").value||"GreenCo Global — Formal Correspondence";
   $("body").value=[
@@ -56,7 +58,7 @@ $("formal").addEventListener("click",()=>{
   ].join("\n");
   $("status").textContent="Formal GreenCo email template inserted. Replace the bracketed fields before sending.";
 });
-$("gmail").addEventListener("click",()=>{if(valid())window.open(gmailUrl(values()),"_blank","noopener,noreferrer");});
+$("greenmail").addEventListener("click",()=>{if(valid())window.open(greenmailUrl(values()),"_blank","noopener,noreferrer");});
 $("mailto").addEventListener("click",()=>{if(valid()){const v=values();window.location.href="mailto:"+encodeURIComponent(v.to)+"?"+new URLSearchParams({subject:v.subject,body:v.body}).toString();}});
 $("copy").addEventListener("click",async()=>{if(!valid())return;const v=values();try{await navigator.clipboard.writeText("To: "+v.to+"\nSubject: "+v.subject+"\n\n"+v.body);$("status").textContent="Message copied."; }catch(e){$("status").textContent="Clipboard access unavailable; select and copy the fields manually.";}});
 $("send").addEventListener("click",async()=>{
