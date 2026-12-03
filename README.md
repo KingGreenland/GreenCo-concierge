@@ -236,3 +236,9 @@ The complaint-report section is available at `/report`. It accepts reports of sc
 Financial-loss reports receive high triage priority; immediate-risk reports receive critical priority. Priority is not a finding of guilt. Reporters can consent to lawful authority disclosure. The admin workflow records authority, legal basis and approving reviewer, but **does not automatically transmit reports or evidence to any agency**. Human review, verified authority, lawful basis, minimization and audit are required. The reporter is given FBI IC3 and financial-provider guidance.
 
 The feature requires `DATABASE_URL` and `COMPLAINT_INTAKE_ENABLED=true`; the flag defaults to false and public evidence storage remains closed until explicit owner activation. It creates its complaint tables on first use. It has not been enabled or tested against the live Render database. A production privacy/retention policy, durable storage, malware scanning/quarantine for uploaded files, distributed rate limiting, operational alerting and independent security review remain launch gates.
+
+## Individual member Concierge
+
+The member portal is available at `/member`. It provides individual password accounts, private preference settings, member-approved preference evolution proposals, encrypted emergency profile storage, and member-controlled emergency profile/account deletion. The emergency dispatcher preparation page at `/emergency-call` reads only the signed-in member's own saved emergency name/address for review and keeps one-time GPS coordinates local to the browser.
+
+See [MEMBER_ACCOUNT_SETUP.md](MEMBER_ACCOUNT_SETUP.md) for the required Render environment configuration and current limitations. Member emergency profile storage requires `MEMBER_DATA_ENCRYPTION_KEY`; do not commit this secret. Account email verification, password recovery, MFA, export, and full model-backed adaptive behavior are not yet implemented.
