@@ -14,11 +14,11 @@ input,button,select{font:inherit;border-radius:8px;padding:10px 12px}input{borde
 .hidden{display:none!important}
 </style></head>
 <body>
-<header><div class="wrap"><div><h1>GreenCo Concierge</h1><small>Private inquiry administration</small></div><nav style="display:flex;gap:18px;flex-wrap:wrap"><a href="/ip-clearance" style="color:#d7e3d9">IP & Security Clearance ↗</a><a href="/" style="color:#d7e3d9">View website ↗</a></nav></div></header>
+<header><div class="wrap"><div><h1>GreenCo Concierge</h1><small>Private inquiry administration</small></div><nav style="display:flex;gap:18px;flex-wrap:wrap"><a href="/ip-clearance" style="color:#d7e3d9">IP & Security Clearance ↗</a><a href="/auth/logout" style="color:#d7e3d9">Sign out</a><a href="/" style="color:#d7e3d9">View website ↗</a></nav></div></header>
 <main class="wrap">
 <section class="panel" id="login">
-<h2>Administrator access</h2><p class="muted">Enter the administrator access token configured privately in the Render service environment.</p>
-<div class="row"><input id="token" type="password" autocomplete="current-password" placeholder="Administrator token"><button id="connect">Connect</button></div><p id="loginMessage" class="muted" role="status"></p>
+<h2>GreenCo owner sign-in</h2><p class="muted">Only the two approved GreenCo owner Google accounts can enter this workspace.</p>
+<div class="row"><a href="/auth/login"><button type="button">Continue with Google</button></a></div><p id="loginMessage" class="muted" role="status">Sign in with an approved owner account.</p>
 </section>
 <section class="panel hidden" id="workspace">
 <div class="row" style="justify-content:space-between"><div><h2>Inquiry queue</h2><p class="muted">Review new requests and update their workflow status.</p></div><button id="refresh">Refresh</button></div>
@@ -61,13 +61,13 @@ input,button,select{font:inherit;border-radius:8px;padding:10px 12px}input{borde
 </section>
 </main>
 <script>
-let token=sessionStorage.getItem("greenco_admin_token")||"";
 const el=id=>document.getElementById(id);
-async function api(path,options={}){const response=await fetch(path,{...options,headers:{"Authorization":"Bearer "+token,"Content-Type":"application/json",...(options.headers||{})},cache:"no-store"});let data={};try{data=await response.json()}catch{}if(!response.ok)throw new Error(data.error||("Request failed ("+response.status+")"));return data}
+async function api(path,options={}){const response=await fetch(path,{...options,credentials:"same-origin",headers:{"Content-Type":"application/json",...(options.headers||{})},cache:"no-store"});let data={};try{data=await response.json()}catch{}if(!response.ok)throw new Error(data.error||("Request failed ("+response.status+")"));return data}
 function showLogin(message,isError=false){el("loginMessage").textContent=message||"";el("loginMessage").className=isError?"error":"muted"}
 async function load(){
  try{
-  await api("/api/admin/auth-check");
+  const auth=await api("/api/admin/auth-check");
+  el("loginMessage").textContent="Signed in as "+auth.email;
   el("workspace").classList.remove("hidden");
   el("participationPanel").classList.remove("hidden");
   el("productPanel").classList.remove("hidden");
@@ -98,7 +98,7 @@ async function load(){
   await loadLedger();
  }catch(e){
   el("workspace").classList.add("hidden");el("participationPanel").classList.add("hidden");el("productPanel").classList.add("hidden");el("agreementPanel").classList.add("hidden");el("ledgerPanel").classList.add("hidden");el("login").classList.remove("hidden");
-  showLogin(e.message,true);sessionStorage.removeItem("greenco_admin_token");
+  showLogin("Sign in with one of the approved Google owner accounts.",false);
  }
 }
 async function loadParticipation(){
@@ -203,10 +203,9 @@ async function loadLedger(){
  }catch(e){msg.textContent=e.message}
 }
 
-el("connect").addEventListener("click",()=>{token=el("token").value.trim();if(!token){showLogin("Enter the administrator token.",true);return}sessionStorage.setItem("greenco_admin_token",token);load()});
 el("refresh").addEventListener("click",load);
 el("loadParticipation").addEventListener("click",loadParticipation);
 el("loadProducts").addEventListener("click",loadProducts);
 el("loadLedger").addEventListener("click",loadLedger);
-if(token){el("token").value=token;load()}
+load()
 </script></body></html>
