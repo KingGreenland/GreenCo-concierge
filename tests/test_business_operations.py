@@ -75,6 +75,24 @@ class BusinessProjectValidationTests(unittest.TestCase):
         with self.assertRaises(business_operations.BusinessProjectError):
             business_operations.create_project("not-a-member-id", self.valid_brief())
 
+    def test_business_plan_includes_visual_cad_and_plant_capability_gates(self):
+        payload = self.valid_brief()
+        payload["description"] = "Create a CAD drawing from a reference image and plan PLC integration for a factory."
+        payload["source_mode"] = "image_reference"
+        payload["requested_capabilities"] = [
+            "cad_design_adaptation", "visual_reverse_engineering",
+            "industrial_automation", "plant_program_retrieval",
+        ]
+        payload["requested_outputs"] = ["DXF", "STEP"]
+        clean = business_operations.validate_project(payload)
+        plan = business_operations.build_development_plan(clean)
+        capabilities = plan["automation_capabilities"]
+        self.assertIn("visual_reverse_engineering", capabilities["requested_capabilities"])
+        self.assertIn("industrial_automation", capabilities["requested_capabilities"])
+        self.assertEqual(capabilities["requested_outputs"], ["DXF", "STEP"])
+        self.assertFalse(capabilities["physical_control_enabled"])
+        self.assertFalse(capabilities["capability_readiness"]["model_backed_image_analysis"])
+
 
 if __name__ == "__main__":
     unittest.main()
