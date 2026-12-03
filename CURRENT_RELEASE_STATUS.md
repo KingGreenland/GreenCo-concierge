@@ -179,3 +179,15 @@ Do not merge/deploy the entire feature chain as an unreviewed production change.
 - Render health-check path remains blank. The available Render management interface does not expose a service health-check-path update operation; set it to `/health` in the Render Dashboard and verify.
 - The full-site feature set is not yet complete: PR source adds substantial member, navigation, personalization and safety foundations, but does not create a live model-backed GPT, customer-ready payment settlement, full social persistence, media generation, native device connectivity, encrypted peer relay, or deployed independent IP reviewer. The API status flags and documented launch gates must remain authoritative.
 - **Release decision:** keep PR #21 in draft pending full code/security/route review and live integration tests. Do not merge: a merge would auto-deploy to Render. No production deployment, payment activation, spending, database change or paid provider configuration was performed.
+
+
+## December 3 remediation update — PR #21 head e7cbb3e
+
+- Fixed global Concierge iframe visibility: it now starts hidden and is shown only when the visitor presses Ask GreenCo.
+- Fixed shared API throttling: requests are now partitioned by client IP and purpose. General API allowance is 60 requests per 10 minutes; member registration/login have a separate 10-request allowance; complaint intake retains a separate 5-request allowance.
+- Fixed route fall-through after owner OAuth login, callback and logout responses, and the Hugging Face redirect. These handlers now return immediately rather than entering the next route-selection chain.
+- Added regression tests for initial widget visibility/open action, rate-limit isolation, owner login unconfigured response and redirect body.
+- Latest candidate commit: `e7cbb3ea838e9e32f2b97d660c69e48365f442a2`.
+- GitHub regression workflow #494 completed successfully on this exact head. Dependency installation, module compilation and the regression test step passed. CodeQL workflow #101 was still running when checked.
+- PR #21 remains draft and unmerged. Render continues to deploy `main`; no production release was attempted.
+- External/owner-side blockers remain: OAuth client credentials, Render health-check setting, DB backup/restore drill and expiry migration, model provider/runtime credentials, Stripe merchant verification and payment rails, native device integrations, independent IP reviewer deployment and qualified legal review.
