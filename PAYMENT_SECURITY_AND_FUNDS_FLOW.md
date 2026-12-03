@@ -28,6 +28,69 @@
 - Model refunds, chargebacks, disputes, reversals, failed transfers, partial payments, taxes, and currency conversion explicitly. Reverse or adjust the related ledger entries; never silently overwrite history.
 - No automatic payout or movement of funds without an approved rule, risk checks, available-balance verification, and required human authorization. Investment deposits, investment gains, loans, grants, and unrelated revenue are excluded from the previously stated 5% service commission unless separately approved in writing.
 
+
+
+## 2A. Other financial and value-bearing workflows covered by this policy
+
+The same Tier 1/Tier 2 boundary and financial controls apply to every GreenCo module that can create, spend, receive, transfer, trade, commit, or change ownership of money or other valuable assets. This scope includes:
+
+### Purchasing and procurement
+- Purchases of equipment, software, materials, inventory, subscriptions, services, and vendor work.
+- Purchase requests, purchase orders, recurring commitments, vendor onboarding, refunds, and cancellations.
+- Enforce per-transaction and cumulative spending limits, approved vendor lists where appropriate, and explicit approval before a binding commitment or purchase. Do not treat an AI recommendation as purchasing authority.
+
+### Product creation, sales, licensing, and royalties
+- Sales of products or programs created by GreenCo, its customers, collaborators, or outside vendors through GreenCo.
+- Digital downloads, subscriptions, usage charges, licensing, royalties, renewals, affiliate/referral revenue, and revenue sharing.
+- Track product owner, seller/merchant of record, buyer, license scope, sale status, applicable commission rule, refund rights, and settlement status.
+- Apply the agreed 5% GreenCo commission only to qualifying transactions under the approved contract and commission-basis rules. Do not apply it to unrelated revenue by assumption.
+
+### Trading and investment operations
+- Any module that can place, modify, cancel, or settle trades involving securities, commodities, foreign exchange, derivatives, digital assets, or other investments.
+- Separate market research, simulation/paper trading, recommendations, and live execution into distinct permissions and environments.
+- Live execution requires explicit authorization, pre-trade risk checks, configured exposure/loss limits, position and concentration limits, an auditable order trail, and post-trade reconciliation.
+- A model, agent, or strategy may not grant itself trading authority, raise its own limits, transfer funds to a broker, or bypass a stop condition. Human approval remains required unless a separately approved mandate explicitly defines narrow automated authority and its limits.
+- Never treat investment deposits, gains, loan proceeds, grants, or unrelated portfolio activity as 5%-commission revenue unless separately agreed in writing.
+
+### Internal transfers, balances, and credits
+- Transfers between GreenCo accounts, business units, projects, approved users, vendors, and customer accounts.
+- Stored-value balances, credits, refunds, withdrawals, adjustments, and account closures.
+- Use ledger-backed balances, authorized source/destination checks, transaction limits, dual approval for high-risk transfers, and reconciliation. Do not create withdrawable customer balances or hold funds without legal/provider review and explicit approval.
+
+### Contracts and financial commitments
+- Vendor contracts, leases, purchase commitments, licensing agreements, financing arrangements, and other obligations that can create present or future liability.
+- Require authorized signatories, approval thresholds, versioned terms, counterparty identity checks, and retained acceptance evidence. AI-generated contract language or recommendations do not constitute authority to sign.
+
+### People, payroll, and operating expenses
+- Contractor/vendor payments, payroll if introduced, commissions, reimbursements, expense claims, bonuses, and employee benefits.
+- Separate submitter, reviewer, and approver roles where feasible; verify payee changes independently; retain receipts and approval trails; and apply appropriate tax and employment controls before activation.
+
+### Digital assets and intellectual property
+- Any future cryptocurrency or token purchase, sale, transfer, custody, wallet connection, or exchange integration.
+- Private keys, seed phrases, signing credentials, and withdrawal permissions are Tier 2 restricted secrets. Do not collect seed phrases in ordinary site forms or store them in customer records.
+- Product ownership, licensing rights, royalty entitlements, and transfers or assignments of intellectual property must have explicit owner authorization, documented terms, and an auditable chain of rights. Patent filing or purchasing decisions remain human-approved.
+
+### Accounting, tax, and financial reporting
+- Invoices, tax calculations, tax remittances, financial statements, financial close, audit exports, and regulatory/provider reports.
+- Restrict organization-wide reporting and exports to authorized roles; preserve source transaction references and immutable audit history; apply retention and privacy controls.
+
+## 2B. Universal financial action control
+
+Before any module performs a value-bearing action, it must:
+1. Identify the actor (human, service, or AI agent), the owner of the funds/assets, and the requested action.
+2. Verify the actor's role, scope, current authorization, and applicable approval limit server-side.
+3. Check available funds/assets, transaction limits, risk rules, sanctions/fraud/provider restrictions where applicable, and any active stop condition.
+4. Present the exact action, amount, currency/asset, destination/counterparty, fees, and consequences for approval when approval is required.
+5. Use idempotent execution and a durable transaction/order/commitment identifier.
+6. Record the request, decision, approver, execution result, provider/exchange reference, and reconciliation status without logging secrets.
+7. Reconcile the outcome and alert on failures, exceptions, unexpected changes, or unauthorized attempts.
+
+AI agents may research, draft, compare, forecast, prepare purchase orders, or stage transactions within their permissions. They may not infer permission from a user's general request to build the system, modify their own limits, bypass approval, or execute an irreversible value-bearing action without the required authorization.
+
+## 2C. Shared launch gate
+
+No module may conduct live purchases, sales settlement, trading, payouts, internal transfers, payroll, crypto transfers, contract commitments, or other irreversible value-bearing actions until its specific provider/legal requirements, role checks, limits, approvals, logging, idempotency, reconciliation, recovery, and negative authorization tests have passed and the product owner has explicitly activated that module. Sandbox and simulation environments must be clearly separated from live systems.
+
 ## 3. GreenCo 5% service commission
 - The stated 5% commission is a business rule for qualifying income generated through GreenCo-created programs/services, subject to the final customer/vendor contract and legal/accounting review.
 - The commission must be calculated server-side from the agreed eligible transaction base, currency, and event state; never trust a client-supplied amount or rate.
