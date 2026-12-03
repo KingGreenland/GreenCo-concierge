@@ -246,3 +246,15 @@ The feature requires `DATABASE_URL` and `COMPLAINT_INTAKE_ENABLED=true`; the fla
 The member portal is available at `/member`. It provides individual password accounts, private preference settings, member-approved preference evolution proposals, encrypted emergency profile storage, and member-controlled emergency profile/account deletion. The emergency dispatcher preparation page at `/emergency-call` reads only the signed-in member's own saved emergency name/address for review and keeps one-time GPS coordinates local to the browser.
 
 See [MEMBER_ACCOUNT_SETUP.md](MEMBER_ACCOUNT_SETUP.md) for the required Render environment configuration and current limitations. Member emergency profile storage requires `MEMBER_DATA_ENCRYPTION_KEY`; do not commit this secret. Account email verification, password recovery, MFA, export, and full model-backed adaptive behavior are not yet implemented.
+
+
+## GreenCo Email Studio and provider mediation
+
+- Open `/email` for a reusable, browser-local email composer.
+- The same message contract produces plain-text and HTML email content; the HTML is safe to use as a formal, branded GreenCo email template.
+- **Open in Gmail** prepares a Gmail compose window with recipient, subject and body filled in. The sender reviews and presses Send in Gmail; GreenCo does not read the user's mailbox.
+- The default email-app option uses a `mailto:` draft. The copy action supports other clients.
+- `email_service.py` provides a provider-neutral message contract and a STARTTLS SMTP adapter. The authenticated owner-only `POST /api/email/send` endpoint is rate-limited; public visitors cannot use GreenCo as an open email relay.
+- `GET /api/email/status` reports which paths are configured without exposing credentials.
+- Gmail API, Microsoft 365/Outlook and other direct account connectors are not connected yet. The provider boundary is designed so the Code Creator can implement reviewed adapters for supported technologies without changing the shared message format. OAuth consent, scopes, token storage, provider verification and security review are required before those account links can be enabled.
+- Account recovery still uses its existing SMTP delivery helper; migrating every system notification to the shared adapter remains follow-up work.
