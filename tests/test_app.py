@@ -103,7 +103,7 @@ class ConciergeHTTPTests(unittest.TestCase):
         with self.assertRaises(HTTPError) as error:
             urlopen(self.base_url + "/not-a-route", timeout=3)
         self.assertEqual(error.exception.code, 404)
-        self.assertEqual(json.loads(error.exception.read())["error"], "not found")
+        self.assertEqual(error.exception.read().decode("utf-8"), "Page not found")
 
 
 if __name__ == "__main__":
