@@ -53,7 +53,7 @@ class ConciergeHTTPTests(unittest.TestCase):
         status, headers, body = self.get("/")
         page = body.decode("utf-8")
         self.assertEqual(status, 200)
-        self.assertIn("GreenCo Concierge", page)
+        self.assertIn("GREENCO", page)
         self.assertIn("Do not enter confidential information", page)
         self.assertIn("My Concierge", page)
         self.assertIn("/member", page)
