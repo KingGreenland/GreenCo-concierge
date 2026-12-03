@@ -27,6 +27,7 @@ import connectivity_suggestions
 import email_service
 import game_creation
 import game_platforms
+import game_release
 import bidding_engine
 from dataclasses import asdict
 from program_creation_ai import ProgramRequestError, ProgramSafetyBlock, create_program_plan
@@ -577,7 +578,7 @@ class Handler(BaseHTTPRequestHandler):
                     "inquiry_storage": storage_ready,
                     "admin_queue": storage_ready and owner_auth.configured(),
                     "owner_authentication": owner_auth.configured(),
-                    "accounts": bool(database.database_url()), "member_profile_encryption": bool(os.environ.get("MEMBER_DATA_ENCRYPTION_KEY")), "payments": False, "transaction_billing": False, "provider_webhooks": False, "participation_registration": participation_intake_enabled(), "ai_agent_runtime": False, "program_creation_planning": True, "program_code_generation": False, "program_code_execution": False, "program_deployment": False, "game_creation_planning": True, "game_starter_template_generation": True, "game_platform_catalog": True, "market_based_game_estimates": True, "native_platform_adapters": False, "native_platform_builds": False, "platform_brand_assets_licensed": False, "game_source_code_generation": False, "game_builds": False, "game_publishing": False, "bidding_event_planning": True, "advisory_bid_evaluation": True, "live_bid_collection": False, "automated_bid_awards": False, "ip_clearance_gate": False, "ip_clearance_database_connected": db_connected, "independent_ip_guard_token_configured": bool(independent_ip_guard_token()), "independent_ip_guard_active": False
+                    "accounts": bool(database.database_url()), "member_profile_encryption": bool(os.environ.get("MEMBER_DATA_ENCRYPTION_KEY")), "payments": False, "transaction_billing": False, "provider_webhooks": False, "participation_registration": participation_intake_enabled(), "ai_agent_runtime": False, "program_creation_planning": True, "program_code_generation": False, "program_code_execution": False, "program_deployment": False, "game_creation_planning": True, "game_starter_template_generation": True, "game_platform_catalog": True, "market_based_game_estimates": True, "game_release_readiness_checks": True, "game_commission_preview": True, "game_marketplace_sales": False, "game_commission_collection": False, "native_platform_adapters": False, "native_platform_builds": False, "platform_brand_assets_licensed": False, "game_source_code_generation": False, "game_builds": False, "game_publishing": False, "bidding_event_planning": True, "advisory_bid_evaluation": True, "live_bid_collection": False, "automated_bid_awards": False, "ip_clearance_gate": False, "ip_clearance_database_connected": db_connected, "independent_ip_guard_token_configured": bool(independent_ip_guard_token()), "independent_ip_guard_active": False
                 },
                 # These flags remain false until each payment rail is integrated,
                 # provider-approved, tested and explicitly enabled for launch.
@@ -625,6 +626,28 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(400, {"error": str(exc)})
             except Exception:
                 self.json_response(500, {"error": "Bid evaluation could not be completed"})
+            return
+        if path in ("/api/games/release-check", "/api/games/revenue-preview"):
+            purpose = "game-release-check" if path.endswith("release-check") else "game-revenue-preview"
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if rate_limited(self.client_address[0], bucket_name=purpose, maximum=8):
+                self.json_response(429, {"error": "Request limit reached. Please wait before trying again."})
+                return
+            payload = self.read_json(8000)
+            if not isinstance(payload, dict):
+                self.json_response(400, {"error": "A valid request is required"})
+                return
+            try:
+                if path.endswith("release-check"):
+                    self.json_response(200, game_release.evaluate_release_readiness(payload))
+                else:
+                    self.json_response(200, game_release.calculate_greenmail_commission(payload))
+            except game_release.GameReleaseError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception:
+                self.json_response(500, {"error": "The game release or revenue check could not be completed"})
             return
         if path == "/api/games/quote":
             if not self.same_origin_request():
