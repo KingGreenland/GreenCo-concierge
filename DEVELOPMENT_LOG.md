@@ -51,6 +51,7 @@ This file is the durable project handoff record. Add a dated entry whenever code
 - Documented the subscription concept: business workspace, authorized users/roles, ordinary internal program creation without a separate per-program development charge within agreed usage/hosting limits; pricing, seat definition and quotas remain undecided.
 - Clarified that private internal-use tools do not automatically require commercial marketplace IP clearance. Products intentionally offered for sale through GreenCo enter the separate commercial rights/release process.
 - Added an HTTP regression test for the route and key scope/limitation disclosures.
+- GitHub Actions run #617 passed: dependency installation, Python module compilation and full regression test suite all succeeded for commit `6cc729757c9a672e01d10e829d0435bc530cd852`.
 - This is a public service description only. No model-backed development runtime, business tenant workspace, subscription billing or production deployment was activated. Changes are on `feature/business-operations-custom-development`, stacked on draft PR #25; not merged or deployed.
 
 ## Work history
