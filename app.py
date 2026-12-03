@@ -22,6 +22,8 @@ import health_program
 import human_connection_flow
 import owner_auth
 import member_accounts
+import concierge_evolution
+import connectivity_suggestions
 from dataclasses import asdict
 from program_creation_ai import ProgramRequestError, ProgramSafetyBlock, create_program_plan
 
@@ -565,7 +567,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         path = urlparse(self.path).path.rstrip("/")
         if path in ("/api/member/register", "/api/member/login", "/api/member/logout",
-                    "/api/member/evolution/proposals", "/api/member/evolution/approve"):
+                    "/api/member/evolution/proposals", "/api/member/evolution/approve", "/api/member/connectivity/suggestions"):
             if rate_limited(self.client_address[0]):
                 self.member_json_response(429, {"error": "Please pause briefly before trying again."})
                 return
@@ -611,6 +613,22 @@ class Handler(BaseHTTPRequestHandler):
                 payload = self.read_json(12000)
                 if not isinstance(payload, dict):
                     raise ValueError("Invalid request.")
+                if path == "/api/member/connectivity/suggestions":
+                    member = member_accounts.get_member(member_id)
+                    settings = concierge_evolution.personalization_settings(member["preferences"])
+                    current_connectivity = (member["preferences"] or {}).get("connectivity", {})
+                    generated = connectivity_suggestions.build_connectivity_recommendations(
+                        payload.get("observations"),
+                        suggestions_enabled=settings["connectivity_suggestions_enabled"],
+                        current_connectivity=current_connectivity,
+                    )
+                    proposal = None
+                    if generated["preference_patch"]:
+                        proposal = member_accounts.create_proposal(
+                            member_id, {"connectivity": generated["preference_patch"]}, True
+                        )
+                    self.member_json_response(200, {"recommendations": generated, "proposal": proposal})
+                    return
                 if path == "/api/member/evolution/proposals":
                     proposal = member_accounts.create_proposal(
                         member_id, payload.get("feedback"), payload.get("member_confirmed") is True
