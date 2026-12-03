@@ -54,6 +54,16 @@ This file is the durable project handoff record. Add a dated entry whenever code
 - GitHub Actions run #617 passed: dependency installation, Python module compilation and full regression test suite all succeeded for commit `6cc729757c9a672e01d10e829d0435bc530cd852`.
 - This is a public service description only. No model-backed development runtime, business tenant workspace, subscription billing or production deployment was activated. Changes are on `feature/business-operations-custom-development`, stacked on draft PR #25; not merged or deployed.
 
+### 2026-12-03 — Business Operations project workspace foundation
+- Added `business_operations.py` with PostgreSQL-backed business workspaces, project briefs and append-only project submission events.
+- Workspaces are scoped to the signed-in member and a normalized business name. Project list/detail queries filter by workspace owner; clients cannot supply a member ID.
+- Added authenticated `POST /api/business/projects`, `GET /api/business/projects` and owner-scoped `GET /api/business/projects/{project_id}` endpoints with same-origin checks, bounded payloads and rate limits.
+- Added a customer-facing project intake form and private project list to `/business-operations`, linked to the existing member account portal.
+- Added validation for required fields, maximum lengths, capability count and common credential patterns; project submissions start at `submitted` and are audit-recorded.
+- Added API regression tests for authentication, create/list/detail, non-owner 404 and cross-origin rejection, plus validation tests for input, credentials and UUIDs.
+- Database persistence requires the existing PostgreSQL database and member-account schema. No AI coding runtime, stage-transition/admin workflow, employee role management, subscription billing, sandbox or production deployment is activated.
+- Changes remain on `feature/business-operations-custom-development` in draft PR #26; no merge, deployment, purchase or paid service activation.
+
 ## Work history
 
 ### 2026-12-02 — Initial Render deployment
