@@ -8,10 +8,8 @@ import hashlib
 import json
 import os
 import secrets
-import smtplib
 import threading
 import uuid
-from email.message import EmailMessage
 from urllib.parse import quote
 from datetime import datetime, timedelta, timezone
 
@@ -21,6 +19,7 @@ from cryptography.fernet import Fernet, InvalidToken
 import database
 import concierge_evolution
 import member_emergency_profile
+import email_service
 
 SESSION_COOKIE = "greenco_member_session"
 SESSION_TTL_SECONDS = 60 * 60 * 24 * 14
@@ -427,62 +426,36 @@ RECOVERY_CODE_COUNT = 10
 
 
 def _send_recovery_email(recipient, reset_url):
-    """Send reset instructions only when a verified SMTP configuration exists."""
+    """Send reset instructions through the shared GreenCo email transport."""
     required = ("SMTP_HOST", "SMTP_FROM", "PUBLIC_BASE_URL")
     if any(not os.environ.get(name, "").strip() for name in required):
         raise RuntimeError("Password recovery email is not configured")
-    host = os.environ["SMTP_HOST"].strip()
-    sender = os.environ["SMTP_FROM"].strip()
     base_url = os.environ["PUBLIC_BASE_URL"].strip().rstrip("/")
     if not base_url.startswith("https://") or any(c in base_url for c in "\\r\\n"):
         raise RuntimeError("PUBLIC_BASE_URL must be a trusted HTTPS origin")
     if not reset_url.startswith(base_url + "/"):
         raise RuntimeError("Reset URL does not match the configured site origin")
-    message = EmailMessage()
-    message["Subject"] = "Reset your GreenCo Concierge password"
-    message["From"] = sender
-    message["To"] = recipient
-    message.set_content(
-        "A password reset was requested for your GreenCo Concierge account.\\n\\n"
-        "Use this one-time link within 30 minutes:\\n" + reset_url +
-        "\\n\\nIf you did not request this, you can ignore this message. "
-        "Your password has not been changed."
+    email_service.send_via_smtp(
+        recipient,
+        "Reset your GreenCo Concierge password",
+        "A password reset was requested for your GreenCo Concierge account.\n\n"
+        "Use this one-time link within 30 minutes:\n" + reset_url +
+        "\n\nIf you did not request this, you can ignore this message. "
+        "Your password has not been changed.",
     )
-    port = int(os.environ.get("SMTP_PORT", "587"))
-    username = os.environ.get("SMTP_USERNAME", "")
-    password = os.environ.get("SMTP_PASSWORD", "")
-    with smtplib.SMTP(host, port, timeout=10) as smtp:
-        smtp.ehlo()
-        smtp.starttls()
-        smtp.ehlo()
-        if username:
-            smtp.login(username, password)
-        smtp.send_message(message)
 
 
 def _notify_security_event(email, event_text):
-    """Best-effort notification after sensitive recovery changes."""
+    """Best-effort security notice through the shared GreenCo email transport."""
     def deliver():
         try:
-            if not os.environ.get("SMTP_HOST") or not os.environ.get("SMTP_FROM"):
-                return
-            message = EmailMessage()
-            message["Subject"] = "GreenCo Concierge security notice"
-            message["From"] = os.environ["SMTP_FROM"].strip()
-            message["To"] = email
-            message.set_content(
+            email_service.send_via_smtp(
+                email,
+                "GreenCo Concierge security notice",
                 "A security change was made to your GreenCo Concierge account: "
-                + event_text
-                + "\\n\\nIf you did not make this change, secure your email account and contact GreenCo support."
+                + str(event_text)[:500]
+                + "\n\nIf you did not make this change, secure your email account and contact GreenCo support.",
             )
-            with smtplib.SMTP(os.environ["SMTP_HOST"].strip(), int(os.environ.get("SMTP_PORT", "587")), timeout=10) as smtp:
-                smtp.ehlo()
-                smtp.starttls()
-                smtp.ehlo()
-                username = os.environ.get("SMTP_USERNAME", "")
-                if username:
-                    smtp.login(username, os.environ.get("SMTP_PASSWORD", ""))
-                smtp.send_message(message)
         except Exception:
             pass
     threading.Thread(target=deliver, name="greenco-security-notice", daemon=True).start()
