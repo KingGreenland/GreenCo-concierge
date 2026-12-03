@@ -320,3 +320,13 @@ At the start of future GreenCo Concierge development sessions:
 - No model provider, code-generation worker, native PS5 SDK/build, Sony developer account, payment processor, marketplace checkout, webhooks, creator payout, or external money movement was activated. No spend or production deployment occurred.
 
 - Final validation: GitHub Actions run #611 (`47219108272`) passed on code commit `96698026b8e9347baf65cfce1bda5b2d762e6fa8`. Python compilation and the full unittest discovery suite succeeded, including PS5 release gate blocking, unknown platform rejection, 5% settled-net arithmetic, invalid settlement validation, both HTTP endpoints, and truthful status flags. A subsequent commit only records this result in the log.
+
+
+### 2026-12-03 — Governed Code-Writing Agent evolution foundation
+- Added `self_improvement.py` with bounded task outcome signals, per-domain capability-gap scoring, improvement proposals, protected-area blocking and administrator review.
+- Added `tests/test_self_improvement.py` covering signal validation, gap scoring, sensitive-content rejection, proposal approval boundaries and protected-control blocking.
+- Added `CODE_WRITING_AGENT_EVOLUTION.md` documenting current implementation, limitations and staged roadmap.
+- Added same-origin/rate-limited learning endpoint `POST /api/agent/learning/observe`, status endpoint `GET /api/agent/evolution/status`, and administrator-only proposal/list/review endpoints under `/api/admin/agent/evolution`.
+- Status flags explicitly report model-backed code generation, isolated execution, durable learning, automatic PR creation and deployment as disabled.
+- Signals/proposals currently live in process memory only and are lost on restart. No model provider, sandbox, code execution, PR automation or self-deployment is active.
+- Test and CI result: pending.
