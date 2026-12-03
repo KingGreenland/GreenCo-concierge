@@ -71,5 +71,9 @@ No internal tool is automatically published, listed or charged a marketplace com
 
 - Public service page: /business-operations.
 - Homepage navigation and Business & Ideas entry point added.
-- Program Studio can be used to draft a plain-language business need.
-- No live model-backed software development, customer business tenant workspace, persistent tenant-specific learning, employee licensing, subscription billing, coding sandbox or production deployment is activated.
+- Public service page: `/business-operations` includes an authenticated project intake form and a list of the signed-in customer's submitted projects.
+- `business_operations.py` creates a private business workspace per member/business name, stores structured project briefs and appends a submission event.
+- `POST /api/business/projects` requires a valid signed-in member session and same-origin request; `GET /api/business/projects` and `GET /api/business/projects/{project_id}` return only records owned by that member.
+- Project intake validates field sizes and rejects common credential patterns. Project data is stored in PostgreSQL; the database and member account service must be configured.
+- New project status begins at `submitted`. There is no customer-facing or admin stage-transition endpoint yet.
+- No live model-backed software development, employee licensing/role management, persistent tenant-specific learning, subscription billing, coding sandbox or production deployment is activated.
