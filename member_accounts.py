@@ -47,6 +47,8 @@ def initialize():
                 emergency_profile_ciphertext BYTEA,
                 emergency_profile_consent BOOLEAN NOT NULL DEFAULT FALSE,
                 profile_version INTEGER NOT NULL DEFAULT 1,
+                failed_login_attempts INTEGER NOT NULL DEFAULT 0,
+                login_locked_until TIMESTAMPTZ,
                 created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
                 updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
             )
@@ -60,6 +62,8 @@ def initialize():
             )
         """)
         conn.execute("ALTER TABLE member_accounts ADD COLUMN IF NOT EXISTS profile_version INTEGER NOT NULL DEFAULT 1")
+        conn.execute("ALTER TABLE member_accounts ADD COLUMN IF NOT EXISTS failed_login_attempts INTEGER NOT NULL DEFAULT 0")
+        conn.execute("ALTER TABLE member_accounts ADD COLUMN IF NOT EXISTS login_locked_until TIMESTAMPTZ")
         conn.execute("CREATE INDEX IF NOT EXISTS member_sessions_member_idx ON member_sessions(member_id)")
         conn.execute("""
             CREATE TABLE IF NOT EXISTS member_evolution_proposals (
@@ -125,6 +129,7 @@ def register(email, password, full_name):
 
 
 def login(email, password):
+    """Backward-compatible password check without lockout state."""
     email = _email(email)
     if not isinstance(password, str) or not password:
         return None
@@ -136,6 +141,80 @@ def login(email, password):
     if not row or not _verify_password(row["password_hash"], password):
         return None
     return str(row["member_id"])
+
+
+LOGIN_MAX_FAILURES = 3
+LOGIN_COOLDOWN_SECONDS = 300
+
+
+def login_with_lockout(email, password):
+    """Authenticate with an atomic per-account lockout after three bad passwords.
+
+    The account row lock serializes concurrent attempts for the same account.
+    A successful login or an expired cooldown resets the failure counter.
+    """
+    email = _email(email)
+    if not isinstance(password, str) or not password:
+        return {"member_id": None, "locked": False, "retry_after_seconds": 0}
+
+    with database.connection() as conn:
+        row = conn.execute(
+            """SELECT member_id, password_hash, failed_login_attempts,
+                      login_locked_until,
+                      CASE WHEN login_locked_until > NOW()
+                           THEN CEIL(EXTRACT(EPOCH FROM (login_locked_until - NOW())))::integer
+                           ELSE 0 END AS retry_after_seconds
+               FROM member_accounts WHERE email=%s FOR UPDATE""",
+            (email,),
+        ).fetchone()
+        if not row:
+            return {"member_id": None, "locked": False, "retry_after_seconds": 0}
+
+        retry_after = max(0, int(row.get("retry_after_seconds") or 0))
+        if retry_after > 0:
+            return {"member_id": None, "locked": True, "retry_after_seconds": retry_after}
+
+        # A completed cooldown begins a fresh three-attempt window.
+        if int(row.get("failed_login_attempts") or 0) >= LOGIN_MAX_FAILURES:
+            conn.execute(
+                """UPDATE member_accounts SET failed_login_attempts=0,
+                   login_locked_until=NULL WHERE member_id=%s""",
+                (row["member_id"],),
+            )
+
+        if not _verify_password(row["password_hash"], password):
+            updated = conn.execute(
+                """UPDATE member_accounts
+                   SET failed_login_attempts=CASE
+                           WHEN login_locked_until IS NOT NULL AND login_locked_until <= NOW()
+                           THEN 1 ELSE failed_login_attempts + 1 END,
+                       login_locked_until=CASE
+                           WHEN (CASE
+                               WHEN login_locked_until IS NOT NULL AND login_locked_until <= NOW()
+                               THEN 1 ELSE failed_login_attempts + 1 END) >= %s
+                           THEN NOW() + (%s * INTERVAL '1 second')
+                           ELSE NULL END
+                   WHERE member_id=%s
+                   RETURNING failed_login_attempts,
+                       CASE WHEN login_locked_until > NOW()
+                            THEN CEIL(EXTRACT(EPOCH FROM (login_locked_until - NOW())))::integer
+                            ELSE 0 END AS retry_after_seconds""",
+                (LOGIN_MAX_FAILURES, LOGIN_COOLDOWN_SECONDS, row["member_id"]),
+            ).fetchone()
+            retry_after = max(0, int(updated.get("retry_after_seconds") or 0))
+            return {
+                "member_id": None,
+                "locked": retry_after > 0,
+                "retry_after_seconds": retry_after,
+                "failed_attempts": int(updated["failed_login_attempts"]),
+            }
+
+        conn.execute(
+            """UPDATE member_accounts SET failed_login_attempts=0,
+               login_locked_until=NULL WHERE member_id=%s""",
+            (row["member_id"],),
+        )
+        return {"member_id": str(row["member_id"]), "locked": False, "retry_after_seconds": 0}
 
 
 def create_session(member_id):
