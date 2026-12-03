@@ -37,7 +37,7 @@
 </aside>
 </div>
 <div class="modalback" id="modal"><div class="modal"><div class="eyebrow">Tier 2 · Business Development</div><h2>Protected workspace</h2><p>This is a separate business and secrets boundary. Tier 1 membership does not grant access. The dedicated Tier 2 identity, phishing-resistant MFA, step-up authorization and audit controls are not yet implemented, so the workspace remains closed.</p><button class="primary" id="close-modal">Understood</button></div></div>
-<footer style="border-top:1px solid var(--line);padding:22px;text-align:center;color:#819689;font-size:10px">© GreenCo Concierge · 5% platform commission on qualifying covered marketplace sales only; no commission is currently collected · Discover responsibly · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/programs">Program Studio</a> · <a href="/report">Report a concern</a></footer>
+<footer style="border-top:1px solid var(--line);padding:22px;text-align:center;color:#819689;font-size:10px">© GreenCo Concierge · 5% platform commission on qualifying covered marketplace sales only; no commission is currently collected · Every new product passes review before release · Discover responsibly · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/programs">Program Studio</a> · <a href="/report">Report a concern</a></footer>
 <script>
 const tabs=[...document.querySelectorAll(".tab")],cards=[...document.querySelectorAll(".feedcard")];
 tabs.forEach(t=>t.addEventListener("click",()=>{tabs.forEach(x=>x.classList.remove("active"));t.classList.add("active");cards.forEach(c=>c.style.display=t.dataset.filter==="all"||c.dataset.category===t.dataset.filter?"block":"none");}));
