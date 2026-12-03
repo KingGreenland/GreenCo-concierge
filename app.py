@@ -579,11 +579,12 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         path = urlparse(self.path).path.rstrip("/")
         if path in ("/api/member/register", "/api/member/login", "/api/member/logout",
-                    "/api/member/evolution/proposals", "/api/member/evolution/approve", "/api/member/connectivity/suggestions"):
+                    "/api/member/password/forgot", "/api/member/password/reset", "/api/member/password/recover",
+                    "/api/member/recovery-codes", "/api/member/evolution/proposals", "/api/member/evolution/approve", "/api/member/connectivity/suggestions"):
             if rate_limited(self.client_address[0]):
                 self.member_json_response(429, {"error": "Please pause briefly before trying again."})
                 return
-            if path in ("/api/member/register", "/api/member/login") and rate_limited(
+            if path in ("/api/member/register", "/api/member/login", "/api/member/password/forgot", "/api/member/password/reset", "/api/member/password/recover", "/api/member/recovery-codes") and rate_limited(
                 self.client_address[0], bucket_name="member-auth", maximum=AUTH_RATE_MAX_REQUESTS
             ):
                 self.member_json_response(429, {"error": "Too many sign-in attempts. Please wait before trying again."})
@@ -629,6 +630,44 @@ class Handler(BaseHTTPRequestHandler):
                     cookie = member_accounts.SESSION_COOKIE + "=" + token + "; Max-Age=" + str(member_accounts.SESSION_TTL_SECONDS) + "; Path=/; Secure; HttpOnly; SameSite=Strict"
                     self.member_json_response(200, {"signed_in": True}, cookie)
                     return
+                if path == "/api/member/password/forgot":
+                    payload = self.read_json(4000)
+                    if not isinstance(payload, dict):
+                        raise ValueError("Invalid recovery request.")
+                    try:
+                        member_accounts.request_password_reset(payload.get("email"))
+                    except Exception:
+                        # Keep the public response generic; operational errors are not account-state signals.
+                        self.member_json_response(503, {
+                            "message": "If an account matches that address, recovery instructions will be sent when the email service is available."
+                        })
+                        return
+                    self.member_json_response(200, {
+                        "message": "If an account matches that address, recovery instructions will be sent."
+                    })
+                    return
+                if path == "/api/member/password/reset":
+                    payload = self.read_json(4000)
+                    if not isinstance(payload, dict):
+                        raise ValueError("Invalid password reset request.")
+                    changed = member_accounts.reset_password(payload.get("token"), payload.get("password"))
+                    if not changed:
+                        self.member_json_response(400, {"error": "This reset link is invalid or expired. Request a new one."})
+                        return
+                    self.member_json_response(200, {"password_reset": True, "message": "Password updated. Please sign in again."})
+                    return
+                if path == "/api/member/password/recover":
+                    payload = self.read_json(4000)
+                    if not isinstance(payload, dict):
+                        raise ValueError("Invalid backup recovery request.")
+                    recovered = member_accounts.recover_password_with_code(
+                        payload.get("email"), payload.get("recovery_code"), payload.get("password")
+                    )
+                    if not recovered:
+                        self.member_json_response(400, {"error": "The email or backup code was not accepted."})
+                        return
+                    self.member_json_response(200, {"password_reset": True, "message": "Account recovered. Please sign in again. All prior sessions were signed out."})
+                    return
                 if path == "/api/member/logout":
                     from http.cookies import SimpleCookie
                     cookies = SimpleCookie()
@@ -645,6 +684,13 @@ class Handler(BaseHTTPRequestHandler):
                 payload = self.read_json(12000)
                 if not isinstance(payload, dict):
                     raise ValueError("Invalid request.")
+                if path == "/api/member/recovery-codes":
+                    codes = member_accounts.generate_recovery_codes(member_id, payload.get("current_password"))
+                    self.member_json_response(200, {
+                        "recovery_codes": codes,
+                        "warning": "These codes are shown once. Store them offline in a secure password manager or printed secure location."
+                    })
+                    return
                 if path == "/api/member/connectivity/suggestions":
                     member = member_accounts.get_member(member_id)
                     settings = concierge_evolution.personalization_settings(member["preferences"])
