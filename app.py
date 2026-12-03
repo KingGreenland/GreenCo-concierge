@@ -31,7 +31,10 @@ STARTED_AT = time.time()
 VERSION = "0.8.7"
 ROOT = Path(__file__).resolve().parent
 RATE_WINDOW_SECONDS = 600
-RATE_MAX_REQUESTS = 5
+# Keep unrelated site APIs from exhausting one shared five-request allowance.
+RATE_MAX_REQUESTS = 60
+AUTH_RATE_MAX_REQUESTS = 10
+COMPLAINT_RATE_MAX_REQUESTS = 5
 RATE_LOCK = threading.Lock()
 RATE_BUCKETS = defaultdict(deque)
 ALLOWED_STATUSES = {"new", "reviewing", "waiting", "accepted", "closed"}
@@ -69,13 +72,15 @@ def independent_ip_guard_token():
 
 
 
-def rate_limited(client_ip):
+def rate_limited(client_ip, *, bucket_name="general", maximum=RATE_MAX_REQUESTS):
+    """Apply isolated per-IP/per-purpose rate limits."""
     now = time.time()
+    key = (str(client_ip), str(bucket_name))
     with RATE_LOCK:
-        bucket = RATE_BUCKETS[client_ip]
+        bucket = RATE_BUCKETS[key]
         while bucket and now - bucket[0] > RATE_WINDOW_SECONDS:
             bucket.popleft()
-        if len(bucket) >= RATE_MAX_REQUESTS:
+        if len(bucket) >= maximum:
             return True
         bucket.append(now)
         return False
@@ -98,7 +103,7 @@ class Handler(BaseHTTPRequestHandler):
                 '<button type="button" onclick="document.getElementById(\'greenco-concierge-frame\').style.display=\'block\';this.style.display=\'none\'" '
                 'style="border:0;border-radius:24px;padding:13px 18px;background:#baf477;color:#102016;font-weight:800;box-shadow:0 8px 24px #0008">Ask GreenCo</button></div>'
                 '<iframe id="greenco-concierge-frame" title="GreenCo conversational concierge" src="/concierge-widget" '
-                'style="display:block;position:fixed;right:16px;bottom:16px;width:360px;height:520px;max-width:calc(100vw - 24px);max-height:calc(100vh - 24px);border:0;z-index:9999;background:transparent" '
+                'style="display:none;position:fixed;right:16px;bottom:16px;width:360px;height:520px;max-width:calc(100vw - 24px);max-height:calc(100vh - 24px);border:0;z-index:9999;background:transparent" '
                 'allow="clipboard-read; clipboard-write"></iframe>'
                 '<script>window.addEventListener("message",function(e){if(e.data&&e.data.type==="greenco-concierge-minimize"){document.getElementById("greenco-concierge-frame").style.display="none";document.getElementById("greenco-concierge-launcher").style.display="block";}});</script>'
                 "</body>"
@@ -571,6 +576,11 @@ class Handler(BaseHTTPRequestHandler):
             if rate_limited(self.client_address[0]):
                 self.member_json_response(429, {"error": "Please pause briefly before trying again."})
                 return
+            if path in ("/api/member/register", "/api/member/login") and rate_limited(
+                self.client_address[0], bucket_name="member-auth", maximum=AUTH_RATE_MAX_REQUESTS
+            ):
+                self.member_json_response(429, {"error": "Too many sign-in attempts. Please wait before trying again."})
+                return
             if not self.same_origin_request():
                 self.member_json_response(403, {"error": "Cross-origin request rejected"})
                 return
@@ -915,7 +925,9 @@ class Handler(BaseHTTPRequestHandler):
             if not complaint_intake_enabled():
                 self.json_response(503, {"error": "Complaint intake is not enabled yet. GreenCo has not activated public evidence storage."})
                 return
-            if rate_limited(self.client_address[0]):
+            if rate_limited(
+                self.client_address[0], bucket_name="complaint-intake", maximum=COMPLAINT_RATE_MAX_REQUESTS
+            ):
                 self.json_response(429, {"error": "Too many reports from this connection. Please try again later."})
                 return
             payload = self.read_json(7 * 1024 * 1024)
