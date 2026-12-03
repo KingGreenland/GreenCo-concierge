@@ -79,7 +79,7 @@ def build_capability_plan(payload):
         raise CapabilityRequestError("Describe the item, workflow or system to create or automate.")
 
     source_mode = payload.get("source_mode", "plain_language")
-    if source_mode not in SOURCE_MODES:
+    if not isinstance(source_mode, str) or source_mode not in SOURCE_MODES:
         raise CapabilityRequestError("Unsupported source_mode.")
     targets = _labels(payload.get("target_systems"), "target_systems")
     outputs = _labels(payload.get("requested_outputs"), "requested_outputs", OUTPUT_FORMATS)
