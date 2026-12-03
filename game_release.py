@@ -4,6 +4,9 @@ This module evaluates submitted evidence flags; it does not certify a title,
 grant platform access, publish a game, collect money, or issue payouts.
 """
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+from game_platforms import PLATFORM_CATALOG
+
+KNOWN_PLATFORMS = {item["id"]: item for item in PLATFORM_CATALOG}
 
 GREENCO_COMMISSION_RATE = Decimal("0.05")
 COMMON_RELEASE_GATES = (
@@ -69,9 +72,18 @@ def evaluate_release_readiness(payload):
         raise GameReleaseError("Provide release evidence status flags.")
     required = list(COMMON_RELEASE_GATES)
     for platform in platforms:
+        if platform not in KNOWN_PLATFORMS:
+            raise GameReleaseError(f"Unknown game platform: {platform}")
+        target = KNOWN_PLATFORMS[platform]
         required.extend(PLATFORM_GATES.get(platform, ()))
         if platform == "web_html5":
             required.append("web_build_verified")
+        else:
+            required.append("platform_build_verified")
+        if target.get("approval_required"):
+            required.append("platform_publishing_approval")
+        if target.get("generation") == "legacy":
+            required.append("legacy_release_path_verified")
     blockers = [gate for gate in required if evidence.get(gate) is not True]
     return {
         "kind": "game_release_readiness",
