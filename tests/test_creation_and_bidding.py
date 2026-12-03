@@ -108,6 +108,11 @@ class CreationAndBiddingRouteTests(unittest.TestCase):
             with urlopen(self.base_url + route, timeout=3) as response:
                 self.assertEqual(response.status, 200)
                 self.assertIn(expected.encode(), response.read())
+    def test_platform_catalog_endpoint_is_served(self):
+        with urlopen(self.base_url + "/api/games/platforms", timeout=3) as response:
+            data = json.loads(response.read())
+        self.assertEqual(data["kind"], "game_platform_catalog")
+        self.assertTrue(any(item["id"] == "playstation5" for item in data["platforms"]))
 
 
     def test_game_and_bidding_plan_apis_return_structured_plans(self):
@@ -115,6 +120,7 @@ class CreationAndBiddingRouteTests(unittest.TestCase):
             ("/api/games/plan", {"concept": "A cooperative moon base survival game"}, "game_creation_plan"),
             ("/api/games/plan", {"concept": "A Windows strategy game about rebuilding cities", "platform": "windows"}, "game_creation_plan"),
             ("/api/games/plan", {"concept": "A cross-platform adventure for consoles and phones", "platforms": ["web_html5", "xbox_series", "ios_ipados"]}, "game_creation_plan"),
+            ("/api/games/quote", {"platforms": ["web_html5", "windows_pc_steam"], "production_tier": "small_2d", "port_tier": "simple_2d"}, "game_market_quote"),
             ("/api/bidding/plan", {"title": "Steel supply tender", "description": "Supply recycled steel for a new facility"}, "bidding_event_plan"),
         ]
         for route, payload, kind in cases:
@@ -128,6 +134,10 @@ class CreationAndBiddingRouteTests(unittest.TestCase):
                 data = json.loads(response.read())
                 self.assertEqual(response.status, 200)
                 self.assertEqual(data["kind"], kind)
+                if kind == "game_market_quote":
+                    self.assertEqual(data["status"], "indicative_estimate_only")
+                    self.assertFalse(data["commercial_policy"]["automatic_charge"])
+                    continue
                 self.assertEqual(data["status"], "planning_only")
                 if kind == "game_creation_plan" and data["target_platform"] in {"web", "cross_platform"}:
                     self.assertIn("<canvas", data["starter_project"]["source"])
