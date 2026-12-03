@@ -12,6 +12,23 @@ Status: researched target design. This document is not proof that these controls
 - Fail closed when security configuration, MFA verification, or key material is unavailable.
 - Keep human approval for account recovery, privileged changes, and financial actions.
 
+
+## 1A. Two-tier security and access model
+
+### Tier 1 — Common-use
+The ordinary customer tier uses the researched common-use security baseline and a conventional email/username + password login. Passkeys/security keys and authenticator-app MFA are optional additional protections for ordinary users; once enrolled, the factor is required at subsequent sign-ins. Tier 1 access is limited to public/common-use concierge functions and the user's own authorized workspace.
+
+### Tier 2 — Protected business and secrets
+The privileged tier protects business operations, owner/admin functions, confidential business information, intellectual property, financial controls, infrastructure controls, API credentials, database credentials, encryption keys, and other secrets. Tier 2 requires an explicitly approved privileged identity and role, mandatory phishing-resistant MFA where feasible, controlled recovery, and step-up authentication for sensitive operations. TOTP may be a restricted fallback but must not create a password-only downgrade.
+
+### Mandatory separation
+- Authentication establishes identity; authorization separately determines which tier and resources that identity may access.
+- Tier 1 login never grants Tier 2 access. A person needing both must explicitly elevate through a distinct privileged session or fresh MFA challenge.
+- Enforce tier boundaries server-side on every request, API, database query, file retrieval, and background job. UI hiding is not a security control.
+- Keep Tier 2 secrets out of Tier 1 responses, APIs, customer records, and logs. Use separate permissions, least-privilege database roles, application-level encryption for restricted payloads, protected key handling, and audit trails.
+- Test direct URL/API access, altered role claims, cross-tenant reads, export attempts, and session confusion to prove Tier 1 cannot reach Tier 2.
+- Do not open Tier 2 capabilities or customer access to restricted records until authorization, encryption/key management, audit, backup/restore, and negative tests pass.
+
 ## 2. Owner login and two-step verification
 
 ### Primary method: WebAuthn/FIDO2 passkeys or hardware security keys
