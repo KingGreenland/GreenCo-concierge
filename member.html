@@ -44,7 +44,7 @@ function lines(v){return v.split(/\r?\n/).map(x=>x.trim()).filter(Boolean)}
 function showProfile(data){auth.classList.add("hidden");workspace.classList.remove("hidden");document.getElementById("identity").textContent=data.member.full_name+" · "+data.member.email;
 const p=data.member.preferences||{},f=document.getElementById("preferences");
 for(const [section,fields] of Object.entries(p)){for(const [k,v] of Object.entries(fields)){const el=f.elements[k];if(el)el.value=Array.isArray(v)?v.join("\n"):v;}}
-const ep=data.emergency_profile;if(ep){const f2=document.getElementById("emergency");for(const [k,v] of Object.entries(ep)){if(f2.elements[k])f2.elements[k].value=v;}}
+const f2=document.getElementById("emergency");const ep=data.emergency_profile||{};for(const [k,v] of Object.entries(ep)){if(f2.elements[k])f2.elements[k].value=v;}if(!ep.full_name)f2.elements.full_name.value=data.member.full_name;
 say("Your private Concierge profile is loaded.");}
 async function refresh(){try{const d=await api("/api/member/me");showProfile(d);}catch(e){auth.classList.remove("hidden");workspace.classList.add("hidden");say("Sign in or create your member account to begin.");}}
 document.getElementById("register").addEventListener("submit",async e=>{e.preventDefault();try{await api("/api/member/register","POST",values(e.target));await refresh();}catch(x){say(x.message);}});
