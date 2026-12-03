@@ -545,7 +545,7 @@ class Handler(BaseHTTPRequestHandler):
                 except Exception:
                     self.json_response(503, {"error": "Inquiry database is temporarily unavailable"})
         elif path == "/api/email/status":
-            self.json_response(200, {"service": "greenco-email", "providers": email_service.provider_status(), "send_policy": "owner_authorized_only", "mailbox_access": False})
+            self.json_response(200, {"service": "greenmail", "address_domain": "greenmail.com", "address_format": "username@greenmail.com", "providers": email_service.provider_status(), "send_policy": "owner_authorized_only", "mailbox_access": False})
         elif path in ("/health", "/api/status"):
             storage_ready = intake_enabled()
             # Minimal read-only query; only a boolean is exposed, never connection details.
