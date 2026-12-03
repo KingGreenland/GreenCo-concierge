@@ -151,6 +151,24 @@ class ConciergeHTTPTests(unittest.TestCase):
             self.assertFalse(data["plan"]["capability_status"]["production_deployment"])
             connection.close()
 
+    def test_creator_learning_api_requires_opt_in_and_returns_aggregate(self):
+        payload = json.dumps({
+            "mode": "workflow_automation", "outcome": "success",
+            "consent": True, "share_aggregate": True,
+            "learning_tags": ["successful_validation"],
+        }).encode()
+        with patch("app.rate_limited", return_value=False):
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("POST", "/api/creator/learning/observe", body=payload, headers={
+                "Content-Type": "application/json", "Content-Length": str(len(payload)),
+            })
+            response = connection.getresponse()
+            data = json.loads(response.read())
+            self.assertEqual(response.status, 201)
+            self.assertTrue(data["recorded"])
+            self.assertEqual(data["scope"], "anonymous_aggregate")
+            connection.close()
+
     def test_creator_model_api_returns_openscad_starter(self):
         payload = json.dumps({
             "mode": "technical_specs",
@@ -227,6 +245,10 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertFalse(data["capabilities"]["persistent_storage"])
         self.assertFalse(data["capabilities"]["ai_concierge_agent"])
         self.assertFalse(data["capabilities"]["task_management"])
+        self.assertTrue(data["capabilities"]["creator_agent_planning"])
+        self.assertTrue(data["capabilities"]["creator_parametric_openscad_export"])
+        self.assertFalse(data["capabilities"]["creator_vision_model"])
+        self.assertFalse(data["capabilities"]["creator_live_plant_control"])
         self.assertEqual(headers.get("Cache-Control"), "no-store")
 
     def test_dashboard_is_served_and_warns_against_confidential_data(self):
