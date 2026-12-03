@@ -57,3 +57,18 @@ boost, multi-link scheduling, or discovery of consenting relay peers. A
 recommendation to discover relay peers does not grant permission for this
 member's device to upload data for others; peer upload participation is a
 separate explicit opt-in and per-session consent.
+
+## Verbal and written activation
+The stateless `POST /api/concierge/command` endpoint recognizes typed commands and
+speech-to-text transcripts containing the phrase **Piggyback**:
+
+- `Activate Piggyback` starts a requested five-minute session.
+- `Activate Piggyback for 10 minutes` requests a ten-minute session.
+- `Stop Piggyback` requests session shutdown and settings restoration.
+
+Durations are bounded to 15 seconds through 30 minutes. The command parser
+returns a structured client action; it does not itself control device radios.
+The native device client must verify available authorized links and report
+successful activation before the feature can be described as active. Voice
+support here means the concierge accepts a speech-to-text transcript; live
+microphone capture and native-device control are separate client integrations.
