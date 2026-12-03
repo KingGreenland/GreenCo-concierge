@@ -41,35 +41,32 @@ def assign_relay_chunks(
     now: datetime,
     max_total_mbps: float | None = None,
 ) -> list[dict[str, object]]:
-    """Return peer assignments only; never include payloads or credentials."""
+    """Assign every chunk by peer capacity; transport enforces returned rate caps."""
     available = eligible_relay_peers(peers, now)
-    if max_total_mbps is not None and max_total_mbps <= 0:
+    if not available or (max_total_mbps is not None and max_total_mbps <= 0):
         return []
-    # Each eligible peer gets a fair share, bounded by its volunteered upload cap.
+    total_capacity = sum(peer.upload_limit_mbps for peer in available)
+    budget = total_capacity if max_total_mbps is None else min(total_capacity, max_total_mbps)
+    # Proportional rate allocation preserves relative volunteer capacity while
+    # ensuring the combined reserved rate never exceeds the requested global cap.
+    rate_caps = {
+        peer.peer_id: peer.upload_limit_mbps * budget / total_capacity
+        for peer in available
+    }
+    total_weight = sum(rate_caps.values())
+    current = {peer.peer_id: 0.0 for peer in available}
     assignments: list[dict[str, object]] = []
-    used: dict[str, float] = {peer.peer_id: 0.0 for peer in available}
-    budget = max_total_mbps if max_total_mbps is not None else sum(
-        peer.upload_limit_mbps for peer in available
-    )
-    if not available or budget <= 0:
-        return []
+    # Smooth weighted round-robin: faster peers receive proportionally more chunks.
     for chunk in chunks:
-        candidates = [
-            peer for peer in available
-            if used[peer.peer_id] < peer.upload_limit_mbps
-        ]
-        if not candidates:
-            break
-        peer = min(candidates, key=lambda item: (used[item.peer_id], item.peer_id))
-        if sum(used.values()) >= budget:
-            break
-        # Scheduler records only a reservation marker. Transport chooses rate
-        # and validates the peer's live quota before sending.
-        used[peer.peer_id] += min(peer.upload_limit_mbps, 1.0)
+        for peer_id, weight in rate_caps.items():
+            current[peer_id] += weight
+        peer_id = max(current, key=lambda key: (current[key], key))
+        current[peer_id] -= total_weight
         assignments.append({
             "chunk_id": chunk["chunk_id"],
-            "peer_id": peer.peer_id,
+            "peer_id": peer_id,
             "offset": chunk["offset"],
             "size_bytes": chunk["size_bytes"],
+            "rate_limit_mbps": round(rate_caps[peer_id], 4),
         })
     return assignments
