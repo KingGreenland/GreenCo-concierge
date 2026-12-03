@@ -1,0 +1,64 @@
+import unittest
+
+import business_operations
+
+
+class BusinessProjectValidationTests(unittest.TestCase):
+    def valid_brief(self):
+        return {
+            "business_name": "Example Manufacturing",
+            "title": "Inventory manager",
+            "description": "Track stock, usage and reorder points.",
+            "objectives": "Reduce stockouts and manual work.",
+            "current_workflow": "Staff update spreadsheets.",
+            "existing_systems": "Legacy ERP",
+            "constraints": "Start with a small pilot.",
+            "requested_capabilities": ["Inventory", "Reporting", "Inventory"],
+        }
+
+    def test_valid_brief_is_normalized_and_deduplicated(self):
+        result = business_operations.validate_project(self.valid_brief())
+        self.assertEqual(result["business_name_key"], "example manufacturing")
+        self.assertEqual(result["requested_capabilities"], ["Inventory", "Reporting"])
+        self.assertEqual(result["title"], "Inventory manager")
+
+    def test_business_name_and_description_are_required(self):
+        for payload in (
+            {"description": "Build a system"},
+            {"business_name": "Example"},
+        ):
+            with self.subTest(payload=payload):
+                with self.assertRaises(business_operations.BusinessProjectError):
+                    business_operations.validate_project(payload)
+
+    def test_credentials_are_rejected(self):
+        payload = self.valid_brief()
+        payload["description"] = "Connect the service using api_key=sk_test_123456789"
+        with self.assertRaisesRegex(business_operations.BusinessProjectError, "credential"):
+            business_operations.validate_project(payload)
+
+    def test_private_key_material_is_rejected(self):
+        payload = self.valid_brief()
+        payload["constraints"] = "-----BEGIN PRIVATE KEY-----"
+        with self.assertRaises(business_operations.BusinessProjectError):
+            business_operations.validate_project(payload)
+
+    def test_limits_requested_capabilities(self):
+        payload = self.valid_brief()
+        payload["requested_capabilities"] = [f"Capability {i}" for i in range(13)]
+        with self.assertRaisesRegex(business_operations.BusinessProjectError, "12"):
+            business_operations.validate_project(payload)
+
+    def test_invalid_field_types_are_rejected(self):
+        payload = self.valid_brief()
+        payload["objectives"] = ["not", "text"]
+        with self.assertRaises(business_operations.BusinessProjectError):
+            business_operations.validate_project(payload)
+
+    def test_project_requires_a_valid_member_uuid(self):
+        with self.assertRaises(business_operations.BusinessProjectError):
+            business_operations.create_project("not-a-member-id", self.valid_brief())
+
+
+if __name__ == "__main__":
+    unittest.main()
