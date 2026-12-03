@@ -4,13 +4,14 @@ Only exact, verified email addresses in OWNER_EMAILS can receive a session.
 No bearer-token fallback is provided for administrator routes.
 """
 import base64
+import binascii
 import hashlib
 import hmac
 import json
 import os
 import secrets
 import time
-from http.cookies import SimpleCookie
+from http.cookies import CookieError, SimpleCookie
 from urllib.parse import urlencode
 from urllib.request import Request as URLRequest, urlopen
 
@@ -80,7 +81,7 @@ def session_email(cookie_header, now=None):
         if email not in allowed_emails():
             return None
         return email
-    except (KeyError, ValueError, TypeError, json.JSONDecodeError, UnicodeDecodeError):
+    except (KeyError, ValueError, TypeError, json.JSONDecodeError, UnicodeDecodeError, binascii.Error, CookieError):
         return None
 
 
