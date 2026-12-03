@@ -369,3 +369,13 @@ At the start of future GreenCo Concierge development sessions:
 
 - GitHub Actions pull-request run #615 (commit `c95a17bba1f2c7af04075a906259e34f1096b7e7`) completed successfully. Verified steps: dependency installation, Python compilation and full `unittest discover -s tests -v` regression suite.
 - The branch is a draft PR (#25) targeting the prior game-creator feature branch. It is not merged and has not been deployed to Render.
+
+
+### 2026-12-03 — Creator Agent global automation beta checkpoint
+- Recovered the active Creator Agent work in draft PR #27 and reviewed its implementation against the requested workflow automation, AutoCAD/CAD, visual-reference creation, technical-specification conversion, from-scratch creation, plant integration and cross-project learning requirements.
+- Confirmed the Creator Studio, capability catalog, specialist planning roles, adapter registry, OpenSCAD starter export, API routes and opt-in aggregate learning are already implemented on `feature/creator-agent-global-automation`.
+- Confirmed GitHub Actions run #639 passed Python compilation and the complete **296-test** suite on implementation commit `4c9fe510dc64ad4283a0e274914a1a7a82542fca`.
+- PR #28 was created during recovery before the existing PR #27 was discovered. It duplicated the Creator Agent foundation and failed one integration test because selected output formats were not propagated. It was closed unmerged as superseded by PR #27; no code from PR #28 was merged.
+- Current boundary remains: local OpenSCAD starter export only; image pixel analysis, native CAD automation, desktop execution, plant read connectors, PLC program retrieval, sandbox code execution and production deployment remain disconnected. Live plant writes and machine actuation remain blocked.
+- No merge to `main`, Render deployment, paid service, purchase or external account activation occurred.
+- Next: review and resolve the prerequisite PR stack beginning with Business Operations PR #26, then re-run the full Creator Agent suite against the final combined branch before considering merge or deployment. Obtain explicit owner approval before merging or deploying.
