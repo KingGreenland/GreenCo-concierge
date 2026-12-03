@@ -6,7 +6,7 @@ from http.server import ThreadingHTTPServer
 from urllib.request import urlopen
 from urllib.error import HTTPError
 
-from app import Handler
+from app import Handler, rate_limited
 
 
 class ConciergeHTTPTests(unittest.TestCase):
@@ -58,6 +58,20 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertIn("My Concierge", page)
         self.assertIn("/member", page)
         self.assertIn("text/html", headers.get("Content-Type", ""))
+
+    def test_concierge_launcher_hides_widget_until_opened(self):
+        status, _, body = self.get("/")
+        page = body.decode("utf-8")
+        self.assertEqual(status, 200)
+        self.assertIn('id="greenco-concierge-frame"', page)
+        self.assertIn('style="display:none;position:fixed;right:16px;bottom:16px', page)
+        self.assertIn("greenco-concierge-frame').style.display='block'", page)
+
+    def test_rate_limit_buckets_are_isolated_by_purpose(self):
+        client = "rate-test-isolated-client"
+        self.assertFalse(rate_limited(client, bucket_name="one", maximum=1))
+        self.assertTrue(rate_limited(client, bucket_name="one", maximum=1))
+        self.assertFalse(rate_limited(client, bucket_name="two", maximum=1))
 
     def test_index_alias_serves_dashboard(self):
         status, _, body = self.get("/index.html")
