@@ -207,7 +207,13 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Set-Cookie", owner_auth.SESSION_COOKIE + "=; Max-Age=0; Path=/; Secure; HttpOnly; SameSite=Strict")
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
-        if path == "/business-development":
+        if path == "/concierge-widget":
+            try:
+                page = (ROOT / "concierge-widget.html").read_text(encoding="utf-8")
+                self.respond(200, "text/html", page, no_store=True)
+            except OSError:
+                self.respond(500, "text/plain", "Concierge interface unavailable", no_store=True)
+        elif path == "/business-development":
             # Tier 2 is a separate identity boundary. The existing owner/admin
             # session is not accepted as Tier 2 authentication.
             self.respond(
@@ -463,6 +469,29 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlparse(self.path).path.rstrip("/")
+        if path == "/api/concierge/command":
+            # Stateless, bounded intent routing only. No profile or conversation data is stored.
+            if rate_limited(self.client_address[0]):
+                self.json_response(429, {"error": "Please pause briefly before trying another request."})
+                return
+            payload = self.read_json(8000)
+            if not isinstance(payload, dict):
+                self.json_response(400, {"error": "Send a short request in plain language."})
+                return
+            try:
+                import concierge_navigation
+                result = concierge_navigation.resolve_command(
+                    payload.get("message", ""),
+                    current_path=payload.get("current_path", "/"),
+                    conversation=payload.get("conversation", []),
+                    permitted_areas=payload.get("permitted_areas", []),
+                )
+                self.json_response(200, result)
+            except concierge_navigation.ConciergeCommandError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception:
+                self.json_response(503, {"error": "The concierge could not interpret that request right now."})
+            return
         if path == "/api/complaints":
             if not complaint_intake_enabled():
                 self.json_response(503, {"error": "Complaint intake is not enabled yet. GreenCo has not activated public evidence storage."})
