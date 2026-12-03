@@ -77,6 +77,20 @@ def clean_text(value, maximum):
 
 class Handler(BaseHTTPRequestHandler):
     def respond(self, status, content_type, body, no_store=False):
+        request_path = urlparse(self.path).path
+        private_pages = {"/admin", "/admin/complaints", "/ip-clearance", "/concierge-widget"}
+        if content_type == "text/html" and request_path not in private_pages and "</body>" in body:
+            body = body.replace(
+                "</body>",
+                '<div id="greenco-concierge-launcher" style="position:fixed;right:16px;bottom:16px;z-index:9998">'
+                '<button type="button" onclick="document.getElementById(\'greenco-concierge-frame\').style.display=\'block\';this.style.display=\'none\'" '
+                'style="border:0;border-radius:24px;padding:13px 18px;background:#baf477;color:#102016;font-weight:800;box-shadow:0 8px 24px #0008">Ask GreenCo</button></div>'
+                '<iframe id="greenco-concierge-frame" title="GreenCo conversational concierge" src="/concierge-widget" '
+                'style="display:block;position:fixed;right:16px;bottom:16px;width:360px;height:520px;max-width:calc(100vw - 24px);max-height:calc(100vh - 24px);border:0;z-index:9999;background:transparent" '
+                'allow="clipboard-read; clipboard-write"></iframe>'
+                '<script>window.addEventListener("message",function(e){if(e.data&&e.data.type==="greenco-concierge-minimize"){document.getElementById("greenco-concierge-frame").style.display="none";document.getElementById("greenco-concierge-launcher").style.display="block";}});</script>'
+                "</body>"
+            )
         data = body.encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", content_type + "; charset=utf-8")
