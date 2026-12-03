@@ -496,8 +496,13 @@ class Handler(BaseHTTPRequestHandler):
                 return
             try:
                 import concierge_navigation
+                import signal_finder
                 message = payload.get("message", "")
                 conversation = payload.get("conversation", [])
+                if signal_finder.is_signal_request(message):
+                    result = signal_finder.interpret_signal_request(message)
+                    self.json_response(200, result)
+                    return
                 connection_context = isinstance(conversation, list) and any(
                     isinstance(turn, dict) and turn.get("role") == "assistant"
                     and "Would you prefer a friendly conversation" in str(turn.get("content", ""))
