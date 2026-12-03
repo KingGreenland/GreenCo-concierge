@@ -237,3 +237,12 @@ Do not merge/deploy the entire feature chain as an unreviewed production change.
 - No SMTP provider credentials were added, no mailbox was connected, no email was sent, no spending occurred, and no production deployment was triggered.
 - GitHub Actions run `47213037362` (run #538) completed successfully on code/test commit `e2ac27013de16e9d7bc1b8523a2ac1adb2a3ec7e`: Python module compilation and the full `python -m unittest discover -s tests -v` regression suite passed, including the owner-only send authorization test. Earlier run #534 caught a malformed test-source newline; the defect was corrected, and run #535 passed before the final owner-send UI tests were added.
 - Live email delivery, Gmail API authorization, Microsoft 365 authorization and external provider connections remain untested.
+
+
+## 2026-12-03 — Greenmail product naming and address identity
+- Replaced the Gmail-branded handoff concept with Greenmail as the GreenCo email product.
+- Intended member address format: `username@greenmail.com`; added username validation/address formatting and UI preview.
+- Added canonical `/greenmail` route while retaining `/email` as a compatibility alias. Site-wide navigation uses Greenmail.
+- Provider status explicitly reports mailbox provisioning and inbound mail as inactive. The code does not claim domain ownership, DNS configuration, mailbox reservation or hosting.
+- Domain ownership/registrar control, DNS MX/SPF/DKIM/DMARC, mail host selection, per-user mailbox creation/authentication, inbound/outbound transport, storage, spam/abuse controls and live tests remain prerequisites.
+- Changes remain on `feature/universal-email-service`, draft PR #22; no merge, deploy, mailbox creation, provider connection or spending performed.
