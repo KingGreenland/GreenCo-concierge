@@ -157,8 +157,8 @@ def update_settings(member_id, company_id, payload):
         params.extend([company_id, member_id])
         conn.execute(
             "UPDATE business_matrices SET " + assignments +
-            ", updated_at = NOW() WHERE company_id = %s::uuid AND created_by IN "
-            "(SELECT member_id FROM business_matrix_memberships WHERE company_id = %s::uuid AND member_id = %s::uuid AND role IN ('owner','admin'))",
-            params[:-1] + [company_id, member_id],
+            ", updated_at = NOW() WHERE company_id = %s::uuid AND EXISTS "
+            "(SELECT 1 FROM business_matrix_memberships WHERE company_id = %s::uuid AND member_id = %s::uuid AND role IN ('owner','admin'))",
+            params[:-1] + [company_id, company_id, member_id],
         )
     return get_business(member_id, company_id)
