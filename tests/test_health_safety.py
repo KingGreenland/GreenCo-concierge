@@ -48,5 +48,31 @@ class HealthSafetyTests(unittest.TestCase):
             assess_reported_symptoms("   ")
 
 
+    def test_emergency_response_marks_call_not_placed_and_requests_location(self):
+        result = assess_reported_symptoms(
+            "Person is unconscious and not breathing",
+            emergency_location={"latitude": 40.5, "longitude": -78.4,
+                                "accuracy_m": 15, "captured_at": "2026-12-03T10:00:00-05:00"},
+        )
+        action = result["emergency_action"]
+        self.assertTrue(action["required"])
+        self.assertEqual(action["call_number"], "911")
+        self.assertEqual(action["call_status"], "not_placed_by_server")
+        self.assertEqual(action["dispatch_status"], "not_contacted")
+        self.assertEqual(action["location_status"], "device_location_supplied_unverified")
+
+    def test_no_emergency_does_not_create_call_action(self):
+        result = assess_reported_symptoms("Mild seasonal sneezing")
+        self.assertFalse(result["emergency_action"]["required"])
+
+    def test_bad_location_is_not_represented_as_verified(self):
+        result = assess_reported_symptoms(
+            "I have chest pain",
+            emergency_location={"latitude": 900, "longitude": -78.4,
+                                "accuracy_m": 5, "captured_at": "now"},
+        )
+        self.assertEqual(result["emergency_action"]["location_status"], "unavailable")
+
+
 if __name__ == "__main__":
     unittest.main()
