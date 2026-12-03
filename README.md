@@ -299,3 +299,15 @@ Market reference links used by the estimator:
 The Game Creator now includes a PS5 release-readiness checklist and a decimal-safe preview of GreenCo's proposed 5% share from confirmed settled game-sale receipts. The model separates GreenCo QA/IP/human release approval from Sony's required developer-partner approval, authorized SDK/hardware access and platform certification. It also distinguishes direct GreenCo checkout from sales settled through PlayStation Store. See [GAME_RELEASE_AND_MARKETPLACE.md](GAME_RELEASE_AND_MARKETPLACE.md).
 
 These are planning/checking and accounting-preview capabilities only. There is no model-backed source-code generation, native PS5 build, Sony partner account, platform certification, persistent release dossier, live marketplace checkout, commission collection or creator payout enabled. The preview endpoints cannot move money.
+
+
+## Governed Code-Writing Agent evolution
+
+The site now exposes a first-stage learning and improvement workflow:
+- `POST /api/agent/learning/observe` records bounded task outcomes and lessons.
+- `GET /api/agent/evolution/status` reports capability-gap signals and current runtime limitations.
+- Administrator-only `POST /api/admin/agent/evolution/proposals` creates reviewable improvement proposals.
+- Administrator-only `GET /api/admin/agent/evolution/proposals` lists proposals.
+- Administrator-only `POST /api/admin/agent/evolution/review` approves a proposal for isolated-build preparation or rejects it.
+
+This foundation does not yet generate or execute code. Learning and proposals are process-memory only. Model-provider integration, durable tenant-scoped memory, isolated execution, automated tests/scanning, draft PR creation and deployment gates remain future stages. See [CODE_WRITING_AGENT_EVOLUTION.md](CODE_WRITING_AGENT_EVOLUTION.md).
