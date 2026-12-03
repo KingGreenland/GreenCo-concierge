@@ -81,6 +81,45 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertIn(b"GREENCO", body)
         self.assertIn(b"Discover. Connect. Create.", body)
 
+    def test_member_login_reports_five_minute_lockout_after_three_failures(self):
+        payload = json.dumps({"email": "member@example.com", "password": "wrong-password"}).encode()
+        with patch.object(app.member_accounts, "initialize"), patch.object(
+            app.member_accounts, "login_with_lockout",
+            return_value={"member_id": None, "locked": True, "retry_after_seconds": 300}
+        ):
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("POST", "/api/member/login", body=payload, headers={
+                "Content-Type": "application/json", "Content-Length": str(len(payload)),
+                "Host": "127.0.0.1:%s" % self.server.server_address[1],
+            })
+            response = connection.getresponse()
+            data = json.loads(response.read())
+            self.assertEqual(response.status, 429)
+            self.assertEqual(data["retry_after_seconds"], 300)
+            self.assertIn("five-minute", data["error"])
+            connection.close()
+
+    def test_member_login_failure_reports_remaining_attempts(self):
+        payload = json.dumps({"email": "member@example.com", "password": "wrong-password"}).encode()
+        with patch.object(app.member_accounts, "initialize"), patch.object(
+            app.member_accounts, "login_with_lockout",
+            return_value={"member_id": None, "locked": False, "retry_after_seconds": 0, "failed_attempts": 2}
+        ):
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("POST", "/api/member/login", body=payload, headers={
+                "Content-Type": "application/json", "Content-Length": str(len(payload)),
+                "Host": "127.0.0.1:%s" % self.server.server_address[1],
+            })
+            response = connection.getresponse()
+            data = json.loads(response.read())
+            self.assertEqual(response.status, 401)
+            self.assertEqual(data["failed_attempts_remaining"], 1)
+            connection.close()
+
+    def test_member_login_lockout_policy_is_three_attempts_and_five_minutes(self):
+        self.assertEqual(app.member_accounts.LOGIN_MAX_FAILURES, 3)
+        self.assertEqual(app.member_accounts.LOGIN_COOLDOWN_SECONDS, 300)
+
     def test_owner_login_unconfigured_returns_one_clean_response(self):
         with patch.object(app.owner_auth, "configured", return_value=False):
             connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
