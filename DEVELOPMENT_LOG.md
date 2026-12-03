@@ -163,3 +163,15 @@ At the start of future GreenCo Concierge development sessions:
 - GitHub commit comparison confirms main is 16 commits ahead of deployed commit adf890145e3d02b17b464e57754a200738d15957. The delta includes application code for complaint reporting, infrastructure management, program planning, social marketplace and associated tests. The live service does not match current main.
 - Do not call this a documentation-only drift. A controlled main-branch deployment and live route/feature verification remain P0.
 - The later audit-document commits are documentation-only; their corresponding CI runs should be checked before treating the latest docs SHA as green.
+
+
+### 2026-12-03 — Full-site integration review staged
+- Reconfirmed Render service `greenco-concierge` remains on Free plan, auto-deploys `main`, and has blank health-check path.
+- Compared deployed commit `adf890145e3d02b17b464e57754a200738d15957` with `main` `de0f2a2217ebc0ed73309e2409b34669480ac850`: main is 16 commits ahead and contains application-code changes. This is release drift, not documentation-only drift.
+- Compared feature branch `feature/emergency-dispatch-script` with main: feature branch is 97 commits ahead, 0 behind. Opened draft PR #21 to main with 76 files, 5,986 additions and 17 deletions for consolidated review; no merge/deploy performed.
+- PR #21 exact head `1ca33a491861511f719a494bc3ba5f89b87dd5ca`; test workflow run #481 (`47204421821`) completed successfully. Dependency installation, Python compile and regression test steps passed.
+- PR #21 has no submitted reviews or inline review threads yet. The PR remains draft because successful CI is not equivalent to a security, privacy, deployment or product acceptance review.
+- Live direct web checks of `/health` and `/api/status` were inaccessible from the inspection environment. Prior scheduled monitor evidence is retained but not overstated as fresh verification.
+- Render health-check path still needs dashboard configuration to `/health`; no service-update action is available through the connected Render management tools.
+- No paid API/provider, paid Render plan, database migration, customer intake, payment, payout, production merge or deployment was activated. The $300 capital ceiling remains in force.
+- Next: review PR #21 code path-by-path, check CodeQL/dependency/security results, validate member isolation and route/API contracts, complete live P0 checks, and only then request explicit owner approval for any merge that would auto-deploy.
