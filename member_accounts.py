@@ -183,11 +183,21 @@ def get_member(member_id):
 
 
 def update_preferences(member_id, preferences):
+    """Merge one member's changed preference sections without erasing other settings."""
     clean = concierge_evolution.validate_preferences(preferences)
     with database.connection() as conn:
+        current = conn.execute(
+            "SELECT preferences FROM member_accounts WHERE member_id=%s::uuid FOR UPDATE",
+            (member_id,),
+        ).fetchone()
+        if current is None:
+            return None
+        merged = current["preferences"] or {}
+        for section, fields in clean.items():
+            merged.setdefault(section, {}).update(fields)
         row = conn.execute(
             "UPDATE member_accounts SET preferences=%s::jsonb,profile_version=profile_version+1,updated_at=NOW() WHERE member_id=%s::uuid RETURNING preferences,profile_version",
-            (json.dumps(clean), member_id),
+            (json.dumps(merged), member_id),
         ).fetchone()
     if row is None:
         return None
@@ -198,6 +208,9 @@ def create_proposal(member_id, feedback, member_confirmed):
     member = get_member(member_id)
     if not member:
         return None
+    settings = concierge_evolution.personalization_settings(member["preferences"])
+    if not settings["enabled"] or not settings["evolution_suggestions_enabled"]:
+        raise PermissionError("Enable personal evolution suggestions in Settings before creating a proposal.")
     proposal = concierge_evolution.create_evolution_proposal(
         member["preferences"], feedback, member_confirmed=member_confirmed
     )
