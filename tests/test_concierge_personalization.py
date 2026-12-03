@@ -14,7 +14,7 @@ class ConciergePersonalizationTests(unittest.TestCase):
         self.assertEqual(updated["personalization"]["tone"], "warm")
 
     def test_bullets_format_is_applied(self):
-        result = concierge_navigation.resolve_command("show products")
+        result = concierge_navigation.resolve_command("show product")
         updated = concierge_navigation.personalize_result(result, {
             "conversation": {"format": "bullets"}
         })
