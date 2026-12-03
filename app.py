@@ -329,6 +329,12 @@ class Handler(BaseHTTPRequestHandler):
                 self.respond(200, "text/html", page, no_store=True)
             except OSError:
                 self.respond(500, "text/plain", "Concierge interface unavailable", no_store=True)
+        elif path in ("/business-operations", "/business-operations.html"):
+            try:
+                page = (ROOT / "business-operations.html").read_text(encoding="utf-8")
+                self.respond(200, "text/html", page)
+            except OSError:
+                self.respond(500, "text/plain", "Business Operations page unavailable")
         elif path == "/business-development":
             # Tier 2 is a separate identity boundary. The existing owner/admin
             # session is not accepted as Tier 2 authentication.
