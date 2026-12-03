@@ -180,6 +180,10 @@ Customer enrollment records the product's transaction/sales currency separately 
 The registration disclosure is now version `setup-disclosure-1.2`. It distinguishes the product's sales/transaction currency from the customer's preferred payout currency. If no payout currency is entered, it defaults to the sales currency. The transaction currency is the basis for the 5% calculation; provider conversion to a different payout currency is never assumed.
 
 
+## Master implementation backlog and release test plan
+
+The consolidated audit and ordered P0–P8 implementation checklist is maintained in [MASTER_IMPLEMENTATION_BACKLOG.md](MASTER_IMPLEMENTATION_BACKLOG.md). It distinguishes designed, coded, tested and deployed capabilities and records the acceptance criteria for controlled finished-product testing. The checklist is the current cross-conversation work queue; do not treat its planned features as live.
+
 ## Current release checkpoint
 
 See [CURRENT_RELEASE_STATUS.md](CURRENT_RELEASE_STATUS.md) for the latest tested commit, Render deployment state and exact remaining steps.
