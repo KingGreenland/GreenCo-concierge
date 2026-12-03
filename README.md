@@ -292,3 +292,4 @@ Market reference links used by the estimator:
 - Nintendo developer access and review: https://developer.nintendo.com/the-process
 - Xbox ID@Xbox approval and development process: https://developer.microsoft.com/en-us/games/articles/2023/11/publishing-pathways-id-at-xbox/
 - PlayStation Partners: https://partners.playstation.net/
+- The quote now breaks the platform-adaptation benchmark into a separate line for each selected target: the first target carries the base porting band and each additional target carries the modeled 33%–50% incremental band. The sum matches the displayed adaptation estimate. These are planning allocations, not platform-brand licensing fees.
