@@ -33,6 +33,7 @@ import self_improvement
 import business_operations
 import creator_agent
 import creator_integrations
+import plant_marketplace
 from dataclasses import asdict
 from program_creation_ai import ProgramRequestError, ProgramSafetyBlock, create_program_plan
 
@@ -274,6 +275,9 @@ class Handler(BaseHTTPRequestHandler):
             report["integration_adapters"] = creator_integrations.list_adapters()
             report["integration_status"] = creator_integrations.capability_status()
             self.json_response(200, report)
+            return
+        if path == "/api/plant-automation/capabilities":
+            self.json_response(200, plant_marketplace.capability_report())
             return
         if path == "/api/member/me":
             if not self.same_origin_request():
