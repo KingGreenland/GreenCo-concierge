@@ -7,7 +7,6 @@ call a model provider. Access checks remain server-side at destination routes.
 from __future__ import annotations
 
 import re
-from urllib.parse import urlsplit
 
 MAX_MESSAGE = 1200
 MAX_TURNS = 6
@@ -77,7 +76,7 @@ def resolve_command(message, *, current_path="/", conversation=None, permitted_a
     # so an old topic cannot override a new request.
     intent = _intent(message)
     follow_up = len(message.split()) <= 8 and bool(re.search(
-        r"\\b(it|that|this|there|same|continue|go ahead|do that|yes|please)\\b",
+        r"\b(it|that|this|there|same|continue|go ahead|do that|yes|please)\b",
         message.casefold(),
     ))
     if intent == "unknown" and follow_up:
