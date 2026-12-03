@@ -20,6 +20,21 @@ class ConciergePersonalizationTests(unittest.TestCase):
         })
         self.assertIn("• Open Products and shopping", updated["message"])
 
+
+    def test_interests_goals_and_personality_context_are_retained(self):
+        result = concierge_navigation.resolve_command("open program studio")
+        updated = concierge_navigation.personalize_result(result, {
+            "conversation": {"tone": "direct", "humor": "light", "format": "bullets"},
+            "work_style": {"planning_style": "structured", "feedback_style": "analytical"},
+            "interests": {"topics": ["robotics", "science"]},
+            "goals": {"active_goals": ["build a prototype"]},
+        })
+        context = updated["personalization"]
+        self.assertEqual(context["interests"], ["robotics", "science"])
+        self.assertEqual(context["active_goals"], ["build a prototype"])
+        self.assertEqual(context["humor"], "light")
+        self.assertEqual(context["feedback_style"], "analytical")
+
     def test_empty_preferences_leave_result_unchanged(self):
         result = concierge_navigation.resolve_command("show funding")
         before = result["message"]
