@@ -5,6 +5,7 @@ import unittest
 from unittest.mock import MagicMock, patch
 
 import secure_concierge_transport as transport
+import app
 
 
 COMPANY = "22222222-2222-4222-8222-222222222222"
@@ -14,6 +15,16 @@ PATH = "/api/federation/businesses/" + COMPANY + "/messages"
 
 
 class SecureConciergeTransportTests(unittest.TestCase):
+    def test_signed_transport_requires_https_or_tls_socket(self):
+        class Request:
+            headers = {"X-Forwarded-Proto": "https"}
+            connection = object()
+        self.assertTrue(app.Handler.secure_transport_request(Request()))
+        Request.headers = {"X-Forwarded-Proto": "http"}
+        self.assertFalse(app.Handler.secure_transport_request(Request()))
+        Request.headers = {"X-Forwarded-Proto": "http, https"}
+        self.assertFalse(app.Handler.secure_transport_request(Request()))
+
     def test_capability_report_is_honest_about_transport_edge_requirement(self):
         report = transport.capability_report()
         self.assertEqual(report["request_integrity"], "timestamp_nonce_method_path_and_exact_body")
