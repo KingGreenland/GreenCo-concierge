@@ -574,7 +574,7 @@ class Handler(BaseHTTPRequestHandler):
                     "inquiry_storage": storage_ready,
                     "admin_queue": storage_ready and owner_auth.configured(),
                     "owner_authentication": owner_auth.configured(),
-                    "accounts": bool(database.database_url()), "member_profile_encryption": bool(os.environ.get("MEMBER_DATA_ENCRYPTION_KEY")), "payments": False, "transaction_billing": False, "provider_webhooks": False, "participation_registration": participation_intake_enabled(), "ai_agent_runtime": False, "program_creation_planning": True, "program_code_generation": False, "program_code_execution": False, "program_deployment": False, "game_creation_planning": True, "game_source_code_generation": False, "game_builds": False, "game_publishing": False, "bidding_event_planning": True, "live_bid_collection": False, "automated_bid_awards": False, "ip_clearance_gate": False, "ip_clearance_database_connected": db_connected, "independent_ip_guard_token_configured": bool(independent_ip_guard_token()), "independent_ip_guard_active": False
+                    "accounts": bool(database.database_url()), "member_profile_encryption": bool(os.environ.get("MEMBER_DATA_ENCRYPTION_KEY")), "payments": False, "transaction_billing": False, "provider_webhooks": False, "participation_registration": participation_intake_enabled(), "ai_agent_runtime": False, "program_creation_planning": True, "program_code_generation": False, "program_code_execution": False, "program_deployment": False, "game_creation_planning": True, "game_starter_template_generation": True, "game_source_code_generation": False, "game_builds": False, "game_publishing": False, "bidding_event_planning": True, "live_bid_collection": False, "automated_bid_awards": False, "ip_clearance_gate": False, "ip_clearance_database_connected": db_connected, "independent_ip_guard_token_configured": bool(independent_ip_guard_token()), "independent_ip_guard_active": False
                 },
                 # These flags remain false until each payment rail is integrated,
                 # provider-approved, tested and explicitly enabled for launch.
@@ -615,11 +615,11 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(400, {"error": "A valid JSON project brief is required"})
                 return
             try:
-                plan = (
-                    game_creation.create_game_plan(payload)
-                    if path == "/api/games/plan"
-                    else bidding_engine.create_bidding_plan(payload)
-                )
+                if path == "/api/games/plan":
+                    plan = game_creation.create_game_plan(payload)
+                    plan["starter_project"] = game_creation.generate_html5_prototype(payload)
+                else:
+                    plan = bidding_engine.create_bidding_plan(payload)
                 self.json_response(200, plan)
             except (game_creation.GameRequestError, bidding_engine.BiddingRequestError) as exc:
                 self.json_response(400, {"error": str(exc)})
