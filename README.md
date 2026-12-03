@@ -48,6 +48,12 @@ The public service catalog now includes Create All Needs, a proposed universal p
 
 This is a product direction and public service description, not a claim that the autonomous orchestration engine is active. Tool discovery, agent coordination, code execution, client accounts and checkout require implementation and testing before launch.
 
+## Business Operations — custom software department for businesses
+
+The public service catalog now includes a distinct Business Operations offer at `/business-operations`. It describes GreenCo as a custom development department: map a company's needs, design from scratch, build tailored internal software and automations, validate them, and continue evolving them as operations change. The intended subscription is business-workspace access with authorized employee roles and user-based capacity; ordinary internal programs are included without a separate per-program development fee within agreed usage/hosting limits. Exact prices, seat definitions and quotas remain undecided.
+
+Internal-use tools do not automatically enter the commercial marketplace or require the full sale-readiness package. A business that later chooses to sell/license a product through GreenCo must use the separate commercial rights/release and listing process. The service page is descriptive only; live AI coding, persistent customer workspaces, subscriptions, billing and production deployment are not active.
+
 ## Research and custom software development concierge
 
 The public service catalog now includes custom software and application development, code repair/modernization, and research/technical feasibility request categories. The intended customer workflow is requirements discovery, cited web research, scoped quote, customer approval, isolated code generation/adaptation, automated testing, security review and documented delivery. See [AGENT_PLATFORM_PLAN.md](AGENT_PLATFORM_PLAN.md) for the architecture, security controls, commercial workflow and activation gates.
