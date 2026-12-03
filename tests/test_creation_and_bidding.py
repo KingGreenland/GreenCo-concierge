@@ -43,3 +43,43 @@ class BiddingPlanTests(unittest.TestCase):
 
 if ( __name__ == "__main__"):
     unittest.main()
+
+import json
+import threading
+from http.server import ThreadingHTTPServer
+from urllib.request import urlopen
+import app
+
+
+class CreationAndBiddingRouteTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.server = ThreadingHTTPServer(("127.0.0.1", 0), app.Handler)
+        cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
+        cls.thread.start()
+        cls.base_url = "http://127.0.0.1:%s" % cls.server.server_address[1]
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown()
+        cls.server.server_close()
+        cls.thread.join(timeout=2)
+
+    def test_game_creator_and_bidding_pages_are_served(self):
+        for route, expected in (("/game-creator", "Game Creator"), ("/advanced-bidding", "Advanced Bidding")):
+            with urlopen(self.base_url + route, timeout=3) as response:
+                self.assertEqual(response.status, 200)
+                self.assertIn(expected.encode(), response.read())
+
+    def test_status_exposes_planning_but_not_live_execution(self):
+        with urlopen(self.base_url + "/api/status", timeout=3) as response:
+            data = json.loads(response.read())
+        caps = data["capabilities"]
+        self.assertTrue(caps["game_creation_planning"])
+        self.assertFalse(caps["game_source_code_generation"])
+        self.assertTrue(caps["bidding_event_planning"])
+        self.assertFalse(caps["live_bid_collection"])
+
+
+if ( __name__ == "__main__"):
+    unittest.main()
