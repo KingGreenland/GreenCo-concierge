@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="same-origin"><title>My Personal Concierge | GreenCo</title>
+<style>
+:root{color-scheme:light;font:16px/1.5 system-ui,sans-serif;color:#1d2b21;background:#f3f7f2}*{box-sizing:border-box}body{max-width:850px;margin:0 auto;padding:20px}header,section{background:#fff;border:1px solid #dbe5d9;border-radius:16px;padding:20px;margin:14px 0}h1,h2{margin-top:0}label{display:block;font-weight:650;margin:10px 0 4px}input,textarea,select{width:100%;font:inherit;padding:10px;border:1px solid #aab8aa;border-radius:8px}textarea{min-height:76px}button{font:inherit;font-weight:700;padding:11px 16px;border:0;border-radius:9px;background:#214d31;color:white;margin:10px 6px 0 0}button.secondary{background:#e7eee5;color:#203526}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}.hidden{display:none}.muted{color:#5a695e;font-size:.9rem}#status{white-space:pre-wrap;background:#edf5e9;padding:12px;border-radius:8px}fieldset{border:1px solid #dbe5d9;border-radius:10px;margin:14px 0;padding:12px}legend{font-weight:700}
+</style></head><body>
+<header><a href="/">GreenCo Global</a><h1>My Personal Concierge</h1><p>Build a private Concierge that adapts to your communication style, interests, goals and needs.</p></header>
+<div id="status" role="status" aria-live="polite">Checking account service…</div>
+<section id="auth">
+<h2>Sign in or create your account</h2><p class="muted">Your profile and personal preferences are private to your account. Use a unique password of at least 12 characters. Keep your password safe; account recovery is not yet configured.</p>
+<div class="grid"><div><h3>Create account</h3><form id="register"><label>Full name</label><input name="full_name" maxlength="120" required autocomplete="name"><label>Email</label><input name="email" type="email" maxlength="254" required autocomplete="email"><label>Password (12+ characters)</label><input name="password" type="password" minlength="12" maxlength="256" required autocomplete="new-password"><button>Create account</button></form></div>
+<div><h3>Sign in</h3><form id="login"><label>Email</label><input name="email" type="email" required autocomplete="username"><label>Password</label><input name="password" type="password" required autocomplete="current-password"><button>Sign in</button></form></div></div>
+</section>
+<div id="workspace" class="hidden">
+<section><h2>Your identity</h2><p id="identity"></p><button id="logout" class="secondary">Sign out</button></section>
+<section><h2>How your Concierge should work with you</h2><p class="muted">These are personal settings, not personality or sensitive-trait diagnoses. You can change them any time.</p>
+<form id="preferences"><div class="grid">
+<div><label>Conversation tone</label><select name="tone"><option value="warm">Warm</option><option value="direct">Direct</option><option value="professional">Professional</option><option value="casual">Casual</option><option value="encouraging">Encouraging</option></select></div>
+<div><label>Level of detail</label><select name="detail_level"><option value="brief">Brief</option><option value="balanced">Balanced</option><option value="detailed">Detailed</option></select></div>
+<div><label>Humor</label><select name="humor"><option value="none">None</option><option value="light">Light</option><option value="frequent">Frequent</option></select></div>
+<div><label>Preferred format</label><select name="format"><option value="prose">Conversation</option><option value="bullets">Bullet points</option><option value="step_by_step">Step by step</option></select></div>
+<div><label>Planning style</label><select name="planning_style"><option value="structured">Structured</option><option value="flexible">Flexible</option><option value="calendar_first">Calendar first</option></select></div>
+<div><label>Initiative</label><select name="initiative"><option value="ask_first">Ask me first</option><option value="suggest_then_confirm">Suggest then confirm</option><option value="proactive_reversible">Proactive for reversible tasks</option></select></div>
+<div><label>Feedback style</label><select name="feedback_style"><option value="gentle">Gentle</option><option value="direct">Direct</option><option value="analytical">Analytical</option></select></div>
+</div><label>Interests (one per line)</label><textarea name="topics" placeholder="Science&#10;Robotics&#10;Music"></textarea><label>Current goals (one per line)</label><textarea name="active_goals"></textarea><button>Save my preferences</button></form>
+</section>
+<section><h2>Concierge evolution</h2><p>Tell your Concierge how you'd like it to improve. It will prepare a proposal for your approval; it will not silently change your settings.</p><form id="evolve"><label>What should change?</label><textarea name="feedback" placeholder="Example: Use shorter explanations and organize project work into weekly steps." required></textarea><label><input style="width:auto" type="checkbox" name="confirmed" required> I confirm this feedback may be used to prepare a personal improvement proposal.</label><button>Prepare proposal</button></form><div id="proposal"></div></section>
+<section><h2>Emergency information (optional)</h2><p class="muted">Stored encrypted for your account. Only use information you want available to prepare an emergency dispatcher statement. Saving does not activate monitoring or call emergency services.</p>
+<form id="emergency"><div class="grid">
+<div><label>Full name</label><input name="full_name" maxlength="120" autocomplete="name"></div><div><label>Callback number</label><input name="callback_number" maxlength="40" type="tel" autocomplete="tel"></div>
+<div><label>Street address</label><input name="street_address" maxlength="240" autocomplete="street-address"></div><div><label>Apartment / unit</label><input name="unit" maxlength="80"></div>
+<div><label>Building</label><input name="building" maxlength="120"></div><div><label>Floor</label><input name="floor" maxlength="40"></div>
+<div><label>Entrance</label><input name="entrance" maxlength="120"></div><div><label>Emergency contact name</label><input name="emergency_contact_name" maxlength="120"></div>
+<div><label>Emergency contact number</label><input name="emergency_contact_number" maxlength="40" type="tel"></div></div>
+<label>Access instructions (optional)</label><textarea name="access_instructions" maxlength="500"></textarea>
+<label><input style="width:auto" type="checkbox" name="consent" required> I consent to storing this emergency profile encrypted for use by my own Concierge when I choose to prepare emergency information.</label><button>Save emergency profile</button><button type="button" id="delete-emergency" class="secondary">Delete saved emergency profile</button></form>
+<p><a href="/emergency-call">Open emergency call preparation page</a></p>
+</section></div>
+<script>
+const statusBox=document.getElementById("status"),auth=document.getElementById("auth"),workspace=document.getElementById("workspace");
+async function api(path,method="GET",body){const r=await fetch(path,{method,credentials:"same-origin",headers:body?{"Content-Type":"application/json"}:{},body:body?JSON.stringify(body):undefined});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||"Request failed ("+r.status+")");return d}
+function say(s){statusBox.textContent=s}
+function values(form){return Object.fromEntries(new FormData(form).entries())}
+function lines(v){return v.split(/\r?\n/).map(x=>x.trim()).filter(Boolean)}
+function showProfile(data){auth.classList.add("hidden");workspace.classList.remove("hidden");document.getElementById("identity").textContent=data.member.full_name+" · "+data.member.email;
+const p=data.member.preferences||{},f=document.getElementById("preferences");
+for(const [section,fields] of Object.entries(p)){for(const [k,v] of Object.entries(fields)){const el=f.elements[k];if(el)el.value=Array.isArray(v)?v.join("\n"):v;}}
+const ep=data.emergency_profile;if(ep){const f2=document.getElementById("emergency");for(const [k,v] of Object.entries(ep)){if(f2.elements[k])f2.elements[k].value=v;}}
+say("Your private Concierge profile is loaded.");}
+async function refresh(){try{const d=await api("/api/member/me");showProfile(d);}catch(e){auth.classList.remove("hidden");workspace.classList.add("hidden");say("Sign in or create your member account to begin.");}}
+document.getElementById("register").addEventListener("submit",async e=>{e.preventDefault();try{await api("/api/member/register","POST",values(e.target));await refresh();}catch(x){say(x.message);}});
+document.getElementById("login").addEventListener("submit",async e=>{e.preventDefault();try{await api("/api/member/login","POST",values(e.target));await refresh();}catch(x){say(x.message);}});
+document.getElementById("logout").addEventListener("click",async()=>{try{await api("/api/member/logout","POST",{});await refresh();}catch(e){say(e.message);}});
+document.getElementById("preferences").addEventListener("submit",async e=>{e.preventDefault();const v=values(e.target);try{await api("/api/member/preferences","PUT",{preferences:{conversation:{tone:v.tone,detail_level:v.detail_level,humor:v.humor,format:v.format},work_style:{planning_style:v.planning_style,initiative:v.initiative,feedback_style:v.feedback_style},interests:{topics:lines(v.topics)},goals:{active_goals:lines(v.active_goals)}}});say("Preferences saved to your personal Concierge.");}catch(x){say(x.message);}});
+document.getElementById("evolve").addEventListener("submit",async e=>{e.preventDefault();const v=values(e.target);try{const d=await api("/api/member/evolution/proposals","POST",{feedback:v.feedback,member_confirmed:v.confirmed==="on"});document.getElementById("proposal").textContent="Proposal "+d.proposal.proposal_id+" is ready. Review and approve below.";const b=document.createElement("button");b.textContent="Approve personal evolution";b.addEventListener("click",async()=>{try{await api("/api/member/evolution/approve","POST",{proposal_id:d.proposal.proposal_id});say("Approved. Your personal preference version has been updated.");document.getElementById("proposal").textContent="";await refresh();}catch(x){say(x.message);}});document.getElementById("proposal").append(b);}catch(x){say(x.message);}});
+document.getElementById("emergency").addEventListener("submit",async e=>{e.preventDefault();const v=values(e.target),profile={};for(const k of ["full_name","callback_number","street_address","unit","building","floor","entrance","access_instructions","emergency_contact_name","emergency_contact_number"])profile[k]=v[k]||"";try{await api("/api/member/emergency-profile","PUT",{profile,consented:v.consent==="on"});say("Your emergency profile has been saved encrypted.");}catch(x){say(x.message);}});
+document.getElementById("delete-emergency").addEventListener("click",async()=>{try{await api("/api/member/emergency-profile","DELETE");document.getElementById("emergency").reset();say("Saved emergency profile deleted.");}catch(x){say(x.message);}});
+refresh();
+</script></body></html>
