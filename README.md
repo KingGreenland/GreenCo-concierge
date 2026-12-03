@@ -227,3 +227,12 @@ recommendation. It does not connect to Render/provider APIs, provision
 instances, move traffic or spend money. Live scaling remains disabled until
 shared rate limiting, durable monitoring, database recovery, multi-instance
 safety, owner approvals and deployment tests are complete.
+
+
+## Complaint reporting and evidence preservation
+
+The complaint-report section is available at `/report`. It accepts reports of scams, impersonation, payment fraud, account takeover, phishing, non-delivery, extortion and other concerns. Reporters can provide a timeline, transaction/payment references, claimed loss and up to four evidence files (2 MB each; 5 MB combined). Evidence bytes are stored in PostgreSQL with SHA-256 integrity metadata; administrator downloads are access-logged. The protected review queue is at `/admin/complaints`, using the existing administrator session.
+
+Financial-loss reports receive high triage priority; immediate-risk reports receive critical priority. Priority is not a finding of guilt. Reporters can consent to lawful authority disclosure. The admin workflow records authority, legal basis and approving reviewer, but **does not automatically transmit reports or evidence to any agency**. Human review, verified authority, lawful basis, minimization and audit are required. The reporter is given FBI IC3 and financial-provider guidance.
+
+The feature requires `DATABASE_URL` and creates its complaint tables on first use. It has not been enabled or tested against the live Render database. A production privacy/retention policy, durable storage, malware scanning/quarantine for uploaded files, distributed rate limiting, operational alerting and independent security review remain launch gates.
