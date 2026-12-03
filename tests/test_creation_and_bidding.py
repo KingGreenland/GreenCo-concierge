@@ -1,5 +1,5 @@
 import unittest
-from game_creation import GameRequestError, create_game_plan
+from game_creation import GameRequestError, create_game_plan, generate_html5_prototype
 from bidding_engine import BiddingRequestError, create_bidding_plan
 
 
@@ -12,6 +12,14 @@ class GameCreationTests(unittest.TestCase):
         self.assertFalse(plan["capabilities"]["source_code_generation"])
         self.assertIn("Platform compatibility matrix", plan["deliverables"])
 
+    def test_generates_playable_html5_starter_without_claiming_full_ai_generation(self):
+        starter = generate_html5_prototype({"concept": "A cooperative moon base survival game"})
+        self.assertEqual(starter["language"], "HTML5")
+        self.assertIn("<canvas", starter["source"])
+        self.assertIn("requestAnimationFrame", starter["source"])
+        self.assertIn("WASD", starter["source"])
+        with self.assertRaises(GameRequestError):
+            generate_html5_prototype({"concept": "A cooperative moon base survival game", "platform": "ios"})
     def test_rejects_short_brief_and_invalid_platform(self):
         with self.assertRaises(GameRequestError):
             create_game_plan({"concept": "tiny"})
@@ -86,12 +94,15 @@ class CreationAndBiddingRouteTests(unittest.TestCase):
                 self.assertEqual(response.status, 200)
                 self.assertEqual(data["kind"], kind)
                 self.assertEqual(data["status"], "planning_only")
+                if kind == "game_creation_plan":
+                    self.assertIn("<canvas", data["starter_project"]["source"])
 
     def test_status_exposes_planning_but_not_live_execution(self):
         with urlopen(self.base_url + "/api/status", timeout=3) as response:
             data = json.loads(response.read())
         caps = data["capabilities"]
         self.assertTrue(caps["game_creation_planning"])
+        self.assertTrue(caps["game_starter_template_generation"])
         self.assertFalse(caps["game_source_code_generation"])
         self.assertTrue(caps["bidding_event_planning"])
         self.assertFalse(caps["live_bid_collection"])
