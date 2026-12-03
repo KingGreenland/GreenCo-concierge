@@ -289,3 +289,14 @@ def delete_account(member_id):
             (member_id,),
         ).fetchone()
     return bool(row)
+
+
+def verify_member_password(member_id, password):
+    if not isinstance(password, str) or not password:
+        return False
+    with database.connection() as conn:
+        row = conn.execute(
+            "SELECT password_hash FROM member_accounts WHERE member_id=%s::uuid",
+            (member_id,),
+        ).fetchone()
+    return bool(row and _verify_password(row["password_hash"], password))
