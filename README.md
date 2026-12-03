@@ -185,3 +185,10 @@ The /programs page includes three browser-local demonstrations: Business Workflo
 - [AI programs and paid-access plan](AI_PROGRAMS_PAID_ACCESS_PLAN.md)
 
 Paid AI access remains gated on authentication, customer data isolation, usage metering, privacy/security review, provider credentials and explicit spend approval. The $300 initial capital ceiling remains in force.
+
+
+## Step One reliability monitoring
+
+GitHub Actions workflow [uptime-monitor.yml](.github/workflows/uptime-monitor.yml) checks the public site routes, application health, the application's PostgreSQL connectivity probe, and the unauthenticated admin API boundary every 15 minutes and on manual dispatch. A failed check is recorded as a failed workflow run; owner alert delivery depends on GitHub notification settings. This is interval-based monitoring from a GitHub runner, not continuous multi-region monitoring or a 24/7 availability guarantee.
+
+See [STEP_ONE_COMPLETION_LOG_2026-12-03.md](STEP_ONE_COMPLETION_LOG_2026-12-03.md) for the current Step One status and the connection, backup, health-check configuration and recovery items to revisit. Step One remains open until those checks are completed.
