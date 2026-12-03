@@ -132,6 +132,10 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertEqual(data["agent"], "greenco-creator-agent")
         self.assertFalse(data["connected_runtime"]["vision_model"])
         self.assertFalse(data["connected_runtime"]["live_plant_control"])
+        adapter_ids = {item["adapter_id"] for item in data["integration_adapters"]}
+        self.assertIn("autocad", adapter_ids)
+        self.assertIn("opc_ua", adapter_ids)
+        self.assertFalse(data["integration_status"]["live_plant_writes_enabled"])
 
     def test_creator_plan_api_returns_from_scratch_plan(self):
         payload = json.dumps({
