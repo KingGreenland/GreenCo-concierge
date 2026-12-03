@@ -41,9 +41,6 @@ class BiddingPlanTests(unittest.TestCase):
             create_bidding_plan({"title": "Tender", "description": "Supply equipment to the project", "close_at": "2030-01-01T12:00:00"})
 
 
-if ( __name__ == "__main__"):
-    unittest.main()
-
 import json
 import threading
 from http.server import ThreadingHTTPServer
@@ -71,6 +68,25 @@ class CreationAndBiddingRouteTests(unittest.TestCase):
                 self.assertEqual(response.status, 200)
                 self.assertIn(expected.encode(), response.read())
 
+
+    def test_game_and_bidding_plan_apis_return_structured_plans(self):
+        cases = [
+            ("/api/games/plan", {"concept": "A cooperative moon base survival game"}, "game_creation_plan"),
+            ("/api/bidding/plan", {"title": "Steel supply tender", "description": "Supply recycled steel for a new facility"}, "bidding_event_plan"),
+        ]
+        for route, payload, kind in cases:
+            request = Request(
+                self.base_url + route,
+                data=json.dumps(payload).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urlopen(request, timeout=3) as response:
+                data = json.loads(response.read())
+                self.assertEqual(response.status, 200)
+                self.assertEqual(data["kind"], kind)
+                self.assertEqual(data["status"], "planning_only")
+
     def test_status_exposes_planning_but_not_live_execution(self):
         with urlopen(self.base_url + "/api/status", timeout=3) as response:
             data = json.loads(response.read())
@@ -82,4 +98,8 @@ class CreationAndBiddingRouteTests(unittest.TestCase):
 
 
 if ( __name__ == "__main__"):
+    unittest.main()
+
+
+if __name__ == "__main__":
     unittest.main()
