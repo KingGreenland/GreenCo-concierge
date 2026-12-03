@@ -410,3 +410,11 @@ At the start of future GreenCo Concierge development sessions:
 - GitHub Actions run `47230280603` completed successfully on the integrated PR #26 feature commit `695aacd7c428e297e6000b22f1fddd1065af5eec`.
 - Dependency installation, Python compilation and the complete unittest regression suite all passed.
 - PR #26 remains open/draft on the feature branch. No merge to the default branch and no production deployment occurred.
+
+## 2026-12-03 — Secure federated Concierge communications integrated
+
+- PR #31 was merged after the complete Python compile and unittest workflow passed. It adds per-company endpoint credentials, hash-only credential storage, HMAC-SHA256 signed requests, timestamp and nonce replay protection, durable tenant-scoped inbound/outbound message records, idempotent inbound message IDs, owner/admin reply queue, signed central polling and acknowledgements, and Business Operations credential/inbox controls.
+- PR #32 was merged after its full regression workflow passed. It adds HTTPS/TLS enforcement to signed inbound, polling and acknowledgement endpoints, plus owner/admin credential revocation.
+- Raw endpoint credentials are shown once and must be stored in a secret manager. Rotation invalidates the previous credential. The trusted reverse proxy must overwrite `X-Forwarded-Proto`.
+- The central connector still requires secret-manager pairing and production deployment configuration. No remote central agent, automatic delivery worker, machine command, PLC write, procurement, or payment movement is enabled.
+- The secure communications code is now integrated into the open PR #26 feature branch. Production/default-branch merge and deployment have not occurred.
