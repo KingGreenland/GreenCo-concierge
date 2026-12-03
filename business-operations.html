@@ -76,7 +76,7 @@
    const data=await response.json();
    if(!response.ok)throw new Error(data.error||"Projects could not be loaded");
    if(!data.projects.length){list.textContent="No projects submitted yet. Your first business brief will appear here.";return;}
-   list.innerHTML=data.projects.map(p=>'<article class="card" style="margin:10px 0;padding:14px"><strong>'+esc(p.title)+'</strong><p>'+esc(p.business_name)+' · '+esc(p.status)+'</p><p>'+esc(p.description)+'</p><small>Submitted: '+esc(p.created_at)+'</small></article>').join("");
+   list.innerHTML=data.projects.map(p=>{const phases=(p.development_plan&&p.development_plan.phases)||[];return '<article class="card" style="margin:10px 0;padding:14px"><strong>'+esc(p.title)+'</strong><p>'+esc(p.business_name)+' · '+esc(p.status)+'</p><p>'+esc(p.description)+'</p><p><strong>Development plan:</strong> '+esc((p.development_plan&&p.development_plan.status)||"Not available")+'</p><ul>'+phases.slice(0,3).map(x=>'<li>'+esc(x)+'</li>').join("")+'</ul><small>Submitted: '+esc(p.created_at)+'</small></article>';}).join("");
   }catch(error){list.textContent=error.message;}
  }
  fetch("/api/member/me",{credentials:"same-origin",headers:{"Accept":"application/json"}}).then(async response=>{
@@ -103,7 +103,7 @@
    const response=await fetch("/api/business/projects",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify(payload)});
    const data=await response.json();
    if(!response.ok)throw new Error(data.error||"Project could not be saved");
-   feedback.textContent="Project saved. Reference: "+data.project.project_id+". Status: "+data.project.status+".";
+   feedback.textContent="Project saved and its first development plan prepared for review. Reference: "+data.project.project_id+". Status: "+data.project.status+"."
    form.reset();await loadProjects();
   }catch(error){feedback.textContent=error.message;}
   finally{submit.disabled=false;}
