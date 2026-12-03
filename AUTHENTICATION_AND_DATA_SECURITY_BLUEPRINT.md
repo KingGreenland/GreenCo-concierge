@@ -101,7 +101,7 @@ Classify fields as public, internal, confidential, or restricted. Collect only d
 ## 7. Current known gaps to close
 
 - Current live login still depends on Google OIDC; no independent owner MFA is live yet.
-- A previous owner-secret generator used PBKDF2, which conflicts with the approved Argon2id password design; that obsolete generator has been removed. Do not generate owner credentials until the replacement schema and authentication implementation are complete. Do not upload it as a complete security solution.
+- The owner-secret generator is retained as a preparation utility. Its current output uses PBKDF2 and must not be uploaded or activated until the deployed verifier explicitly supports and tests that schema. Before production owner credential creation, either update the generator to Argon2id or establish a tested migration path. The generator alone is not an authentication system.
 - Current PostgreSQL application layer uses one DATABASE_URL and does not yet demonstrate a least-privilege runtime role.
 - Field-level encryption, separate KEK management, backup encryption/restore testing, and data-classification enforcement are not yet implemented.
 - Current Render Secret Files are plaintext at runtime. They reduce accidental source-control exposure but are not an independent HSM/KMS.
