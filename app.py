@@ -740,15 +740,19 @@ class Handler(BaseHTTPRequestHandler):
                         permitted_areas=payload.get("permitted_areas", []),
                     )
 
-                # Apply only the signed-in member's own saved communication preferences.
+                # Apply only the signed-in member's own enabled preferences.
+                member_profile_accessed = False
                 member_id = self.member_id()
                 if member_id:
                     try:
+                        import concierge_evolution
                         member_record = member_accounts.get_member(member_id)
                         if member_record:
-                            result = concierge_navigation.personalize_result(
-                                result, member_record.get("preferences") or {}
+                            member_profile_accessed = True
+                            active_preferences = concierge_evolution.effective_preferences(
+                                member_record.get("preferences") or {}
                             )
+                            result = concierge_navigation.personalize_result(result, active_preferences)
                     except Exception:
                         # Personalization failure must not break basic concierge navigation.
                         pass
@@ -773,7 +777,7 @@ class Handler(BaseHTTPRequestHandler):
                         "mode": "consent_gated_proposal_only",
                         "personal_memory_written": False,
                         "shared_training_written": False,
-                        "member_profile_accessed": False,
+                        "member_profile_accessed": member_profile_accessed,
                     },
                 }
                 self.json_response(200, result)
