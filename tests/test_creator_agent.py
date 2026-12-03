@@ -114,6 +114,34 @@ class CreatorAgentTests(unittest.TestCase):
                 visual_reference={"filename": "payload.exe", "media_type": "application/octet-stream"},
             ))
 
+    def test_collective_learning_requires_explicit_opt_in(self):
+        result = creator_agent.record_job_outcome({
+            "mode": "from_scratch", "outcome": "success",
+            "consent": False, "share_aggregate": True,
+        })
+        self.assertFalse(result["recorded"])
+
+    def test_collective_learning_aggregates_only_allowlisted_signals(self):
+        result = creator_agent.record_job_outcome({
+            "mode": "technical_specs", "outcome": "partial",
+            "consent": True, "share_aggregate": True,
+            "learning_tags": ["dimension_missing", "manual_correction"],
+        })
+        self.assertTrue(result["recorded"])
+        self.assertEqual(result["scope"], "anonymous_aggregate")
+        report = creator_agent.learning_report()
+        self.assertGreaterEqual(report["by_mode"]["technical_specs"]["partial"], 1)
+        self.assertFalse(report["durable_storage"])
+        self.assertFalse(report["model_training"])
+
+    def test_collective_learning_rejects_raw_or_unknown_tags(self):
+        with self.assertRaises(creator_agent.CreatorRequestError):
+            creator_agent.record_job_outcome({
+                "mode": "from_scratch", "outcome": "success",
+                "consent": True, "share_aggregate": True,
+                "learning_tags": ["customer-secret-123"],
+            })
+
     def test_capability_report_does_not_overstate_live_integrations(self):
         report = creator_agent.capability_report()
         self.assertFalse(report["connected_runtime"]["vision_model"])
