@@ -195,7 +195,7 @@ See [STEP_ONE_COMPLETION_LOG_2026-12-03.md](STEP_ONE_COMPLETION_LOG_2026-12-03.m
 
 ## Owner-only administrator authentication
 
-The administrator workspace and IP clearance console now use Google OpenID Connect owner sign-in with an exact allowlist stored in private Render environment variables. Shared bearer-token authentication has been removed from administrator routes. Setup and activation steps are documented in [OWNER_AUTH_SETUP.md](OWNER_AUTH_SETUP.md). Google OAuth credentials and the session-signing secret still need to be configured in Render before owner sign-in can be activated and live-tested.
+The administrator workspace and IP clearance console now use Google OpenID Connect owner sign-in with an exact allowlist stored in private Render environment variables. Shared bearer-token authentication has been removed from administrator routes. Setup and activation steps are documented in [OWNER_AUTH_SETUP.md](OWNER_AUTH_SETUP.md). The owner allowlist and session-signing secret are configured in Render and the code is deployed. Google OAuth client ID and client secret still need to be configured before owner sign-in can be activated and live-tested. Regression tests and the live uptime/security boundary checks pass.
 
 ## Database and data security checkpoint
 
