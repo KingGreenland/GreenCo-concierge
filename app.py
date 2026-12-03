@@ -129,7 +129,7 @@ class Handler(BaseHTTPRequestHandler):
                 location = owner_auth.login_url(state, nonce)
                 self.send_response(302)
                 self.send_header("Location", location)
-                self.send_header("Set-Cookie", owner_auth.STATE_COOKIE + "=" + state + "." + nonce + "; Max-Age=600; Path=/auth/callback; Secure; HttpOnly; SameSite=Lax")
+                self.send_header("Set-Cookie", owner_auth.STATE_COOKIE + "=" + state + "." + nonce + "; Max-Age=" + str(owner_auth.STATE_TTL_SECONDS) + "; Path=/auth/callback; Secure; HttpOnly; SameSite=Lax")
                 self.send_header("Cache-Control", "no-store")
                 self.end_headers()
             except Exception:
