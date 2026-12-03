@@ -232,6 +232,7 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertTrue(data["providers"]["draft_composition"])
         self.assertEqual(data["service"], "greenmail")
         self.assertEqual(data["address_format"], "username@greenmail.com")
+        self.assertFalse(data["providers"]["domain_control_verified"])
         self.assertFalse(data["providers"]["greenmail_mailbox_provisioning_active"])
         self.assertFalse(data["providers"]["greenmail_inbound_mail_active"])
         self.assertFalse(data["mailbox_access"])
