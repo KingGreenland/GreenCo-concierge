@@ -391,3 +391,10 @@ At the start of future GreenCo Concierge development sessions:
 - PR #30 passed the full GitHub Actions workflow: Python compile and unittest regression suite. It was squash-merged into the PR #29 feature branch after the successful run (merge commit `5165c6304e1dd850a507517c4cac009832dfef6b`).
 - PR #29 remains open and draft, stacked on PR #27. No merge to the default branch or production deployment was performed.
 - Remaining blockers: company invitations/role management, secure remote Concierge transport and authentication, durable handoff queue, real demand ingestion, read-only equipment/document connectors, connected AI vision/CAD/workflow runtimes, and separately approved billing/payment integrations.
+
+## 2026-12-03 — Creator Agent, Plant Automation and company matrices incorporated
+
+- PR #29 (including the tested PR #30 Business Matrix settings increment) was squash-merged into the Creator Agent feature branch after the full regression suite passed on the stacked source.
+- The Creator Agent, Plant Automation demand-matching foundation, named Business Concierge federation contracts, PostgreSQL company matrix settings, and Business Operations settings UI are now together on this feature branch.
+- The latest full validation before incorporation completed successfully: Python module compilation and all unittest regression tests.
+- A fresh CI run is being requested for the updated PR #27 head. This remains a feature-branch integration; no merge to the default branch and no production deployment occurred.
