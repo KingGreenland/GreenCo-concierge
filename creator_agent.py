@@ -10,11 +10,14 @@ from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 import re
 from typing import Any
+from collections import Counter
 
 MAX_TEXT = 12000
 MAX_TITLE = 160
 MAX_DIMENSION_MM = 10000.0
 MAX_TOLERANCE_MM = 100.0
+LEARNING_TAGS = {"dimension_missing", "format_mismatch", "integration_timeout", "test_failure", "manual_correction", "requirements_gap", "safety_review", "successful_validation"}
+_LEARNING_COUNTS = Counter()
 
 CAPABILITIES = {
     "creation_modes": [
@@ -243,7 +246,7 @@ def create_creator_plan(payload: dict[str, Any]) -> CreatorPlan:
             "parametric_openscad_export": bool(dimensions), "cad_application_adapters": False,
             "workflow_connectors": False, "industrial_read_only_connectors": False,
             "live_plant_writes": False, "safety_system_control": False,
-            "sandbox_execution": False, "production_deployment": False,
+            "sandbox_execution": False, "production_deployment": False, "collective_learning": learning_report(),
         },
         created_at=datetime.now(timezone.utc).isoformat(),
     )
@@ -279,6 +282,46 @@ def generate_openscad(payload: dict[str, Any]) -> dict[str, str]:
             "notice": "Starter geometry only. Not a certified engineering drawing or manufacturing-ready file."}
 
 
+
+def record_job_outcome(payload: dict[str, Any]) -> dict[str, Any]:
+    """Aggregate only allow-listed, non-identifying signals with explicit opt-in."""
+    if not isinstance(payload, dict):
+        raise CreatorRequestError("A learning outcome must be a JSON object.")
+    if payload.get("consent") is not True or payload.get("share_aggregate") is not True:
+        return {"recorded": False, "reason": "Aggregate learning requires explicit opt-in consent."}
+    mode = payload.get("mode")
+    outcome = payload.get("outcome")
+    if mode not in CREATION_MODES:
+        raise CreatorRequestError("Choose a supported Creator Agent mode.")
+    if outcome not in {"success", "partial", "blocked", "failed"}:
+        raise CreatorRequestError("Outcome must be success, partial, blocked or failed.")
+    tags = payload.get("learning_tags", [])
+    if not isinstance(tags, list) or len(tags) > 8 or any(tag not in LEARNING_TAGS for tag in tags):
+        raise CreatorRequestError("Learning tags must use the approved non-sensitive tag list.")
+    _LEARNING_COUNTS[(mode, outcome)] += 1
+    for tag in set(tags):
+        _LEARNING_COUNTS[(mode, "tag:" + tag)] += 1
+    return {"recorded": True, "scope": "anonymous_aggregate", "mode": mode,
+            "aggregate_event_count": sum(value for (key_mode, key), value in _LEARNING_COUNTS.items() if key_mode == mode and not key.startswith("tag:"))}
+
+
+def learning_report() -> dict[str, Any]:
+    """Return anonymous in-process counts; this is not model training or durable memory."""
+    by_mode = {}
+    for mode in CREATION_MODES:
+        by_mode[mode] = {
+            outcome: _LEARNING_COUNTS.get((mode, outcome), 0)
+            for outcome in ("success", "partial", "blocked", "failed")
+        }
+        by_mode[mode]["learning_tags"] = {
+            tag: _LEARNING_COUNTS.get((mode, "tag:" + tag), 0) for tag in sorted(LEARNING_TAGS)
+            if _LEARNING_COUNTS.get((mode, "tag:" + tag), 0)
+        }
+    return {"enabled": True, "requires_explicit_opt_in": True,
+            "scope": "anonymous_aggregate", "durable_storage": False,
+            "model_training": False, "by_mode": by_mode}
+
+
 def capability_report() -> dict[str, Any]:
     return {
         "agent": "greenco-creator-agent",
@@ -287,6 +330,6 @@ def capability_report() -> dict[str, Any]:
         "connected_runtime": {
             "vision_model": False, "llm_code_generation": False, "workflow_connectors": False,
             "cad_adapters": False, "industrial_read_only_connectors": False,
-            "sandbox_execution": False, "live_plant_control": False,
+            "sandbox_execution": False, "live_plant_control": False, "opt_in_aggregate_learning": True,
         },
     }
