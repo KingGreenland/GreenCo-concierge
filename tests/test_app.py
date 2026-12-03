@@ -29,6 +29,78 @@ class ConciergeHTTPTests(unittest.TestCase):
         with urlopen(self.base_url + path, timeout=3) as response:
             return response.status, response.headers, response.read()
 
+    def test_business_operations_page_exposes_private_project_workspace(self):
+        status, _, body = self.get("/business-operations")
+        page = body.decode("utf-8")
+        self.assertEqual(status, 200)
+        self.assertIn('id="business-project-form"', page)
+        self.assertIn("/api/business/projects", page)
+        self.assertIn("Sign in", page)
+
+    def test_business_project_submission_requires_member_session(self):
+        payload = json.dumps({"business_name": "Example", "description": "Build inventory software"}).encode()
+        with patch.object(app.member_accounts, "initialize"), patch.object(Handler, "member_id", return_value=None), patch("app.rate_limited", return_value=False):
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("POST", "/api/business/projects", body=payload, headers={
+                "Content-Type": "application/json", "Content-Length": str(len(payload)),
+            })
+            response = connection.getresponse()
+            data = json.loads(response.read())
+            self.assertEqual(response.status, 401)
+            self.assertIn("Sign in", data["error"])
+            connection.close()
+
+    def test_business_project_submission_persists_for_authenticated_member(self):
+        member_id = "11111111-1111-4111-8111-111111111111"
+        project = {"project_id": "22222222-2222-4222-8222-222222222222", "status": "submitted", "title": "Inventory"}
+        payload_data = {
+            "business_name": "Example Manufacturing",
+            "title": "Inventory",
+            "description": "Track stock and reorder points",
+            "objectives": "Reduce stockouts",
+            "requested_capabilities": ["Inventory", "Reporting"],
+        }
+        payload = json.dumps(payload_data).encode()
+        with patch.object(app.member_accounts, "initialize"), patch.object(app.business_operations, "initialize"), patch.object(Handler, "member_id", return_value=member_id), patch.object(app.business_operations, "create_project", return_value=project) as create, patch("app.rate_limited", return_value=False):
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("POST", "/api/business/projects", body=payload, headers={
+                "Content-Type": "application/json", "Content-Length": str(len(payload)),
+            })
+            response = connection.getresponse()
+            data = json.loads(response.read())
+            self.assertEqual(response.status, 201)
+            self.assertTrue(data["created"])
+            self.assertEqual(data["project"]["status"], "submitted")
+            create.assert_called_once_with(member_id, payload_data)
+            connection.close()
+
+    def test_business_project_list_is_member_scoped(self):
+        member_id = "11111111-1111-4111-8111-111111111111"
+        projects = [{"project_id": "22222222-2222-4222-8222-222222222222", "title": "Private"}]
+        with patch.object(app.member_accounts, "initialize"), patch.object(app.business_operations, "initialize"), patch.object(Handler, "member_id", return_value=member_id), patch.object(app.business_operations, "list_projects", return_value=projects) as listing, patch("app.rate_limited", return_value=False):
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("GET", "/api/business/projects")
+            response = connection.getresponse()
+            data = json.loads(response.read())
+            self.assertEqual(response.status, 200)
+            self.assertEqual(data["projects"], projects)
+            listing.assert_called_once_with(member_id)
+            connection.close()
+
+    def test_business_project_api_rejects_cross_origin_submission(self):
+        payload = json.dumps({"business_name": "Example", "description": "Test"}).encode()
+        with patch("app.rate_limited", return_value=False):
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("POST", "/api/business/projects", body=payload, headers={
+                "Content-Type": "application/json", "Content-Length": str(len(payload)),
+                "Origin": "https://attacker.example",
+            })
+            response = connection.getresponse()
+            data = json.loads(response.read())
+            self.assertEqual(response.status, 403)
+            self.assertIn("Cross-origin", data["error"])
+            connection.close()
+
     def test_health_endpoint_reports_service_and_version(self):
         status, headers, body = self.get("/health")
         data = json.loads(body)
