@@ -606,9 +606,24 @@ class Handler(BaseHTTPRequestHandler):
                     payload = self.read_json(4000)
                     if not isinstance(payload, dict):
                         raise ValueError("Invalid sign-in details.")
-                    member_id = member_accounts.login(payload.get("email"), payload.get("password"))
+                    login_result = member_accounts.login_with_lockout(
+                        payload.get("email"), payload.get("password")
+                    )
+                    if login_result.get("locked"):
+                        self.member_json_response(429, {
+                            "error": "Too many failed sign-in attempts. Try again after the five-minute security cooldown.",
+                            "retry_after_seconds": login_result["retry_after_seconds"],
+                        })
+                        return
+                    member_id = login_result.get("member_id")
                     if not member_id:
-                        self.member_json_response(401, {"error": "Email or password was not accepted"})
+                        self.member_json_response(401, {
+                            "error": "Email or password was not accepted",
+                            "failed_attempts_remaining": max(
+                                0, member_accounts.LOGIN_MAX_FAILURES
+                                - int(login_result.get("failed_attempts", 0))
+                            ),
+                        })
                         return
                     token = member_accounts.create_session(member_id)
                     cookie = member_accounts.SESSION_COOKIE + "=" + token + "; Max-Age=" + str(member_accounts.SESSION_TTL_SECONDS) + "; Path=/; Secure; HttpOnly; SameSite=Strict"
