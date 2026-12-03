@@ -196,3 +196,13 @@ A feature missing a provider, native app, legal review, customer consent or owne
 ## Explicitly not claimed
 
 This audit does not claim an autonomous GPT running 24/7, live AI program generation, a finished standalone app, production media generation, antenna power amplification, encrypted peer transfer, live Stripe billing, active 5% collection/payouts, a deployed independent patent reviewer, patent protection, manufacturing capacity or investment execution.
+
+
+## December 3 integration checkpoint
+
+- Full feature branch is staged for consolidated inspection in draft [PR #21](https://github.com/KingGreenland/GreenCo-concierge/pull/21), targeting `main`.
+- Candidate head: `1ca33a491861511f719a494bc3ba5f89b87dd5ca`; PR test run #481 (`47204421821`) passed dependency installation, Python compilation and regression tests.
+- The PR is 97 commits / 76 files and is **not merged or deployed**. Successful CI does not close the remaining P0/P1 gates.
+- Current Render deployment is still `adf890145e3d02b17b464e57754a200738d15957`; `main` is 16 commits ahead. Render auto-deploys `main`, so do not merge without release review and owner authorization.
+- Live direct route checks remain unverified in the current inspection environment; Render health-check path is still blank and requires dashboard setting to `/health`.
+- Continue with code/security review of PR #21, then P0 live route/database/backup recovery work, then owner authentication and tenant isolation. Keep all paid/runtime/payment activations off until their gates and owner approvals are satisfied.
