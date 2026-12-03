@@ -76,6 +76,7 @@ This file is the durable project handoff record. Add a dated entry whenever code
 - Added `/creator-studio`, homepage navigation, `/api/creator/capabilities`, `/api/creator/plan`, `/api/creator/model`, and opt-in learning status/observe endpoints.
 - Added unit and HTTP tests for planning, parametric exports, input bounds, malicious requests, cross-origin rejection, adapter registry, learning consent and plant-write denial.
 - Added `CREATOR_AGENT_GLOBAL_AUTOMATION_BETA.md` documenting implemented scope, disconnected adapters, privacy boundaries and industrial safeguards.
+- GitHub Actions run #639 passed on commit `4c9fe510dc64ad4283a0e274914a1a7a82542fca`: Python module compilation and all 296 tests passed, including the Creator Agent, adapter registry, API, learning-consent and industrial write-denial tests.
 - The image reference UI previews files locally and sends metadata only; no file upload, pixel analysis or automatic geometry extraction is claimed. Vision provider integration is pending.
 - No CAD application, workflow system, plant network, PLC or safety controller is connected. No merge, deployment, SDK purchase or paid service activation occurred.
 - Work is on `feature/creator-agent-global-automation`, based on `feature/business-operations-custom-development` / draft PR #26. This branch is intended for a new stacked draft PR after tests pass.
