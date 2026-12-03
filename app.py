@@ -88,7 +88,7 @@ def clean_text(value, maximum):
 class Handler(BaseHTTPRequestHandler):
     def respond(self, status, content_type, body, no_store=False):
         request_path = urlparse(self.path).path
-        private_pages = {"/admin", "/admin/complaints", "/ip-clearance", "/concierge-widget"}
+        private_pages = {"/admin", "/admin/complaints", "/ip-clearance", "/concierge-widget", "/emergency-call", "/member"}
         if content_type == "text/html" and request_path not in private_pages and "</body>" in body:
             body = body.replace(
                 "</body>",
