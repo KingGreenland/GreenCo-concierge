@@ -131,3 +131,17 @@
 - The public uptime monitor was updated so the IP clearance console is tested as a protected route, not as a public page.
 - The service is live with the new code. Google OAuth client ID and client secret remain unconfigured, so Google sign-in is not yet active. This is the remaining activation dependency.
 - No client login or signup was enabled. No client can access admin records. Admin routes fail closed until a verified owner Google session exists.
+
+
+## December 3 infrastructure growth module
+
+- Added `infrastructure_manager.py`, a provider-neutral, advisory capacity policy engine. It checks approved-provider allowlists, minimum/maximum instance bounds, CPU/memory pressure, cooldowns and estimated monthly cost.
+- Added `test_infrastructure_manager.py`; GitHub Actions regression run #353 passed on commit `fc5730488e8752c97f7ef7580a565a8fd83db9fc`.
+- Added `INFRASTRUCTURE_GROWTH_PLAN.md` with the architecture, cost/security guardrails and activation gates.
+- Public uptime monitor run #31 passed, including the current website, application/PostgreSQL probe and protected admin checks.
+- CodeQL run #41 was still in progress at this audit.
+- The module is not yet connected to live telemetry, an authenticated dashboard or a provider executor. It cannot create servers, shift traffic or scale capacity. All decisions explicitly set `execution_authorized: false`.
+- Current Render deployment remains on the earlier owner-authentication commit; the new source changes are not confirmed deployed. Do not describe this feature as live in the website.
+- No plan upgrade, paid infrastructure, provider credentials or spending authority was added.
+
+**Status: source module and tests added; runtime integration, deployment verification and live autoscaling remain open.** The current Free Render service cannot use Render built-in autoscaling; this requires a Pro workspace or higher. No upgrade is authorized.
