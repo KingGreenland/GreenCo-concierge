@@ -42,3 +42,9 @@ The emergency-call page now prepares a read-aloud statement for an authorized hu
 The statement describes warning signs as possible, does not claim a diagnosis, identifies the speaker as the authorized human caller, requests dispatch without waiting for the person to answer, and asks for an incident/reference number only if available. A reference number is not a prerequisite for dispatch.
 
 An autonomous concierge-to-911 voice call is not implemented. It would require an authorized, staffed emergency-monitoring/telephony partner, legally reviewed consent and identity disclosures, reliable callback routing, PSAP acceptance, location validation, escalation and failover procedures, and extensive safety testing. Never claim a call was placed or help dispatched without authoritative confirmation.
+
+
+### Automatic emergency detail population
+The emergency page automatically inserts the one-time device coordinates, reported accuracy, and capture timestamp into the prepared dispatcher statement after the user explicitly requests location. Coordinates are not transmitted to GreenCo and may be approximate. They do not establish a street address, apartment, floor, entrance, or access instructions.
+
+The current application does not yet expose a verified member display-name/profile field to the emergency page. Therefore the name remains an editable caller-entered field rather than hard-coding the site owner’s name into a page used by all members. A future profile integration must retrieve the authenticated member’s verified display name server-side, protect it from spoofing, and allow correction if the profile is stale.
