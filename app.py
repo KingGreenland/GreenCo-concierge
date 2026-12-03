@@ -10,6 +10,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 import database
+import complaint_reporting
 import owner_auth
 from dataclasses import asdict
 from program_creation_ai import ProgramRequestError, ProgramSafetyBlock, create_program_plan
@@ -220,6 +221,30 @@ class Handler(BaseHTTPRequestHandler):
                 self.respond(200, "text/html", page, no_store=True)
             except OSError:
                 self.respond(500, "text/plain", "Admin page unavailable", no_store=True)
+        elif path == "/report":
+            try:
+                page = (ROOT / "complaint-report.html").read_text(encoding="utf-8")
+                self.respond(200, "text/html", page, no_store=True)
+            except OSError:
+                self.respond(500, "text/plain", "Complaint report page unavailable", no_store=True)
+        elif path == "/admin/complaints":
+            if not self.authorized():
+                self.respond(401, "text/plain", "Administrator authentication required", no_store=True)
+            else:
+                try:
+                    page = (ROOT / "complaint-admin.html").read_text(encoding="utf-8")
+                    self.respond(200, "text/html", page, no_store=True)
+                except OSError:
+                    self.respond(500, "text/plain", "Complaint review page unavailable", no_store=True)
+        elif path == "/api/admin/complaints":
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+            else:
+                try:
+                    complaint_reporting.initialize()
+                    self.json_response(200, {"reports": complaint_reporting.list_reports()})
+                except Exception:
+                    self.json_response(503, {"error": "Complaint queue is unavailable"})
         elif path == "/participation":
             try:
                 page = (ROOT / "participation.html").read_text(encoding="utf-8")
@@ -401,6 +426,47 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlparse(self.path).path.rstrip("/")
+        if path == "/api/complaints":
+            if rate_limited(self.client_address[0]):
+                self.json_response(429, {"error": "Too many reports from this connection. Please try again later."})
+                return
+            payload = self.read_json(7 * 1024 * 1024)
+            if not isinstance(payload, dict):
+                self.json_response(400, {"error": "Provide a valid complaint report."})
+                return
+            try:
+                complaint_reporting.initialize()
+                record = complaint_reporting.create_report(payload)
+                self.json_response(201, {"status": "received", "report": record})
+            except complaint_reporting.ComplaintValidationError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception:
+                self.json_response(503, {"error": "Report could not be securely saved. Please retry later."})
+            return
+        if path == "/api/admin/complaints/disclosures":
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            payload = self.read_json(4000)
+            if not isinstance(payload, dict) or not isinstance(payload.get("report_id"), int):
+                self.json_response(400, {"error": "A valid report ID is required"})
+                return
+            try:
+                complaint_reporting.initialize()
+                record = complaint_reporting.record_disclosure(
+                    payload["report_id"], payload.get("authority"),
+                    payload.get("legal_basis"), self.authenticated_email()
+                )
+                if record is None:
+                    self.json_response(404, {"error": "Complaint report not found"})
+                else:
+                    self.json_response(201, {"status": "disclosure_recorded", "report_ref": record["public_ref"],
+                                             "message": "Disclosure decision recorded; no information was transmitted."})
+            except complaint_reporting.ComplaintValidationError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception:
+                self.json_response(503, {"error": "Disclosure record could not be saved"})
+            return
         if path == "/api/programs/plan":
             # This endpoint creates a plan only. It does not call an LLM, persist
             # the brief, execute code, connect to customer systems, or deploy.
@@ -618,6 +684,31 @@ class Handler(BaseHTTPRequestHandler):
             self.json_response(503, {"error": "We could not save your inquiry. Please use the email draft instead."})
 
     def do_PATCH(self):
+        complaint_match = re.fullmatch(r"/api/admin/complaints/(\\d+)", urlparse(self.path).path.rstrip("/"))
+        if complaint_match:
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            payload = self.read_json(3000)
+            if not isinstance(payload, dict):
+                self.json_response(400, {"error": "Invalid complaint update"})
+                return
+            try:
+                complaint_reporting.initialize()
+                record = complaint_reporting.update_report(
+                    int(complaint_match.group(1)), payload.get("status"),
+                    clean_text(payload.get("note"), 1000), actor="administrator"
+                )
+                if record is None:
+                    self.json_response(404, {"error": "Complaint report not found"})
+                else:
+                    self.json_response(200, {"report": record})
+            except complaint_reporting.ComplaintValidationError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception:
+                self.json_response(503, {"error": "Complaint update could not be saved"})
+            return
+
         ip_match = re.fullmatch(r"/api/admin/ip-clearance/([^/]+)", urlparse(self.path).path.rstrip("/"))
         if ip_match:
             if not self.authorized():
