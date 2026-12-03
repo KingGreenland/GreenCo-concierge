@@ -30,6 +30,7 @@ import game_platforms
 import game_release
 import bidding_engine
 import self_improvement
+import business_operations
 from dataclasses import asdict
 from program_creation_ai import ProgramRequestError, ProgramSafetyBlock, create_program_plan
 
@@ -229,6 +230,32 @@ class Handler(BaseHTTPRequestHandler):
                     self.wfile.write(bytes(item["content"]))
             except Exception:
                 self.json_response(503, {"error": "Evidence is temporarily unavailable"})
+            return
+        business_project_match = re.fullmatch(r"/api/business/projects/([0-9a-fA-F-]{36})", path)
+        if path == "/api/business/projects" or business_project_match:
+            if not self.same_origin_request():
+                self.member_json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if rate_limited(self.client_address[0], bucket_name="business-projects-read", maximum=30):
+                self.member_json_response(429, {"error": "Business workspace request limit reached"})
+                return
+            try:
+                member_accounts.initialize()
+                member_id = self.member_id()
+                if not member_id:
+                    self.member_json_response(401, {"error": "Sign in to your personal Concierge to access your private business workspace"})
+                    return
+                business_operations.initialize()
+                if business_project_match:
+                    project = business_operations.get_project(member_id, business_project_match.group(1))
+                    if project is None:
+                        self.member_json_response(404, {"error": "Business project not found"})
+                    else:
+                        self.member_json_response(200, {"project": project})
+                else:
+                    self.member_json_response(200, {"projects": business_operations.list_projects(member_id)})
+            except Exception:
+                self.member_json_response(503, {"error": "Business workspace is temporarily unavailable"})
             return
         if path == "/api/member/me":
             if not self.same_origin_request():
@@ -591,7 +618,7 @@ class Handler(BaseHTTPRequestHandler):
                 "uptime_seconds": int(time.time() - STARTED_AT),
                 "database_connected": db_connected,
                 "capabilities": {
-                    "website": True, "dashboard": True, "live_process_health": True, "authentication": owner_auth.configured() or bool(database.database_url()), "persistent_storage": db_connected, "ai_concierge_agent": False, "task_management": False, "responsive_navigation": True,
+                    "website": True, "dashboard": True, "live_process_health": True, "business_project_intake": db_connected, "business_project_persistence": db_connected, "business_code_generation": False, "business_sandbox_execution": False, "business_production_deployment": False, "authentication": owner_auth.configured() or bool(database.database_url()), "persistent_storage": db_connected, "ai_concierge_agent": False, "task_management": False, "responsive_navigation": True,
                     "service_details": True, "inquiry_draft": True,
                     "inquiry_storage": storage_ready,
                     "admin_queue": storage_ready and owner_auth.configured(),
@@ -793,6 +820,31 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(503, {"error": str(exc)})
             except Exception:
                 self.json_response(502, {"error": "Email could not be delivered through the configured provider"})
+            return
+        if path == "/api/business/projects":
+            if not self.same_origin_request():
+                self.member_json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if rate_limited(self.client_address[0], bucket_name="business-project-create", maximum=8):
+                self.member_json_response(429, {"error": "Please wait before submitting another business project"})
+                return
+            try:
+                member_accounts.initialize()
+                member_id = self.member_id()
+                if not member_id:
+                    self.member_json_response(401, {"error": "Sign in to your personal Concierge before saving a business project"})
+                    return
+                payload = self.read_json(20000)
+                if not isinstance(payload, dict):
+                    self.member_json_response(400, {"error": "A valid business project brief is required"})
+                    return
+                business_operations.initialize()
+                project = business_operations.create_project(member_id, payload)
+                self.member_json_response(201, {"created": True, "project": project})
+            except business_operations.BusinessProjectError as exc:
+                self.member_json_response(400, {"error": str(exc)})
+            except Exception:
+                self.member_json_response(503, {"error": "Business project could not be saved. Please try again later."})
             return
         if path in ("/api/member/register", "/api/member/login", "/api/member/logout",
                     "/api/member/password/forgot", "/api/member/password/reset", "/api/member/password/recover",
