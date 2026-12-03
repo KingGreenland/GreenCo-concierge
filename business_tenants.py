@@ -85,7 +85,7 @@ def create_business(member_id, payload):
     if not isinstance(payload, dict):
         raise BusinessMatrixError("A valid business matrix request is required.")
     business_name = _company_name(payload.get("business_name"))
-    concierge_name = _concierge_name(payload.get("concierge_name") or (business_name + " Concierge"))
+    concierge_name = _concierge_name(payload.get("concierge_name") or (business_name[:88] + " Concierge"))
     company_id = str(uuid.uuid4())
     with database.connection() as conn:
         conn.execute("""
@@ -153,12 +153,11 @@ def update_settings(member_id, company_id, payload):
         if membership["role"] not in {"owner", "admin"}:
             raise PermissionError("Only a business owner or administrator can change these settings.")
         assignments = ", ".join(key + " = %s" for key in values)
-        params = list(values.values())
-        params.extend([company_id, member_id])
+        params = list(values.values()) + [company_id, company_id, member_id]
         conn.execute(
             "UPDATE business_matrices SET " + assignments +
             ", updated_at = NOW() WHERE company_id = %s::uuid AND EXISTS "
             "(SELECT 1 FROM business_matrix_memberships WHERE company_id = %s::uuid AND member_id = %s::uuid AND role IN ('owner','admin'))",
-            params[:-1] + [company_id, company_id, member_id],
+            params,
         )
     return get_business(member_id, company_id)
