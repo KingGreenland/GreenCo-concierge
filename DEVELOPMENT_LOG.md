@@ -280,3 +280,9 @@ At the start of future GreenCo Concierge development sessions:
 - The starter is a playable 2D collect-the-stars scaffold with keyboard and touch input, score tracking and restart control. The Game Creator page now offers a downloadable HTML file.
 - This is a template scaffold, not full AI-generated custom gameplay, native mobile/desktop/console compilation, asset generation or publishing. Status keeps those advanced capabilities disabled.
 - Added tests for generated HTML source and API delivery. The earlier CI run #555 did not include these follow-up changes; a fresh CI result is required.
+### 2026-12-03 — Advisory bid evaluation
+
+- Added weighted bid comparison for price, quality, delivery and sustainability scores, with configurable lower-price/higher-price preference, normalized weights, input validation and deterministic ranking.
+- Added owner-session-only endpoint `POST /api/admin/bidding/evaluate`, same-origin protection, bounded payloads and a dedicated rate limit. It returns an advisory ranking and always sets `award_authorized: false`.
+- Live bid intake, bidder identity checks, sealed-bid storage, automatic award, contracts, escrow and payment execution remain disabled.
+- Added regression tests for ranking, duplicate bidder references, invalid weights and status flags. Fresh CI is required for this latest update.
