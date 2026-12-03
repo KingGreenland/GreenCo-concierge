@@ -58,6 +58,8 @@ class GameReleaseAndRevenueTests(unittest.TestCase):
     def test_ps5_release_stays_blocked_until_all_platform_and_common_gates_pass(self):
         evidence = {gate: True for gate in COMMON_RELEASE_GATES}
         evidence.update({gate: True for gate in PLATFORM_GATES['playstation5']})
+        evidence['platform_build_verified'] = True
+        evidence['platform_publishing_approval'] = True
         evidence['sony_platform_certification_passed'] = False
         result = evaluate_release_readiness({'platforms':['playstation5'], 'evidence':evidence})
         self.assertEqual(result['status'], 'blocked')
@@ -68,6 +70,10 @@ class GameReleaseAndRevenueTests(unittest.TestCase):
         self.assertEqual(result['status'], 'evidence_complete_pending_independent_verification')
         self.assertTrue(result['independent_verification_required'])
         self.assertFalse(result['payment_collection_authorized'])
+
+    def test_release_readiness_rejects_unknown_platform(self):
+        with self.assertRaises(GameReleaseError):
+            evaluate_release_readiness({'platforms':['not_a_real_platform'], 'evidence':{}})
 
     def test_greenmail_commission_preview_uses_five_percent_of_settled_net(self):
         result = calculate_greenmail_commission({'settlement_confirmed':True, 'gross_sales':'10000', 'sales_tax':'700', 'refunds':'200', 'platform_store_fees':'300', 'payment_processing_fees':'100', 'currency':'USD'})
