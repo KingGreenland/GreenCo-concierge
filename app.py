@@ -18,6 +18,7 @@ import health_monitor
 import health_context
 import health_evaluation
 import critical_event_detection
+import health_program
 import human_connection_flow
 import owner_auth
 from dataclasses import asdict
@@ -588,6 +589,21 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(400, {"error": str(exc)})
             except Exception:
                 self.json_response(503, {"error": "The concierge could not interpret that request right now."})
+            return
+        if path == "/api/health/program":
+            # Unified stateless Health Center coordinator; emergency-first.
+            if rate_limited(self.client_address[0]):
+                self.json_response(429, {"error": "Please pause briefly before trying another request."})
+                return
+            payload = self.read_json(64000)
+            if not isinstance(payload, dict):
+                self.json_response(400, {"error": "Provide a Health Center request object."})
+                return
+            try:
+                result = health_program.run_health_program(payload)
+                self.json_response(200, result)
+            except ValueError as exc:
+                self.json_response(400, {"error": str(exc)})
             return
         if path == "/api/health/evaluation":
             # Structured non-diagnostic review-of-systems intake; stateless.
