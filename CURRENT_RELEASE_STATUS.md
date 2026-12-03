@@ -246,3 +246,10 @@ Do not merge/deploy the entire feature chain as an unreviewed production change.
 - Provider status explicitly reports mailbox provisioning and inbound mail as inactive. The code does not claim domain ownership, DNS configuration, mailbox reservation or hosting.
 - Domain ownership/registrar control, DNS MX/SPF/DKIM/DMARC, mail host selection, per-user mailbox creation/authentication, inbound/outbound transport, storage, spam/abuse controls and live tests remain prerequisites.
 - Changes remain on `feature/universal-email-service`, draft PR #22; no merge, deploy, mailbox creation, provider connection or spending performed.
+
+
+### Domain and brand risk discovered during Greenmail naming review
+- Public lookup search results indicate `greenmail.com` is already registered and has existing DNS/mail records; the available secondary registration snapshot lists a third-party registrant and an expiry date in 2029. This must be rechecked with ICANN RDAP because secondary snapshots can be stale.
+- Historical USPTO records show Greenmail, Inc. previously registered a mark for electronic transmission of mail pieces; the registration record reports cancellation/expiration in 2022. This does not settle current rights or likelihood of confusion.
+- GreenCo domain control and trademark clearance are unverified. Greenmail is therefore a development label only; do not issue or market `@greenmail.com` addresses pending domain-control confirmation and qualified trademark review.
+- Provider status now reports `domain_control_verified: false` and mailbox provisioning/inbound mail inactive.
