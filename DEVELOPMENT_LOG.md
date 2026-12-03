@@ -191,3 +191,19 @@ At the start of future GreenCo Concierge development sessions:
 - Confirmed CodeQL workflow #101 completed with success on code candidate `e7cbb3ea838e9e32f2b97d660c69e48365f442a2`.
 - Confirmed regression workflow #494 completed with success on the same code candidate.
 - Latest branch head after documentation-only updates: `ea9c968150d3bf6fd00c67b21b8ba2981420013b`; no application code changed after the tested candidate.
+
+
+## 2026-12-03 — Member login lockout
+
+**Request:** Limit failed member password logins to three attempts, followed by a five-minute cooldown.
+
+**Implementation**
+- `member_accounts.py`: added database columns `failed_login_attempts` and `login_locked_until`, with additive startup migrations for existing databases.
+- Added `login_with_lockout()` with row-level locking, three-failure threshold, 300-second cooldown, reset after expiry and reset on successful authentication.
+- `app.py`: member login now returns HTTP 429 while locked, with `retry_after_seconds`; ordinary failures report the remaining attempts without disclosing whether an email address exists.
+- `tests/test_app.py`: added regression coverage for policy constants, cooldown response and remaining-attempt response.
+
+**Verification**
+- GitHub regression workflow #508 (`47210127588`) passed on commit `8492266bbae637d2fe1276c9c045590bbb50944a`.
+- CodeQL workflow #108 was still running at the time of this log entry.
+- Change remains on the draft integration branch; not merged or deployed. No Render configuration or production database was changed.
