@@ -89,6 +89,7 @@ def provider_status():
         "service_name": "Greenmail",
         "address_domain": "greenmail.com",
         "address_format": "username@greenmail.com",
+        "domain_control_verified": False,
         "draft_composition": True,
         "smtp_delivery_configured": smtp_ready,
         "greenmail_mailbox_provisioning_active": False,
