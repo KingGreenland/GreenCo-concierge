@@ -286,3 +286,5 @@ At the start of future GreenCo Concierge development sessions:
 - Added owner-session-only endpoint `POST /api/admin/bidding/evaluate`, same-origin protection, bounded payloads and a dedicated rate limit. It returns an advisory ranking and always sets `award_authorized: false`.
 - Live bid intake, bidder identity checks, sealed-bid storage, automatic award, contracts, escrow and payment execution remain disabled.
 - Added regression tests for ranking, duplicate bidder references, invalid weights and status flags. Fresh CI is required for this latest update.
+- Final CI validation: GitHub Actions run #573 (`47216876375`) passed on commit `e3d99dd076ad59c483aa299caf27af6223fdc31b`. Both Python compilation and the complete unittest discovery step completed successfully, including the latest game starter, API, bidding ranking and authorization-status tests.
+- Draft PR #24 remains open and unmerged. Its base is `feature/universal-email-service`; no changes have been merged to `main` and no Render deployment was triggered.
