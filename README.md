@@ -272,3 +272,23 @@ The Concierge now includes two provider-neutral planning modules and browser int
 - Both endpoints enforce same-origin requests, bounded JSON payloads and separate rate limits. The planning modules are deterministic and do not call paid providers.
 - Game Creator also generates a downloadable, self-contained HTML5 Canvas starter game (a simple playable 2D collect-the-stars scaffold) for web/cross-platform briefs. This is deterministic template generation, not model-generated custom gameplay. Native mobile/desktop/console builds, custom gameplay generation, original art/audio generation, automated builds and publishing remain inactive.
 - Bidding creates event plans and supports owner-only advisory bid comparison at `POST /api/admin/bidding/evaluate`, using explicit weighted price/quality/delivery/sustainability scores. Evaluation returns a ranked comparison but never awards a contract. Live bid collection, bidder verification, secure sealed-bid storage, automated awards, contracts, escrow and payments remain inactive. These require tenant-isolated workspaces, authenticated participants, independent audit controls, security/legal review and explicit approvals.
+
+### Multi-platform exports and market-based pricing (2026-12-03)
+
+- Added `game_platforms.py` with target catalog entries for HTML5/web, Windows storefronts, macOS, Linux, Steam Deck, iOS/iPadOS, Android, Xbox Series X|S and Xbox One, PlayStation 5 and 4, Nintendo Switch 2 and Switch, Meta Quest VR and PC VR/SteamVR.
+- Added `GET /api/games/platforms`, `POST /api/games/quote`, multi-target selection on `/game-creator`, and market estimates included in `POST /api/games/plan`.
+- The pricing model separates indicative full-game production budgets from platform-porting budgets. Published market ranges used: small 2D $30K–$400K; mid-scale $400K–$3M; high-end 3D/multiplatform $3M–$15M; multiplayer/live-service $500K–$3M. Porting ranges: simple $10K–$40K; 3D/multiplayer/first console $40K–$120K; complex engine/multi-console $180K–$600K. Additional platforms are modeled at 33%–50% of the first port. These are third-party market benchmarks, not GreenCo's approved prices or guaranteed quotes.
+- Known public distribution/developer charges are itemized separately: Steam Direct $100 per app; Apple Developer Program $99/year; Google Play Console $25 one-time. Other console access, SDK, development-kit, hardware and certification charges are not assumed to be free or known.
+- Brand names identify compatibility targets only. No platform logos, trade dress, implied endorsements or brand licences are included. Official brand assets require permission. Console build adapters require partner approval, confidential SDKs, authorized development hardware and certification.
+- Only the HTML5 starter currently creates a downloadable game file. The other targets are selectable, catalogued and cost-estimated, but native platform adapters, builds and publishing are not active.
+- No automatic billing or payment is enabled. Customers must receive and accept a separate GreenCo quote before paid production or porting work starts.
+
+Market reference links used by the estimator:
+- Indie production budgets: https://www.innovecsgames.com/blog/indie-game-development-cost/
+- Porting budgets and additional-platform cost assumptions: https://www.innovecsgames.com/blog/game-porting-cost/
+- Steam Direct fee: https://partner.steamgames.com/doc/gettingstarted/appfee
+- Apple Developer Program membership: https://developer.apple.com/programs/
+- Google Play Console registration: https://support.google.com/googleplay/android-developer/answer/6112435
+- Nintendo developer access and review: https://developer.nintendo.com/the-process
+- Xbox ID@Xbox approval and development process: https://developer.microsoft.com/en-us/games/articles/2023/11/publishing-pathways-id-at-xbox/
+- PlayStation Partners: https://partners.playstation.net/
