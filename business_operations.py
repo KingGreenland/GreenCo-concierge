@@ -206,7 +206,7 @@ def get_project(member_id, project_id):
         row = conn.execute("""
             SELECT p.project_id, p.workspace_id, w.business_name, p.title, p.description,
                    p.objectives, p.current_workflow, p.existing_systems, p.constraints,
-                   p.requested_capabilities, p.status, p.created_at, p.updated_at
+                   p.requested_capabilities, p.development_plan, p.status, p.created_at, p.updated_at
             FROM business_projects p
             JOIN business_workspaces w ON w.workspace_id = p.workspace_id
             WHERE p.project_id = %s AND w.owner_member_id = %s
