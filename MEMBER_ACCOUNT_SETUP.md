@@ -6,7 +6,7 @@
 - Private member profiles keyed by server-resolved account UUID. Browser requests never choose a member ID.
 - Personal preferences for conversation tone, detail, format, interests, goals, planning, initiative and feedback style.
 - Signed-in member preferences are applied to the existing deterministic Concierge navigation replies. This is a limited presentation adaptation, not a general-purpose model personality engine.
-- Member-confirmed evolution proposals are stored per member and require a separate approval before changing preferences. Preference versions increment on updates.
+- Member-confirmed evolution proposals are stored per member and require a separate approval before changing preferences. Preference versions increment on updates; approval responses include the prior preference snapshot, but a persistent one-click rollback interface is not yet implemented.
 - Emergency identity/address/access/contact data is encrypted before database storage with Fernet. The emergency page reads only the current signed-in member's profile and pre-fills the name and saved address for human review.
 - Saved profile address is not treated as current device location. Fresh GPS coordinates remain a one-time local browser reading and are not sent to GreenCo.
 - A member can delete their saved emergency profile or permanently delete their account after re-entering their password. The member can edit preferences and emergency information from the personal portal.
