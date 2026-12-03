@@ -626,6 +626,24 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 self.json_response(500, {"error": "Bid evaluation could not be completed"})
             return
+        if path == "/api/games/quote":
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if rate_limited(self.client_address[0], bucket_name="game-quote", maximum=12):
+                self.json_response(429, {"error": "Quote limit reached. Please wait before trying again."})
+                return
+            payload = self.read_json(8000)
+            if not isinstance(payload, dict):
+                self.json_response(400, {"error": "A valid game scope is required"})
+                return
+            try:
+                self.json_response(200, game_platforms.create_market_quote(payload))
+            except game_platforms.PlatformRequestError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception:
+                self.json_response(500, {"error": "The market estimate could not be created"})
+            return
         if path in ("/api/games/plan", "/api/bidding/plan"):
             bucket = "game-plan" if path == "/api/games/plan" else "bidding-plan"
             if not self.same_origin_request():
@@ -640,16 +658,32 @@ class Handler(BaseHTTPRequestHandler):
                 return
             try:
                 if path == "/api/games/plan":
-                    plan = game_creation.create_game_plan(payload)
-                    if plan["target_platform"] in {"web", "cross_platform"}:
-                        plan["starter_project"] = game_creation.generate_html5_prototype(payload)
+                    quote = game_platforms.create_market_quote(payload)
+                    targets = quote["selected_platforms"]
+                    target_ids = [item["id"] for item in targets]
+                    generic_platform = "cross_platform" if len(target_ids) > 1 else (
+                        "web" if target_ids[0] == "web_html5" else
+                        "windows" if target_ids[0].startswith("windows") or target_ids[0] == "steam_deck" else
+                        "macos" if target_ids[0] == "macos_pc" else
+                        "linux" if target_ids[0] == "linux_pc" or target_ids[0] == "pc_vr_steam" else
+                        "ios" if target_ids[0] == "ios_ipados" else
+                        "android" if target_ids[0] == "android_google_play" else
+                        "console"
+                    )
+                    plan_payload = dict(payload)
+                    plan_payload["platform"] = generic_platform
+                    plan = game_creation.create_game_plan(plan_payload)
+                    plan["platform_targets"] = targets
+                    plan["market_quote"] = quote
+                    if "web_html5" in target_ids:
+                        plan["starter_project"] = game_creation.generate_html5_prototype({**plan_payload, "platform": "web"})
                     else:
                         plan["starter_project"] = None
-                        plan["starter_project_note"] = "This target needs a platform-specific build adapter; planning is available, but no native build is generated."
+                        plan["starter_project_note"] = "No downloadable native build is generated yet; platform-specific adapters and authorized SDK access are pending."
                 else:
                     plan = bidding_engine.create_bidding_plan(payload)
                 self.json_response(200, plan)
-            except (game_creation.GameRequestError, bidding_engine.BiddingRequestError) as exc:
+            except (game_creation.GameRequestError, game_platforms.PlatformRequestError, bidding_engine.BiddingRequestError) as exc:
                 self.json_response(400, {"error": str(exc)})
             except Exception:
                 self.json_response(500, {"error": "The project plan could not be created"})
