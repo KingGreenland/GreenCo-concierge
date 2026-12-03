@@ -35,6 +35,11 @@ class GameCreationTests(unittest.TestCase):
         self.assertFalse(quote['commercial_policy']['automatic_charge'])
         self.assertFalse(quote['brand_and_trademark_policy']['platform_logos_or_trade_dress_included'])
         self.assertIn(100, [fee['amount_usd'] for fee in quote['published_third_party_fees']])
+        complex_quote = create_market_quote({'platforms':['playstation5'], 'production_tier':'high_end_3d', 'port_tier':'complex_custom'})
+        self.assertTrue(complex_quote['production_budget']['market_high_is_open_ended'])
+        self.assertTrue(complex_quote['platform_porting_budget']['market_high_is_open_ended'])
+        wiiu = next(item for item in list_platforms()['platforms'] if item['id'] == 'nintendo_wii_u')
+        self.assertEqual(wiiu['adapter_status'], 'legacy_no_new_release_path')
 
     def test_market_quote_rejects_unknown_platform(self):
         with self.assertRaises(PlatformRequestError):
