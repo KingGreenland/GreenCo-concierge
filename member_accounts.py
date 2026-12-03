@@ -8,7 +8,10 @@ import hashlib
 import json
 import os
 import secrets
+import smtplib
 import uuid
+from email.message import EmailMessage
+from urllib.parse import quote
 from datetime import datetime, timedelta, timezone
 
 import psycopg
@@ -65,6 +68,23 @@ def initialize():
         conn.execute("ALTER TABLE member_accounts ADD COLUMN IF NOT EXISTS failed_login_attempts INTEGER NOT NULL DEFAULT 0")
         conn.execute("ALTER TABLE member_accounts ADD COLUMN IF NOT EXISTS login_locked_until TIMESTAMPTZ")
         conn.execute("CREATE INDEX IF NOT EXISTS member_sessions_member_idx ON member_sessions(member_id)")
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS member_password_resets (
+                token_hash CHAR(64) PRIMARY KEY,
+                member_id UUID NOT NULL REFERENCES member_accounts(member_id) ON DELETE CASCADE,
+                expires_at TIMESTAMPTZ NOT NULL,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            )
+        """)
+        conn.execute("CREATE INDEX IF NOT EXISTS member_password_resets_member_idx ON member_password_resets(member_id)")
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS member_recovery_codes (
+                code_hash CHAR(64) PRIMARY KEY,
+                member_id UUID NOT NULL REFERENCES member_accounts(member_id) ON DELETE CASCADE,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            )
+        """)
+        conn.execute("CREATE INDEX IF NOT EXISTS member_recovery_codes_member_idx ON member_recovery_codes(member_id)")
         conn.execute("""
             CREATE TABLE IF NOT EXISTS member_evolution_proposals (
                 proposal_id UUID PRIMARY KEY,
@@ -398,3 +418,155 @@ def verify_member_password(member_id, password):
             (member_id,),
         ).fetchone()
     return bool(row and _verify_password(row["password_hash"], password))
+
+
+# Password recovery follows OWASP reset-token guidance and NIST saved recovery-code guidance.
+PASSWORD_RESET_TTL_SECONDS = 30 * 60
+RECOVERY_CODE_COUNT = 10
+
+
+def _send_recovery_email(recipient, reset_url):
+    """Send reset instructions only when a verified SMTP configuration exists."""
+    required = ("SMTP_HOST", "SMTP_FROM", "PUBLIC_BASE_URL")
+    if any(not os.environ.get(name, "").strip() for name in required):
+        raise RuntimeError("Password recovery email is not configured")
+    host = os.environ["SMTP_HOST"].strip()
+    sender = os.environ["SMTP_FROM"].strip()
+    base_url = os.environ["PUBLIC_BASE_URL"].strip().rstrip("/")
+    if not base_url.startswith("https://") or any(c in base_url for c in "\\r\\n"):
+        raise RuntimeError("PUBLIC_BASE_URL must be a trusted HTTPS origin")
+    if not reset_url.startswith(base_url + "/"):
+        raise RuntimeError("Reset URL does not match the configured site origin")
+    message = EmailMessage()
+    message["Subject"] = "Reset your GreenCo Concierge password"
+    message["From"] = sender
+    message["To"] = recipient
+    message.set_content(
+        "A password reset was requested for your GreenCo Concierge account.\\n\\n"
+        "Use this one-time link within 30 minutes:\\n" + reset_url +
+        "\\n\\nIf you did not request this, you can ignore this message. "
+        "Your password has not been changed."
+    )
+    port = int(os.environ.get("SMTP_PORT", "587"))
+    username = os.environ.get("SMTP_USERNAME", "")
+    password = os.environ.get("SMTP_PASSWORD", "")
+    with smtplib.SMTP(host, port, timeout=10) as smtp:
+        smtp.ehlo()
+        smtp.starttls()
+        smtp.ehlo()
+        if username:
+            smtp.login(username, password)
+        smtp.send_message(message)
+
+
+def request_password_reset(email):
+    """Create a single-use reset token and send it through the configured email channel.
+
+    The caller must always return the same public response for known and unknown emails.
+    """
+    email = _email(email)
+    token = secrets.token_urlsafe(48)
+    token_digest = _session_hash(token)
+    with database.connection() as conn:
+        row = conn.execute(
+            "SELECT member_id FROM member_accounts WHERE email=%s FOR UPDATE",
+            (email,),
+        ).fetchone()
+        if not row:
+            return False
+        conn.execute("DELETE FROM member_password_resets WHERE member_id=%s", (row["member_id"],))
+        conn.execute(
+            """INSERT INTO member_password_resets(token_hash,member_id,expires_at)
+               VALUES(%s,%s,NOW() + (%s * INTERVAL '1 second'))""",
+            (token_digest, row["member_id"], PASSWORD_RESET_TTL_SECONDS),
+        )
+    base_url = os.environ.get("PUBLIC_BASE_URL", "").strip().rstrip("/")
+    if not base_url.startswith("https://"):
+        with database.connection() as conn:
+            conn.execute("DELETE FROM member_password_resets WHERE token_hash=%s", (token_digest,))
+        raise RuntimeError("Password recovery email is not configured")
+    reset_url = base_url + "/member/reset-password?token=" + quote(token, safe="")
+    try:
+        _send_recovery_email(email, reset_url)
+    except Exception:
+        with database.connection() as conn:
+            conn.execute("DELETE FROM member_password_resets WHERE token_hash=%s", (token_digest,))
+        raise
+    return True
+
+
+def reset_password(token, new_password):
+    if not isinstance(token, str) or len(token) < 40 or len(token) > 200:
+        return False
+    password_hash = _hash_password(new_password)
+    with database.connection() as conn:
+        row = conn.execute(
+            """SELECT member_id FROM member_password_resets
+               WHERE token_hash=%s AND expires_at > NOW() FOR UPDATE""",
+            (_session_hash(token),),
+        ).fetchone()
+        if not row:
+            return False
+        member_id = row["member_id"]
+        conn.execute(
+            """UPDATE member_accounts SET password_hash=%s, failed_login_attempts=0,
+               login_locked_until=NULL,updated_at=NOW() WHERE member_id=%s""",
+            (password_hash, member_id),
+        )
+        conn.execute("DELETE FROM member_password_resets WHERE member_id=%s", (member_id,))
+        conn.execute("DELETE FROM member_sessions WHERE member_id=%s", (member_id,))
+    return True
+
+
+def generate_recovery_codes(member_id, current_password):
+    """Replace the member's backup codes; plaintext is returned once and never stored."""
+    if not isinstance(current_password, str) or not current_password:
+        raise ValueError("Enter your current password to generate backup codes.")
+    with database.connection() as conn:
+        row = conn.execute(
+            "SELECT password_hash FROM member_accounts WHERE member_id=%s::uuid FOR UPDATE",
+            (member_id,),
+        ).fetchone()
+        if not row or not _verify_password(row["password_hash"], current_password):
+            raise PermissionError("Current password was not accepted.")
+        codes = [secrets.token_urlsafe(16) for _ in range(RECOVERY_CODE_COUNT)]
+        conn.execute("DELETE FROM member_recovery_codes WHERE member_id=%s::uuid", (member_id,))
+        for code in codes:
+            conn.execute(
+                "INSERT INTO member_recovery_codes(code_hash,member_id) VALUES(%s,%s::uuid)",
+                (_session_hash(code), member_id),
+            )
+    return codes
+
+
+def recover_password_with_code(email, recovery_code, new_password):
+    """Consume one saved backup code to reset the password and revoke all sessions."""
+    email = _email(email)
+    if not isinstance(recovery_code, str) or len(recovery_code) < 16 or len(recovery_code) > 100:
+        return False
+    password_hash = _hash_password(new_password)
+    with database.connection() as conn:
+        row = conn.execute(
+            "SELECT member_id FROM member_accounts WHERE email=%s FOR UPDATE",
+            (email,),
+        ).fetchone()
+        if not row:
+            return False
+        member_id = row["member_id"]
+        consumed = conn.execute(
+            """DELETE FROM member_recovery_codes
+               WHERE member_id=%s AND code_hash=%s RETURNING code_hash""",
+            (member_id, _session_hash(recovery_code)),
+        ).fetchone()
+        if not consumed:
+            return False
+        conn.execute(
+            """UPDATE member_accounts SET password_hash=%s,failed_login_attempts=0,
+               login_locked_until=NULL,updated_at=NOW() WHERE member_id=%s""",
+            (password_hash, member_id),
+        )
+        # Require a fresh set of backup codes after any recovery event.
+        conn.execute("DELETE FROM member_recovery_codes WHERE member_id=%s", (member_id,))
+        conn.execute("DELETE FROM member_password_resets WHERE member_id=%s", (member_id,))
+        conn.execute("DELETE FROM member_sessions WHERE member_id=%s", (member_id,))
+    return True
