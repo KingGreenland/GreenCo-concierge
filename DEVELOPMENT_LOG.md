@@ -155,3 +155,11 @@ At the start of future GreenCo Concierge development sessions:
 - Payment collection, 5% ledger settlement/payouts, connected model runtime, native client, real Piggyback transport, independent IP reviewer deployment and integrated fail-closed release gates remain unverified/inactive.
 - No purchases, paid services, deployment changes or payment activation were performed.
 - Next: review this backlog against each PR and close only the items with test/deployment evidence; complete P0 before public customer intake.
+
+
+### 2026-12-03 — Test evidence and deployment-drift correction
+- GitHub Actions run 47204196081 completed successfully on commit a295d0f327f9af3f1957bd2f7dc824d898fb0365. The full discovered test suite reported **205 tests in 1.186 seconds; OK**.
+- GitHub Actions run 47204155368 for backlog commit 73b0fcb4e860ca7eac2dfb706b9c7954f91cfe41 also completed successfully.
+- GitHub commit comparison confirms main is 16 commits ahead of deployed commit adf890145e3d02b17b464e57754a200738d15957. The delta includes application code for complaint reporting, infrastructure management, program planning, social marketplace and associated tests. The live service does not match current main.
+- Do not call this a documentation-only drift. A controlled main-branch deployment and live route/feature verification remain P0.
+- The later audit-document commits are documentation-only; their corresponding CI runs should be checked before treating the latest docs SHA as green.
