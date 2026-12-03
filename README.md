@@ -253,7 +253,7 @@ See [MEMBER_ACCOUNT_SETUP.md](MEMBER_ACCOUNT_SETUP.md) for the required Render e
 - Open `/email` for a reusable, browser-local email composer.
 - The same message contract produces plain-text and HTML email content; the HTML is safe to use as a formal, branded GreenCo email template.
 - **Open in Gmail** prepares a Gmail compose window with recipient, subject and body filled in. The sender reviews and presses Send in Gmail; GreenCo does not read the user's mailbox.
-- The default email-app option uses a `mailto:` draft. The copy action supports other clients.
+- The default email-app option uses a `mailto:` draft. The copy action supports other clients. The built-in formal correspondence template includes a professional greeting, purpose, detail, courteous close and GreenCo Global signature.
 - `email_service.py` provides a provider-neutral message contract and a STARTTLS SMTP adapter. The authenticated owner-only `POST /api/email/send` endpoint is rate-limited; public visitors cannot use GreenCo as an open email relay.
 - `GET /api/email/status` reports which paths are configured without exposing credentials.
 - Gmail API, Microsoft 365/Outlook and other direct account connectors are not connected yet. The provider boundary is designed so the Code Creator can implement reviewed adapters for supported technologies without changing the shared message format. OAuth consent, scopes, token storage, provider verification and security review are required before those account links can be enabled.
