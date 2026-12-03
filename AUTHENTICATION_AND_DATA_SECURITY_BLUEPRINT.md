@@ -12,6 +12,27 @@ Status: researched target design. This document is not proof that these controls
 - Fail closed when security configuration, MFA verification, or key material is unavailable.
 - Keep human approval for account recovery, privileged changes, and financial actions.
 
+
+## 1A. Two-tier security and access model
+
+### Tier 1 — Common-use
+The ordinary customer tier uses the researched common-use security baseline and a conventional email/username + password login. Passkeys/security keys and authenticator-app MFA are optional additional protections for ordinary users; once enrolled, the factor is required at subsequent sign-ins. Tier 1 access is limited to public/common-use concierge functions and the user's own authorized workspace.
+
+### Tier 2 — Protected business and secrets
+The privileged tier protects business operations, owner/admin functions, confidential business information, intellectual property, financial controls, infrastructure controls, API credentials, database credentials, encryption keys, and other secrets. Tier 2 requires an explicitly approved privileged identity and role, mandatory phishing-resistant MFA where feasible, controlled recovery, and step-up authentication for sensitive operations. TOTP may be a restricted fallback but must not create a password-only downgrade.
+
+### Mandatory separation
+- Authentication establishes identity; authorization separately determines which tier and resources that identity may access.
+- Tier 1 login never grants Tier 2 access. A person needing both must explicitly elevate through a distinct privileged session or fresh MFA challenge.
+- Enforce tier boundaries server-side on every request, API, database query, file retrieval, and background job. UI hiding is not a security control.
+- Keep Tier 2 secrets out of Tier 1 responses, APIs, customer records, and logs. Use separate permissions, least-privilege database roles, application-level encryption for restricted payloads, protected key handling, and audit trails.
+- Test direct URL/API access, altered role claims, cross-tenant reads, export attempts, and session confusion to prove Tier 1 cannot reach Tier 2.
+- Do not open Tier 2 capabilities or customer access to restricted records until authorization, encryption/key management, audit, backup/restore, and negative tests pass.
+
+## 1B. Financial and payment security
+
+The approved payment security requirements are specified in `PAYMENT_SECURITY_AND_FUNDS_FLOW.md`. Apply the Tier 1/Tier 2 boundary to customer payment views and privileged financial operations. Keep card entry with a validated payment provider, do not store raw card or bank credentials, validate signed webhooks, enforce idempotency, reconcile an append-only ledger, and require strong privileged authentication and explicit approval for payouts and sensitive financial changes. The 5% commission basis must be contractually and legally defined before activation. Live payment collection, commission deductions, transfers, and payouts remain disabled until all launch gates are tested and explicitly authorized.
+
 ## 2. Owner login and two-step verification
 
 ### Primary method: WebAuthn/FIDO2 passkeys or hardware security keys
@@ -101,7 +122,7 @@ Classify fields as public, internal, confidential, or restricted. Collect only d
 ## 7. Current known gaps to close
 
 - Current live login still depends on Google OIDC; no independent owner MFA is live yet.
-- The previously added secret-file generator only prepares password hashes and a session signing secret; it does not implement passkeys, TOTP, recovery, or encrypted data storage. Do not upload it as a complete security solution.
+- The owner-secret generator is retained as a preparation utility. Its current output uses PBKDF2 and must not be uploaded or activated until the deployed verifier explicitly supports and tests that schema. Before production owner credential creation, either update the generator to Argon2id or establish a tested migration path. The generator alone is not an authentication system.
 - Current PostgreSQL application layer uses one DATABASE_URL and does not yet demonstrate a least-privilege runtime role.
 - Field-level encryption, separate KEK management, backup encryption/restore testing, and data-classification enforcement are not yet implemented.
 - Current Render Secret Files are plaintext at runtime. They reduce accidental source-control exposure but are not an independent HSM/KMS.

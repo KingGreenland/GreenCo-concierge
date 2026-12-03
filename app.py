@@ -10,7 +10,10 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 import database
+import complaint_reporting
 import owner_auth
+from dataclasses import asdict
+from program_creation_ai import ProgramRequestError, ProgramSafetyBlock, create_program_plan
 
 STARTED_AT = time.time()
 VERSION = "0.8.6"
@@ -31,6 +34,13 @@ TERMS = """<!doctype html><html lang="en"><meta charset="utf-8"><meta name="view
 def intake_enabled():
     return (
         os.environ.get("INTAKE_ENABLED", "").strip().lower() == "true"
+        and bool(database.database_url())
+    )
+
+
+def complaint_intake_enabled():
+    return (
+        os.environ.get("COMPLAINT_INTAKE_ENABLED", "").strip().lower() == "true"
         and bool(database.database_url())
     )
 
@@ -120,6 +130,36 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urlparse(self.path).path.rstrip("/") or "/"
+        evidence_file = re.fullmatch(r"/api/admin/complaints/(\d+)/evidence/(\d+)", path)
+        evidence_list = re.fullmatch(r"/api/admin/complaints/(\d+)/evidence", path)
+        if evidence_file or evidence_list:
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            try:
+                complaint_reporting.initialize()
+                report_id = int((evidence_file or evidence_list).group(1))
+                if evidence_list:
+                    self.json_response(200, {"evidence": complaint_reporting.list_evidence(report_id)})
+                else:
+                    evidence_id = int(evidence_file.group(2))
+                    item = complaint_reporting.get_evidence(report_id, evidence_id)
+                    if item is None:
+                        self.json_response(404, {"error": "Evidence file not found"})
+                        return
+                    complaint_reporting.record_evidence_access(report_id, evidence_id, self.authenticated_email())
+                    self.send_response(200)
+                    self.send_header("Content-Type", item["media_type"])
+                    self.send_header("Content-Length", str(item["byte_length"]))
+                    self.send_header("Content-Disposition", "attachment; filename*=UTF-8''" + __import__("urllib.parse", fromlist=["quote"]).quote(item["filename"]))
+                    self.send_header("X-Content-Type-Options", "nosniff")
+                    self.send_header("Cache-Control", "no-store")
+                    self.send_header("X-File-SHA256", item["sha256"])
+                    self.end_headers()
+                    self.wfile.write(bytes(item["content"]))
+            except Exception:
+                self.json_response(503, {"error": "Evidence is temporarily unavailable"})
+            return
         if path == "/auth/login":
             if not owner_auth.configured():
                 self.respond(503, "text/plain", "Owner sign-in is not configured. Contact the GreenCo administrator.", no_store=True)
@@ -167,7 +207,16 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Set-Cookie", owner_auth.SESSION_COOKIE + "=; Max-Age=0; Path=/; Secure; HttpOnly; SameSite=Strict")
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
-        if path in ("/", "/index.html"):
+        if path == "/business-development":
+            # Tier 2 is a separate identity boundary. The existing owner/admin
+            # session is not accepted as Tier 2 authentication.
+            self.respond(
+                503,
+                "text/plain",
+                "GreenCo Business Development is closed until dedicated Tier 2 authentication, phishing-resistant MFA, step-up authorization, role separation and audit controls are implemented.",
+                no_store=True,
+            )
+        elif path in ("/", "/index.html"):
             try:
                 page = (ROOT / "index.html").read_text(encoding="utf-8")
                 self.respond(200, "text/html", page)
@@ -209,6 +258,30 @@ class Handler(BaseHTTPRequestHandler):
                 self.respond(200, "text/html", page, no_store=True)
             except OSError:
                 self.respond(500, "text/plain", "Admin page unavailable", no_store=True)
+        elif path == "/report":
+            try:
+                page = (ROOT / "complaint-report.html").read_text(encoding="utf-8")
+                self.respond(200, "text/html", page, no_store=True)
+            except OSError:
+                self.respond(500, "text/plain", "Complaint report page unavailable", no_store=True)
+        elif path == "/admin/complaints":
+            if not self.authorized():
+                self.respond(401, "text/plain", "Administrator authentication required", no_store=True)
+            else:
+                try:
+                    page = (ROOT / "complaint-admin.html").read_text(encoding="utf-8")
+                    self.respond(200, "text/html", page, no_store=True)
+                except OSError:
+                    self.respond(500, "text/plain", "Complaint review page unavailable", no_store=True)
+        elif path == "/api/admin/complaints":
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+            else:
+                try:
+                    complaint_reporting.initialize()
+                    self.json_response(200, {"reports": complaint_reporting.list_reports()})
+                except Exception:
+                    self.json_response(503, {"error": "Complaint queue is unavailable"})
         elif path == "/participation":
             try:
                 page = (ROOT / "participation.html").read_text(encoding="utf-8")
@@ -368,7 +441,7 @@ class Handler(BaseHTTPRequestHandler):
                     "inquiry_storage": storage_ready,
                     "admin_queue": storage_ready and owner_auth.configured(),
                     "owner_authentication": owner_auth.configured(),
-                    "accounts": False, "payments": False, "transaction_billing": False, "provider_webhooks": False, "participation_registration": participation_intake_enabled(), "ai_agent_runtime": False, "ip_clearance_gate": False, "ip_clearance_database_connected": db_connected, "independent_ip_guard_token_configured": bool(independent_ip_guard_token()), "independent_ip_guard_active": False
+                    "accounts": False, "payments": False, "transaction_billing": False, "provider_webhooks": False, "participation_registration": participation_intake_enabled(), "ai_agent_runtime": False, "program_creation_planning": True, "program_code_generation": False, "program_code_execution": False, "program_deployment": False, "ip_clearance_gate": False, "ip_clearance_database_connected": db_connected, "independent_ip_guard_token_configured": bool(independent_ip_guard_token()), "independent_ip_guard_active": False
                 },
                 # These flags remain false until each payment rail is integrated,
                 # provider-approved, tested and explicitly enabled for launch.
@@ -390,6 +463,70 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlparse(self.path).path.rstrip("/")
+        if path == "/api/complaints":
+            if not complaint_intake_enabled():
+                self.json_response(503, {"error": "Complaint intake is not enabled yet. GreenCo has not activated public evidence storage."})
+                return
+            if rate_limited(self.client_address[0]):
+                self.json_response(429, {"error": "Too many reports from this connection. Please try again later."})
+                return
+            payload = self.read_json(7 * 1024 * 1024)
+            if not isinstance(payload, dict):
+                self.json_response(400, {"error": "Provide a valid complaint report."})
+                return
+            try:
+                complaint_reporting.initialize()
+                record = complaint_reporting.create_report(payload)
+                self.json_response(201, {"status": "received", "report": record})
+            except complaint_reporting.ComplaintValidationError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception:
+                self.json_response(503, {"error": "Report could not be securely saved. Please retry later."})
+            return
+        if path == "/api/admin/complaints/disclosures":
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            payload = self.read_json(4000)
+            if not isinstance(payload, dict) or not isinstance(payload.get("report_id"), int):
+                self.json_response(400, {"error": "A valid report ID is required"})
+                return
+            try:
+                complaint_reporting.initialize()
+                record = complaint_reporting.record_disclosure(
+                    payload["report_id"], payload.get("authority"),
+                    payload.get("legal_basis"), self.authenticated_email()
+                )
+                if record is None:
+                    self.json_response(404, {"error": "Complaint report not found"})
+                else:
+                    self.json_response(201, {"status": "disclosure_recorded", "report_ref": record["public_ref"],
+                                             "message": "Disclosure decision recorded; no information was transmitted."})
+            except complaint_reporting.ComplaintValidationError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception:
+                self.json_response(503, {"error": "Disclosure record could not be saved"})
+            return
+        if path == "/api/programs/plan":
+            # This endpoint creates a plan only. It does not call an LLM, persist
+            # the brief, execute code, connect to customer systems, or deploy.
+            if rate_limited(self.client_address[0]):
+                self.json_response(429, {"error": "Too many requests. Please try again later."})
+                return
+            payload = self.read_json(16000)
+            if not isinstance(payload, dict):
+                self.json_response(400, {"error": "Provide a valid program brief."})
+                return
+            try:
+                plan = create_program_plan(payload)
+                self.json_response(200, {"plan": asdict(plan)})
+            except ProgramSafetyBlock as exc:
+                self.json_response(403, {"error": str(exc), "status": "blocked"})
+            except ProgramRequestError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception:
+                self.json_response(503, {"error": "Program planning is temporarily unavailable."})
+            return
         if path == "/api/internal/ip-guard/review":
             if not self.independent_guard_authorized():
                 self.json_response(401, {"error": "Independent IP reviewer authentication required"})
@@ -587,6 +724,31 @@ class Handler(BaseHTTPRequestHandler):
             self.json_response(503, {"error": "We could not save your inquiry. Please use the email draft instead."})
 
     def do_PATCH(self):
+        complaint_match = re.fullmatch(r"/api/admin/complaints/(\d+)", urlparse(self.path).path.rstrip("/"))
+        if complaint_match:
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            payload = self.read_json(3000)
+            if not isinstance(payload, dict):
+                self.json_response(400, {"error": "Invalid complaint update"})
+                return
+            try:
+                complaint_reporting.initialize()
+                record = complaint_reporting.update_report(
+                    int(complaint_match.group(1)), payload.get("status"),
+                    clean_text(payload.get("note"), 1000), actor="administrator"
+                )
+                if record is None:
+                    self.json_response(404, {"error": "Complaint report not found"})
+                else:
+                    self.json_response(200, {"report": record})
+            except complaint_reporting.ComplaintValidationError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception:
+                self.json_response(503, {"error": "Complaint update could not be saved"})
+            return
+
         ip_match = re.fullmatch(r"/api/admin/ip-clearance/([^/]+)", urlparse(self.path).path.rstrip("/"))
         if ip_match:
             if not self.authorized():

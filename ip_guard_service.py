@@ -19,6 +19,11 @@ OPENAI_MODEL = os.environ.get("OPENAI_MODEL", "").strip()
 POLL_SECONDS = max(120, int(os.environ.get("IP_GUARD_POLL_SECONDS", "300")))
 MAX_OUTPUT_TOKENS = 1400
 
+
+def runtime_configuration_ready():
+    """The worker is ready only when every required runtime setting exists."""
+    return bool(MAIN_SERVICE_URL and IP_GUARD_TOKEN and OPENAI_API_KEY and OPENAI_MODEL)
+
 REVIEW_SCHEMA = {
     "type": "object",
     "additionalProperties": False,
@@ -202,7 +207,7 @@ class HealthHandler(BaseHTTPRequestHandler):
         if self.path != "/health":
             self.send_error(404)
             return
-        ready = bool(MAIN_SERVICE_URL and IP_GUARD_TOKEN and OPENAI_API_KEY)
+        ready = runtime_configuration_ready()
         body = json.dumps({
             "status": "ready" if ready else "configuration_required",
             "review_runtime_configured": ready,

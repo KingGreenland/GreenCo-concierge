@@ -59,7 +59,7 @@ def main():
     except OSError:
         pass
     print(f"Created {OUTPUT} with owner-only permissions.")
-    print("Upload it to Render as a Secret File named greenco_owner_secrets.json.")
+    print("Preparation file only: do not upload until the deployed authentication backend explicitly supports this schema and PBKDF2-SHA256 parameters.")
     print("Do not commit, share, or paste the file contents anywhere.")
 
 

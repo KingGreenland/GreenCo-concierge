@@ -1,0 +1,57 @@
+import base64
+import unittest
+
+import complaint_reporting as cr
+
+
+class ComplaintValidationTests(unittest.TestCase):
+    def test_evidence_hash_is_calculated_from_original_bytes(self):
+        raw = b"original evidence"
+        parsed = cr._evidence_items([{
+            "filename": "receipt.txt",
+            "media_type": "text/plain",
+            "content_base64": base64.b64encode(raw).decode("ascii"),
+        }])
+        self.assertEqual(parsed[0][2], raw)
+        self.assertEqual(parsed[0][3], __import__("hashlib").sha256(raw).hexdigest())
+
+    def test_rejects_too_many_files(self):
+        with self.assertRaises(cr.ComplaintValidationError):
+            cr._evidence_items([{}] * 5)
+
+    def test_rejects_unsafe_media_type(self):
+        with self.assertRaisesRegex(cr.ComplaintValidationError, "file type"):
+            cr._evidence_items([{
+                "filename": "evidence.txt",
+                "media_type": "text/plain\\r\\nX-Injected: yes",
+                "content_base64": base64.b64encode(b"evidence").decode("ascii"),
+            }])
+
+    def test_rejects_invalid_base64(self):
+        with self.assertRaises(cr.ComplaintValidationError):
+            cr._evidence_items([{"filename": "x", "media_type": "text/plain", "content_base64": "%%%"}])
+
+    def test_rejects_oversized_file(self):
+        encoded = base64.b64encode(b"x" * (cr.MAX_EVIDENCE_BYTES + 1)).decode("ascii")
+        with self.assertRaises(cr.ComplaintValidationError):
+            cr._evidence_items([{"filename": "large.bin", "media_type": "application/octet-stream", "content_base64": encoded}])
+
+    def test_financial_loss_requires_currency(self):
+        with self.assertRaisesRegex(cr.ComplaintValidationError, "Currency is required"):
+            cr.create_report({
+                "reporter_name": "Reporter", "reporter_email": "reporter@example.com",
+                "incident_type": "payment_fraud", "description": "A payment was diverted.",
+                "claimed_loss_minor": 1000, "currency": "",
+            })
+
+    def test_consent_must_be_boolean(self):
+        with self.assertRaisesRegex(cr.ComplaintValidationError, "consent"):
+            cr.create_report({
+                "reporter_name": "Reporter", "reporter_email": "reporter@example.com",
+                "incident_type": "scam", "description": "A suspicious offer.",
+                "authority_disclosure_consent": "yes",
+            })
+
+
+if __name__ == "__main__":
+    unittest.main()

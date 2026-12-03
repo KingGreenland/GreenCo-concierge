@@ -54,6 +54,19 @@ The public service catalog now includes custom software and application developm
 
 This is currently a service-request pathway, not an active self-service AI coding agent. The Render status endpoint continues to report the AI agent runtime as disabled until a model provider, web-search integration, isolated execution environment, usage limits and customer project controls are configured and tested.
 
+
+## Program Creation and Integration AI
+
+The Program Studio now has a connected, server-side planning endpoint at `POST /api/programs/plan`. It accepts a bounded plain-language brief and returns a structured, reviewable software-development plan for accounting, workflow, inventory, integrations, repairs, research and other legitimate software needs. The initial Python module includes input validation, category recognition and a conservative first-pass malicious-intent screen.
+
+This is **not yet a model-backed coding agent**. It does not generate source code, execute code, persist briefs, access external accounts, use customer credentials, or deploy. The runtime reports program planning as available while code generation, code execution and deployment remain disabled. The safety screen is not a complete security classifier. The next stage requires an approved model provider, isolated sandbox, tenant-isolated project storage, reviewed connectors, adversarial safety testing, dependency/secret scanning and human release approval. See [PROGRAM_CREATION_AND_INTEGRATION_AI.md](PROGRAM_CREATION_AND_INTEGRATION_AI.md).
+
+## Tier 1 Social Network and Tier 2 Business Development
+
+The homepage has been rebuilt as a responsive Tier 1 social discovery and collaboration interface: categorized feed, science/news/community/business discovery streams, topic controls, search, sample post interactions and a local draft preview. These are interface demonstrations only. Live member accounts, profiles, social graph, publishing, source ingestion, recommendations, moderation operations and persistent personalization are not active. See TIER1_SOCIAL_NETWORK_AND_TIER2_BUSINESS_DEVELOPMENT.md.
+
+The left navigation exposes a separate Tier 2 Business Development entry. The /business-development route currently fails closed with HTTP 503 until dedicated privileged authentication, phishing-resistant MFA, step-up authorization, role separation and audit controls are implemented. The existing owner Google OIDC session is not accepted as Tier 2. The workspace is intended for legitimate build-anything business development under strict safety, legal, privacy and human-approval rules.
+
 ## Application foundation added
 
 - PostgreSQL data-access layer for inquiries
@@ -214,3 +227,12 @@ recommendation. It does not connect to Render/provider APIs, provision
 instances, move traffic or spend money. Live scaling remains disabled until
 shared rate limiting, durable monitoring, database recovery, multi-instance
 safety, owner approvals and deployment tests are complete.
+
+
+## Complaint reporting and evidence preservation
+
+The complaint-report section is available at `/report`. It accepts reports of scams, impersonation, payment fraud, account takeover, phishing, non-delivery, extortion and other concerns. Reporters can provide a timeline, transaction/payment references, claimed loss and up to four evidence files (2 MB each; 5 MB combined). Evidence bytes are stored in PostgreSQL with SHA-256 integrity metadata; administrator downloads are access-logged. The protected review queue is at `/admin/complaints`, using the existing administrator session.
+
+Financial-loss reports receive high triage priority; immediate-risk reports receive critical priority. Priority is not a finding of guilt. Reporters can consent to lawful authority disclosure. The admin workflow records authority, legal basis and approving reviewer, but **does not automatically transmit reports or evidence to any agency**. Human review, verified authority, lawful basis, minimization and audit are required. The reporter is given FBI IC3 and financial-provider guidance.
+
+The feature requires `DATABASE_URL` and `COMPLAINT_INTAKE_ENABLED=true`; the flag defaults to false and public evidence storage remains closed until explicit owner activation. It creates its complaint tables on first use. It has not been enabled or tested against the live Render database. A production privacy/retention policy, durable storage, malware scanning/quarantine for uploaded files, distributed rate limiting, operational alerting and independent security review remain launch gates.

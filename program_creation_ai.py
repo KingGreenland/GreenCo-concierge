@@ -1,0 +1,174 @@
+"""Safe planning layer for GreenCo's Program Creation AI.
+
+This module deliberately does not execute generated code, access customer systems,
+call model providers, deploy artifacts, or perform financial actions. It converts a
+user brief into a reviewable project specification until isolated execution,
+provider credentials, tenant controls, and approval gates are implemented.
+"""
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass
+from datetime import datetime, timezone
+import re
+from typing import Any
+
+MAX_BRIEF_LENGTH = 12_000
+MAX_TITLE_LENGTH = 160
+
+# Conservative indicators for explicitly malicious software requests. This is a
+# first-pass screening layer, not a complete safety classifier.
+DISALLOWED_PATTERNS = (
+    r"\b(ransomware|wiper malware|computer virus|worm malware)\b",
+    r"\b(steal|exfiltrate)\s+(passwords|credentials|session cookies|private keys)\b",
+    r"\b(keylogger|credential stealer|botnet)\b",
+    r"\b(bypass authentication|evade antivirus|disable endpoint protection)\b",
+    r"\b(unauthorized access|break into|hack into)\s+(someone else's|a third.party|remote|company|government)?\s*(computer|network|account|system|server)?\b",
+)
+DISALLOWED_RE = tuple(re.compile(p, re.IGNORECASE) for p in DISALLOWED_PATTERNS)
+
+CATEGORIES = {
+    "accounting": ("accounting", "invoice", "bookkeeping", "ledger", "billing"),
+    "workflow": ("workflow", "schedule", "scheduling", "task", "project management"),
+    "inventory": ("inventory", "stock control", "warehouse", "sku", "reorder"),
+    "integration": ("integrate", "connect", "api", "sync", "interoperability"),
+    "repair": ("repair", "debug", "bug", "modernize", "upgrade", "refactor"),
+    "research": ("research", "simulation", "scientific", "analysis", "data"),
+    "custom": (),
+}
+
+
+@dataclass(frozen=True)
+class ProgramRequest:
+    title: str
+    description: str
+    category: str
+    target_platforms: tuple[str, ...] = ()
+    languages: tuple[str, ...] = ()
+    constraints: tuple[str, ...] = ()
+    data_sensitivity: str = "unknown"
+    requested_integrations: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class ProgramPlan:
+    request: dict[str, Any]
+    status: str
+    safety_review: str
+    phases: tuple[str, ...]
+    required_approvals: tuple[str, ...]
+    execution_enabled: bool
+    deployment_enabled: bool
+    created_at: str
+
+
+class ProgramRequestError(ValueError):
+    """Raised when a program brief is invalid or outside supported scope."""
+
+
+class ProgramSafetyBlock(ProgramRequestError):
+    """Raised when a brief explicitly requests malicious software."""
+
+
+def _clean_list(values: Any, field: str) -> tuple[str, ...]:
+    if values is None:
+        return ()
+    if not isinstance(values, (list, tuple)):
+        raise ProgramRequestError(f"{field} must be a list of text values.")
+    cleaned = []
+    for item in values:
+        if not isinstance(item, str):
+            raise ProgramRequestError(f"{field} must contain only text values.")
+        value = item.strip()
+        if value:
+            if len(value) > 160:
+                raise ProgramRequestError(f"Each {field} value must be 160 characters or fewer.")
+            cleaned.append(value)
+    return tuple(dict.fromkeys(cleaned))
+
+
+def classify_category(description: str) -> str:
+    text = description.casefold()
+    for category, terms in CATEGORIES.items():
+        if any(term in text for term in terms):
+            return category
+    return "custom"
+
+
+def screen_program_request(description: str) -> None:
+    """Block clearly malicious intent; ambiguous security requests require review."""
+    for pattern in DISALLOWED_RE:
+        if pattern.search(description):
+            raise ProgramSafetyBlock(
+                "This request appears to seek malicious software or unauthorized access. "
+                "GreenCo cannot create that program. Defensive, authorized security work "
+                "must be scoped to systems the requester owns or is authorized to test."
+            )
+
+
+def build_program_request(payload: dict[str, Any]) -> ProgramRequest:
+    if not isinstance(payload, dict):
+        raise ProgramRequestError("A program request must be an object.")
+    description = payload.get("description")
+    if not isinstance(description, str) or not description.strip():
+        raise ProgramRequestError("Describe what the program should accomplish.")
+    description = description.strip()
+    if len(description) > MAX_BRIEF_LENGTH:
+        raise ProgramRequestError(f"Description must be {MAX_BRIEF_LENGTH} characters or fewer.")
+    screen_program_request(description)
+
+    title = payload.get("title") or description.splitlines()[0][:MAX_TITLE_LENGTH]
+    if not isinstance(title, str) or not title.strip():
+        raise ProgramRequestError("Program title must be text.")
+    title = title.strip()[:MAX_TITLE_LENGTH]
+
+    category = payload.get("category") or classify_category(description)
+    if category not in CATEGORIES:
+        category = "custom"
+
+    sensitivity = payload.get("data_sensitivity", "unknown")
+    if sensitivity not in {"public", "internal", "confidential", "regulated", "unknown"}:
+        raise ProgramRequestError("Unsupported data_sensitivity value.")
+
+    return ProgramRequest(
+        title=title,
+        description=description,
+        category=category,
+        target_platforms=_clean_list(payload.get("target_platforms"), "target_platforms"),
+        languages=_clean_list(payload.get("languages"), "languages"),
+        constraints=_clean_list(payload.get("constraints"), "constraints"),
+        data_sensitivity=sensitivity,
+        requested_integrations=_clean_list(payload.get("requested_integrations"), "requested_integrations"),
+    )
+
+
+def create_program_plan(payload: dict[str, Any]) -> ProgramPlan:
+    """Create a reviewable plan only; no model call, code execution, or deployment."""
+    request = build_program_request(payload)
+    phases = (
+        "Clarify requirements, users, success measures, constraints, and acceptance tests.",
+        "Inspect existing systems and choose an interoperable architecture and data contracts.",
+        "Prepare a versioned implementation plan and identify dependencies and licensing obligations.",
+        "Generate code only in an isolated, resource-limited development environment after approval.",
+        "Run automated tests, dependency and secret scans, static analysis, and human code review.",
+        "Test integrations with synthetic or explicitly authorized data and least-privilege credentials.",
+        "Present the tested artifact, documentation, limitations, and rollback plan for user approval.",
+        "Deploy only after separate production authorization and all applicable release gates pass.",
+    )
+    approvals = [
+        "Customer approval of requirements and scope",
+        "Approval before accessing external accounts, data, APIs, or repositories",
+        "Human review before code execution against non-synthetic data",
+        "Human approval before production deployment",
+    ]
+    if request.data_sensitivity in {"confidential", "regulated", "unknown"}:
+        approvals.append("Privacy and data-classification review before real data is used")
+    return ProgramPlan(
+        request=asdict(request),
+        status="draft_for_review",
+        safety_review="initial_screen_only",
+        phases=phases,
+        required_approvals=tuple(approvals),
+        execution_enabled=False,
+        deployment_enabled=False,
+        created_at=datetime.now(timezone.utc).isoformat(),
+    )
