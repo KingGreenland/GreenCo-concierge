@@ -16,6 +16,7 @@ import video_evolution
 import health_safety
 import health_monitor
 import health_context
+import health_evaluation
 import human_connection_flow
 import owner_auth
 from dataclasses import asdict
@@ -580,6 +581,21 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(400, {"error": str(exc)})
             except Exception:
                 self.json_response(503, {"error": "The concierge could not interpret that request right now."})
+            return
+        if path == "/api/health/evaluation":
+            # Structured non-diagnostic review-of-systems intake; stateless.
+            if rate_limited(self.client_address[0]):
+                self.json_response(429, {"error": "Please pause briefly before trying another request."})
+                return
+            payload = self.read_json(64000)
+            if not isinstance(payload, dict):
+                self.json_response(400, {"error": "Provide structured health evaluation information."})
+                return
+            try:
+                result = health_evaluation.evaluate_health_intake(payload)
+                self.json_response(200, result)
+            except ValueError as exc:
+                self.json_response(400, {"error": str(exc)})
             return
         if path == "/api/health/context":
             # Stateless skin/sleep/wake pattern summary; no image or health-data storage.
