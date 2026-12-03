@@ -627,7 +627,7 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 self.member_json_response(503, {"error": "Member account service is temporarily unavailable"})
             return
-        if path in ("/api/member/preferences", "/api/member/emergency-profile"):
+        if path in ("/api/member/preferences", "/api/member/emergency-profile", "/api/member/account"):
             if not self.same_origin_request():
                 self.member_json_response(403, {"error": "Cross-origin request rejected"})
                 return
@@ -656,6 +656,15 @@ class Handler(BaseHTTPRequestHandler):
                 if path == "/api/member/emergency-profile" and self.command == "DELETE":
                     member_accounts.delete_emergency_profile(member_id)
                     self.member_json_response(200, {"deleted": True})
+                    return
+                if path == "/api/member/account" and self.command == "DELETE":
+                    payload = self.read_json(2000)
+                    if not isinstance(payload, dict) or not member_accounts.verify_member_password(member_id, payload.get("password")):
+                        self.member_json_response(403, {"error": "Current password was not accepted"})
+                        return
+                    member_accounts.delete_account(member_id)
+                    cookie = member_accounts.SESSION_COOKIE + "=; Max-Age=0; Path=/; Secure; HttpOnly; SameSite=Strict"
+                    self.member_json_response(200, {"deleted": True}, cookie)
                     return
             except PermissionError as exc:
                 self.member_json_response(403, {"error": str(exc)})
