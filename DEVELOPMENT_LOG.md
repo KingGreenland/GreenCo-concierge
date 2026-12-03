@@ -207,3 +207,23 @@ At the start of future GreenCo Concierge development sessions:
 - GitHub regression workflow #508 (`47210127588`) passed on commit `8492266bbae637d2fe1276c9c045590bbb50944a`.
 - CodeQL workflow #108 was still running at the time of this log entry.
 - Change remains on the draft integration branch; not merged or deployed. No Render configuration or production database was changed.
+
+
+## 2026-12-03 — Formal password reset and backup account recovery
+
+**Research basis:** OWASP Forgot Password guidance and NIST SP 800-63B-4 account recovery guidance. Implemented single-use expiring reset tokens, neutral request responses, rate limiting, secure storage, and saved recovery codes.
+
+**Implementation**
+- `member_accounts.py`: added additive PostgreSQL tables for reset-token hashes and backup-code hashes; 30-minute reset tokens; single-use token consumption; invalidation of previous reset links; session revocation after password reset; ten one-time backup codes with 128-bit random entropy; backup-code generation requires current-password reauthentication; recovery with a code invalidates all remaining codes/reset tokens and all active sessions.
+- `app.py`: added forgot-password, password-reset, backup-code recovery, and signed-in backup-code generation routes. Forgot-password responses remain neutral for existing/non-existing accounts and mail configuration failures.
+- `member.html`: added Forgot password, backup-code recovery and backup-code generation interfaces; reset page sets `Referrer-Policy: no-referrer`.
+- Added regression tests for neutral forgot-password response, reset API and recovery interface.
+
+**External configuration**
+- Outbound email is not configured in this environment. Render must receive `PUBLIC_BASE_URL`, `SMTP_HOST`, `SMTP_FROM`, and as needed `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`. Secrets must be entered directly in Render settings.
+- Email address verification, email delivery confirmation, and end-to-end live email testing remain outstanding.
+
+**Release status**
+- Implementation commits include `14b71b2f1b958f5249464ddcdc7a838a98df3d08` through `ce7d56e514d371af645a27e20fe7f443a091af54`.
+- GitHub regression workflow #522 and CodeQL #115 were triggered for candidate `f406978598d5f122ed5a6adadd92441ef9deafdf`; the subsequent commits will trigger updated checks. No successful result for the latest head is confirmed yet.
+- Draft PR #21 remains unmerged. No production database migration, live email, or Render deployment was performed.
