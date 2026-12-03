@@ -34,7 +34,7 @@ MAX_TEXT = 160
 def _text(value, field):
     if not isinstance(value, str):
         raise ValueError(field + " must be text.")
-    value = re.sub(r"\\s+", " ", value).strip()
+    value = re.sub(r"\s+", " ", value).strip()
     if not value or len(value) > MAX_TEXT:
         raise ValueError(field + " must contain 1 to 160 characters.")
     return value
