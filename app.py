@@ -24,6 +24,7 @@ import owner_auth
 import member_accounts
 import concierge_evolution
 import connectivity_suggestions
+import email_service
 from dataclasses import asdict
 from program_creation_ai import ProgramRequestError, ProgramSafetyBlock, create_program_plan
 
@@ -298,6 +299,12 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
             return
+        elif path == "/email":
+            try:
+                page = (ROOT / "email.html").read_text(encoding="utf-8")
+                self.respond(200, "text/html", page, no_store=True)
+            except OSError:
+                self.respond(500, "text/plain", "Email Studio unavailable", no_store=True)
         elif path == "/member":
             try:
                 page = (ROOT / "member.html").read_text(encoding="utf-8")
@@ -536,6 +543,8 @@ class Handler(BaseHTTPRequestHandler):
                     self.json_response(200, {"inquiries": rows})
                 except Exception:
                     self.json_response(503, {"error": "Inquiry database is temporarily unavailable"})
+        elif path == "/api/email/status":
+            self.json_response(200, {"service": "greenco-email", "providers": email_service.provider_status(), "send_policy": "owner_authorized_only", "mailbox_access": False})
         elif path in ("/health", "/api/status"):
             storage_ready = intake_enabled()
             # Minimal read-only query; only a boolean is exposed, never connection details.
@@ -578,6 +587,32 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlparse(self.path).path.rstrip("/")
+        if path == "/api/email/send":
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            if rate_limited(self.client_address[0], bucket_name="email-send", maximum=8):
+                self.json_response(429, {"error": "Email sending limit reached. Please wait before sending again."})
+                return
+            payload = self.read_json(16000)
+            if not isinstance(payload, dict):
+                self.json_response(400, {"error": "Invalid email draft"})
+                return
+            try:
+                result = email_service.send_via_smtp(
+                    payload.get("to"), payload.get("subject"), payload.get("body")
+                )
+                self.json_response(200, result)
+            except email_service.EmailValidationError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except RuntimeError as exc:
+                self.json_response(503, {"error": str(exc)})
+            except Exception:
+                self.json_response(502, {"error": "Email could not be delivered through the configured provider"})
+            return
         if path in ("/api/member/register", "/api/member/login", "/api/member/logout",
                     "/api/member/password/forgot", "/api/member/password/reset", "/api/member/password/recover",
                     "/api/member/recovery-codes", "/api/member/evolution/proposals", "/api/member/evolution/approve", "/api/member/connectivity/suggestions"):
