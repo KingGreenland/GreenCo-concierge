@@ -123,8 +123,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urlparse(self.path).path.rstrip("/") or "/"
-        evidence_file = re.fullmatch(r"/api/admin/complaints/(\\d+)/evidence/(\\d+)", path)
-        evidence_list = re.fullmatch(r"/api/admin/complaints/(\\d+)/evidence", path)
+        evidence_file = re.fullmatch(r"/api/admin/complaints/(\d+)/evidence/(\d+)", path)
+        evidence_list = re.fullmatch(r"/api/admin/complaints/(\d+)/evidence", path)
         if evidence_file or evidence_list:
             if not self.authorized():
                 self.json_response(401, {"error": "Administrator authentication required"})
@@ -714,7 +714,7 @@ class Handler(BaseHTTPRequestHandler):
             self.json_response(503, {"error": "We could not save your inquiry. Please use the email draft instead."})
 
     def do_PATCH(self):
-        complaint_match = re.fullmatch(r"/api/admin/complaints/(\\d+)", urlparse(self.path).path.rstrip("/"))
+        complaint_match = re.fullmatch(r"/api/admin/complaints/(\d+)", urlparse(self.path).path.rstrip("/"))
         if complaint_match:
             if not self.authorized():
                 self.json_response(401, {"error": "Administrator authentication required"})
