@@ -46,6 +46,70 @@
 <article class="card"><h3>Grow with your team</h3><p>Subscription levels are intended to scale with the number of users and the service capacity required. Exact seat rules, quotas and prices are still being designed.</p></article>
 </section>
 <div class="note"><strong>Internal use and selling are different paths.</strong> Tools made for a company's own operations do not automatically need a marketplace listing or commercial IP-clearance package. If the company later chooses to sell or license a product through GreenCo, that product enters the separate commercial release, rights-review, listing-agreement and commission process. Nothing is listed or charged without the required approvals.</div>
+<section class="card" id="business-project-workspace" style="margin-top:34px">
+<h2 style="margin-top:0">Start a private business development project</h2>
+<p class="bodycopy">Sign in to save a project brief to your own business workspace. Your saved projects are visible only to the signed-in account that created them. Do not submit passwords, API keys, payment details, or confidential customer records.</p>
+<div id="business-auth-state" class="note" style="margin:14px 0">Checking your GreenCo account…</div>
+<form id="business-project-form" style="display:none">
+<label for="bo-business">Business name</label><input id="bo-business" name="business_name" required maxlength="160" placeholder="Your company or organization" style="width:100%;padding:11px;border-radius:8px;border:1px solid #78966f;background:#0b1b13;color:#edf6ef">
+<label for="bo-title">Project name</label><input id="bo-title" name="title" maxlength="160" placeholder="e.g. Inventory and purchasing system" style="width:100%;padding:11px;border-radius:8px;border:1px solid #78966f;background:#0b1b13;color:#edf6ef">
+<label for="bo-description">What do you need the system to do? <span aria-hidden="true">*</span></label><textarea id="bo-description" name="description" required maxlength="12000" rows="5" placeholder="Describe the business problem and the result you want…" style="width:100%;padding:11px;border-radius:8px;border:1px solid #78966f;background:#0b1b13;color:#edf6ef"></textarea>
+<label for="bo-objectives">Business goals and desired results</label><textarea id="bo-objectives" name="objectives" maxlength="4000" rows="3" placeholder="What should improve? What would success look like?" style="width:100%;padding:11px;border-radius:8px;border:1px solid #78966f;background:#0b1b13;color:#edf6ef"></textarea>
+<label for="bo-workflow">How is the work handled today?</label><textarea id="bo-workflow" name="current_workflow" maxlength="4000" rows="3" placeholder="Current steps, handoffs, delays or repeated work" style="width:100%;padding:11px;border-radius:8px;border:1px solid #78966f;background:#0b1b13;color:#edf6ef"></textarea>
+<label for="bo-systems">Existing software or equipment</label><textarea id="bo-systems" name="existing_systems" maxlength="2000" rows="2" placeholder="Current systems that may need to connect" style="width:100%;padding:11px;border-radius:8px;border:1px solid #78966f;background:#0b1b13;color:#edf6ef"></textarea>
+<label for="bo-capabilities">Capabilities needed (comma separated)</label><input id="bo-capabilities" name="requested_capabilities" maxlength="1200" placeholder="Scheduling, inventory, reporting, customer portal" style="width:100%;padding:11px;border-radius:8px;border:1px solid #78966f;background:#0b1b13;color:#edf6ef">
+<label for="bo-constraints">Budget, timeline, compliance or other constraints</label><textarea id="bo-constraints" name="constraints" maxlength="3000" rows="2" placeholder="Optional. Do not include bank/payment credentials." style="width:100%;padding:11px;border-radius:8px;border:1px solid #78966f;background:#0b1b13;color:#edf6ef"></textarea>
+<div class="actions"><button class="button primary" id="bo-submit" type="submit">Save business project brief</button><a class="button secondary" href="/member">Account settings</a></div>
+</form>
+<div id="business-project-feedback" role="status" aria-live="polite" class="bodycopy"></div>
+<h3 style="margin-top:26px">Your submitted projects</h3><div id="business-project-list" class="bodycopy">Sign in to view saved projects.</div>
+</section>
+<script>
+(()=> {
+ const state=document.getElementById("business-auth-state"),form=document.getElementById("business-project-form"),feedback=document.getElementById("business-project-feedback"),list=document.getElementById("business-project-list"),submit=document.getElementById("bo-submit");
+ if(!state||!form)return;
+ const esc=value=>String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+ async function loadProjects(){
+  list.textContent="Loading your projects…";
+  try{
+   const response=await fetch("/api/business/projects",{credentials:"same-origin",headers:{"Accept":"application/json"}});
+   const data=await response.json();
+   if(!response.ok)throw new Error(data.error||"Projects could not be loaded");
+   if(!data.projects.length){list.textContent="No projects submitted yet. Your first business brief will appear here.";return;}
+   list.innerHTML=data.projects.map(p=>'<article class="card" style="margin:10px 0;padding:14px"><strong>'+esc(p.title)+'</strong><p>'+esc(p.business_name)+' · '+esc(p.status)+'</p><p>'+esc(p.description)+'</p><small>Submitted: '+esc(p.created_at)+'</small></article>').join("");
+  }catch(error){list.textContent=error.message;}
+ }
+ fetch("/api/member/me",{credentials:"same-origin",headers:{"Accept":"application/json"}}).then(async response=>{
+  if(!response.ok)throw new Error("Sign in or create a GreenCo member account to save business projects.");
+  const data=await response.json();
+  state.textContent="Signed in. Your business briefs will be saved to your private workspace.";
+  form.style.display="block";
+  await loadProjects();
+ }).catch(error=>{
+  state.textContent=error.message+" ";
+  const link=document.createElement("a");link.href="/member";link.textContent="Open your GreenCo account";link.style.color="var(--lime)";state.appendChild(link);
+  list.textContent="Your saved projects will appear here after you sign in.";
+ });
+ form.addEventListener("submit",async event=>{
+  event.preventDefault();submit.disabled=true;feedback.textContent="Saving your business project…";
+  const value=id=>document.getElementById(id).value.trim();
+  const payload={
+   business_name:value("bo-business"),title:value("bo-title"),description:value("bo-description"),
+   objectives:value("bo-objectives"),current_workflow:value("bo-workflow"),
+   existing_systems:value("bo-systems"),constraints:value("bo-constraints"),
+   requested_capabilities:value("bo-capabilities").split(",").map(x=>x.trim()).filter(Boolean)
+  };
+  try{
+   const response=await fetch("/api/business/projects",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify(payload)});
+   const data=await response.json();
+   if(!response.ok)throw new Error(data.error||"Project could not be saved");
+   feedback.textContent="Project saved. Reference: "+data.project.project_id+". Status: "+data.project.status+".";
+   form.reset();await loadProjects();
+  }catch(error){feedback.textContent=error.message;}
+  finally{submit.disabled=false;}
+ });
+})();
+</script>
 <h2>Built with controls—not unchecked automation</h2>
 <p class="bodycopy">Each customer workspace must be isolated from other businesses. Access is role-based; private data is not used to train other customers' Concierges by default. Proposed changes are tested and versioned. External communications, purchases, financial transactions, production changes and other consequential actions require the appropriate customer authorization. Regulated or safety-critical work receives additional review.</p>
 <div class="actions"><a class="button primary" href="/programs">Start with a business brief</a><a class="button secondary" href="/">Explore GreenCo</a></div>
