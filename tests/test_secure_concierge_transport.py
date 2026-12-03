@@ -131,6 +131,74 @@ class SecureConciergeTransportTests(unittest.TestCase):
         self.assertNotIn("credential", str(connection.execute.call_args.args[1][2]))
         self.assertEqual(connection.execute.call_args.args[1][2], hashlib.sha256(result["credential"].encode()).hexdigest())
 
+    def test_inbound_message_is_stored_once_and_duplicate_uuid_is_idempotent(self):
+        payload = {
+            "message_id": "33333333-3333-4333-8333-333333333333",
+            "sender_matrix_id": "greenco-central",
+            "recipient_company_id": COMPANY,
+            "recipient_concierge_id": transport.concierge_id_for_company(COMPANY),
+            "message_type": "quote_request",
+            "reference_id": "job-42",
+            "summary": "Please assess this customer job.",
+            "requested_action": "Prepare a quote proposal.",
+        }
+        body = json.dumps(payload).encode()
+        connection = MagicMock()
+        connection.__enter__.return_value = connection
+        connection.execute.return_value.fetchone.side_effect = [None, {"message_id": payload["message_id"], "status": "received"}]
+        with patch("secure_concierge_transport._verify_and_record_nonce"), patch(
+            "secure_concierge_transport.database.connection", return_value=connection
+        ):
+            result = transport.receive_inbound(COMPANY, {}, "POST", PATH, body)
+        self.assertTrue(result["received"])
+        self.assertFalse(result["duplicate"])
+        self.assertEqual(result["status"], "received")
+        insert_sql = connection.execute.call_args.args[0]
+        self.assertIn("'inbound'", insert_sql)
+
+    def test_inbound_duplicate_message_id_is_not_inserted_twice(self):
+        payload = {
+            "message_id": "33333333-3333-4333-8333-333333333333",
+            "sender_matrix_id": "greenco-central",
+            "recipient_company_id": COMPANY,
+            "recipient_concierge_id": transport.concierge_id_for_company(COMPANY),
+            "message_type": "quote_request",
+            "reference_id": "job-42",
+            "summary": "Please assess this customer job.",
+            "requested_action": "Prepare a quote proposal.",
+        }
+        connection = MagicMock()
+        connection.__enter__.return_value = connection
+        connection.execute.return_value.fetchone.return_value = {
+            "message_id": payload["message_id"], "status": "received"
+        }
+        with patch("secure_concierge_transport._verify_and_record_nonce"), patch(
+            "secure_concierge_transport.database.connection", return_value=connection
+        ):
+            result = transport.receive_inbound(COMPANY, {}, "POST", PATH, json.dumps(payload).encode())
+        self.assertTrue(result["duplicate"])
+        self.assertEqual(connection.execute.call_count, 1)
+
+    def test_inbound_message_rejects_oversized_body(self):
+        with patch("secure_concierge_transport._verify_and_record_nonce") as verify:
+            with self.assertRaises(transport.SecureCommunicationError):
+                transport.receive_inbound(COMPANY, {}, "POST", PATH, b"x" * (transport.MAX_BODY_BYTES + 1))
+        verify.assert_not_called()
+
+    def test_inbound_message_rejects_noncentral_sender(self):
+        payload = {
+            "message_id": "33333333-3333-4333-8333-333333333333",
+            "sender_matrix_id": "another-company",
+            "recipient_company_id": COMPANY,
+            "recipient_concierge_id": transport.concierge_id_for_company(COMPANY),
+            "message_type": "quote_request", "reference_id": "job-42",
+            "summary": "Please assess this customer job.",
+            "requested_action": "Prepare a quote proposal.",
+        }
+        with patch("secure_concierge_transport._verify_and_record_nonce"):
+            with self.assertRaises(transport.SecureCommunicationUnauthorized):
+                transport.receive_inbound(COMPANY, {}, "POST", PATH, json.dumps(payload).encode())
+
     def test_reply_requires_company_admin(self):
         with self.assertRaises(transport.SecureCommunicationUnauthorized):
             transport.queue_reply(MEMBER, COMPANY, "operator",
