@@ -27,6 +27,14 @@ class MemberApiContractTests(unittest.TestCase):
         self.assertIn('<div id="proposal" aria-live="polite"></div>', page)
         self.assertNotIn('</form>div id="proposal"', page)
 
+
+    def test_member_portal_exposes_accessibility_and_personality_controls(self):
+        page = (ROOT / "member.html").read_text(encoding="utf-8")
+        for field in ("humor", "format", "feedback_style", "topics", "active_goals",
+                      "plain_language", "captions", "reduced_motion"):
+            self.assertIn('name="' + field + '"', page)
+        self.assertIn('el.type==="checkbox"', page)
+
     def test_member_and_emergency_pages_are_not_overlaid(self):
         app = (ROOT / "app.py").read_text(encoding="utf-8")
         self.assertIn('"/emergency-call", "/member"', app)
