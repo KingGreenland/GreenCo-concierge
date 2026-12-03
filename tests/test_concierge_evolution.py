@@ -52,6 +52,14 @@ class ConciergeEvolutionTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             evolution.validate_preferences({"personalization": {"enabled": "yes"}})
 
+    def test_evolution_cannot_change_personalization_or_consent_switches(self):
+        with self.assertRaises(ValueError):
+            evolution.create_evolution_proposal(
+                {},
+                {"personalization": {"enabled": False}},
+                member_confirmed=True,
+            )
+
     def test_rollback_requires_approval(self):
         with self.assertRaises(PermissionError):
             evolution.rollback_evolution({}, member_approved=False)
