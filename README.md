@@ -262,3 +262,12 @@ See [MEMBER_ACCOUNT_SETUP.md](MEMBER_ACCOUNT_SETUP.md) for the required Render e
 
 
 **Domain/brand clearance gate:** A public domain lookup result indicates that `greenmail.com` is already registered, with existing DNS/mail records reported; a historical U.S. trademark record also shows Greenmail, Inc. in electronic mail transmission, although that listed registration later expired. These are warning signals, not a legal ownership determination. GreenCo has not established control of the domain or clearance to use the name. Do not create or advertise live `@greenmail.com` accounts until the owner verifies domain control and qualified counsel completes a trademark/brand clearance review. See the ICANN lookup tool for authoritative current registration data.
+
+## Game Creator and Advanced Bidding
+
+The Concierge now includes two provider-neutral planning modules and browser interfaces:
+
+- `/game-creator` and `POST /api/games/plan`: validate a game brief and produce a structured game-production plan covering design, mechanics, engine/platform selection, assets, QA, accessibility, compatibility and release gates.
+- `/advanced-bidding` and `POST /api/bidding/plan`: create structured plans for sealed bids, open ascending auctions, reverse auctions, requests for quotes and requests for proposals, including fair-process controls and auditable award criteria.
+- Both endpoints enforce same-origin requests, bounded JSON payloads and separate rate limits. The planning modules are deterministic and do not call paid providers.
+- These are planning capabilities only. They do not yet generate game source code or assets, execute builds, accept live bids, verify bidders, award contracts, hold funds, execute payments or publish products. Those require tenant-isolated workspaces, authenticated participants, isolated build infrastructure, security/legal review and explicit approvals.
