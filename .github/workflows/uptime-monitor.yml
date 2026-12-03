@@ -1,0 +1,54 @@
+name: GreenCo public uptime and dependency monitor
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: greenco-public-uptime-monitor
+  cancel-in-progress: true
+
+jobs:
+  public-health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check public website routes
+        env:
+          BASE_URL: https://greenco-concierge.onrender.com
+        run: |
+          set -euo pipefail
+          for path in / /products /programs /vendor-network /funding /terms /privacy /ip-clearance /participation /admin; do
+            code="$(curl --location --silent --show-error --output /dev/null --write-out '%{http_code}' --max-time 20 --retry 3 --retry-delay 5 "${BASE_URL}${path}")"
+            if [ "$code" != "200" ]; then
+              echo "::error title=GreenCo route check failed::${path} returned HTTP ${code}"
+              exit 1
+            fi
+            echo "OK ${path} HTTP ${code}"
+          done
+
+      - name: Check application and PostgreSQL connectivity
+        env:
+          BASE_URL: https://greenco-concierge.onrender.com
+        run: |
+          set -euo pipefail
+          for path in /health /api/status; do
+            body="$(curl --location --fail --silent --show-error --max-time 30 --retry 3 --retry-delay 5 "${BASE_URL}${path}")"
+            printf '%s' "$body" | python -c 'import json,sys; d=json.load(sys.stdin); assert d.get("status") == "ok", "application status is not ok"; assert d.get("database_connected") is True, "PostgreSQL connectivity check failed"; print("OK: application and PostgreSQL are reachable")'
+          done
+
+      - name: Verify protected admin API remains private
+        env:
+          BASE_URL: https://greenco-concierge.onrender.com
+        run: |
+          set -euo pipefail
+          code="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' --max-time 20 "${BASE_URL}/api/admin/inquiries")"
+          if [ "$code" != "401" ] && [ "$code" != "503" ]; then
+            echo "::error title=Admin access boundary changed::Expected 401 (or 503 while intake is disabled), received ${code}"
+            exit 1
+          fi
+          echo "OK: unauthenticated admin API is not public (HTTP ${code})"
