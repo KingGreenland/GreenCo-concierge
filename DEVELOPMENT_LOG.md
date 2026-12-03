@@ -66,6 +66,20 @@ This file is the durable project handoff record. Add a dated entry whenever code
 - Database persistence requires the existing PostgreSQL database and member-account schema. No AI coding runtime, stage-transition/admin workflow, employee role management, subscription billing, sandbox or production deployment is activated.
 - Changes remain on `feature/business-operations-custom-development` in draft PR #26; no merge, deployment, purchase or paid service activation.
 
+### 2026-12-03 — Creator Agent global automation beta foundation
+- Created `creator_agent.py` with six creation paths: from scratch, visual reference, technical specifications, workflow automation, CAD automation and plant integration.
+- Added structured specialist-agent role plans, bounded request validation, a conservative malicious-intent screen and approval phases.
+- Added a basic parametric OpenSCAD source exporter for explicitly dimensioned rectangular blocks and cylinders; no arbitrary code execution or manufacturing claims.
+- Created `creator_integrations.py` with a catalog/adapter contract for REST/webhooks, ERP/MES/WMS, AutoCAD, FreeCAD, OpenSCAD, Fusion, SOLIDWORKS, vision, sandbox and industrial protocols.
+- Added a hard policy that denies live PLC/robot/controller writes, program downloads and machine actuation even if an owner approval flag is supplied. Industrial read access remains unconnected.
+- Added opt-in anonymous aggregate outcome tags; no raw prompts, images, customer identifiers or source code are stored. Counters are in-memory only and do not train model weights.
+- Added `/creator-studio`, homepage navigation, `/api/creator/capabilities`, `/api/creator/plan`, `/api/creator/model`, and opt-in learning status/observe endpoints.
+- Added unit and HTTP tests for planning, parametric exports, input bounds, malicious requests, cross-origin rejection, adapter registry, learning consent and plant-write denial.
+- Added `CREATOR_AGENT_GLOBAL_AUTOMATION_BETA.md` documenting implemented scope, disconnected adapters, privacy boundaries and industrial safeguards.
+- The image reference UI previews files locally and sends metadata only; no file upload, pixel analysis or automatic geometry extraction is claimed. Vision provider integration is pending.
+- No CAD application, workflow system, plant network, PLC or safety controller is connected. No merge, deployment, SDK purchase or paid service activation occurred.
+- Work is on `feature/creator-agent-global-automation`, based on `feature/business-operations-custom-development` / draft PR #26. This branch is intended for a new stacked draft PR after tests pass.
+
 ## Work history
 
 ### 2026-12-02 — Initial Render deployment
