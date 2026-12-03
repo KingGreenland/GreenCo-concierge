@@ -32,7 +32,7 @@ class ConciergeHTTPTests(unittest.TestCase):
             request_headers["Content-Type"] = "application/json"
         legacy_test_token = request_headers.pop("Authorization", "")
         test_owner_env = {
-            "OWNER_EMAILS": "cgreenlanda@gmail.com,greenlandcommunications21@gmail.com",
+            "OWNER_EMAILS": "owner-one@example.com,owner-two@example.com",
             "OWNER_SESSION_SECRET": "test-owner-session-secret-" + ("x" * 32),
             "GOOGLE_CLIENT_ID": "test-client-id",
             "GOOGLE_CLIENT_SECRET": "test-client-secret",
@@ -40,7 +40,7 @@ class ConciergeHTTPTests(unittest.TestCase):
         }
         with patch.dict(os.environ, test_owner_env):
             if legacy_test_token in ("Bearer test-secret", "Bearer admin-secret"):
-                request_headers["Cookie"] = owner_auth.SESSION_COOKIE + "=" + owner_auth.make_session("cgreenlanda@gmail.com")
+                request_headers["Cookie"] = owner_auth.SESSION_COOKIE + "=" + owner_auth.make_session("owner-one@example.com")
             connection = HTTPConnection("127.0.0.1", self.port, timeout=3)
             connection.request(method, path, body=body, headers=request_headers)
             response = connection.getresponse()
@@ -299,7 +299,7 @@ class ConciergeHTTPTests(unittest.TestCase):
 
     def test_owner_auth_accepts_only_the_two_explicit_owner_emails(self):
         env = {
-            "OWNER_EMAILS": "cgreenlanda@gmail.com,greenlandcommunications21@gmail.com",
+            "OWNER_EMAILS": "owner-one@example.com,owner-two@example.com",
             "OWNER_SESSION_SECRET": "test-owner-session-secret-" + ("x" * 32),
             "GOOGLE_CLIENT_ID": "test-client-id",
             "GOOGLE_CLIENT_SECRET": "test-client-secret",
@@ -307,24 +307,24 @@ class ConciergeHTTPTests(unittest.TestCase):
         }
         with patch.dict(os.environ, env):
             self.assertEqual(owner_auth.allowed_emails(), {
-                "cgreenlanda@gmail.com", "greenlandcommunications21@gmail.com"
+                "owner-one@example.com", "owner-two@example.com"
             })
             self.assertIsNotNone(owner_auth.session_email(
-                owner_auth.SESSION_COOKIE + "=" + owner_auth.make_session("cgreenlanda@gmail.com")
+                owner_auth.SESSION_COOKIE + "=" + owner_auth.make_session("owner-one@example.com")
             ))
             with self.assertRaises(ValueError):
                 owner_auth.make_session("outsider@example.com")
 
     def test_owner_session_rejects_tampering_and_expiration(self):
         env = {
-            "OWNER_EMAILS": "cgreenlanda@gmail.com,greenlandcommunications21@gmail.com",
+            "OWNER_EMAILS": "owner-one@example.com,owner-two@example.com",
             "OWNER_SESSION_SECRET": "test-owner-session-secret-" + ("x" * 32),
             "GOOGLE_CLIENT_ID": "test-client-id",
             "GOOGLE_CLIENT_SECRET": "test-client-secret",
             "GOOGLE_REDIRECT_URI": "https://greenco.example/auth/callback",
         }
         with patch.dict(os.environ, env):
-            token = owner_auth.make_session("cgreenlanda@gmail.com", now=1000)
+            token = owner_auth.make_session("owner-one@example.com", now=1000)
             self.assertIsNone(owner_auth.session_email(owner_auth.SESSION_COOKIE + "=" + token, now=1000 + owner_auth.SESSION_TTL_SECONDS))
             self.assertIsNone(owner_auth.session_email(owner_auth.SESSION_COOKIE + "=" + token + "tampered", now=1001))
 
