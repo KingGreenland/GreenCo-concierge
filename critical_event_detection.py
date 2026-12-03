@@ -7,6 +7,8 @@ a negative screen never rules out an emergency.
 """
 from __future__ import annotations
 
+from datetime import datetime
+
 VERSION = "greenco.critical-event-screen.v1"
 CLINICAL_VALIDATION_STATUS = "not_clinically_validated"
 AUTONOMOUS_DISPATCH_ENABLED = False
@@ -49,14 +51,21 @@ def screen_critical_event(observations: dict) -> dict:
     observed_at = observations.get("observed_at")
     if not isinstance(observed_at, str) or not observed_at.strip() or len(observed_at) > 64:
         raise ValueError("Provide the observation timestamp.")
+    try:
+        parsed_timestamp = datetime.fromisoformat(observed_at.replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise ValueError("Observation timestamp must be ISO-8601.") from exc
+    if parsed_timestamp.tzinfo is None:
+        raise ValueError("Observation timestamp must include a timezone.")
     onset_sudden = observations.get("onset_sudden", False)
     if not isinstance(onset_sudden, bool):
         raise ValueError("onset_sudden must be true or false.")
     values = {}
     for field in FIELDS:
-        value = observations.get(field, False)
-        if not isinstance(value, bool):
-            raise ValueError(field + " must be true or false.")
+        # Missing is unknown, never silently converted to "symptom absent".
+        value = observations.get(field)
+        if value is not None and not isinstance(value, bool):
+            raise ValueError(field + " must be true, false, or omitted as unknown.")
         values[field] = value
 
     reasons = []
@@ -116,6 +125,8 @@ def screen_critical_event(observations: dict) -> dict:
         ],
         "source": source,
         "observed_at": observed_at,
+        "unknown_observations": sorted(name for name, value in values.items() if value is None),
+        "input_completeness": "partial_or_unknown" if any(value is None for value in values.values()) else "all_fields_reported",
         "sources": SOURCES,
         "limitations": [
             "This rule-based screen recognizes selected warning signs; it does not diagnose.",
