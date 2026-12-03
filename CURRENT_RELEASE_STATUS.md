@@ -79,3 +79,18 @@
 - No product may enter production or public release until the required IP/security evidence, independent review, counsel review where applicable, and explicit human/owner approval are complete.
 - AI reviewer output is advisory, fail-closed and cannot replace qualified counsel or human authority.
 - Public descriptions must clearly distinguish planned capabilities from active, tested capabilities.
+
+
+## December 3 Step One reliability update
+
+- Current Render service remains running, free plan, Ohio region, one instance, automatic deploy from `main`.
+- Latest Render deployment observed: `dep-dc8a9d2fngtc73ctb1mg`, status `live`, deployed application commit `ae7d3293c63d9dc4d9b3b6ae918e8fe237e4fb1e`.
+- Current `main` documentation checkpoint is newer than the deployed commit; the changes after the deployed application commit were documentation-only. The application code was not identified as requiring a new server or a server migration.
+- GitHub Actions regression tests passed on the latest known documentation checkpoint.
+- Render service health-check path remains blank; configure it to `/health` in the Render Dashboard and verify the setting.
+- Render database active-connection metric remained at zero during the observed idle samples. This is not proof of a broken connection. The application's own live `database_connected` probe still needs direct verification.
+- The connected web inspection could not retrieve the live app endpoints, so no claim is made that public routes or the live database probe have passed this audit.
+- A scheduled GitHub Actions monitor and a Step One revisit checklist have been committed. See [STEP_ONE_COMPLETION_LOG_2026-12-03.md](STEP_ONE_COMPLETION_LOG_2026-12-03.md). The monitor runs every 15 minutes and is not a continuous multi-region uptime service.
+- PostgreSQL remains on the free plan with a currently listed expiry of 2027-01-01. Backup/restore and durable database planning remain open.
+
+**Decision:** Keep the current Python service and PostgreSQL. Do not switch servers based solely on idle connection metrics. Step One remains open pending live connection verification, first successful monitor run, Render health-check configuration, and backup/recovery review. Do not begin Step Two yet.
