@@ -59,6 +59,7 @@ def initialize():
                 created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
             )
         """)
+        conn.execute("ALTER TABLE member_accounts ADD COLUMN IF NOT EXISTS profile_version INTEGER NOT NULL DEFAULT 1")
         conn.execute("CREATE INDEX IF NOT EXISTS member_sessions_member_idx ON member_sessions(member_id)")
         conn.execute("""
             CREATE TABLE IF NOT EXISTS member_evolution_proposals (
