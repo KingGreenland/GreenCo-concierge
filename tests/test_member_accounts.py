@@ -26,6 +26,36 @@ class MemberAccountUnitTests(unittest.TestCase):
                 member_accounts._fernet()
 
 
+    def test_update_preferences_merges_sections_instead_of_erasing(self):
+        from unittest.mock import MagicMock
+        existing = {"conversation": {"tone": "warm"}}
+        merged = {"conversation": {"tone": "warm"}, "personalization": {"enabled": False}}
+        conn = MagicMock()
+        first = MagicMock()
+        first.fetchone.return_value = {"preferences": existing}
+        second = MagicMock()
+        second.fetchone.return_value = {"preferences": merged}
+        conn.execute.side_effect = [first, second]
+        with patch("member_accounts.database.connection") as connection:
+            connection.return_value.__enter__.return_value = conn
+            result = member_accounts.update_preferences(
+                "00000000-0000-0000-0000-000000000001",
+                {"personalization": {"enabled": False}},
+            )
+        self.assertEqual(result, merged)
+        self.assertEqual(conn.execute.call_count, 2)
+
+    def test_evolution_proposals_require_member_opt_in(self):
+        with patch("member_accounts.get_member", return_value={
+            "preferences": {"personalization": {"enabled": True, "evolution_suggestions_enabled": False}}
+        }):
+            with self.assertRaises(PermissionError):
+                member_accounts.create_proposal(
+                    "00000000-0000-0000-0000-000000000001",
+                    {"conversation": {"tone": "warm"}},
+                    True,
+                )
+
     def test_fernet_encryption_round_trip(self):
         from cryptography.fernet import Fernet
         key = Fernet.generate_key().decode()
