@@ -208,6 +208,26 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertIn("GreenCoConciergeCharacter", page)
         self.assertIn("text/html", headers.get("Content-Type", ""))
 
+    def test_email_studio_is_served_with_gmail_and_mailto_draft_controls(self):
+        status, headers, body = self.get("/email")
+        page = body.decode("utf-8")
+        self.assertEqual(status, 200)
+        self.assertIn("Email Studio", page)
+        self.assertIn("Open in Gmail", page)
+        self.assertIn("Open in default email app", page)
+        self.assertIn("The user still presses Send", page)
+        self.assertEqual(headers.get("Cache-Control"), "no-store")
+
+    def test_email_status_reports_available_draft_paths_without_claiming_mailbox_access(self):
+        status, _, body = self.get("/api/email/status")
+        data = json.loads(body)
+        self.assertEqual(status, 200)
+        self.assertTrue(data["providers"]["draft_composition"])
+        self.assertTrue(data["providers"]["gmail_compose"])
+        self.assertFalse(data["providers"]["gmail_api_connected"])
+        self.assertFalse(data["mailbox_access"])
+        self.assertEqual(data["send_policy"], "owner_authorized_only")
+
     def test_unknown_route_returns_404(self):
         with self.assertRaises(HTTPError) as error:
             urlopen(self.base_url + "/not-a-route", timeout=3)
