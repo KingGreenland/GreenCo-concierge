@@ -273,3 +273,10 @@ At the start of future GreenCo Concierge development sessions:
 
 
 - Validation checkpoint: GitHub Actions run #555 (`47215809329`) passed Python compilation and regression discovery on commit `d2609dbd61e91bede4373b39ba3917690888a2a4`. Additional direct POST API integration tests were added afterward in commit `1faae510389fe17093e8bc550cdec3896475a936`; those latest tests still require a fresh CI result.
+
+### 2026-12-03 — Playable HTML5 game starter added
+
+- Extended Game Creator with deterministic generation of a self-contained HTML5 Canvas starter game for web and cross-platform requests.
+- The starter is a playable 2D collect-the-stars scaffold with keyboard and touch input, score tracking and restart control. The Game Creator page now offers a downloadable HTML file.
+- This is a template scaffold, not full AI-generated custom gameplay, native mobile/desktop/console compilation, asset generation or publishing. Status keeps those advanced capabilities disabled.
+- Added tests for generated HTML source and API delivery. The earlier CI run #555 did not include these follow-up changes; a fresh CI result is required.
