@@ -143,7 +143,7 @@ def create_session(member_id):
     expires = datetime.now(timezone.utc) + timedelta(seconds=SESSION_TTL_SECONDS)
     with database.connection() as conn:
         conn.execute(
-            "INSERT INTO member_sessions(token_hash,member_id,expires_at) VALUES(%s,%s,%s)",
+            "INSERT INTO member_sessions(token_hash,member_id,expires_at) VALUES(%s,%s::uuid,%s)",
             (_session_hash(token), member_id, expires),
         )
     return token
@@ -172,7 +172,7 @@ def revoke_session(token):
 def get_member(member_id):
     with database.connection() as conn:
         row = conn.execute(
-            "SELECT member_id::text AS member_id,email,full_name,preferences,profile_version,emergency_profile_consent,created_at,updated_at FROM member_accounts WHERE member_id=%s",
+            "SELECT member_id::text AS member_id,email,full_name,preferences,profile_version,emergency_profile_consent,created_at,updated_at FROM member_accounts WHERE member_id=%s::uuid",
             (member_id,),
         ).fetchone()
     if not row:
@@ -186,7 +186,7 @@ def update_preferences(member_id, preferences):
     clean = concierge_evolution.validate_preferences(preferences)
     with database.connection() as conn:
         row = conn.execute(
-            "UPDATE member_accounts SET preferences=%s::jsonb,profile_version=profile_version+1,updated_at=NOW() WHERE member_id=%s RETURNING preferences,profile_version",
+            "UPDATE member_accounts SET preferences=%s::jsonb,profile_version=profile_version+1,updated_at=NOW() WHERE member_id=%s::uuid RETURNING preferences,profile_version",
             (json.dumps(clean), member_id),
         ).fetchone()
     if row is None:
@@ -204,7 +204,7 @@ def create_proposal(member_id, feedback, member_confirmed):
     proposal_id = uuid.uuid4()
     with database.connection() as conn:
         conn.execute(
-            "INSERT INTO member_evolution_proposals(proposal_id,member_id,proposal) VALUES(%s,%s,%s::jsonb)",
+            "INSERT INTO member_evolution_proposals(proposal_id,member_id,proposal) VALUES(%s,%s::uuid,%s::jsonb)",
             (proposal_id, member_id, json.dumps(proposal)),
         )
     return {"proposal_id": str(proposal_id), **proposal}
@@ -216,7 +216,7 @@ def approve_proposal(member_id, proposal_id):
             """SELECT p.proposal, a.preferences, a.profile_version
                FROM member_evolution_proposals p
                JOIN member_accounts a USING(member_id)
-               WHERE p.proposal_id=%s AND p.member_id=%s AND p.status='awaiting_member_approval'
+               WHERE p.proposal_id=%s::uuid AND p.member_id=%s::uuid AND p.status='awaiting_member_approval'
                FOR UPDATE OF p, a""",
             (proposal_id, member_id),
         ).fetchone()
@@ -227,11 +227,11 @@ def approve_proposal(member_id, proposal_id):
             current_version=row["profile_version"],
         )
         conn.execute(
-            "UPDATE member_accounts SET preferences=%s::jsonb,profile_version=profile_version+1,updated_at=NOW() WHERE member_id=%s",
+            "UPDATE member_accounts SET preferences=%s::jsonb,profile_version=profile_version+1,updated_at=NOW() WHERE member_id=%s::uuid",
             (json.dumps(result["preferences"]), member_id),
         )
         conn.execute(
-            "UPDATE member_evolution_proposals SET status='approved',decided_at=NOW() WHERE proposal_id=%s",
+            "UPDATE member_evolution_proposals SET status='approved',decided_at=NOW() WHERE proposal_id=%s::uuid",
             (proposal_id,),
         )
         return result
@@ -248,7 +248,7 @@ def save_emergency_profile(member_id, profile, consented):
         row = conn.execute(
             """UPDATE member_accounts SET emergency_profile_ciphertext=%s,
                emergency_profile_consent=TRUE,updated_at=NOW()
-               WHERE member_id=%s RETURNING member_id""",
+               WHERE member_id=%s::uuid RETURNING member_id""",
             (ciphertext, member_id),
         ).fetchone()
     return bool(row)
@@ -257,7 +257,7 @@ def save_emergency_profile(member_id, profile, consented):
 def get_emergency_profile(member_id):
     with database.connection() as conn:
         row = conn.execute(
-            "SELECT emergency_profile_ciphertext,emergency_profile_consent FROM member_accounts WHERE member_id=%s",
+            "SELECT emergency_profile_ciphertext,emergency_profile_consent FROM member_accounts WHERE member_id=%s::uuid",
             (member_id,),
         ).fetchone()
     if not row or not row["emergency_profile_ciphertext"] or not row["emergency_profile_consent"]:
