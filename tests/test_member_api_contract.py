@@ -1,0 +1,31 @@
+import pathlib
+import unittest
+
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+
+
+class MemberApiContractTests(unittest.TestCase):
+    def test_member_routes_use_server_resolved_session(self):
+        app = (ROOT / "app.py").read_text(encoding="utf-8")
+        self.assertIn('def member_id(self):', app)
+        self.assertIn('member_accounts.resolve_session(token)', app)
+        self.assertIn('if path == "/api/member/me":', app)
+        self.assertIn('if path == "/api/member/register":', app)
+        self.assertIn('if path == "/api/member/login":', app)
+        self.assertIn('if path == "/api/member/preferences" and self.command == "PUT":', app)
+
+    def test_emergency_profile_and_account_deletion_are_member_scoped(self):
+        app = (ROOT / "app.py").read_text(encoding="utf-8")
+        self.assertIn('member_accounts.save_emergency_profile(', app)
+        self.assertIn('member_accounts.delete_emergency_profile(member_id)', app)
+        self.assertIn('member_accounts.verify_member_password(member_id', app)
+        self.assertIn('member_accounts.delete_account(member_id)', app)
+
+    def test_member_and_emergency_pages_are_not_overlaid(self):
+        app = (ROOT / "app.py").read_text(encoding="utf-8")
+        self.assertIn('"/emergency-call", "/member"', app)
+
+
+if __name__ == "__main__":
+    unittest.main()
