@@ -26,6 +26,15 @@ class EmergencyHandoffTests(unittest.TestCase):
         self.assertNotIn("XMLHttpRequest", page)
         self.assertIn("not sent to GreenCo", page)
 
+    def test_dispatcher_statement_is_honest_and_requests_no_delay(self):
+        page = (ROOT / "emergency-call.html").read_text(encoding="utf-8")
+        self.assertIn("Prepare dispatcher statement", page)
+        self.assertIn("Please dispatch emergency services now", page)
+        self.assertIn("do not delay dispatch", page)
+        self.assertIn("state your name and that you are the authorized human caller", page)
+        self.assertIn("incident or call reference number if one is available", page)
+        self.assertIn("GreenCo has not placed a call", page)
+
     def test_non_emergency_does_not_require_call(self):
         result = assess_reported_symptoms("Mild seasonal sneezing")
         self.assertFalse(result["emergency_action"]["required"])
