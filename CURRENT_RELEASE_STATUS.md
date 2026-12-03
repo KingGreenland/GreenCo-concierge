@@ -191,3 +191,9 @@ Do not merge/deploy the entire feature chain as an unreviewed production change.
 - GitHub regression workflow #494 completed successfully on this exact head. Dependency installation, module compilation and the regression test step passed. CodeQL workflow #101 was still running when checked.
 - PR #21 remains draft and unmerged. Render continues to deploy `main`; no production release was attempted.
 - External/owner-side blockers remain: OAuth client credentials, Render health-check setting, DB backup/restore drill and expiry migration, model provider/runtime credentials, Stripe merchant verification and payment rails, native device integrations, independent IP reviewer deployment and qualified legal review.
+
+
+### Verification correction
+- The previously running security scan completed successfully: CodeQL workflow #101 passed on code candidate `e7cbb3ea838e9e32f2b97d660c69e48365f442a2`.
+- Regression workflow #494 also passed on that exact code candidate.
+- Latest branch head is `ea9c968150d3bf6fd00c67b21b8ba2981420013b`; subsequent commits only updated release/backlog documentation, not program code.
