@@ -235,4 +235,5 @@ Do not merge/deploy the entire feature chain as an unreviewed production change.
 - Added unit tests for formatting, recipient/header validation, Gmail compose URL, SMTP STARTTLS dispatch and fail-closed configuration, plus HTTP tests for the composer and status endpoint.
 - Provider status: Gmail compose is a draft handoff only. Gmail API, Microsoft 365/Outlook and other provider OAuth connections are not configured. The Code Creator's future integration work can add reviewed provider adapters behind the shared contract; no autonomous code-creator integration runtime is represented as active.
 - No SMTP provider credentials were added, no mailbox was connected, no email was sent, no spending occurred, and no production deployment was triggered.
-- Automated test execution for this feature branch is pending CI. Live email delivery and external provider authorization remain untested.
+- GitHub Actions run `47212710367` (run #535) completed successfully on code commit `b106e6c174ee34111a3fdff3ef5c82b115ab3714`: Python module compilation and the full `python -m unittest discover -s tests -v` regression suite passed. An earlier run #534 caught a malformed test-source newline; the defect was fixed before run #535.
+- Live email delivery, Gmail API authorization, Microsoft 365 authorization and external provider connections remain untested.
