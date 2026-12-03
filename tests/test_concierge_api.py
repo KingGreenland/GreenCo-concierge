@@ -30,22 +30,25 @@ class ConciergeApiTests(unittest.TestCase):
             response = conn.getresponse()
             result = response.read().decode("utf-8")
             status = response.status
+            headers = dict(response.getheaders())
             conn.close()
-        return status, result
+        return status, result, headers
 
     def test_public_pages_embed_concierge(self):
-        status, body = self.request("/")
+        status, body, _ = self.request("/")
         self.assertEqual(status, 200)
         self.assertIn('id="greenco-concierge-frame"', body)
         self.assertIn('src="/concierge-widget"', body)
 
     def test_widget_is_served(self):
-        status, body = self.request("/concierge-widget")
+        status, body, headers = self.request("/concierge-widget")
         self.assertEqual(status, 200)
         self.assertIn("GREENCO CONCIERGE", body)
+        self.assertEqual(headers.get("X-Frame-Options"), "SAMEORIGIN")
+        self.assertIn("frame-ancestors 'self'", headers.get("Content-Security-Policy", ""))
 
     def test_command_api_routes_without_clarification(self):
-        status, body = self.request("/api/concierge/command", "POST", {"message": "Help me build an app"})
+        status, body, _ = self.request("/api/concierge/command", "POST", {"message": "Help me build an app"})
         self.assertEqual(status, 200)
         result = json.loads(body)
         self.assertEqual(result["status"], "navigate")
@@ -53,14 +56,14 @@ class ConciergeApiTests(unittest.TestCase):
         self.assertEqual(result["question_count"], 0)
 
     def test_command_api_uses_one_clarification_for_ambiguous_food_request(self):
-        status, body = self.request("/api/concierge/command", "POST", {"message": "I'm hungry"})
+        status, body, _ = self.request("/api/concierge/command", "POST", {"message": "I'm hungry"})
         self.assertEqual(status, 200)
         result = json.loads(body)
         self.assertEqual(result["status"], "clarification")
         self.assertEqual(result["question_count"], 1)
 
     def test_client_cannot_unlock_tier2(self):
-        status, body = self.request("/api/concierge/command", "POST", {
+        status, body, _ = self.request("/api/concierge/command", "POST", {
             "message": "Open business development", "permitted_areas": ["tier2"]
         })
         self.assertEqual(status, 200)
