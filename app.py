@@ -29,6 +29,7 @@ import project_files
 import model_gateway
 import specialist_agents
 import project_research
+import project_jobs
 import concierge_evolution
 import connectivity_suggestions
 import email_service
@@ -440,6 +441,52 @@ class Handler(BaseHTTPRequestHandler):
                 })
             except Exception:
                 self.member_json_response(503, {"error": "AI assistant status is temporarily unavailable"})
+            return
+        code_sandbox_status_match = path == "/api/member/code-sandbox/status"
+        if code_sandbox_status_match:
+            if not self.same_origin_request():
+                self.member_json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            try:
+                member_accounts.initialize()
+                if not self.member_id():
+                    self.member_json_response(401, {"error": "Sign in to view code sandbox availability"})
+                    return
+                self.member_json_response(200, {"sandbox": project_jobs.capability_status()})
+            except Exception:
+                self.member_json_response(503, {"error": "Code sandbox availability is temporarily unavailable"})
+            return
+        code_jobs_match = re.fullmatch(r"/api/member/projects/([0-9a-fA-F-]{36})/code-tests(?:/([0-9a-fA-F-]{36}))?", path)
+        if code_jobs_match:
+            if not self.same_origin_request():
+                self.member_json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if rate_limited(self.client_address[0], bucket_name="member-code-job-read", maximum=30):
+                self.member_json_response(429, {"error": "Code test request limit reached"})
+                return
+            try:
+                member_accounts.initialize()
+                member_id = self.member_id()
+                if not member_id:
+                    self.member_json_response(401, {"error": "Sign in to access project code tests"})
+                    return
+                member_projects.initialize()
+                project_jobs.initialize()
+                project_id, job_id = code_jobs_match.groups()
+                if job_id:
+                    job = project_jobs.get_code_job(member_id, project_id, job_id)
+                    if job is None:
+                        self.member_json_response(404, {"error": "Code test job not found"})
+                    else:
+                        self.member_json_response(200, {"job": job})
+                else:
+                    jobs = project_jobs.list_code_jobs(member_id, project_id)
+                    if jobs is None:
+                        self.member_json_response(404, {"error": "Project not found"})
+                    else:
+                        self.member_json_response(200, {"jobs": jobs})
+            except Exception:
+                self.member_json_response(503, {"error": "Project code test history is temporarily unavailable"})
             return
         project_sources_match = re.fullmatch(r"/api/member/projects/([0-9a-fA-F-]{36})/sources", path)
         if project_sources_match:
@@ -1984,6 +2031,54 @@ class Handler(BaseHTTPRequestHandler):
                 self.member_json_response(400, {"error": "The AI assistant request is invalid"})
             except Exception:
                 self.member_json_response(503, {"error": "AI assistant could not complete the request"})
+            return
+        code_job_create_match = re.fullmatch(r"/api/member/projects/([0-9a-fA-F-]{36})/code-tests", path)
+        code_job_cancel_match = re.fullmatch(r"/api/member/projects/([0-9a-fA-F-]{36})/code-tests/([0-9a-fA-F-]{36})", path)
+        if (self.command == "POST" and code_job_create_match) or (self.command == "DELETE" and code_job_cancel_match):
+            if not self.same_origin_request():
+                self.member_json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            bucket = "member-code-job-create" if code_job_create_match else "member-code-job-cancel"
+            maximum = 2 if code_job_create_match else 8
+            if rate_limited(self.client_address[0], bucket_name=bucket, maximum=maximum):
+                self.member_json_response(429, {"error": "Code test action limit reached"})
+                return
+            try:
+                member_accounts.initialize()
+                member_id = self.member_id()
+                if not member_id:
+                    self.member_json_response(401, {"error": "Sign in to submit project code for isolated testing"})
+                    return
+                member_projects.initialize()
+                project_jobs.initialize()
+                if self.command == "DELETE" and code_job_cancel_match:
+                    project_id, job_id = code_job_cancel_match.groups()
+                    canceled = project_jobs.cancel_code_job(member_id, project_id, job_id)
+                    if not canceled:
+                        self.member_json_response(404, {"error": "Queued code test job not found"})
+                    else:
+                        self.member_json_response(200, {"canceled": True})
+                    return
+                payload = self.read_json(1200000)
+                if not isinstance(payload, dict):
+                    self.member_json_response(400, {"error": "A valid code test request is required"})
+                    return
+                project_id = code_job_create_match.group(1)
+                job = project_jobs.create_code_job(
+                    member_id, project_id, payload.get("job_type"), payload.get("files")
+                )
+                if job is None:
+                    self.member_json_response(404, {"error": "Project not found"})
+                else:
+                    self.member_json_response(202, {"job": job})
+            except project_jobs.sandbox_runner.SandboxDisabled as exc:
+                self.member_json_response(503, {"error": str(exc), "code": exc.code})
+            except project_jobs.sandbox_runner.SandboxInputError as exc:
+                self.member_json_response(400, {"error": str(exc), "code": exc.code})
+            except (ValueError, TypeError):
+                self.member_json_response(400, {"error": "The code test request is invalid"})
+            except Exception:
+                self.member_json_response(503, {"error": "The isolated code test could not be queued"})
             return
         project_research_search_match = re.fullmatch(r"/api/member/projects/([0-9a-fA-F-]{36})/research/search", path)
         project_source_select_match = re.fullmatch(r"/api/member/projects/([0-9a-fA-F-]{36})/sources/([0-9a-fA-F-]{36})/select", path)
