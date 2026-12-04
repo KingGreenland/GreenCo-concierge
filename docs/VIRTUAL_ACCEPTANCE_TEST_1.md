@@ -195,3 +195,21 @@ This is a release-management risk. Do not merge the integration branch wholesale
 - No broad external network access for sandboxes.
 - No feature may be marked PASS solely because its page renders or its policy module exists.
 - The user's existing $300 initial capital ceiling and explicit-approval requirement remain in force.
+
+### 2.8 Latest member workspace revision — CI queued
+
+Latest branch head: `b85be3cdc5ddf03927761bf3471ae9a3daf44595`.
+
+The project workspace UI and browser assertions were further refined to:
+- Wait for the asynchronous empty state and activity-history rendering.
+- Exercise create, edit, refresh, status transition, activity history and delete through the member-facing page.
+- Check the one-time recovery-code reuse rule separately from the HTTP rate-limit response.
+- Correct the lifecycle event assertion to require at least the ten expected creation/transition events.
+
+GitHub Actions runs associated with this exact head were created but remained queued when this report was updated:
+- Regression tests: `47383704317` (pull request) / `47383697310` (push).
+- Browser smoke: `47383704035` (pull request) / `47383697524` (push).
+- Disposable member acceptance: `47383704018` (pull request) / `47383697170` (push).
+- CodeQL: `47383704129` (pull request) / `47383697340` (push).
+
+These queued runs provide no pass/fail evidence. Do not treat the workspace UI/API acceptance as passed on this head until the disposable member acceptance run completes successfully. The separate verification branch's older smoke/regression results do not substitute for this exact revision.
