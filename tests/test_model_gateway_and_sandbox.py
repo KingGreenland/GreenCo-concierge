@@ -96,6 +96,10 @@ class ModelGatewayTests(unittest.TestCase):
             with self.assertRaises(model_gateway.ModelNotConfigured):
                 model_gateway.generate_source(self.payload())
 
+    def test_generation_rejects_unhashable_language_value(self):
+        with self.assertRaises(model_gateway.ModelGatewayError):
+            model_gateway.generate_source(self.payload(language=["python"]))
+
     def test_generation_validates_language(self):
         with self.assertRaises(model_gateway.ModelGatewayError):
             model_gateway.generate_source(self.payload(language="bash"))
@@ -282,10 +286,6 @@ class SandboxRunnerTests(unittest.TestCase):
                 sandbox_runner.execute_python("raise RuntimeError('fail')")
         self.assertEqual(calls["terminated"], "sbx-failure")
 
-
-    def test_generation_rejects_unhashable_language_value(self):
-        with self.assertRaises(model_gateway.ModelGatewayError):
-            model_gateway.generate_source(self.payload(language=["python"]))
 
     def test_sandbox_rejects_invalid_unicode_before_provisioning(self):
         with patch.object(sandbox_runner, "status", return_value={"enabled": True}):
