@@ -137,9 +137,10 @@ def execute_browser_plan(plan: dict[str, Any], driver: Any, *, owner_approved: b
         raise PermissionError("Owner approval, user approval and isolated runtime are all required.")
     if driver is None:
         raise BrowserRuntimeUnavailable("No isolated browser driver is connected.")
-    hosts = {h.lower().rstrip(".") for h in (allowed_hosts if allowed_hosts is not None else configured_hosts())}
-    if not hosts or not set(plan.get("allowed_hosts", [])).issubset(hosts):
-        raise BrowserAutomationError("The execution host allow-list does not match the validated plan.")
+    owner_hosts = {h.lower().rstrip(".") for h in (allowed_hosts if allowed_hosts is not None else configured_hosts())}
+    hosts = set(plan.get("allowed_hosts", []))
+    if not hosts or not hosts.issubset(owner_hosts):
+        raise BrowserAutomationError("The execution host allow-list does not match the owner-approved policy.")
     rebuilt = build_browser_plan(
         {"start_url": plan.get("start_url"), "actions": plan.get("actions")},
         allowed_hosts=hosts,
