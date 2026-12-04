@@ -10,7 +10,7 @@ from urllib.error import URLError
 from urllib.request import urlopen
 from playwright.sync_api import sync_playwright
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[1]
 PAGES = ["/", "/member", "/creator-studio", "/programs", "/game-creator",
 "/advanced-bidding", "/vendor-network", "/business-operations", "/business-development",
 "/concierge-avatar", "/email", "/emergency-call", "/concierge-widget", "/products",
