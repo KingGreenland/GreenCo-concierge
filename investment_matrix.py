@@ -18,7 +18,7 @@ AGENTS = (
 MARKET_PROFILES = {
     "broad_equity_index":{"asset_class":"equities","reference_symbol":"SPY","volatility_multiplier":1.0,"drift_multiplier":1.0,"description":"Broad US equity index proxy profile"},
     "large_cap_equities":{"asset_class":"equities","reference_symbol":"QQQ","volatility_multiplier":1.15,"drift_multiplier":1.0,"description":"Large-cap growth equity proxy profile"},
-    "foreign_exchange":{"asset_class":"foreign_exchange","reference_symbol":"EURUSD","volatility_multiplier":0.65,"drift_multiplier":0.4,"description":"Major FX pair proxy profile"},
+    "foreign_exchange":{"asset_class":"foreign_exchange","reference_symbol":"EURUSD=X","volatility_multiplier":0.65,"drift_multiplier":0.4,"description":"Major FX pair proxy profile"},
     "commodities":{"asset_class":"commodities","reference_symbol":"GLD","volatility_multiplier":1.25,"drift_multiplier":0.7,"description":"Commodity-linked proxy profile"},
     "digital_assets":{"asset_class":"digital_assets","reference_symbol":"BTC-USD","volatility_multiplier":2.0,"drift_multiplier":1.0,"description":"High-volatility digital-asset proxy profile"},
     "cross_asset_stress":{"asset_class":"cross_asset","reference_symbol":"MULTI","volatility_multiplier":2.25,"drift_multiplier":0.0,"description":"Cross-asset stress-test profile"},
