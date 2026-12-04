@@ -159,9 +159,7 @@ def create_artifact(member_id, filename, media_type, data):
             artifact_id, owner, inspected["filename"], filename_key, version,
             inspected["media_type"], inspected["byte_length"], inspected["sha256"], encrypted,
         )).fetchone()
-    conn_context = None
-    # The artifact and its audit event are committed in the same database transaction.
-    with database.connection() as conn:
+        # The artifact and its audit event are committed in the same transaction.
         conn.execute("""
             INSERT INTO member_artifact_audit(member_id, artifact_id, filename, version_number, action)
             VALUES (%s,%s,%s,%s,'uploaded')
