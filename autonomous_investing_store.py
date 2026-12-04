@@ -97,7 +97,7 @@ def get_preferences(member_id) -> dict:
 
 def set_mode(member_id, mode: str, risk_policy: dict | None = None,
              accepted_disclosures: list | None = None) -> dict:
-    if mode not in {"off", "paper_autonomous"}:
+    if not isinstance(mode, str) or mode not in {"off", "paper_autonomous"}:
         raise AutonomousStoreError("Only off and paper_autonomous modes can currently be saved. Live autonomous investing is unavailable.")
     if mode == "off":
         initialize()
@@ -114,7 +114,11 @@ def set_mode(member_id, mode: str, risk_policy: dict | None = None,
         raise AutonomousStoreError("A personal risk policy is required before paper mode can be enabled.")
     if not isinstance(accepted_disclosures, list):
         raise AutonomousStoreError("Paper-trading disclosures must be accepted.")
-    accepted = sorted(set(str(x) for x in accepted_disclosures))
+    if any(not isinstance(item, str) for item in accepted_disclosures):
+        raise AutonomousStoreError("Disclosure acknowledgements must be disclosure identifiers")
+    accepted = sorted(set(accepted_disclosures))
+    if set(accepted) - set(PAPER_DISCLOSURES):
+        raise AutonomousStoreError("Unknown paper-trading disclosure identifier supplied")
     missing = sorted(set(PAPER_DISCLOSURES) - set(accepted))
     if missing:
         raise AutonomousStoreError("All paper-trading disclosures must be accepted: " + ", ".join(missing))
@@ -133,8 +137,11 @@ def set_mode(member_id, mode: str, risk_policy: dict | None = None,
         policy.validate()
     except (TypeError, governance.AutonomousInvestingInputError) as exc:
         raise AutonomousStoreError(str(exc)) from exc
-    if risk_policy.get("allow_margin") is True or risk_policy.get("allow_short_selling") is True:
-        raise AutonomousStoreError("Margin and short selling are disabled in the paper foundation.")
+    for flag in ("allow_margin", "allow_short_selling"):
+        if flag in risk_policy and not isinstance(risk_policy[flag], bool):
+            raise AutonomousStoreError(f"{flag} must be an explicit boolean")
+        if risk_policy.get(flag, False):
+            raise AutonomousStoreError("Margin and short selling are disabled in the paper foundation.")
     if not set(policy.allowed_asset_classes).issubset(PAPER_ASSET_CLASSES):
         raise AutonomousStoreError("The current paper simulator does not support derivatives or this market category.")
     normalized = {
