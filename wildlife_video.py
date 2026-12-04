@@ -173,7 +173,7 @@ def render_moose_stream_video(
         "-r", str(FPS), "-i", "-", "-an", "-c:v", "libx264",
         "-preset", "veryfast" if profile == "preview" else "medium",
         "-crf", "20" if profile == "preview" else "18",
-        "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(target),
+        "-vf", f"scale={width}:{height}", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(target),
     ]
     process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
     try:
