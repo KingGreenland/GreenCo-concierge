@@ -26,6 +26,7 @@ import health_program
 import human_connection_flow
 import owner_auth
 import member_accounts
+import access_boundary
 import member_identity
 import member_commercial
 import concierge_recovery
@@ -229,6 +230,21 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urlparse(self.path).path.rstrip("/") or "/"
+        if path == "/api/member/access-grants":
+            if not self.same_origin_request():
+                self.member_json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            try:
+                member_accounts.initialize()
+                member_id = self.member_id()
+                if not member_id:
+                    self.member_json_response(401, {"error": "Please sign in to your personal Concierge"})
+                    return
+                access_boundary.initialize()
+                self.member_json_response(200, {"grants": access_boundary.list_grants(member_id)})
+            except Exception:
+                self.member_json_response(503, {"error": "Access permissions are temporarily unavailable"})
+            return
         admin_member_commercial_match = re.fullmatch(r"/api/admin/members/([0-9a-fA-F-]{36})/commercial", path)
         if admin_member_commercial_match:
             if not self.authorized():
@@ -962,6 +978,40 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlparse(self.path).path.rstrip("/")
+        access_revoke_match = re.fullmatch(r"/api/member/access-grants/([0-9a-fA-F-]{36})/revoke", path)
+        if path == "/api/member/access-grants" or access_revoke_match:
+            if not self.same_origin_request():
+                self.member_json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            try:
+                member_accounts.initialize()
+                member_id = self.member_id()
+                if not member_id:
+                    self.member_json_response(401, {"error": "Please sign in to your personal Concierge"})
+                    return
+                access_boundary.initialize()
+                if path == "/api/member/access-grants" and self.command == "POST":
+                    payload = self.read_json(4000)
+                    grant = access_boundary.create_grant(member_id, payload)
+                    member_identity.initialize()
+                    member_identity.record_event(member_id, "external_access.granted", "access_grant")
+                    self.member_json_response(201, {"grant": grant})
+                    return
+                if access_revoke_match and self.command == "POST":
+                    revoked = access_boundary.revoke_grant(member_id, access_revoke_match.group(1))
+                    if not revoked:
+                        self.member_json_response(404, {"error": "Active authorization not found"})
+                    else:
+                        member_identity.initialize()
+                        member_identity.record_event(member_id, "external_access.revoked", "access_grant")
+                        self.member_json_response(200, {"revoked": True})
+                    return
+                self.member_json_response(405, {"error": "Method not allowed"})
+            except access_boundary.AccessGrantError as exc:
+                self.member_json_response(400, {"error": str(exc)})
+            except Exception:
+                self.member_json_response(503, {"error": "Access permissions are temporarily unavailable"})
+            return
         admin_license_grant_match = re.fullmatch(r"/api/admin/members/([0-9a-fA-F-]{36})/licenses", path)
         admin_license_status_match = re.fullmatch(r"/api/admin/members/([0-9a-fA-F-]{36})/licenses/([0-9a-fA-F-]{36})", path)
         if admin_license_grant_match or admin_license_status_match:
