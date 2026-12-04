@@ -136,6 +136,8 @@ def create_artifact(member_id, filename, media_type, data):
     inspected = artifact_security.inspect_upload(filename, media_type, data)
     encrypted = encryptor.encrypt(data)
     filename_key = inspected["filename"].casefold()
+    if len(filename_key) > 180:
+        raise MemberArtifactError("Normalized filename is too long.")
     artifact_id = str(uuid.uuid4())
     with database.connection() as conn:
         # Serialize quota and version assignment for this member before checking usage.
