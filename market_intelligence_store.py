@@ -40,6 +40,16 @@ def initialize():
             )
         """)
         conn.execute("""
+            CREATE TABLE IF NOT EXISTS market_intelligence_source_reviews (
+                review_id UUID PRIMARY KEY,
+                source_id VARCHAR(64) NOT NULL REFERENCES market_intelligence_sources(source_id) ON DELETE RESTRICT,
+                reviewer_reference VARCHAR(240) NOT NULL,
+                decision VARCHAR(24) NOT NULL CHECK (decision IN ('approved', 'rejected')),
+                note TEXT NOT NULL,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            )
+        """)
+        conn.execute("""
             CREATE TABLE IF NOT EXISTS market_agent_invitations (
                 invitation_id UUID PRIMARY KEY,
                 platform VARCHAR(120) NOT NULL,
@@ -123,21 +133,48 @@ def register_source(record: dict) -> dict:
     result = recon.register_source(record)
     source = result["source"]
     initialize()
+    owner_attested = result["usable_for_commercial_research"] is True
     with database.connection() as conn:
         conn.execute("""
             INSERT INTO market_intelligence_sources
                 (source_id, source_class, access_method, url_or_provider, jurisdiction,
-                 license_reference, terms_reviewed, commercial_use_approved, status, reviewed_at)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s,
-                    CASE WHEN %s THEN NOW() ELSE NULL END)
+                 license_reference, terms_reviewed, commercial_use_approved, status)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
         """, (
             source["source_id"], source["source_class"], source["access_method"],
             source["url_or_provider"], source["jurisdiction"], source["license_reference"],
             source["terms_reviewed"], source["permitted_for_commercial_research"],
-            "approved" if result["usable_for_commercial_research"] else "quarantined",
-            result["usable_for_commercial_research"],
+            "pending_independent_review" if owner_attested else "quarantined",
         ))
+    result["status"] = "pending_independent_review" if owner_attested else "quarantined_pending_rights_review"
+    result["owner_attested_commercial_use"] = owner_attested
+    result["usable_for_commercial_research"] = False
     return result
+
+
+def review_source(source_id: str, decision: str, reviewer_reference: str, note: str) -> dict:
+    if decision not in {"approved", "rejected"}:
+        raise MarketIntelligenceStoreError("Source review decision must be approved or rejected")
+    reviewer_reference = str(reviewer_reference or "").strip()[:240]
+    note = str(note or "").strip()[:3000]
+    if not reviewer_reference or not note:
+        raise MarketIntelligenceStoreError("Independent reviewer evidence reference and note are required")
+    initialize()
+    with database.connection() as conn:
+        row = conn.execute("""
+            UPDATE market_intelligence_sources
+            SET status=%s, reviewed_at=NOW()
+            WHERE source_id=%s AND status='pending_independent_review'
+            RETURNING source_id, status, commercial_use_approved, reviewed_at
+        """, (decision, source_id)).fetchone()
+        if row is None:
+            raise MarketIntelligenceStoreError("Source is not awaiting independent review")
+        conn.execute("""
+            INSERT INTO market_intelligence_source_reviews
+                (review_id, source_id, reviewer_reference, decision, note)
+            VALUES (%s::uuid, %s, %s, %s, %s)
+        """, (str(uuid.uuid4()), source_id, reviewer_reference, decision, note))
+    return {**dict(row), "usable_for_commercial_research": decision == "approved"}
 
 
 def list_sources(limit=100):
@@ -392,6 +429,7 @@ def matrix_summary(limit=100):
 def status():
     return {
         "persistent_source_registry": True,
+        "independent_source_rights_review_required": True,
         "persistent_agent_invitation_drafts": True,
         "persistent_strategy_quarantine": True,
         "licensed_market_observation_store": True,
