@@ -98,6 +98,7 @@ The following areas have code and tests on the integrated feature stack. Unless 
 - [x] Implemented and CI-tested `central_federation_worker.py` with a PostgreSQL durable queue, per-company/message idempotent enqueue, `FOR UPDATE SKIP LOCKED` claims, stale-lease recovery, bounded exponential retry, dead-letter state, allow-listed reply persistence before acknowledgement, and a runtime secret-provider interface. Focused tests cover delivery, retry, dead-letter, idempotency, invalid peer data and acknowledgement order. **Source/test complete only; no background worker is deployed or enabled.**
 - [ ] Resolve each company credential through a managed secret provider; never store raw tokens in the application database, repository, browser or logs.
 - [x] Implement owner/admin peer registration, revocation and exact HTTPS host allow-list validation (source/API tests only; peer onboarding is not live-configured).
+- [ ] Add outbound DNS/IP and egress controls before enabling the central worker: prevent DNS rebinding and block loopback, private, link-local, reserved and metadata-service destinations even when a hostname is allow-listed.
 - [ ] Test two synthetic company tenants end-to-end, including rotation, revocation, replay, retry, acknowledgement and tenant-isolation failures.
 - [ ] Configure and verify Render TLS/reverse-proxy behavior and operational alerts.
 
@@ -202,3 +203,6 @@ This audit does not authorize merging into main, deploying to Render, enabling p
 - Earlier run #675 failed on a peer-host validation exception; the exception normalization was corrected in commit `e74cb8c6bae16ae1c2cf0c1fe59fec8c29906a92`, and run #676 passed. Runs #677 and #678 failed at compile time due to the subsequently corrected test syntax; they are superseded by passing run #679.
 - CodeQL is not automatically running on this stacked PR because the workflow's pull-request trigger targets `main`; CodeQL/security analysis on the final consolidated candidate remains open. Dependency/secret scanning and the two-synthetic-company end-to-end test also remain open.
 - This closes the source/API implementation portion of owner/admin peer registration only. No live peer was registered, no secret was configured, no worker was enabled/deployed, no two-company transport was paired, and no merge to `main` or Render deployment occurred.
+
+
+**Additional transport security review:** the connector currently enforces HTTPS, exact hostname allow-listing, no redirects, bounded timeouts/responses and restricted API paths. Its current source does not pin DNS resolution or independently prove that an allow-listed hostname resolves only to public addresses. Keep the worker disabled until outbound egress policy and DNS-rebinding protections are verified.
