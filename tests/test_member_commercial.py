@@ -196,5 +196,35 @@ class MemberCommercialTests(unittest.TestCase):
         self.assertEqual(record.call_args_list[1].args[2:4], ("communication.associated", "communication"))
 
 
+    def test_grant_license_fetches_inserted_license_and_records_audit_event(self):
+        member_id = "00000000-0000-0000-0000-000000000001"
+        license_id = "00000000-0000-0000-0000-000000000002"
+        conn = MagicMock()
+        conn.execute.return_value.fetchone.return_value = {"license_id": license_id}
+        manager = MagicMock()
+        manager.__enter__.return_value = conn
+        with patch("member_commercial.database.connection", return_value=manager), patch(
+            "member_identity.record_event"
+        ) as record_event:
+            result = member_commercial.grant_license(
+                member_id,
+                "greenco.creator.pro",
+                ["creator.plan"],
+                "owner",
+                "approval-123",
+                terms_version="v1",
+                agreement_ref="agreement-123",
+            )
+        self.assertEqual(result, license_id)
+        conn.execute.return_value.fetchone.assert_called_once()
+        record_event.assert_called_once_with(
+            member_id,
+            "license.assigned",
+            "license",
+            license_id,
+            {"license_code": "greenco.creator.pro", "approval_ref": "approval-123"},
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
