@@ -276,8 +276,23 @@ The user's priority is a fully working, user-friendly creation platform. Public 
 
 Implementation review: draft PR #48, targeting the consolidated candidate branch. Do not merge or deploy without explicit owner review.
 
+### Stage 2 — File and media intake
+- [x] Member-scoped, project-owned multipart uploads; authenticated list, download and delete routes.
+- [x] File name, extension, content signature/structure and office archive validation; client MIME values are ignored.
+- [x] 10 MB/file, 30 MB/project, 100 MB/member and 30-file/project limits.
+- [x] Private PostgreSQL BYTEA storage, no public URLs, attachment-only downloads, nosniff and no-store headers.
+- [x] Durable quarantine queue, bounded scan attempts, scan audit events and clean-only future AI retrieval helper.
+- [x] Fail-closed ClamAV INSTREAM client and optional worker; scanner is disabled until a private socket or private TCP endpoint is configured.
+- [x] Unit, HTTP route and PostgreSQL integration coverage added.
+- [ ] Configure and run a private ClamAV service plus background worker in staging; do not expose ClamAV TCP publicly.
+- [ ] Verify signed-in browser upload/download/delete against a staging PostgreSQL database.
+- [ ] Add OCR, image/document extraction, CAD parsing, previews and explicit consent-governed AI ingestion in later stages.
+- [ ] Move large media to private object storage when usage requires it; no paid storage has been approved.
+
+Implementation: draft PR #49, stacked on Stage 1 PR #48. Exact-head CI for the latest PR commit remains to be confirmed. Do not merge or deploy without explicit owner review.
+
 ### Next stage
-Stage 2 — File and media intake: secure project-owned upload, file validation, private storage, download authorization, malware/content scanning strategy, image/document/specification intake, and safe processing status. Follow OWASP file-upload and multi-tenant storage guidance. Do not enable public file URLs or code execution of uploads. External object storage or scanning providers may require credentials and/or spending; keep disabled until approved.
+Stage 3 — Provider-neutral AI model gateway and specialist reasoning: model selection/routing, provider credentials stored only in secrets, per-task context and token/cost limits, structured tool permissions, tenant-scoped prompts, audit trails, human approval gates and a safe fallback when no model provider is configured. No provider purchase or credential activation without owner approval.
 
 ### Platform build sequence
 1. Customer project workspaces (Stage 1 above).
