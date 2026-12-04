@@ -70,7 +70,7 @@
 <a id="gc-artifact-download" class="btn" hidden>Download source file</a>
 <div id="gc-sandbox-controls" hidden>
 <label class="gc-consent"><input type="checkbox" id="gc-sandbox-consent"> I approve running this Python file once in a disposable isolated sandbox with network access denied. I understand the output is untrusted and still requires human review.</label>
-<button class="btn outline" type="button" id="gc-test-source">Run isolated test</button>
+<button class="btn outline" type="button" id="gc-test-source" disabled>Run isolated test</button><p id="gc-sandbox-status" class="muted">Sandbox testing is disabled until the owner enables the server-side sandbox.</p>
 </div>
 <pre id="gc-sandbox-output" class="gc-output" hidden></pre>
 </div>
@@ -91,6 +91,18 @@
  const generate=$("gc-generate-source"),language=$("gc-artifact-language");
  if(!generate)return;
  let artifact=null;
+ let sandboxEnabled=false;
+ fetch("/api/status",{credentials:"same-origin"}).then(response=>response.ok?response.json():null).then(data=>{
+  const capabilities=data&&data.capabilities?data.capabilities:{};
+  if(capabilities.program_code_generation===true){
+   $("gc-generation-status").textContent="Model provider is enabled. Sign in with the owner account and approve each public brief before generation.";
+  }else{
+   $("gc-generation-status").textContent="Generation is disabled until the owner configures the provider and explicitly enables usage.";
+  }
+  sandboxEnabled=capabilities.program_code_execution===true;
+  $("gc-test-source").disabled=!sandboxEnabled;
+  $("gc-sandbox-status").textContent=sandboxEnabled?"Isolated Python testing is enabled. Each run still requires your separate approval.":"Sandbox testing is disabled until the owner enables the server-side sandbox.";
+ }).catch(()=>{});
  language.addEventListener("change",()=>{$("gc-sandbox-controls").hidden=language.value!=="python";$("gc-sandbox-output").hidden=true;});
  generate.addEventListener("click",async()=>{
   const brief=$("gc-artifact-brief").value.trim();
