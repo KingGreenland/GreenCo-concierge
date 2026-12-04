@@ -133,6 +133,13 @@ class GameReleaseAndRevenueTests(unittest.TestCase):
         self.assertEqual(result["greenco_commission"], "4.25")
         self.assertEqual(result["fees_disclosed_separately"]["platform_store_fees"], "25.00")
 
+    def test_commission_preview_rejects_oversized_amount_precision(self):
+        with self.assertRaises(GameReleaseError):
+            calculate_greenmail_commission({
+                "settlement_confirmed": True,
+                "gross_sales": "9" * 100,
+            })
+
     def test_commission_preview_rejects_invalid_currency_code(self):
         with self.assertRaises(GameReleaseError):
             calculate_greenmail_commission({
@@ -183,6 +190,13 @@ class BiddingPlanTests(unittest.TestCase):
             evaluate_bids({"bids": [{"id": "same", "price": 10}, {"id": "same", "price": 12}]})
         with self.assertRaises(BiddingRequestError):
             evaluate_bids({"bids": [{"id": "one", "price": 10}], "weights": {"price": -1}})
+    def test_bidding_plan_rejects_hidden_control_characters(self):
+        with self.assertRaises(BiddingRequestError):
+            create_bidding_plan({
+                "title": "Tender\\x00hidden",
+                "description": "Supply equipment to the project",
+            })
+
     def test_bid_evaluation_rejects_extreme_integer_values_without_overflow(self):
         huge = 10 ** 1000
         with self.assertRaises(BiddingRequestError):
