@@ -259,3 +259,41 @@ Do not merge/deploy the entire feature chain as an unreviewed production change.
 - GitHub Actions run #552 (`47213966324`) completed successfully on branch head `94109eaa5ad9d5b47a031c2fe28cc702b8e8bc76`.
 - Python module compilation and full unittest regression discovery passed, including Greenmail address formatting, invalid-username rejection, `/greenmail` route, service status and explicit unverified-domain status.
 - This validates source behavior only; no domain control, mailbox, SMTP provider, inbound mail or live email send has been verified.
+
+
+## December 4, 2026 — master audit controls established
+
+- Added MASTER_AUDIT_DISCREPANCY_RULE.md to main. Every material feature must reconcile conversation authority, master specification, source implementation, verification evidence and runtime/deployment evidence.
+- Added MASTER_PROGRAM_RECONCILIATION.md as the controlling initial inventory of requirements, discrepancies, branch/PR ancestry, implementation status and the future Financial Page/Investment Platform stage.
+- Linked both records from README.md. These are documentation commits only; they do not mean the new features are deployed or active.
+- Main branch now includes the audit documentation at commit 8e01f7951c3c097999d89f16c1f5d0d6c354985b8.
+- Render remains configured for auto-deploy from main, but latest observed live deployment remains dep-dc8om6s0916s738t9mqg on adf890145e3d02b17b464e57754a200738d15957. The new main commits have not appeared in Render deploy history. Deployment synchronization remains a discrepancy.
+- Verified PR merge states show that PRs #31/#32/#27 were merged into the feature/business-operations-custom-development branch, not main. PRs #29/#30 were merged into their own stacked branches and are not in that integration line. PR #28, #19 and #12 were closed without merge. Other major feature PRs remain open and/or stacked.
+- Latest central-connector PR #33 candidate is not currently green: CodeQL run #124 passed on commit 4863a912, but test run #691 failed 1 of 373 tests (owner peer registration expected 201, received 404). A follow-up commit 0a6e845 added a same-origin Origin header to that test; no run result for the exact follow-up commit was visible at this checkpoint.
+- Historical 369-test pass at cf25b735 applies only to that earlier candidate and must not be represented as the latest result.
+- The master audit remains OPEN. Financial Page and Investment Platform implementation is intentionally sequenced after the reconciliation checklist is complete.
+
+
+
+## December 4, 2026 — central federation CI re-verification
+
+- Corrected candidate commit: `0a6e845822dff300918002dde9334e7ba8b2a270` on the staged PR #33 feature branch.
+- GitHub Actions test run #697 (`47236930924`) completed **successfully**; job `test` concluded `success`.
+- CodeQL run #130 (`47236930914`) completed **successfully**; job `Analyze Python` concluded `success`.
+- This supersedes the earlier note that the 0a6e845 follow-up was awaiting CI. The prior failure on 4863a912 remains part of the history, but it is not the result for the corrected candidate.
+- Scope: these results validate the candidate branch's automated test and CodeQL workflows only. They do not prove a live federation worker, secret-manager pairing, two-company production exchange, DNS/public-IP egress validation, or deployment to Render.
+- Render service remains configured for automatic deployment from `main`. The newest observed live deployment is still `dep-dc8om6s0916s738t9mqg` on `adf890145e3d02b17b464e57754a200738d15957`; repository `main` is at `295a6e1417baf9631ba18062e5906b2631618826`. Deployment synchronization is unresolved.
+- The live HTTP inspection environment could not retrieve `/health` or `/api/status`; route and database status are therefore not newly live-verified.
+- The Render service's configured health-check path is still blank. Set it to `/health` in the Render Dashboard when owner-side service settings are available; no paid plan or service change is required by this audit.
+- No production merge or manual deploy was performed. Auto-deploy is enabled; pushing/merging to `main` would publish code. Continue staging and validating before release.
+
+
+## December 4, 2026 — consolidated branch reconciliation checkpoint
+
+- Latest observed main-head CI evidence at `295a6e1417baf9631ba18062e5906b2631618826`: test run #699, CodeQL run #132 and public health/dependency monitor run #47 all completed successfully. The two later main commits that update these audit documents are documentation-only; the application source did not change in those commits.
+- Render remains on `adf890145e3d02b17b464e57754a200738d15957`. The current main head is `7144307366dc86905bc8d700c18b0daadaa2ff05`; deployment history still has no newer deploy. Auto-deploy is enabled but not acting on these commits. The live service is therefore behind current main.
+- The latest service configuration still has an empty health-check path. The connected Render controls expose no service-update action for this field; owner Dashboard configuration is required.
+- The live HTTP inspection tool could not retrieve `/health` or `/api/status`; use the successful scheduled monitor as evidence for its own configured checks only, not as proof that the newest main code is deployed.
+- Consolidated review PR #34 is open as a draft from `feature/final-program-readiness-and-central-connector` to `main`, head `b05f043f7164edf8eb8bab1d53fa747058d2d3ec`, 344 commits / 123 changed files. GitHub currently reports it as not mergeable; it is not ready for release.
+- The corrected PR #33 candidate `0a6e845` passed tests #697 and CodeQL #130. Its current branch head advanced through ten further commits to `d1d2c259` and the audit-log commit `b05f043`; no CI runs are currently recorded for that newer head. Do not call the current consolidated head tested until exact-head workflows pass.
+- No production merge, deploy, payment activation or spending occurred in this checkpoint.
