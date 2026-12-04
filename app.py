@@ -1,5 +1,6 @@
 import hmac
 import json
+import traceback
 import os
 import re
 import ssl
@@ -1870,6 +1871,8 @@ class Handler(BaseHTTPRequestHandler):
             except ValueError as exc:
                 self.member_json_response(400, {"error": str(exc)})
             except Exception:
+                if os.environ.get("GREENCO_DEBUG_ERRORS") == "1":
+                    traceback.print_exc()
                 self.member_json_response(503, {"error": "Personal profile service is temporarily unavailable"})
             return
         if path == "/api/concierge/command":
