@@ -87,11 +87,56 @@ class BrowserAutomationTests(unittest.TestCase):
             ],
         }, allowed_hosts={"example.com"})
         driver = FakeDriver()
-        result = browser.execute_browser_plan(plan, driver, owner_approved=True, user_approved=True, isolated_runtime=True, allowed_hosts={"example.com"})
+        result = browser.execute_browser_plan(plan, driver, owner_approved=True, user_approved=True, isolated_runtime=True, allowed_hosts={"example.com"}, member_id="member-1", access_grant_id="grant-1", access_checker=lambda *args: True)
         self.assertEqual(result["status"], "completed")
         self.assertEqual(result["actions_completed"], 4)
         self.assertFalse(result["payment_performed"])
         self.assertEqual(len(result["audit"]), 4)
+
+
+    def test_execution_requires_member_specific_grant(self):
+        plan = browser.build_browser_plan({
+            "start_url": "https://example.com",
+            "actions": [{"type": "read_text", "selector": "h1"}],
+        }, allowed_hosts={"example.com"})
+        driver = FakeDriver()
+        with self.assertRaisesRegex(PermissionError, "member-specific"):
+            browser.execute_browser_plan(plan, driver, owner_approved=True, user_approved=True,
+                                         isolated_runtime=True, allowed_hosts={"example.com"})
+        self.assertEqual(driver.calls, [])
+
+    def test_execution_checks_member_grant_for_each_action(self):
+        plan = browser.build_browser_plan({
+            "start_url": "https://example.com",
+            "actions": [{"type": "read_text", "selector": "h1"}],
+        }, allowed_hosts={"example.com"})
+        calls = []
+        def checker(member_id, grant_id, resource_type, resource_ref, action):
+            calls.append((member_id, grant_id, resource_type, resource_ref, action))
+            return action == "read"
+        result = browser.execute_browser_plan(
+            plan, FakeDriver(), owner_approved=True, user_approved=True,
+            isolated_runtime=True, allowed_hosts={"example.com"},
+            member_id="member-1", access_grant_id="grant-1", access_checker=checker,
+        )
+        self.assertEqual(result["status"], "completed")
+        self.assertEqual([x[-1] for x in calls], ["read", "read"])
+
+    def test_member_grant_denial_stops_browser_before_unapproved_action(self):
+        plan = browser.build_browser_plan({
+            "start_url": "https://example.com",
+            "actions": [{"type": "click", "selector": "a.help", "human_approved": True, "approval_reason": "Open help"}],
+        }, allowed_hosts={"example.com"})
+        driver = FakeDriver()
+        def checker(member_id, grant_id, resource_type, resource_ref, action):
+            return action == "read"
+        with self.assertRaisesRegex(PermissionError, "has not authorized"):
+            browser.execute_browser_plan(
+                plan, driver, owner_approved=True, user_approved=True,
+                isolated_runtime=True, allowed_hosts={"example.com"},
+                member_id="member-1", access_grant_id="grant-1", access_checker=checker,
+            )
+        self.assertEqual([x[0] for x in driver.calls], ["goto"])
 
     def test_click_selectors_for_submit_or_payment_are_blocked(self):
         for selector in ("button[type=submit]", "#checkout", "#delete-account"):
@@ -114,7 +159,7 @@ class BrowserAutomationTests(unittest.TestCase):
         driver = FakeDriver()
         with self.assertRaises(browser.BrowserAutomationError):
             browser.execute_browser_plan(plan, driver, owner_approved=True, user_approved=True,
-                                         isolated_runtime=True, allowed_hosts={"example.com"})
+                                         isolated_runtime=True, allowed_hosts={"example.com"}, member_id="member-1", access_grant_id="grant-1", access_checker=lambda *args: True)
         self.assertEqual(driver.calls, [])
 
     def test_execution_cannot_widen_plan_allowlist(self):
@@ -139,7 +184,7 @@ class BrowserAutomationTests(unittest.TestCase):
             def goto(self, url):
                 self.current_url = "https://evil.example/"
         with self.assertRaises(browser.BrowserAutomationError):
-            browser.execute_browser_plan(plan, RedirectingDriver(), owner_approved=True, user_approved=True, isolated_runtime=True, allowed_hosts={"example.com"})
+            browser.execute_browser_plan(plan, RedirectingDriver(), owner_approved=True, user_approved=True, isolated_runtime=True, allowed_hosts={"example.com"}, member_id="member-1", access_grant_id="grant-1", access_checker=lambda *args: True)
 
 
 if __name__ == "__main__":
