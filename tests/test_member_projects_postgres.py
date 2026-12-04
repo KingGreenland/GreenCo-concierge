@@ -12,18 +12,14 @@ from unittest.mock import patch
 
 import database
 import member_projects
+import member_accounts
 
 
 @unittest.skipUnless(database.database_url(), "DATABASE_URL is not configured; run the PostgreSQL integration job")
 class MemberProjectPostgresIntegrationTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        with database.connection() as conn:
-            conn.execute("""
-                CREATE TABLE IF NOT EXISTS member_accounts (
-                    member_id UUID PRIMARY KEY
-                )
-            """)
+        member_accounts.initialize()
         member_projects.initialize()
 
     def setUp(self):
