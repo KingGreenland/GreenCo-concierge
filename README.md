@@ -270,6 +270,10 @@ Financial-loss reports receive high triage priority; immediate-risk reports rece
 
 The feature requires `DATABASE_URL` and `COMPLAINT_INTAKE_ENABLED=true`; the flag defaults to false and public evidence storage remains closed until explicit owner activation. It creates its complaint tables on first use. It has not been enabled or tested against the live Render database. A production privacy/retention policy, durable storage, configured malware-scanner service, distributed rate limiting, operational alerting and independent security review remain launch gates.
 
+## Automated browser verification
+
+The repository includes an isolated Playwright/Chromium browser smoke suite in `browser_tests/`, run by `.github/workflows/browser-smoke.yml`. It launches the application locally with intake disabled and checks public route responses, primary navigation, browser JavaScript errors, health/status JSON and mobile viewport overflow. This is a repeatable browser smoke layer, not a full exhaustive test of every interactive workflow, authenticated user journey, payment provider, or production browser environment. Those require additional test fixtures and provider sandboxes.
+
 ## Individual member Concierge
 
 The member portal is available at `/member`. It provides individual password accounts, private preference settings, member-approved preference evolution proposals, encrypted emergency profile storage, and member-controlled emergency profile/account deletion. The emergency dispatcher preparation page at `/emergency-call` reads only the signed-in member's own saved emergency name/address for review and keeps one-time GPS coordinates local to the browser.
