@@ -1,6 +1,6 @@
 # GreenCo Global — Master Implementation Backlog and Release Test Plan
 
-**Audit date:** 2026-12-03  
+**Audit date:** 2026-12-04  
 **Repository:** KingGreenland/GreenCo-concierge  
 **Deployment:** https://greenco-concierge.onrender.com
 
@@ -72,6 +72,14 @@ A feature is not production-ready merely because its source exists or unit tests
   - Pass when: a documented successful restore drill exists; no broad public database IP allowlist is added.
 - [ ] **P0.5 Monitoring/recovery.** Verify scheduled uptime monitor, CodeQL and Dependabot findings; add log review, alert ownership, rollback and incident checklists.
   - Pass when: monitoring produces recorded results and an operator can identify the deployed SHA and restore the prior known-good release.
+
+#### December 4 verified additions (staged candidate only)
+
+- [x] Added fail-closed artifact security module `artifact_security.py`: filename/path traversal and active-content extension checks, supported media-type and file-signature checks, 10 MiB upload limit, SHA-256 fingerprinting, and ClamAV INSTREAM scanning. Scanner absence, timeout, malformed response or malware detection rejects the evidence upload.
+- [x] Wired complaint evidence ingestion to require a clean scanner result before persistence. Added regression tests for clean scans, malware, scanner outage, invalid file signatures, unsafe filenames and health/status reporting.
+- [x] Added a Playwright/Chromium browser smoke workflow covering primary navigation, nine public routes, JavaScript page errors, health/status JSON and mobile horizontal overflow. Exact initial browser workflow run #1 passed; standard regression workflow run #1775 passed. CodeQL run #1207 was still in progress at this checkpoint.
+- [ ] Antivirus service deployment/configuration remains open: no ClamAV daemon is configured in Render, so evidence uploads correctly remain blocked. This code is not a live antivirus deployment.
+- [ ] Browser smoke coverage is not a full interaction suite. Authenticated customer journeys, every button/action, payment sandboxes, real provider integrations and production-browser behavior still require dedicated tests.
 
 ### P1 — Identity, tenant isolation, security and privacy
 
