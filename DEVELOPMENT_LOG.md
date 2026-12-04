@@ -590,3 +590,18 @@ This section supersedes any older status statements elsewhere in this document t
 - Fix commit: `877e640c27db81676fe8f960ba5bdd3ebc1ec83e`. Exact-head regression run `47261060216` was queued at the time of this log update. Stage 4 CodeQL and PR checks for the corrected head remain to be verified.
 - The previous Stage 4 PostgreSQL integration job passed; CodeQL passed on the previous candidate head. Neither result substitutes for exact-head checks after the fix.
 - Next: verify exact-head regression/PostgreSQL and CodeQL on PR #52, correct any remaining failures, then proceed to P2.5 isolated execution using a disposable Render Sandbox adapter. Sandboxes are beta; the integration must remain disabled until the owner approves any required billing and supplies credentials through Render environment settings. Network egress defaults must be explicitly set to deny-all; no secrets or production credentials enter guest code.
+
+## 2026-12-04 — Create Anything Stage 5: isolated code validation and durable jobs
+
+- Added `sandbox_runner.py` using the current Render Python SDK (pinned 1.13.0 in worker-only `requirements-sandbox.txt`, not installed in the public web service) with owner-only gateway/provider/spend/worker flags.
+- Requires an existing sandbox group, a pre-imported image in that same group and an explicit compute plan; no default plan, group creation or image import occurs.
+- Every sandbox is created with `NetworkPolicy(type="deny-all")`, bounded runtime and idle timeout, fixed command allowlist, no sandbox environment variables, bounded source/output, and terminate-after-job cleanup. Cleanup failure is treated as job failure.
+- Added four fixed job types: Python syntax, Python unittest, JavaScript syntax and JavaScript tests. No arbitrary user shell commands or package installation.
+- Added durable PostgreSQL member/project-scoped job queue with row-lock/skip-locked claiming, expiring leases, one retry, status history, queued-job cancellation and owner deletion of completed records/source bundles.
+- Added a separate `sandbox_worker.py` entry point; it must run as a private Render Background Worker and is not deployed. The Render API key remains only in the worker process and is never passed into the sandbox. A PostgreSQL heartbeat gates job submission, and a serialized global concurrency cap defaults to one running sandbox.
+- Added a minimal Python/Node sandbox runtime Dockerfile, member-facing code testing panel, status/job APIs, unit tests and PostgreSQL queue tests.
+- Current Render Sandboxes are public beta. The documented 1c-2g plan charges $0.038/hour for 2 GB memory plus $0.12 per CPU-hour used; no sandbox was created and no spend occurred. See CODE_SANDBOX.md.
+- No API key, provider approval, spend approval, worker enablement, sandbox group, imported image or compute plan has been configured. The feature remains disabled by default.
+- Exact-head regression, PostgreSQL integration and CodeQL checks are pending. No live sandbox execution has been tested.
+- Documentation: CODE_SANDBOX.md; README and master backlog updated. Draft Stage 5 branch is stacked on Stage 4 PR #52.
+- Remaining: CI acceptance, owner-approved staging setup, malware-scanner integration for project attachments, artifact generation/storage/download, and delivery quality gates.
