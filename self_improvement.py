@@ -1,8 +1,8 @@
-"""Governed self-improvement loop for the GreenCo coding agent.
+"""Governed self-improvement loop with durable PostgreSQL storage when configured.
 
-This module turns bounded, non-sensitive task outcomes into capability-gap signals
-and reviewable improvement proposals. It deliberately does not execute generated
-code, alter permissions, access secrets, spend money, or deploy changes.
+Only minimized, non-sensitive outcome signals and reviewable proposals are stored.
+No source is executed, no permission is changed, no money is spent, and no deployment
+is authorized by this module.
 """
 from __future__ import annotations
 
@@ -10,6 +10,8 @@ from collections import Counter
 from datetime import datetime, timezone
 import re
 import uuid
+
+import database
 
 MAX_TEXT = 1200
 MAX_SIGNALS = 200
@@ -47,8 +49,40 @@ def _text(value, field, limit=MAX_TEXT):
     return value
 
 
+def _database_enabled():
+    return bool(database.database_url())
+
+
+def _ensure_database():
+    if not _database_enabled():
+        return False
+    try:
+        database.initialize()
+    except Exception:
+        raise EvolutionRequestError("Durable learning storage is configured but unavailable; no change was recorded.") from None
+    return True
+
+
+def _iso(value):
+    return value.isoformat() if hasattr(value, "isoformat") else value
+
+
+def _proposal_from_row(row):
+    if row is None:
+        return None
+    result = dict(row)
+    result["id"] = result.pop("proposal_id")
+    result["created_at"] = _iso(result.get("created_at"))
+    result["reviewed_at"] = _iso(result.get("reviewed_at"))
+    result["protected_areas"] = result.get("protected_areas") or []
+    result["blocked_areas"] = result.get("blocked_areas") or []
+    result["owner_approval_required"] = True
+    result["test_plan_required"] = True
+    return result
+
+
 def record_outcome(payload):
-    """Record a minimal learning signal; raw prompts, code and personal data are not accepted."""
+    """Record a bounded learning signal; raw prompts, code and personal data are rejected."""
     if not isinstance(payload, dict):
         raise EvolutionRequestError("A learning event object is required")
     outcome = payload.get("outcome")
@@ -65,15 +99,37 @@ def record_outcome(payload):
         "lesson": _text(payload.get("lesson"), "lesson", 400),
         "created_at": datetime.now(timezone.utc).isoformat(),
     }
+    if _ensure_database():
+        try:
+            stored = database.create_agent_learning_signal(signal)
+        except Exception:
+            raise EvolutionRequestError("Durable learning storage failed; the signal was not accepted.") from None
+        signal["created_at"] = _iso(stored["created_at"])
+        retention = "durable_postgresql"
+        notice = "A minimized learning signal was saved to the connected GreenCo database."
+    else:
+        retention = "process_memory_only"
+        notice = "Database storage is not configured; this signal will not survive a service restart."
     _signals.append(signal)
     del _signals[:-MAX_SIGNALS]
-    return {"recorded": True, "signal_id": signal["id"], "retention": "process_memory_only",
-            "notice": "This prototype does not persist learning events across restarts."}
+    return {"recorded": True, "signal_id": signal["id"], "retention": retention, "notice": notice}
 
 
 def capability_report():
-    counts = Counter((s["domain"], s["outcome"]) for s in _signals)
-    domains = sorted({s["domain"] for s in _signals} | {"general"})
+    persistence = False
+    source = _signals
+    storage_status = "process_memory_only"
+    if _database_enabled():
+        try:
+            database.initialize()
+            source = database.list_agent_learning_signals(2000)
+            persistence = True
+            storage_status = "durable_postgresql"
+        except Exception:
+            source = []
+            storage_status = "configured_but_unavailable"
+    counts = Counter((s["domain"], s["outcome"]) for s in source)
+    domains = sorted({s["domain"] for s in source} | {"general"})
     report = []
     for domain in domains:
         completed = counts[(domain, "completed")]
@@ -81,16 +137,22 @@ def capability_report():
         blocked = counts[(domain, "blocked")]
         failed = counts[(domain, "failed")]
         total = completed + partial + blocked + failed
-        if total:
-            gap_score = round((failed * 3 + blocked * 2 + partial) / (total * 3), 3)
-        else:
-            gap_score = 0.0
+        gap_score = round((failed * 3 + blocked * 2 + partial) / (total * 3), 3) if total else 0.0
         report.append({"domain": domain, "observations": total, "completed": completed,
                        "partial": partial, "blocked": blocked, "failed": failed,
                        "gap_score": gap_score})
-    return {"status": "learning_signals_available" if _signals else "awaiting_learning_signals",
-            "signals_in_memory": len(_signals), "persistence": False,
-            "model_training": False, "domains": report}
+    count = sum(item["observations"] for item in report)
+    return {
+        "status": "learning_signals_available" if count else (
+            "storage_unavailable" if storage_status == "configured_but_unavailable" else "awaiting_learning_signals"
+        ),
+        "signals_in_memory": len(_signals),
+        "signals_persisted": count if persistence else 0,
+        "persistence": persistence,
+        "storage": storage_status,
+        "model_training": False,
+        "domains": report,
+    }
 
 
 def propose_improvement(payload):
@@ -105,6 +167,7 @@ def propose_improvement(payload):
     protected = payload.get("protected_areas", [])
     if not isinstance(protected, list) or any(not isinstance(x, str) for x in protected):
         raise EvolutionRequestError("protected_areas must be a list of labels")
+    protected = sorted(set(protected))
     blocked_areas = sorted(set(protected) & PROTECTED_AREAS)
     proposal = {
         "id": uuid.uuid4().hex,
@@ -112,7 +175,7 @@ def propose_improvement(payload):
         "domain": domain,
         "rationale": rationale,
         "proposed_change": change,
-        "protected_areas": sorted(set(protected)),
+        "protected_areas": protected,
         "status": "blocked_for_security_review" if blocked_areas else "awaiting_owner_review",
         "blocked_areas": blocked_areas,
         "created_at": datetime.now(timezone.utc).isoformat(),
@@ -121,27 +184,47 @@ def propose_improvement(payload):
         "owner_approval_required": True,
         "test_plan_required": True,
     }
+    if _ensure_database():
+        try:
+            stored = database.create_agent_evolution_proposal(proposal)
+            return _proposal_from_row(stored)
+        except Exception:
+            raise EvolutionRequestError("Durable proposal storage failed; the proposal was not accepted.") from None
     _proposals[proposal["id"]] = proposal
     return proposal
 
 
 def list_proposals():
-    return {"proposals": list(reversed(list(_proposals.values()))), "count": len(_proposals)}
+    if _database_enabled():
+        try:
+            database.initialize()
+            proposals = [_proposal_from_row(row) for row in database.list_agent_evolution_proposals()]
+            return {"proposals": proposals, "count": len(proposals), "persistence": True}
+        except Exception:
+            raise EvolutionRequestError("Durable proposal storage is configured but unavailable.") from None
+    proposals = list(reversed(list(_proposals.values())))
+    return {"proposals": proposals, "count": len(proposals), "persistence": False}
 
 
 def review_proposal(proposal_id, decision):
+    if decision not in {"approve_for_isolated_build", "reject"}:
+        raise EvolutionRequestError("Decision must be approve_for_isolated_build or reject")
+    if _ensure_database():
+        try:
+            row = database.review_agent_evolution_proposal(proposal_id, decision)
+        except Exception:
+            raise EvolutionRequestError("The durable proposal review could not be saved.") from None
+        if row is None:
+            return None
+        return _proposal_from_row(row)
     proposal = _proposals.get(str(proposal_id))
     if proposal is None:
         return None
-    if decision not in {"approve_for_isolated_build", "reject"}:
-        raise EvolutionRequestError("Decision must be approve_for_isolated_build or reject")
     if proposal["blocked_areas"]:
         raise EvolutionRequestError("Protected-area changes cannot be approved through this workflow")
-    if decision == "reject":
-        proposal["status"] = "rejected"
-    else:
-        proposal["status"] = "approved_for_isolated_build"
-    # Approval is permission to prepare an isolated change only, never to deploy.
+    if proposal["status"] != "awaiting_owner_review":
+        raise EvolutionRequestError("Only proposals awaiting owner review can be decided")
+    proposal["status"] = "rejected" if decision == "reject" else "approved_for_isolated_build"
     proposal["execution_authorized"] = decision == "approve_for_isolated_build"
     proposal["deployment_authorized"] = False
     return proposal
