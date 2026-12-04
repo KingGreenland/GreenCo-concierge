@@ -57,5 +57,18 @@ class PictureQualityTests(unittest.TestCase):
                 analyze_picture_quality(video, scene_type="magic_filter")
 
 
+    def test_picture_quality_stage_requires_motion_review_first(self):
+        from picture_quality import evaluate_scene_quality
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            write_ppm(root / "scene.ppm")
+            video = self._render(root, "scene.ppm", "scene.mp4")
+            with self.assertRaises(ValueError):
+                evaluate_scene_quality(video, motion_naturalness_approved=False)
+            result = evaluate_scene_quality(video, motion_naturalness_approved=True)
+            self.assertEqual(result["stage"], "picture_quality_after_motion_review")
+            self.assertEqual(result["final_acceptance"], "human_review_required")
+
+
 if __name__ == "__main__":
     unittest.main()
