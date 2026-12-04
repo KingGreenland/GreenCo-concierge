@@ -51,3 +51,8 @@ For every iteration:
 ## Rights, privacy and safety
 
 Do not scrape or download copyrighted movie footage for benchmarking. Use user-supplied footage or references with documented comparison rights. Store only local hashes and records by default; this module does not upload media or train model weights. Production storage needs tenant isolation, access control, encryption, retention/deletion rules and audit logging.
+
+
+## Visual comparison report
+
+The benchmark module can write a self-contained HTML report (`write_comparison_html`) with synchronized controls for side-by-side reference/candidate playback, a per-metric table, iteration/status metadata, and any recorded human scores. Keep the report beside the two source clips or preserve their relative paths when moving the report. It is a local review artifact; it does not upload footage or publish the videos.
