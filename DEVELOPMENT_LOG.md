@@ -628,3 +628,11 @@ This section supersedes any older status statements elsewhere in this document t
 - Added tests for owner-only production-release decision endpoint and fail-closed database-unavailable behavior.
 - Documented that delivery acceptance is not IP clearance and that no actual factory/publication action exists yet to enforce the gate.
 - No production merge/deploy or paid/secret configuration changes were made.
+
+
+## 2026-12-04 — Creator Studio geometry preview
+
+- Added a browser-side rotatable schematic preview to Creator Studio for the currently supported rectangular block and cylinder parameters.
+- Preview redraws on dimension and azimuth changes; labels expose the dimensions used. It is explicitly labelled as a schematic and not a certified CAD/manufacturing artifact.
+- No external dependency, model provider, new account, paid service or upload of customer images was introduced.
+- Pending: exact-head CI, browser/manual accessibility review, then a separate CAD-kernel/mesh adapter design and image-understanding integration with explicit privacy and consent controls.
