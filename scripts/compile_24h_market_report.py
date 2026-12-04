@@ -1,33 +1,77 @@
-"""Compile the four six-hour market observation segments into one audit report."""
+"""Compile the five observation segments into an auditable market-performance report."""
 import json
+from math import sqrt
 from pathlib import Path
 from datetime import datetime, timezone
+from investment_matrix import AGENTS, MARKET_PROFILES
+
 root=Path("artifacts/market-observation")
 records=[]; summaries=[]
 for p in sorted(root.glob("segment-*.jsonl")):
-    with p.open(encoding="utf-8") as f:
-        for line in f:
+    with p.open(encoding="utf-8") as stream:
+        for line in stream:
             if line.strip(): records.append(json.loads(line))
 for p in sorted(root.glob("segment-*-summary.json")):
     summaries.append(json.loads(p.read_text(encoding="utf-8")))
+
 valid=[r for r in records if "price" in r]
 by_symbol={}
-for r in valid: by_symbol.setdefault(r["symbol"],[]).append(r)
-performance={}
-for symbol, rows in by_symbol.items():
-    rows.sort(key=lambda x:x["observed_at"])
+for record in valid:
+    by_symbol.setdefault(record["symbol"],[]).append(record)
+
+def market_stats(rows):
+    rows=sorted(rows,key=lambda item:item["observed_at"])
+    prices=[float(row["price"]) for row in rows]
+    changes=[prices[i]/prices[i-1]-1 for i in range(1,len(prices)) if prices[i-1]>0]
+    peak=prices[0]; max_drawdown=0.0
+    for price in prices:
+        peak=max(peak,price)
+        if peak>0: max_drawdown=min(max_drawdown,price/peak-1)
+    mean=sum(changes)/len(changes) if changes else 0.0
+    variance=sum((value-mean)**2 for value in changes)/max(1,len(changes)-1)
     first,last=rows[0],rows[-1]
-    performance[symbol]={"first_observed_price":first["price"],"last_observed_price":last["price"],
-        "observed_change_fraction":last["price"]/first["price"]-1 if first["price"] else None,
-        "observations":len(rows),"first_observed_at":first["observed_at"],"last_observed_at":last["observed_at"],
-        "provider":last["provider"]}
-report={"report_type":"greenco_24h_real_market_reference_observation","compiled_at":datetime.now(timezone.utc).isoformat(),
-    "segments":summaries,"segment_count":len(summaries),"market_quote_records":len(valid),
-    "data_gap_records":sum(1 for r in records if "error" in r),"performance_by_symbol":performance,
-    "raw_observations":records,"limitations":["Quotes are provider snapshots and may be delayed or unavailable.",
-    "Markets may be closed during portions of the 24-hour window; unchanged or absent quotes are not simulated returns.",
-    "This is observation and paper research only, not a recommendation or forecast."],
-    "live_trading":False,"broker_connected":False,"customer_funds_access":False}
+    return {
+        "first_observed_price":prices[0],"last_observed_price":prices[-1],
+        "observed_change_fraction":prices[-1]/prices[0]-1 if prices[0] else None,
+        "sample_return_volatility_fraction":sqrt(variance),
+        "maximum_observed_peak_to_trough_drawdown_fraction":max_drawdown,
+        "observed_high":max(prices),"observed_low":min(prices),
+        "positive_intervals":sum(1 for value in changes if value>0),
+        "negative_intervals":sum(1 for value in changes if value<0),
+        "observations":len(rows),"first_observed_at":first["observed_at"],
+        "last_observed_at":last["observed_at"],"provider":last["provider"],
+        "market_timestamps":[first.get("market_timestamp"),last.get("market_timestamp")]
+    }
+
+performance={symbol:market_stats(rows) for symbol,rows in by_symbol.items()}
+agent_reference_map=[]
+for agent in AGENTS:
+    profile=MARKET_PROFILES[agent["market_choice"]]
+    agent_reference_map.append({
+        "agent_id":agent["agent_id"],"agent_name":agent["name"],
+        "market_choice":agent["market_choice"],"reference_symbol":profile["reference_symbol"],
+        "market_observations_available":profile["reference_symbol"] in performance,
+        "role_mandate":agent["mandate"]
+    })
+
+report={
+    "report_type":"greenco_24h_real_market_reference_observation",
+    "compiled_at":datetime.now(timezone.utc).isoformat(),
+    "target_observation_seconds":86400,
+    "segments":summaries,"segment_count":len(summaries),
+    "cumulative_observation_seconds":sum(item.get("elapsed_seconds",0) for item in summaries),
+    "market_quote_records":len(valid),
+    "data_gap_records":sum(1 for item in records if "error" in item),
+    "performance_by_symbol":performance,"matrix_agent_reference_map":agent_reference_map,
+    "raw_observations":records,
+    "limitations":[
+        "Quotes are provider snapshots and may be delayed, sparse, or unavailable.",
+        "Markets may be closed during portions of the 24-hour period; unchanged or absent quotes are not simulated returns.",
+        "The volatility and drawdown measures are descriptive statistics over sampled observations, not validated risk forecasts.",
+        "Provider availability, latency, and commercial redistribution rights require separate review."
+    ],
+    "live_trading":False,"broker_connected":False,"customer_funds_access":False
+}
 root.mkdir(parents=True,exist_ok=True)
 (root/"24-hour-market-report.json").write_text(json.dumps(report,indent=2),encoding="utf-8")
-print(json.dumps({k:v for k,v in report.items() if k!="raw_observations"},indent=2))
+print(json.dumps({key:value for key,value in report.items() if key!="raw_observations"},indent=2))
