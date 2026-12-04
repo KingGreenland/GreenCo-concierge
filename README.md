@@ -1,3 +1,7 @@
+## Master program audit and discrepancy control
+
+The controlling five-way audit rule is [MASTER_AUDIT_DISCREPANCY_RULE.md](MASTER_AUDIT_DISCREPANCY_RULE.md). The current cross-conversation and repository inventory is [MASTER_PROGRAM_RECONCILIATION.md](MASTER_PROGRAM_RECONCILIATION.md). The audit is in progress; neither document represents a declaration that all features are operational. Financial Page and Investment Platform implementation is sequenced after the audit completion checklist.
+
 # GreenCo Concierge
 
 A responsive business website and staged concierge application foundation.
