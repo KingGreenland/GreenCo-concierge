@@ -39,7 +39,7 @@ class BrowserSmokeTests(unittest.TestCase):
     def test_public_pages_load_without_server_errors(self):
         paths = [
             "/", "/products", "/business-operations", "/member", "/game-creator",
-            "/advanced-bidding", "/privacy", "/terms", "/greenmail", "/programs", "/creator-studio",
+            "/advanced-bidding", "/privacy", "/terms", "/greenmail", "/programs", "/creator-studio", "/extensions",
         ]
         for path in paths:
             with self.subTest(path=path):
@@ -47,6 +47,41 @@ class BrowserSmokeTests(unittest.TestCase):
                 self.assertIsNotNone(response)
                 self.assertEqual(response.status, 200, f"{path} returned {response.status}")
                 self.assertTrue(self.page.locator("body").inner_text().strip())
+
+    def test_extension_manager_adapts_to_low_memory_phone_and_saves_local_notes(self):
+        self.page.set_viewport_size({"width": 320, "height": 568})
+        self.page.add_init_script("""
+            Object.defineProperty(navigator, "deviceMemory", { configurable: true, get: () => 1 });
+            Object.defineProperty(navigator, "hardwareConcurrency", { configurable: true, get: () => 2 });
+        """)
+        response = self.page.goto(BASE_URL + "/extensions", wait_until="networkidle")
+        self.assertEqual(response.status, 200)
+        self.assertTrue(self.page.get_by_role("heading", name="Give each device the tools it can comfortably handle.").is_visible())
+        self.assertIn("Lightweight", self.page.locator("#tier").inner_text())
+        self.assertTrue(self.page.locator("#notes-tool").is_visible())
+        self.assertFalse(self.page.locator("#image-tool").is_visible())
+        dimensions = self.page.evaluate(
+            "() => ({client: document.documentElement.clientWidth, scroll: document.documentElement.scrollWidth})"
+        )
+        self.assertLessEqual(dimensions["scroll"], dimensions["client"] + 2)
+        self.page.locator("#notes").fill("Local device note")
+        self.page.get_by_role("button", name="Save on this device").click()
+        self.assertEqual(
+            self.page.evaluate("localStorage.getItem('greenco.local.notes.v1')"),
+            "Local device note",
+        )
+
+    def test_extension_manager_unlocks_local_modules_for_high_memory_device(self):
+        self.page.add_init_script("""
+            Object.defineProperty(navigator, "deviceMemory", { configurable: true, get: () => 8 });
+            Object.defineProperty(navigator, "hardwareConcurrency", { configurable: true, get: () => 8 });
+        """)
+        response = self.page.goto(BASE_URL + "/extensions", wait_until="networkidle")
+        self.assertEqual(response.status, 200)
+        self.assertIn("High capacity", self.page.locator("#tier").inner_text())
+        self.assertTrue(self.page.locator("#image-tool").is_visible())
+        self.assertTrue(self.page.locator("#batch-tool").is_visible())
+        self.assertTrue(self.page.get_by_role("switch", name="Enable Batch Image Preview").is_enabled())
 
     def test_program_studio_requires_explicit_external_processing_consent(self):
         self.page.set_viewport_size({"width": 390, "height": 844})
