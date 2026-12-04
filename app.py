@@ -55,6 +55,7 @@ import secure_concierge_transport
 import central_federation_worker
 import finance_data
 import concierge_evolution_coordinator
+import concierge_ai_bridge
 from dataclasses import asdict
 from program_creation_ai import ProgramRequestError, ProgramSafetyBlock, build_program_request, create_program_plan
 
@@ -1517,6 +1518,34 @@ class Handler(BaseHTTPRequestHandler):
                 self.member_json_response(502, {"error": str(exc)})
             except Exception:
                 self.member_json_response(503, {"error": "Concierge service is temporarily unavailable"})
+            return
+        if path == "/api/member/concierge/handoff":
+            if not self.same_origin_request():
+                self.member_json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            try:
+                member_accounts.initialize()
+                member_id = self.member_id()
+                if not member_id:
+                    self.member_json_response(401, {"error": "Please sign in to your personal Concierge"})
+                    return
+                if rate_limited(self.client_address[0], bucket_name="member-concierge-handoff", maximum=8):
+                    self.member_json_response(429, {"error": "Concierge handoff limit reached; please wait before trying again"})
+                    return
+                payload = self.read_json(12000)
+                if not isinstance(payload, dict):
+                    self.member_json_response(400, {"error": "A valid handoff request is required"})
+                    return
+                result = concierge_ai_bridge.dispatch_handoff(payload)
+                self.member_json_response(200, result)
+            except concierge_ai_bridge.ConciergeHandoffError as exc:
+                self.member_json_response(400, {"error": str(exc)})
+            except (ProgramRequestError, fix_coding_ai.FixCodingRequestError) as exc:
+                self.member_json_response(400, {"error": str(exc)})
+            except ProgramSafetyBlock as exc:
+                self.member_json_response(403, {"error": str(exc)})
+            except Exception:
+                self.member_json_response(503, {"error": "Concierge AI handoff is temporarily unavailable"})
             return
         if path == "/api/agent/learning/observe":
             if not self.same_origin_request():
