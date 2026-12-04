@@ -298,3 +298,28 @@ Code commits:
 - Regression test: `ecead7f14cbc6a2c2bc808f5b2eb466b9a4e5eb1`.
 
 This is static/source-level hardening pending execution by the latest CI run.
+
+### 2.20 Member file lifecycle implementation — Group F
+
+Added a general member-owned artifact service and member-page controls on the isolated acceptance branch.
+
+**Implementation**
+- New `member_artifacts.py` persists immutable file versions in PostgreSQL under the authenticated member UUID.
+- A dedicated `MEMBER_ARTIFACT_ENCRYPTION_KEY` is required. File bytes are Fernet-encrypted before database persistence; no fallback plaintext mode exists.
+- Uploads are limited to 10 MiB and PDF, JPEG, PNG, GIF, WebP, UTF-8 text or RFC 822 email. Unclassified binary content is rejected.
+- Filename/path validation, declared-type/content signature checks and ClamAV INSTREAM scanning run before storage. Scanner outage, invalid response or malware detection blocks persistence.
+- Each accepted upload receives a UUID, SHA-256 digest, clean scan status, creation time and per-filename version number. Version assignment is serialized per member and normalized filename.
+- Listing, download, version deletion and upload are scoped to the signed-in member. The API also enforces the existing `workspace.read` / `workspace.write` license permissions and same-origin request checks.
+- Downloads re-decrypt and verify byte length and SHA-256 before returning bytes. Files are never rendered inline or executed.
+- Added member-page upload, refresh/list, download and per-version deletion controls. Uploads show a clear rejection if the scanner or encryption dependency is unavailable.
+- Health capabilities now expose `member_artifact_storage` only when PostgreSQL, the dedicated encryption key and a reachable scanner are all present.
+
+**Acceptance coverage added**
+- PostgreSQL integration tests: encrypted-at-rest check, version increments, owner isolation, scanner outage with no persistence, missing-key rejection, ciphertext tamper detection and deletion of one version without deleting another.
+- Browser/API acceptance: unauthenticated denial; two synthetic member accounts; upload two versions; private listing; download content equality; cross-member read/delete denial; owner deletion; and deterministic EICAR test-pattern rejection with no stored infected record.
+- Browser UI acceptance: upload through the member page, verify the file appears, download it, and delete the selected version.
+- Pure input tests: valid base64, malformed/empty/non-text base64, payload size boundary and UUID validation.
+
+**Important test limitation:** browser acceptance uses a local protocol-compatible ClamAV test fixture that responds to PING and INSTREAM and flags the deterministic EICAR test marker. This validates application wiring and fail-closed handling; it is not a real antivirus engine and does not establish production scanner effectiveness. Production uploads remain blocked until a genuine ClamAV service is configured and monitored. The existing scanner unit tests separately cover protocol handling and scanner outage/failure responses.
+
+**Not yet accepted:** these new tests and routes require execution on the latest commit. No production scanner, encryption secret, database or customer file store has been configured. Recovery archives still do not include member artifacts; backup/restore acceptance remains a separate Group P requirement.
