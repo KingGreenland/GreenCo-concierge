@@ -60,6 +60,7 @@ class InvestmentIntelligenceManagerTests(unittest.TestCase):
         result = evaluate_trial(trial(data_license_verified=False))
         self.assertEqual(result["decision"], "HOLD_AND_REMEDIATE")
         self.assertIn("data_license_verified", result["failed_gates"])
+        self.assertTrue(any("data provider" in item for item in result["improvement_recommendations"]))
 
     def test_country_review_and_out_of_sample_are_mandatory(self):
         result = evaluate_trial(trial(jurisdiction_review_complete=False,
