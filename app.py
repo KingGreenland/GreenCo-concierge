@@ -40,6 +40,7 @@ import business_tenants
 import secure_concierge_transport
 import central_federation_worker
 import finance_data
+import finance_monetization
 from dataclasses import asdict
 from program_creation_ai import ProgramRequestError, ProgramSafetyBlock, create_program_plan
 
@@ -218,6 +219,22 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/finance/status":
             self.json_response(200, {"fx_reference_converter": True, "market_data": finance_data.market_data_status(),
                                      "brokerage": False, "trading": False, "money_movement": False})
+            return
+        if path == "/api/finance/provider-capabilities":
+            self.json_response(200, finance_monetization.provider_capabilities())
+            return
+        if path == "/api/finance/monetized-quote":
+            params = parse_qs(urlparse(self.path).query)
+            try:
+                amount = params.get("amount", [""])[0]
+                source = params.get("from", ["USD"])[0]
+                destination = params.get("to", ["EUR"])[0]
+                result = finance_monetization.create_fiat_conversion_quote(amount, source, destination)
+                self.json_response(200, result)
+            except finance_monetization.ConversionQuoteError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception:
+                self.json_response(503, {"error": "Monetized conversion quote is temporarily unavailable."})
             return
         if path == "/api/finance/fx":
             params = parse_qs(urlparse(self.path).query)
