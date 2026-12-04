@@ -40,7 +40,7 @@ def dispatch_handoff(payload: dict) -> dict:
     if handoff_type == "code_review":
         review = fix_coding_ai.review_source({
             "source": payload.get("source"),
-            "language": payload.get("language", "python"),
+            "language": payload.get("language") or "python",
             "title": payload.get("title", "Concierge code review"),
             "artifact_id": payload.get("artifact_id", ""),
             "project_context": payload.get("project_context", ""),
