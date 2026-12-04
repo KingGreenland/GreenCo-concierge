@@ -23,6 +23,8 @@
 .project-files{border-top:1px solid #dbe5d9;margin-top:12px;padding-top:10px}.project-files ul{padding-left:20px;margin:8px 0}.project-files li{margin:7px 0;overflow-wrap:anywhere}.project-files a{color:#214d31;text-decoration:underline;font-weight:650}.project-files input[type=file]{max-width:100%;font:inherit;font-size:.9rem}.project-files button{font-size:.85rem;padding:7px 10px}
 
 .project-ai{border-top:1px solid #dbe5d9;margin-top:12px;padding-top:12px}.project-ai p{margin:8px 0}.project-ai-consent{display:flex;align-items:flex-start;gap:9px;margin:10px 0;font-size:.9rem}.project-ai-consent input{margin-top:4px}.project-ai select,.project-ai textarea{display:block;width:100%;max-width:100%;box-sizing:border-box;margin:9px 0;padding:10px;border:1px solid #aab9ad;border-radius:8px;font:inherit;background:#fff;color:#203328}.project-ai-result{white-space:pre-wrap;overflow-wrap:anywhere;background:#f4f7f3;border-radius:8px;padding:12px;max-height:420px;overflow:auto;font:inherit}.project-ai-status{font-size:.9rem;font-weight:600}
+
+.project-research{border-top:1px solid #dbe5d9;margin-top:12px;padding-top:12px}.project-research-controls{display:grid;grid-template-columns:1fr 2fr auto;gap:8px;margin:10px 0}.project-research-controls select,.project-research-controls input{min-width:0;width:100%;box-sizing:border-box;padding:9px;border:1px solid #aab9ad;border-radius:8px;font:inherit}.project-research-list{display:grid;gap:10px}.project-research-source{border:1px solid #dbe5d9;border-radius:9px;padding:10px;min-width:0}.project-research-source a{display:inline-block;color:#214d31;text-decoration:underline;overflow-wrap:anywhere}.project-research-citation{font-size:.85rem;color:#4b5f51}.project-research-excerpt{font-size:.9rem;line-height:1.45}.project-research-status{font-size:.9rem;font-weight:600}@media(max-width:640px){.project-research-controls{grid-template-columns:1fr}}
 </style></head><body>
 <header><a href="/">GreenCo Global</a> · <a href="#settings">Settings</a><h1>My Personal Concierge</h1><p>Build a private Concierge that adapts to your communication style, interests, goals and needs.</p></header>
 <div id="status" role="status" aria-live="polite">Checking account service…</div>
@@ -333,7 +335,84 @@ function renderProjects(projects){
    if(!aiArea.hidden){aiArea.hidden=true;return;}
    aiArea.hidden=false;await refreshAI();
   },true));
-  card.append(actions,detail,fileArea,aiArea);projectList.append(card);
+  const researchArea=node("div",undefined,"project-research");
+  researchArea.hidden=true;
+  researchArea.append(node("strong","Research sources"));
+  researchArea.append(node("p","Search scholarly metadata from Crossref, arXiv and Europe PMC. Results are stored as private project citations; full text is not downloaded, and unknown rights are never treated as permission to redistribute.","project-meta"));
+  const researchControls=node("div",undefined,"project-research-controls");
+  const researchProvider=document.createElement("select");
+  researchProvider.setAttribute("aria-label","Research provider");
+  [["crossref","Crossref scholarly works"],["arxiv","arXiv preprints"],["europe_pmc","Europe PMC biomedical"]].forEach(([value,label])=>{const option=document.createElement("option");option.value=value;option.textContent=label;researchProvider.append(option);});
+  const researchQuery=document.createElement("input");
+  researchQuery.type="search";researchQuery.maxLength=240;researchQuery.placeholder="Search research topics or technical terms…";
+  researchQuery.setAttribute("aria-label","Research search phrase");
+  const researchSearchButton=projectButton("Search sources",async()=>{
+   const query=researchQuery.value.trim();
+   if(query.length<3){researchStatus.textContent="Enter at least three characters to search.";return;}
+   researchSearchButton.disabled=true;researchSearchButton.textContent="Searching…";
+   try{
+    const result=await api("/api/member/projects/"+encodeURIComponent(project.project_id)+"/research/search","POST",{provider:researchProvider.value,query,limit:5});
+    researchStatus.textContent=(result.sources||[]).length+" source result"+((result.sources||[]).length===1?"":"s")+" saved as candidates. Select the references you want to keep in the research plan.";
+    renderResearchSources(result.sources||[]);
+    await refreshResearchSources();
+   }catch(error){researchStatus.textContent=error.message;}
+   finally{researchSearchButton.disabled=false;researchSearchButton.textContent="Search sources";}
+  },true);
+  researchControls.append(researchProvider,researchQuery,researchSearchButton);
+  researchArea.append(researchControls);
+  const researchStatus=node("p","Search a provider to find sources for this project.","project-research-status");
+  researchArea.append(researchStatus);
+  const researchList=node("div",undefined,"project-research-list");
+  researchArea.append(researchList);
+  function renderResearchSources(sources){
+   researchList.replaceChildren();
+   if(!sources.length){researchList.append(node("p","No source results yet.","project-meta"));return;}
+   for(const source of sources){
+    const item=node("article",undefined,"project-research-source");
+    const title=node("strong",source.title||"Untitled source");
+    item.append(title);
+    const authors=(source.authors||[]).join(", ");
+    const metadata=[authors,source.publisher,source.published_at].filter(Boolean).join(" · ");
+    if(metadata)item.append(node("p",metadata,"project-meta"));
+    if(source.citation_label)item.append(node("p",source.citation_label,"project-research-citation"));
+    const rights=source.rights_status==="open_license"?"Open license":source.rights_status==="open_license_restrictions_apply"?"Open license; restrictions apply":source.rights_status==="open_access_license_unverified"?"Open access; license unverified":source.rights_status==="license_known_review_terms"?"License known; review terms":"Rights unknown";
+    item.append(node("p","Rights: "+rights,"project-meta"));
+    if(source.abstract_excerpt)item.append(node("p",source.abstract_excerpt,"project-research-excerpt"));
+    if(typeof source.source_url==="string"&&source.source_url.startsWith("https://")){
+     const link=node("a","Open source record");link.href=source.source_url;link.target="_blank";link.rel="noopener noreferrer";item.append(link);
+    }
+    const sourceActions=node("div",undefined,"project-actions");
+    if(source.status==="selected"){
+     sourceActions.append(projectButton("Remove from plan",async()=>{
+      try{await api("/api/member/projects/"+encodeURIComponent(project.project_id)+"/sources/"+encodeURIComponent(source.source_id)+"/select","POST",{selected:false});await refreshResearchSources();}
+      catch(error){researchStatus.textContent=error.message;}
+     },true));
+    }else{
+     sourceActions.append(projectButton("Add to research plan",async()=>{
+      try{await api("/api/member/projects/"+encodeURIComponent(project.project_id)+"/sources/"+encodeURIComponent(source.source_id)+"/select","POST",{selected:true});await refreshResearchSources();}
+      catch(error){researchStatus.textContent=error.message;}
+     },true));
+    }
+    sourceActions.append(projectButton("Delete",async()=>{
+     try{await api("/api/member/projects/"+encodeURIComponent(project.project_id)+"/sources/"+encodeURIComponent(source.source_id),"DELETE");await refreshResearchSources();}
+     catch(error){researchStatus.textContent=error.message;}
+    },true));
+    item.append(sourceActions);researchList.append(item);
+   }
+  }
+  async function refreshResearchSources(){
+   try{
+    const data=await api("/api/member/projects/"+encodeURIComponent(project.project_id)+"/sources");
+    renderResearchSources(data.sources||[]);
+    const selected=(data.sources||[]).filter(source=>source.status==="selected").length;
+    researchStatus.textContent=selected+" source"+(selected===1?"":"s")+" selected for the research plan. Source metadata remains untrusted; no source text is sent to AI.";
+   }catch(error){researchStatus.textContent="Research sources could not be loaded: "+error.message;}
+  }
+  actions.append(projectButton("Research sources",async()=>{
+   if(!researchArea.hidden){researchArea.hidden=true;return;}
+   researchArea.hidden=false;await refreshResearchSources();
+  },true));
+  card.append(actions,detail,fileArea,aiArea,researchArea);projectList.append(card);
  }
 }
 async function loadProjects(){
