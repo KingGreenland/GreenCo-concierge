@@ -129,6 +129,70 @@ def clean_text(value, maximum):
     return value.strip()[:maximum]
 
 
+def run_program_sandbox_job(run_id, owner_email, artifact_id, source_text):
+    """Execute one persisted Program Studio test and preserve cancellation state."""
+    try:
+        def persist_sandbox_id(sandbox_id):
+            current = database.get_program_sandbox_run(run_id, owner_email)
+            next_status = "cancellation_requested" if current and current["status"] == "cancellation_requested" else "running"
+            database.update_program_sandbox_run(
+                run_id, owner_email, status=next_status, sandbox_id=sandbox_id
+            )
+
+        def should_cancel():
+            try:
+                current = database.get_program_sandbox_run(run_id, owner_email)
+                return current is None or current["status"] in {"cancellation_requested", "cancelled"}
+            except Exception:
+                return True
+
+        result = sandbox_runner.execute_python(
+            source_text, on_created=persist_sandbox_id, should_cancel=should_cancel
+        )
+        final_status = "cancelled" if result["status"] == "cancelled" else (
+            "passed" if result["status"] == "passed" else "failed"
+        )
+        database.update_program_sandbox_run(
+            run_id, owner_email, status=final_status,
+            sandbox_id=result.get("sandbox_id"), exit_code=result.get("exit_code"),
+            output_text=result.get("output", ""),
+        )
+    except sandbox_runner.SandboxUnavailable as exc:
+        database.update_program_sandbox_run(
+            run_id, owner_email, status="failed", error_message=str(exc)
+        )
+    except sandbox_runner.SandboxExecutionError as exc:
+        current = database.get_program_sandbox_run(run_id, owner_email)
+        if current and current["status"] == "cancellation_requested":
+            final_status = "cancelled"
+        else:
+            final_status = "cleanup_unconfirmed" if "termination" in str(exc).lower() else "failed"
+        database.update_program_sandbox_run(
+            run_id, owner_email, status=final_status, error_message=str(exc)
+        )
+    except Exception:
+        try:
+            current = database.get_program_sandbox_run(run_id, owner_email)
+            final_status = "cancelled" if current and current["status"] == "cancellation_requested" else "failed"
+            database.update_program_sandbox_run(
+                run_id, owner_email, status=final_status,
+                error_message="Sandbox worker failed; inspect service logs without exposing customer source."
+            )
+        except Exception:
+            pass
+
+
+def start_program_sandbox_job(run_id, owner_email, artifact_id, source_text):
+    thread = threading.Thread(
+        target=run_program_sandbox_job,
+        args=(run_id, owner_email, artifact_id, source_text),
+        name="greenco-program-sandbox-" + run_id[:8],
+        daemon=True,
+    )
+    thread.start()
+
+
+
 class Handler(BaseHTTPRequestHandler):
     def respond(self, status, content_type, body, no_store=False):
         request_path = urlparse(self.path).path
@@ -2555,6 +2619,32 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 self.json_response(503, {"error": "Program generation or artifact storage is temporarily unavailable"})
             return
+        cancel_match = re.fullmatch(r"/api/programs/sandbox-runs/([0-9a-fA-F-]{36})/cancel", path)
+        if cancel_match:
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            try:
+                database.initialize()
+                run = database.request_program_sandbox_cancel(
+                    cancel_match.group(1), self.authenticated_email()
+                )
+                if run is None:
+                    current = database.get_program_sandbox_run(
+                        cancel_match.group(1), self.authenticated_email()
+                    )
+                    if current is None:
+                        self.json_response(404, {"error": "Sandbox run not found"})
+                    else:
+                        self.json_response(200, {"run": current, "cancelled": current["status"] == "cancelled"})
+                    return
+                self.json_response(202, {"run": run, "cancellation_requested": True})
+            except Exception:
+                self.json_response(503, {"error": "Sandbox cancellation could not be recorded"})
+            return
         if path == "/api/programs/artifacts/test":
             if not self.same_origin_request():
                 self.json_response(403, {"error": "Cross-origin request rejected"})
@@ -2570,7 +2660,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(403, {"error": "Explicit user approval is required before sandbox execution; owner enablement is controlled server-side"})
                 return
             artifact_id = payload.get("artifact_id")
-            if not isinstance(artifact_id, str) or not re.fullmatch(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", artifact_id):
+            if not isinstance(artifact_id, str) or not re.fullmatch(r"[0-9a-fA-F-]{36}", artifact_id):
                 self.json_response(400, {"error": "A valid artifact reference is required"})
                 return
             try:
@@ -2586,35 +2676,13 @@ class Handler(BaseHTTPRequestHandler):
                 owner_email = self.authenticated_email()
                 database.create_program_sandbox_run(run_id, owner_email, artifact_id)
 
-                def persist_sandbox_id(sandbox_id):
-                    database.update_program_sandbox_run(
-                        run_id, owner_email, status="running", sandbox_id=sandbox_id
-                    )
-
-                try:
-                    result = sandbox_runner.execute_python(item["source_text"], on_created=persist_sandbox_id)
-                    final_status = "passed" if result["status"] == "passed" else "failed"
-                    database.update_program_sandbox_run(
-                        run_id, owner_email, status=final_status,
-                        sandbox_id=result.get("sandbox_id"), exit_code=result.get("exit_code"),
-                        output_text=result.get("output", ""),
-                    )
-                    self.json_response(200, {
-                        "run_id": run_id, "artifact_id": artifact_id,
-                        "test_result": result, "deployment": "disabled",
-                        "status_url": "/api/programs/sandbox-runs/" + run_id,
-                    })
-                except sandbox_runner.SandboxUnavailable as exc:
-                    database.update_program_sandbox_run(
-                        run_id, owner_email, status="failed", error_message=str(exc)
-                    )
-                    self.json_response(503, {"run_id": run_id, "error": str(exc), "status": "sandbox_not_configured"})
-                except sandbox_runner.SandboxExecutionError as exc:
-                    final_status = "cleanup_unconfirmed" if "termination" in str(exc).lower() else "failed"
-                    database.update_program_sandbox_run(
-                        run_id, owner_email, status=final_status, error_message=str(exc)
-                    )
-                    self.json_response(400, {"run_id": run_id, "error": str(exc), "status": final_status})
+                start_program_sandbox_job(run_id, owner_email, artifact_id, item["source_text"])
+                self.json_response(202, {
+                    "run_id": run_id, "artifact_id": artifact_id,
+                    "status": "requested", "deployment": "disabled",
+                    "status_url": "/api/programs/sandbox-runs/" + run_id,
+                    "cancel_url": "/api/programs/sandbox-runs/" + run_id + "/cancel",
+                })
             except Exception:
                 self.json_response(503, {"error": "Sandbox execution or run-record storage is temporarily unavailable"})
             return
