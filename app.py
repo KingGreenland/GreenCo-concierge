@@ -990,7 +990,8 @@ class Handler(BaseHTTPRequestHandler):
                     "note": "Manager output is a research-stage assessment only, not an investment recommendation or live authorization."
                 })
             except (autonomous_investing_store.AutonomousStoreError,
-                    investment_bots.InvestmentBotInputError) as exc:
+                    investment_bots.InvestmentBotInputError,
+                    investment_intelligence_manager.InvestmentManagerInputError) as exc:
                 self.member_json_response(400, {"error": str(exc)})
             except TypeError:
                 self.member_json_response(400, {"error": "One or more investing parameters are invalid"})
