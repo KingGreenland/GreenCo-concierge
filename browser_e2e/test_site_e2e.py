@@ -160,10 +160,7 @@ class BrowserAcceptance(unittest.TestCase):
             page.locator("#register input[name='email']").fill(email)
             page.locator("#register input[name='password']").fill(password)
             page.locator("#register button").click()
-            page.wait_for_function(
-                "document.getElementById('auth').classList.contains('hidden')",
-                timeout=15000,
-            )
+            page.locator("#auth").wait_for(state="hidden", timeout=15000)
             self.assertIn(email, page.locator("#identity").inner_text())
 
             page.locator("#project-title").fill(project_title)
@@ -184,36 +181,24 @@ class BrowserAcceptance(unittest.TestCase):
             ).wait_for(timeout=10000)
 
             page.reload(wait_until="domcontentloaded")
-            page.wait_for_function(
-                "document.getElementById('auth').classList.contains('hidden')",
-                timeout=15000,
-            )
+            page.locator("#auth").wait_for(state="hidden", timeout=15000)
             self.assertFalse(page.locator(
                 "#personalization-settings input[name='enabled']"
             ).is_checked())
             page.get_by_text(project_title, exact=True).wait_for(timeout=10000)
 
             page.locator("#logout").click()
-            page.wait_for_function(
-                "!document.getElementById('auth').classList.contains('hidden')",
-                timeout=10000,
-            )
+            page.locator("#auth").wait_for(state="visible", timeout=10000)
             page.locator("#login input[name='email']").fill(email)
             page.locator("#login input[name='password']").fill(password)
             page.locator("#login button").click()
-            page.wait_for_function(
-                "document.getElementById('auth').classList.contains('hidden')",
-                timeout=15000,
-            )
+            page.locator("#auth").wait_for(state="hidden", timeout=15000)
             page.get_by_text(project_title, exact=True).wait_for(timeout=10000)
 
             # Delete the disposable account and its test records at the end.
             page.once("dialog", lambda dialog: dialog.accept(password))
             page.locator("#delete-account").click()
-            page.wait_for_function(
-                "!document.getElementById('auth').classList.contains('hidden')",
-                timeout=15000,
-            )
+            page.locator("#auth").wait_for(state="visible", timeout=15000)
             self.report["authenticated_workflows"] = [{
                 "flow":"signup-login-preferences-project-delete",
                 "result":"passed",
