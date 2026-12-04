@@ -19,7 +19,7 @@ ALLOWED_STAGES = {"discovered", "approved", "specified", "scaffolded", "implemen
 def _text(value, limit, field):
     if not isinstance(value, str):
         raise EvolutionRequestError(f"{field} must be text.")
-    value = re.sub(r"\\s+", " ", value).strip()
+    value = re.sub(r"\s+", " ", value).strip()
     if not value or len(value) > limit:
         raise EvolutionRequestError(f"{field} is required and must be at most {limit} characters.")
     if any(ord(c) < 32 for c in value):
