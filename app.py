@@ -445,6 +445,44 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 self.member_json_response(503, {"error": "AI assistant status is temporarily unavailable"})
             return
+        sandbox_jobs_match = re.fullmatch(
+            r"/api/member/projects/([0-9a-fA-F-]{36})/sandbox-jobs(?:/([0-9a-fA-F-]{36}))?",
+            path,
+        )
+        if sandbox_jobs_match:
+            if not self.same_origin_request():
+                self.member_json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if rate_limited(self.client_address[0], bucket_name="member-sandbox-jobs-read", maximum=30):
+                self.member_json_response(429, {"error": "Sandbox job history request limit reached"})
+                return
+            try:
+                member_accounts.initialize()
+                member_id = self.member_id()
+                if not member_id:
+                    self.member_json_response(401, {"error": "Sign in to access sandbox job history"})
+                    return
+                member_projects.initialize()
+                sandbox_jobs.initialize()
+                project_id, job_id = sandbox_jobs_match.groups()
+                project = member_projects.get_project(member_id, project_id)
+                if project is None:
+                    self.member_json_response(404, {"error": "Project not found"})
+                    return
+                if job_id:
+                    job = sandbox_jobs.get_job(member_id, project_id, job_id)
+                    if job is None:
+                        self.member_json_response(404, {"error": "Sandbox job not found"})
+                    else:
+                        self.member_json_response(200, {"job": job})
+                else:
+                    self.member_json_response(200, {
+                        "jobs": sandbox_jobs.list_jobs(member_id, project_id),
+                        "capabilities": sandbox_jobs.capability_status(),
+                    })
+            except Exception:
+                self.member_json_response(503, {"error": "Sandbox job history is temporarily unavailable"})
+            return
         project_sources_match = re.fullmatch(r"/api/member/projects/([0-9a-fA-F-]{36})/sources", path)
         if project_sources_match:
             if not self.same_origin_request():
