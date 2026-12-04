@@ -43,7 +43,7 @@ class BusinessMatrixAPITests(unittest.TestCase):
     def test_business_matrix_list_is_member_scoped(self):
         member_id = "11111111-1111-4111-8111-111111111111"
         matrices = [{"company_id": "22222222-2222-4222-8222-222222222222", "business_name": "Example"}]
-        with patch.object(app.member_accounts, "initialize"), patch.object(app.business_tenants, "initialize"), patch.object(Handler, "member_id", return_value=member_id), patch.object(app.business_tenants, "list_businesses", return_value=matrices) as listing, patch("app.rate_limited", return_value=False):
+        with patch.object(app.member_accounts, "initialize"), patch.object(app.business_tenants, "initialize"), patch.object(Handler, "member_id", return_value=member_id), patch.object(app.member_commercial, "ensure_member"), patch.object(app.member_commercial, "has_permission", return_value=True), patch.object(app.business_tenants, "list_businesses", return_value=matrices) as listing, patch("app.rate_limited", return_value=False):
             status, data = self.request("GET", "/api/business-matrices")
         self.assertEqual(status, 200)
         self.assertEqual(data["business_matrices"], matrices)
@@ -92,7 +92,7 @@ class BusinessMatrixAPITests(unittest.TestCase):
         company_id = "22222222-2222-4222-8222-222222222222"
         matrix = {"company_id": company_id, "plant_automation_enabled": True}
         payload = {"plant_automation_enabled": True, "concierge_name": "Local Concierge"}
-        with patch.object(app.member_accounts, "initialize"), patch.object(app.business_tenants, "initialize"), patch.object(Handler, "member_id", return_value=member_id), patch.object(app.business_tenants, "update_settings", return_value=matrix) as update, patch("app.rate_limited", return_value=False):
+        with patch.object(app.member_accounts, "initialize"), patch.object(app.business_tenants, "initialize"), patch.object(Handler, "member_id", return_value=member_id), patch.object(app.member_commercial, "ensure_member"), patch.object(app.member_commercial, "has_permission", return_value=True), patch.object(app.business_tenants, "update_settings", return_value=matrix) as update, patch("app.rate_limited", return_value=False):
             status, data = self.request("PATCH", "/api/business-matrices/" + company_id, payload)
         self.assertEqual(status, 200)
         self.assertTrue(data["updated"])
