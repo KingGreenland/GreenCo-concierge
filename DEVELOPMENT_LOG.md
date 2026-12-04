@@ -559,3 +559,10 @@ This section supersedes any older status statements elsewhere in this document t
 - Exact-head CI is pending; no provider credentials, provider approval, spend approval or live model calls are configured.
 - Remaining external activation dependencies: owner chooses provider/model, verifies current price and data-handling terms, supplies credentials and explicitly approves spending. Live provider tests and privacy/security review are required before activation.
 - Next code stage: research/source connectors with citations, licensing metadata and prompt-injection-resistant retrieval. Research agents remain unable to browse until that stage is implemented.
+
+
+### Stage 3 follow-up — consent revocation availability
+- Added a member-visible revocation path that remains available when the AI provider is disabled or changed.
+- Added an authenticated status flag for any active consent, separate from current provider/model authorization; only the provider/model-specific consent check can authorize model requests.
+- Added PostgreSQL coverage for revoking consent while the gateway is disabled and HTTP coverage for the revocation status field.
+- Exact-head CI is pending; no provider credentials or paid calls are enabled.
