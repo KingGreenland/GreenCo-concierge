@@ -48,6 +48,85 @@ class ConciergeEvolutionTests(unittest.TestCase):
         self.assertFalse(settings["evolution_suggestions_enabled"])
         self.assertTrue(settings["enabled"])
 
+    def test_optional_features_are_disabled_by_default_and_core_workspaces_remain_on(self):
+        settings = evolution.feature_settings({})
+        self.assertTrue(settings["project_workspace_enabled"])
+        self.assertTrue(settings["business_operations_enabled"])
+        self.assertTrue(settings["file_uploads_enabled"])
+        self.assertFalse(settings["ai_assistance_enabled"])
+        self.assertFalse(settings["research_enabled"])
+        self.assertFalse(settings["code_testing_enabled"])
+        self.assertFalse(settings["emergency_profile_enabled"])
+
+    def test_feature_switches_validate_and_preserve_unrelated_preferences(self):
+        saved = evolution.validate_preferences({
+            "features": {"project_workspace_enabled": False, "ai_assistance_enabled": True},
+            "conversation": {"tone": "warm"},
+        })
+        self.assertFalse(evolution.feature_enabled(saved, "project_workspace_enabled"))
+        self.assertFalse(evolution.feature_enabled(saved, "ai_assistance_enabled"))
+        self.assertEqual(saved["conversation"]["tone"], "warm")
+        with self.assertRaises(ValueError):
+            evolution.validate_preferences({"features": {"research_enabled": "yes"}})
+        with self.assertRaises(ValueError):
+            evolution.feature_enabled({}, "payments_enabled")
+
+    def test_feature_catalog_discloses_license_price_and_activation_status(self):
+        catalog = evolution.feature_catalog()
+        for feature in evolution.FEATURE_DEFAULTS:
+            self.assertIn("license", catalog[feature])
+            self.assertIn("price", catalog[feature])
+            self.assertIn("billing", catalog[feature])
+        self.assertIn("No standalone feature price is published", catalog["project_workspace_enabled"]["price"])
+        self.assertFalse(catalog["ai_assistance_enabled"]["activation_available"])
+        self.assertFalse(catalog["research_enabled"]["activation_available"])
+        self.assertFalse(catalog["code_testing_enabled"]["activation_available"])
+
+    def test_free_feature_reactivation_requires_explicit_license_acceptance(self):
+        current = {"features": {"project_workspace_enabled": False}}
+        requested = {"features": {"project_workspace_enabled": True}}
+        self.assertTrue(evolution.feature_activation_errors(current, requested))
+        accepted = {
+            "features": {"project_workspace_enabled": True},
+            "feature_licenses": {"project_workspace_accepted": True},
+        }
+        self.assertEqual(evolution.feature_activation_errors(current, accepted), [])
+
+    def test_accepted_feature_license_cannot_be_withdrawn_while_feature_stays_on(self):
+        current = {
+            "features": {"project_workspace_enabled": True},
+            "feature_licenses": {"project_workspace_accepted": True},
+        }
+        revoke_only = {
+            "features": {"project_workspace_enabled": True},
+            "feature_licenses": {"project_workspace_accepted": False},
+        }
+        self.assertTrue(evolution.feature_activation_errors(current, revoke_only))
+        disable_and_revoke = {
+            "features": {"project_workspace_enabled": False},
+            "feature_licenses": {"project_workspace_accepted": False},
+        }
+        self.assertEqual(evolution.feature_activation_errors(current, disable_and_revoke), [])
+
+    def test_paid_feature_activation_is_blocked_until_license_and_price_are_ready(self):
+        current = {}
+        requested = {
+            "features": {"ai_assistance_enabled": True},
+            "feature_licenses": {},
+        }
+        errors = evolution.feature_activation_errors(current, requested)
+        self.assertTrue(errors)
+        self.assertIn("Pricing", errors[0])
+        self.assertFalse(evolution.feature_enabled(
+            {"features": {"ai_assistance_enabled": True}}, "ai_assistance_enabled"
+        ))
+
+    def test_feature_license_acceptance_must_be_boolean(self):
+        with self.assertRaises(ValueError):
+            evolution.validate_preferences({
+                "feature_licenses": {"project_workspace_accepted": "yes"}
+            })
+
     def test_personalization_switches_must_be_boolean(self):
         with self.assertRaises(ValueError):
             evolution.validate_preferences({"personalization": {"enabled": "yes"}})

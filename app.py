@@ -116,6 +116,22 @@ def clean_text(value, maximum):
     return value.strip()[:maximum]
 
 
+def member_feature_enabled(member_id, feature):
+    """Resolve a feature preference from the authenticated member's stored profile.
+
+    Fail closed when the member record or preference store cannot be read.
+    """
+    if not member_id:
+        return False
+    try:
+        member = member_accounts.get_member(member_id)
+        if not member:
+            return False
+        return concierge_evolution.feature_enabled(member.get("preferences") or {}, feature)
+    except Exception:
+        return False
+
+
 class Handler(BaseHTTPRequestHandler):
     def respond(self, status, content_type, body, no_store=False):
         request_path = urlparse(self.path).path
@@ -303,6 +319,9 @@ class Handler(BaseHTTPRequestHandler):
                 if not member_id:
                     self.member_json_response(401, {"error": "Sign in to your personal Concierge to access your private business workspace"})
                     return
+                if not member_feature_enabled(member_id, "business_operations_enabled"):
+                    self.member_json_response(403, {"error": "Business Operations is turned off in your Settings"})
+                    return
                 business_operations.initialize()
                 if business_project_match:
                     project = business_operations.get_project(member_id, business_project_match.group(1))
@@ -458,6 +477,9 @@ class Handler(BaseHTTPRequestHandler):
                 if not member_id:
                     self.member_json_response(401, {"error": "Sign in to access project artifacts"})
                     return
+                if not member_feature_enabled(member_id, "project_workspace_enabled"):
+                    self.member_json_response(403, {"error": "Project Workspace is turned off in your Settings"})
+                    return
                 member_projects.initialize()
                 project_artifacts.initialize()
                 project_id, artifact_id = project_artifacts_match.groups()
@@ -498,10 +520,14 @@ class Handler(BaseHTTPRequestHandler):
                 return
             try:
                 member_accounts.initialize()
-                if not self.member_id():
+                member_id = self.member_id()
+                if not member_id:
                     self.member_json_response(401, {"error": "Sign in to view code sandbox availability"})
                     return
-                self.member_json_response(200, {"sandbox": project_jobs.capability_status()})
+                self.member_json_response(200, {
+                    "sandbox": project_jobs.capability_status(),
+                    "member_enabled": member_feature_enabled(member_id, "code_testing_enabled"),
+                })
             except Exception:
                 self.member_json_response(503, {"error": "Code sandbox availability is temporarily unavailable"})
             return
@@ -518,6 +544,9 @@ class Handler(BaseHTTPRequestHandler):
                 member_id = self.member_id()
                 if not member_id:
                     self.member_json_response(401, {"error": "Sign in to access project code tests"})
+                    return
+                if not member_feature_enabled(member_id, "project_workspace_enabled"):
+                    self.member_json_response(403, {"error": "Project Workspace is turned off in your Settings"})
                     return
                 member_projects.initialize()
                 project_jobs.initialize()
@@ -551,6 +580,9 @@ class Handler(BaseHTTPRequestHandler):
                 if not member_id:
                     self.member_json_response(401, {"error": "Sign in to access project research sources"})
                     return
+                if not member_feature_enabled(member_id, "project_workspace_enabled"):
+                    self.member_json_response(403, {"error": "Project Workspace is turned off in your Settings"})
+                    return
                 member_projects.initialize()
                 project_research.initialize()
                 project_id = project_sources_match.group(1)
@@ -578,6 +610,9 @@ class Handler(BaseHTTPRequestHandler):
                 member_id = self.member_id()
                 if not member_id:
                     self.member_json_response(401, {"error": "Sign in to access private project files"})
+                    return
+                if not member_feature_enabled(member_id, "project_workspace_enabled"):
+                    self.member_json_response(403, {"error": "Project Workspace is turned off in your Settings"})
                     return
                 member_projects.initialize()
                 project_files.initialize()
@@ -627,6 +662,9 @@ class Handler(BaseHTTPRequestHandler):
                 if not member_id:
                     self.member_json_response(401, {"error": "Sign in to access project deliveries"})
                     return
+                if not member_feature_enabled(member_id, "project_workspace_enabled"):
+                    self.member_json_response(403, {"error": "Project Workspace is turned off in your Settings"})
+                    return
                 member_projects.initialize()
                 project_files.initialize()
                 delivery_manifests.initialize()
@@ -669,6 +707,9 @@ class Handler(BaseHTTPRequestHandler):
                 if not member_id:
                     self.member_json_response(401, {"error": "Sign in to access your private project workspaces"})
                     return
+                if not member_feature_enabled(member_id, "project_workspace_enabled"):
+                    self.member_json_response(403, {"error": "Project Workspace is turned off in your Settings"})
+                    return
                 member_projects.initialize()
                 if member_project_match:
                     project = member_projects.get_project(member_id, member_project_match.group(1))
@@ -692,8 +733,15 @@ class Handler(BaseHTTPRequestHandler):
                 if not member:
                     self.member_json_response(401, {"error": "Please sign in to your personal Concierge"})
                     return
-                emergency = member_accounts.get_emergency_profile(member_id)
-                self.member_json_response(200, {"member": member, "emergency_profile": emergency})
+                emergency = (
+                    member_accounts.get_emergency_profile(member_id)
+                    if member_feature_enabled(member_id, "emergency_profile_enabled") else None
+                )
+                self.member_json_response(200, {
+                    "member": member,
+                    "emergency_profile": emergency,
+                    "feature_catalog": concierge_evolution.feature_catalog(),
+                })
             except Exception:
                 self.member_json_response(503, {"error": "Member profile service is unavailable"})
             return
@@ -1591,6 +1639,9 @@ class Handler(BaseHTTPRequestHandler):
                 if not member_id:
                     self.member_json_response(401, {"error": "Sign in to your personal Concierge before saving a business project"})
                     return
+                if not member_feature_enabled(member_id, "business_operations_enabled"):
+                    self.member_json_response(403, {"error": "Business Operations is turned off in your Settings"})
+                    return
                 payload = self.read_json(20000)
                 if not isinstance(payload, dict):
                     self.member_json_response(400, {"error": "A valid business project brief is required"})
@@ -1730,6 +1781,11 @@ class Handler(BaseHTTPRequestHandler):
                     self.member_json_response(200, {"recommendations": generated, "proposal": proposal})
                     return
                 if path == "/api/member/evolution/proposals":
+                    member = member_accounts.get_member(member_id)
+                    settings = concierge_evolution.personalization_settings(member.get("preferences") or {})
+                    if not settings["evolution_suggestions_enabled"]:
+                        self.member_json_response(403, {"error": "Personal evolution proposals are turned off in your Settings"})
+                        return
                     proposal = member_accounts.create_proposal(
                         member_id, payload.get("feedback"), payload.get("member_confirmed") is True
                     )
@@ -1764,10 +1820,30 @@ class Handler(BaseHTTPRequestHandler):
                     payload = self.read_json(12000)
                     if not isinstance(payload, dict):
                         raise ValueError("Invalid preferences.")
-                    saved = member_accounts.update_preferences(member_id, payload.get("preferences"))
+                    requested_preferences = payload.get("preferences")
+                    if not isinstance(requested_preferences, dict):
+                        raise ValueError("Invalid preferences.")
+                    current_member = member_accounts.get_member(member_id)
+                    if not current_member:
+                        self.member_json_response(401, {"error": "Please sign in to your personal Concierge"})
+                        return
+                    activation_errors = concierge_evolution.feature_activation_errors(
+                        current_member.get("preferences") or {}, requested_preferences
+                    )
+                    if activation_errors:
+                        self.member_json_response(409, {
+                            "error": "One or more features cannot be activated yet.",
+                            "activation_errors": activation_errors,
+                            "feature_catalog": concierge_evolution.feature_catalog(),
+                        })
+                        return
+                    saved = member_accounts.update_preferences(member_id, requested_preferences)
                     self.member_json_response(200, {"preferences": saved})
                     return
                 if path == "/api/member/emergency-profile" and self.command == "PUT":
+                    if not member_feature_enabled(member_id, "emergency_profile_enabled"):
+                        self.member_json_response(403, {"error": "Emergency Profile is turned off in your Settings"})
+                        return
                     payload = self.read_json(6000)
                     if not isinstance(payload, dict):
                         raise ValueError("Invalid emergency profile.")
@@ -2075,6 +2151,12 @@ class Handler(BaseHTTPRequestHandler):
                 if not member_id:
                     self.member_json_response(401, {"error": "Sign in to use project AI assistance"})
                     return
+                if not member_feature_enabled(member_id, "project_workspace_enabled"):
+                    self.member_json_response(403, {"error": "Project Workspace is turned off in your Settings"})
+                    return
+                if path.endswith("/assist") and not member_feature_enabled(member_id, "ai_assistance_enabled"):
+                    self.member_json_response(403, {"error": "AI Assistance is turned off in your Settings"})
+                    return
                 member_projects.initialize()
                 model_gateway.initialize()
                 payload = self.read_json(20000)
@@ -2138,6 +2220,12 @@ class Handler(BaseHTTPRequestHandler):
                 member_id = self.member_id()
                 if not member_id:
                     self.member_json_response(401, {"error": "Sign in to manage project artifacts"})
+                    return
+                if not member_feature_enabled(member_id, "project_workspace_enabled"):
+                    self.member_json_response(403, {"error": "Project Workspace is turned off in your Settings"})
+                    return
+                if project_artifact_upload_match and not member_feature_enabled(member_id, "file_uploads_enabled"):
+                    self.member_json_response(403, {"error": "Project file uploads are turned off in your Settings"})
                     return
                 member_projects.initialize()
                 project_artifacts.initialize()
@@ -2208,6 +2296,12 @@ class Handler(BaseHTTPRequestHandler):
                 if not member_id:
                     self.member_json_response(401, {"error": "Sign in to submit project code for isolated testing"})
                     return
+                if not member_feature_enabled(member_id, "project_workspace_enabled"):
+                    self.member_json_response(403, {"error": "Project Workspace is turned off in your Settings"})
+                    return
+                if code_job_create_match and not member_feature_enabled(member_id, "code_testing_enabled"):
+                    self.member_json_response(403, {"error": "Isolated Code Testing is turned off in your Settings"})
+                    return
                 member_projects.initialize()
                 project_jobs.initialize()
                 if self.command == "DELETE" and code_job_cancel_match:
@@ -2262,6 +2356,12 @@ class Handler(BaseHTTPRequestHandler):
                 member_id = self.member_id()
                 if not member_id:
                     self.member_json_response(401, {"error": "Sign in to manage project research"})
+                    return
+                if not member_feature_enabled(member_id, "project_workspace_enabled"):
+                    self.member_json_response(403, {"error": "Project Workspace is turned off in your Settings"})
+                    return
+                if project_research_search_match and not member_feature_enabled(member_id, "research_enabled"):
+                    self.member_json_response(403, {"error": "Research Connectors are turned off in your Settings"})
                     return
                 member_projects.initialize()
                 project_research.initialize()
@@ -2321,6 +2421,12 @@ class Handler(BaseHTTPRequestHandler):
                 member_id = self.member_id()
                 if not member_id:
                     self.member_json_response(401, {"error": "Sign in to manage private project files"})
+                    return
+                if not member_feature_enabled(member_id, "project_workspace_enabled"):
+                    self.member_json_response(403, {"error": "Project Workspace is turned off in your Settings"})
+                    return
+                if project_file_upload_match and not member_feature_enabled(member_id, "file_uploads_enabled"):
+                    self.member_json_response(403, {"error": "Project file uploads are turned off in your Settings"})
                     return
                 member_projects.initialize()
                 project_files.initialize()
@@ -2386,6 +2492,9 @@ class Handler(BaseHTTPRequestHandler):
                 if not member_id:
                     self.member_json_response(401, {"error": "Sign in to manage project deliveries"})
                     return
+                if not member_feature_enabled(member_id, "project_workspace_enabled"):
+                    self.member_json_response(403, {"error": "Project Workspace is turned off in your Settings"})
+                    return
                 member_projects.initialize()
                 project_files.initialize()
                 delivery_manifests.initialize()
@@ -2436,6 +2545,9 @@ class Handler(BaseHTTPRequestHandler):
                 member_id = self.member_id()
                 if not member_id:
                     self.member_json_response(401, {"error": "Sign in to create or update a private project"})
+                    return
+                if not member_feature_enabled(member_id, "project_workspace_enabled"):
+                    self.member_json_response(403, {"error": "Project Workspace is turned off in your Settings"})
                     return
                 member_projects.initialize()
                 payload = self.read_json(16000)
