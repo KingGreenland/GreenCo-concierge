@@ -18,6 +18,7 @@ import uuid
 import zipfile
 
 import database
+import clamd_scanner
 
 MAX_FILE_BYTES = 10 * 1024 * 1024
 MAX_PROJECT_BYTES = 30 * 1024 * 1024
@@ -394,8 +395,8 @@ def claim_scan_batch(limit=10):
                 WHERE scan_status='quarantined' AND scan_attempts < 3
                   AND (scan_claimed_at IS NULL OR scan_claimed_at < NOW() - INTERVAL '10 minutes')
                 ORDER BY created_at, file_id
-                FOR UPDATE SKIP LOCKED
                 LIMIT %s
+                FOR UPDATE SKIP LOCKED
             )
             UPDATE member_project_files AS files
             SET scan_claimed_at=NOW(), scan_attempts=files.scan_attempts + 1,
@@ -478,7 +479,7 @@ def capability_status():
         "ai_access": False,
         "public_file_urls": False,
         "file_execution": False,
-        "external_scanner_configured": __import__("clamd_scanner").is_configured(),
+        "external_scanner_configured": clamd_scanner.is_configured(),
         "scanner": "ClamAV private INSTREAM" if __import__("clamd_scanner").is_configured() else "not_configured",
         "scan_queue": "durable_quarantined_queue",
         "ai_access_after_clean_scan": "gateway_not_yet_connected",
