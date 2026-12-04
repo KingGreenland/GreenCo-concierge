@@ -3,7 +3,7 @@
 **Status:** IN PROGRESS — BASELINE BROWSER PASS, FULL PROGRAM NOT YET ACCEPTED  
 **Test branch:** `feature/virtual-acceptance-test-1`  
 **Source baseline:** `f7b4b74a95e3b0d435d6690b34fe4c3800b9f662`  
-**Latest test-only head:** `3a4601f93105a57513dc824b4a86e975302c51aa`  
+**Latest test-only head:** `2d672447d6b41699e18f2404f1ab68c6d22f9e47`  
 **Environment:** GitHub Actions disposable runner; local application; no production data or credentials  
 **Safety:** No live payments, payouts, investment trades, email delivery, paid model calls, or industrial/plant control.
 
@@ -114,6 +114,22 @@ This final run was executed after the licensing cursor fix and after removing te
 - Sign in with the recovered password and confirm access is restored.
 
 The acceptance branch contains the `member_commercial.py` one-line repair, the isolated test workflow and test code, and this register. It remains unmerged pending broader program acceptance.
+### 2.5 Project workspace implementation and test coverage
+
+The isolated acceptance branch now adds a member-owned project workspace module and authenticated API routes:
+- Create and list projects under the signed-in member ID.
+- Retrieve one project only when it belongs to the requesting member.
+- Update project title, description, category and tags.
+- Delete a project only under its owning member ID.
+- Record project lifecycle events and enforce allowed status transitions.
+- Require explicit member approval before moving to `approved` or `delivered`.
+- Require the member license to include `workspace.read` or `workspace.write`.
+- No model execution, code execution, external connectors, payments or deployment are enabled by this project module.
+
+Added tests cover PostgreSQL schema initialization under concurrency, durable create/read/list, cross-member denial, project update/delete ownership, event history, status transitions and approval gates. A browser/API acceptance scenario creates two synthetic members, tests create/read/update/delete and unauthorized access, tests approval gates, and deletes both test accounts.
+
+**Status:** implementation and test code committed on the isolated branch; the latest GitHub Actions runs are queued and have not yet returned results. These tests are NOT PASS until those runs complete successfully.
+
 ### 2.5 Latest workflow verification
 
 On final test-only head `816d7d66673909b31b3bd7235df43087ffe76842`:
@@ -136,7 +152,7 @@ Run one group at a time. Within each group, test each route/control/action separ
 | B | Concierge launcher, widget, message lifecycle, conversation continuity, interruption recovery | PARTIAL PASS — one simulated conversation and offline recovery |
 | C | Member registration, login/logout, backup-code recovery, passkeys, identity, devices, account deletion | PARTIAL PASS — registration, identity, backup-code recovery, session revocation, login/logout and deletion passed; passkeys and device lifecycle remain untested |
 | D | Member preferences, profile, personalization, privacy and tenant isolation | PARTIAL PASS — preference persistence and two-member isolation passed; broader privacy/profile controls not run |
-| E | Project/workspace creation, read/update/delete, job state, assignment and history | NOT RUN |
+| E | Project/workspace creation, read/update/delete, job state, assignment and history | IMPLEMENTED ON TEST BRANCH; CI PENDING — CRUD, tenant isolation, workflow approvals and event history test scenarios added; assignment/job scheduling not yet tested |
 | F | File intake, image/media upload, scan/quarantine, download, artifact versioning and recovery | NOT RUN |
 | G | Program Studio: planning, consent, generation gates, artifact creation, tests, cancellation and sandbox failure | PARTIAL — consent gate smoke only |
 | H | Creator Studio: plain-language plan, visual/spec input, OpenSCAD export, CAD/workflow adapters | NOT RUN |
