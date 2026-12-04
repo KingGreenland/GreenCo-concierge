@@ -249,7 +249,7 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 self.member_json_response(503, {"error": "Access permissions are temporarily unavailable"})
             return
-        admin_member_commercial_match = re.fullmatch(r"/api/admin/members/([0-9a-fA-F-]{36})/commercial", path)
+        admin_member_commercial_match = re.fullmatch(r"/api/admin/members/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/commercial", path)
         if admin_member_commercial_match:
             if not self.authorized():
                 self.json_response(401, {"error": "Administrator authentication required"})
@@ -272,7 +272,7 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 self.json_response(503, {"error": "Member commercial records are temporarily unavailable"})
             return
-        sandbox_run_match = re.fullmatch(r"/api/programs/sandbox-runs/([0-9a-fA-F-]{36})", path)
+        sandbox_run_match = re.fullmatch(r"/api/programs/sandbox-runs/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})", path)
         if sandbox_run_match:
             if not self.authorized():
                 self.json_response(401, {"error": "Administrator authentication required"})
@@ -287,7 +287,7 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 self.json_response(503, {"error": "Sandbox run status is temporarily unavailable"})
             return
-        artifact_match = re.fullmatch(r"/api/programs/artifacts/([0-9a-fA-F-]{36})", path)
+        artifact_match = re.fullmatch(r"/api/programs/artifacts/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})", path)
         if artifact_match:
             if not self.authorized():
                 self.json_response(401, {"error": "Administrator authentication required"})
@@ -397,7 +397,7 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 self.json_response(503, {"error": "Evidence is temporarily unavailable"})
             return
-        business_project_match = re.fullmatch(r"/api/business/projects/([0-9a-fA-F-]{36})", path)
+        business_project_match = re.fullmatch(r"/api/business/projects/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})", path)
         if path == "/api/business/projects" or business_project_match:
             if not self.same_origin_request():
                 self.member_json_response(403, {"error": "Cross-origin request rejected"})
@@ -427,7 +427,7 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 self.member_json_response(503, {"error": "Business workspace is temporarily unavailable"})
             return
-        federation_poll_match = re.fullmatch(r"/api/federation/businesses/([0-9a-fA-F-]{36})/messages", path)
+        federation_poll_match = re.fullmatch(r"/api/federation/businesses/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/messages", path)
         if federation_poll_match:
             if not self.secure_transport_request():
                 self.member_json_response(400, {"error": "Secure Concierge communications require HTTPS"})
@@ -449,7 +449,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.member_json_response(503, {"error": "Secure Concierge message polling is unavailable"})
             return
         business_federation_messages = re.fullmatch(
-            r"/api/business-matrices/([0-9a-fA-F-]{36})/federation/messages", path
+            r"/api/business-matrices/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/federation/messages", path
         )
         if business_federation_messages:
             if not self.same_origin_request():
@@ -483,7 +483,7 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 self.member_json_response(503, {"error": "Company Concierge messages are unavailable"})
             return
-        business_matrix_match = re.fullmatch(r"/api/business-matrices/([0-9a-fA-F-]{36})", path)
+        business_matrix_match = re.fullmatch(r"/api/business-matrices/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})", path)
         if path == "/api/business-matrices" or business_matrix_match:
             if not self.same_origin_request():
                 self.member_json_response(403, {"error": "Cross-origin request rejected"})
@@ -562,7 +562,7 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 self.member_json_response(503, {"error": "Your identity records are temporarily unavailable"})
             return
-        member_project_match = re.fullmatch(r"/api/member/projects/([0-9a-fA-F-]{36})", path)
+        member_project_match = re.fullmatch(r"/api/member/projects/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})", path)
         if path == "/api/member/projects" or member_project_match:
             if not self.same_origin_request():
                 self.member_json_response(403, {"error": "Cross-origin request rejected"})
@@ -589,6 +589,8 @@ class Handler(BaseHTTPRequestHandler):
                         "projects": member_projects.list_projects(member_id),
                         "capabilities": member_projects.capability_status(),
                     })
+            except member_projects.ProjectValidationError as exc:
+                self.member_json_response(400, {"error": str(exc)})
             except Exception:
                 self.member_json_response(503, {"error": "Project workspace is temporarily unavailable"})
             return
@@ -1012,7 +1014,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlparse(self.path).path.rstrip("/")
-        access_revoke_match = re.fullmatch(r"/api/member/access-grants/([0-9a-fA-F-]{36})/revoke", path)
+        access_revoke_match = re.fullmatch(r"/api/member/access-grants/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/revoke", path)
         if path == "/api/member/access-grants" or access_revoke_match:
             if not self.same_origin_request():
                 self.member_json_response(403, {"error": "Cross-origin request rejected"})
@@ -1046,8 +1048,8 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 self.member_json_response(503, {"error": "Access permissions are temporarily unavailable"})
             return
-        admin_license_grant_match = re.fullmatch(r"/api/admin/members/([0-9a-fA-F-]{36})/licenses", path)
-        admin_license_status_match = re.fullmatch(r"/api/admin/members/([0-9a-fA-F-]{36})/licenses/([0-9a-fA-F-]{36})", path)
+        admin_license_grant_match = re.fullmatch(r"/api/admin/members/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/licenses", path)
+        admin_license_status_match = re.fullmatch(r"/api/admin/members/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/licenses/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})", path)
         if admin_license_grant_match or admin_license_status_match:
             if not self.same_origin_request():
                 self.json_response(403, {"error": "Cross-origin request rejected"})
@@ -1164,9 +1166,9 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 self.member_json_response(503, {"error": "Passkey could not be revoked"})
             return
-        peer_message_match = re.fullmatch(r"/api/admin/federation/peers/([0-9a-fA-F-]{36})/messages", path)
-        peer_revoke_match = re.fullmatch(r"/api/admin/federation/peers/([0-9a-fA-F-]{36})", path)
-        peer_retry_match = re.fullmatch(r"/api/admin/federation/peers/([0-9a-fA-F-]{36})/messages/([0-9a-fA-F-]{36})/retry", path)
+        peer_message_match = re.fullmatch(r"/api/admin/federation/peers/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/messages", path)
+        peer_revoke_match = re.fullmatch(r"/api/admin/federation/peers/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})", path)
+        peer_retry_match = re.fullmatch(r"/api/admin/federation/peers/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/messages/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/retry", path)
         if path == "/api/admin/federation/peers":
             if self.command != "POST":
                 self.json_response(405, {"error": "Method not allowed"})
@@ -1524,7 +1526,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(500, {"error": "Creator Agent could not prepare this request"})
             return
         inbound_federation_match = re.fullmatch(
-            r"/api/federation/businesses/([0-9a-fA-F-]{36})/messages", path
+            r"/api/federation/businesses/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/messages", path
         )
         if inbound_federation_match:
             if not self.secure_transport_request():
@@ -1553,7 +1555,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.member_json_response(503, {"error": "Secure Concierge message could not be received"})
             return
         outbound_ack_match = re.fullmatch(
-            r"/api/federation/businesses/([0-9a-fA-F-]{36})/messages/([0-9a-fA-F-]{36})/ack", path
+            r"/api/federation/businesses/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/messages/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/ack", path
         )
         if outbound_ack_match:
             if not self.secure_transport_request():
@@ -1580,7 +1582,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.member_json_response(503, {"error": "Secure Concierge acknowledgement could not be recorded"})
             return
         matrix_credential_match = re.fullmatch(
-            r"/api/business-matrices/([0-9a-fA-F-]{36})/federation/credential", path
+            r"/api/business-matrices/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/federation/credential", path
         )
         if matrix_credential_match:
             if not self.same_origin_request():
@@ -1612,7 +1614,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.member_json_response(503, {"error": "Concierge credential could not be created"})
             return
         matrix_revoke_match = re.fullmatch(
-            r"/api/business-matrices/([0-9a-fA-F-]{36})/federation/revoke", path
+            r"/api/business-matrices/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/federation/revoke", path
         )
         if matrix_revoke_match:
             if not self.same_origin_request():
@@ -1644,7 +1646,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.member_json_response(503, {"error": "Concierge credential could not be revoked"})
             return
         matrix_reply_match = re.fullmatch(
-            r"/api/business-matrices/([0-9a-fA-F-]{36})/federation/messages/([0-9a-fA-F-]{36})/reply", path
+            r"/api/business-matrices/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/federation/messages/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/reply", path
         )
         if matrix_reply_match:
             if not self.same_origin_request():
@@ -2025,7 +2027,7 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 self.member_json_response(503, {"error": "Member account service is temporarily unavailable"})
             return
-        member_project_match = re.fullmatch(r"/api/member/projects/([0-9a-fA-F-]{36})", path)
+        member_project_match = re.fullmatch(r"/api/member/projects/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})", path)
         if path == "/api/member/projects" or member_project_match:
             if not self.same_origin_request():
                 self.member_json_response(403, {"error": "Cross-origin request rejected"})
@@ -2474,7 +2476,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(403, {"error": "Explicit user approval is required before sandbox execution; owner enablement is controlled server-side"})
                 return
             artifact_id = payload.get("artifact_id")
-            if not isinstance(artifact_id, str) or not re.fullmatch(r"[0-9a-fA-F-]{36}", artifact_id):
+            if not isinstance(artifact_id, str) or not re.fullmatch(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", artifact_id):
                 self.json_response(400, {"error": "A valid artifact reference is required"})
                 return
             try:
@@ -2740,11 +2742,11 @@ class Handler(BaseHTTPRequestHandler):
     def do_PATCH(self):
         member_project_path = urlparse(self.path).path.rstrip("/")
         if member_project_path == "/api/member/projects" or re.fullmatch(
-            r"/api/member/projects/([0-9a-fA-F-]{36})", member_project_path
+            r"/api/member/projects/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})", member_project_path
         ):
             self.do_POST()
             return
-        business_matrix_match = re.fullmatch(r"/api/business-matrices/([0-9a-fA-F-]{36})", urlparse(self.path).path.rstrip("/"))
+        business_matrix_match = re.fullmatch(r"/api/business-matrices/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})", urlparse(self.path).path.rstrip("/"))
         if business_matrix_match:
             if not self.same_origin_request():
                 self.member_json_response(403, {"error": "Cross-origin request rejected"})
