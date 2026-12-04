@@ -216,7 +216,7 @@ def analyze_project(
                     "message": "Consider simplifying branches or separating decision logic.",
                 })
             # Empty and trivial bodies are common and not useful duplicate targets.
-            if item["lines"] >= 4:
+            if item["lines"] >= 3:
                 fingerprint_groups.setdefault(item["fingerprint"], []).append(item)
 
         for unused in _unused_imports(tree):
