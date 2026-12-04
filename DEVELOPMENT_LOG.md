@@ -561,3 +561,16 @@ This section supersedes any older status statements elsewhere in this document t
 - The main integration PR remains draft (#34), with 453 commits ahead and 1 behind `main`. It has not been merged or deployed. Other staged PRs remain separate and require cumulative dependency review; no production release is authorized by this log.
 - Render workspace discovery returned one workspace, `My Workspace` (`tea-dc82m7mtlv9c73c8utug`), but no workspace was selected in this session. Render service/deploy/database inspection is paused pending owner confirmation of that workspace.
 - No paid services, purchases, production configuration changes, database writes, payment activation, trading, or machine control were performed.
+
+## December 4, 2026 — runtime, artifact, sandbox and backup integration
+
+- Added `model_gateway.py` using the OpenAI Responses API. It uses a fixed HTTPS endpoint, bounded payloads, `store=false`, explicit per-request processing consent, public/internal data classes only, and an owner-controlled `MODEL_USAGE_ENABLED` cost gate. No API key was configured and no paid request was made.
+- Added `POST /api/programs/generate`, which validates the brief through the existing program safety layer, calls the provider only after explicit consent, and stores the generated source in a new owner-scoped Postgres table. Added authenticated downloads with 30-day expiry, filename validation and SHA-256 integrity verification. Source is never executed automatically.
+- Added a Render Sandboxes SDK 1.5.0 adapter. It uses `network_policy="deny-all"`, uploads only the source file, bounds the guest command/output and attempts termination. It is disabled unless credentials and `PROGRAM_SANDBOX_ENABLED=true` are configured. No live sandbox was created or billed.
+- Added `scripts/postgres_backup.py`: custom-format pg_dump, archive listing verification, AES-256-GCM encryption, mode-0600 output, explicit non-production restore confirmation, checksum verification and `pg_restore --single-transaction` without destructive clean. Added mocked/unit tests. No production dump or restore was run.
+- Added ClamAV PING/PONG reachability to health reporting. The daemon is not provisioned, so uploads remain fail-closed.
+- Updated `/health` to report 503 if a configured database is unreachable and suppressed client-disconnect BrokenPipe tracebacks.
+- Render inspection: service still deploys from `main`; health-check path blank; database Free/available with expiry 2027-01-01; external IP allowlist empty. Render documentation says same-region services should use the internal URL, while external inspection requires a narrowly scoped allowlist. No allowlist was widened, no backup/restore was performed, and no production settings changed.
+- Production route verification remains incomplete: inspection network could not reach the public URL and Render request logs had no /health or /api/status traffic.
+- Latest validation branch PR #71 runs are pending. Prior exact candidate runs on earlier commits passed regression and browser checks, but they do not certify the latest source.
+- No Stripe settlement, ClamAV daemon, provider secret, paid sandbox, production deploy, purchase, trading or machine control was activated.
