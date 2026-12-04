@@ -101,20 +101,24 @@ class ArtifactSecurityTests(unittest.TestCase):
             def sendall(self, data):
                 self.command = data
             def recv(self, size):
-                return b"PONG\\0"
+                return b"PONG\0"
 
         fake = FakeConnection()
-        with patch.dict(os.environ, {"CLAMD_HOST": "scanner.internal", "CLAMD_PORT": "3310"}), \\
-             patch.object(guard.socket, "create_connection", return_value=fake):
+        with (
+            patch.dict(os.environ, {"CLAMD_HOST": "scanner.internal", "CLAMD_PORT": "3310"}),
+            patch.object(guard.socket, "create_connection", return_value=fake),
+        ):
             status = guard.scanner_status()
         self.assertTrue(status["configured"])
         self.assertTrue(status["reachable"])
         self.assertEqual(status["status"], "healthy")
-        self.assertEqual(fake.command, b"zPING\\0")
+        self.assertEqual(fake.command, b"zPING\0")
 
     def test_scanner_status_reports_unreachable_daemon(self):
-        with patch.dict(os.environ, {"CLAMD_HOST": "scanner.internal", "CLAMD_PORT": "3310"}), \\
-             patch.object(guard.socket, "create_connection", side_effect=OSError("offline")):
+        with (
+            patch.dict(os.environ, {"CLAMD_HOST": "scanner.internal", "CLAMD_PORT": "3310"}),
+            patch.object(guard.socket, "create_connection", side_effect=OSError("offline")),
+        ):
             status = guard.scanner_status()
         self.assertTrue(status["configured"])
         self.assertFalse(status["reachable"])
