@@ -4,7 +4,7 @@ import business_concierge_federation as federation
 
 class BusinessConciergeFederationTests(unittest.TestCase):
     def registration(self, **updates):
-        payload = {"company_id": "company-123", "display_name": "Atlas Concierge",
+        payload = {"company_id": "11111111-1111-4111-8111-111111111111", "display_name": "Atlas Concierge",
                    "endpoint_id": "atlas-prod-matrix", "roles": ["company_concierge", "billing_coordinator"]}
         payload.update(updates)
         return payload
@@ -26,7 +26,7 @@ class BusinessConciergeFederationTests(unittest.TestCase):
 
     def test_handoff_is_scoped_and_does_not_include_machine_or_payment_commands(self):
         handoff = federation.build_handoff(
-            company_id="company-123", concierge_id="bizconcierge-company-123",
+            company_id="11111111-1111-4111-8111-111111111111", concierge_id="bizconcierge-11111111-1111-4111-8111-111111111111",
             handoff_type="production_opportunity", reference_id="order-456",
             payload_summary="Customer demand for 250 aluminum brackets.",
             requested_action="Assess capability and return a quote proposal."
@@ -36,14 +36,39 @@ class BusinessConciergeFederationTests(unittest.TestCase):
         self.assertFalse(handoff["audit"]["machine_commands_included"])
         self.assertFalse(handoff["audit"]["payment_instructions_included"])
 
+    def test_handoff_converts_to_signed_connector_payload(self):
+        handoff = federation.build_handoff(
+            company_id="11111111-1111-4111-8111-111111111111",
+            concierge_id="bizconcierge-11111111-1111-4111-8111-111111111111",
+            handoff_type="production_opportunity", reference_id="opportunity-1",
+            payload_summary="Review a customer production request.",
+            requested_action="Return a capability and quote proposal."
+        )
+        message = federation.to_transport_message(handoff)
+        self.assertEqual(message["message_type"], "production_opportunity")
+        self.assertEqual(message["message_id"], handoff["message_id"])
+        self.assertEqual(set(message), {
+            "message_id", "message_type", "reference_id", "summary",
+            "requested_action", "created_at"
+        })
+
+    def test_handoff_rejects_concierge_identity_for_another_company(self):
+        with self.assertRaises(federation.FederationPermissionError):
+            federation.build_handoff(
+                company_id="11111111-1111-4111-8111-111111111111",
+                concierge_id="bizconcierge-99999999-9999-4999-8999-999999999999",
+                handoff_type="quote_request", reference_id="quote-1",
+                payload_summary="Prepare a quote.", requested_action="Return estimate."
+            )
+
     def test_only_authenticated_recipient_can_respond(self):
         handoff = federation.build_handoff(
-            company_id="company-123", concierge_id="bizconcierge-company-123",
+            company_id="11111111-1111-4111-8111-111111111111", concierge_id="bizconcierge-11111111-1111-4111-8111-111111111111",
             handoff_type="quote_request", reference_id="quote-1",
             payload_summary="Prepare quote for requested production.",
             requested_action="Return estimate and assumptions."
         )
-        response = {"handoff_id": handoff["handoff_id"], "company_id": "company-123",
+        response = {"handoff_id": handoff["handoff_id"], "company_id": "11111111-1111-4111-8111-111111111111",
                     "status": "proposed", "note": "Reviewing capacity."}
         with self.assertRaises(federation.FederationPermissionError):
             federation.validate_handoff_response(handoff, response, authenticated_business_concierge=False)
@@ -54,12 +79,12 @@ class BusinessConciergeFederationTests(unittest.TestCase):
 
     def test_cross_company_response_is_rejected(self):
         handoff = federation.build_handoff(
-            company_id="company-123", concierge_id="bizconcierge-company-123",
+            company_id="11111111-1111-4111-8111-111111111111", concierge_id="bizconcierge-11111111-1111-4111-8111-111111111111",
             handoff_type="billing_statement", reference_id="invoice-1",
             payload_summary="Statement is ready for review.",
             requested_action="Reconcile the statement."
         )
-        response = {"handoff_id": handoff["handoff_id"], "company_id": "company-999",
+        response = {"handoff_id": handoff["handoff_id"], "company_id": "99999999-9999-4999-8999-999999999999",
                     "status": "completed", "note": "Done."}
         with self.assertRaises(federation.FederationPermissionError):
             federation.validate_handoff_response(handoff, response, authenticated_business_concierge=True)
@@ -67,7 +92,7 @@ class BusinessConciergeFederationTests(unittest.TestCase):
     def test_billing_and_production_handoffs_are_only_workflow_messages(self):
         for kind in ("billing_statement", "production_status", "material_forecast"):
             handoff = federation.build_handoff(
-                company_id="company-123", concierge_id="named-concierge",
+                company_id="11111111-1111-4111-8111-111111111111", concierge_id="bizconcierge-11111111-1111-4111-8111-111111111111",
                 handoff_type=kind, reference_id="ref-1",
                 payload_summary="Workflow handoff summary.",
                 requested_action="Review and respond."
