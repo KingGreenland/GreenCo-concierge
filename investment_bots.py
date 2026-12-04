@@ -165,9 +165,18 @@ def run_paper_backtest(
                 if cost_model is None:
                     affordable = max(0.0, cash / (price * (1.0 + cost_rate)))
                 else:
-                    fixed_buy = cost_model.fixed_order_fee + cost_model.minimum_commission_per_order
-                    per_share_buy = cost_model.commission_per_share
-                    affordable = max(0.0, (cash - fixed_buy) / (price * (1.0 + cost_rate) + per_share_buy))
+                    low, high = 0.0, min(delta, cash / price)
+                    for _ in range(48):
+                        candidate = (low + high) / 2.0
+                        candidate_notional = candidate * price
+                        candidate_fee = cost_model.estimate_order(
+                            notional=candidate_notional, quantity=candidate, side="BUY"
+                        )["total"]
+                        if candidate_notional + candidate_fee <= cash:
+                            low = candidate
+                        else:
+                            high = candidate
+                    affordable = low
                 delta = min(delta, affordable)
                 notional = delta * price
                 side = "BUY"
