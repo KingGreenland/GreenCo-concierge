@@ -85,8 +85,9 @@ class ConciergeHTTPTests(unittest.TestCase):
                     self.assertIn("365 days", body)
                     self.assertIn("remains disabled", body)
                 if path == "/terms":
-                    self.assertIn("planned platform commission is 5%", body)
-                    self.assertIn("outside-vendor sales channels", body)
+                    self.assertIn("intended 5% share applies per transaction", body)
+                    self.assertIn("outside sales channels", body)
+                    self.assertIn("commission is not currently being collected", body)
                     self.assertIn("intellectual-property release gate", body)
 
     def test_inquiry_retention_policy_is_365_days(self):
