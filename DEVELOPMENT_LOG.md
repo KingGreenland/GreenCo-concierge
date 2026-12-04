@@ -460,3 +460,14 @@ At the start of future GreenCo Concierge development sessions:
 - Expanded the regression-test and CodeQL push triggers from `main` only to all branches, while retaining pull-request validation.
 - This ensures a pushed consolidated feature candidate can receive exact-head tests and CodeQL before it is proposed for main.
 - No production source behavior, credentials, paid services or runtime settings were changed by this CI configuration update.
+
+
+### 2026-12-04 — Creator intake and federation contract consolidation
+- Recovered the distinct PR #28 Business Operations intake layer into the consolidated candidate: source mode, selected automation/CAD/visual/plant capabilities, target systems, desired output formats and deterministic capability planning. Added explicit UI disclosures that image analysis, CAD exports and live automation are not active.
+- Reconciled PR #29/#30 company matrix, tenant, plant marketplace and Business Concierge federation source in the consolidated candidate; these modules/UI/API/tests are staged in PR #33/#34, not in #26 base or main.
+- Aligned business_concierge_federation.py to UUID company identities and the signed connector's bizconcierge-{company_uuid} identity. Added bounded handoff-to-transport conversion and connected the worker's supported handoff types to the shared contract.
+- Extended central_federation_worker.py with owner/admin peer registry, exact HTTPS hostname allow-list, credential-presence gate, peer revocation, admin message enqueue, queue status and manual dead-letter retry APIs. Revocation dead-letters pending deliveries. Worker remains disabled; no live secrets or peer are configured.
+- Corrected the prior peer-registration 404 route regression by restoring the route handler at the correct method scope and adding explicit method guards.
+- Updated the master reconciliation register, implementation backlog and final completion audit with the exact candidate/base/main comparisons and remaining operational gates.
+- Current candidate head before this log update: 7e60aba7dc1761f139fedc4dfff89e65d3fa50a9. PR #33 is clean against feature base 0391d0d0 (84 ahead, 0 behind; 29 files, 2,817 changed lines). PR #34 to main is dirty (369 ahead, 26 behind; 127 files, 15,156 changed lines).
+- No exact-head tests or CodeQL results are confirmed for 7e60aba7. Earlier passing runs apply only to 0a6e845. No merge, deployment, spend, payment activation or machine control occurred.
