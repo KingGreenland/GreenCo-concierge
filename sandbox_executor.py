@@ -88,7 +88,7 @@ def _load_sdk():
     return RenderAsync, NetworkPolicy, SandboxExecOutput, SandboxExecExit
 
 
-async def _collect_events(stream):
+async def _collect_events(stream, output_type, exit_type):
     stdout = []
     stderr = []
     stdout_size = 0
@@ -97,7 +97,7 @@ async def _collect_events(stream):
     exit_code = None
 
     async for event in stream:
-        if isinstance(event, _EVENT_OUTPUT):
+        if isinstance(event, output_type):
             if event.stream == "stdout":
                 target = stdout
                 current = stdout_size
@@ -114,7 +114,7 @@ async def _collect_events(stream):
                 stdout_size += len(chunk)
             else:
                 stderr_size += len(chunk)
-        elif isinstance(event, _EVENT_EXIT):
+        elif isinstance(event, exit_type):
             exit_code = event.exit_code
 
     return {
@@ -194,7 +194,7 @@ async def execute_python(source: str) -> dict:
             local_script.write_text(source, encoding="utf-8")
             await sandboxes.copy_to(sandbox_id, str(local_script), REMOTE_SOURCE_PATH)
         events = await asyncio.wait_for(
-            _collect_events(sandboxes.exec(sandbox_id, COMMAND)),
+            _collect_events(sandboxes.exec(sandbox_id, COMMAND), output_type, exit_type),
             timeout=COMMAND_TIMEOUT_SECONDS + 10,
         )
         result.update(events)
