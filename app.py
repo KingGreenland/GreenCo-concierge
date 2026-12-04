@@ -2735,6 +2735,12 @@ class Handler(BaseHTTPRequestHandler):
             self.json_response(503, {"error": "We could not save your inquiry. Please use the email draft instead."})
 
     def do_PATCH(self):
+        member_project_path = urlparse(self.path).path.rstrip("/")
+        if member_project_path == "/api/member/projects" or re.fullmatch(
+            r"/api/member/projects/([0-9a-fA-F-]{36})", member_project_path
+        ):
+            self.do_POST()
+            return
         business_matrix_match = re.fullmatch(r"/api/business-matrices/([0-9a-fA-F-]{36})", urlparse(self.path).path.rstrip("/"))
         if business_matrix_match:
             if not self.same_origin_request():
