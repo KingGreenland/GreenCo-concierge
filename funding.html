@@ -106,7 +106,7 @@
 <label><input type="checkbox" value="digital_assets"> Digital assets</label>
 <label><input type="checkbox" value="commodities"> Commodities</label>
 <label><input type="checkbox" value="indices"> Indices</label>
-<label><input type="checkbox" value="derivatives"> Derivatives</label>
+
 </div>
 <p class="small"><strong>Required paper-mode disclosures</strong></p>
 <div style="display:grid;gap:8px" id="ai-disclosures">
@@ -122,7 +122,7 @@
 </div>
 <div class="panel">
 <h3>Run a paper strategy test</h3>
-<p class="small">Paste at least three historical OHLCV bars as JSON. Example: [{"timestamp":"2026-01-01","open":100,"high":102,"low":99,"close":101,"volume":1000}, ...]. The current engine tests one instrument at a time. It does not fetch market prices.</p>
+<p class="small">Paste at least three historical OHLCV bars as JSON. Example: [{"timestamp":"2026-01-01","open":100,"high":102,"low":99,"close":101,"volume":1000}, ...]. The current engine tests one long-only instrument at a time using a generic price series. It does not fetch prices or model leverage, options, futures rolls, financing or asset-specific mechanics; derivatives are not supported.</p>
 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px">
 <label>Strategy<select id="ai-strategy" style="display:block;width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;margin-top:5px"><option value="sma_crossover">Moving average crossover</option><option value="momentum">Momentum</option><option value="mean_reversion">Mean reversion</option></select></label>
 <label>Market category<select id="ai-run-asset" style="display:block;width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;margin-top:5px"><option value="equities">Equities</option><option value="funds_etfs">Funds / ETFs</option><option value="fixed_income">Fixed income</option><option value="foreign_exchange">Foreign exchange</option><option value="digital_assets">Digital assets</option><option value="commodities">Commodities</option><option value="indices">Indices</option><option value="derivatives">Derivatives</select></label>
