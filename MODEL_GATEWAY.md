@@ -59,8 +59,8 @@ Missing, malformed or out-of-range usage is rejected. Provider adapters for spec
 
 ## Cost and usage controls
 
-- Before a provider call, the gateway reserves the worst-case configured input/output token cost against a UTC-day global budget row locked in PostgreSQL.
-- The worst-case cost must fit within the per-request cap; the per-request cap must fit within the daily cap.
+- Before a provider call, the gateway reserves the worst-case configured input/output token cost against UTC-day global and per-member budget rows locked in PostgreSQL.
+- The worst-case cost must fit within the per-request cap; both global and per-member daily caps must cover the reservation.
 - Provider-reported usage is priced using the owner-configured rate card and settled into an append-only-per-request usage record.
 - Reservation is released on failure; actual reported cost is recorded even if it exceeds the reservation, and the response is withheld in that case.
 - The usage ledger stores member/project IDs, provider/model IDs, token counts, cost, latency and status. It does not store prompts or model outputs.
