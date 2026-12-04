@@ -114,6 +114,57 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertEqual(status, 403)
         self.assertIn("Explicit user approval", json.loads(body)["error"])
 
+    def test_sandbox_run_persists_remote_id_before_execution_and_records_result(self):
+        artifact_id = "11111111-1111-4111-8111-111111111111"
+        run_id = "22222222-2222-4222-8222-222222222222"
+        item = {
+            "artifact_id": artifact_id, "owner_email": "owner@example.com",
+            "language": "python", "source_text": "print('hello')\\n",
+        }
+
+        def fake_execute(source, *, on_created=None):
+            on_created("sbx-test")
+            return {
+                "status": "passed", "exit_code": 0, "output": "hello\\n",
+                "sandbox_id": "sbx-test", "deployment": "disabled",
+            }
+
+        with (
+            patch.object(Handler, "authorized", return_value=True),
+            patch.object(Handler, "authenticated_email", return_value="owner@example.com"),
+            patch.object(app.uuid, "uuid4", return_value=__import__("uuid").UUID(run_id)),
+            patch.object(app.database, "initialize"),
+            patch.object(app.database, "get_program_artifact", return_value=item),
+            patch.object(app.database, "create_program_sandbox_run") as create_run,
+            patch.object(app.database, "update_program_sandbox_run") as update_run,
+            patch.object(app.sandbox_runner, "execute_python", side_effect=fake_execute),
+            patch("app.rate_limited", return_value=False),
+        ):
+            status, _, body = self.post("/api/programs/artifacts/test", {
+                "artifact_id": artifact_id, "user_approved": True,
+            })
+        result = json.loads(body)
+        self.assertEqual(status, 200)
+        self.assertEqual(result["run_id"], run_id)
+        create_run.assert_called_once_with(run_id, "owner@example.com", artifact_id)
+        self.assertEqual(update_run.call_args_list[0].kwargs["status"], "running")
+        self.assertEqual(update_run.call_args_list[0].kwargs["sandbox_id"], "sbx-test")
+        self.assertEqual(update_run.call_args_list[1].kwargs["status"], "passed")
+
+    def test_sandbox_run_status_is_owner_scoped(self):
+        run_id = "22222222-2222-4222-8222-222222222222"
+        run = {"run_id": run_id, "status": "passed", "sandbox_id": "sbx-test"}
+        with (
+            patch.object(Handler, "authorized", return_value=True),
+            patch.object(Handler, "authenticated_email", return_value="owner@example.com"),
+            patch.object(app.database, "initialize"),
+            patch.object(app.database, "get_program_sandbox_run", return_value=run) as get_run,
+        ):
+            status, _, body = self.get("/api/programs/sandbox-runs/" + run_id)
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body)["run"]["sandbox_id"], "sbx-test")
+        get_run.assert_called_once_with(run_id, "owner@example.com")
+
     def test_program_artifact_download_requires_owner_and_sets_integrity_headers(self):
         item = {
             "artifact_id": "11111111-1111-4111-8111-111111111111",
