@@ -140,7 +140,7 @@ A central-side connector adapter has been added on the audit branch:
 
 It signs the exact request timestamp, nonce, method, path and body with HMAC-SHA256; requires HTTPS and an exact hostname allow-list; rejects redirects; limits timeout and response size; restricts calls to the business-federation API path; validates company/message UUIDs and the company Concierge ID; and provides send, poll and acknowledgement methods. It accepts a credential supplied by a caller and does not persist or log it.
 
-**Not yet completed:** background worker, persistent central delivery queue, secret-manager adapter, admin peer-registration UI/API, Render configuration or live remote pairing. The client must pass CI before being marked tested.
+**Not yet completed:** background worker, persistent central delivery queue, secret-manager adapter, admin peer-registration UI/API, Render configuration or live remote pairing. The connector client and its focused tests passed the full GitHub Actions workflow on PR #33 head fe02f4672f0f960be3202f99c1a5b0ad156abc72. Run: https://github.com/KingGreenland/GreenCo-concierge/actions/runs/47233161951.
 
 ## Definition of a final beta
 
