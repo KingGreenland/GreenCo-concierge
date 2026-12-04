@@ -1002,7 +1002,7 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 self.json_response(200, self_improvement.list_proposals())
         elif path == "/api/email/status":
-            self.json_response(200, {"service": "greenmail", "address_domain": "greenmail.com", "address_format": "username@greenmail.com", "providers": email_service.provider_status(), "send_policy": "owner_authorized_only", "mailbox_access": False})
+            self.json_response(200, {"service": "greenmail", "address_domain": "greenmail.com", "address_format": "username@greenmail.com", "providers": email_service.provider_status(), "send_policy": "member_recipient_grant_and_explicit_send_and_cost_confirmation", "mailbox_access": False})
         elif path == "/api/games/platforms":
             self.json_response(200, game_platforms.list_platforms())
         elif path in ("/health", "/api/status"):
