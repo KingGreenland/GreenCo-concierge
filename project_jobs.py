@@ -234,15 +234,19 @@ def finish_job(job_id, status, result=None, error_code="", sandbox_id="", worker
     except (ValueError, TypeError, AttributeError) as exc:
         raise ValueError("The job reference is invalid.") from exc
     result = result if isinstance(result, dict) else {}
+    where = "WHERE job_id=%s::uuid AND status='running'"
+    params = [status, json.dumps(result), str(error_code)[:80], str(sandbox_id)[:80], job_id]
+    if worker_id is not None:
+        where += " AND worker_id=%s"
+        params.append(worker_id)
     with database.connection() as conn:
         row = conn.execute("""
             UPDATE member_project_code_jobs
             SET status=%s, result_json=%s::jsonb, error_code=%s,
                 sandbox_id=%s, finished_at=NOW(), lease_expires_at=NULL
-            WHERE job_id=%s::uuid AND status='running'
-              AND (%s IS NULL OR worker_id=%s)
+            """ + where + """
             RETURNING member_id, project_id, job_type
-        """, (status, json.dumps(result), str(error_code)[:80], str(sandbox_id)[:80], job_id, worker_id, worker_id)).fetchone()
+        """, tuple(params)).fetchone()
         if row is None:
             return False
         conn.execute("""
