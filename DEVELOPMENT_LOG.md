@@ -694,3 +694,11 @@ This section supersedes any older status statements elsewhere in this document t
 - Updated the coordinator page to expose video-specific discrepancy types and added `VIDEO_EVOLUTION_COLLABORATION.md` with benchmark dimensions and controlled before/after comparison criteria.
 - This remains a proposal/routing layer. The inspected unified acceptance candidate does not contain the previously referenced renderer/feedback-loop files at the expected paths, so no direct renderer adapter or actual renderer upgrade is claimed. Canonical renderer discovery and runtime integration remain open.
 - No merge, deployment, paid resource use, production edits or spending.
+
+
+### 2026-12-04 — Independent real-world video reference requirement
+- Updated video evolution guidance and coordinator routing to use multiple real-world YouTube clips as an independent ground-truth reference set.
+- Explicitly excludes AI-generated footage, synthetic demo reels, AI-upscaled/interpolated footage and clips of unclear provenance from ground-truth validation; this prevents circular copy-of-a-copy evaluation.
+- Requires source/channel, title, publication date, relevant timestamps, provenance confidence and license/permission status to be recorded. YouTube availability alone is not a reuse license; downloading, reproducing, training on, redistributing or incorporating footage requires applicable rights and permissions.
+- References are for observing and measuring real-world visual/motion characteristics, not copying a creator's footage. Multiple independent sources and blinded before/after comparisons are required.
+- Source changes are on `feature/concierge-evolution-coordinator`; exact-head tests and deployed runtime behavior remain unverified. No merge, production deployment, spending or external footage reuse performed.
