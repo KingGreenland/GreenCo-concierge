@@ -19,7 +19,7 @@ SENSITIVE_AREAS = {
 }
 VALID_RISKS = {"low", "medium", "high", "critical"}
 VALID_STATUSES = {"proposed", "approved", "rejected", "staged", "released", "rolled_back"}
-RESTRICTED_VALUE = re.compile(r"(?i)-----BEGIN .*PRIVATE KEY-----|\\b(api[_ -]?key|access[_ -]?token|password|secret)\\s*[:=]\\s*\\S+|\\bsk_(?:live|test)_[A-Za-z0-9]{8,}\\b|\\bAKIA[0-9A-Z]{16}\\b")
+RESTRICTED_VALUE = re.compile(r"(?i)-----BEGIN .*PRIVATE KEY-----|\b(api[_ -]?key|access[_ -]?token|password|secret)\s*[:=]\s*\S+|\bsk_(?:live|test)_[A-Za-z0-9]{8,}\b|\bAKIA[0-9A-Z]{16}\b")
 
 
 class EvolutionProposalError(ValueError):
