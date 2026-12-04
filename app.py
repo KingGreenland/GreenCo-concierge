@@ -25,6 +25,7 @@ import health_program
 import human_connection_flow
 import owner_auth
 import member_accounts
+import member_identity
 import concierge_evolution
 import connectivity_suggestions
 import email_service
@@ -480,6 +481,29 @@ class Handler(BaseHTTPRequestHandler):
             report["secure_transport"] = secure_concierge_transport.capability_report()
             self.json_response(200, report)
             return
+        if path in ("/api/member/identity", "/api/member/devices", "/api/member/audit"):
+            if not self.same_origin_request():
+                self.member_json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            try:
+                member_accounts.initialize()
+                member_identity.initialize()
+                member_id = self.member_id()
+                if not member_id:
+                    self.member_json_response(401, {"error": "Please sign in to your personal Concierge"})
+                    return
+                if path == "/api/member/identity":
+                    self.member_json_response(200, {
+                        "identity": member_identity.identity_summary(member_id),
+                        "devices": member_identity.list_passkeys(member_id),
+                    })
+                elif path == "/api/member/devices":
+                    self.member_json_response(200, {"devices": member_identity.list_passkeys(member_id)})
+                else:
+                    self.member_json_response(200, {"events": member_identity.list_events(member_id)})
+            except Exception:
+                self.member_json_response(503, {"error": "Your identity records are temporarily unavailable"})
+            return
         if path == "/api/member/me":
             if not self.same_origin_request():
                 self.member_json_response(403, {"error": "Cross-origin request rejected"})
@@ -491,8 +515,10 @@ class Handler(BaseHTTPRequestHandler):
                 if not member:
                     self.member_json_response(401, {"error": "Please sign in to your personal Concierge"})
                     return
+                member_identity.initialize()
+                identity = member_identity.identity_summary(member_id)
                 emergency = member_accounts.get_emergency_profile(member_id)
-                self.member_json_response(200, {"member": member, "emergency_profile": emergency})
+                self.member_json_response(200, {"member": member, "identity": identity, "emergency_profile": emergency})
             except Exception:
                 self.member_json_response(503, {"error": "Member profile service is unavailable"})
             return
@@ -887,6 +913,70 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlparse(self.path).path.rstrip("/")
+        if path.startswith("/api/member/passkeys/"):
+            if not self.same_origin_request():
+                self.member_json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if rate_limited(self.client_address[0], bucket_name="passkey-auth", maximum=8):
+                self.member_json_response(429, {"error": "Too many passkey attempts. Please wait and try again."})
+                return
+            try:
+                member_accounts.initialize()
+                member_identity.initialize()
+                if path == "/api/member/passkeys/login/options":
+                    self.member_json_response(200, member_identity.authentication_options())
+                    return
+                if path == "/api/member/passkeys/login/verify":
+                    payload = self.read_json(16000)
+                    if not isinstance(payload, dict):
+                        raise ValueError("A valid passkey response is required.")
+                    member_id = member_identity.verify_authentication(payload.get("challenge_token"), payload.get("credential"))
+                    token = member_accounts.create_session(member_id)
+                    cookie = member_accounts.SESSION_COOKIE + "=" + token + "; Max-Age=" + str(member_accounts.SESSION_TTL_SECONDS) + "; Path=/; Secure; HttpOnly; SameSite=Strict"
+                    self.member_json_response(200, {"signed_in": True, "identity": member_identity.identity_summary(member_id)}, cookie)
+                    return
+                member_id = self.member_id()
+                if not member_id:
+                    self.member_json_response(401, {"error": "Sign in before enrolling or managing a passkey"})
+                    return
+                if path == "/api/member/passkeys/register/options":
+                    self.member_json_response(200, member_identity.registration_options(member_id))
+                    return
+                if path == "/api/member/passkeys/register/verify":
+                    payload = self.read_json(16000)
+                    if not isinstance(payload, dict):
+                        raise ValueError("A valid passkey response is required.")
+                    result = member_identity.verify_registration(
+                        member_id, payload.get("challenge_token"),
+                        payload.get("credential"), payload.get("label", "This device")
+                    )
+                    self.member_json_response(201, result)
+                    return
+                self.member_json_response(404, {"error": "Passkey route not found"})
+            except (ValueError, PermissionError) as exc:
+                self.member_json_response(400, {"error": str(exc)})
+            except Exception:
+                self.member_json_response(503, {"error": "Passkey authentication is unavailable. Check HTTPS and passkey configuration."})
+            return
+        passkey_revoke = re.fullmatch(r"/api/member/passkeys/([0-9a-f]{64})", path)
+        if passkey_revoke:
+            if self.command != "DELETE":
+                self.member_json_response(405, {"error": "Method not allowed"})
+                return
+            if not self.same_origin_request():
+                self.member_json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            member_id = self.member_id()
+            if not member_id:
+                self.member_json_response(401, {"error": "Sign in to manage your passkeys"})
+                return
+            try:
+                member_identity.initialize()
+                removed = member_identity.revoke_passkey(member_id, passkey_revoke.group(1))
+                self.member_json_response(200 if removed else 404, {"revoked": bool(removed)})
+            except Exception:
+                self.member_json_response(503, {"error": "Passkey could not be revoked"})
+            return
         peer_message_match = re.fullmatch(r"/api/admin/federation/peers/([0-9a-fA-F-]{36})/messages", path)
         peer_revoke_match = re.fullmatch(r"/api/admin/federation/peers/([0-9a-fA-F-]{36})", path)
         peer_retry_match = re.fullmatch(r"/api/admin/federation/peers/([0-9a-fA-F-]{36})/messages/([0-9a-fA-F-]{36})/retry", path)
