@@ -737,7 +737,11 @@ class Handler(BaseHTTPRequestHandler):
                     member_accounts.get_emergency_profile(member_id)
                     if member_feature_enabled(member_id, "emergency_profile_enabled") else None
                 )
-                self.member_json_response(200, {"member": member, "emergency_profile": emergency})
+                self.member_json_response(200, {
+                    "member": member,
+                    "emergency_profile": emergency,
+                    "feature_catalog": concierge_evolution.feature_catalog(),
+                })
             except Exception:
                 self.member_json_response(503, {"error": "Member profile service is unavailable"})
             return
