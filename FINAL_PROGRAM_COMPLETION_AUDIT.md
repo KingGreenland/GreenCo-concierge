@@ -289,7 +289,7 @@ This section supersedes earlier descriptions of PR #28, PR #29/#30 and the centr
 |---|---|---|
 | Model-provider generation | Responses API adapter, consent gate, cost flag and output bounds added | Blocked: API key/model and owner usage approval absent |
 | Artifact delivery | Owner-scoped Postgres storage, 30-day expiry, checksum and download endpoint added | Not deployed; requires database migration on approved integration deployment |
-| Isolated execution | Render Sandboxes SDK 1.5.0 adapter, deny-all egress, bounded runtime/output and cleanup path added | Disabled; no Render API key/workspace credentials or cost approval |
+| Isolated execution | Render Sandboxes SDK 1.13.0 adapter, deny-all egress, bounded runtime/output and cleanup path added | Disabled; no Render API key/workspace credentials or cost approval |
 | Malware scanning | Fail-closed ClamAV INSTREAM scanner and daemon reachability probe | Blocked: no private ClamAV daemon provisioned |
 | Database backup/restore | Encrypted AES-256-GCM custom dump/restore helper and unit tests added | No live backup or restore; external DB access and separate non-production target required |
 | Render health | Application readiness endpoint now reflects configured DB availability | Render health-check setting remains blank; Dashboard change not made |
