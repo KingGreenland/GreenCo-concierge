@@ -597,7 +597,7 @@ This section supersedes any older status statements elsewhere in this document t
 - Requires an existing sandbox group, a pre-imported image in that same group and an explicit compute plan; no default plan, group creation or image import occurs.
 - Every sandbox is created with `NetworkPolicy(type="deny-all")`, bounded runtime and idle timeout, fixed command allowlist, no sandbox environment variables, bounded source/output, and terminate-after-job cleanup. Cleanup failure is treated as job failure.
 - Added four fixed job types: Python syntax, Python unittest, JavaScript syntax and JavaScript tests. No arbitrary user shell commands or package installation.
-- Added durable PostgreSQL member/project-scoped job queue with row-lock/skip-locked claiming, expiring leases, one retry, status history and queued-job cancellation.
+- Added durable PostgreSQL member/project-scoped job queue with row-lock/skip-locked claiming, expiring leases, one retry, status history, queued-job cancellation and owner deletion of completed records/source bundles.
 - Added a separate `sandbox_worker.py` entry point; it must run as a private Render Background Worker and is not deployed. The Render API key remains only in the worker process and is never passed into the sandbox.
 - Added a minimal Python/Node sandbox runtime Dockerfile, member-facing code testing panel, status/job APIs, unit tests and PostgreSQL queue tests.
 - Current Render Sandboxes are public beta. The documented 1c-2g plan charges $0.038/hour for 2 GB memory plus $0.12 per CPU-hour used; no sandbox was created and no spend occurred. See CODE_SANDBOX.md.
