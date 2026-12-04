@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#08160f">
+<meta name="description" content="Manage GreenCo local feature extensions based on this device's available capabilities.">
+<title>GreenCo | Extension Manager</title>
+<style>
+:root{color-scheme:dark;--bg:#08140e;--panel:#102219;--panel2:#142b1e;--line:#294735;--text:#edf6ef;--muted:#a2b5a7;--lime:#baf477;--gold:#e6c36d;--blue:#9dc9f3}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}a{color:var(--lime)}button,input,textarea{font:inherit}.top{height:64px;display:flex;align-items:center;gap:14px;padding:0 max(18px,calc((100% - 1120px)/2));border-bottom:1px solid var(--line);background:#08140ef2;position:sticky;top:0}.brand{font-weight:900;letter-spacing:.16em;text-decoration:none;color:var(--text)}.brand span{color:var(--lime)}.top a:last-child{margin-left:auto;text-decoration:none;border:1px solid var(--line);padding:7px 12px;border-radius:30px;font-size:12px}.wrap{max-width:1120px;margin:30px auto;padding:0 18px 50px}.hero{padding:24px;background:radial-gradient(circle at 95% 0,#315c38 0,transparent 40%),linear-gradient(120deg,#122a1d,#102219);border:1px solid #3b6244;border-radius:18px}.eyebrow{font-size:10px;letter-spacing:.17em;color:var(--lime);font-weight:850;text-transform:uppercase}.hero h1{font-size:clamp(27px,5vw,40px);line-height:1.12;margin:8px 0}.hero p{color:#c5d7c9;max-width:720px;margin:0}.grid{display:grid;grid-template-columns:1fr 1.25fr;gap:16px;margin-top:16px}.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;min-width:0}.panel h2{font-size:16px;margin:0 0 12px}.muted{color:var(--muted);font-size:12px}.metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.metric{background:#0b1a11;border:1px solid #203d2b;border-radius:12px;padding:12px}.metric strong{display:block;font-size:19px;color:var(--lime)}.metric small{color:var(--muted);font-size:10px}.tier{display:inline-flex;padding:5px 9px;border:1px solid #9ccc6c66;border-radius:30px;color:var(--lime);font-size:11px;margin:4px 0 10px}.bar{height:8px;background:#263c2c;border-radius:20px;overflow:hidden;margin:10px 0}.bar span{display:block;height:100%;width:0;background:var(--lime);transition:width .25s}.list{display:grid;gap:10px}.extension{border:1px solid var(--line);border-radius:13px;padding:13px;background:#0c1b12}.exthead{display:flex;gap:12px;align-items:flex-start}.exticon{width:38px;height:38px;flex:none;border-radius:11px;background:#baf47714;display:grid;place-items:center;font-size:19px}.extcopy{flex:1;min-width:0}.extcopy b{display:block;font-size:13px}.extcopy p{margin:3px 0;color:var(--muted);font-size:11px}.extstatus{font-size:9px;color:var(--lime);text-transform:uppercase;letter-spacing:.08em}.toggle{width:42px;height:24px;flex:none;border:1px solid #58774c;border-radius:30px;background:#263c2c;position:relative;cursor:pointer}.toggle:after{content:"";position:absolute;width:16px;height:16px;border-radius:50%;left:3px;top:3px;background:#a2b5a7;transition:transform .15s}.toggle[aria-checked="true"]{background:#527a36;border-color:var(--lime)}.toggle[aria-checked="true"]:after{transform:translateX(18px);background:white}.toggle:disabled{opacity:.3;cursor:not-allowed}.locked{color:var(--gold)}.tools{display:grid;gap:10px;margin-top:14px}.tool{padding:13px;background:#0b1a11;border:1px solid #203d2b;border-radius:12px}.tool h3{font-size:12px;margin:0 0 7px}.tool textarea,.tool input[type=file]{width:100%;border:1px solid var(--line);background:#08140e;color:var(--text);padding:9px;border-radius:9px}.tool textarea{min-height:86px;resize:vertical}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.btn{border:1px solid var(--line);background:#173020;color:var(--text);padding:7px 11px;border-radius:9px;font-size:11px;cursor:pointer}.btn.primary{background:var(--lime);color:#102016;border-color:var(--lime);font-weight:800}.output{font-size:11px;color:var(--blue);overflow-wrap:anywhere;margin-top:8px;white-space:pre-wrap}.thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.thumbs img{width:90px;height:90px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}.foot{margin-top:16px;font-size:10px;color:#82968a}.notice{border-left:3px solid var(--gold);padding:8px 11px;background:#30281955;color:#d3c6a7;font-size:11px;margin-top:12px}@media(max-width:760px){.grid{grid-template-columns:1fr}.wrap{margin-top:16px;padding:0 12px 36px}.hero{padding:19px}.top{height:58px}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="top"><a class="brand" href="/">GREEN<span>CO</span> · EXTENSIONS</a><a href="/">← Back to Concierge</a></header>
+<main class="wrap">
+<section class="hero"><div class="eyebrow">Personal device feature manager</div><h1>Give each device the tools it can comfortably handle.</h1><p>GreenCo checks the capability information your browser makes available, then offers local feature modules suited to this device. A phone can stay lightweight while a more capable laptop unlocks richer local tools. Heavy AI creation remains assigned to the Master Concierge or approved cloud/desktop workers.</p></section>
+<div class="grid">
+<section class="panel"><h2>Device capability profile</h2><div id="tier" class="tier">Assessing this device…</div><div class="metrics"><div class="metric"><strong id="memory">—</strong><small>Reported device memory</small></div><div class="metric"><strong id="cores">—</strong><small>Logical processor threads</small></div><div class="metric"><strong id="storage">—</strong><small>Browser storage estimate</small></div><div class="metric"><strong id="connection">—</strong><small>Connection profile</small></div></div><div class="bar"><span id="capacitybar"></span></div><p id="profile-note" class="muted">Capability assessment runs locally in this browser. GreenCo does not transmit this profile.</p><div class="notice">Browsers report approximate device memory, not currently free RAM. Some mobile browsers—especially iOS Safari—hide this value. When unavailable, GreenCo uses a conservative lightweight profile rather than guessing.</div></section>
+<section class="panel"><h2>Available extensions</h2><p class="muted">Enable or disable the bundled local features. Your choices stay on this device. Extensions requiring more resources unlock automatically when the detected capability profile supports them.</p><div id="extensions" class="list" aria-live="polite"></div></section>
+</div>
+<section class="panel" style="margin-top:16px"><h2>Local feature workspace</h2><p class="muted">These tools run in this browser and demonstrate how installed feature modules behave. They do not upload your files or notes.</p><div class="tools">
+<div class="tool" id="notes-tool"><h3>Quick Notes · lightweight</h3><textarea id="notes" maxlength="20000" placeholder="Write a private note saved on this device…"></textarea><div class="actions"><button class="btn primary" id="save-notes">Save on this device</button><button class="btn" id="clear-notes">Clear local note</button></div><div class="output" id="notes-status" aria-live="polite"></div></div>
+<div class="tool" id="hash-tool"><h3>File Integrity Check · lightweight</h3><input type="file" id="hash-file"><div class="actions"><button class="btn primary" id="hash-button">Calculate SHA-256</button></div><div class="output" id="hash-output" aria-live="polite"></div></div>
+<div class="tool" id="text-tool"><h3>Text & Code Preview · standard device</h3><input type="file" id="text-file" accept=".txt,.md,.json,.csv,.py,.js,.ts,.html,.css,.xml,.yaml,.yml,.log"><div class="output" id="text-output" aria-live="polite"></div></div>
+<div class="tool" id="image-tool"><h3>Image Preview · enhanced device</h3><input type="file" id="image-file" accept="image/*"><div class="thumbs" id="image-output"></div><div class="output" id="image-status"></div></div>
+<div class="tool" id="batch-tool"><h3>Batch Image Preview · high-memory device</h3><input type="file" id="batch-files" accept="image/*" multiple><div class="thumbs" id="batch-output"></div><div class="output" id="batch-status"></div></div>
+</div>
+<p class="foot">Local tools are optional. Do not use this public device for confidential customer material. Browser storage can be cleared by the operating system or browser.</p></section>
+<p class="foot">Privacy: capability assessment, extension preferences, notes and file previews are processed locally. No device fingerprint, telemetry or remote command access is created by this screen. This manager does not install arbitrary executable code or grant remote control.</p>
+</main>
+<script>
+(()=>{
+"use strict";
+const $=id=>document.getElementById(id);
+const catalog=[
+{id:"notes",name:"Quick Notes",icon:"✎",desc:"Private lightweight notes stored in this browser.",min:0,tool:"notes-tool"},
+{id:"hash",name:"File Integrity Check",icon:"⌁",desc:"Calculate a SHA-256 fingerprint for a file you select.",min:0,tool:"hash-tool"},
+{id:"text",name:"Text & Code Preview",icon:"{ }",desc:"Read a selected text or source file locally (up to 2 MB).",min:2,tool:"text-tool"},
+{id:"image",name:"Image Preview",icon:"▧",desc:"Preview one image locally (up to 12 MB).",min:4,tool:"image-tool"},
+{id:"batch",name:"Batch Image Preview",icon:"▦",desc:"Create a small local thumbnail set (up to 8 images, 5 MB each).",min:8,tool:"batch-tool"}
+];
+let tier=0, memory=null, cores=navigator.hardwareConcurrency||null;
+const storeKey="greenco.local.extensions.v1",noteKey="greenco.local.notes.v1";
+const defaults={notes:true,hash:true,text:true,image:true,batch:true};
+let enabled={...defaults};
+try{const saved=JSON.parse(localStorage.getItem(storeKey)||"{}");if(saved&&typeof saved==="object")for(const x of catalog)if(typeof saved[x.id]==="boolean")enabled[x.id]=saved[x.id];}catch(_){}
+function assess(){
+ memory=Number.isFinite(navigator.deviceMemory)&&navigator.deviceMemory>0?Number(navigator.deviceMemory):null;
+ const storage=navigator.storage&&navigator.storage.estimate?null:null;
+ if(memory===null)tier=0;
+ else if(memory>=8&&(cores===null||cores>=6))tier=8;
+ else if(memory>=4&&(cores===null||cores>=4))tier=4;
+ else if(memory>=2)tier=2;
+ else tier=0;
+ $("memory").textContent=memory===null?"Not exposed":memory+" GB approx.";
+ $("cores").textContent=cores===null?"Not exposed":String(cores);
+ const conn=navigator.connection||navigator.mozConnection||navigator.webkitConnection;
+ $("connection").textContent=conn?(conn.effectiveType||conn.type||"Available"):"Not exposed";
+ $("tier").textContent=tier===8?"High capacity · 8 GB+":tier===4?"Enhanced · 4 GB+":tier===2?"Standard · 2 GB+":"Lightweight · conservative";
+ $("capacitybar").style.width=tier===8?"100%":tier===4?"68%":tier===2?"40%":"18%";
+ $("profile-note").textContent=memory===null?"This browser does not expose RAM capacity. Lightweight features are available; higher-memory features stay locked until a supported capability signal is available.":"Detected an approximate "+memory+" GB device-memory class. Features are enabled by capacity class, not current free RAM.";
+ if(navigator.storage&&navigator.storage.estimate)navigator.storage.estimate().then(x=>{$("storage").textContent=x.quota?Math.round(x.quota/1024/1024)+" MB quota":"Not exposed";}).catch(()=>$("storage").textContent="Not exposed");
+ else $("storage").textContent="Not exposed";
+ render();
+}
+function render(){
+ const host=$("extensions");host.textContent="";
+ for(const item of catalog){
+  const unlocked=tier>=item.min,active=unlocked&&enabled[item.id];
+  const card=document.createElement("div");card.className="extension";
+  const head=document.createElement("div");head.className="exthead";
+  const icon=document.createElement("div");icon.className="exticon";icon.textContent=item.icon;
+  const copy=document.createElement("div");copy.className="extcopy";
+  const name=document.createElement("b");name.textContent=item.name;
+  const desc=document.createElement("p");desc.textContent=item.desc;
+  const status=document.createElement("span");status.className="extstatus"+(!unlocked?" locked":"");status.textContent=!unlocked?"Requires approx. "+item.min+" GB device-memory class":active?"Enabled on this device":"Available · disabled";
+  copy.append(name,desc,status);
+  const toggle=document.createElement("button");toggle.className="toggle";toggle.type="button";toggle.setAttribute("role","switch");toggle.setAttribute("aria-label","Enable "+item.name);toggle.setAttribute("aria-checked",String(active));toggle.disabled=!unlocked;toggle.addEventListener("click",()=>{enabled[item.id]=!enabled[item.id];try{localStorage.setItem(storeKey,JSON.stringify(enabled));}catch(_){}render();});
+  head.append(icon,copy,toggle);card.append(head);host.append(card);
+  $(item.tool).hidden=!active;
+ }
+}
+try{$("notes").value=localStorage.getItem(noteKey)||"";}catch(_){}
+$("save-notes").addEventListener("click",()=>{try{localStorage.setItem(noteKey,$("notes").value);$("notes-status").textContent="Saved locally on this device.";}catch(_){$("notes-status").textContent="Local storage is unavailable or full.";}});
+$("clear-notes").addEventListener("click",()=>{try{localStorage.removeItem(noteKey);}catch(_){}$("notes").value="";$("notes-status").textContent="Local note cleared."});
+$("hash-button").addEventListener("click",async()=>{const f=$("hash-file").files[0];if(!f){$("hash-output").textContent="Choose a file first.";return;}if(!crypto.subtle){$("hash-output").textContent="Secure browser cryptography is unavailable.";return;}if(f.size>25*1024*1024){$("hash-output").textContent="Choose a file no larger than 25 MB.";return;}try{const digest=await crypto.subtle.digest("SHA-256",await f.arrayBuffer());const hex=[...new Uint8Array(digest)].map(x=>x.toString(16).padStart(2,"0")).join("");$("hash-output").textContent=f.name+" · "+f.size+" bytes\nSHA-256: "+hex;}catch(_){$("hash-output").textContent="Could not calculate this file's fingerprint.";}});
+$("text-file").addEventListener("change",async()=>{const f=$("text-file").files[0];if(!f)return;if(f.size>2*1024*1024){$("text-output").textContent="File exceeds the 2 MB preview limit.";return;}try{$("text-output").textContent=(await f.text()).slice(0,30000);}catch(_){$("text-output").textContent="Could not read this file.";}});
+let imageUrl=null;
+$("image-file").addEventListener("change",()=>{const f=$("image-file").files[0];$("image-output").textContent="";if(imageUrl)URL.revokeObjectURL(imageUrl);imageUrl=null;if(!f)return;if(!f.type.startsWith("image/")||f.size>12*1024*1024){$("image-status").textContent="Choose an image no larger than 12 MB.";return;}imageUrl=URL.createObjectURL(f);const img=document.createElement("img");img.alt="Selected local image preview";img.src=imageUrl;$("image-output").append(img);$("image-status").textContent=f.name+" · previewed locally."});
+const batchUrls=[];
+$("batch-files").addEventListener("change",()=>{for(const u of batchUrls)URL.revokeObjectURL(u);batchUrls.length=0;$("batch-output").textContent="";const files=[...$("batch-files").files];if(files.length>8){$("batch-status").textContent="Select no more than 8 images.";return;}if(files.some(f=>!f.type.startsWith("image/")||f.size>5*1024*1024)){$("batch-status").textContent="Each selected image must be 5 MB or smaller.";return;}for(const f of files){const u=URL.createObjectURL(f);batchUrls.push(u);const img=document.createElement("img");img.alt="Local thumbnail: "+f.name;img.src=u;$("batch-output").append(img);} $("batch-status").textContent=files.length+" local thumbnails created."});
+assess();
+})();
+</script>
+</body></html>
