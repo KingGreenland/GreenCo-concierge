@@ -16,7 +16,7 @@ class PictureStudioTests(unittest.TestCase):
             create_observation_picture(second, width=320, height=180, seed=9)
             self.assertEqual(result["status"], "picture_created")
             self.assertTrue(result["original_asset"])
-            self.assertFalse(result["photorealistic"])
+            self.assertFalse(result["photorealistic"])\n            self.assertEqual(result["texture_model"], "multi_scale_smooth_value_noise")
             self.assertEqual(first.read_bytes(), second.read_bytes())
             self.assertTrue(first.read_bytes().startswith(b"P6\n320 180\n255\n"))
 
@@ -56,6 +56,14 @@ class PictureStudioTests(unittest.TestCase):
             self.assertTrue(result["quality_report"]["passed"])
             self.assertFalse(result["generative_video"])
             self.assertFalse(result["published"])
+
+    def test_never_overwrites_an_existing_picture(self):
+        with tempfile.TemporaryDirectory() as folder:
+            picture = Path(folder) / "keep.ppm"
+            picture.write_bytes(b"preserve-this")
+            with self.assertRaisesRegex(FileExistsError, "never overwritten"):
+                create_observation_picture(picture, width=320, height=180)
+            self.assertEqual(picture.read_bytes(), b"preserve-this")
 
     def test_rejects_unsafe_dimensions_and_seed(self):
         with tempfile.TemporaryDirectory() as folder:
