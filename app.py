@@ -457,7 +457,9 @@ class Handler(BaseHTTPRequestHandler):
             return
         member_project_match = re.fullmatch(r"/api/member/projects/([0-9a-fA-F-]{36})", path)
         if path == "/api/member/projects/capabilities":
-            self.member_json_response(200, member_projects.capability_status())
+            capabilities = member_projects.capability_status()
+            capabilities["files"] = project_files.capability_status()
+            self.member_json_response(200, capabilities)
             return
         if path == "/api/member/projects" or member_project_match:
             if not self.same_origin_request():
