@@ -31,6 +31,10 @@ ALLOWED_FIELDS = {
         "ai_assistance_enabled", "research_enabled", "code_testing_enabled",
         "emergency_profile_enabled",
     },
+    "feature_licenses": {
+        "project_workspace_accepted", "business_operations_accepted",
+        "file_uploads_accepted", "emergency_profile_accepted",
+    },
 }
 ENUMS = {
     "tone": {"warm", "direct", "professional", "casual", "encouraging"},
@@ -90,6 +94,8 @@ def validate_preferences(value):
                 "project_workspace_enabled", "business_operations_enabled", "file_uploads_enabled",
                 "ai_assistance_enabled", "research_enabled", "code_testing_enabled",
                 "emergency_profile_enabled",
+                "project_workspace_accepted", "business_operations_accepted",
+                "file_uploads_accepted", "emergency_profile_accepted",
             }:
                 if not isinstance(item, bool):
                     raise ValueError(field + " must be true or false.")
@@ -138,6 +144,105 @@ FEATURE_DEFAULTS = {
     "code_testing_enabled": False,
     "emergency_profile_enabled": False,
 }
+
+
+FEATURE_CATALOG = {
+    "project_workspace_enabled": {
+        "name": "Personal Project Workspace",
+        "license": "GreenCo Member Beta License v1",
+        "license_version": "1",
+        "price": "$0 additional feature fee during beta",
+        "billing": "Included with a GreenCo member account; fair-use limits may apply.",
+        "activation_available": True,
+        "acceptance_key": "project_workspace_accepted",
+    },
+    "business_operations_enabled": {
+        "name": "Business Operations Workspace",
+        "license": "GreenCo Business Workspace Beta License v1",
+        "license_version": "1",
+        "price": "$0 additional feature fee during beta",
+        "billing": "Planning workspace only; external actions and third-party costs are excluded.",
+        "activation_available": True,
+        "acceptance_key": "business_operations_accepted",
+    },
+    "file_uploads_enabled": {
+        "name": "Project File and Artifact Uploads",
+        "license": "GreenCo Project File Handling Beta License v1",
+        "license_version": "1",
+        "price": "$0 additional feature fee during beta",
+        "billing": "No per-upload charge currently configured; file-size and storage limits apply.",
+        "activation_available": True,
+        "acceptance_key": "file_uploads_accepted",
+    },
+    "ai_assistance_enabled": {
+        "name": "AI Project Assistance",
+        "license": "GreenCo AI Service License — not yet issued",
+        "license_version": None,
+        "price": "Not published; usage-based pricing has not been configured",
+        "billing": "Model-provider charges and GreenCo service pricing must be disclosed before activation.",
+        "activation_available": False,
+        "acceptance_key": None,
+        "blocked_reason": "Pricing, provider-data consent, spend limits and payment billing are not configured.",
+    },
+    "research_enabled": {
+        "name": "Research Connectors",
+        "license": "GreenCo Research Connector License — not yet issued",
+        "license_version": None,
+        "price": "Not published; provider and usage charges have not been configured",
+        "billing": "Provider availability and any pass-through costs must be disclosed before activation.",
+        "activation_available": False,
+        "acceptance_key": None,
+        "blocked_reason": "Provider pricing, customer terms and billing controls are not configured.",
+    },
+    "code_testing_enabled": {
+        "name": "Isolated Code Testing",
+        "license": "GreenCo Code Execution License — not yet issued",
+        "license_version": None,
+        "price": "Not published; compute pricing has not been configured",
+        "billing": "Sandbox compute and execution limits must be disclosed before activation.",
+        "activation_available": False,
+        "acceptance_key": None,
+        "blocked_reason": "Runner availability, compute pricing and billing controls are not configured.",
+    },
+    "emergency_profile_enabled": {
+        "name": "Emergency Profile Access",
+        "license": "GreenCo Optional Emergency Profile License v1",
+        "license_version": "1",
+        "price": "$0 additional feature fee",
+        "billing": "Optional encrypted member storage; no monitoring or emergency dispatch service.",
+        "activation_available": True,
+        "acceptance_key": "emergency_profile_accepted",
+    },
+}
+
+
+def feature_catalog():
+    """Return the server-owned license and price catalog for member settings."""
+    return {key: dict(value) for key, value in FEATURE_CATALOG.items()}
+
+
+def feature_activation_errors(current_preferences, requested_preferences):
+    """Require license acceptance and commercial readiness for new activations."""
+    requested = validate_preferences(requested_preferences or {})
+    if "features" not in requested:
+        return []
+    current = feature_settings(current_preferences or {})
+    next_features = dict(current)
+    next_features.update(requested["features"])
+    licenses = dict((current_preferences or {}).get("feature_licenses") or {})
+    licenses.update(requested.get("feature_licenses", {}))
+    errors = []
+    for feature, enabled in requested["features"].items():
+        if not enabled or current.get(feature) is True:
+            continue
+        catalog = FEATURE_CATALOG[feature]
+        if not catalog["activation_available"]:
+            errors.append(catalog["name"] + " cannot be activated: " + catalog["blocked_reason"])
+            continue
+        acceptance_key = catalog.get("acceptance_key")
+        if not acceptance_key or licenses.get(acceptance_key) is not True:
+            errors.append("Accept the " + catalog["license"] + " before activating " + catalog["name"] + ".")
+    return errors
 
 
 def feature_settings(preferences):
