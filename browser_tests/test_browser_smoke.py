@@ -65,6 +65,17 @@ class BrowserSmokeTests(unittest.TestCase):
         self.assertEqual(requests, [])
         self.assertTrue(self.page.locator("#gc-provider-consent").is_visible())
 
+    def test_program_studio_has_no_horizontal_overflow_on_small_phones(self):
+        for width, height in ((320, 568), (360, 800), (390, 844)):
+            with self.subTest(width=width, height=height):
+                self.page.set_viewport_size({"width": width, "height": height})
+                response = self.page.goto(BASE_URL + "/programs", wait_until="networkidle")
+                self.assertEqual(response.status, 200)
+                dimensions = self.page.evaluate(
+                    "() => ({client: document.documentElement.clientWidth, scroll: document.documentElement.scrollWidth})"
+                )
+                self.assertLessEqual(dimensions["scroll"], dimensions["client"] + 2, str(dimensions))
+
     def test_mobile_viewport_has_no_horizontal_overflow(self):
         self.page.set_viewport_size({"width": 390, "height": 844})
         self.page.goto(BASE_URL, wait_until="networkidle")
