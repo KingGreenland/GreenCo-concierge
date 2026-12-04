@@ -19,6 +19,8 @@
 
 
 .project-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px;margin-top:14px}.project-card{border:1px solid #dbe5d9;border-radius:12px;padding:14px;background:#fbfdfb;min-width:0}.project-card h3{margin:0 0 6px;overflow-wrap:anywhere}.project-card p{margin:7px 0;overflow-wrap:anywhere}.project-meta{font-size:.85rem;color:#5a695e}.project-status{display:inline-block;border-radius:999px;padding:3px 9px;background:#e8f0e5;color:#244b30;font-size:.8rem;font-weight:700}.project-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}.project-actions button{margin:0}.project-detail{border-top:1px solid #dbe5d9;margin-top:12px;padding-top:10px}.project-detail ol{padding-left:20px}.project-detail li{margin:6px 0}.project-empty{padding:18px;border:1px dashed #b7c7b5;border-radius:12px;color:#5a695e}.project-form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}.project-card button:focus-visible,#project-create button:focus-visible{outline:3px solid #6aa5db;outline-offset:2px}
+
+.project-files{border-top:1px solid #dbe5d9;margin-top:12px;padding-top:10px}.project-files ul{padding-left:20px;margin:8px 0}.project-files li{margin:7px 0;overflow-wrap:anywhere}.project-files a{color:#214d31;text-decoration:underline;font-weight:650}.project-files input[type=file]{max-width:100%;font:inherit;font-size:.9rem}.project-files button{font-size:.85rem;padding:7px 10px}
 </style></head><body>
 <header><a href="/">GreenCo Global</a> · <a href="#settings">Settings</a><h1>My Personal Concierge</h1><p>Build a private Concierge that adapts to your communication style, interests, goals and needs.</p></header>
 <div id="status" role="status" aria-live="polite">Checking account service…</div>
@@ -189,7 +191,55 @@ function renderProjects(projects){
     catch(error){projectMessage.textContent=error.message;}
    },true));
   }
-  card.append(actions,detail);projectList.append(card);
+  const fileArea=node("div",undefined,"project-files");
+  fileArea.append(node("strong","Project files and references"));
+  const fileList=node("ul");
+  fileList.setAttribute("aria-live","polite");
+  fileArea.append(fileList);
+  const uploadRow=node("div",undefined,"project-actions");
+  const fileInput=document.createElement("input");
+  fileInput.type="file";
+  fileInput.accept=".png,.jpg,.jpeg,.gif,.webp,.pdf,.docx,.xlsx,.pptx,.txt,.md,.csv,.json,.yaml,.yml,.py,.js,.html,.css,.xml,.dxf,.stl,.step,.stp,.obj,.mtl";
+  fileInput.setAttribute("aria-label","Choose a project file");
+  fileInput.style.maxWidth="100%";
+  const uploadButton=projectButton("Upload selected file",async()=>{
+   const file=fileInput.files&&fileInput.files[0];
+   if(!file){projectMessage.textContent="Choose a file first.";return;}
+   if(file.size>10*1024*1024){projectMessage.textContent="Each attachment must be 10 MB or smaller.";return;}
+   uploadButton.disabled=true;uploadButton.textContent="Uploading…";
+   try{
+    const form=new FormData();form.append("file",file);
+    const response=await fetch("/api/member/projects/"+encodeURIComponent(project.project_id)+"/files",{method:"POST",credentials:"same-origin",body:form});
+    const result=await response.json().catch(()=>({}));
+    if(!response.ok)throw new Error(result.error||"The file could not be uploaded.");
+    fileInput.value="";
+    projectMessage.textContent="File saved privately. It remains quarantined until security scanning is configured.";
+    await refreshFiles();
+   }catch(error){projectMessage.textContent=error.message;}
+   finally{uploadButton.disabled=false;uploadButton.textContent="Upload selected file";}
+  },true);
+  uploadRow.append(fileInput,uploadButton);fileArea.append(uploadRow);
+  async function refreshFiles(){
+   try{
+    const data=await api("/api/member/projects/"+encodeURIComponent(project.project_id)+"/files");
+    fileList.replaceChildren();
+    if(!(data.files||[]).length){fileList.append(node("li","No attachments yet."));return;}
+    for(const file of data.files){
+     const item=node("li");
+     const link=node("a",file.original_filename);
+     link.href="/api/member/projects/"+encodeURIComponent(project.project_id)+"/files/"+encodeURIComponent(file.file_id);
+     link.download=file.original_filename;
+     item.append(link,node("span"," · "+Math.ceil(file.size_bytes/1024)+" KB · Quarantined; AI access is off.","project-meta"));
+     item.append(projectButton("Delete",async()=>{
+      if(!window.confirm("Delete "+file.original_filename+" from this project?"))return;
+      try{await api("/api/member/projects/"+encodeURIComponent(project.project_id)+"/files/"+encodeURIComponent(file.file_id),"DELETE",{});await refreshFiles();projectMessage.textContent="Attachment deleted.";}
+      catch(error){projectMessage.textContent=error.message;}
+     },true));
+     fileList.append(item);
+    }
+   }catch(error){fileList.replaceChildren(node("li","Attachments could not be loaded: "+error.message));}
+  }
+  card.append(actions,detail,fileArea);projectList.append(card);refreshFiles();
  }
 }
 async function loadProjects(){
