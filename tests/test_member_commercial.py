@@ -60,6 +60,19 @@ class MemberCommercialTests(unittest.TestCase):
                 commission_base_minor=100, currency="USD"
             )
 
+    def test_sale_association_uses_eligible_commission_base(self):
+        with patch("member_commercial.record_commercial_event", return_value="sale-event") as record:
+            result = member_commercial.associate_sale(
+                "member", "vendor-order-42", 12500, 10000, "USD",
+                source_type="external_vendor_sale",
+            )
+        self.assertEqual(result, "sale-event")
+        args = record.call_args
+        self.assertEqual(args.args[1:4], ("sale:vendor-order-42", "sale.attributed", "external_vendor_sale"))
+        self.assertEqual(args.kwargs["gross_amount_minor"], 12500)
+        self.assertEqual(args.kwargs["commission_base_minor"], 10000)
+        self.assertEqual(args.kwargs["currency"], "USD")
+
     def test_creation_and_communication_are_distinct_associations(self):
         with patch("member_commercial.record_commercial_event", side_effect=["c1", "m1"]) as record:
             self.assertEqual(member_commercial.associate_creation("member", "creation-1"), "c1")
