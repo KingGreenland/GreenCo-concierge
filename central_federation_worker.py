@@ -308,12 +308,6 @@ class PostgresQueueStore:
                 ON CONFLICT (company_id, message_id) DO NOTHING
                 RETURNING message_id::text AS message_id
             """, (company_id, message_id, json.dumps(payload))).fetchone()
-            if not row:
-                conn.execute("""
-                    UPDATE central_federation_peer_replies SET acknowledged_at = NULL
-                    WHERE company_id = %s::uuid AND message_id = %s::uuid
-                      AND acknowledged_at IS NOT NULL
-                """, (company_id, message_id))
         return bool(row)
 
     def mark_reply_acknowledged(self, company_id: str, message_id: str):
