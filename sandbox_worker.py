@@ -76,12 +76,21 @@ def run_worker():
     status = sandbox_runner.capability_status()
     if not status["enabled"]:
         raise SystemExit("Sandbox worker cannot start: owner approval or Render sandbox configuration is incomplete.")
+    try:
+        sandbox_runner.validate_config(sandbox_runner.load_config(), require_api_key=True)
+    except sandbox_runner.SandboxDisabled as exc:
+        raise SystemExit("Sandbox worker cannot start: its private Render credentials or resource configuration are incomplete.") from exc
     signal.signal(signal.SIGTERM, _stop)
     signal.signal(signal.SIGINT, _stop)
     worker_id = _worker_id()
+    project_jobs.record_worker_heartbeat(worker_id, "ready")
+    last_heartbeat = time.monotonic()
     logger.info("GreenCo isolated-code worker started")
     while not _STOP:
         try:
+            if time.monotonic() - last_heartbeat >= 30:
+                project_jobs.record_worker_heartbeat(worker_id, "ready")
+                last_heartbeat = time.monotonic()
             job = project_jobs.claim_next_job(worker_id)
             if job is None:
                 time.sleep(2)
@@ -90,6 +99,10 @@ def run_worker():
         except Exception:
             logger.exception("Sandbox worker queue operation failed")
             time.sleep(5)
+    try:
+        project_jobs.record_worker_heartbeat(worker_id, "stopping")
+    except Exception:
+        logger.exception("Could not record sandbox worker shutdown heartbeat")
     logger.info("GreenCo isolated-code worker stopped")
 
 
