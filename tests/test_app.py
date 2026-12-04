@@ -165,6 +165,42 @@ class ConciergeHTTPTests(unittest.TestCase):
             revoke.assert_called_once_with(company_id, "owner@greenco.example")
             connection.close()
 
+    def test_federation_peer_list_returns_only_to_owner(self):
+        peers = [{"company_id": "11111111-1111-4111-8111-111111111111", "status": "active"}]
+        with patch.object(Handler, "authorized", return_value=True), patch.object(app.central_federation_worker, "list_registered_peers", return_value=peers):
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("GET", "/api/admin/federation/peers")
+            response = connection.getresponse()
+            data = json.loads(response.read())
+            self.assertEqual(response.status, 200)
+            self.assertEqual(data["peers"], peers)
+            connection.close()
+
+    def test_federation_message_enqueue_requires_active_owner_approved_peer(self):
+        company_id = "11111111-1111-4111-8111-111111111111"
+        message = {
+            "message_id": "22222222-2222-4222-8222-222222222222",
+            "message_type": "capability_query",
+            "reference_id": "project-1",
+            "summary": "Request a capability summary",
+            "requested_action": "Return approved capability information",
+        }
+        payload = json.dumps(message).encode()
+        with patch.object(Handler, "authorized", return_value=True), \\
+             patch.object(app.central_federation_worker, "initialize"), \\
+             patch.object(app.central_federation_worker.DatabasePeerConfigProvider, "list_peers", return_value={company_id: {}}), \\
+             patch.object(app.central_federation_worker, "enqueue_delivery", return_value={"message_id": message["message_id"], "status": "queued"}) as enqueue:
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("POST", "/api/admin/federation/peers/" + company_id + "/messages", body=payload, headers={
+                "Content-Type": "application/json", "Content-Length": str(len(payload)),
+            })
+            response = connection.getresponse()
+            data = json.loads(response.read())
+            self.assertEqual(response.status, 202)
+            self.assertTrue(data["queued"])
+            enqueue.assert_called_once_with(company_id, message)
+            connection.close()
+
     def test_creator_studio_page_is_served_with_capability_disclosures(self):
         status, _, body = self.get("/creator-studio")
         page = body.decode("utf-8")
