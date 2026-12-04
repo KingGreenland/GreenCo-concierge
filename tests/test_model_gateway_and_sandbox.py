@@ -120,7 +120,7 @@ class ModelGatewayTests(unittest.TestCase):
             }],
         })
         result = model_gateway.generate_source(self.payload(), opener=opener)
-        self.assertEqual(result["source"], "first line\\nsecond line\\n")
+        self.assertEqual(result["source"], "first line\nsecond line\n")
 
     def test_incomplete_provider_response_is_not_saved_as_source(self):
         opener = _Opener({"status": "incomplete", "output": [{"type": "message", "content": [{"type": "output_text", "text": "print('partial')"}]}]})
