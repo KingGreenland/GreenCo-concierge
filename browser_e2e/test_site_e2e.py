@@ -67,6 +67,8 @@ class BrowserAcceptance(unittest.TestCase):
                 cls.server.wait(timeout=5)
             except subprocess.TimeoutExpired:
                 cls.server.kill()
+            if getattr(cls, "server_log_handle", None):
+                cls.server_log_handle.close()
             cls.server_log.flush()
             cls.server_log.close()
             if cls.server_log_path.exists():
@@ -200,9 +202,11 @@ class BrowserAcceptance(unittest.TestCase):
             ) as preference_response:
                 page.locator("#personalization-settings button").click()
             saved = preference_response.value
+            server_log = self.server_log_path.read_text(encoding="utf-8")
             self.assertEqual(
                 saved.status, 200,
-                f"Preference save API failed: HTTP {saved.status} {saved.text()}",
+                f"Preference save API failed: HTTP {saved.status} {saved.text()}\\n"
+                f"Local server diagnostic: {server_log[-5000:]}",
             )
             self.assertIn(
                 "Personalization settings saved.",
