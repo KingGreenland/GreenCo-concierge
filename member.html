@@ -32,7 +32,24 @@
 <section id="external-access">
 <h2>Connected services and access permissions</h2>
 <p class="muted">Your Concierge may access external services only when you explicitly authorize a specific resource for a specific task. Review active, expired and revoked permissions below. Revoking a permission blocks future access through integrations that enforce this permission check.</p>
-<div id="access-grants-list" aria-live="polite"><p class="muted">Loading your access permissions…</p></div>
+<form id="access-grant-request" style="border:1px solid #dbe5d9;border-radius:10px;padding:14px;margin:12px 0">
+<h3>Authorize a specific task</h3>
+<p class="muted">Only authorize a resource you selected or identified. This permission does not extend to unrelated files, accounts or activity.</p>
+<label>Resource type</label><select name="resource_type" required><option value="cloud_folder">Selected cloud folder</option><option value="cloud_file">Selected cloud file</option><option value="email_account">Email account</option><option value="calendar">Calendar</option><option value="cad_workspace">CAD workspace</option><option value="automation_endpoint">Automation endpoint</option><option value="external_api">Website or external API</option></select>
+<label>Exact resource reference (for example, selected folder ID, website host or email recipient)</label><input name="resource_ref" maxlength="512" required>
+<label>What task is this for?</label><input name="purpose" maxlength="240" required>
+<fieldset><legend>Allowed actions</legend>
+<label><input style="width:auto" type="checkbox" name="action" value="read"> Read</label>
+<label><input style="width:auto" type="checkbox" name="action" value="create"> Create</label>
+<label><input style="width:auto" type="checkbox" name="action" value="update"> Update</label>
+<label><input style="width:auto" type="checkbox" name="action" value="delete"> Delete</label>
+<label><input style="width:auto" type="checkbox" name="action" value="send"> Send</label>
+<label><input style="width:auto" type="checkbox" name="action" value="execute"> Execute</label>
+</fieldset>
+<label><input style="width:auto" type="checkbox" name="persistent"> I explicitly want this permission to persist beyond this task (maximum 30 days)</label>
+<label><input style="width:auto" type="checkbox" name="confirmed" required> I confirm this exact resource, purpose and action scope</label>
+<button type="submit">Grant this permission</button>
+</form><div id="access-grants-list" aria-live="polite"><p class="muted">Loading your access permissions…</p></div>
 <button type="button" id="refresh-access-grants" class="secondary">Refresh permissions</button>
 </section>
 <section><h2>Backup account recovery codes</h2><p class="muted">Generate a fresh set after signing in. Your current password is required. Each code works once and all remaining codes are invalidated after any backup-code recovery. Store them offline; GreenCo cannot display them again.</p><form id="generate-recovery-codes"><label>Current password</label><input name="current_password" type="password" required autocomplete="current-password"><button>Generate new backup codes</button></form><pre id="recovery-codes-output" class="hidden" style="white-space:pre-wrap;overflow-wrap:anywhere;background:#edf5e9;padding:12px;border-radius:8px"></pre></section><section id="concierge-recovery"><h2>Concierge recovery and device transfer</h2>
@@ -165,6 +182,29 @@ async function loadAccessGrants(){
  }catch(error){box.textContent="Your access permissions could not be loaded. Sign in again or retry later.";}
 }
 document.getElementById("refresh-access-grants").addEventListener("click",loadAccessGrants);
+
+document.getElementById("access-grant-request").addEventListener("submit",async event=>{
+ event.preventDefault();
+ const form=event.currentTarget, data=new FormData(form);
+ const actions=data.getAll("action");
+ if(!actions.length){say("Select at least one permitted action.");return;}
+ const persistent=data.get("persistent")==="on";
+ const payload={resource_type:data.get("resource_type"),resource_ref:data.get("resource_ref"),purpose:data.get("purpose"),actions,persistent,confirmed:data.get("confirmed")==="on"};
+ if(persistent){
+  const days=window.prompt("Persistent permission duration in days (1–30). Enter 30 for the maximum:", "30");
+  if(days===null)return;
+  const n=Number(days);
+  if(!Number.isInteger(n)||n<1||n>30){say("Enter a whole number from 1 to 30.");return;}
+  payload.duration_seconds=n*86400;
+ }else{payload.duration_seconds=3600;}
+ try{
+  await api("/api/member/access-grants","POST",payload);
+  form.reset();
+  await loadAccessGrants();
+  say("The specific permission was granted and recorded. You can revoke it below.");
+ }catch(error){say(error.message);}
+});
+
 
 const resetToken=new URLSearchParams(window.location.search).get("token");
 if(resetToken){document.getElementById("reset-panel").classList.remove("hidden");document.getElementById("auth").classList.remove("hidden");}
