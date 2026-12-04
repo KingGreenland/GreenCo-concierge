@@ -625,6 +625,13 @@ class Handler(BaseHTTPRequestHandler):
             except OSError:
                 self.respond(500, "text/plain", "Creator Studio is unavailable", no_store=True)
             return
+        if path in ("/media-creator", "/media-creator.html"):
+            try:
+                page = (ROOT / "media-creator.html").read_text(encoding="utf-8")
+                self.respond(200, "text/html", page, no_store=True)
+            except OSError:
+                self.respond(500, "text/plain", "Media Creator is unavailable", no_store=True)
+            return
         if path == "/api/creator/learning/status":
             self.json_response(200, creator_agent.learning_report())
             return
