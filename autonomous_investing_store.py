@@ -13,6 +13,8 @@ from datetime import datetime, timezone
 import database
 
 DISCLOSURE_VERSION = "autonomous-investing-paper-1.0"
+PAPER_ASSET_CLASSES = {"equities", "fixed_income", "funds_etfs", "foreign_exchange", "digital_assets", "commodities", "indices"}
+
 PAPER_DISCLOSURES = (
     "paper_trading_uses_simulated_funds",
     "simulated_results_are_not_real_returns",
@@ -133,6 +135,8 @@ def set_mode(member_id, mode: str, risk_policy: dict | None = None,
         raise AutonomousStoreError(str(exc)) from exc
     if risk_policy.get("allow_margin") is True or risk_policy.get("allow_short_selling") is True:
         raise AutonomousStoreError("Margin and short selling are disabled in the paper foundation.")
+    if not set(policy.allowed_asset_classes).issubset(PAPER_ASSET_CLASSES):
+        raise AutonomousStoreError("The current paper simulator does not support derivatives or this market category.")
     normalized = {
         "max_daily_loss_fraction": policy.max_daily_loss_fraction,
         "max_total_drawdown_fraction": policy.max_total_drawdown_fraction,
@@ -164,6 +168,8 @@ def save_paper_run(member_id, strategy: str, asset_class: str, bars: list, resul
     prefs = get_preferences(member_id)
     if prefs.get("mode") != "paper_autonomous":
         raise AutonomousStoreError("Enable paper autonomous mode and accept its disclosures before running simulations.")
+    if asset_class not in PAPER_ASSET_CLASSES:
+        raise AutonomousStoreError("This market category is not supported by the current single-instrument paper simulator.")
     if asset_class not in (prefs.get("risk_policy") or {}).get("allowed_asset_classes", []):
         raise AutonomousStoreError("This market category is not included in your approved paper-trading mandate.")
     serialized = json.dumps(bars, sort_keys=True, separators=(",", ":"), default=str).encode("utf-8")
@@ -176,6 +182,7 @@ def save_paper_run(member_id, strategy: str, asset_class: str, bars: list, resul
         "halted_by_drawdown_limit", "risk_limits", "disclaimer"
     )}
     summary["dataset_sha256"] = digest
+    summary["asset_class"] = asset_class
     summary["execution_type"] = "simulation_only"
     with database.connection() as conn:
         conn.execute("""
