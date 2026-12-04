@@ -6,7 +6,8 @@ No worker or scanner is activated by this module itself.
 import json
 
 import file_scanner
-import project_files\nimport project_artifacts
+import project_files
+import project_artifacts
 
 
 def scan_pending_files(limit=10):
