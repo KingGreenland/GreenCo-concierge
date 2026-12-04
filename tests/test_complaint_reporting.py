@@ -52,6 +52,17 @@ class ComplaintValidationTests(unittest.TestCase):
         with self.assertRaises(cr.ComplaintValidationError):
             cr._evidence_items([{"filename": "large.bin", "media_type": "application/octet-stream", "content_base64": encoded}])
 
+    def test_valid_report_fails_closed_without_encryption_key(self):
+        payload = {
+            "reporter_name": "Reporter",
+            "reporter_email": "reporter@example.com",
+            "incident_type": "scam",
+            "description": "A synthetic report.",
+        }
+        with patch.dict("os.environ", {"COMPLAINT_DATA_ENCRYPTION_KEY": ""}):
+            with self.assertRaises(cr.ComplaintEncryptionUnavailable):
+                cr.create_report(payload)
+
     def test_financial_loss_requires_currency(self):
         with self.assertRaisesRegex(cr.ComplaintValidationError, "Currency is required"):
             cr.create_report({
