@@ -89,7 +89,7 @@ def _text(value, field, limit, required=False):
         raise ProjectValidationError(f"{field} is required.")
     if len(value) > limit:
         raise ProjectValidationError(f"{field} must be {limit} characters or fewer.")
-    if any(ord(ch) < 32 and ch not in "\\n\\t\\r" for ch in value):
+    if any(ord(ch) < 32 and ch not in "\n\t\r" for ch in value):
         raise ProjectValidationError(f"{field} contains unsupported control characters.")
     return value
 
@@ -112,7 +112,9 @@ def validate_brief(payload):
         raise ProjectValidationError("Provide a project brief.")
     title = _text(payload.get("title"), "Title", MAX_TITLE, required=True)
     description = _text(payload.get("description"), "Description", MAX_DESCRIPTION, required=True)
-    category = _text(payload.get("category", "custom"), "Category", 48) or "custom"
+    if "category" in payload and not isinstance(payload["category"], str):
+        raise ProjectValidationError("Category must be text.")
+    category = _text(payload.get("category", "custom"), "Category", 48, required=True) or "custom"
     if not re.fullmatch(r"[a-z][a-z0-9_-]{0,47}", category):
         raise ProjectValidationError("Category must use lowercase letters, numbers, underscores or hyphens.")
     tags = _tags(payload.get("tags"))
