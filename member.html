@@ -254,7 +254,7 @@ function renderProjects(projects){
   aiArea.append(aiStatus);
   const consentRow=node("label",undefined,"project-ai-consent");
   const consentBox=document.createElement("input");consentBox.type="checkbox";consentBox.disabled=true;
-  const consentCopy=node("span","I agree to send this project's title, description and the task I submit to the displayed AI provider/model. Attachments are not included. I can revoke this consent at any time.");
+  const consentCopy=node("span","I agree to send this project's title, description and the task I submit to the displayed AI provider/model, which will process it under its API data-handling terms. Attachments are not included. I can revoke this consent at any time.");
   consentRow.append(consentBox,consentCopy);aiArea.append(consentRow);
   let aiGatewayEnabled=false,consentSaved=false;
   const consentButton=projectButton("Save AI consent choice",async()=>{
