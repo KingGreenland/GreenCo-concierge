@@ -576,3 +576,17 @@ This section supersedes any older status statements elsewhere in this document t
 - No Stripe settlement, ClamAV daemon, provider secret, paid sandbox, production deploy, purchase, trading or machine control was activated.
 
 - Follow-up hardening: the Render Sandbox adapter now requires an explicitly selected `RENDER_SANDBOX_GROUP_ID`, uses typed `NetworkPolicy(type="deny-all")` per current Render SDK guidance, and limits the synchronous smoke test to a 60-second sandbox/15-second guest command. A Postgres run record is created before sandbox provisioning; the sandbox ID is persisted immediately after creation and before readiness polling, with status/output/exit-code and cleanup-unconfirmed states recorded for owner-only retrieval. No sandbox was created or billed.
+
+
+## 2026-12-04 — Member identity, licensing and billing attribution (Step 5)
+
+- Corrected task scope: Step 5 is customer registration, private User ID, assigned Concierge ID, license permissions, billing identity and audit associations—not CAD/plant automation.
+- Created staging branch `feature/member-billing-licensing-ledger` and draft PR #73 targeting `feature/user-identity-passkey-foundation`; no merge to `main`, production deployment, payment activation or spending performed.
+- Added `member_commercial.py`: least-privilege free baseline license, permission checks, owner-authorized license grant/status changes, agreement/approval references, idempotent commercial attribution events, creation/communication/sale association helpers, and 5% preview against an explicitly supplied eligible commission base.
+- Wired member registration and signed-in profile to provision/show the baseline license and private commercial summary. Enforced entitlements on Creator, project workspace, business-matrix creation and secure Concierge reply paths.
+- Added owner-only same-origin license administration and member commercial read APIs; added owner dashboard panel to inspect member licenses/activity, grant licenses, and change status with approval references.
+- Linked authenticated business matrices, projects, Creator outputs and secure Concierge replies to the member identity. Sale association helper is available for future verified transaction integrations; no checkout or verified live sales feed is active.
+- Updated member account and commercial identity documentation. Added commercial unit tests and API/UI contract tests.
+- Verification checkpoint: Python compile passed on the initial implementation; six initial commercial tests passed; browser smoke and CodeQL passed on that checkpoint. Full suite failed at that checkpoint on existing Render sandbox/model-gateway, WebAuthn configuration and artifact-download tests. Latest exact-head CI checks are pending; do not merge until they complete and failures are reconciled.
+- Release status: staged only; no changes to production Render service. Payment collection, 5% commission collection and payouts remain disabled.
+- Backout: revert PR #73 / branch commits only; production `main` and live deployment were not changed.
