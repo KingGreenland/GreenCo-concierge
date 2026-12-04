@@ -310,3 +310,17 @@ This section supersedes any older status statements elsewhere in this document t
 - Exact-head workflow evidence: no GitHub Actions run is currently associated with `ed1f728`; prior successful runs refer to earlier commits only. The candidate cannot be marked tested. The workflow files support branch push, pull-request and manual dispatch events, but manual dispatch is not available through the connected GitHub actions in this session. A local clone/test attempt was blocked because this execution environment could not resolve github.com.
 - Next safe action: run Tests and CodeQL from GitHub Actions against branch `feature/final-program-readiness-and-central-connector`, confirm both runs reference the exact head, resolve any failures, then continue integration/security/runtime acceptance. Keep payments, payouts, financial execution, production IP release and physical machine controls disabled.
 - No production merge, Render deployment, spending or external operational action occurred during this stacking repair.
+
+## Second-pass conversation audit — December 4, 2026
+
+The second-pass conversation audit found requirement groups that needed more explicit stable tracking. See CONVERSATION_TO_PROGRAM_AUDIT_ADDENDUM_2026-12-04.md for source context, current evidence and acceptance criteria. Add these IDs to the controlling register:
+
+- **PROD-01** — Website Concierge plus separately installable/sellable cross-platform standalone Concierge; shared governed core, isolated shells, identities, permissions and customer data.
+- **MEDIA-01** — Full description-to-media suite for both editions (movies, commercials, animation, VFX, documentaries, social media, audio, presentations and editing); current code is planning/feedback only, not rendering.
+- **EMAIL-01** — Greenmail branding and intended @greenmail.com addresses; domain/mailbox ownership and live delivery remain unresolved.
+- **GAME-01** — Game creation and platform-specific export/release preparation, with SDK/licensing/platform branding, fees and customer costs disclosed before commitment; current release checks are not native console builds/certification.
+- **GAME-02** — Advanced bidding as advisory comparison only; every binding bid or financial commitment requires explicit human approval.
+- **SOCIAL-09** — Consent-based, tenant-scoped adaptive learning in social experiences; no pooling of private tenant content.
+- **WEB-01** — One-click page creation from user-designed parameters, with safe plugin compatibility, permissions, preview and rollback; not yet verified as an operational page-builder.
+
+Status for all seven items is DISCOVERED/APPROVED requirement with implementation gaps unless a narrower existing foundation is explicitly identified in the addendum. None is to be marked deployed or live-verified from source/spec presence alone.
