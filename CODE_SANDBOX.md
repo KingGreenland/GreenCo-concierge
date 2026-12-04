@@ -37,25 +37,28 @@ CPU is billed at $0.12 per CPU-hour based on actual CPU usage. Provisioned memor
 
 ## Owner-only environment configuration
 
-The feature is disabled unless all gates and resource identifiers are present:
+The feature is disabled unless all gates and resource identifiers are present.
+
+On both the web service and the private worker service, configure:
 
 - \`CODE_SANDBOX_ENABLED=true\`
 - \`CODE_SANDBOX_PROVIDER_APPROVED=true\`
 - \`CODE_SANDBOX_SPEND_APPROVED=true\`
 - \`CODE_SANDBOX_WORKER_ENABLED=true\`
-- \`RENDER_API_KEY\` — worker-only secret
 - \`RENDER_WORKSPACE_ID\`
 - \`RENDER_SANDBOX_GROUP_ID\` — existing group; never auto-created
 - \`RENDER_SANDBOX_IMAGE_ID\` — image already imported into that same group
 - \`RENDER_SANDBOX_PLAN\` — explicit plan selection; no default is used
+
+Configure \`RENDER_API_KEY\` on the private worker only. The public web service does not need the Render API key. Use a scoped key with sandbox lifecycle Write and sandbox execution/file-transfer Execute permissions; do not grant service, deployment, database or environment-variable write access.
+
+The worker publishes a PostgreSQL heartbeat every 30 seconds. The web API reports sandbox testing as available only when a heartbeat is fresh (90 seconds or less), and refuses to queue jobs while the worker is offline. A plan selection is not itself spending approval. GreenCo's standing rule remains no purchase or paid service activation without explicit owner approval.
 
 Optional bounded settings:
 
 - \`CODE_SANDBOX_RUNTIME_TIMEOUT_SECONDS\` — 60 to 600, default 300
 - \`CODE_SANDBOX_COMMAND_TIMEOUT_SECONDS\` — 1 to 300, default 120
 - \`CODE_SANDBOX_MAX_OUTPUT_BYTES\` — 1 KB to 1 MB, default 256 KB
-
-The API refuses to queue jobs unless the worker heartbeat is fresh and all owner approvals are enabled. A plan selection is not itself spending approval. GreenCo's standing rule remains no purchase or paid service activation without explicit owner approval.
 
 ## Worker deployment
 
