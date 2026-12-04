@@ -241,3 +241,11 @@ The reconciliation inventory is materially more complete, but the audit remains 
 ### FIN-10 follow-up — commission preview calculation
 
 A concrete implementation discrepancy was found in the staged Game Creator commission preview: it had subtracted platform-store and payment-processing fees before calculating 5%, while the approved policy calculates 5% after sales tax, refunds and final chargebacks and discloses store/payment fees separately. The staged `game_release.py` and regression tests have been updated accordingly, including explicit currency-exponent handling. Status: IMPLEMENTED in staged branch; exact-head TESTED status remains unverified pending CI.
+
+
+### December 4 latest checkpoint — staged commission fix and verification blocker
+
+- Updated the staged Game Creator commission preview to follow the owner-approved 5% basis: deduct sales tax, refunds and final chargebacks; disclose store/processing fees separately; do not deduct those fees from GreenCo's 5%.
+- Added tests for fee treatment, final chargebacks, invalid currency exponent and JPY/KWD precision. API expectation corrected accordingly.
+- Current consolidated PR #34 head is `7e60aba7`. GitHub reports mergeable=false and no exact-head test/CodeQL runs are available. Do not promote the code to TESTED until exact-head CI succeeds.
+- Main has the policy, public terms and README commission-scope updates, plus a non-binding counsel-review platform revenue participation draft. No collection or payout is enabled.
