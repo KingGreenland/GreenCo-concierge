@@ -56,7 +56,7 @@ class ModelGatewayPostgresTests(unittest.TestCase):
             provider_id="custom_json", model_id="test-model",
             api_url="https://models.example.test/v1/complete", api_key="test-secret",
             allowed_hosts=("models.example.test",),
-            daily_budget_micros=100_000_000, max_request_micros=10_000_000,
+            daily_budget_micros=100_000_000, member_daily_budget_micros=20_000_000, max_request_micros=10_000_000,
             input_rate_micros_per_million=5_000_000,
             output_rate_micros_per_million=15_000_000,
             max_input_tokens=1000, max_output_tokens=500, timeout_seconds=10,
@@ -84,6 +84,34 @@ class ModelGatewayPostgresTests(unittest.TestCase):
         self.assertEqual(usage["cost_micros"], 800)
         self.assertEqual(budget["reserved_micros"], 0)
         self.assertEqual(budget["spent_micros"], 800)
+        with database.connection() as conn:
+            member_budget = conn.execute(
+                "SELECT reserved_micros, spent_micros FROM model_gateway_member_daily_budget WHERE member_id=%s::uuid AND budget_date=%s",
+                (self.member_id, today),
+            ).fetchone()
+        self.assertEqual(member_budget["reserved_micros"], 0)
+        self.assertEqual(member_budget["spent_micros"], 800)
+        self.assertFalse(model_gateway._settle(request_id, today, reservation, "completed", 100, 20, 800, 25))
+
+
+    def test_member_daily_budget_is_enforced_separately_from_global_budget(self):
+        config = model_gateway.GatewayConfig(
+            enabled=True, provider_approved=True, spend_approved=True,
+            provider_id="custom_json", model_id="test-model",
+            api_url="https://models.example.test/v1/complete", api_key="test-secret",
+            allowed_hosts=("models.example.test",),
+            daily_budget_micros=100_000_000, member_daily_budget_micros=1000,
+            max_request_micros=10_000_000,
+            input_rate_micros_per_million=5_000_000,
+            output_rate_micros_per_million=15_000_000,
+            max_input_tokens=1000, max_output_tokens=500, timeout_seconds=10,
+        )
+        with patch.object(model_gateway, "load_config", return_value=config):
+            model_gateway.record_consent(self.member_id, True)
+        with self.assertRaises(model_gateway.BudgetExceeded):
+            model_gateway._reserve(
+                self.member_id, self.project["project_id"], config, uuid.uuid4()
+            )
 
     def test_budget_reservation_refuses_to_exceed_daily_cap(self):
         config = model_gateway.GatewayConfig(
