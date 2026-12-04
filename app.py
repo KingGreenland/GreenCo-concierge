@@ -1112,12 +1112,12 @@ class Handler(BaseHTTPRequestHandler):
                     "evidence_upload_policy": "fail_closed_scan_before_persist",
                 },
                 "capabilities": {
-                    "website": True, "dashboard": True, "live_process_health": True, "model_provider_configured": model_gateway.provider_status()["configured"], "isolated_sandbox_configured": sandbox_runner.status()["configured"], "business_project_intake": db_connected, "business_project_persistence": db_connected, "creator_agent_planning": True, "creator_parametric_openscad_export": True, "creator_vision_model": False, "creator_cad_adapters": False, "creator_workflow_connectors": False, "creator_industrial_read_only_connectors": False, "creator_live_plant_control": False, "business_code_generation": model_gateway.provider_status()["source_generation_enabled"], "business_sandbox_execution": sandbox_runner.status()["execution_enabled"], "business_production_deployment": False, "authentication": owner_auth.configured() or bool(database.database_url()), "persistent_storage": db_connected, "ai_concierge_agent": False, "task_management": False, "responsive_navigation": True,
+                    "website": True, "dashboard": True, "live_process_health": True, "model_provider_configured": model_gateway.provider_status()["configured"], "isolated_sandbox_configured": sandbox_runner.status()["configured"], "business_project_intake": db_connected, "business_project_persistence": db_connected, "creator_agent_planning": True, "creator_parametric_openscad_export": True, "creator_vision_model": False, "creator_cad_adapters": False, "creator_workflow_connectors": False, "creator_industrial_read_only_connectors": False, "creator_live_plant_control": False, "business_code_generation": model_gateway.provider_status()["source_generation_enabled"], "business_sandbox_execution": sandbox_runner.status()["execution_enabled"], "business_production_deployment": False, "authentication": owner_auth.configured() or bool(database.database_url()), "persistent_storage": db_connected, "ai_concierge_agent": model_gateway.provider_status()["source_generation_enabled"], "task_management": False, "responsive_navigation": True,
                     "service_details": True, "inquiry_draft": True,
                     "inquiry_storage": storage_ready,
                     "admin_queue": storage_ready and owner_auth.configured(),
                     "owner_authentication": owner_auth.configured(),
-                    "accounts": bool(database.database_url()), "member_profile_encryption": bool(os.environ.get("MEMBER_DATA_ENCRYPTION_KEY")), "member_artifact_storage": artifact_store_ready, "payments": False, "transaction_billing": False, "provider_webhooks": False, "participation_registration": participation_intake_enabled(), "ai_agent_runtime": False, "program_creation_planning": True, "program_code_generation": model_gateway.provider_status()["source_generation_enabled"], "program_code_execution": sandbox_runner.status()["execution_enabled"], "code_agent_learning_signals": True, "code_agent_gap_analysis": True, "code_agent_evolution_proposals": True, "code_agent_model_runtime": model_gateway.provider_status()["source_generation_enabled"], "code_agent_isolated_execution": sandbox_runner.status()["execution_enabled"], "code_agent_durable_learning": db_connected, "program_deployment": False, "game_creation_planning": True, "game_starter_template_generation": True, "game_platform_catalog": True, "market_based_game_estimates": True, "game_release_readiness_checks": True, "game_commission_preview": True, "game_marketplace_sales": False, "game_commission_collection": False, "native_platform_adapters": False, "native_platform_builds": False, "platform_brand_assets_licensed": False, "game_source_code_generation": False, "game_builds": False, "game_publishing": False, "bidding_event_planning": True, "advisory_bid_evaluation": True, "live_bid_collection": False, "automated_bid_awards": False, "ip_clearance_gate": False, "ip_clearance_database_connected": db_connected, "independent_ip_guard_token_configured": bool(independent_ip_guard_token()), "independent_ip_guard_active": False
+                    "accounts": bool(database.database_url()), "member_profile_encryption": bool(os.environ.get("MEMBER_DATA_ENCRYPTION_KEY")), "member_artifact_storage": artifact_store_ready, "payments": False, "transaction_billing": False, "provider_webhooks": False, "participation_registration": participation_intake_enabled(), "ai_agent_runtime": model_gateway.provider_status()["source_generation_enabled"], "program_creation_planning": True, "program_code_generation": model_gateway.provider_status()["source_generation_enabled"], "program_code_execution": sandbox_runner.status()["execution_enabled"], "code_agent_learning_signals": True, "code_agent_gap_analysis": True, "code_agent_evolution_proposals": True, "code_agent_model_runtime": model_gateway.provider_status()["source_generation_enabled"], "code_agent_isolated_execution": sandbox_runner.status()["execution_enabled"], "code_agent_durable_learning": db_connected, "program_deployment": False, "game_creation_planning": True, "game_starter_template_generation": True, "game_platform_catalog": True, "market_based_game_estimates": True, "game_release_readiness_checks": True, "game_commission_preview": True, "game_marketplace_sales": False, "game_commission_collection": False, "native_platform_adapters": False, "native_platform_builds": False, "platform_brand_assets_licensed": False, "game_source_code_generation": False, "game_builds": False, "game_publishing": False, "bidding_event_planning": True, "advisory_bid_evaluation": True, "live_bid_collection": False, "automated_bid_awards": False, "ip_clearance_gate": False, "ip_clearance_database_connected": db_connected, "independent_ip_guard_token_configured": bool(independent_ip_guard_token()), "independent_ip_guard_active": False
                 },
                 # These flags remain false until each payment rail is integrated,
                 # provider-approved, tested and explicitly enabled for launch.
@@ -1418,6 +1418,34 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(400, {"error": str(exc)})
             except Exception:
                 self.json_response(503, {"error": "Federation message could not be queued"})
+            return
+        if path == "/api/member/concierge/chat":
+            if not self.same_origin_request():
+                self.member_json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            try:
+                member_accounts.initialize()
+                member_id = self.member_id()
+                if not member_id:
+                    self.member_json_response(401, {"error": "Please sign in to your personal Concierge"})
+                    return
+                if rate_limited(self.client_address[0], bucket_name="member-concierge-chat", maximum=12):
+                    self.member_json_response(429, {"error": "Concierge message limit reached; please wait before trying again"})
+                    return
+                payload = self.read_json(12000)
+                if not isinstance(payload, dict):
+                    self.member_json_response(400, {"error": "A valid concierge message is required"})
+                    return
+                reply = model_gateway.generate_concierge_reply(payload)
+                self.member_json_response(200, reply)
+            except PermissionError as exc:
+                self.member_json_response(403, {"error": str(exc)})
+            except model_gateway.ModelNotConfigured as exc:
+                self.member_json_response(503, {"error": str(exc)})
+            except model_gateway.ModelGatewayError as exc:
+                self.member_json_response(502, {"error": str(exc)})
+            except Exception:
+                self.member_json_response(503, {"error": "Concierge service is temporarily unavailable"})
             return
         if path == "/api/agent/learning/observe":
             if not self.same_origin_request():
