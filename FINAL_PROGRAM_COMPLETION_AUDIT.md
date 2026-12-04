@@ -102,7 +102,7 @@ The following areas have code and tests on the integrated feature stack. Unless 
 - [ ] Test two synthetic company tenants end-to-end, including rotation, revocation, replay, retry, acknowledgement and tenant-isolation failures.
 - [ ] Configure and verify Render TLS/reverse-proxy behavior and operational alerts.
 
-The new central client is only a transport library. It does not yet run continuously or deliver messages without the worker, peer configuration and secrets.
+The central client and durable worker source now exist, but the worker is disabled and undeployed. It cannot deliver until an approved peer is registered, its secret is configured in the service environment, egress controls are enforced, and the separate worker service is deployed.
 
 ### P4 — Commercial, IP and marketplace readiness
 
@@ -146,9 +146,13 @@ The live GitHub PR metadata and changed-file lists were inspected before further
 | #19 | Same head commit as #21, but an alternate base on the Health Center branch | Redundant alternate review path; close #19 and retain #21 as the full integration candidate |
 | #21 | Main-based integrated member/health/emergency/connectivity stack | Retain as the consolidated integration candidate; still draft and unmerged |
 | #22 → #24 → #25 → #26 | Stacked email, game/bidding, governed self-improvement and Business Operations branches | Retain as sequential feature dependencies; do not collapse before reviewing exact diffs and CI |
-| #27 → #29 | Creator Agent and Plant Marketplace work merged into the Business Operations development branch | Already incorporated into the #26 development head; do not re-add as separate cherry-picks |
-| #31 → #32 | Secure federation and HTTPS hardening merged into the Business Operations development branch | Already incorporated into the #26 development head; do not re-add as separate cherry-picks |
-| #33 | Central signed connector and completion audit, based on #26 head | Retain as the next stacked draft; not merged into #26 yet |
+| #27 | Creator Agent merged into the Business Operations development branch | Present in #26 base; Creator Agent source/planning only, no live vision/CAD/workflow execution |
+| #29 → #30 | Plant Marketplace and Business Matrix settings merged into their own stacked feature branches | Source modules, UI/API and tests are present in the consolidated #33/#34 candidate, but are not in #26 base or main |
+| #31 → #32 | Secure federation and HTTPS hardening merged into the Business Operations development branch | Present in #26 base; central worker and owner peer APIs are added in the consolidated candidate |
+| #28 | CAD/visual creator and Business Operations intake extension | Closed without merge; distinct intake fields have been recovered into the consolidated candidate as a planning-only capability registry |
+| #33 | Central signed connector and completion audit, based on #26 head | Draft; current head 7e60aba7, clean against #26 base; not merged |
+| #34 | Same consolidated candidate proposed directly to main | Draft; 369 commits ahead / 26 behind, 127 files; GitHub reports dirty/unmergeable |
+| #35 | Documentation-only CI verification PR | Closed unmerged; based on older candidate head and not release evidence |
 
 The changed-file inventory confirms that `app.py`, `index.html`, `README.md`, `DEVELOPMENT_LOG.md`, and shared tests are touched repeatedly across the staged chain. These are expected stacked changes in several cases, not proof of duplicate runtime implementations. The canonical path must be reviewed as a cumulative diff against its declared base, with the full regression suite rerun after integration. No source conflict or duplicate runtime module was inferred solely from matching filenames.
 
@@ -214,3 +218,33 @@ This audit does not authorize merging into main, deploying to Render, enabling p
 - Also initialized the durable federation queue before the admin enqueue path and tightened queue payload validation/idempotent enqueue behavior in the same integration sequence.
 - Latest PR #33 code head `cf25b735ba7f36fdc3b67243d55f45b47c82d46a` passed GitHub Actions run #684 (`47235912166`): dependency installation, Python compilation and all **369 tests** passed.
 - The subsequent audit-only documentation commits do not change runtime code. PR #33 remains draft and stacked on PR #26; this passing test run is not a CodeQL result, live peer test, deployment or release approval.
+
+
+## December 4 superseding implementation status — candidate head 7e60aba7
+
+This section supersedes earlier descriptions of PR #28, PR #29/#30 and the central federation worker where those descriptions refer to an older branch state.
+
+### Creator / CAD / automation intake
+
+- Recovered PR #28's distinct Business Operations intake layer into the consolidated candidate: source mode, selected capabilities, target software/equipment, requested output formats and a deterministic automation capability plan. The UI explicitly says image analysis is not active and the plan is not execution.
+- This is complementary to PR #27's Creator Agent, not a replacement. Their capability descriptions overlap; one consolidated execution/runtime registry is still required before the system is allowed to create actual artifacts.
+- Not implemented: pixel-level image understanding, geometry extraction, native AutoCAD automation, real CAD file generation/export, live workflow automation, PLC/SCADA retrieval, plant control or automatic machine dispatch.
+
+### Business Matrix / Plant Marketplace
+
+- PR #29/#30 source is present in the consolidated candidate: business_tenants.py, plant_marketplace.py, business_concierge_federation.py, matrix settings UI/API, documentation and tests. These were merged into separate feature branches, not into #26 base or main.
+- The federation contract now requires UUID company identity matching the Business Matrix and signed connector. It converts a validated handoff to an allow-listed connector message. No remote execution or payment instruction is permitted.
+
+### Central federation worker
+
+- central_federation_worker.py now includes the durable PostgreSQL delivery queue, idempotent enqueue, concurrent-safe claims, stale-lease recovery, bounded exponential retries, dead-letter handling, reply persistence-before-ack, owner/admin peer registration/revocation, exact HTTPS hostname allow-list, credential-presence gate, message enqueue, queue status and manual dead-letter retry APIs.
+- The environment-backed secret-provider adapter is only an interface; no credential or live peer is configured. Worker is disabled and undeployed.
+- The previous owner peer registration 404 was corrected by restoring the route block at the correct handler scope. Exact-head regression tests are still pending; the prior successful run applies to an older commit.
+- Still required: managed secret deployment, DNS/IP/egress safeguards, two-company integration tests, credential rotation/revocation/replay verification, Render TLS/reverse-proxy verification, operational alerts and explicit owner approval to deploy the separate worker.
+
+### Current release comparison
+
+- Candidate head 7e60aba7 is 84 commits ahead and 0 behind feature/business-operations-custom-development (base 0391d0d0); PR #33 is clean/mergeable and draft.
+- Against main head 7a426065, the candidate is 369 commits ahead and 26 behind, with 127 changed files and 15,156 changed lines; PR #34 is dirty/unmergeable and draft.
+- No exact-head test or CodeQL result is confirmed for 7e60aba7. Older passing runs do not transfer to this head.
+- No main merge or Render deployment occurred. The last recorded Render deployment remains adf890145e3d02b17b464e57754a200738d15957; the live environment has not been re-verified in this session.
