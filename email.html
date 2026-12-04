@@ -96,7 +96,11 @@ $("send").addEventListener("click",async()=>{
     if(!response.ok)throw new Error(result.error||"Email delivery failed.");
     $("status").textContent="Email sent through the configured mail provider.";
   }catch(error){$("status").textContent=error.message||"Email delivery failed.";}
-  finally{updateSendAvailability();}
+  finally{
+    $("send-confirmed").checked=false;
+    $("cost-confirmed").checked=false;
+    updateSendAvailability();
+  }
 });
 Promise.all([
   fetch("/api/member/me",{credentials:"same-origin"}).then(r=>r.ok),
