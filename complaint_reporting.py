@@ -1,8 +1,9 @@
-"""Privacy-conscious complaint intake and evidence preservation for GreenCo.
+"""Privacy-conscious complaint intake and encrypted evidence preservation.
 
-Evidence is stored as submitted (BYTEA) with SHA-256 integrity metadata. Access is
-restricted to the existing administrator session. This module does not identify
-suspects, geolocate visitors, or transmit reports to authorities.
+Sensitive report fields, evidence filenames and evidence bytes are encrypted with
+a dedicated Fernet key before database storage. Access is restricted to the existing
+administrator session. This module does not identify suspects, geolocate visitors,
+or transmit reports to authorities.
 """
 import base64
 import hashlib
@@ -86,6 +87,54 @@ def _decrypt_evidence_metadata(row):
     return result
 
 
+def _migrate_legacy_plaintext(conn):
+    legacy_reports = conn.execute("""
+        SELECT id, reporter_name, reporter_email, incident_type, incident_date,
+               description, claimed_loss_minor, currency, payment_rail,
+               transaction_reference, suspect_reference, relevant_urls, immediate_risk
+        FROM complaint_reports WHERE reporter_data_ciphertext IS NULL
+    """).fetchall()
+    legacy_evidence = conn.execute("""
+        SELECT id, filename, content FROM complaint_evidence
+        WHERE metadata_ciphertext IS NULL
+    """).fetchall()
+    if not legacy_reports and not legacy_evidence:
+        return
+    fernet = _fernet()
+    for row in legacy_reports:
+        payload = {
+            "reporter_name": row["reporter_name"],
+            "reporter_email": row["reporter_email"],
+            "incident_type": row["incident_type"],
+            "incident_date": row["incident_date"],
+            "description": row["description"],
+            "claimed_loss_minor": row["claimed_loss_minor"],
+            "currency": row["currency"],
+            "payment_rail": row["payment_rail"],
+            "transaction_reference": row["transaction_reference"],
+            "suspect_reference": row["suspect_reference"],
+            "relevant_urls": row["relevant_urls"],
+            "immediate_risk": row["immediate_risk"],
+        }
+        conn.execute("""
+            UPDATE complaint_reports
+            SET reporter_name='[encrypted]', reporter_email='[encrypted]',
+                incident_type='other', incident_date=NULL, description='[encrypted]',
+                claimed_loss_minor=NULL, currency=NULL, payment_rail='',
+                transaction_reference='', suspect_reference='', relevant_urls='',
+                immediate_risk=FALSE, reporter_data_ciphertext=%s
+            WHERE id=%s
+        """, (_encrypt_json(fernet, payload), row["id"]))
+    for row in legacy_evidence:
+        encrypted_content = fernet.encrypt(bytes(row["content"]))
+        encrypted_metadata = _encrypt_json(fernet, {"filename": row["filename"]})
+        conn.execute("""
+            UPDATE complaint_evidence
+            SET filename='[encrypted]', content=%s, metadata_ciphertext=%s
+            WHERE id=%s
+        """, (encrypted_content, encrypted_metadata, row["id"]))
+
+
 def _db():
     url = os.environ.get("DATABASE_URL", "").strip()
     if not url:
@@ -139,6 +188,7 @@ def initialize():
         """)
         conn.execute("ALTER TABLE complaint_evidence ADD COLUMN IF NOT EXISTS metadata_ciphertext BYTEA")
         conn.execute("CREATE INDEX IF NOT EXISTS complaint_evidence_report_idx ON complaint_evidence (report_id, uploaded_at)")
+        _migrate_legacy_plaintext(conn)
         conn.execute("""
             CREATE TABLE IF NOT EXISTS complaint_audit_events (
                 id BIGSERIAL PRIMARY KEY,
