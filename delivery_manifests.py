@@ -51,6 +51,17 @@ def initialize():
             CREATE INDEX IF NOT EXISTS member_project_deliveries_owner_idx
             ON member_project_deliveries(member_id, project_id, created_at DESC)
         """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS member_project_delivery_files (
+                delivery_id UUID NOT NULL REFERENCES member_project_deliveries(delivery_id) ON DELETE CASCADE,
+                member_id UUID NOT NULL REFERENCES member_accounts(member_id) ON DELETE CASCADE,
+                project_id UUID NOT NULL REFERENCES member_projects(project_id) ON DELETE CASCADE,
+                file_id UUID NOT NULL REFERENCES member_project_files(file_id) ON DELETE RESTRICT,
+                sha256 CHAR(64) NOT NULL,
+                role VARCHAR(24) NOT NULL,
+                PRIMARY KEY(delivery_id, file_id)
+            )
+        """)
 
 
 def _text(value, field, limit, required=True):
@@ -183,6 +194,22 @@ def create_delivery(member_id, project_id, payload):
         return None
     delivery_id = str(uuid.uuid4())
     with database.connection() as conn:
+        project = conn.execute("""
+            SELECT status FROM member_projects
+            WHERE member_id=%s::uuid AND project_id=%s::uuid FOR UPDATE
+        """, (member_id, project_id)).fetchone()
+        if project is None:
+            return None
+        if project["status"] != "review":
+            raise DeliveryManifestError("The project must remain in review while the delivery is recorded.")
+        for item in manifest["files"]:
+            stored = conn.execute("""
+                SELECT scan_status, sha256 FROM member_project_files
+                WHERE member_id=%s::uuid AND project_id=%s::uuid AND file_id=%s::uuid
+                FOR UPDATE
+            """, (member_id, project_id, item["file_id"])).fetchone()
+            if stored is None or stored["scan_status"] != "clean" or stored["sha256"] != item["sha256"]:
+                raise DeliveryManifestError("A deliverable file changed or is no longer clean-scanned.")
         row = conn.execute("""
             INSERT INTO member_project_deliveries(
                 delivery_id, member_id, project_id, version, title, manifest
@@ -193,6 +220,13 @@ def create_delivery(member_id, project_id, payload):
               manifest["title"], json.dumps(manifest))).fetchone()
         if row is None:
             raise DeliveryManifestError("That delivery version already exists for this project.")
+        for item in manifest["files"]:
+            conn.execute("""
+                INSERT INTO member_project_delivery_files(
+                    delivery_id, member_id, project_id, file_id, sha256, role
+                ) VALUES (%s::uuid, %s::uuid, %s::uuid, %s::uuid, %s, %s)
+            """, (delivery_id, member_id, project_id, item["file_id"],
+                  item["sha256"], item["role"]))
         conn.execute("""
             INSERT INTO member_project_events(project_id, member_id, event_type, note)
             VALUES (%s::uuid, %s::uuid, 'delivery_ready_for_review', %s)
