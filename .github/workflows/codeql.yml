@@ -2,7 +2,7 @@ name: GreenCo CodeQL security analysis
 
 on:
   push:
-    branches: ['main', 'integration/**']
+    branches: ['main']
   pull_request:
     types: [opened, synchronize, reopened]
   schedule:
