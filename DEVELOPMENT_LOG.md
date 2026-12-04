@@ -453,3 +453,10 @@ At the start of future GreenCo Concierge development sessions:
 - The successful test run #697 and CodeQL run #130 apply to `0a6e845`, not automatically to the newer `d1d2c` head.
 - This log-only commit is intended to trigger fresh test and CodeQL workflows on the exact consolidated candidate. Do not merge/release until those results are confirmed.
 - The PR remains stacked on the Business Operations feature branch; all upstream requirements and feature ancestry still need a controlled merge to main.
+
+
+## December 4, 2026 — feature-branch CI trigger correction
+
+- Expanded the regression-test and CodeQL push triggers from `main` only to all branches, while retaining pull-request validation.
+- This ensures a pushed consolidated feature candidate can receive exact-head tests and CodeQL before it is proposed for main.
+- No production source behavior, credentials, paid services or runtime settings were changed by this CI configuration update.
