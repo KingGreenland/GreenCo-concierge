@@ -13,9 +13,9 @@ from datetime import datetime, timezone
 
 import database
 import global_market_intelligence_agent as recon
+import investment_intelligence_manager
 
 ASSET_CLASSES = recon.ASSET_CLASSES
-CURRENCIES = {"USD", "EUR", "GBP", "CAD", "JPY", "CHF", "AUD", "NZD", "CNY", "INR", "SGD", "HKD"}
 
 
 class MarketIntelligenceStoreError(ValueError):
@@ -112,22 +112,11 @@ def initialize():
 
 def _scope(market_id, asset_class, base_currency, quote_currency, jurisdiction):
     try:
-        scope = {
-            "market_id": str(market_id or "").upper(),
-            "asset_class": str(asset_class or "").lower(),
-            "base_currency": str(base_currency or "").upper(),
-            "quote_currency": str(quote_currency or "").upper(),
-            "jurisdiction": str(jurisdiction or "").upper(),
-        }
-        if scope["asset_class"] not in ASSET_CLASSES:
-            raise MarketIntelligenceStoreError("Unsupported asset class")
-        if scope["base_currency"] not in CURRENCIES or scope["quote_currency"] not in CURRENCIES:
-            raise MarketIntelligenceStoreError("Currency must be a supported three-letter code in this initial matrix")
-        return scope
-    except MarketIntelligenceStoreError:
-        raise
-    except Exception as exc:
-        raise MarketIntelligenceStoreError("Invalid market scope") from exc
+        return investment_intelligence_manager.validate_global_scope(
+            market_id, asset_class, base_currency, quote_currency, jurisdiction
+        )
+    except investment_intelligence_manager.InvestmentManagerInputError as exc:
+        raise MarketIntelligenceStoreError(str(exc)) from exc
 
 
 def register_source(record: dict) -> dict:
@@ -287,6 +276,13 @@ def record_forecast(data: dict) -> dict:
     forecast_id = str(uuid.uuid4())
     initialize()
     with database.connection() as conn:
+        evidence = conn.execute("""
+            SELECT 1 FROM market_observations
+            WHERE market_id=%s AND asset_class=%s AND dataset_sha256=%s
+            LIMIT 1
+        """, (scope["market_id"], scope["asset_class"], evidence_sha)).fetchone()
+        if evidence is None:
+            raise MarketIntelligenceStoreError("Forecast evidence hash must match a stored, approved market dataset")
         conn.execute("""
             INSERT INTO market_forecasts
                 (forecast_id, market_id, asset_class, base_currency, quote_currency,
@@ -332,6 +328,37 @@ def score_forecast(forecast_id: str, realized_return: float) -> dict:
     return {"forecast_id": str(forecast_id), "realized_return": realized,
             "actual_direction": actual_direction, "direction_correct": correct,
             "absolute_error": error, "scored": True}
+
+
+def list_invitations(limit=100):
+    initialize()
+    with database.connection() as conn:
+        return conn.execute("""
+            SELECT invitation_id, platform, agent_id, state, owner_approved_by,
+                   owner_approved_at, recipient_opted_in_at, sent_at, created_at
+            FROM market_agent_invitations ORDER BY created_at DESC LIMIT %s
+        """, (max(1, min(int(limit), 250)),)).fetchall()
+
+
+def list_strategy_submissions(limit=100):
+    initialize()
+    with database.connection() as conn:
+        return conn.execute("""
+            SELECT strategy_id, source_id, asset_class, state, voluntary_submission,
+                   non_confidential_attestation, rights_attestation, created_at
+            FROM market_strategy_submissions ORDER BY created_at DESC LIMIT %s
+        """, (max(1, min(int(limit), 250)),)).fetchall()
+
+
+def list_forecasts(limit=100):
+    initialize()
+    with database.connection() as conn:
+        return conn.execute("""
+            SELECT forecast_id, market_id, asset_class, jurisdiction, model_version,
+                   direction, predicted_return, horizon_hours, forecasted_at, target_at,
+                   realized_return, direction_correct, absolute_error, scored_at
+            FROM market_forecasts ORDER BY forecasted_at DESC LIMIT %s
+        """, (max(1, min(int(limit), 250)),)).fetchall()
 
 
 def matrix_summary(limit=100):
