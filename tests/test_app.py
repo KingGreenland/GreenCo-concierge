@@ -499,7 +499,7 @@ class ConciergeHTTPTests(unittest.TestCase):
         member_id = "11111111-1111-4111-8111-111111111111"
         project_id = "22222222-2222-4222-8222-222222222222"
         job_id = "33333333-3333-4333-8333-333333333333"
-        with patch.object(app.member_accounts, "initialize"), patch.object(app.member_projects, "initialize"), patch.object(app.project_jobs, "initialize"), patch.object(Handler, "member_id", return_value=member_id), patch.object(app.project_jobs, "cancel_code_job", return_value=True) as cancel, patch("app.rate_limited", return_value=False):
+        with patch.object(app.member_accounts, "initialize"), patch.object(app.member_projects, "initialize"), patch.object(app.project_jobs, "initialize"), patch.object(Handler, "member_id", return_value=member_id), patch.object(app.project_jobs, "get_code_job", return_value={"status": "queued"}), patch.object(app.project_jobs, "cancel_code_job", return_value=True) as cancel, patch("app.rate_limited", return_value=False):
             connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
             connection.request("DELETE", "/api/member/projects/" + project_id + "/code-tests/" + job_id, headers={"Origin": self.base_url})
             response = connection.getresponse()
