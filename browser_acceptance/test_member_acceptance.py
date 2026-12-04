@@ -408,6 +408,14 @@ class MemberAcceptance(unittest.TestCase):
 
             card = page.locator("#member-project-list article").filter(has_text="Updated UI project")
             self.assertIn("Project activity", card.locator("details summary").inner_text())
+            with page.expect_response(
+                lambda response: "/api/member/projects/" in response.url
+                and response.request.method == "GET"
+            ) as activity:
+                card.locator("details summary").click()
+            self.assertEqual(activity.value.status, 200)
+            self.assertIn("project_created", card.inner_text())
+            self.assertIn("project_updated", card.inner_text())
             page.once("dialog", lambda dialog: dialog.accept())
             with page.expect_response(
                 lambda response: "/api/member/projects/" in response.url
