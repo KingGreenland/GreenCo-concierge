@@ -590,3 +590,12 @@ This section supersedes any older status statements elsewhere in this document t
 - Verification checkpoint: Python compile passed on the initial implementation; six initial commercial tests passed; browser smoke and CodeQL passed on that checkpoint. Full suite failed at that checkpoint on existing Render sandbox/model-gateway, WebAuthn configuration and artifact-download tests. Latest exact-head CI checks are pending; do not merge until they complete and failures are reconciled.
 - Release status: staged only; no changes to production Render service. Payment collection, 5% commission collection and payouts remain disabled.
 - Backout: revert PR #73 / branch commits only; production `main` and live deployment were not changed.
+
+
+### Step 5 continuation — access enforcement and owner controls
+- Added owner dashboard controls to load a member by private UUID, inspect license and activity records, assign an agreement-backed license, and change a license status with an approval reference.
+- Added owner-only APIs for member commercial review and license grant/status changes. Mutations require owner authentication and same-origin requests.
+- Expanded permission enforcement to business matrix reads/management, workspace reads/writes, Creator plan/artifact generation, secure Concierge message reads/replies and credential management.
+- Expanded baseline free member permissions only for the ordinary account/workspace/Creator/business-matrix/communications features. Payment charges, payouts, license administration and trading remain excluded.
+- Corrected the member account setup document so passkey and recovery descriptions match current source.
+- Exact-head CI remains unconfirmed; the prior full-suite failure list remains open. Keep PR #73 in draft and do not merge to main or deploy.
