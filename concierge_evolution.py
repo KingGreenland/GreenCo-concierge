@@ -60,7 +60,7 @@ def validate_preferences(value):
         clean[section] = {}
         for field, item in fields.items():
             if field in ENUMS:
-                if item not in ENUMS[field]:
+                if not isinstance(item, str) or item not in ENUMS[field]:
                     raise ValueError("Unsupported value for " + field + ".")
                 clean[section][field] = item
             elif field in {"topics", "active_goals"}:

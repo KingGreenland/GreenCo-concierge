@@ -14,6 +14,8 @@ class BiddingRequestError(ValueError):
 def _clean(value, maximum):
     if not isinstance(value, str):
         return ""
+    if any((ord(ch) < 32 and ch not in "\n\r\t") or ord(ch) == 127 for ch in value):
+        raise BiddingRequestError("Bidding request contains unsupported control characters.")
     return re.sub(r"\s+", " ", value).strip()[:maximum]
 
 
@@ -97,7 +99,7 @@ def evaluate_bids(payload):
     weights = {}
     for key in ("price", "quality", "delivery", "sustainability"):
         value = raw_weights.get(key, 0)
-        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value < 0 or value > 100:
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or value < 0 or value > 100 or not math.isfinite(float(value)):
             raise BiddingRequestError("Each criterion weight must be a number from 0 to 100.")
         weights[key] = float(value)
     weight_total = sum(weights.values())
@@ -114,12 +116,12 @@ def evaluate_bids(payload):
             raise BiddingRequestError("Each bid needs a unique, valid reference.")
         seen.add(bid_id)
         price = bid.get("price")
-        if isinstance(price, bool) or not isinstance(price, (int, float)) or not math.isfinite(price) or price <= 0 or price > 1e12:
+        if isinstance(price, bool) or not isinstance(price, (int, float)) or price <= 0 or price > 1e12 or not math.isfinite(float(price)):
             raise BiddingRequestError("Each bid price must be a positive finite number.")
         scores = {"price": float(price)}
         for key in ("quality", "delivery", "sustainability"):
             value = bid.get(key, 0)
-            if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value < 0 or value > 100:
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or value < 0 or value > 100 or not math.isfinite(float(value)):
                 raise BiddingRequestError("Non-price criterion scores must be from 0 to 100.")
             scores[key] = float(value)
         normalized.append({"id": bid_id, "price": float(price), "scores": scores})

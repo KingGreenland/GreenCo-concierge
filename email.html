@@ -24,12 +24,15 @@ input,textarea{width:100%;border:1px solid var(--line);border-radius:10px;backgr
 <label>To<input id="to" type="email" maxlength="254" autocomplete="email" placeholder="recipient@example.com" required></label>
 <label>Subject<input id="subject" maxlength="180" placeholder="Subject" required></label>
 <label>Message<textarea id="body" maxlength="12000" placeholder="Write your message…" required></textarea></label>
+<label>Recipient-specific email send grant ID<input id="access-grant-id" maxlength="180" placeholder="Create a grant for this exact recipient in Member Access Grants"></label>
+<label><span><input id="send-confirmed" type="checkbox"> I confirm that I want this message sent to the exact recipient above.</span></label>
+<label><span><input id="cost-confirmed" type="checkbox"> I approve any delivery charge or other cost that may apply.</span></label>
 <div class="actions">
 <button type="button" id="formal">Insert formal email template</button>
 <button class="primary" type="button" id="greenmail-draft">Prepare draft</button>
 <button type="button" id="mailto">Open in email app</button>
 <button type="button" id="copy">Copy message</button>
-<button type="button" id="send" disabled>Send through Greenmail (owner only)</button>
+<button type="button" id="send" disabled>Send through configured mail provider</button>
 <button type="button" id="clear">Clear</button>
 </div>
 </form>
@@ -63,21 +66,49 @@ $("formal").addEventListener("click",()=>{
 $("greenmail-draft").addEventListener("click",()=>{if(valid())window.location.href=mailtoUrl(values());});
 $("mailto").addEventListener("click",()=>{if(valid()){const v=values();window.location.href="mailto:"+encodeURIComponent(v.to)+"?"+new URLSearchParams({subject:v.subject,body:v.body}).toString();}});
 $("copy").addEventListener("click",async()=>{if(!valid())return;const v=values();try{await navigator.clipboard.writeText("To: "+v.to+"\nSubject: "+v.subject+"\n\n"+v.body);$("status").textContent="Message copied."; }catch(e){$("status").textContent="Clipboard access unavailable; select and copy the fields manually.";}});
+function updateSendAvailability(){
+  $("send").disabled = !(
+    window.greenmailMemberReady &&
+    window.greenmailSmtpReady &&
+    $("access-grant-id").value.trim() &&
+    $("send-confirmed").checked &&
+    $("cost-confirmed").checked
+  );
+}
+["access-grant-id","send-confirmed","cost-confirmed"].forEach(id=>{
+  $(id).addEventListener("input",updateSendAvailability);
+  $(id).addEventListener("change",updateSendAvailability);
+});
 $("send").addEventListener("click",async()=>{
   if(!valid())return;
+  const grant=$("access-grant-id").value.trim();
+  if(!grant||!$("send-confirmed").checked||!$("cost-confirmed").checked){
+    $("status").textContent="A recipient-specific grant, send confirmation and cost approval are required.";
+    return;
+  }
   $("send").disabled=true;
-  $("status").textContent="Sending through the configured Greenmail mail service…";
+  $("status").textContent="Sending through the configured mail provider…";
   try{
-    const response=await fetch("/api/email/send",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify(values())});
+    const response=await fetch("/api/email/send",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({
+      ...values(),access_grant_id:grant,member_confirmed:true,usage_cost_approved:true
+    })});
     const result=await response.json();
     if(!response.ok)throw new Error(result.error||"Email delivery failed.");
-    $("status").textContent="Email sent through Greenmail's configured mail provider.";
+    $("status").textContent="Email sent through the configured mail provider.";
   }catch(error){$("status").textContent=error.message||"Email delivery failed.";}
-  finally{$("send").disabled=false;}
+  finally{
+    $("send-confirmed").checked=false;
+    $("cost-confirmed").checked=false;
+    updateSendAvailability();
+  }
 });
 Promise.all([
-  fetch("/api/admin/auth-check",{credentials:"same-origin"}).then(r=>r.ok),
+  fetch("/api/member/me",{credentials:"same-origin"}).then(r=>r.ok),
   fetch("/api/email/status").then(r=>r.json()).then(s=>Boolean(s.providers&&s.providers.smtp_delivery_configured))
-]).then(([owner,smtp])=>{if(owner&&smtp){$("send").disabled=false;$("send").textContent="Send through GreenCo";}});
+]).then(([member,smtp])=>{
+  window.greenmailMemberReady=member;
+  window.greenmailSmtpReady=smtp;
+  updateSendAvailability();
+});
 $("clear").addEventListener("click",()=>{$("composer").reset();$("status").textContent="Draft cleared from this page.";});
 </script></body></html>

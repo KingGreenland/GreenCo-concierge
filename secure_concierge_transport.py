@@ -102,6 +102,8 @@ def concierge_id_for_company(company_id):
 def _text(value, field, maximum):
     if not isinstance(value, str):
         raise SecureCommunicationError(field + " must be text.")
+    if any(ord(ch) < 32 or ord(ch) == 127 for ch in value):
+        raise SecureCommunicationError(field + " contains unsupported control characters.")
     value = " ".join(value.split())
     if not value or len(value) > maximum:
         raise SecureCommunicationError(field + " must contain 1 to " + str(maximum) + " characters.")
@@ -127,7 +129,7 @@ def _message_payload(payload, company_id, expected_concierge_id):
     if payload.get("recipient_concierge_id") != expected_concierge_id:
         raise SecureCommunicationUnauthorized("Message is addressed to a different business Concierge.")
     kind = payload.get("message_type")
-    if kind not in MESSAGE_TYPES:
+    if not isinstance(kind, str) or kind not in MESSAGE_TYPES:
         raise SecureCommunicationError("Unsupported Concierge message type.")
     reference_id = _text(payload.get("reference_id"), "reference_id", 160)
     summary = _text(payload.get("summary"), "summary", MAX_SUMMARY)
@@ -201,7 +203,7 @@ def sign_request(token, method, path, timestamp, nonce, raw_body=b""):
 
 def create_or_rotate_endpoint(member_id, company_id, role):
     company_id = _company_id(company_id)
-    if role not in CONCIERGE_ROLES:
+    if not isinstance(role, str) or role not in CONCIERGE_ROLES:
         raise SecureCommunicationUnauthorized("Only a company owner or administrator may create or rotate a Concierge credential.")
     token = "gcf_" + secrets.token_urlsafe(40)
     token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
@@ -227,7 +229,7 @@ def create_or_rotate_endpoint(member_id, company_id, role):
 
 def revoke_endpoint(member_id, company_id, role):
     company_id = _company_id(company_id)
-    if role not in CONCIERGE_ROLES:
+    if not isinstance(role, str) or role not in CONCIERGE_ROLES:
         raise SecureCommunicationUnauthorized("Only a company owner or administrator may revoke a Concierge credential.")
     with database.connection() as conn:
         row = conn.execute("""
@@ -266,7 +268,7 @@ def receive_inbound(company_id, headers, method, path, raw_body):
 
 def queue_reply(member_id, company_id, role, inbound_message_id, payload):
     company_id = _company_id(company_id)
-    if role not in CONCIERGE_ROLES:
+    if not isinstance(role, str) or role not in CONCIERGE_ROLES:
         raise SecureCommunicationUnauthorized("Only a company owner or administrator may queue a formal Concierge reply.")
     try:
         inbound_message_id = str(uuid.UUID(str(inbound_message_id)))

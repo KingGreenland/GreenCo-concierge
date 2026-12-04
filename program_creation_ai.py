@@ -82,6 +82,8 @@ def _clean_list(values: Any, field: str) -> tuple[str, ...]:
         if value:
             if len(value) > 160:
                 raise ProgramRequestError(f"Each {field} value must be 160 characters or fewer.")
+            if any(ord(ch) < 32 or ord(ch) == 127 for ch in value):
+                raise ProgramRequestError(f"{field} contains unsupported control characters.")
             cleaned.append(value)
     return tuple(dict.fromkeys(cleaned))
 
@@ -114,6 +116,8 @@ def build_program_request(payload: dict[str, Any]) -> ProgramRequest:
     description = description.strip()
     if len(description) > MAX_BRIEF_LENGTH:
         raise ProgramRequestError(f"Description must be {MAX_BRIEF_LENGTH} characters or fewer.")
+    if any((ord(ch) < 32 and ch not in "\\n\\r\\t") or ord(ch) == 127 for ch in description):
+        raise ProgramRequestError("Description contains unsupported control characters.")
     screen_program_request(description)
 
     title = payload.get("title") or description.splitlines()[0][:MAX_TITLE_LENGTH]
@@ -121,12 +125,17 @@ def build_program_request(payload: dict[str, Any]) -> ProgramRequest:
         raise ProgramRequestError("Program title must be text.")
     title = title.strip()[:MAX_TITLE_LENGTH]
 
-    category = payload.get("category") or classify_category(description)
+    if "category" not in payload or payload.get("category") in (None, ""):
+        category = classify_category(description)
+    else:
+        category = payload.get("category")
+    if not isinstance(category, str):
+        raise ProgramRequestError("Category must be text.")
     if category not in CATEGORIES:
         category = "custom"
 
     sensitivity = payload.get("data_sensitivity", "unknown")
-    if sensitivity not in {"public", "internal", "confidential", "regulated", "unknown"}:
+    if not isinstance(sensitivity, str) or sensitivity not in {"public", "internal", "confidential", "regulated", "unknown"}:
         raise ProgramRequestError("Unsupported data_sensitivity value.")
 
     return ProgramRequest(

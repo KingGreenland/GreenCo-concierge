@@ -29,6 +29,9 @@ import member_accounts
 import access_boundary
 import member_identity
 import member_commercial
+import member_projects
+import member_artifacts
+import artifact_security
 import concierge_recovery
 import concierge_evolution
 import connectivity_suggestions
@@ -58,7 +61,16 @@ ROOT = Path(__file__).resolve().parent
 RATE_WINDOW_SECONDS = 600
 # Keep unrelated site APIs from exhausting one shared five-request allowance.
 RATE_MAX_REQUESTS = 60
-AUTH_RATE_MAX_REQUESTS = 10
+_acceptance_db_url = urlparse(os.environ.get("DATABASE_URL", ""))
+_is_disposable_acceptance_db = (
+    _acceptance_db_url.hostname in {"127.0.0.1", "localhost"}
+    and _acceptance_db_url.path.strip("/") == "greenco_test"
+)
+AUTH_RATE_MAX_REQUESTS = (
+    max(10, min(100, int(os.environ.get("GREENCO_TEST_AUTH_RATE_MAX_REQUESTS", "40"))))
+    if os.environ.get("GREENCO_ACCEPTANCE_TEST_MODE") == "1" and _is_disposable_acceptance_db
+    else 10
+)
 COMPLAINT_RATE_MAX_REQUESTS = 5
 RATE_LOCK = threading.Lock()
 RATE_BUCKETS = defaultdict(deque)
@@ -230,6 +242,38 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urlparse(self.path).path.rstrip("/") or "/"
+        artifact_match = re.fullmatch(r"/api/member/artifacts/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})", path)
+        if path == "/api/member/artifacts" or artifact_match:
+            if not self.same_origin_request():
+                self.member_json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            try:
+                member_accounts.initialize()
+                member_id = self.member_id()
+                if not member_id:
+                    self.member_json_response(401, {"error": "Please sign in to your personal Concierge"})
+                    return
+                member_commercial.ensure_member(member_id)
+                if not member_commercial.has_permission(member_id, "workspace.read"):
+                    self.member_json_response(403, {"error": "Member file access is not included in your license"})
+                    return
+                member_artifacts.initialize()
+                if artifact_match:
+                    item = member_artifacts.get_artifact(member_id, artifact_match.group(1))
+                    if item is None:
+                        self.member_json_response(404, {"error": "Artifact not found"})
+                    else:
+                        self.member_json_response(200, {
+                            "artifact": item["metadata"],
+                            "content_base64": base64.b64encode(item["content"]).decode("ascii"),
+                        })
+                else:
+                    self.member_json_response(200, {"artifacts": member_artifacts.list_artifacts(member_id)})
+            except member_artifacts.ArtifactIntegrityError:
+                self.member_json_response(503, {"error": "Stored artifact failed integrity verification"})
+            except Exception:
+                self.member_json_response(503, {"error": "Member file storage is temporarily unavailable"})
+            return
         if path == "/api/member/access-grants":
             if not self.same_origin_request():
                 self.member_json_response(403, {"error": "Cross-origin request rejected"})
@@ -245,7 +289,7 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 self.member_json_response(503, {"error": "Access permissions are temporarily unavailable"})
             return
-        admin_member_commercial_match = re.fullmatch(r"/api/admin/members/([0-9a-fA-F-]{36})/commercial", path)
+        admin_member_commercial_match = re.fullmatch(r"/api/admin/members/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/commercial", path)
         if admin_member_commercial_match:
             if not self.authorized():
                 self.json_response(401, {"error": "Administrator authentication required"})
@@ -268,7 +312,7 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 self.json_response(503, {"error": "Member commercial records are temporarily unavailable"})
             return
-        sandbox_run_match = re.fullmatch(r"/api/programs/sandbox-runs/([0-9a-fA-F-]{36})", path)
+        sandbox_run_match = re.fullmatch(r"/api/programs/sandbox-runs/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})", path)
         if sandbox_run_match:
             if not self.authorized():
                 self.json_response(401, {"error": "Administrator authentication required"})
@@ -283,7 +327,7 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 self.json_response(503, {"error": "Sandbox run status is temporarily unavailable"})
             return
-        artifact_match = re.fullmatch(r"/api/programs/artifacts/([0-9a-fA-F-]{36})", path)
+        artifact_match = re.fullmatch(r"/api/programs/artifacts/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})", path)
         if artifact_match:
             if not self.authorized():
                 self.json_response(401, {"error": "Administrator authentication required"})
@@ -393,7 +437,7 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 self.json_response(503, {"error": "Evidence is temporarily unavailable"})
             return
-        business_project_match = re.fullmatch(r"/api/business/projects/([0-9a-fA-F-]{36})", path)
+        business_project_match = re.fullmatch(r"/api/business/projects/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})", path)
         if path == "/api/business/projects" or business_project_match:
             if not self.same_origin_request():
                 self.member_json_response(403, {"error": "Cross-origin request rejected"})
@@ -423,7 +467,7 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 self.member_json_response(503, {"error": "Business workspace is temporarily unavailable"})
             return
-        federation_poll_match = re.fullmatch(r"/api/federation/businesses/([0-9a-fA-F-]{36})/messages", path)
+        federation_poll_match = re.fullmatch(r"/api/federation/businesses/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/messages", path)
         if federation_poll_match:
             if not self.secure_transport_request():
                 self.member_json_response(400, {"error": "Secure Concierge communications require HTTPS"})
@@ -445,7 +489,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.member_json_response(503, {"error": "Secure Concierge message polling is unavailable"})
             return
         business_federation_messages = re.fullmatch(
-            r"/api/business-matrices/([0-9a-fA-F-]{36})/federation/messages", path
+            r"/api/business-matrices/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/federation/messages", path
         )
         if business_federation_messages:
             if not self.same_origin_request():
@@ -479,7 +523,7 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 self.member_json_response(503, {"error": "Company Concierge messages are unavailable"})
             return
-        business_matrix_match = re.fullmatch(r"/api/business-matrices/([0-9a-fA-F-]{36})", path)
+        business_matrix_match = re.fullmatch(r"/api/business-matrices/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})", path)
         if path == "/api/business-matrices" or business_matrix_match:
             if not self.same_origin_request():
                 self.member_json_response(403, {"error": "Cross-origin request rejected"})
@@ -557,6 +601,38 @@ class Handler(BaseHTTPRequestHandler):
                     self.member_json_response(200, {"events": member_identity.list_events(member_id)})
             except Exception:
                 self.member_json_response(503, {"error": "Your identity records are temporarily unavailable"})
+            return
+        member_project_match = re.fullmatch(r"/api/member/projects/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})", path)
+        if path == "/api/member/projects" or member_project_match:
+            if not self.same_origin_request():
+                self.member_json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            try:
+                member_accounts.initialize()
+                member_id = self.member_id()
+                if not member_id:
+                    self.member_json_response(401, {"error": "Please sign in to your personal Concierge"})
+                    return
+                member_commercial.ensure_member(member_id)
+                if not member_commercial.has_permission(member_id, "workspace.read"):
+                    self.member_json_response(403, {"error": "Project workspace access is not included in your license"})
+                    return
+                member_projects.initialize()
+                if member_project_match:
+                    project = member_projects.get_project(member_id, member_project_match.group(1))
+                    if project is None:
+                        self.member_json_response(404, {"error": "Project not found"})
+                    else:
+                        self.member_json_response(200, {"project": project})
+                else:
+                    self.member_json_response(200, {
+                        "projects": member_projects.list_projects(member_id),
+                        "capabilities": member_projects.capability_status(),
+                    })
+            except member_projects.ProjectValidationError as exc:
+                self.member_json_response(400, {"error": str(exc)})
+            except Exception:
+                self.member_json_response(503, {"error": "Project workspace is temporarily unavailable"})
             return
         if path == "/api/member/me":
             if not self.same_origin_request():
@@ -926,7 +1002,7 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 self.json_response(200, self_improvement.list_proposals())
         elif path == "/api/email/status":
-            self.json_response(200, {"service": "greenmail", "address_domain": "greenmail.com", "address_format": "username@greenmail.com", "providers": email_service.provider_status(), "send_policy": "owner_authorized_only", "mailbox_access": False})
+            self.json_response(200, {"service": "greenmail", "address_domain": "greenmail.com", "address_format": "username@greenmail.com", "providers": email_service.provider_status(), "send_policy": "member_recipient_grant_and_explicit_send_and_cost_confirmation", "mailbox_access": False})
         elif path == "/api/games/platforms":
             self.json_response(200, game_platforms.list_platforms())
         elif path in ("/health", "/api/status"):
@@ -934,6 +1010,12 @@ class Handler(BaseHTTPRequestHandler):
             # Minimal read-only query; only a boolean is exposed, never connection details.
             db_connected = database.ping()
             db_configured = bool(database.database_url())
+            scanner_status = artifact_security.scanner_status()
+            artifact_store_ready = (
+                db_connected
+                and bool(os.environ.get("MEMBER_ARTIFACT_ENCRYPTION_KEY"))
+                and scanner_status["reachable"]
+            )
             ready = not db_configured or db_connected
             body = {
                 "status": "ok" if ready else "degraded", "ready": ready,
@@ -941,7 +1023,7 @@ class Handler(BaseHTTPRequestHandler):
                 "uptime_seconds": int(time.time() - STARTED_AT),
                 "database_connected": db_connected,
                 "security": {
-                    "artifact_scanner": complaint_reporting.artifact_security.scanner_status(),
+                    "artifact_scanner": scanner_status,
                     "evidence_upload_policy": "fail_closed_scan_before_persist",
                 },
                 "capabilities": {
@@ -950,7 +1032,7 @@ class Handler(BaseHTTPRequestHandler):
                     "inquiry_storage": storage_ready,
                     "admin_queue": storage_ready and owner_auth.configured(),
                     "owner_authentication": owner_auth.configured(),
-                    "accounts": bool(database.database_url()), "member_profile_encryption": bool(os.environ.get("MEMBER_DATA_ENCRYPTION_KEY")), "payments": False, "transaction_billing": False, "provider_webhooks": False, "participation_registration": participation_intake_enabled(), "ai_agent_runtime": False, "program_creation_planning": True, "program_code_generation": model_gateway.provider_status()["source_generation_enabled"], "program_code_execution": sandbox_runner.status()["execution_enabled"], "code_agent_learning_signals": True, "code_agent_gap_analysis": True, "code_agent_evolution_proposals": True, "code_agent_model_runtime": model_gateway.provider_status()["source_generation_enabled"], "code_agent_isolated_execution": sandbox_runner.status()["execution_enabled"], "code_agent_durable_learning": False, "program_deployment": False, "game_creation_planning": True, "game_starter_template_generation": True, "game_platform_catalog": True, "market_based_game_estimates": True, "game_release_readiness_checks": True, "game_commission_preview": True, "game_marketplace_sales": False, "game_commission_collection": False, "native_platform_adapters": False, "native_platform_builds": False, "platform_brand_assets_licensed": False, "game_source_code_generation": False, "game_builds": False, "game_publishing": False, "bidding_event_planning": True, "advisory_bid_evaluation": True, "live_bid_collection": False, "automated_bid_awards": False, "ip_clearance_gate": False, "ip_clearance_database_connected": db_connected, "independent_ip_guard_token_configured": bool(independent_ip_guard_token()), "independent_ip_guard_active": False
+                    "accounts": bool(database.database_url()), "member_profile_encryption": bool(os.environ.get("MEMBER_DATA_ENCRYPTION_KEY")), "member_artifact_storage": artifact_store_ready, "payments": False, "transaction_billing": False, "provider_webhooks": False, "participation_registration": participation_intake_enabled(), "ai_agent_runtime": False, "program_creation_planning": True, "program_code_generation": model_gateway.provider_status()["source_generation_enabled"], "program_code_execution": sandbox_runner.status()["execution_enabled"], "code_agent_learning_signals": True, "code_agent_gap_analysis": True, "code_agent_evolution_proposals": True, "code_agent_model_runtime": model_gateway.provider_status()["source_generation_enabled"], "code_agent_isolated_execution": sandbox_runner.status()["execution_enabled"], "code_agent_durable_learning": False, "program_deployment": False, "game_creation_planning": True, "game_starter_template_generation": True, "game_platform_catalog": True, "market_based_game_estimates": True, "game_release_readiness_checks": True, "game_commission_preview": True, "game_marketplace_sales": False, "game_commission_collection": False, "native_platform_adapters": False, "native_platform_builds": False, "platform_brand_assets_licensed": False, "game_source_code_generation": False, "game_builds": False, "game_publishing": False, "bidding_event_planning": True, "advisory_bid_evaluation": True, "live_bid_collection": False, "automated_bid_awards": False, "ip_clearance_gate": False, "ip_clearance_database_connected": db_connected, "independent_ip_guard_token_configured": bool(independent_ip_guard_token()), "independent_ip_guard_active": False
                 },
                 # These flags remain false until each payment rail is integrated,
                 # provider-approved, tested and explicitly enabled for launch.
@@ -978,7 +1060,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlparse(self.path).path.rstrip("/")
-        access_revoke_match = re.fullmatch(r"/api/member/access-grants/([0-9a-fA-F-]{36})/revoke", path)
+        access_revoke_match = re.fullmatch(r"/api/member/access-grants/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/revoke", path)
         if path == "/api/member/access-grants" or access_revoke_match:
             if not self.same_origin_request():
                 self.member_json_response(403, {"error": "Cross-origin request rejected"})
@@ -1012,8 +1094,8 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 self.member_json_response(503, {"error": "Access permissions are temporarily unavailable"})
             return
-        admin_license_grant_match = re.fullmatch(r"/api/admin/members/([0-9a-fA-F-]{36})/licenses", path)
-        admin_license_status_match = re.fullmatch(r"/api/admin/members/([0-9a-fA-F-]{36})/licenses/([0-9a-fA-F-]{36})", path)
+        admin_license_grant_match = re.fullmatch(r"/api/admin/members/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/licenses", path)
+        admin_license_status_match = re.fullmatch(r"/api/admin/members/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/licenses/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})", path)
         if admin_license_grant_match or admin_license_status_match:
             if not self.same_origin_request():
                 self.json_response(403, {"error": "Cross-origin request rejected"})
@@ -1130,9 +1212,9 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 self.member_json_response(503, {"error": "Passkey could not be revoked"})
             return
-        peer_message_match = re.fullmatch(r"/api/admin/federation/peers/([0-9a-fA-F-]{36})/messages", path)
-        peer_revoke_match = re.fullmatch(r"/api/admin/federation/peers/([0-9a-fA-F-]{36})", path)
-        peer_retry_match = re.fullmatch(r"/api/admin/federation/peers/([0-9a-fA-F-]{36})/messages/([0-9a-fA-F-]{36})/retry", path)
+        peer_message_match = re.fullmatch(r"/api/admin/federation/peers/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/messages", path)
+        peer_revoke_match = re.fullmatch(r"/api/admin/federation/peers/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})", path)
+        peer_retry_match = re.fullmatch(r"/api/admin/federation/peers/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/messages/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/retry", path)
         if path == "/api/admin/federation/peers":
             if self.command != "POST":
                 self.json_response(405, {"error": "Method not allowed"})
@@ -1417,6 +1499,7 @@ class Handler(BaseHTTPRequestHandler):
                     member_id=member_id,
                     access_grant_id=payload.get("access_grant_id"),
                     member_confirmed=payload.get("member_confirmed") is True,
+                    usage_cost_approved=payload.get("usage_cost_approved") is True,
                 )
                 self.json_response(200, result)
             except email_service.EmailValidationError as exc:
@@ -1490,7 +1573,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(500, {"error": "Creator Agent could not prepare this request"})
             return
         inbound_federation_match = re.fullmatch(
-            r"/api/federation/businesses/([0-9a-fA-F-]{36})/messages", path
+            r"/api/federation/businesses/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/messages", path
         )
         if inbound_federation_match:
             if not self.secure_transport_request():
@@ -1519,7 +1602,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.member_json_response(503, {"error": "Secure Concierge message could not be received"})
             return
         outbound_ack_match = re.fullmatch(
-            r"/api/federation/businesses/([0-9a-fA-F-]{36})/messages/([0-9a-fA-F-]{36})/ack", path
+            r"/api/federation/businesses/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/messages/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/ack", path
         )
         if outbound_ack_match:
             if not self.secure_transport_request():
@@ -1546,7 +1629,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.member_json_response(503, {"error": "Secure Concierge acknowledgement could not be recorded"})
             return
         matrix_credential_match = re.fullmatch(
-            r"/api/business-matrices/([0-9a-fA-F-]{36})/federation/credential", path
+            r"/api/business-matrices/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/federation/credential", path
         )
         if matrix_credential_match:
             if not self.same_origin_request():
@@ -1578,7 +1661,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.member_json_response(503, {"error": "Concierge credential could not be created"})
             return
         matrix_revoke_match = re.fullmatch(
-            r"/api/business-matrices/([0-9a-fA-F-]{36})/federation/revoke", path
+            r"/api/business-matrices/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/federation/revoke", path
         )
         if matrix_revoke_match:
             if not self.same_origin_request():
@@ -1610,7 +1693,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.member_json_response(503, {"error": "Concierge credential could not be revoked"})
             return
         matrix_reply_match = re.fullmatch(
-            r"/api/business-matrices/([0-9a-fA-F-]{36})/federation/messages/([0-9a-fA-F-]{36})/reply", path
+            r"/api/business-matrices/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/federation/messages/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/reply", path
         )
         if matrix_reply_match:
             if not self.same_origin_request():
@@ -1991,6 +2074,108 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 self.member_json_response(503, {"error": "Member account service is temporarily unavailable"})
             return
+        member_artifact_match = re.fullmatch(r"/api/member/artifacts/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})", path)
+        if path == "/api/member/artifacts" or member_artifact_match:
+            if not self.same_origin_request():
+                self.member_json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            try:
+                member_accounts.initialize()
+                member_id = self.member_id()
+                if not member_id:
+                    self.member_json_response(401, {"error": "Please sign in to your personal Concierge"})
+                    return
+                member_commercial.ensure_member(member_id)
+                required = "workspace.write" if self.command in ("POST", "DELETE") else "workspace.read"
+                if not member_commercial.has_permission(member_id, required):
+                    self.member_json_response(403, {"error": "Member file changes are not included in your license"})
+                    return
+                member_artifacts.initialize()
+                if path == "/api/member/artifacts" and self.command == "POST":
+                    payload = self.read_json(14100000)
+                    if not isinstance(payload, dict):
+                        raise member_artifacts.MemberArtifactError("Provide a valid artifact upload.")
+                    raw = member_artifacts.decode_content(payload.get("content_base64"))
+                    artifact = member_artifacts.create_artifact(
+                        member_id, payload.get("filename"), payload.get("media_type"), raw
+                    )
+                    self.member_json_response(201, {"artifact": artifact})
+                    return
+                if member_artifact_match and self.command == "DELETE":
+                    deleted = member_artifacts.delete_artifact(member_id, member_artifact_match.group(1))
+                    if deleted is None:
+                        self.member_json_response(404, {"error": "Artifact not found"})
+                    else:
+                        self.member_json_response(200, {"deleted": True, "artifact_id": deleted})
+                    return
+                self.member_json_response(405, {"error": "Method not allowed"})
+            except member_artifacts.MemberArtifactError as exc:
+                self.member_json_response(400, {"error": str(exc)})
+            except artifact_security.ArtifactSecurityError as exc:
+                self.member_json_response(400, {"error": str(exc)})
+            except artifact_security.ScannerUnavailable:
+                self.member_json_response(503, {"error": "Malware scanner is unavailable; upload remains blocked"})
+            except member_artifacts.ArtifactEncryptionUnavailable:
+                self.member_json_response(503, {"error": "Member file encryption is unavailable; upload remains blocked"})
+            except Exception:
+                self.member_json_response(503, {"error": "Member file storage is temporarily unavailable"})
+            return
+        member_project_match = re.fullmatch(r"/api/member/projects/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})", path)
+        if path == "/api/member/projects" or member_project_match:
+            if not self.same_origin_request():
+                self.member_json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            try:
+                member_accounts.initialize()
+                member_id = self.member_id()
+                if not member_id:
+                    self.member_json_response(401, {"error": "Please sign in to your personal Concierge"})
+                    return
+                member_commercial.ensure_member(member_id)
+                required = "workspace.write" if self.command in ("POST", "PUT", "PATCH", "DELETE") else "workspace.read"
+                if not member_commercial.has_permission(member_id, required):
+                    self.member_json_response(403, {"error": "Project workspace changes are not included in your license"})
+                    return
+                member_projects.initialize()
+                payload = self.read_json(16000) if self.command in ("POST", "PUT", "PATCH") else {}
+                if not isinstance(payload, dict):
+                    raise member_projects.ProjectValidationError("Provide a valid project request.")
+                if path == "/api/member/projects" and self.command == "POST":
+                    project = member_projects.create_project(member_id, payload)
+                    self.member_json_response(201, {"project": project})
+                    return
+                if member_project_match and self.command in ("PUT", "PATCH"):
+                    if "status" in payload and set(payload).issubset({"status", "note", "member_approved"}):
+                        result = member_projects.transition_project(
+                            member_id, member_project_match.group(1), payload.get("status"),
+                            payload.get("note", ""), payload.get("member_approved") is True,
+                        )
+                        if result is None:
+                            self.member_json_response(404, {"error": "Project not found"})
+                        else:
+                            self.member_json_response(200, {"transition": result})
+                        return
+                    project = member_projects.update_project(member_id, member_project_match.group(1), payload)
+                    if project is None:
+                        self.member_json_response(404, {"error": "Project not found"})
+                    else:
+                        self.member_json_response(200, {"project": project})
+                    return
+                if member_project_match and self.command == "DELETE":
+                    deleted = member_projects.delete_project(member_id, member_project_match.group(1))
+                    if deleted is None:
+                        self.member_json_response(404, {"error": "Project not found"})
+                    else:
+                        self.member_json_response(200, {"deleted": True, "project_id": deleted})
+                    return
+                self.member_json_response(405, {"error": "Method not allowed"})
+            except PermissionError as exc:
+                self.member_json_response(403, {"error": str(exc)})
+            except member_projects.ProjectValidationError as exc:
+                self.member_json_response(400, {"error": str(exc)})
+            except Exception:
+                self.member_json_response(503, {"error": "Project workspace is temporarily unavailable"})
+            return
         if path in ("/api/member/preferences", "/api/member/emergency-profile", "/api/member/account"):
             if not self.same_origin_request():
                 self.member_json_response(403, {"error": "Cross-origin request rejected"})
@@ -2321,6 +2506,7 @@ class Handler(BaseHTTPRequestHandler):
                     "language": payload.get("language", "python"),
                     "data_sensitivity": validated.data_sensitivity,
                     "provider_processing_approved": payload.get("provider_processing_approved") is True,
+                    "model_usage_cost_approved": payload.get("model_usage_cost_approved") is True,
                     "constraints": list(validated.constraints),
                 }
                 # Verify durable storage before incurring any external model usage.
@@ -2384,7 +2570,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(403, {"error": "Explicit user approval is required before sandbox execution; owner enablement is controlled server-side"})
                 return
             artifact_id = payload.get("artifact_id")
-            if not isinstance(artifact_id, str) or not re.fullmatch(r"[0-9a-fA-F-]{36}", artifact_id):
+            if not isinstance(artifact_id, str) or not re.fullmatch(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", artifact_id):
                 self.json_response(400, {"error": "A valid artifact reference is required"})
                 return
             try:
@@ -2648,7 +2834,13 @@ class Handler(BaseHTTPRequestHandler):
             self.json_response(503, {"error": "We could not save your inquiry. Please use the email draft instead."})
 
     def do_PATCH(self):
-        business_matrix_match = re.fullmatch(r"/api/business-matrices/([0-9a-fA-F-]{36})", urlparse(self.path).path.rstrip("/"))
+        member_project_path = urlparse(self.path).path.rstrip("/")
+        if member_project_path == "/api/member/projects" or re.fullmatch(
+            r"/api/member/projects/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})", member_project_path
+        ):
+            self.do_POST()
+            return
+        business_matrix_match = re.fullmatch(r"/api/business-matrices/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})", urlparse(self.path).path.rstrip("/"))
         if business_matrix_match:
             if not self.same_origin_request():
                 self.member_json_response(403, {"error": "Cross-origin request rejected"})

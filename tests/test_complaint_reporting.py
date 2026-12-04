@@ -43,6 +43,34 @@ class ComplaintValidationTests(unittest.TestCase):
                 "content_base64": base64.b64encode(b"evidence").decode("ascii"),
             }])
 
+    def test_report_text_rejects_hidden_controls_and_accepts_multiline_description(self):
+        self.assertEqual(
+            cr._text({"description": "First line\nSecond line"}, "description", 100, True),
+            "First line\nSecond line",
+        )
+        with self.assertRaises(cr.ComplaintValidationError):
+            cr._text({"description": "Hidden\x00control"}, "description", 100, True)
+
+    def test_incident_type_and_currency_are_strictly_validated(self):
+        with self.assertRaises(cr.ComplaintValidationError):
+            cr.create_report({
+                "reporter_name": "Reporter", "reporter_email": "reporter@example.com",
+                "incident_type": [], "description": "A synthetic report.",
+            })
+        with self.assertRaises(cr.ComplaintValidationError):
+            cr.create_report({
+                "reporter_name": "Reporter", "reporter_email": "reporter@example.com",
+                "incident_type": "scam", "description": "A synthetic report.",
+                "claimed_loss_minor": 100, "currency": "US Dollars",
+            })
+
+    def test_evidence_encoded_size_is_rejected_before_base64_decode(self):
+        with self.assertRaises(cr.ComplaintValidationError):
+            cr._evidence_items([{
+                "filename": "too-large.txt", "media_type": "text/plain",
+                "content_base64": "A" * (((cr.MAX_EVIDENCE_BYTES + 2) // 3) * 4 + 4),
+            }])
+
     def test_rejects_invalid_base64(self):
         with self.assertRaises(cr.ComplaintValidationError):
             cr._evidence_items([{"filename": "x", "media_type": "text/plain", "content_base64": "%%%"}])
@@ -52,6 +80,17 @@ class ComplaintValidationTests(unittest.TestCase):
         with self.assertRaises(cr.ComplaintValidationError):
             cr._evidence_items([{"filename": "large.bin", "media_type": "application/octet-stream", "content_base64": encoded}])
 
+    def test_valid_report_fails_closed_without_encryption_key(self):
+        payload = {
+            "reporter_name": "Reporter",
+            "reporter_email": "reporter@example.com",
+            "incident_type": "scam",
+            "description": "A synthetic report.",
+        }
+        with patch.dict("os.environ", {"COMPLAINT_DATA_ENCRYPTION_KEY": ""}):
+            with self.assertRaises(cr.ComplaintEncryptionUnavailable):
+                cr.create_report(payload)
+
     def test_financial_loss_requires_currency(self):
         with self.assertRaisesRegex(cr.ComplaintValidationError, "Currency is required"):
             cr.create_report({
@@ -59,6 +98,14 @@ class ComplaintValidationTests(unittest.TestCase):
                 "incident_type": "payment_fraud", "description": "A payment was diverted.",
                 "claimed_loss_minor": 1000, "currency": "",
             })
+
+    def test_admin_audit_inputs_require_typed_clean_values(self):
+        with self.assertRaises(cr.ComplaintValidationError):
+            cr.update_report(1, [], "note")
+        with self.assertRaises(cr.ComplaintValidationError):
+            cr.record_disclosure(1, [], "legal basis", "admin@example.com")
+        with self.assertRaises(cr.ComplaintValidationError):
+            cr.record_evidence_access(1, 1, [])
 
     def test_consent_must_be_boolean(self):
         with self.assertRaisesRegex(cr.ComplaintValidationError, "consent"):

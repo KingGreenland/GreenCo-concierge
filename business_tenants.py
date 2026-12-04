@@ -17,6 +17,8 @@ class BusinessMatrixNotFound(BusinessMatrixError):
 def _company_name(value):
     if not isinstance(value, str):
         raise BusinessMatrixError("A business name is required.")
+    if any(ord(ch) < 32 or ord(ch) == 127 for ch in value):
+        raise BusinessMatrixError("Business name cannot contain control characters.")
     value = " ".join(value.split())
     if not value or len(value) > 160:
         raise BusinessMatrixError("Business name must contain 1 to 160 characters.")
@@ -25,6 +27,8 @@ def _company_name(value):
 def _concierge_name(value):
     if not isinstance(value, str):
         raise BusinessMatrixError("A Concierge display name is required.")
+    if any(ord(ch) < 32 or ord(ch) == 127 for ch in value):
+        raise BusinessMatrixError("Concierge name cannot contain control characters.")
     value = " ".join(value.split())
     if not value or len(value) > 100:
         raise BusinessMatrixError("Concierge name must contain 1 to 100 characters.")
@@ -84,6 +88,10 @@ def initialize():
 def create_business(member_id, payload):
     if not isinstance(payload, dict):
         raise BusinessMatrixError("A valid business matrix request is required.")
+    try:
+        member_id = str(uuid.UUID(str(member_id)))
+    except (ValueError, TypeError, AttributeError):
+        raise BusinessMatrixError("A valid signed-in member is required.") from None
     business_name = _company_name(payload.get("business_name"))
     concierge_name = _concierge_name(payload.get("concierge_name") or (business_name[:88] + " Concierge"))
     company_id = str(uuid.uuid4())

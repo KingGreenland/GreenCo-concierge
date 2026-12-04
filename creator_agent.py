@@ -102,6 +102,8 @@ def _text(value: Any, field: str, limit: int, required: bool = False) -> str:
         raise CreatorRequestError(f"{field} is required.")
     if len(value) > limit:
         raise CreatorRequestError(f"{field} must be {limit} characters or fewer.")
+    if any((ord(ch) < 32 and ch not in "\\n\\r\\t") or ord(ch) == 127 for ch in value):
+        raise CreatorRequestError(f"{field} contains unsupported control characters.")
     if any(re.search(pattern, value, re.IGNORECASE) for pattern in DISALLOWED_PATTERNS):
         raise CreatorSafetyBlock("This request appears to seek malicious software. GreenCo cannot create it.")
     return value
@@ -117,6 +119,8 @@ def _list(value: Any, field: str, limit: int = 12) -> tuple[str, ...]:
         if not isinstance(item, str) or len(item.strip()) > 100:
             raise CreatorRequestError(f"{field} must contain short text values.")
         if item.strip():
+            if any(ord(ch) < 32 or ord(ch) == 127 for ch in item):
+                raise CreatorRequestError(f"{field} contains unsupported control characters.")
             cleaned.append(item.strip())
     if len(cleaned) > limit:
         raise CreatorRequestError(f"{field} may contain at most {limit} values.")
@@ -165,10 +169,14 @@ def create_creator_plan(payload: dict[str, Any]) -> CreatorPlan:
     if visual_reference is not None and not isinstance(visual_reference, dict):
         raise CreatorRequestError("visual_reference must contain file metadata, not raw file contents.")
     if visual_reference:
-        filename = _text(visual_reference.get("filename"), "visual_reference.filename", 180)
-        media_type = _text(visual_reference.get("media_type"), "visual_reference.media_type", 100)
-        if media_type and not (media_type.startswith("image/") or media_type == "application/pdf"):
-            raise CreatorRequestError("Visual references must be images or PDF technical drawings.")
+        filename = _text(visual_reference.get("filename"), "visual_reference.filename", 180, required=True)
+        media_type = _text(visual_reference.get("media_type"), "visual_reference.media_type", 100, required=True)
+        if "/" in filename or chr(92) in filename:
+            raise CreatorRequestError("Visual reference filename must not contain a path.")
+        if media_type not in {
+            "image/jpeg", "image/png", "image/gif", "image/webp", "application/pdf"
+        }:
+            raise CreatorRequestError("Visual references must be JPEG, PNG, GIF, WebP or PDF technical drawings.")
         visual_reference = {"filename": filename, "media_type": media_type}
     targets = _list(payload.get("integration_targets"), "integration_targets")
     outputs = _list(payload.get("output_formats"), "output_formats")
@@ -277,7 +285,8 @@ def generate_openscad(payload: dict[str, Any]) -> dict[str, str]:
             f"diameter = {diameter:g};\nheight = {height:g};\n"
             "cylinder(h=height, d=diameter, $fn=96);\n"
         )
-    return {"filename": re.sub(r"[^a-zA-Z0-9_-]+", "-", plan.title).strip("-")[:80] + ".scad",
+    safe_stem = re.sub(r"[^a-zA-Z0-9_-]+", "-", plan.title).strip("-")[:80] or "greenco-model"
+    return {"filename": safe_stem + ".scad",
             "media_type": "application/x-openscad", "source": source,
             "notice": "Starter geometry only. Not a certified engineering drawing or manufacturing-ready file."}
 

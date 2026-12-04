@@ -41,6 +41,12 @@ class CreatorIntegrationRegistryTests(unittest.TestCase):
         with self.assertRaises(creator_integrations.AdapterUnavailable):
             creator_integrations.authorize_industrial_operation("unknown", "read_snapshot")
 
+    def test_industrial_authorization_rejects_malformed_operations_and_truthy_strings(self):
+        with self.assertRaises(creator_integrations.AdapterUnavailable):
+            creator_integrations.authorize_industrial_operation("opc_ua", ["read_snapshot"], owner_approved=True)
+        with self.assertRaises(PermissionError):
+            creator_integrations.authorize_industrial_operation("opc_ua", "read_snapshot", owner_approved="true")
+
     def test_capability_status_does_not_claim_plant_control(self):
         status = creator_integrations.capability_status()
         self.assertFalse(status["industrial_read_connectors_connected"])

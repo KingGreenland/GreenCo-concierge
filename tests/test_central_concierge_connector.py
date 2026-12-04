@@ -2,7 +2,9 @@ import hashlib
 import hmac
 import json
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
+
+import central_concierge_connector as connector_module
 
 from central_concierge_connector import (
     CentralConciergeConnector, ConnectorError, build_signature, validate_peer_url,
@@ -68,6 +70,26 @@ class CentralConnectorTests(unittest.TestCase):
             with self.subTest(url=url), self.assertRaises(ConnectorError):
                 validate_peer_url(url, hosts)
 
+    def test_peer_dns_resolution_rejects_private_and_accepts_public_addresses(self):
+        private = [(2, 1, 6, "", ("127.0.0.1", 443))]
+        with patch("central_concierge_connector.socket.getaddrinfo", return_value=private):
+            with self.assertRaises(ConnectorError):
+                connector_module._resolve_public_addresses("peer.example", 443)
+        public = [(2, 1, 6, "", ("8.8.8.8", 443))]
+        with patch("central_concierge_connector.socket.getaddrinfo", return_value=public):
+            self.assertEqual(
+                connector_module._resolve_public_addresses("peer.example", 443),
+                ["8.8.8.8"],
+            )
+
+    def test_peer_url_rejects_ip_literals_and_malformed_allowlists(self):
+        with self.assertRaises(ConnectorError):
+            validate_peer_url("https://127.0.0.1", ["127.0.0.1"])
+        with self.assertRaises(ConnectorError):
+            validate_peer_url("https://peer.example", "peer.example")
+        with self.assertRaises(ConnectorError):
+            validate_peer_url("https://peer.example:invalid", ["peer.example"])
+
     def test_send_message_signs_exact_body_and_posts_only_allowlisted_payload(self):
         opener = FakeOpener()
         connector = CentralConciergeConnector(
@@ -105,6 +127,18 @@ class CentralConnectorTests(unittest.TestCase):
                 "plc_command": "run",
             })
         self.assertEqual([], opener.requests)
+
+    def test_send_message_rejects_unhashable_message_type(self):
+        connector = self.connector()
+        message = {
+            "message_id": str(uuid.uuid4()),
+            "message_type": [],
+            "reference_id": "ref-1",
+            "summary": "Review request",
+            "requested_action": "Return a proposal",
+        }
+        with self.assertRaises(connector_module.ConnectorError):
+            connector.send_message(self.company_id, self.concierge_id, message)
 
     def test_poll_and_ack_use_signed_get_and_post(self):
         opener = FakeOpener({"messages": [{"message_id": "33333333-3333-4333-8333-333333333333", "summary": "Quote ready"}]})

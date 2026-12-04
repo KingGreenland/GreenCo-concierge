@@ -55,6 +55,7 @@ class ModelGatewayTests(unittest.TestCase):
             "language": "python",
             "data_sensitivity": "public",
             "provider_processing_approved": True,
+            "model_usage_cost_approved": True,
             "constraints": ["Use standard library"],
         }
         data.update(overrides)
@@ -70,6 +71,10 @@ class ModelGatewayTests(unittest.TestCase):
     def test_generation_requires_explicit_external_processing_approval(self):
         with self.assertRaises(PermissionError):
             model_gateway.generate_source(self.payload(provider_processing_approved=False))
+
+    def test_generation_requires_separate_explicit_cost_approval(self):
+        with self.assertRaises(PermissionError):
+            model_gateway.generate_source(self.payload(model_usage_cost_approved=False))
 
     def test_generation_rejects_sensitive_data_classes(self):
         for sensitivity in ("internal", "confidential", "regulated", "unknown"):
@@ -277,6 +282,15 @@ class SandboxRunnerTests(unittest.TestCase):
                 sandbox_runner.execute_python("raise RuntimeError('fail')")
         self.assertEqual(calls["terminated"], "sbx-failure")
 
+
+    def test_generation_rejects_unhashable_language_value(self):
+        with self.assertRaises(model_gateway.ModelGatewayError):
+            model_gateway.generate_source(self.payload(language=["python"]))
+
+    def test_sandbox_rejects_invalid_unicode_before_provisioning(self):
+        with patch.object(sandbox_runner, "status", return_value={"enabled": True}):
+            with self.assertRaises(sandbox_runner.SandboxExecutionError):
+                sandbox_runner.execute_python("print('\ud800')")
 
 if __name__ == "__main__":
     unittest.main()

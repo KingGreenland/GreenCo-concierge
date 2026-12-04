@@ -1021,12 +1021,24 @@ def _ip_clearance_decision(case):
 
 
 def create_ip_clearance_case(data):
-    product_id = str(data.get("product_id", "")).strip()
-    product_name = str(data.get("product_name", "")).strip()
-    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,79}", product_id):
+    if not isinstance(data, dict):
+        raise ValueError("A valid IP clearance case is required")
+    product_id = data.get("product_id", "")
+    product_name = data.get("product_name", "")
+    creator_reference = data.get("creator_reference")
+    if not isinstance(product_id, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,79}", product_id.strip()):
         raise ValueError("A valid GreenCo product reference is required")
-    if not product_name or len(product_name) > 180:
+    product_id = product_id.strip()
+    if not isinstance(product_name, str) or not product_name.strip() or len(product_name.strip()) > 180:
         raise ValueError("Product name is required")
+    product_name = product_name.strip()
+    if any(ord(ch) < 32 or ord(ch) == 127 for ch in product_name):
+        raise ValueError("Product name contains unsupported control characters")
+    if creator_reference is not None and (
+        not isinstance(creator_reference, str) or len(creator_reference) > 180
+        or any(ord(ch) < 32 or ord(ch) == 127 for ch in creator_reference)
+    ):
+        raise ValueError("Creator reference is invalid")
     with connection() as conn:
         row = conn.execute(
             """
@@ -1035,7 +1047,7 @@ def create_ip_clearance_case(data):
             ON CONFLICT (product_id) DO NOTHING
             RETURNING *
             """,
-            (product_id, product_name, data.get("creator_reference")),
+            (product_id, product_name, creator_reference),
         ).fetchone()
         if row is None:
             raise ValueError("An IP clearance case already exists for this product reference")
@@ -1064,6 +1076,12 @@ def list_ip_clearance_cases(limit=200):
 
 
 def update_ip_clearance_case(product_id, data, actor_type="administrator"):
+    if not isinstance(actor_type, str) or actor_type not in {"administrator", "independent_guard"}:
+        raise ValueError("Unsupported IP clearance actor type")
+    if not isinstance(product_id, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,79}", product_id):
+        raise ValueError("Invalid product reference")
+    if not isinstance(data, dict) or any(not isinstance(key, str) for key in data):
+        raise ValueError("IP clearance update must be an object with text keys")
     if actor_type == "administrator" and any(key.startswith("independent_review_") for key in data):
         raise ValueError("Only the separately authenticated independent reviewer may set its review fields")
     allowed_boolean = {
@@ -1071,10 +1089,13 @@ def update_ip_clearance_case(product_id, data, actor_type="administrator"):
         "public_disclosure_reviewed", "implementation_verified", "owner_approval",
     }
     allowed_text = {"rights_evidence_ref", "jurisdictions", "counsel_review_ref", "independent_review_ref", "independent_review_summary"}
+    allowed_keys = set(IP_CLEARANCE_FIELDS) | allowed_boolean | allowed_text | {"independent_review_sources"}
+    if set(data) - allowed_keys:
+        raise ValueError("Unsupported IP clearance update field")
     updates = {}
     for key, allowed in IP_CLEARANCE_FIELDS.items():
         if key in data:
-            if data[key] not in allowed:
+            if not isinstance(data[key], str) or data[key] not in allowed:
                 raise ValueError("Invalid " + key)
             updates[key] = data[key]
     for key in allowed_boolean:
@@ -1084,9 +1105,14 @@ def update_ip_clearance_case(product_id, data, actor_type="administrator"):
             updates[key] = data[key]
     for key in allowed_text:
         if key in data:
-            value = str(data[key]).strip()
+            value = data[key]
+            if not isinstance(value, str):
+                raise ValueError(key + " must be text")
+            value = value.strip()
             if len(value) > 2000:
                 raise ValueError(key + " is too long")
+            if any(ord(ch) < 32 or ord(ch) == 127 for ch in value):
+                raise ValueError(key + " contains unsupported control characters")
             updates[key] = value or None
     if not updates:
         raise ValueError("No supported IP clearance fields were supplied")
@@ -1100,14 +1126,17 @@ def update_ip_clearance_case(product_id, data, actor_type="administrator"):
         allowed_guard_fields = {"independent_review_status", "independent_review_ref", "independent_review_summary", "independent_review_sources"}
         if set(updates) - allowed_guard_fields:
             raise ValueError("Independent reviewer may only record its own review result")
-        if not data.get("independent_review_ref"):
+        if not isinstance(data.get("independent_review_ref"), str) or not data["independent_review_ref"].strip():
             raise ValueError("Independent review evidence reference is required")
-        updates["independent_review_ref"] = str(data["independent_review_ref"]).strip()[:1000]
-        if not data.get("independent_review_summary"):
+        updates["independent_review_ref"] = data["independent_review_ref"].strip()[:1000]
+        if not isinstance(data.get("independent_review_summary"), str) or not data["independent_review_summary"].strip():
             raise ValueError("Independent review summary is required")
-        updates["independent_review_summary"] = str(data["independent_review_summary"]).strip()[:5000]
+        updates["independent_review_summary"] = data["independent_review_summary"].strip()[:5000]
         sources = data.get("independent_review_sources", [])
-        if not isinstance(sources, list) or len(sources) > 30 or any(not isinstance(x, str) or len(x) > 1000 for x in sources):
+        if not isinstance(sources, list) or len(sources) > 30 or any(
+            not isinstance(x, str) or len(x) > 1000 or any(ord(ch) < 32 or ord(ch) == 127 for ch in x)
+            for x in sources
+        ):
             raise ValueError("Independent review sources must be a list of at most 30 short references")
         updates["independent_review_sources"] = json.dumps(sources)
     with connection() as conn:

@@ -9,14 +9,17 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import http.client
+import ipaddress
 import json
 import secrets
+import socket
 import ssl
 import time
 import uuid
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
-from urllib.request import HTTPSHandler, HTTPRedirectHandler, Request, build_opener
+from urllib.request import HTTPSHandler, HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 MAX_RESPONSE_BYTES = 64 * 1024
 DEFAULT_TIMEOUT_SECONDS = 10
@@ -36,20 +39,90 @@ class _RejectRedirects(HTTPRedirectHandler):
         return None
 
 
+def _resolve_public_addresses(host: str, port: int):
+    """Resolve once per connection and reject every non-global address."""
+    try:
+        records = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    except OSError:
+        raise ConnectorError("Peer hostname could not be resolved.") from None
+    addresses = []
+    for record in records:
+        address = record[4][0]
+        try:
+            parsed = ipaddress.ip_address(address)
+        except ValueError:
+            raise ConnectorError("Peer DNS returned an invalid address.") from None
+        if not parsed.is_global:
+            raise ConnectorError("Peer DNS resolved to a non-public address.")
+        if address not in addresses:
+            addresses.append(address)
+    if not addresses:
+        raise ConnectorError("Peer hostname has no usable public address.")
+    return addresses
+
+
+class _PublicHTTPSConnection(http.client.HTTPSConnection):
+    """Connect to a vetted resolved IP while retaining hostname TLS verification."""
+
+    def connect(self):
+        if self._tunnel_host:
+            raise ConnectorError("Proxy tunnels are not supported for federated peers.")
+        addresses = _resolve_public_addresses(self.host, self.port or 443)
+        last_error = None
+        for address in addresses:
+            sock = None
+            try:
+                sock = socket.create_connection(
+                    (address, self.port or 443), self.timeout, self.source_address
+                )
+                self.sock = self._context.wrap_socket(sock, server_hostname=self.host)
+                return
+            except OSError as exc:
+                if sock is not None:
+                    sock.close()
+                last_error = exc
+        raise ConnectorError("Could not connect to an approved public peer address.") from last_error
+
+
+class _PublicHTTPSHandler(HTTPSHandler):
+    def https_open(self, req):
+        return self.do_open(
+            _PublicHTTPSConnection,
+            req,
+            context=self._context,
+            check_hostname=self._check_hostname,
+        )
+
+
 def validate_peer_url(base_url: str, allowed_hosts) -> str:
     """Require an HTTPS origin whose exact hostname is owner-allow-listed."""
     if not isinstance(base_url, str) or not base_url.strip():
         raise ConnectorError("A configured HTTPS peer URL is required.")
-    parsed = urlsplit(base_url.strip())
-    host = (parsed.hostname or "").lower().rstrip(".")
-    allowed = {str(item).lower().rstrip(".") for item in (allowed_hosts or set())}
+    try:
+        parsed = urlsplit(base_url.strip())
+        host = (parsed.hostname or "").encode("idna").decode("ascii").lower().rstrip(".")
+        port = parsed.port
+    except (ValueError, UnicodeError):
+        raise ConnectorError("Peer URL is malformed.") from None
+    if not isinstance(allowed_hosts, (list, tuple, set)) or not all(isinstance(item, str) for item in allowed_hosts):
+        raise ConnectorError("An exact hostname allow-list is required.")
+    try:
+        allowed = {item.encode("idna").decode("ascii").lower().rstrip(".") for item in allowed_hosts}
+    except UnicodeError:
+        raise ConnectorError("Approved peer hostnames must be valid DNS names.") from None
+    try:
+        ipaddress.ip_address(host)
+    except ValueError:
+        pass
+    else:
+        raise ConnectorError("Peer URLs must use DNS hostnames, not IP literals.")
     if parsed.scheme.lower() != "https":
         raise ConnectorError("Federated Concierge peers must use HTTPS.")
     if not host or host not in allowed:
         raise ConnectorError("Peer hostname is not on the approved host allow-list.")
     if parsed.username or parsed.password or parsed.query or parsed.fragment:
         raise ConnectorError("Peer URL must not contain credentials, query parameters, or fragments.")
-    if parsed.port not in (None, 443):
+    if port not in (None, 443):
         raise ConnectorError("Only the standard HTTPS port is supported.")
     if parsed.path not in ("", "/"):
         raise ConnectorError("Configure the peer origin only; API paths are added by the connector.")
@@ -92,8 +165,11 @@ class CentralConciergeConnector:
         self.timeout = timeout
         self._clock = clock or time.time
         self._nonce_factory = nonce_factory or (lambda: secrets.token_urlsafe(24))
-        self._opener = opener or build_opener(HTTPSHandler(context=ssl.create_default_context()),
-                                               _RejectRedirects())
+        self._opener = opener or build_opener(
+            ProxyHandler({}),
+            _PublicHTTPSHandler(context=ssl.create_default_context()),
+            _RejectRedirects(),
+        )
 
     def _request(self, company_id: str, method: str, path: str, payload=None):
         path = _validate_path(path)
@@ -152,7 +228,8 @@ class CentralConciergeConnector:
             raise ConnectorError("Message must be an object.")
         allowed = {"message_id", "message_type", "reference_id", "summary",
                    "requested_action", "created_at"}
-        if set(message) - allowed or message.get("message_type") not in MESSAGE_TYPES:
+        message_type = message.get("message_type")
+        if set(message) - allowed or not isinstance(message_type, str) or message_type not in MESSAGE_TYPES:
             raise ConnectorError("Message contains unsupported fields or message type.")
         payload = {
             "message_id": message_id,

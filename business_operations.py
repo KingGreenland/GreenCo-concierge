@@ -85,6 +85,8 @@ def _field(data, key, maximum, required=False):
         raise BusinessProjectError(key.replace("_", " ").capitalize() + " is required.")
     if len(value) > maximum:
         raise BusinessProjectError(key.replace("_", " ").capitalize() + " is too long.")
+    if any((ord(ch) < 32 and ch not in "\\n\\r\\t") or ord(ch) == 127 for ch in value):
+        raise BusinessProjectError(key.replace("_", " ").capitalize() + " contains unsupported control characters.")
     if any(pattern.search(value) for pattern in SECRET_PATTERNS):
         raise BusinessProjectError("The brief appears to contain a password, secret or API credential. Remove credentials and submit the requirements without them.")
     return value
@@ -108,6 +110,8 @@ def validate_project(data):
         if not isinstance(item, str) or not item.strip() or len(item.strip()) > 100:
             raise BusinessProjectError("Each requested capability must be a short text label.")
         label = item.strip()
+        if any(ord(ch) < 32 or ord(ch) == 127 for ch in label):
+            raise BusinessProjectError("Requested capabilities cannot contain control characters.")
         if any(pattern.search(label) for pattern in SECRET_PATTERNS):
             raise BusinessProjectError("Remove credentials from requested capability labels.")
         if label not in clean_capabilities:

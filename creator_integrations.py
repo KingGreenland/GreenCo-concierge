@@ -71,6 +71,8 @@ def authorize_industrial_operation(adapter_id: str, operation: str, *, owner_app
     adapter = get_adapter(adapter_id)
     if adapter is None or adapter.category != "industrial":
         raise AdapterUnavailable("A recognized industrial adapter is required.")
+    if not isinstance(operation, str):
+        raise AdapterUnavailable("Industrial operation must be a named text value.")
     if operation in {"write", "write_program", "download_to_plc", "start", "stop", "reset", "setpoint"}:
         raise LivePlantWriteBlocked(
             "Live plant/controller writes and machine actuation are disabled in this beta, "
@@ -78,7 +80,7 @@ def authorize_industrial_operation(adapter_id: str, operation: str, *, owner_app
         )
     if operation not in adapter.supported_operations:
         raise AdapterUnavailable("This industrial operation is not available in the beta.")
-    if not owner_approved:
+    if owner_approved is not True:
         raise PermissionError("System-owner authorization is required before an industrial read connection is enabled.")
     raise AdapterUnavailable("Industrial read connector implementation is not yet connected.")
 

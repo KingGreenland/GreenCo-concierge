@@ -81,6 +81,8 @@ def create_market_quote(payload):
     raw_targets = payload.get("platforms")
     if raw_targets is None:
         legacy = payload.get("platform")
+        if legacy is not None and not isinstance(legacy, str):
+            raise PlatformRequestError("Legacy platform alias must be text.")
         aliases = {
             None: ["web_html5"],
             "web": ["web_html5"],
@@ -104,9 +106,9 @@ def create_market_quote(payload):
             ids.append(raw)
     production_tier = payload.get("production_tier", "small_2d")
     port_tier = payload.get("port_tier", "simple_2d")
-    if production_tier not in PRODUCTION_BENCHMARKS:
+    if not isinstance(production_tier, str) or production_tier not in PRODUCTION_BENCHMARKS:
         raise PlatformRequestError("Choose a valid production budget category.")
-    if port_tier not in PORT_BENCHMARKS:
+    if not isinstance(port_tier, str) or port_tier not in PORT_BENCHMARKS:
         raise PlatformRequestError("Choose a valid platform-porting complexity.")
     production = PRODUCTION_BENCHMARKS[production_tier]
     porting = PORT_BENCHMARKS[port_tier]

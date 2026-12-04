@@ -16,6 +16,16 @@ class BusinessMatrixValidationTests(unittest.TestCase):
     def test_concierge_name_is_normalized(self):
         self.assertEqual(business_tenants._concierge_name("  Plant   Concierge "), "Plant Concierge")
 
+    def test_business_and_concierge_names_reject_control_characters(self):
+        with self.assertRaises(business_tenants.BusinessMatrixError):
+            business_tenants._company_name("Factory\x00Name")
+        with self.assertRaises(business_tenants.BusinessMatrixError):
+            business_tenants._concierge_name("Plant\x7fConcierge")
+
+    def test_business_creation_rejects_invalid_member_id_before_database_write(self):
+        with self.assertRaises(business_tenants.BusinessMatrixError):
+            business_tenants.create_business("not-a-member", {"business_name": "Example"})
+
     def test_invalid_company_id_is_rejected(self):
         with self.assertRaises(business_tenants.BusinessMatrixError):
             business_tenants._company_uuid("not-a-uuid")

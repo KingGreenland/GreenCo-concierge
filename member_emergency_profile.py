@@ -20,7 +20,10 @@ FIELDS = {
 def validate_member_subject(subject):
     if not isinstance(subject, str) or not subject.strip() or len(subject) > 240:
         raise ValueError("A verified member identity is required.")
-    return subject.strip()
+    subject = subject.strip()
+    if any(ord(ch) < 32 or ord(ch) == 127 for ch in subject):
+        raise ValueError("Member identity contains unsupported control characters.")
+    return subject
 
 
 def validate_emergency_profile(profile, *, member_subject, consented):
@@ -36,6 +39,8 @@ def validate_emergency_profile(profile, *, member_subject, consented):
             value = ""
         if not isinstance(value, str) or len(value.strip()) > limit:
             raise ValueError("Invalid " + key + ".")
+        if any(ord(ch) < 32 or ord(ch) == 127 for ch in value):
+            raise ValueError("Invalid " + key + ": control characters are not allowed.")
         clean[key] = re.sub(r"\s+", " ", value).strip()
     for key in ("callback_number", "emergency_contact_number"):
         if clean[key] and not re.fullmatch(r"[+0-9() .-]{7,40}", clean[key]):
@@ -55,11 +60,18 @@ def build_dispatcher_details(profile, *, member_subject, consented, device_locat
         if (isinstance(lat, bool) or not isinstance(lat, (int, float)) or not -90 <= lat <= 90
             or isinstance(lon, bool) or not isinstance(lon, (int, float)) or not -180 <= lon <= 180
             or isinstance(accuracy, bool) or not isinstance(accuracy, (int, float)) or not 0 <= accuracy <= 10000
-            or not isinstance(captured, str) or not captured.strip()):
+            or not isinstance(captured, str) or not captured.strip() or len(captured) > 64):
             raise ValueError("Device location is invalid.")
+        try:
+            captured_time = datetime.fromisoformat(captured.replace("Z", "+00:00"))
+        except ValueError:
+            raise ValueError("Device location timestamp must be ISO 8601.") from None
+        if captured_time.tzinfo is None:
+            raise ValueError("Device location timestamp must include a timezone.")
         location = {
             "latitude": lat, "longitude": lon, "accuracy_m": accuracy,
-            "captured_at": captured[:64], "verified_street_address": False,
+            "captured_at": captured_time.isoformat(), "timestamp_source": "client_device",
+            "timestamp_verified": False, "verified_street_address": False,
         }
     address_parts = [clean[k] for k in ("street_address", "unit", "building", "floor", "entrance", "access_instructions") if clean[k]]
     return {

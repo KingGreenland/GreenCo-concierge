@@ -1,5 +1,6 @@
 import unittest
 import uuid
+from unittest.mock import patch
 
 import central_federation_worker as worker
 
@@ -260,6 +261,12 @@ class CentralFederationWorkerTests(unittest.TestCase):
                                          secret_provider=FakeSecretProvider(), connector_factory=factory)
         self.assertEqual(stats["errors"], 1)
         self.assertEqual(store.acks, [])
+
+    def test_poll_defaults_to_database_peer_registry(self):
+        store = FakeStore()
+        with patch.object(worker.DatabasePeerConfigProvider, "list_peers", return_value={}):
+            stats = worker.poll_peer_replies(store=store)
+        self.assertEqual(stats, {"peers": 0, "received": 0, "acknowledged": 0, "errors": 0})
 
     def test_worker_is_disabled_by_default(self):
         self.assertFalse(worker.capability_report()["worker_default_enabled"])

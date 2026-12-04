@@ -74,5 +74,48 @@ class ConciergeRecoveryTests(unittest.TestCase):
         with self.assertRaises(concierge_recovery.RecoveryError):
             concierge_recovery.create_package("not-a-uuid", CONCIERGE, {}, SECRET)
 
+
+    def test_non_finite_numbers_are_rejected_from_recovery_state(self):
+        for value in (float("nan"), float("inf"), float("-inf")):
+            with self.subTest(value=value):
+                with self.assertRaises(concierge_recovery.RecoveryError):
+                    concierge_recovery.create_package(
+                        USER, CONCIERGE, {"metrics": {"value": value}}, SECRET
+                    )
+
+    def test_non_object_manifest_is_rejected_as_recovery_error(self):
+        import io
+        import json
+        import os
+        import zipfile
+
+        salt = os.urandom(16)
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+            archive.writestr("manifest.json", json.dumps([]))
+            archive.writestr("state.json", json.dumps({}))
+        encrypted = concierge_recovery._derive_fernet_key(SECRET, salt).encrypt(buffer.getvalue())
+        package = concierge_recovery.FORMAT_MAGIC + salt + encrypted
+        with self.assertRaises(concierge_recovery.RecoveryError):
+            concierge_recovery._decrypt_package(package, SECRET)
+
+
+    def test_duplicate_archive_entries_are_rejected(self):
+        import io
+        import json
+        import os
+        import zipfile
+
+        salt = os.urandom(16)
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+            archive.writestr("manifest.json", json.dumps({}))
+            archive.writestr("state.json", json.dumps({}))
+            archive.writestr("state.json", json.dumps({"unexpected": True}))
+        encrypted = concierge_recovery._derive_fernet_key(SECRET, salt).encrypt(buffer.getvalue())
+        package = concierge_recovery.FORMAT_MAGIC + salt + encrypted
+        with self.assertRaises(concierge_recovery.RecoveryError):
+            concierge_recovery._decrypt_package(package, SECRET)
+
 if __name__ == "__main__":
     unittest.main()

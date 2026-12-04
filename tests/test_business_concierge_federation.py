@@ -52,6 +52,55 @@ class BusinessConciergeFederationTests(unittest.TestCase):
             "requested_action", "created_at"
         })
 
+    def test_federation_rejects_malformed_roles_and_non_boolean_approval(self):
+        with self.assertRaises(federation.FederationError):
+            federation.register_business_concierge(
+                self.registration(roles=[[]]), company_admin_approved=True
+            )
+        with self.assertRaises(federation.FederationPermissionError):
+            federation.register_business_concierge(
+                self.registration(), company_admin_approved="true"
+            )
+        with self.assertRaises(federation.FederationError):
+            federation.build_handoff(
+                company_id="11111111-1111-4111-8111-111111111111",
+                concierge_id="bizconcierge-11111111-1111-4111-8111-111111111111",
+                handoff_type=[], reference_id="ref-1", payload_summary="Summary",
+                requested_action="Review.", requires_company_approval=True,
+            )
+        with self.assertRaises(federation.FederationError):
+            federation.build_handoff(
+                company_id="11111111-1111-4111-8111-111111111111",
+                concierge_id="bizconcierge-11111111-1111-4111-8111-111111111111",
+                handoff_type="quote_request", reference_id="ref-1",
+                payload_summary="Summary", requested_action="Review.",
+                requires_company_approval="false",
+            )
+
+    def test_federation_response_requires_literal_boolean_approval(self):
+        handoff = federation.build_handoff(
+            company_id="11111111-1111-4111-8111-111111111111",
+            concierge_id="bizconcierge-11111111-1111-4111-8111-111111111111",
+            handoff_type="quote_request", reference_id="quote-1",
+            payload_summary="Prepare quote.", requested_action="Return estimate.",
+        )
+        base = {
+            "handoff_id": handoff["handoff_id"],
+            "company_id": handoff["company_id"],
+            "status": "proposed",
+            "note": "Reviewing capacity.",
+        }
+        with self.assertRaises(federation.FederationError):
+            federation.validate_handoff_response(
+                handoff, {**base, "company_approval": 1},
+                authenticated_business_concierge=True,
+            )
+        with self.assertRaises(federation.FederationError):
+            federation.validate_handoff_response(
+                handoff, {**base, "status": []},
+                authenticated_business_concierge=True,
+            )
+
     def test_handoff_rejects_concierge_identity_for_another_company(self):
         with self.assertRaises(federation.FederationPermissionError):
             federation.build_handoff(
