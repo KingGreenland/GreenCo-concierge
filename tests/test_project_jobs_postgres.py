@@ -70,6 +70,9 @@ class ProjectJobsPostgresTests(unittest.TestCase):
         self.assertEqual(fetched["status"], "succeeded")
         self.assertEqual(fetched["result_json"], result)
         self.assertEqual(fetched["sandbox_id"], "sbx-test")
+        self.assertFalse(project_jobs.delete_code_job(self.other_member, self.project["project_id"], created["job_id"]))
+        self.assertTrue(project_jobs.delete_code_job(self.member_id, self.project["project_id"], created["job_id"]))
+        self.assertIsNone(project_jobs.get_code_job(self.member_id, self.project["project_id"], created["job_id"]))
 
     def test_queued_job_can_be_canceled_by_its_owner_only(self):
         created = self._create()
