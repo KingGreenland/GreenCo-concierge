@@ -5,7 +5,7 @@ on:
   push:
     branches: ['main', 'integration/**']
   pull_request:
-    branches: ['**']
+    branches: ['main', 'integration/**']
     types: [opened, synchronize, reopened]
 
 concurrency:
