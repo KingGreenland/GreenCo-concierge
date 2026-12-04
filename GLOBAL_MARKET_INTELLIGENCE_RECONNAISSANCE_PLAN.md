@@ -36,7 +36,8 @@ The current code calculates descriptive historical metrics only. Future predicti
 ## API and runtime integration (staged branch)
 - `market_intelligence_store.py` adds PostgreSQL records for source permissions, agent invitation drafts, voluntary strategy submissions, licensed market observations, pre-registered forecasts and outcome scores.
 - Owner-authenticated `/api/admin/market-intelligence/*` routes expose status, source/invitation/strategy/forecast registries and market-matrix summaries, plus controlled intake and scoring actions.
-- Source registration is quarantined until terms, license reference and commercial-use permission are reviewed.
+- Source registration remains pending until the owner records terms/license/commercial-use attestations and the independent reviewer separately approves rights evidence. Owner attestation alone never authorizes commercial data intake.
+- The independent reviewer uses the HTTPS-only `/api/internal/market-intelligence/sources/pending` queue and `POST /api/internal/market-intelligence/sources/review`; it must be configured with the separate reviewer token.
 - Invitations can be drafted and owner-approved for delivery preparation; no outbound message is sent by this implementation.
 - Strategy contributions require voluntary, non-confidential and rights-to-share attestations; submissions remain quarantined pending independent review.
 - Market observations require an approved source and carry a dataset hash. Forecast records must reference a stored approved dataset and are logged before the target horizon; scoring is blocked until the horizon elapses.
