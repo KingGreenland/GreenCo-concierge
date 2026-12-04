@@ -1,14 +1,16 @@
-# GreenCo Currency Monetization and Cash-to-Digital Integration
+# GreenCo Digital Payment, Currency Conversion and Investment Funding
 Updated: 2026-12-03
 
 ## Product
-Build one currency experience for fiat reference conversion, digital-asset conversion through an approved provider, and cash-to-digital on-ramp through an authorized cash network. GreenCo earns a disclosed 5% service fee on eligible completed conversions only if the provider and legal structure permit the platform fee and settlement split.
+Physical cash acceptance, cash deposits and cash pickup are excluded. Customers may authorize digital payments through supported provider accounts (for example PayPal or another approved provider). The intended workflow is provider authorization -> verified settlement to an approved customer-funds destination -> GreenCo transaction/receipt ledger -> customer-authorized currency conversion -> customer-authorized investment allocation through an approved broker/custodian.
 
-The 5% is a GreenCo service fee, not a tax. Current code calculates it against the gross source amount, deducts it before the indicative net destination amount, and identifies a notional GreenCo fee receivable. It does not collect or settle funds.
+GreenCo must not treat a checkout redirect or payment authorization as received funds. Actual receipt requires authenticated provider confirmation and reconciliation against the designated destination account. Customer principal must not be routed into GreenCo's ordinary operating account. The account structure must be approved by the bank/custodian and counsel; an FBO label alone does not create a licensing exemption.
+
+The 5% is a proposed GreenCo service fee, not a tax. Current code calculates it against the gross source amount for an indicative quote only. It does not collect or settle funds.
 
 ## Provider research
-- Coinme Crypto-as-a-Service documents partner APIs for customer onboarding/KYC, informative and transactional quotes, buy/sell transactions, cash locations and cash on/off-ramp order templates. Its documentation describes a US partner platform and licensing footprint. GreenCo must obtain written confirmation of Pennsylvania coverage, partner eligibility, pricing, fee-sharing and the legal agent/partner structure before integration.
-- Coinme's widget guide currently describes cash on-ramp as the live payment method; other methods/features may be staged. Do not assume every payment method is available.
+- PayPal and other digital payment providers are candidates only; no provider is selected or connected. Written approval is required for the exact investment-funding, customer-funds and fee model.
+- Coinme was researched for crypto on/off-ramp capabilities, but its cash-oriented widget is not the intended GreenCo payment design. No Coinme account or contract is in place.
 - Onramper aggregates multiple on/off-ramp providers. Its published Essentials price is $199/month, a recurring commitment requiring explicit approval and inconsistent with a no-purchase default.
 - Stripe Crypto Onramp is documented as public preview and handles KYC/compliance for its crypto-buy flow. It is not a physical cash acceptance network.
 - Existing GreenCo Stripe merchant setup does not itself authorize crypto exchange, cash acceptance, custody or money transmission.
@@ -38,4 +40,4 @@ Pennsylvania Act 7 of 2025 amended the Money Transmission Business Licensing Law
 - GET /api/finance/monetized-quote: read-only indicative quote endpoint.
 - GET /api/finance/provider-capabilities: fail-closed provider capability status.
 - tests/test_finance_monetization.py: unit tests for fee arithmetic and disabled settlement.
-- Cash-to-digital, crypto execution, custody, transfers and actual fee payout remain disabled.
+- Cash-to-digital, crypto execution, custody, transfers and actual fee payout remain disabled.\n\n## Revised owner direction\nSee `DIGITAL_ACCOUNT_PAYMENT_AND_INVESTMENT_FUNDING_PLAN.md` for the full verified-receipt sequence, safeguarded customer-funds account requirements, provider settlement, conversion and investment-allocation gates. See `digital_payment_flow.py` and `GET /api/finance/digital-payment-flow` for the fail-closed readiness status.\n
