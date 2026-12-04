@@ -56,6 +56,22 @@ jobs:
 
   browser-e2e:
     runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: greenco_test
+          POSTGRES_PASSWORD: greenco_test_password
+          POSTGRES_DB: greenco_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U greenco_test -d greenco_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://greenco_test:greenco_test_password@localhost:5432/greenco_test
     steps:
       - name: Check out source
         uses: actions/checkout@v7
