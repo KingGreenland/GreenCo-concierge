@@ -106,7 +106,10 @@ class BrowserSmokeTests(unittest.TestCase):
         frame = self.page.frame_locator("#greenco-concierge-frame")
         frame.get_by_role("textbox", name="Your request").fill("Hello")
         frame.get_by_role("button", name="Send").click()
-        self.assertTrue(frame.locator(".msg").count() >= 3)
+        # The widget submits asynchronously; wait for the assistant response rather
+        # than sampling the message count immediately after the click.
+        frame.locator(".msg").nth(2).wait_for(state="visible", timeout=5000)
+        self.assertGreaterEqual(frame.locator(".msg").count(), 3)
 
     def test_initial_mobile_page_payload_is_bounded(self):
         self.page.set_viewport_size({"width": 390, "height": 844})
