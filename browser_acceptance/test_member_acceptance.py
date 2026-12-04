@@ -465,6 +465,56 @@ class MemberAcceptance(unittest.TestCase):
         finally:
             context.close()
 
+    def test_greenmail_draft_and_send_gate_controls(self):
+        context, page = self.new_member_page()
+        try:
+            page.goto(self.base + "/email", wait_until="domcontentloaded")
+            page.locator("#greenmail-user").fill("synthetic.member")
+            self.assertIn("synthetic.member@greenmail.com", page.locator("#greenmail-preview").inner_text())
+            page.locator("#to").fill("client@example.com")
+            page.locator("#subject").fill("Acceptance test message")
+            page.locator("#body").fill("A synthetic email draft.")
+            page.locator("#formal").click()
+            self.assertIn("Dear [Recipient Name]", page.locator("#body").input_value())
+            status = page.request.get(self.base + "/api/email/status").json()
+            self.assertFalse(status["providers"]["greenmail_mailbox_provisioning_active"])
+            self.assertFalse(status["providers"]["greenmail_inbound_mail_active"])
+            self.assertTrue(page.locator("#send").is_disabled())
+        finally:
+            context.close()
+
+    def test_emergency_call_page_keeps_location_local_and_does_not_place_call(self):
+        context, page = self.new_member_page()
+        try:
+            self.register(page, "emergency-profile")
+            saved = self.api_json(page, "/api/member/emergency-profile", "PUT", {
+                "profile": {
+                    "full_name": "Synthetic Emergency Member",
+                    "street_address": "10 Test Avenue",
+                    "callback_number": "+1 555 010 0101",
+                },
+                "consented": True,
+            })
+            self.assertEqual(saved["status"], 200, saved["body"])
+            context.grant_permissions(["geolocation"], origin=self.base)
+            context.set_geolocation({"latitude": 40.5, "longitude": -78.4, "accuracy": 15})
+            post_requests = []
+            page.on("request", lambda request: post_requests.append(request.url)
+                    if request.method == "POST" else None)
+            page.goto(self.base + "/emergency-call", wait_until="domcontentloaded")
+            page.locator("#profile-notice").get_by_text("Your own saved emergency profile was loaded").wait_for()
+            self.assertEqual(page.locator('a.call').get_attribute("href"), "tel:911")
+            self.assertEqual(page.locator("#person").input_value(), "Synthetic Emergency Member")
+            page.locator("#locate").click()
+            page.wait_for_function("document.getElementById('coords').value.length > 0")
+            page.locator("#prepare").click()
+            statement = page.locator("#statement").input_value()
+            self.assertIn("40.500000, -78.400000", statement)
+            self.assertFalse(post_requests)
+            self.assertIn("GreenCo has not placed a call", page.locator("body").inner_text())
+        finally:
+            context.close()
+
     def test_business_projects_and_company_matrix_are_tenant_isolated(self):
         context_a, page_a = self.new_member_page()
         context_b, page_b = self.new_member_page()
