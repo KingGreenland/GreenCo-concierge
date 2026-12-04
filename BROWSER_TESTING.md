@@ -13,7 +13,7 @@ Run locally after installing requirements.txt and requirements-browser.txt and i
 
 ## Safety boundaries
 
-These checks do not submit forms, create accounts, change account settings, send email, create external jobs, charge cards, execute trades, call live AI providers, or control equipment. Outbound browser requests are blocked. The local server uses an empty database URL and explicitly disabled intake, AI, payment, trading, and plant-control flags.
+Only the dedicated authenticated browser test submits forms: it creates a disposable member in an ephemeral PostgreSQL service, creates a test project, changes and verifies a preference, signs out and back in, then deletes the test account and its records. It does not use real customer data. Other checks do not submit forms. No email is delivered, no external jobs are created, no cards are charged, no trades are executed, no live AI providers are called, and no equipment is controlled. Outbound browser requests are blocked. The local server uses the ephemeral CI database and explicitly disabled public intake, AI, payment, trading, and plant-control flags.
 
 ## Required authenticated acceptance pass
 
