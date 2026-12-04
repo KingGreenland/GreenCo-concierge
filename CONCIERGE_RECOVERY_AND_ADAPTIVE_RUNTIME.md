@@ -12,7 +12,8 @@ Portable recovery archives for a member's assigned Concierge, plus resource-awar
 - Passwords, sessions, tokens, API keys, private keys, payment details, passkey credentials and biometric templates are excluded recursively.
 - Device assessment uses available RAM, free storage, logical CPU cores and network availability. Workloads are assigned local, cloud or deferred execution.
 - Restore is staged only. It does not overwrite a live profile, reactivate licenses, restore payment credentials, or activate a device.
-- A cloud storage adapter contract is provided, but no provider is connected.
+- The member portal provides a button to generate and download the encrypted archive, plus a separate archive inspection workflow.
+- A cloud storage adapter contract is provided, but no provider is connected; the member downloads the archive and then saves it to their chosen cloud drive manually.
 
 ## Integration functions
 - create_package(user_id, concierge_id, state, recovery_secret)
@@ -22,9 +23,10 @@ Portable recovery archives for a member's assigned Concierge, plus resource-awar
 - restore_package(package, recovery_secret, expected_user_id, device_confirmed, device_profile, workloads)
 
 ## Release limitations
-- The first integration can export only state explicitly supplied by its caller. It is not a database dump or a complete copy of a hosted AI model.
+- The current member export includes profile/preferences, identity summary, license records and the latest 100 commercial attribution events. It does not include every project file, generated artifact, secure message history, database dump or hosted AI model.
 - Quarterly due detection is implemented; automatic scheduled delivery is not active until a customer cloud provider and scheduler are configured.
-- A live device-confirmation adapter must be wired to an authenticated session plus step-up authentication/passkey verification before production recovery is enabled.
+- The current inspection endpoint requires an authenticated member session and a current-password re-check. This is an initial step-up check, not yet a cryptographic device-bound passkey assertion; add that before production recovery is enabled.
+- Browser RAM and storage measurements are estimates for planning only. They must not be treated as guaranteed available system resources.
 - Recovery of a deleted account needs a separately verified account-recreation and identity-rebinding flow. This module refuses to bind an archive to a different User ID.
 - Cloud execution requires a provisioned, authorized runtime and cost controls. The planner does not provision paid resources or start jobs.
 - No recovery archive contains payment credentials, payment tokens, passkey private keys or biometric samples.
