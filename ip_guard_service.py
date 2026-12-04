@@ -108,9 +108,9 @@ def complete_for_model(case):
         isinstance(case.get("counsel_review_ref"), str) and bool(case.get("counsel_review_ref").strip()),
         case.get("implementation_verified") is True,
         case.get("owner_approval") is True,
-        isinstance(case.get("jurisdictions"), list)
-        and bool(case.get("jurisdictions"))
-        and all(isinstance(item, str) and item.strip() for item in case.get("jurisdictions")),
+        isinstance(case.get("jurisdictions"), str)
+        and bool(case.get("jurisdictions").strip())
+        and len(case.get("jurisdictions")) <= 2000,
     ]
     route_matches = {
         "filed": route == "patent_application",
