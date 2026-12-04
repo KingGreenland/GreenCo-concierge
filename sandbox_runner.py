@@ -53,6 +53,7 @@ class SandboxConfig:
     runtime_timeout_seconds: int
     command_timeout_seconds: int
     max_output_bytes: int
+    max_concurrent_sandboxes: int
 
 
 def _flag(name):
@@ -84,6 +85,7 @@ def load_config():
         runtime_timeout_seconds=_bounded_int("CODE_SANDBOX_RUNTIME_TIMEOUT_SECONDS", 300, 60, 600),
         command_timeout_seconds=_bounded_int("CODE_SANDBOX_COMMAND_TIMEOUT_SECONDS", 120, 1, 300),
         max_output_bytes=_bounded_int("CODE_SANDBOX_MAX_OUTPUT_BYTES", DEFAULT_MAX_OUTPUT_BYTES, 1024, MAX_OUTPUT_BYTES),
+        max_concurrent_sandboxes=_bounded_int("CODE_SANDBOX_MAX_CONCURRENT", 1, 1, 3),
     )
 
 
@@ -125,6 +127,7 @@ def capability_status():
         "max_file_bytes": MAX_FILE_BYTES,
         "max_total_input_bytes": MAX_TOTAL_INPUT_BYTES,
         "max_output_bytes": config.max_output_bytes if config else DEFAULT_MAX_OUTPUT_BYTES,
+        "max_concurrent_sandboxes": config.max_concurrent_sandboxes if config else 1,
         "runtime_timeout_seconds": config.runtime_timeout_seconds if config else 300,
         "command_timeout_seconds": config.command_timeout_seconds if config else 120,
         "secrets_passed_into_sandbox": False,
