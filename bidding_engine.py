@@ -14,6 +14,8 @@ class BiddingRequestError(ValueError):
 def _clean(value, maximum):
     if not isinstance(value, str):
         return ""
+    if any((ord(ch) < 32 and ch not in "\n\r\t") or ord(ch) == 127 for ch in value):
+        raise BiddingRequestError("Bidding request contains unsupported control characters.")
     return re.sub(r"\s+", " ", value).strip()[:maximum]
 
 
