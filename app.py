@@ -165,6 +165,16 @@ def run_program_sandbox_job(run_id, owner_email, artifact_id, source_text):
             pass
 
 
+def start_program_sandbox_job(run_id, owner_email, artifact_id, source_text):
+    thread = threading.Thread(
+        target=run_program_sandbox_job,
+        args=(run_id, owner_email, artifact_id, source_text),
+        name="greenco-program-sandbox-" + run_id[:8],
+        daemon=True,
+    )
+    thread.start()
+
+
 class Handler(BaseHTTPRequestHandler):
     def respond(self, status, content_type, body, no_store=False):
         request_path = urlparse(self.path).path
@@ -2049,13 +2059,7 @@ class Handler(BaseHTTPRequestHandler):
                 owner_email = self.authenticated_email()
                 database.create_program_sandbox_run(run_id, owner_email, artifact_id)
 
-                worker = threading.Thread(
-                    target=run_program_sandbox_job,
-                    args=(run_id, owner_email, artifact_id, item["source_text"]),
-                    name="greenco-program-sandbox-" + run_id[:8],
-                    daemon=True,
-                )
-                worker.start()
+                start_program_sandbox_job(run_id, owner_email, artifact_id, item["source_text"])
                 self.json_response(202, {
                     "run_id": run_id, "artifact_id": artifact_id,
                     "status": "requested", "deployment": "disabled",
