@@ -181,7 +181,7 @@ def generate_concierge_reply(payload: dict, *, opener=None) -> dict:
         raise ModelGatewayError("Conversation history must contain at most 10 messages.")
     safe_history = []
     for item in history:
-        if not isinstance(item, dict) or item.get("role") not in {"user", "assistant"}:
+        if not isinstance(item, dict) or not isinstance(item.get("role"), str) or item.get("role") not in {"user", "assistant"}:
             raise ModelGatewayError("Conversation history contains an unsupported message.")
         text = item.get("content")
         if not isinstance(text, str) or not text.strip() or len(text) > 2000:
