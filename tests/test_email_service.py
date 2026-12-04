@@ -55,6 +55,18 @@ class EmailServiceTests(unittest.TestCase):
             smtp.login.assert_called_once_with("greenco", "not-a-real-secret")
             smtp.send_message.assert_called_once()
 
+
+    def test_smtp_delivery_denies_missing_or_insufficient_member_grant(self):
+        with patch.object(email_service.access_boundary, "authorize_access", return_value=False) as authorize, \
+             patch.object(email_service.smtplib, "SMTP") as smtp_cls:
+            with self.assertRaises(PermissionError):
+                email_service.send_via_smtp(
+                    "client@example.com", "Unapproved", "Do not send",
+                    member_id="member-1", access_grant_id="grant-1", member_confirmed=True
+                )
+            authorize.assert_called_once_with("member-1", "grant-1", "external_api", "client@example.com", "send")
+            smtp_cls.assert_not_called()
+
     def test_smtp_delivery_fails_closed_without_configuration(self):
         with patch.dict(os.environ, {"SMTP_HOST": "", "SMTP_FROM": ""}, clear=False):
             with self.assertRaises(RuntimeError):
