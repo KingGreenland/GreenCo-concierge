@@ -160,3 +160,24 @@ def compare_picture_quality(
             "does not prove visual realism or equal picture quality; use full-resolution human review."
         ),
     }
+
+
+def evaluate_scene_quality(
+    path: str | Path, *, motion_naturalness_approved: bool,
+    scene_type: str = "general", ffmpeg_path: str | None = None,
+) -> dict:
+    """Run picture QA only after a reviewer confirms that scene motion looks natural."""
+    if motion_naturalness_approved is not True:
+        raise ValueError(
+            "Picture-quality acceptance is gated until scene motion/action has passed human review."
+        )
+    report = analyze_picture_quality(path, ffmpeg_path=ffmpeg_path, scene_type=scene_type)
+    return {
+        "version": "greenco.staged-visual-acceptance.v1",
+        "stage": "picture_quality_after_motion_review",
+        "motion_naturalness": {"status": "human_approved"},
+        "picture_quality": report,
+        "picture_quality_status": "review_required" if report["warnings"] else "screening_clear",
+        "final_acceptance": "human_review_required",
+        "note": "A clear metric screen is not final approval; inspect full-resolution playback and matched references.",
+    }
