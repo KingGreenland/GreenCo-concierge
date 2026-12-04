@@ -540,3 +540,12 @@ This section supersedes any older status statements elsewhere in this document t
 - Configure Render health-check path /health, verify owner OAuth, and complete PostgreSQL backup/restore and migration before the Free database expiry 2027-01-01.
 - Complete secret/dependency scanning, tenant-isolation/privacy review, operational alerting, incident response and rollback rehearsal.
 - Preserve the $300 initial capital ceiling; no paid service or purchase was initiated.
+
+
+## December 4, 2026 — browser execution integrity hardening
+
+- Browser task execution now navigates to the validated start URL, rebuilds/revalidates the action plan before driver use, requires the runtime allow-list to contain the plan's exact approved host set, and checks the current URL after each action.
+- Added protection against plan tampering, host-list widening, private/loopback/reserved IPs and selectors associated with form submission, checkout, payment, deletion, publishing or transfer.
+- Added tests for initial navigation, redirects, tampered action plans, allow-list widening and consequential selectors.
+- Exact candidate commit a700c8c8e5f6617dc88144e8c6e3577bb0ad3df6 passed workflow #1767 (47336022866): 427 tests passed and Python compilation passed.
+- CodeQL workflow #1199 (47336022967) is still in progress at this checkpoint. Browser execution remains disabled because no isolated driver/worker or DNS/IP egress controls are configured.
