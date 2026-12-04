@@ -51,6 +51,13 @@ Payment collection, webhook processing, application fees, refunds, and payouts r
 
 - The current Render web service remains on the Free plan, auto-deploying from GitHub `main`.
 - The configured Render health-check path is blank. The application exposes `/health`, but Render is not currently configured to use it. Set the health-check path to `/health` in the Render Dashboard after the correct production commit is deployed.
+
+### Encrypted database export and restore helper
+
+The repository now includes `scripts/postgres_backup.py`. It creates a custom-format `pg_dump`, verifies it with `pg_restore --list`, encrypts the archive using AES-256-GCM, and writes a local file with owner-only permissions. The restore command requires an explicit non-production confirmation, checks the archive checksum, uses a single transaction, and never uses `pg_restore --clean`. It will not restore into the same source database.
+
+The helper has unit tests, but **no production backup or restore has been run**. To use it, a trusted workstation needs `pg_dump` and `pg_restore`, the external database URL, the workstation's own IP added to the Render Postgres allowlist (never `0.0.0.0/0`), and a separately stored 32-byte URL-safe base64 encryption key. Keep the encrypted file in durable storage separate from Render's ephemeral service filesystem. The script does not alter allowlists or create a restore database.
+
 - The production URL could not be reached from the available inspection network during this checkpoint. Render request logs contained no requests to `/health` or `/api/status`, consistent with the blank health-check path and no observed external test traffic. Do not claim production routes are verified.
 - Render Postgres is currently available on the Free plan and shows expiry `2027-01-01T16:10:58Z`. Render documents daily automatic snapshots, but retention depends on plan. Verify the available snapshots and retention in the database Backups page and perform a restore test to a non-production database. No manual `pg_dump` export or restore was completed.
 - Direct SQL inspection through the Render MCP connection remains blocked because the database external IP allowlist is empty. Do not open the database to all IPs. Same-region Render services should use the internal database URL.
