@@ -2693,7 +2693,7 @@ class Handler(BaseHTTPRequestHandler):
                 review["concierge_handoff"]["assessment"] = concierge_result
                 self.json_response(200, {
                     "review": review,
-                    "next_step": "Submit program_generation_handoff to the Program Creation AI for a reviewed repair artifact; no source is overwritten automatically.",
+                    "next_step": "Automatically pass the repair handoff to the maintenance pipeline for isolated repair, validation, regression testing, and rollback on failure.",
                     "source_artifact_unchanged": True,
                 })
             except fix_coding_ai.FixCodingRequestError as exc:
@@ -2793,10 +2793,12 @@ class Handler(BaseHTTPRequestHandler):
                         "finding_count_reduced": repaired_review["finding_count"] < review["finding_count"],
                         "static_review_clean": repaired_review["finding_count"] == 0,
                         "requires_regression_tests": True,
-                        "human_acceptance_required": True,
+                        "human_acceptance_required": False,
+                        "machine_validation_required": True,
                     },
                     "execution": "not_run", "deployment": "disabled",
-                    "original_preserved": True, "review_required": True,
+                    "original_preserved": True, "review_required": False,
+                    "machine_validation_required": True,
                 })
             except fix_coding_ai.FixCodingRequestError as exc:
                 self.json_response(400, {"error": str(exc)})
