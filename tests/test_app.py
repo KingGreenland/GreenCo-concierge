@@ -165,6 +165,26 @@ class ConciergeHTTPTests(unittest.TestCase):
             revoke.assert_called_once_with(company_id, "owner@greenco.example")
             connection.close()
 
+    def test_federation_peer_mutations_reject_wrong_http_methods(self):
+        company_id = "11111111-1111-4111-8111-111111111111"
+        with patch.object(app.central_federation_worker, "register_peer") as register, patch.object(
+            app.central_federation_worker, "enqueue_delivery"
+        ) as enqueue:
+            for method, path in (
+                ("PUT", "/api/admin/federation/peers"),
+                ("DELETE", "/api/admin/federation/peers/" + company_id + "/messages"),
+            ):
+                connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+                connection.request(method, path, body=b"{}", headers={
+                    "Content-Type": "application/json", "Content-Length": "2",
+                })
+                response = connection.getresponse()
+                response.read()
+                self.assertEqual(response.status, 405)
+                connection.close()
+            register.assert_not_called()
+            enqueue.assert_not_called()
+
     def test_federation_peer_list_returns_only_to_owner(self):
         peers = [{"company_id": "11111111-1111-4111-8111-111111111111", "status": "active"}]
         with patch.object(Handler, "authorized", return_value=True), patch.object(app.central_federation_worker, "list_registered_peers", return_value=peers):
