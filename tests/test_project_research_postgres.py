@@ -92,8 +92,8 @@ class ProjectResearchPostgresTests(unittest.TestCase):
         with database.connection() as conn:
             conn.execute("""
                 INSERT INTO research_provider_throttle(provider_id, last_requested_at)
-                VALUES ('arxiv', NOW())
-                ON CONFLICT(provider_id) DO UPDATE SET last_requested_at=NOW()
+                VALUES ('arxiv', NOW(), TRUE, NOW() + INTERVAL '15 seconds')
+                ON CONFLICT(provider_id) DO UPDATE SET last_requested_at=NOW(), in_flight=TRUE, lease_expires_at=NOW() + INTERVAL '15 seconds'
             """)
         with self.assertRaises(project_research.ResearchRateLimit) as raised:
             project_research._acquire_provider_slot("arxiv")
