@@ -565,4 +565,4 @@ This section supersedes any older status statements elsewhere in this document t
 - Added a member-visible revocation path that remains available when the AI provider is disabled or changed.
 - Added an authenticated status flag for any active consent, separate from current provider/model authorization; only the provider/model-specific consent check can authorize model requests.
 - Added PostgreSQL coverage for revoking consent while the gateway is disabled and HTTP coverage for the revocation status field.
-- Exact-head CI is pending; no provider credentials or paid calls are enabled.
+- Initial regression run found two assertion mismatches (disabled-status reason and specialist no-execution wording); both were corrected. Latest-head regression, PostgreSQL integration and CodeQL checks are queued on PR #50; no latest-head result is claimed. No provider credentials or paid calls are enabled.
