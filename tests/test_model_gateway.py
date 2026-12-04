@@ -12,7 +12,7 @@ import specialist_agents
 def config(**overrides):
     values = dict(
         enabled=True, provider_approved=True, spend_approved=True,
-        provider_id="approved-provider", model_id="approved-model",
+        provider_id="custom_json", model_id="approved-model",
         api_url="https://models.example.test/v1/complete", api_key="test-secret",
         allowed_hosts=("models.example.test",),
         daily_budget_micros=100_000_000, max_request_micros=10_000_000,
@@ -104,7 +104,7 @@ class ModelGatewayTests(unittest.TestCase):
         self.assertEqual(result["input_tokens"], 120)
         self.assertEqual(result["output_tokens"], 30)
         sent = json.loads(opener.request.data.decode())
-        self.assertEqual(sent["provider"], "approved-provider")
+        self.assertEqual(sent["provider"], "custom_json")
         self.assertEqual(sent["model"], "approved-model")
         self.assertEqual(sent["max_output_tokens"], 500)
         self.assertEqual(opener.request.get_header("Authorization"), "Bearer test-secret")
