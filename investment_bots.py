@@ -40,7 +40,6 @@ class RiskLimits:
     momentum_window: int = 10
     mean_reversion_window: int = 20
     mean_reversion_entry_z: float = -1.5
-    mean_reversion_exit_z: float = 0.0
 
     def validate(self) -> None:
         if not 0 < self.max_position_fraction <= 0.25:
@@ -57,8 +56,6 @@ class RiskLimits:
             raise InvestmentBotInputError("fast_window must be smaller than slow_window")
         if not -5 <= self.mean_reversion_entry_z < 0:
             raise InvestmentBotInputError("mean_reversion_entry_z must be between -5 and 0")
-        if not -1 <= self.mean_reversion_exit_z <= 2:
-            raise InvestmentBotInputError("mean_reversion_exit_z must be between -1 and 2")
 
 
 def _validated_bars(bars: Iterable[dict]) -> list[dict]:
