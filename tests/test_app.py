@@ -29,6 +29,77 @@ class ConciergeHTTPTests(unittest.TestCase):
         with urlopen(self.base_url + path, timeout=3) as response:
             return response.status, response.headers, response.read()
 
+    def post(self, path, payload):
+        body = json.dumps(payload).encode()
+        connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+        connection.request("POST", path, body=body, headers={
+            "Content-Type": "application/json", "Content-Length": str(len(body)),
+            "Host": "127.0.0.1:%s" % self.server.server_address[1],
+        })
+        response = connection.getresponse()
+        result = response.status, response.headers, response.read()
+        connection.close()
+        return result
+
+    def test_program_generation_requires_owner_authentication(self):
+        with patch.object(Handler, "authorized", return_value=False):
+            status, _, body = self.post("/api/programs/generate", {
+                "title": "Demo", "description": "Create a demo", "language": "python",
+                "data_sensitivity": "public", "provider_processing_approved": True,
+            })
+        self.assertEqual(status, 401)
+        self.assertIn("Administrator authentication required", json.loads(body)["error"])
+
+    def test_program_generation_persists_owner_scoped_downloadable_artifact(self):
+        generated = {
+            "title": "Inventory Tool", "language": "python", "source": "print('inventory')\\n",
+            "model": "test-model", "provider": "openai",
+        }
+        stored = {
+            "artifact_id": "11111111-1111-4111-8111-111111111111",
+            "title": "Inventory Tool", "language": "python", "filename": "Inventory-Tool.py",
+            "source_sha256": "a" * 64, "created_at": "2026-12-04T00:00:00Z",
+            "expires_at": "2027-01-03T00:00:00Z",
+        }
+        payload = {
+            "title": "Inventory Tool", "description": "Create an inventory application",
+            "language": "python", "data_sensitivity": "public",
+            "provider_processing_approved": True,
+        }
+        with patch.object(Handler, "authorized", return_value=True), \\
+             patch.object(Handler, "authenticated_email", return_value="owner@example.com"), \\
+             patch.object(app.model_gateway, "generate_source", return_value=generated), \\
+             patch.object(app.database, "initialize"), \\
+             patch.object(app.database, "create_program_artifact", return_value=stored) as save, \\
+             patch("app.rate_limited", return_value=False):
+            status, _, body = self.post("/api/programs/generate", payload)
+        result = json.loads(body)
+        self.assertEqual(status, 201)
+        self.assertEqual(result["status"], "artifact_created")
+        self.assertEqual(result["artifact"]["download_url"], "/api/programs/artifacts/" + stored["artifact_id"])
+        self.assertTrue(result["review_required"])
+        self.assertEqual(result["execution"], "not_run")
+        save.assert_called_once()
+        self.assertEqual(save.call_args.args[0]["owner_email"], "owner@example.com")
+
+    def test_program_artifact_download_requires_owner_and_sets_integrity_headers(self):
+        item = {
+            "artifact_id": "11111111-1111-4111-8111-111111111111",
+            "owner_email": "owner@example.com", "title": "Inventory Tool",
+            "language": "python", "filename": "Inventory-Tool.py",
+            "source_text": "print('inventory')\\n", "source_sha256": "a" * 64,
+        }
+        with patch.object(Handler, "authorized", return_value=True), \\
+             patch.object(Handler, "authenticated_email", return_value="owner@example.com"), \\
+             patch.object(app.database, "initialize"), \\
+             patch.object(app.database, "get_program_artifact", return_value=item):
+            status, headers, body = self.get("/api/programs/artifacts/" + item["artifact_id"])
+        self.assertEqual(status, 200)
+        self.assertEqual(body.decode(), item["source_text"])
+        self.assertIn("attachment", headers.get("Content-Disposition", ""))
+        self.assertEqual(headers.get("X-Artifact-SHA256"), item["source_sha256"])
+        self.assertEqual(headers.get("Cache-Control"), "no-store")
+
     def test_business_operations_page_exposes_private_project_workspace(self):
         status, _, body = self.get("/business-operations")
         page = body.decode("utf-8")
