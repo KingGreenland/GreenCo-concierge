@@ -97,8 +97,9 @@ A feature is not production-ready merely because its source exists or unit tests
   - Remaining: connect real approved model runtime; add typed artifact exchange, coordinator/dependency graph, handoffs and bounded retries. Roles cannot grant permissions, approve their own work, spend, publish or deploy.
 - [~] **P2.4 Research/source foundation.** Crossref, arXiv and Europe PMC scholarly search; dated citation metadata, DOI/source URLs, conservative license classification, bounded abstract excerpts, private tenant-scoped source registry and untrusted-source markers.
   - Remaining: general web/news/patent/regulation/market connectors, safe URL import/extraction, citation verification/conflict resolution, and consent-governed research-agent context. External instructions remain untrusted data.
-- [ ] **P2.5 Isolated code execution.** Disposable per-project sandboxes, resource limits, egress policy, no production credentials, artifact scanning and cleanup.
-  - Pass when: generated/customer code never executes in the public web process; isolation and cleanup tests pass.
+- [~] **P2.5 Isolated code execution.** Disabled-by-default Render Sandbox adapter foundation added on the development branch. It requires separate execution/provider/billing approvals, uses explicit deny-all egress, no guest credentials, bounded Python execution and termination reporting.
+  - Remaining: durable tenant-scoped job queue/API, explicit per-run consent, selected input files, artifact transfer/scanning/quarantine, dependency/image preparation, exact-head CI and owner-approved live sandbox validation.
+  - Pass when: generated/customer code never executes in the public web process; isolation, tenant ownership, resource-limit and cleanup tests pass; artifacts are scanned and safely delivered; a live provider run is verified only after owner approval.
 - [ ] **P2.6 Delivery/quality gates.** Source/editable files, build/run instructions, dependencies/licenses, test report, limitations and change log.
   - Pass when: every promised deliverable opens/runs and satisfies approved acceptance tests or is marked incomplete.
 - [ ] **P2.7 Business Operations automation intake.** Candidate now captures creation source mode, selected automation/CAD/visual/plant capabilities, target systems and desired export formats, then creates a deterministic capability plan.
