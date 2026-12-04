@@ -41,6 +41,7 @@ import secure_concierge_transport
 import central_federation_worker
 import finance_data
 import finance_monetization
+import digital_payment_flow
 from dataclasses import asdict
 from program_creation_ai import ProgramRequestError, ProgramSafetyBlock, create_program_plan
 
@@ -222,6 +223,9 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path == "/api/finance/provider-capabilities":
             self.json_response(200, finance_monetization.provider_capabilities())
+            return
+        if path == "/api/finance/digital-payment-flow":
+            self.json_response(200, digital_payment_flow.digital_payment_flow_status())
             return
         if path == "/api/finance/monetized-quote":
             params = parse_qs(urlparse(self.path).query)
