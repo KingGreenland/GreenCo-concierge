@@ -187,6 +187,11 @@ def run_paper_backtest(
     max_drawdown = max((point["drawdown_fraction"] for point in equity_curve), default=0.0)
     volatility = pstdev(returns) * sqrt(252) if len(returns) > 1 else 0.0
     total_return = final_equity / starting_cash - 1
+    positive_period_returns = sum(value for value in returns if value > 0)
+    negative_period_returns = abs(sum(value for value in returns if value < 0))
+    profit_factor = (positive_period_returns / negative_period_returns
+                     if negative_period_returns > 0
+                     else (10.0 if positive_period_returns > 0 else 0.0))
     return {
         "mode": "paper_only",
         "strategy": strategy,
@@ -194,6 +199,7 @@ def run_paper_backtest(
         "ending_equity_simulation_units": round(final_equity, 6),
         "total_return_fraction": round(total_return, 8),
         "annualized_volatility_estimate": round(volatility, 8),
+        "profit_factor": round(profit_factor, 8),
         "maximum_drawdown_fraction": round(max_drawdown, 8),
         "estimated_transaction_costs": round(total_fees, 6),
         "trade_count": len(trades),
