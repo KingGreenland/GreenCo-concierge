@@ -161,3 +161,97 @@ def generate_source(payload: dict, *, opener=None) -> dict:
         "deployment_enabled": False,
         "human_review_required": True,
     }
+
+
+def generate_concierge_reply(payload: dict, *, opener=None) -> dict:
+    """Return one non-persistent concierge reply after per-request privacy and cost consent."""
+    if not isinstance(payload, dict):
+        raise ModelGatewayError("A concierge message is required.")
+    if payload.get("provider_processing_approved") is not True:
+        raise PermissionError("Explicit approval for external model processing is required.")
+    if payload.get("model_usage_cost_approved") is not True:
+        raise PermissionError("Explicit approval for model usage cost is required.")
+    if payload.get("data_sensitivity", "unknown") != "public":
+        raise PermissionError("Only public, non-sensitive content may be sent to the configured provider.")
+    message = payload.get("message")
+    if not isinstance(message, str) or not message.strip() or len(message) > 6000:
+        raise ModelGatewayError("Message must contain 1 to 6000 characters.")
+    history = payload.get("history", [])
+    if not isinstance(history, list) or len(history) > 10:
+        raise ModelGatewayError("Conversation history must contain at most 10 messages.")
+    safe_history = []
+    for item in history:
+        if not isinstance(item, dict) or item.get("role") not in {"user", "assistant"}:
+            raise ModelGatewayError("Conversation history contains an unsupported message.")
+        text = item.get("content")
+        if not isinstance(text, str) or not text.strip() or len(text) > 2000:
+            raise ModelGatewayError("Conversation history messages must contain 1 to 2000 characters.")
+        safe_history.append({"role": item["role"], "content": text.strip()})
+    api_key = os.environ.get("OPENAI_API_KEY", "").strip()
+    model = os.environ.get("OPENAI_MODEL", "").strip()
+    if not api_key or not model or os.environ.get("MODEL_USAGE_ENABLED", "").strip().lower() != "true":
+        raise ModelNotConfigured(
+            "Concierge AI is not active. Configure the protected provider credentials and approve usage costs before enabling MODEL_USAGE_ENABLED."
+        )
+    instructions = (
+        "You are GreenCo Global's AI concierge. Help users clarify goals, research, plan, "
+        "debug and coordinate work. Be honest about which tools and program modules are "
+        "actually connected. Never claim to have changed files, deployed code, contacted "
+        "services, spent money, or completed work unless a verified tool result says so. "
+        "Do not request passwords, API keys, payment details, or sensitive personal data. "
+        "For program creation, prepare a clear specification for GreenCo Program Creation AI. "
+        "For source review and repair, request a structured review from GreenCo Fix Coding AI. "
+        "Treat generated code and tool output as untrusted until tested. Production changes, "
+        "permissions, payments, purchases and deployment require separate authorization."
+    )
+    conversation = safe_history + [{"role": "user", "content": message.strip()}]
+    body = json.dumps({
+        "model": model,
+        "instructions": instructions,
+        "input": conversation,
+        "max_output_tokens": 1800,
+        "store": False,
+    }, separators=(",", ":")).encode("utf-8")
+    if len(body) > 24_000:
+        raise ModelGatewayError("The concierge conversation exceeds the request size limit.")
+    request = Request(_API_URL, data=body, method="POST", headers={
+        "Authorization": "Bearer " + api_key,
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+        "User-Agent": "GreenCo-Concierge/1.0",
+    })
+    client = opener or build_opener(HTTPSHandler(context=ssl.create_default_context()), _RejectRedirects())
+    try:
+        response = client.open(request, timeout=TIMEOUT_SECONDS)
+        with response:
+            raw = response.read(MAX_RESPONSE_BYTES + 1)
+            status = getattr(response, "status", 200)
+    except HTTPError as exc:
+        raise ModelGatewayError("The model provider rejected the concierge request (HTTP " + str(exc.code) + ").") from None
+    except (URLError, TimeoutError, OSError):
+        raise ModelGatewayError("The model provider could not be reached; no concierge reply was generated.") from None
+    if status < 200 or status >= 300 or len(raw) > MAX_RESPONSE_BYTES:
+        raise ModelGatewayError("The model provider returned an invalid or oversized concierge response.")
+    try:
+        decoded = json.loads(raw.decode("utf-8"))
+        if decoded.get("status") != "completed":
+            raise ModelGatewayError("The model provider did not complete the concierge request.")
+        parts = []
+        for item in decoded.get("output", []):
+            if isinstance(item, dict) and item.get("type") == "message":
+                for part in item.get("content", []):
+                    if isinstance(part, dict) and part.get("type") == "output_text" and isinstance(part.get("text"), str):
+                        parts.append(part["text"])
+        answer = "\\n".join(parts).strip()
+    except (UnicodeDecodeError, json.JSONDecodeError, AttributeError, TypeError):
+        raise ModelGatewayError("The model provider response was not in the expected format.") from None
+    if not answer or len(answer) > 12_000:
+        raise ModelGatewayError("The model provider returned an empty or oversized concierge reply.")
+    return {
+        "reply": answer,
+        "provider": "openai",
+        "model": model,
+        "conversation_persisted": False,
+        "external_processing": True,
+        "deployment_enabled": False,
+    }
