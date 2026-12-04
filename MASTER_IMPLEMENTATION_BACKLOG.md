@@ -348,4 +348,4 @@ Next code focus after the gateway foundation: Stage 4 research/source connectors
 - [ ] Add safe user-URL import, PDF/OCR extraction, citation verification and source conflict/quality analysis.
 - [ ] Add explicit consent-gated selected-source context to research specialist; keep source content untrusted.
 
-Next stage after scholarly connector acceptance: Stage 5 isolated code execution and artifact generation, subject to disposable sandbox, resource limits, egress policy and artifact scanning.
+Next stage after scholarly connector acceptance: Stage 5 isolated code execution and artifact generation, subject to disposable sandbox, resource limits, egress policy and artifact scanning.\n  - 2026-12-04 verification: Stage 4 is in draft PR #52 on `feature/research-source-connectors-v2`, stacked on verified Stage 3 head `047e8ce9696676f5beb9e7bf9289cc9f1a4d404d`. Europe PMC rights-label regression fixed in commit `877e640c27db81676fe8f960ba5bdd3ebc1ec83e`; exact-head CI is pending. Prior Stage 4 PostgreSQL integration and CodeQL passed on the earlier candidate head, but do not count them as exact-head acceptance. PR #51 was superseded and closed unmerged.
