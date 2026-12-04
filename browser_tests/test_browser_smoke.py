@@ -39,7 +39,7 @@ class BrowserSmokeTests(unittest.TestCase):
     def test_public_pages_load_without_server_errors(self):
         paths = [
             "/", "/products", "/business-operations", "/member", "/game-creator",
-            "/advanced-bidding", "/privacy", "/terms", "/greenmail",
+            "/advanced-bidding", "/privacy", "/terms", "/greenmail", "/programs", "/creator-studio",
         ]
         for path in paths:
             with self.subTest(path=path):
@@ -47,6 +47,23 @@ class BrowserSmokeTests(unittest.TestCase):
                 self.assertIsNotNone(response)
                 self.assertEqual(response.status, 200, f"{path} returned {response.status}")
                 self.assertTrue(self.page.locator("body").inner_text().strip())
+
+    def test_program_studio_requires_explicit_external_processing_consent(self):
+        self.page.set_viewport_size({"width": 390, "height": 844})
+        response = self.page.goto(BASE_URL + "/programs", wait_until="networkidle")
+        self.assertEqual(response.status, 200)
+        self.assertTrue(self.page.get_by_role("heading", name="Generate a real source-code artifact.").is_visible())
+        self.page.locator("#gc-artifact-title").fill("Public demo")
+        self.page.locator("#gc-artifact-brief").fill("Create a small public demo utility.")
+        requests = []
+        self.page.on("request", lambda request: requests.append(request.url) if "/api/programs/generate" in request.url else None)
+        self.page.get_by_role("button", name="Generate source file").click()
+        self.assertIn(
+            "Please approve external processing",
+            self.page.locator("#gc-generation-status").inner_text(),
+        )
+        self.assertEqual(requests, [])
+        self.assertTrue(self.page.locator("#gc-provider-consent").is_visible())
 
     def test_mobile_viewport_has_no_horizontal_overflow(self):
         self.page.set_viewport_size({"width": 390, "height": 844})
