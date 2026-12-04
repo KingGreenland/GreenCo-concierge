@@ -101,31 +101,118 @@ class ModelGatewayTests(unittest.TestCase):
 
 
 class SandboxRunnerTests(unittest.TestCase):
-    def test_execution_is_disabled_by_default(self):
-        with patch.dict(os.environ, {}, clear=True), patch.object(sandbox_runner.shutil, "which", return_value=None):
+    def test_execution_is_disabled_without_explicit_configuration(self):
+        with patch.dict(os.environ, {}, clear=True), patch.object(sandbox_runner.importlib.util, "find_spec", return_value=None):
             self.assertFalse(sandbox_runner.status()["enabled"])
             with self.assertRaises(sandbox_runner.SandboxUnavailable):
                 sandbox_runner.execute_python("print('hello')")
 
-    def test_unpinned_image_is_never_accepted(self):
-        with patch.dict(os.environ, {
-            "PROGRAM_SANDBOX_ENABLED": "true",
-            "SANDBOX_DOCKER_IMAGE": "python:3.12-alpine",
-        }, clear=True), patch.object(sandbox_runner.shutil, "which", return_value="/usr/bin/docker"):
-            self.assertFalse(sandbox_runner.status()["configured"])
-            with self.assertRaises(sandbox_runner.SandboxUnavailable):
-                sandbox_runner.execute_python("print('hello')")
-
-    def test_source_and_timeout_are_bounded_before_runtime(self):
-        image = "registry.example/greenco-python@sha256:" + "a" * 64
-        with patch.dict(os.environ, {
-            "PROGRAM_SANDBOX_ENABLED": "true",
-            "SANDBOX_DOCKER_IMAGE": image,
-        }, clear=True), patch.object(sandbox_runner.shutil, "which", return_value="/usr/bin/docker"):
+    def test_source_size_is_checked_before_sandbox_creation(self):
+        with patch.object(sandbox_runner, "status", return_value={"enabled": True}):
             with self.assertRaises(sandbox_runner.SandboxExecutionError):
                 sandbox_runner.execute_python("x" * (sandbox_runner.MAX_SOURCE_BYTES + 1))
+
+    def test_execution_uses_deny_all_network_and_always_terminates(self):
+        import sys
+        import types
+        from types import SimpleNamespace
+
+        calls = {}
+
+        class FakeOutput:
+            def __init__(self, data):
+                self.data = data
+
+        class FakeExit:
+            def __init__(self, exit_code):
+                self.exit_code = exit_code
+
+        class FakeSandboxes:
+            async def create(self, **kwargs):
+                calls["create"] = kwargs
+                return SimpleNamespace(id="sbx-test")
+
+            async def wait_until_running(self, sandbox_id, timeout_seconds):
+                calls["wait"] = (sandbox_id, timeout_seconds)
+
+            async def copy_to(self, sandbox_id, local_path, remote_path):
+                calls["copy"] = (sandbox_id, Path(local_path).read_text(), remote_path)
+
+            async def exec(self, sandbox_id, command):
+                calls["command"] = command
+                yield FakeOutput("hello from isolated execution\n")
+                yield FakeExit(0)
+
+            async def terminate(self, sandbox_id):
+                calls["terminated"] = sandbox_id
+
+        class FakeRenderAsync:
+            def __init__(self):
+                self.sandboxes = FakeSandboxes()
+
+        render_module = types.ModuleType("render")
+        render_module.RenderAsync = FakeRenderAsync
+        sandbox_module = types.ModuleType("render.sandbox")
+        sandbox_module.SandboxExecOutput = FakeOutput
+        sandbox_module.SandboxExecExit = FakeExit
+
+        with patch.object(sandbox_runner, "status", return_value={"enabled": True}), \
+             patch.dict(sys.modules, {"render": render_module, "render.sandbox": sandbox_module}):
+            result = sandbox_runner.execute_python("print('hello')")
+
+        self.assertEqual(result["status"], "passed")
+        self.assertEqual(result["output"], "hello from isolated execution\n")
+        self.assertEqual(calls["create"]["network_policy"], "deny-all")
+        self.assertEqual(calls["copy"][2], "/workspace/main.py")
+        self.assertIn("timeout -k 2", calls["command"])
+        self.assertEqual(calls["terminated"], "sbx-test")
+        self.assertFalse(result["guest_received_render_api_key"])
+
+    def test_sandbox_is_terminated_when_upload_or_execution_fails(self):
+        import sys
+        import types
+        from types import SimpleNamespace
+
+        calls = {}
+
+        class FakeOutput:
+            data = "ignored"
+
+        class FakeExit:
+            exit_code = 1
+
+        class FakeSandboxes:
+            async def create(self, **kwargs):
+                return SimpleNamespace(id="sbx-failure")
+
+            async def wait_until_running(self, sandbox_id, timeout_seconds):
+                pass
+
+            async def copy_to(self, sandbox_id, local_path, remote_path):
+                pass
+
+            async def exec(self, sandbox_id, command):
+                raise RuntimeError("simulated failure")
+                yield
+
+            async def terminate(self, sandbox_id):
+                calls["terminated"] = sandbox_id
+
+        class FakeRenderAsync:
+            def __init__(self):
+                self.sandboxes = FakeSandboxes()
+
+        render_module = types.ModuleType("render")
+        render_module.RenderAsync = FakeRenderAsync
+        sandbox_module = types.ModuleType("render.sandbox")
+        sandbox_module.SandboxExecOutput = FakeOutput
+        sandbox_module.SandboxExecExit = FakeExit
+
+        with patch.object(sandbox_runner, "status", return_value={"enabled": True}), \
+             patch.dict(sys.modules, {"render": render_module, "render.sandbox": sandbox_module}):
             with self.assertRaises(sandbox_runner.SandboxExecutionError):
-                sandbox_runner.execute_python("print('hello')", timeout=999)
+                sandbox_runner.execute_python("raise RuntimeError('fail')")
+        self.assertEqual(calls["terminated"], "sbx-failure")
 
 
 if __name__ == "__main__":
