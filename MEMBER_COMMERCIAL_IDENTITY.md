@@ -12,6 +12,12 @@ New registrations receive one baseline free license, `greenco.concierge.member`,
 
 Additional licenses can only be assigned through a trusted server-side workflow. A grant requires an authorized actor, an approval reference, a versioned terms record and a signed-agreement reference before permissions become active. Product reference and expiry are retained. Suspension, expiry and revocation are also server-side actions and are audited.
 
+## Owner license administration
+- `GET /api/admin/members/{user_id}/commercial` returns one member's license and commercial ledger to an authenticated GreenCo owner.
+- `POST /api/admin/members/{user_id}/licenses` assigns a license. The server records the authenticated owner email; the request must include an approval reference.
+- `PUT /api/admin/members/{user_id}/licenses/{license_id}` changes a license to active, suspended, revoked or expired. The request must include an approval reference.
+- Mutating routes require owner authentication and a same-origin request. They are not available to member sessions.
+
 ## Billing and attribution
 The member commercial event ledger supports idempotent association of:
 - user creations and program artifacts;
