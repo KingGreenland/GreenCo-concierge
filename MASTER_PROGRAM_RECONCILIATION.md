@@ -201,3 +201,31 @@ The branch's current code still advertises the federation worker as disabled by 
 - PR #28 was explicitly superseded by PR #27 (duplicate CAD/visual-creator form options intentionally not separately retained). PR #12 and #19 were closed without merge; their navigation and emergency dispatcher-statement requirements must be recovered only from a later integrated candidate or reimplemented in a safe branch, not presumed present.
 - Outstanding owner/external gates remain: configure and verify OAuth credentials, confirm database backup/restore and durability, set health check, perform two-tenant federation integration and egress security tests, configure and deploy the independent IP reviewer/release gate, finish customer authentication/workspaces, resolve the platform-wide 5% commercial agreement scope, and complete vendor/payment/legal reviews.
 - Financial Page/Investment Platform remains deferred until the master checklist is genuinely complete. No trading, customer funds custody, payment capture, transfers, or spending authority is enabled.
+
+
+## 10. December 4, 2026 — verified PR ancestry and integration disposition
+
+The PR graph is now mapped through GitHub's actual head/base refs and merge states. The consolidated branch is a descendant chain, not a collection of independent PRs:
+
+- PR #13 (human-connection conversation) and PR #11 (governed self-evolution proposal controls) are open direct-to-main branches. Their modules are also present in the consolidated feature branch; do not merge them independently until the consolidated candidate is resolved.
+- PR #14 → #15 → #16 → #17 → #18 → #19 form the staged device/adaptive-learning/emergency/health chain. PR #19 was closed unmerged, but its branch is the base of PR #21; its emergency dispatcher statement must be evaluated in the consolidated tree, not assumed absent.
+- PR #20 was merged into the PR #19 emergency-dispatch branch and is therefore included in the PR #21 / consolidated ancestry.
+- PR #21 is a 131-commit, 76-file consolidated member-platform PR to main, but GitHub reports mergeable=false. Its latest head is `46ec14c38fcb5c614c7dd6fe563dca14c3fcf9ff`; tests and CodeQL runs associated with that candidate passed. PR #21 is not merged.
+- PR #22 → #24 → #25 → #26 continue the stacked sequence for Greenmail, Game Creator/Advanced Bidding, governed code-agent evolution and Business Operations.
+- PR #27 (Creator Agent) was merged into PR #26's Business Operations branch. PR #29 and #30 were merged into their own stacked feature branches, but the Creator Agent/Business Matrix/Plant Automation source is present in the consolidated PR #33/#34 tree; PR #27's body records those integrated capabilities. PR #28 was explicitly superseded by PR #27.
+- PR #31 and #32 (secure federated communications and HTTPS hardening) were merged into the PR #26 Business Operations branch, not main.
+- PR #33 (central connector and final audit) is stacked on PR #26. Its candidate `0a6e845` passed tests #697 and CodeQL #130, but its later head `d1d2c259` plus log commit `b05f043` has no confirmed exact-head CI. PR #33 remains open/draft.
+- PR #34 is a separate consolidated-review PR from the same latest branch directly to main. It currently has 344 commits, 123 changed files, and GitHub reports mergeable=false. The main-vs-feature comparison identifies overlapping edits in `README.md` and `CURRENT_RELEASE_STATUS.md`, plus the two main-only audit documents. Those conflicts must be deliberately reconciled; do not merge blindly.
+- PR #12 was closed unmerged, but the navigation/widget requirement is represented in the consolidated branch through `concierge_navigation.py` and `concierge-widget.html`. PR #19 was closed unmerged, but its emergency statement work is carried through the PR #21 branch ancestry. PR #2 was closed unmerged; PR #3's merged growth/demo integration is the retained mainline demonstration path.
+- Dependabot PRs #6–#9 and #23 remain open and require individual compatibility/security review; no automatic dependency merge is authorized.
+
+### Current exact-head verification
+
+- Main head `295a6e1`: tests #699, CodeQL #132 and monitor #47 passed. These runs are associated with that main commit; they do not test the unmerged consolidated branch.
+- PR #33 corrected head `0a6e845`: tests #697 and CodeQL #130 passed.
+- PR #33/34 current head `b05f043`: no workflow runs found for the exact commit. Its source includes ten commits beyond `0a6e845`, including `automation_capabilities.py` and related app/business-operations changes.
+- PR #34 is blocked on mergeability and current-head verification. Resolve conflicts, run tests/CodeQL on the exact merged candidate, then conduct tenant isolation, federation, release-gate and live environment acceptance tests.
+
+### Release state
+
+The reconciliation inventory is materially more complete, but the audit remains OPEN. Render mainline deployment is stale, health-check path is blank, the consolidated branch is not merged, current consolidated-head CI is not confirmed, and owner/external activation gates remain. Financial Page/Investment Platform stays deferred until those gates are resolved or the owner explicitly changes the sequence.
