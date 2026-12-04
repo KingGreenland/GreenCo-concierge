@@ -183,7 +183,9 @@ def claim_next_job(worker_id):
     if not isinstance(worker_id, str) or not worker_id or len(worker_id) > 120:
         raise ValueError("A valid worker ID is required.")
     initialize()
+    max_concurrent = sandbox_runner.load_config().max_concurrent_sandboxes
     with database.connection() as conn:
+        conn.execute("SELECT pg_advisory_xact_lock(hashtext('greenco_sandbox_job_queue'))")
         conn.execute("""
             UPDATE member_project_code_jobs
             SET status=CASE WHEN attempt_count >= 2 THEN 'failed' ELSE 'queued' END,
@@ -192,6 +194,13 @@ def claim_next_job(worker_id):
                 lease_expires_at=NULL, worker_id=''
             WHERE status='running' AND lease_expires_at < NOW()
         """)
+        active = conn.execute("""
+            SELECT COUNT(*) AS active_count
+            FROM member_project_code_jobs
+            WHERE status='running' AND lease_expires_at > NOW()
+        """).fetchone()
+        if active["active_count"] >= max_concurrent:
+            return None
         row = conn.execute("""
             SELECT job_id, member_id, project_id, job_type, request_json, attempt_count
             FROM member_project_code_jobs
