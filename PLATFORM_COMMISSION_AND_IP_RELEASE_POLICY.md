@@ -1,7 +1,7 @@
 # GreenCo Platform Commission & Product Release Policy
 **Version:** 2.1  
 **Effective design date:** 2026-12-04  
-**Status:** Approved operating design; not yet an active payment mandate or signed vendor contract.
+**Status:** Owner-approved commercial scope design; not an active payment mandate or signed customer/vendor contract.
 
 ## 1. Platform-wide 5% commission
 
