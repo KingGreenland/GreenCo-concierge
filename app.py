@@ -31,6 +31,7 @@ import specialist_agents
 import project_research
 import project_jobs
 import project_artifacts
+import delivery_manifests
 import concierge_evolution
 import connectivity_suggestions
 import email_service
@@ -609,10 +610,50 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 self.member_json_response(503, {"error": "Private project files are temporarily unavailable"})
             return
+        delivery_match = re.fullmatch(
+            r"/api/member/projects/([0-9a-fA-F-]{36})/deliveries(?:/([0-9a-fA-F-]{36}))?",
+            path,
+        )
+        if delivery_match:
+            if not self.same_origin_request():
+                self.member_json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if rate_limited(self.client_address[0], bucket_name="member-deliveries-read", maximum=30):
+                self.member_json_response(429, {"error": "Delivery history request limit reached"})
+                return
+            try:
+                member_accounts.initialize()
+                member_id = self.member_id()
+                if not member_id:
+                    self.member_json_response(401, {"error": "Sign in to access project deliveries"})
+                    return
+                member_projects.initialize()
+                project_files.initialize()
+                delivery_manifests.initialize()
+                project_id, delivery_id = delivery_match.groups()
+                project = member_projects.get_project(member_id, project_id)
+                if project is None:
+                    self.member_json_response(404, {"error": "Project not found"})
+                    return
+                if delivery_id:
+                    delivery = delivery_manifests.get_delivery(member_id, project_id, delivery_id)
+                    if delivery is None:
+                        self.member_json_response(404, {"error": "Delivery not found"})
+                    else:
+                        self.member_json_response(200, {"delivery": delivery})
+                else:
+                    self.member_json_response(200, {
+                        "deliveries": delivery_manifests.list_deliveries(member_id, project_id),
+                        "capabilities": delivery_manifests.capability_status(),
+                    })
+            except Exception:
+                self.member_json_response(503, {"error": "Project delivery history is temporarily unavailable"})
+            return
         member_project_match = re.fullmatch(r"/api/member/projects/([0-9a-fA-F-]{36})", path)
         if path == "/api/member/projects/capabilities":
             capabilities = member_projects.capability_status()
             capabilities["files"] = project_files.capability_status()
+            capabilities["deliveries"] = delivery_manifests.capability_status()
             self.member_json_response(200, capabilities)
             return
         if path == "/api/member/projects" or member_project_match:
@@ -2314,6 +2355,73 @@ class Handler(BaseHTTPRequestHandler):
                 self.member_json_response(400, {"error": "The upload request is invalid"})
             except Exception:
                 self.member_json_response(503, {"error": "The project attachment could not be saved"})
+            return
+        delivery_create_match = re.fullmatch(
+            r"/api/member/projects/([0-9a-fA-F-]{36})/deliveries",
+            path,
+        )
+        delivery_review_match = re.fullmatch(
+            r"/api/member/projects/([0-9a-fA-F-]{36})/deliveries/([0-9a-fA-F-]{36})/(accept|reject)",
+            path,
+        )
+        if delivery_create_match or delivery_review_match:
+            if self.command != "POST":
+                self.member_json_response(405, {"error": "Method not allowed"})
+                return
+            if not self.same_origin_request():
+                self.member_json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            bucket = "member-delivery-create" if delivery_create_match else "member-delivery-review"
+            maximum = 5 if delivery_create_match else 10
+            if rate_limited(self.client_address[0], bucket_name=bucket, maximum=maximum):
+                self.member_json_response(429, {"error": "Delivery request limit reached"})
+                return
+            payload = self.read_json(24000)
+            if not isinstance(payload, dict):
+                self.member_json_response(400, {"error": "A valid delivery request is required"})
+                return
+            try:
+                member_accounts.initialize()
+                member_id = self.member_id()
+                if not member_id:
+                    self.member_json_response(401, {"error": "Sign in to manage project deliveries"})
+                    return
+                member_projects.initialize()
+                project_files.initialize()
+                delivery_manifests.initialize()
+                if delivery_create_match:
+                    project_id = delivery_create_match.group(1)
+                    delivery = delivery_manifests.create_delivery(member_id, project_id, payload)
+                    if delivery is None:
+                        self.member_json_response(404, {"error": "Project not found"})
+                    else:
+                        self.member_json_response(201, {"created": True, "delivery": delivery})
+                    return
+                project_id, delivery_id, action = delivery_review_match.groups()
+                project = member_projects.get_project(member_id, project_id)
+                if project is None:
+                    self.member_json_response(404, {"error": "Project not found"})
+                    return
+                if action == "accept":
+                    delivery = delivery_manifests.accept_delivery(
+                        member_id, project_id, delivery_id,
+                        member_approved=payload.get("accept_delivery") is True,
+                    )
+                else:
+                    if payload.get("reject_delivery") is not True:
+                        self.member_json_response(400, {"error": "Explicit delivery rejection is required"})
+                        return
+                    delivery = delivery_manifests.reject_delivery(
+                        member_id, project_id, delivery_id, payload.get("note", ""),
+                    )
+                if delivery is None:
+                    self.member_json_response(404, {"error": "Delivery not found"})
+                else:
+                    self.member_json_response(200, {"delivery": delivery})
+            except delivery_manifests.DeliveryManifestError as exc:
+                self.member_json_response(409, {"error": str(exc)})
+            except Exception:
+                self.member_json_response(503, {"error": "Project delivery service is temporarily unavailable"})
             return
         member_project_match = re.fullmatch(r"/api/member/projects/([0-9a-fA-F-]{36})", path)
         if path == "/api/member/projects" or member_project_match:
