@@ -635,3 +635,6 @@ This section supersedes any older status statements elsewhere in this document t
 - Follow-up regression repair on 2026-12-04: corrected the three business-project API test setups to mock the new member-license enforcement and include the required workspace ID in the project fixture; corrected model gateway text-block joining to use actual newline characters.
 - Verification on commit `33b5672e540cde7e3aa2e712f23391c0f859247b`: Python compilation passed; all 497 regression tests passed, including all recovery unit and API/UI contract tests; browser smoke passed. CodeQL security analysis was still running at the time of this log entry.
 - PR #74 remains a draft against `feature/member-billing-licensing-ledger`. This is staging integration only; no merge to main or production deployment.
+
+
+- Additional recovery step: added an explicit apply endpoint and member portal confirmation control. After archive integrity, User ID/Concierge ID, current-password and device-resource checks, the member may restore supported profile preferences. Server-side User ID, Concierge ID, licenses and commercial records remain authoritative and are not overwritten. This is not yet a full program/project restore or deleted-account rebinding.
