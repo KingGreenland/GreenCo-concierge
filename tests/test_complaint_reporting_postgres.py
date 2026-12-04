@@ -74,7 +74,7 @@ class ComplaintEvidencePostgresTests(unittest.TestCase):
         raw = b"synthetic malware test fixture"
         with patch(
             "complaint_reporting.artifact_security.scan_with_clamd",
-            side_effect=artifact_security.MalwareDetected("synthetic malware"),
+            side_effect=artifact_security.MalwareDetected("Malware was detected; the artifact was rejected."),
         ):
             with self.assertRaisesRegex(cr.ComplaintValidationError, "Malware was detected"):
                 cr.create_report(self.report_payload([self.evidence_item(raw)]))
