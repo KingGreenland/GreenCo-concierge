@@ -7,6 +7,7 @@ or exposure corrections that could damage scene intent.
 from __future__ import annotations
 
 import math
+import shutil
 from pathlib import Path
 
 from video_quality import _sample_frames, SAMPLE_HEIGHT, SAMPLE_WIDTH
@@ -193,7 +194,7 @@ def analyze_still_picture(
         "dusk", "night", "rain", "ocean", "underwater", "mixed"
     }:
         raise ValueError("unsupported scene_type")
-    executable = ffmpeg_path or __import__("shutil").which("ffmpeg")
+    executable = ffmpeg_path or shutil.which("ffmpeg")
     if not executable:
         raise RuntimeError("FFmpeg is required for still-image quality analysis.")
     target = Path(path).resolve(strict=True)
