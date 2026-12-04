@@ -6,6 +6,7 @@ import database
 import delivery_manifests
 import member_projects
 import project_files
+import sandbox_jobs
 
 
 @unittest.skipUnless(database.database_url(), "DATABASE_URL is not configured; run the PostgreSQL integration job")
@@ -16,6 +17,7 @@ class DeliveryManifestPostgresTests(unittest.TestCase):
             conn.execute("CREATE TABLE IF NOT EXISTS member_accounts (member_id UUID PRIMARY KEY)")
         member_projects.initialize()
         project_files.initialize()
+        sandbox_jobs.initialize()
         delivery_manifests.initialize()
 
     def setUp(self):
