@@ -603,3 +603,13 @@ This section supersedes any older status statements elsewhere in this document t
 - Important Render beta constraints: no credential brokering, no private networking to other Render services/databases, and no public sandbox preview URLs. No credentials are passed to guest code. No paid resource, sandbox, Render service, or production configuration was created or changed.
 - Current limitations: no durable execution-job queue/history, customer run API, input file transfer, output artifacts, ClamAV scan/quarantine, dependency resolver, or live provider test. P2.5 is partial, not complete.
 - Branch: `feature/isolated-code-execution`, stacked on Stage 4 branch `feature/research-source-connectors-v2`. Exact-head regression and CodeQL checks are pending. No PR has been opened yet; no merge/deployment occurred.
+
+
+### 2026-12-04 — Stage 5 tenant-scoped execution jobs and member API
+
+- Added `sandbox_jobs.py` with PostgreSQL-backed execution metadata scoped to member, project and source file. It records source hash, status, sandbox ID, exit code, cleanup confirmation and lifecycle timestamps; source code and stdout/stderr are not persisted.
+- Added `POST /api/member/projects/{project_id}/files/{file_id}/execute`. It requires same-origin POST, authenticated member, explicit `confirm_execution=true`, project status approved/building/testing, member-owned Python source file with a completed clean malware scan, and all sandbox provider/usage approvals. It is rate-limited and runs only in the disposable Render Sandbox adapter.
+- Added member-scoped `GET /api/member/projects/{project_id}/sandbox-jobs` and per-job detail route. No cross-member lookup is permitted.
+- Added PostgreSQL integration tests for approved-project gating, clean scan requirement, Python-only restriction, job lifecycle and member isolation; added HTTP authentication tests for run/history endpoints.
+- Important remaining boundary: execution is synchronous in the request thread; background queue, cancellation, idempotency, stale-job recovery, artifact transfer/scanning/quarantine/downloads and UI run/history controls are still pending. ClamAV must report clean before uploaded source can run; unscanned files remain quarantined.
+- Exact-head regression, PostgreSQL integration and CodeQL checks are pending on the latest branch head. No live sandbox has been created or billed; provider flags remain disabled.
