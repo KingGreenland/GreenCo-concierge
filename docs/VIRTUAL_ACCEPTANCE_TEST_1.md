@@ -219,3 +219,24 @@ These queued runs provide no pass/fail evidence. Do not treat the workspace UI/A
 A source review of the member identity/preferences/recovery acceptance test found a cleanup reference to an undefined `context_anon` variable. That test creates only member contexts A and B, so the test's `finally` block could raise an unrelated `UnboundLocalError` after its assertions. The cleanup now closes only the contexts actually created by that scenario.
 
 This is a test-harness repair, not a product behavior change. It was committed at head `79196958b28cfdf5ef3d0da33c76d430517e0772`. The regression, disposable member acceptance and CodeQL runs for this head were queued when inspected; no new pass is claimed. The browser smoke workflow did not appear in the push run list for this commit, so the previous browser result remains the only smoke evidence until a run is triggered on a later applicable event.
+
+### 2.10 Project brief validation hardening
+
+Source review found that the project description validator's whitespace allowlist was double-escaped, rejecting normal line breaks and tabs. It also did not reject ASCII DEL (0x7F). The validator now accepts newline, tab and carriage return while rejecting DEL and other disallowed control characters. Three database-independent regression tests were added for allowed formatting, prohibited control characters and the description length limit.
+
+Code commits:
+- Validator repair: `17217bf981e99d93147f1dedc33acc23e4bde6b7` and `724956168ae17365afdd857fb6289fcadf447f23`.
+- Validation tests: `d1f2ad47448fe3c0836e646253d717bd89ad8484`.
+
+These changes have not yet been verified by an executing CI run.
+
+### 2.11 File security and recovery baseline review
+
+- Artifact intake uses metadata/type checks, file size limits, path/active-content filename rejection, SHA-256 integrity metadata and ClamAV INSTREAM scanning.
+- Scanner absence, timeout, invalid response or detection fails closed. The isolated health baseline reported ClamAV unconfigured/unreachable; therefore uploads requiring this scanner remain **BLOCKED** rather than being accepted without scanning.
+- Existing artifact-security and complaint-evidence unit tests cover clean scan, malware detection, scanner outage, invalid content signatures, path traversal and evidence size/type constraints. They do not prove a production scanner is configured or that a complete customer file lifecycle is operational.
+- PostgreSQL backup tests currently mock dump/restore subprocesses and validate encryption, tamper detection, non-production confirmation and no-clean restore behavior. They are not a real disposable-database restore drill. Group P therefore remains **NOT ACCEPTED** pending an isolated end-to-end backup, restore and data-integrity exercise.
+
+### 2.12 Latest CI state
+
+Latest code head: `724956168ae17365afdd857fb6289fcadf447f23`. Regression, browser smoke, disposable member acceptance and CodeQL workflows were created for this head and were queued at the time of inspection. No results are claimed until those jobs complete.
