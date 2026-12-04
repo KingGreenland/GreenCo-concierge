@@ -2,7 +2,9 @@ import hashlib
 import hmac
 import json
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
+
+import central_concierge_connector as connector_module
 
 from central_concierge_connector import (
     CentralConciergeConnector, ConnectorError, build_signature, validate_peer_url,
@@ -67,6 +69,26 @@ class CentralConnectorTests(unittest.TestCase):
         ):
             with self.subTest(url=url), self.assertRaises(ConnectorError):
                 validate_peer_url(url, hosts)
+
+    def test_peer_dns_resolution_rejects_private_and_accepts_public_addresses(self):
+        private = [(2, 1, 6, "", ("127.0.0.1", 443))]
+        with patch("central_concierge_connector.socket.getaddrinfo", return_value=private):
+            with self.assertRaises(ConnectorError):
+                connector_module._resolve_public_addresses("peer.example", 443)
+        public = [(2, 1, 6, "", ("8.8.8.8", 443))]
+        with patch("central_concierge_connector.socket.getaddrinfo", return_value=public):
+            self.assertEqual(
+                connector_module._resolve_public_addresses("peer.example", 443),
+                ["8.8.8.8"],
+            )
+
+    def test_peer_url_rejects_ip_literals_and_malformed_allowlists(self):
+        with self.assertRaises(ConnectorError):
+            validate_peer_url("https://127.0.0.1", ["127.0.0.1"])
+        with self.assertRaises(ConnectorError):
+            validate_peer_url("https://peer.example", "peer.example")
+        with self.assertRaises(ConnectorError):
+            validate_peer_url("https://peer.example:invalid", ["peer.example"])
 
     def test_send_message_signs_exact_body_and_posts_only_allowlisted_payload(self):
         opener = FakeOpener()
