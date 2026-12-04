@@ -6,6 +6,7 @@ network egress. No browser runtime is enabled by this module alone.
 """
 from __future__ import annotations
 
+import ipaddress
 import os
 import re
 from urllib.parse import urlsplit
@@ -48,6 +49,12 @@ def _host_for_url(url: Any, allowlist: set[str]) -> str:
         raise BrowserAutomationError("Non-standard browser destination ports are blocked.")
     if host in {"localhost", "localhost.localdomain"} or host.endswith((".localhost", ".local", ".internal")):
         raise BrowserAutomationError("Local and internal browser destinations are blocked.")
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        address = None
+    if address is not None and not address.is_global:
+        raise BrowserAutomationError("Private, loopback, link-local and reserved IP destinations are blocked.")
     return host
 
 
