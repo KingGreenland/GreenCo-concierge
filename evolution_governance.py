@@ -19,6 +19,7 @@ SENSITIVE_AREAS = {
 }
 VALID_RISKS = {"low", "medium", "high", "critical"}
 VALID_STATUSES = {"proposed", "approved", "rejected", "staged", "released", "rolled_back"}
+RESTRICTED_VALUE = re.compile(r"(?i)-----BEGIN .*PRIVATE KEY-----|\\b(api[_ -]?key|access[_ -]?token|password|secret)\\s*[:=]\\s*\\S+|\\bsk_(?:live|test)_[A-Za-z0-9]{8,}\\b|\\bAKIA[0-9A-Z]{16}\\b")
 
 
 class EvolutionProposalError(ValueError):
@@ -50,6 +51,8 @@ def _text(value: Any, field: str, maximum: int = MAX_TEXT) -> str:
         raise EvolutionProposalError(field + " is required.")
     if len(cleaned) > maximum:
         raise EvolutionProposalError(field + " is too long.")
+    if RESTRICTED_VALUE.search(cleaned):
+        raise EvolutionProposalError(field + " appears to contain a credential; remove it.")
     return cleaned
 
 
@@ -63,6 +66,8 @@ def _string_list(value: Any, field: str, maximum_items: int = MAX_EVIDENCE) -> t
         item = item.strip()
         if len(item) > 500:
             raise EvolutionProposalError("Each " + field + " item must be 500 characters or fewer.")
+        if field != "affected_areas" and RESTRICTED_VALUE.search(item):
+            raise EvolutionProposalError(field + " appears to contain a credential; remove it.")
         cleaned.append(item)
     if len(cleaned) > maximum_items:
         raise EvolutionProposalError(field + " contains too many items.")
