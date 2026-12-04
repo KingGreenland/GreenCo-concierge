@@ -5,6 +5,8 @@ import uuid
 import database
 import member_projects
 import project_files
+import sandbox_jobs
+import delivery_manifests
 
 
 @unittest.skipUnless(database.database_url(), "DATABASE_URL is not configured; run the PostgreSQL integration job")
@@ -15,11 +17,15 @@ class ProjectFilePostgresIntegrationTests(unittest.TestCase):
             conn.execute("CREATE TABLE IF NOT EXISTS member_accounts (member_id UUID PRIMARY KEY)")
         member_projects.initialize()
         project_files.initialize()
+        sandbox_jobs.initialize()
+        delivery_manifests.initialize()
 
     def setUp(self):
         self.member_a = str(uuid.uuid4())
         self.member_b = str(uuid.uuid4())
         with database.connection() as conn:
+            conn.execute("DELETE FROM member_sandbox_jobs")
+            conn.execute("DELETE FROM member_project_deliveries")
             conn.execute("DELETE FROM member_project_files")
             conn.execute("DELETE FROM member_projects")
             conn.execute("DELETE FROM member_accounts")
