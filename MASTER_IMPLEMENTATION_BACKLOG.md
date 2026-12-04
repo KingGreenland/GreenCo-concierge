@@ -305,3 +305,23 @@ PR #21 remains draft and unmerged. Render auto-deploys `main`; do not merge unti
 - [ ] Set Render health-check path to /health; connected service tools do not expose this setting.
 - [ ] Reconcile the large candidate branch against main and perform final release/security review. Do not merge or deploy without owner approval.
 - [ ] Complete media/movie generation, image-to-CAD, native phone app, personal device pairing, laptop remote control and other platform adapters in their own staged projects.
+
+## 2026-12-04 runtime and operations update
+
+### Code implemented in the staged branch
+- [x] Add bounded OpenAI Responses API source-generation adapter with explicit consent, no response storage, and a separate owner-controlled usage-cost flag.
+- [x] Add owner-authenticated source generation, Postgres artifact persistence, 30-day expiry, safe download and checksum verification.
+- [x] Add Render Sandboxes SDK adapter for disposable Python execution with deny-all egress, bounded command/output and termination attempt; keep disabled by default.
+- [x] Add encrypted PostgreSQL backup and non-destructive non-production restore utility with unit tests.
+- [x] Add ClamAV daemon reachability probe and preserve fail-closed upload policy.
+- [x] Make `/health` readiness return 503 when a configured database is unreachable.
+- [ ] Complete exact-head CI/CodeQL validation on the latest validation commit.
+
+### Live operations still blocked
+- [ ] Configure OpenAI provider secret/model and approve API usage costs before enabling `MODEL_USAGE_ENABLED`.
+- [ ] Configure Render Sandbox API key/workspace and approve billable test execution before enabling `PROGRAM_SANDBOX_ENABLED`.
+- [ ] Provision private ClamAV service and test clean/infected/unreachable outcomes against the live daemon.
+- [ ] Run encrypted `pg_dump` backup to durable storage and verify restore against a separate non-production database.
+- [ ] Set Render health-check path to `/health` in Dashboard and verify live routes after approved deployment.
+- [ ] Implement and test Stripe Connect checkout, signed webhook ingestion, application-fee collection, refunds, reconciliation and payouts before enabling payments.
+- [ ] Reconcile the large candidate branch against `main`; do not merge/deploy without review and explicit approval.
