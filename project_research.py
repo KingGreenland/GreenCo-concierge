@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 import math
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import database
 import research_connectors
@@ -79,7 +79,7 @@ def _acquire_provider_slot(provider_id):
             VALUES (%s) ON CONFLICT (provider_id) DO NOTHING
         """, (provider_id,))
         row = conn.execute("""
-            SELECT last_requested_at FROM research_provider_throttle
+            SELECT last_requested_at, in_flight, lease_expires_at FROM research_provider_throttle
             WHERE provider_id=%s FOR UPDATE
         """, (provider_id,)).fetchone()
         last = row["last_requested_at"]
@@ -93,7 +93,7 @@ def _acquire_provider_slot(provider_id):
             UPDATE research_provider_throttle
             SET last_requested_at=%s, in_flight=TRUE, lease_expires_at=%s
             WHERE provider_id=%s
-        """, (now, now.replace(microsecond=0) + __import__("datetime").timedelta(seconds=30), provider_id))
+        """, (now, now + timedelta(seconds=30), provider_id))
 
 
 def _release_provider_slot(provider_id):
