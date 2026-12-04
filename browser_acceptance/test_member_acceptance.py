@@ -465,6 +465,58 @@ class MemberAcceptance(unittest.TestCase):
         finally:
             context.close()
 
+    def test_business_projects_and_company_matrix_are_tenant_isolated(self):
+        context_a, page_a = self.new_member_page()
+        context_b, page_b = self.new_member_page()
+        try:
+            self.register(page_a, "business-owner")
+            page_a.goto(self.base + "/business-operations", wait_until="domcontentloaded")
+            page_a.locator("#business-project-form").wait_for(state="visible")
+            page_a.locator("#bo-business").fill("Synthetic Works")
+            page_a.locator("#bo-title").fill("Inventory planning workspace")
+            page_a.locator("#bo-description").fill("Create a private inventory and workflow planning workspace for synthetic test operations.")
+            page_a.locator("#bo-objectives").fill("Track stock levels and review reorder proposals.")
+            page_a.locator("#bo-submit").click()
+            page_a.locator("#business-project-list").get_by_text("Inventory planning workspace").wait_for()
+            projects_a = self.api_json(page_a, "/api/business/projects")
+            self.assertEqual(projects_a["status"], 200)
+            self.assertEqual(len(projects_a["body"]["projects"]), 1)
+
+            page_a.locator("#bm-create-form").wait_for(state="visible")
+            page_a.locator("#bm-business-name").fill("Synthetic Works Matrix")
+            page_a.locator("#bm-concierge-name").fill("Synthetic Operations Concierge")
+            page_a.locator("#bm-create-form button[type=submit]").click()
+            page_a.locator("#bm-list").get_by_text("Synthetic Works Matrix").wait_for()
+            matrices_a = self.api_json(page_a, "/api/business-matrices")
+            self.assertEqual(matrices_a["status"], 200)
+            self.assertEqual(len(matrices_a["body"]["business_matrices"]), 1)
+            matrix_id = matrices_a["body"]["business_matrices"][0]["company_id"]
+            self.assertFalse(matrices_a["body"]["business_matrices"][0]["plant_automation_enabled"])
+
+            self.register(page_b, "business-outsider")
+            page_b.goto(self.base + "/business-operations", wait_until="domcontentloaded")
+            projects_b = self.api_json(page_b, "/api/business/projects")
+            matrices_b = self.api_json(page_b, "/api/business-matrices")
+            self.assertEqual(projects_b["status"], 200)
+            self.assertEqual(projects_b["body"]["projects"], [])
+            self.assertEqual(matrices_b["status"], 200)
+            self.assertEqual(matrices_b["body"]["business_matrices"], [])
+            self.assertEqual(
+                self.api_json(page_b, "/api/business-matrices/" + matrix_id)["status"], 404
+            )
+
+            updated = self.api_json(page_a, "/api/business-matrices/" + matrix_id, "PATCH", {
+                "plant_automation_enabled": True,
+            })
+            self.assertEqual(updated["status"], 200, updated["body"])
+            self.assertTrue(updated["body"]["business_matrix"]["plant_automation_enabled"])
+            self.assertTrue(updated["body"]["business_matrix"]["human_acceptance_required"])
+            self.assertFalse(updated["body"]["business_matrix"]["automatic_material_purchase"])
+            self.assertFalse(updated["body"]["business_matrix"]["machine_dispatch_enabled"])
+        finally:
+            context_a.close()
+            context_b.close()
+
     def test_game_creator_multiplatform_estimate_and_html5_download(self):
         context, page = self.new_member_page()
         try:
