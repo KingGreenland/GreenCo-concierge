@@ -76,7 +76,7 @@ def _load_suite(module_names: Iterable[str]) -> unittest.TestSuite:
 def _run_suite(module_names: tuple[str, ...]) -> tuple[bool, str]:
     stream = io.StringIO()
     result = unittest.TextTestRunner(stream=stream, verbosity=2).run(_load_suite(module_names))
-    summary = stream.getvalue()[-6000:]
+    summary = stream.getvalue()[-850:]
     if result.testsRun == 0:
         return False, "No tests were discovered."
     return result.wasSuccessful(), summary
