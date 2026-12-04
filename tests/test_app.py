@@ -36,6 +36,11 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertIn('id="business-project-form"', page)
         self.assertIn("/api/business/projects", page)
         self.assertIn("Sign in", page)
+        self.assertIn('id="bo-source-mode"', page)
+        self.assertIn('value="image_reference"', page)
+        self.assertIn('value="cad_design_adaptation"', page)
+        self.assertIn('id="bo-outputs"', page)
+        self.assertIn("image analysis not yet active", page)
 
     def test_business_project_submission_requires_member_session(self):
         payload = json.dumps({"business_name": "Example", "description": "Build inventory software"}).encode()
