@@ -11,6 +11,8 @@ class MemberCommercialTests(unittest.TestCase):
         self.assertNotIn("billing.charge", member_commercial.BASE_PERMISSIONS)
         self.assertNotIn("payout.create", member_commercial.BASE_PERMISSIONS)
         self.assertNotIn("license.admin", member_commercial.BASE_PERMISSIONS)
+        self.assertNotIn("business.matrix.manage", member_commercial.BASE_PERMISSIONS)
+        self.assertNotIn("communications.manage", member_commercial.BASE_PERMISSIONS)
 
     def test_permission_codes_are_validated(self):
         with self.assertRaises(member_commercial.CommercialAccessError):
