@@ -267,3 +267,11 @@ This section supersedes earlier status statements in this register where they de
 ### Release boundary
 
 The candidate is not production-ready. No main merge, Render deployment, payment activation, vendor settlement, trade execution, or physical machine control is authorized. Financial Page/Investment Platform work remains deferred until the master audit completion checklist passes or the owner explicitly changes the sequence.
+
+
+### December 4 follow-up — governed self-improvement recovery
+
+- PR #11 remains an open, separate direct-to-main proposal and must not be merged independently. Its reusable evolution_governance.py policy module, tests and documentation have now been recovered into the consolidated candidate.
+- self_improvement.py now uses that shared policy: proposal evidence, affected areas, risk level, reversibility, required tests and rollback plan are required; the authenticated human reviewer must be distinct from the agent author; approval requires tests_passed; protected security/payment/privacy/production/legal areas are blocked from this workflow.
+- The application review route passes the authenticated reviewer identity, test result and rationale. Approval is only for an isolated build; deployment_authorized remains false. Canary eligibility is report-only and requires owner pre-authorization, monitoring and rollback verification.
+- This does not implement persistent learning, model training, sandbox execution, a code-generation model, automated canary release or production deployment. Exact-head tests/CodeQL remain pending.
