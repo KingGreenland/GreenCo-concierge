@@ -17,6 +17,10 @@ import artifact_security
 
 MAX_ARTIFACT_BYTES = artifact_security.MAX_ARTIFACT_BYTES
 MAX_VERSIONS_PER_FILE = 100
+SUPPORTED_MEMBER_TYPES = {
+    "application/pdf", "image/jpeg", "image/png", "image/gif",
+    "image/webp", "text/plain", "message/rfc822",
+}
 
 
 class MemberArtifactError(ValueError):
@@ -110,9 +114,9 @@ def _metadata(row):
 def create_artifact(member_id, filename, media_type, data):
     owner = _member_id(member_id)
     encryptor = _fernet()
+    if not isinstance(media_type, str) or media_type.strip().lower() not in SUPPORTED_MEMBER_TYPES:
+        raise MemberArtifactError("This member file type is not supported.")
     inspected = artifact_security.inspect_upload(filename, media_type, data)
-    if inspected["media_type"] == "application/octet-stream":
-        raise MemberArtifactError("Unclassified binary files are not accepted.")
     encrypted = encryptor.encrypt(data)
     filename_key = inspected["filename"].casefold()
     artifact_id = str(uuid.uuid4())
