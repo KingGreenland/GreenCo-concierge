@@ -27,6 +27,7 @@ Do not configure these to a guessed hostname. The origin and RP ID must match th
 - `DELETE /api/member/passkeys/{credential_fingerprint}`: revoke one enrolled passkey.
 
 ## Security and release boundaries
+- A passkey proves control of an enrolled device authenticator and performs optional biometric/PIN verification locally. It does not verify ownership of a phone number. SMS/voice one-time-code phone verification is not implemented and must be added only with an approved provider and anti-abuse controls.
 - WebAuthn challenges are random, single-use and expire after five minutes.
 - User verification is required for both enrollment and authentication.
 - Passkeys are scoped to the signed-in member. A browser-supplied user ID is never trusted.
