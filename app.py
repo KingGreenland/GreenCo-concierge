@@ -1,3 +1,4 @@
+import base64
 import hmac
 import hashlib
 import json
@@ -25,7 +26,10 @@ import health_program
 import human_connection_flow
 import owner_auth
 import member_accounts
+import access_boundary
 import member_identity
+import member_commercial
+import concierge_recovery
 import concierge_evolution
 import connectivity_suggestions
 import email_service
@@ -226,6 +230,44 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urlparse(self.path).path.rstrip("/") or "/"
+        if path == "/api/member/access-grants":
+            if not self.same_origin_request():
+                self.member_json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            try:
+                member_id = self.member_id()
+                if not member_id:
+                    self.member_json_response(401, {"error": "Please sign in to your personal Concierge"})
+                    return
+                member_accounts.initialize()
+                access_boundary.initialize()
+                self.member_json_response(200, {"grants": access_boundary.list_grants(member_id)})
+            except Exception:
+                self.member_json_response(503, {"error": "Access permissions are temporarily unavailable"})
+            return
+        admin_member_commercial_match = re.fullmatch(r"/api/admin/members/([0-9a-fA-F-]{36})/commercial", path)
+        if admin_member_commercial_match:
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            try:
+                target_member = admin_member_commercial_match.group(1)
+                member_accounts.initialize()
+                if not member_accounts.get_member(target_member):
+                    self.json_response(404, {"error": "Member account not found"})
+                    return
+                member_identity.initialize()
+                member_commercial.initialize()
+                self.json_response(200, {
+                    "licenses": member_commercial.list_licenses(target_member),
+                    "billing_events": member_commercial.list_commercial_events(target_member),
+                    "identity_events": member_identity.list_events(target_member),
+                    "payments_enabled": False,
+                    "payouts_enabled": False,
+                })
+            except Exception:
+                self.json_response(503, {"error": "Member commercial records are temporarily unavailable"})
+            return
         sandbox_run_match = re.fullmatch(r"/api/programs/sandbox-runs/([0-9a-fA-F-]{36})", path)
         if sandbox_run_match:
             if not self.authorized():
@@ -365,6 +407,10 @@ class Handler(BaseHTTPRequestHandler):
                 if not member_id:
                     self.member_json_response(401, {"error": "Sign in to your personal Concierge to access your private business workspace"})
                     return
+                member_commercial.ensure_member(member_id)
+                if not member_commercial.has_permission(member_id, "workspace.read"):
+                    self.member_json_response(403, {"error": "Your current license does not include project workspace access"})
+                    return
                 business_operations.initialize()
                 if business_project_match:
                     project = business_operations.get_project(member_id, business_project_match.group(1))
@@ -411,6 +457,10 @@ class Handler(BaseHTTPRequestHandler):
                 if not member_id:
                     self.member_json_response(401, {"error": "Sign in to view company Concierge messages"})
                     return
+                member_commercial.ensure_member(member_id)
+                if not member_commercial.has_permission(member_id, "communications.read"):
+                    self.member_json_response(403, {"error": "Your current license does not include Concierge message access"})
+                    return
                 business_tenants.initialize()
                 matrix = business_tenants.get_business(member_id, business_federation_messages.group(1))
                 if not matrix:
@@ -442,6 +492,10 @@ class Handler(BaseHTTPRequestHandler):
                 member_id = self.member_id()
                 if not member_id:
                     self.member_json_response(401, {"error": "Sign in to access your business matrices"})
+                    return
+                member_commercial.ensure_member(member_id)
+                if not member_commercial.has_permission(member_id, "business.matrix.read"):
+                    self.member_json_response(403, {"error": "Your current license does not include business matrix access"})
                     return
                 business_tenants.initialize()
                 if business_matrix_match:
@@ -517,8 +571,19 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 member_identity.initialize()
                 identity = member_identity.identity_summary(member_id)
+                member_commercial.ensure_member(member_id)
+                commercial = {
+                    "licenses": member_commercial.list_licenses(member_id),
+                    "billing_events": member_commercial.list_commercial_events(member_id),
+                    "payments_enabled": False,
+                    "payouts_enabled": False,
+                    "commission_collection_enabled": False,
+                }
                 emergency = member_accounts.get_emergency_profile(member_id)
-                self.member_json_response(200, {"member": member, "identity": identity, "emergency_profile": emergency})
+                self.member_json_response(200, {
+                    "member": member, "identity": identity,
+                    "commercial": commercial, "emergency_profile": emergency
+                })
             except Exception:
                 self.member_json_response(503, {"error": "Member profile service is unavailable"})
             return
@@ -913,6 +978,86 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlparse(self.path).path.rstrip("/")
+        access_revoke_match = re.fullmatch(r"/api/member/access-grants/([0-9a-fA-F-]{36})/revoke", path)
+        if path == "/api/member/access-grants" or access_revoke_match:
+            if not self.same_origin_request():
+                self.member_json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            try:
+                member_accounts.initialize()
+                member_id = self.member_id()
+                if not member_id:
+                    self.member_json_response(401, {"error": "Please sign in to your personal Concierge"})
+                    return
+                access_boundary.initialize()
+                if path == "/api/member/access-grants" and self.command == "POST":
+                    payload = self.read_json(4000)
+                    grant = access_boundary.create_grant(member_id, payload)
+                    member_identity.initialize()
+                    member_identity.record_event(member_id, "external_access.granted", "access_grant")
+                    self.member_json_response(201, {"grant": grant})
+                    return
+                if access_revoke_match and self.command == "POST":
+                    revoked = access_boundary.revoke_grant(member_id, access_revoke_match.group(1))
+                    if not revoked:
+                        self.member_json_response(404, {"error": "Active authorization not found"})
+                    else:
+                        member_identity.initialize()
+                        member_identity.record_event(member_id, "external_access.revoked", "access_grant")
+                        self.member_json_response(200, {"revoked": True})
+                    return
+                self.member_json_response(405, {"error": "Method not allowed"})
+            except access_boundary.AccessGrantError as exc:
+                self.member_json_response(400, {"error": str(exc)})
+            except Exception:
+                self.member_json_response(503, {"error": "Access permissions are temporarily unavailable"})
+            return
+        admin_license_grant_match = re.fullmatch(r"/api/admin/members/([0-9a-fA-F-]{36})/licenses", path)
+        admin_license_status_match = re.fullmatch(r"/api/admin/members/([0-9a-fA-F-]{36})/licenses/([0-9a-fA-F-]{36})", path)
+        if admin_license_grant_match or admin_license_status_match:
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            try:
+                payload = self.read_json(8000)
+                if not isinstance(payload, dict):
+                    self.json_response(400, {"error": "A valid license administration request is required"})
+                    return
+                target_member = (admin_license_grant_match or admin_license_status_match).group(1)
+                member_accounts.initialize()
+                if not member_accounts.get_member(target_member):
+                    self.json_response(404, {"error": "Member account not found"})
+                    return
+                member_commercial.initialize()
+                actor = self.authenticated_email()
+                if admin_license_grant_match and self.command == "POST":
+                    license_id = member_commercial.grant_license(
+                        target_member, payload.get("license_code"), payload.get("permissions"),
+                        actor, payload.get("approval_ref"), payload.get("product_ref"),
+                        payload.get("terms_version"), payload.get("agreement_ref"),
+                        payload.get("expires_at"),
+                    )
+                    self.json_response(201, {"assigned": True, "license_id": license_id})
+                    return
+                if admin_license_status_match and self.command == "PUT":
+                    changed = member_commercial.change_license_status(
+                        target_member, admin_license_status_match.group(2),
+                        payload.get("status"), actor, payload.get("approval_ref"),
+                    )
+                    if not changed:
+                        self.json_response(404, {"error": "License not found"})
+                    else:
+                        self.json_response(200, {"updated": True})
+                    return
+                self.json_response(405, {"error": "Method not allowed"})
+            except member_commercial.CommercialAccessError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception:
+                self.json_response(503, {"error": "License administration is temporarily unavailable"})
+            return
         if path.startswith("/api/member/passkeys/") and not re.fullmatch(r"/api/member/passkeys/[0-9a-f]{64}", path):
             if not self.same_origin_request():
                 self.member_json_response(403, {"error": "Cross-origin request rejected"})
@@ -1255,9 +1400,6 @@ class Handler(BaseHTTPRequestHandler):
             if not self.same_origin_request():
                 self.json_response(403, {"error": "Cross-origin request rejected"})
                 return
-            if not self.authorized():
-                self.json_response(401, {"error": "Administrator authentication required"})
-                return
             if rate_limited(self.client_address[0], bucket_name="email-send", maximum=8):
                 self.json_response(429, {"error": "Email sending limit reached. Please wait before sending again."})
                 return
@@ -1266,12 +1408,21 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(400, {"error": "Invalid email draft"})
                 return
             try:
+                member_id = self.member_id()
+                if not member_id:
+                    self.json_response(401, {"error": "A signed-in member account is required to send external email"})
+                    return
                 result = email_service.send_via_smtp(
-                    payload.get("to"), payload.get("subject"), payload.get("body")
+                    payload.get("to"), payload.get("subject"), payload.get("body"),
+                    member_id=member_id,
+                    access_grant_id=payload.get("access_grant_id"),
+                    member_confirmed=payload.get("member_confirmed") is True,
                 )
                 self.json_response(200, result)
             except email_service.EmailValidationError as exc:
                 self.json_response(400, {"error": str(exc)})
+            except PermissionError as exc:
+                self.json_response(403, {"error": str(exc)})
             except RuntimeError as exc:
                 self.json_response(503, {"error": str(exc)})
             except Exception:
@@ -1303,11 +1454,33 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(400, {"error": "A valid Creator Agent request is required"})
                 return
             try:
+                member_id = self.member_id()
+                if not member_id:
+                    self.member_json_response(401, {"error": "Sign in to your personal Concierge before using Creator services"})
+                    return
+                member_commercial.ensure_member(member_id)
+                required_permission = "creator.artifact" if path == "/api/creator/model" else "creator.plan"
+                if not member_commercial.has_permission(member_id, required_permission):
+                    member_identity.record_event(member_id, "activity.denied", "creator", path,
+                                                  {"required_permission": required_permission})
+                    self.member_json_response(403, {"error": "Your current license does not include this Creator capability"})
+                    return
+                member_identity.record_event(member_id, "activity.authorized", "creator", path,
+                                              {"required_permission": required_permission})
                 if path == "/api/creator/model":
                     result = creator_agent.generate_openscad(payload)
+                    if member_id:
+                        member_commercial.associate_creation(
+                            member_id, result.get("artifact_id") or result.get("id") or str(uuid.uuid4()),
+                            {"kind": "openscad_artifact"}
+                        )
                     self.json_response(200, {"created": True, "artifact": result})
                 else:
                     plan = creator_agent.create_creator_plan(payload)
+                    if member_id:
+                        member_commercial.associate_creation(
+                            member_id, str(uuid.uuid4()), {"kind": "creator_plan"}
+                        )
                     self.json_response(200, {"plan": asdict(plan)})
             except creator_agent.CreatorSafetyBlock as exc:
                 self.json_response(403, {"error": str(exc)})
@@ -1385,6 +1558,10 @@ class Handler(BaseHTTPRequestHandler):
                 if not member_id:
                     self.member_json_response(401, {"error": "Sign in to manage Concierge credentials"})
                     return
+                member_commercial.ensure_member(member_id)
+                if not member_commercial.has_permission(member_id, "communications.manage"):
+                    self.member_json_response(403, {"error": "Your current license does not include Concierge credential management"})
+                    return
                 business_tenants.initialize()
                 matrix = business_tenants.get_business(member_id, matrix_credential_match.group(1))
                 if not matrix:
@@ -1412,6 +1589,10 @@ class Handler(BaseHTTPRequestHandler):
                 member_id = self.member_id()
                 if not member_id:
                     self.member_json_response(401, {"error": "Sign in to revoke the Concierge credential"})
+                    return
+                member_commercial.ensure_member(member_id)
+                if not member_commercial.has_permission(member_id, "communications.manage"):
+                    self.member_json_response(403, {"error": "Your current license does not include Concierge credential management"})
                     return
                 business_tenants.initialize()
                 matrix = business_tenants.get_business(member_id, matrix_revoke_match.group(1))
@@ -1450,10 +1631,19 @@ class Handler(BaseHTTPRequestHandler):
                 if not matrix:
                     self.member_json_response(404, {"error": "Business matrix not found"})
                     return
+                member_commercial.ensure_member(member_id)
+                if not member_commercial.has_permission(member_id, "communications.send"):
+                    self.member_json_response(403, {"error": "Your current license does not include secure Concierge replies"})
+                    return
                 secure_concierge_transport.initialize()
                 result = secure_concierge_transport.queue_reply(
                     member_id, matrix["company_id"], matrix["role"],
                     matrix_reply_match.group(2), payload
+                )
+                member_commercial.ensure_member(member_id)
+                member_commercial.associate_communication(
+                    member_id, result["message_id"],
+                    {"company_id": matrix["company_id"], "reply_to": result["reply_to_message_id"]}
                 )
                 self.member_json_response(201, result)
             except secure_concierge_transport.SecureCommunicationUnauthorized as exc:
@@ -1480,8 +1670,16 @@ class Handler(BaseHTTPRequestHandler):
                 if not isinstance(payload, dict):
                     self.member_json_response(400, {"error": "A valid business matrix request is required"})
                     return
+                member_commercial.ensure_member(member_id)
+                if not member_commercial.has_permission(member_id, "business.matrix.create"):
+                    self.member_json_response(403, {"error": "Your current license does not include business matrix creation"})
+                    return
                 business_tenants.initialize()
                 matrix = business_tenants.create_business(member_id, payload)
+                member_commercial.ensure_member(member_id)
+                member_commercial.associate_creation(
+                    member_id, matrix["company_id"], {"kind": "business_matrix"}
+                )
                 self.member_json_response(201, {"created": True, "business_matrix": matrix})
             except business_tenants.BusinessMatrixError as exc:
                 self.member_json_response(400, {"error": str(exc)})
@@ -1505,8 +1703,16 @@ class Handler(BaseHTTPRequestHandler):
                 if not isinstance(payload, dict):
                     self.member_json_response(400, {"error": "A valid business project brief is required"})
                     return
+                member_commercial.ensure_member(member_id)
+                if not member_commercial.has_permission(member_id, "workspace.write"):
+                    self.member_json_response(403, {"error": "Your current license does not include project workspace access"})
+                    return
                 business_operations.initialize()
                 project = business_operations.create_project(member_id, payload)
+                member_commercial.ensure_member(member_id)
+                member_commercial.associate_creation(
+                    member_id, str(project["project_id"]), {"kind": "business_project", "workspace_id": str(project["workspace_id"])}
+                )
                 self.member_json_response(201, {"created": True, "project": project})
             except business_operations.BusinessProjectError as exc:
                 self.member_json_response(400, {"error": str(exc)})
@@ -1515,7 +1721,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path in ("/api/member/register", "/api/member/login", "/api/member/logout",
                     "/api/member/password/forgot", "/api/member/password/reset", "/api/member/password/recover",
-                    "/api/member/recovery-codes", "/api/member/evolution/proposals", "/api/member/evolution/approve", "/api/member/connectivity/suggestions"):
+                    "/api/member/recovery-codes", "/api/member/recovery/export", "/api/member/recovery/restore/inspect", "/api/member/recovery/restore/apply", "/api/member/evolution/proposals", "/api/member/evolution/approve", "/api/member/connectivity/suggestions"):
             if rate_limited(self.client_address[0]):
                 self.member_json_response(429, {"error": "Please pause briefly before trying again."})
                 return
@@ -1536,6 +1742,7 @@ class Handler(BaseHTTPRequestHandler):
                     member_id = member_accounts.register(payload.get("email"), payload.get("password"), payload.get("full_name"))
                     member_identity.initialize()
                     member_identity.ensure_identity(member_id)
+                    member_commercial.ensure_member(member_id)
                     member_identity.record_event(member_id, "signup")
                     token = member_accounts.create_session(member_id)
                     cookie = member_accounts.SESSION_COOKIE + "=" + token + "; Max-Age=" + str(member_accounts.SESSION_TTL_SECONDS) + "; Path=/; Secure; HttpOnly; SameSite=Strict"
@@ -1622,9 +1829,124 @@ class Handler(BaseHTTPRequestHandler):
                 if not member_id:
                     self.member_json_response(401, {"error": "Sign in to your personal Concierge"})
                     return
-                payload = self.read_json(12000)
+                payload = self.read_json(90 * 1024 * 1024 if path in ("/api/member/recovery/restore/inspect", "/api/member/recovery/restore/apply") else 12000)
                 if not isinstance(payload, dict):
                     raise ValueError("Invalid request.")
+                if path == "/api/member/recovery/export":
+                    if not member_accounts.verify_member_password(member_id, payload.get("current_password")):
+                        self.member_json_response(403, {"error": "Confirm your password before creating a recovery archive"})
+                        return
+                    member = member_accounts.get_member(member_id)
+                    if not member:
+                        self.member_json_response(404, {"error": "Member account not found"})
+                        return
+                    identity = member_identity.identity_summary(member_id)
+                    created_at = member.get("created_at")
+                    updated_at = member.get("updated_at")
+                    state = {
+                        "profile": {
+                            "email": member.get("email"),
+                            "full_name": member.get("full_name"),
+                            "preferences": member.get("preferences") or {},
+                            "profile_version": member.get("profile_version"),
+                            "created_at": created_at.isoformat() if created_at else None,
+                            "updated_at": updated_at.isoformat() if updated_at else None,
+                        },
+                        "identity": identity,
+                        "licenses": member_commercial.list_licenses(member_id),
+                        "commercial_events": member_commercial.list_commercial_events(member_id, limit=100),
+                    }
+                    package, manifest = concierge_recovery.create_package(
+                        member_id, identity["concierge_id"], state, payload.get("recovery_secret")
+                    )
+                    member_identity.record_event(member_id, "activity.authorized", "recovery_archive",
+                                                 manifest["created_at"], {"format_version": manifest["format_version"]})
+                    self.member_json_response(200, {
+                        "filename": "greenco-concierge-recovery-" + manifest["created_at"][:10] + ".gcr",
+                        "package_base64": base64.b64encode(package).decode("ascii"),
+                        "manifest": manifest,
+                        "warning": "Store this encrypted archive and its recovery secret separately in secure locations. This export includes profile, identity, licenses and recent commercial attribution, not every project file or hosted AI model.",
+                    })
+                    return
+                if path == "/api/member/recovery/restore/inspect":
+                    if not member_accounts.verify_member_password(member_id, payload.get("current_password")):
+                        self.member_json_response(403, {"error": "Confirm your password and device before recovery"})
+                        return
+                    encoded = payload.get("package_base64")
+                    if not isinstance(encoded, str) or len(encoded) > 90 * 1024 * 1024:
+                        self.member_json_response(400, {"error": "A valid recovery archive is required"})
+                        return
+                    try:
+                        package = base64.b64decode(encoded, validate=True)
+                    except Exception:
+                        self.member_json_response(400, {"error": "Recovery archive encoding is invalid"})
+                        return
+                    identity = member_identity.identity_summary(member_id)
+                    staged = concierge_recovery.restore_package(
+                        package, payload.get("recovery_secret"), member_id, True,
+                        payload.get("device_profile"), payload.get("workloads", []),
+                    )
+                    if staged["manifest"]["concierge_id"] != identity["concierge_id"]:
+                        self.member_json_response(403, {"error": "Recovery archive does not match this assigned Concierge"})
+                        return
+                    member_identity.record_event(member_id, "activity.authorized", "recovery_restore_inspected",
+                                                 staged["manifest"]["created_at"], {"staged_only": True})
+                    self.member_json_response(200, {
+                        "verified": True,
+                        "staged_only": True,
+                        "manifest": staged["manifest"],
+                        "execution_plan": staged["execution_plan"],
+                        "recovery_preview": {
+                            "profile_present": "profile" in staged["state"],
+                            "license_records": len(staged["state"].get("licenses", [])),
+                            "commercial_records": len(staged["state"].get("commercial_events", [])),
+                        },
+                        "warning": "This inspection does not overwrite live data. Current server-side licenses and permissions remain authoritative.",
+                    })
+                    return
+                if path == "/api/member/recovery/restore/apply":
+                    if payload.get("confirm_restore") is not True:
+                        self.member_json_response(400, {"error": "Explicit confirmation is required before applying recovered settings"})
+                        return
+                    if not member_accounts.verify_member_password(member_id, payload.get("current_password")):
+                        self.member_json_response(403, {"error": "Confirm your current password before applying recovery"})
+                        return
+                    encoded = payload.get("package_base64")
+                    if not isinstance(encoded, str) or len(encoded) > 90 * 1024 * 1024:
+                        self.member_json_response(400, {"error": "A valid recovery archive is required"})
+                        return
+                    try:
+                        package = base64.b64decode(encoded, validate=True)
+                    except Exception:
+                        self.member_json_response(400, {"error": "Recovery archive encoding is invalid"})
+                        return
+                    identity = member_identity.identity_summary(member_id)
+                    staged = concierge_recovery.restore_package(
+                        package, payload.get("recovery_secret"), member_id, True,
+                        payload.get("device_profile"), payload.get("workloads", []),
+                    )
+                    if staged["manifest"]["concierge_id"] != identity["concierge_id"]:
+                        self.member_json_response(403, {"error": "Recovery archive does not match this assigned Concierge"})
+                        return
+                    profile = staged["state"].get("profile", {})
+                    preferences = profile.get("preferences") if isinstance(profile, dict) else None
+                    if not isinstance(preferences, dict):
+                        self.member_json_response(400, {"error": "The archive contains no restorable profile preferences"})
+                        return
+                    saved = member_accounts.update_preferences(member_id, preferences)
+                    if saved is None:
+                        self.member_json_response(404, {"error": "Member account could not be found"})
+                        return
+                    member_identity.record_event(member_id, "profile.updated", "recovery_restore",
+                                                 staged["manifest"]["created_at"], {"restored_sections": ["profile.preferences"]})
+                    self.member_json_response(200, {
+                        "restored": True,
+                        "restored_sections": ["profile.preferences"],
+                        "preserved_server_authoritative": ["User ID", "Concierge ID", "licenses", "commercial attribution"],
+                        "execution_plan": staged["execution_plan"],
+                        "warning": "Only supported profile preferences were restored. Licenses, commercial records, project files, messages and hosted AI models remain managed by their authoritative services.",
+                    })
+                    return
                 if path == "/api/member/recovery-codes":
                     codes = member_accounts.generate_recovery_codes(member_id, payload.get("current_password"))
                     self.member_json_response(200, {
@@ -2339,6 +2661,10 @@ class Handler(BaseHTTPRequestHandler):
                 member_id = self.member_id()
                 if not member_id:
                     self.member_json_response(401, {"error": "Sign in to update this business matrix"})
+                    return
+                member_commercial.ensure_member(member_id)
+                if not member_commercial.has_permission(member_id, "business.matrix.manage"):
+                    self.member_json_response(403, {"error": "Your current license does not include business matrix management"})
                     return
                 payload = self.read_json(5000)
                 if not isinstance(payload, dict):

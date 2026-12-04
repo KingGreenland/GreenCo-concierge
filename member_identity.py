@@ -50,7 +50,7 @@ def _member_uuid(member_id):
 def _webauthn_config():
     origin = os.environ.get("WEBAUTHN_ORIGIN", "").strip().rstrip("/")
     rp_id = os.environ.get("WEBAUTHN_RP_ID", "").strip().lower()
-    if not origin.startswith("https://") or not rp_id or any(c in origin + rp_id for c in "\\r\\n"):
+    if not origin.startswith("https://") or not rp_id or any(c in origin + rp_id for c in "\r\n"):
         raise RuntimeError("Passwordless sign-in is not configured for this HTTPS site.")
     from urllib.parse import urlparse
     parsed = urlparse(origin)
@@ -132,7 +132,7 @@ def record_event(member_id, event_type, resource_type="account", resource_ref=No
                "license.changed", "license.revoked", "activity.authorized",
                "activity.denied", "passkey.registered", "passkey.used",
                "passkey.revoked", "device.enrolled", "device.revoked",
-               "creation.recorded", "business.transaction.associated"}
+               "creation.recorded", "business.transaction.associated", "communication.associated"}
     if event_type not in allowed:
         raise IdentityError("Unsupported identity event.")
     safe_details = details if isinstance(details, dict) else {}

@@ -144,7 +144,7 @@ def generate_source(payload: dict, *, opener=None) -> dict:
             for part in item.get("content", []):
                 if isinstance(part, dict) and part.get("type") == "output_text" and isinstance(part.get("text"), str):
                     output_parts.append(part["text"])
-        content = "\\n".join(output_parts)
+        content = "\n".join(output_parts)
     except (UnicodeDecodeError, json.JSONDecodeError, AttributeError, TypeError):
         raise ModelGatewayError("The model provider response was not in the expected format.") from None
     if not content:

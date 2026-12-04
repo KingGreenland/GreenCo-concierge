@@ -9,6 +9,8 @@ from __future__ import annotations
 import ipaddress
 import os
 import re
+
+import access_boundary
 from urllib.parse import urlsplit
 from typing import Any
 
@@ -129,7 +131,10 @@ def build_browser_plan(payload: Any, *, allowed_hosts: set[str] | None = None) -
 
 def execute_browser_plan(plan: dict[str, Any], driver: Any, *, owner_approved: bool,
                          user_approved: bool, isolated_runtime: bool,
-                         allowed_hosts: set[str] | None = None) -> dict[str, Any]:
+                         allowed_hosts: set[str] | None = None,
+                         member_id: str | None = None,
+                         access_grant_id: str | None = None,
+                         access_checker=None) -> dict[str, Any]:
     """Execute only through an injected isolated driver; never create a browser here."""
     if not isinstance(plan, dict) or plan.get("status") != "draft_for_review":
         raise BrowserAutomationError("A validated browser plan is required.")
@@ -137,6 +142,12 @@ def execute_browser_plan(plan: dict[str, Any], driver: Any, *, owner_approved: b
         raise PermissionError("Owner approval, user approval and isolated runtime are all required.")
     if driver is None:
         raise BrowserRuntimeUnavailable("No isolated browser driver is connected.")
+    if not member_id or not access_grant_id:
+        raise PermissionError("A member-specific external-access grant is required for browser use.")
+    checker = access_checker or access_boundary.authorize_access
+    def require_member_grant(host, action):
+        if not checker(member_id, access_grant_id, "external_api", host, action):
+            raise PermissionError("The member has not authorized this browser resource and action.")
     owner_hosts = {h.lower().rstrip(".") for h in (allowed_hosts if allowed_hosts is not None else configured_hosts())}
     hosts = set(plan.get("allowed_hosts", []))
     if not hosts or not hosts.issubset(owner_hosts):
@@ -149,10 +160,19 @@ def execute_browser_plan(plan: dict[str, Any], driver: Any, *, owner_approved: b
         raise BrowserAutomationError("Browser plan was modified after validation.")
     audit = []
 
+    def navigation_guard(url):
+        host = _host_for_url(url, hosts)
+        require_member_grant(host, "read")
+        return True
+
+    install_guard = getattr(driver, "set_navigation_guard", None)
+    if not callable(install_guard):
+        raise BrowserRuntimeUnavailable("Browser driver must enforce member authorization before every navigation and network request.")
+    install_guard(navigation_guard)
+
     def check_current_host():
         current = getattr(driver, "current_url", "")
         return _host_for_url(current, hosts)
-
     driver.goto(plan["start_url"])
     audit.append({"action": "navigate", "host": check_current_host(), "completed": True, "initial": True})
     for action in plan.get("actions", []):
@@ -161,22 +181,28 @@ def execute_browser_plan(plan: dict[str, Any], driver: Any, *, owner_approved: b
             driver.goto(action["url"])
             host = check_current_host()
         elif kind == "click":
+            require_member_grant(check_current_host(), "update")
             driver.click(action["selector"])
             host = check_current_host()
         elif kind == "fill":
+            require_member_grant(check_current_host(), "update")
             driver.fill(action["selector"], action["value"])
             host = check_current_host()
         elif kind == "select":
+            require_member_grant(check_current_host(), "update")
             driver.select(action["selector"], action["value"])
             host = check_current_host()
         elif kind == "read_text":
             host = check_current_host()
+            require_member_grant(host, "read")
             driver.read_text(action["selector"])
         elif kind == "wait_for":
             host = check_current_host()
+            require_member_grant(host, "read")
             driver.wait_for(action["selector"])
         elif kind == "screenshot":
             host = check_current_host()
+            require_member_grant(host, "read")
             driver.screenshot()
         else:
             raise BrowserAutomationError("Unsupported browser action in execution plan.")

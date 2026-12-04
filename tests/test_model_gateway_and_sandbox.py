@@ -120,7 +120,7 @@ class ModelGatewayTests(unittest.TestCase):
             }],
         })
         result = model_gateway.generate_source(self.payload(), opener=opener)
-        self.assertEqual(result["source"], "first line\\nsecond line\\n")
+        self.assertEqual(result["source"], "first line\nsecond line\n")
 
     def test_incomplete_provider_response_is_not_saved_as_source(self):
         opener = _Opener({"status": "incomplete", "output": [{"type": "message", "content": [{"type": "output_text", "text": "print('partial')"}]}]})
@@ -212,6 +212,7 @@ class SandboxRunnerTests(unittest.TestCase):
         sandbox_module.NetworkPolicy = FakeNetworkPolicy
 
         with patch.object(sandbox_runner, "status", return_value={"enabled": True}), \
+             patch.dict(os.environ, {"RENDER_SANDBOX_GROUP_ID": "sg_test"}, clear=False), \
              patch.dict(sys.modules, {"render": render_module, "render.sandbox": sandbox_module}):
             result = sandbox_runner.execute_python("print('hello')", on_created=lambda sandbox_id: calls.update(persisted=sandbox_id))
 
@@ -270,6 +271,7 @@ class SandboxRunnerTests(unittest.TestCase):
         sandbox_module.NetworkPolicy = FakeNetworkPolicy
 
         with patch.object(sandbox_runner, "status", return_value={"enabled": True}), \
+             patch.dict(os.environ, {"RENDER_SANDBOX_GROUP_ID": "sg_test"}, clear=False), \
              patch.dict(sys.modules, {"render": render_module, "render.sandbox": sandbox_module}):
             with self.assertRaises(sandbox_runner.SandboxExecutionError):
                 sandbox_runner.execute_python("raise RuntimeError('fail')")

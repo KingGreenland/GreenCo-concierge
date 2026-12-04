@@ -83,6 +83,10 @@ The homepage has been rebuilt as a responsive Tier 1 social discovery and collab
 
 The left navigation exposes a separate Tier 2 Business Development entry. The /business-development route currently fails closed with HTTP 503 until dedicated privileged authentication, phishing-resistant MFA, step-up authorization, role separation and audit controls are implemented. The existing owner Google OIDC session is not accepted as Tier 2. The workspace is intended for legitimate build-anything business development under strict safety, legal, privacy and human-approval rules.
 
+## Member identity, licensing and billing attribution
+
+The member portal provisions a private GreenCo User ID and separate Concierge ID at registration. The signed member session scopes licenses, permissions, workspaces, creations, communications and attributable commercial records to that identity. A least-privilege free member license is provisioned automatically. Additional licenses require trusted server-side authorization and approval evidence. The commercial ledger supports idempotent attribution and a 5% commission preview on a supplied eligible base; it does not charge customers or issue payouts. Payment collection, commission collection and payouts remain disabled. See [MEMBER_COMMERCIAL_IDENTITY.md](MEMBER_COMMERCIAL_IDENTITY.md).
+
 ## Application foundation added
 
 - PostgreSQL data-access layer for inquiries

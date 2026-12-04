@@ -45,20 +45,36 @@ class EmailServiceTests(unittest.TestCase):
             "SMTP_USERNAME": "greenco",
             "SMTP_PASSWORD": "not-a-real-secret",
         }
-        with patch.dict(os.environ, env, clear=False), patch.object(email_service.smtplib, "SMTP") as smtp_cls:
+        with patch.dict(os.environ, env, clear=False), patch.object(email_service.smtplib, "SMTP") as smtp_cls, patch.object(email_service.access_boundary, "authorize_access", return_value=True) as authorize:
             result = email_service.send_via_smtp(
-                "client@example.com", "Approved update", "Hello from GreenCo"
+                "client@example.com", "Approved update", "Hello from GreenCo",
+                member_id="member-1", access_grant_id="grant-1", member_confirmed=True
             )
             smtp = smtp_cls.return_value.__enter__.return_value
             self.assertEqual(result, {"sent": True, "provider": "smtp"})
+            authorize.assert_called_once_with("member-1", "grant-1", "email_account", "client@example.com", "send")
             smtp.starttls.assert_called_once()
             smtp.login.assert_called_once_with("greenco", "not-a-real-secret")
             smtp.send_message.assert_called_once()
 
+
+    def test_smtp_delivery_denies_missing_or_insufficient_member_grant(self):
+        with patch.object(email_service.access_boundary, "authorize_access", return_value=False) as authorize, \
+             patch.object(email_service.smtplib, "SMTP") as smtp_cls:
+            with self.assertRaises(PermissionError):
+                email_service.send_via_smtp(
+                    "client@example.com", "Unapproved", "Do not send",
+                    member_id="member-1", access_grant_id="grant-1", member_confirmed=True
+                )
+            authorize.assert_called_once_with("member-1", "grant-1", "email_account", "client@example.com", "send")
+            smtp_cls.assert_not_called()
+
     def test_smtp_delivery_fails_closed_without_configuration(self):
-        with patch.dict(os.environ, {"SMTP_HOST": "", "SMTP_FROM": ""}, clear=False):
+        with patch.dict(os.environ, {"SMTP_HOST": "", "SMTP_FROM": ""}, clear=False), \
+             patch.object(email_service.access_boundary, "authorize_access", return_value=True):
             with self.assertRaises(RuntimeError):
-                email_service.send_via_smtp("client@example.com", "Subject", "Body")
+                email_service.send_via_smtp("client@example.com", "Subject", "Body",
+                    member_id="member-1", access_grant_id="grant-1", member_confirmed=True)
 
 
 if __name__ == "__main__":

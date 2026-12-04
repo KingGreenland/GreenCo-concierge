@@ -576,3 +576,74 @@ This section supersedes any older status statements elsewhere in this document t
 - No Stripe settlement, ClamAV daemon, provider secret, paid sandbox, production deploy, purchase, trading or machine control was activated.
 
 - Follow-up hardening: the Render Sandbox adapter now requires an explicitly selected `RENDER_SANDBOX_GROUP_ID`, uses typed `NetworkPolicy(type="deny-all")` per current Render SDK guidance, and limits the synchronous smoke test to a 60-second sandbox/15-second guest command. A Postgres run record is created before sandbox provisioning; the sandbox ID is persisted immediately after creation and before readiness polling, with status/output/exit-code and cleanup-unconfirmed states recorded for owner-only retrieval. No sandbox was created or billed.
+
+
+## 2026-12-04 — Member identity, licensing and billing attribution (Step 5)
+
+- Corrected task scope: Step 5 is customer registration, private User ID, assigned Concierge ID, license permissions, billing identity and audit associations—not CAD/plant automation.
+- Created staging branch `feature/member-billing-licensing-ledger` and draft PR #73 targeting `feature/user-identity-passkey-foundation`; no merge to `main`, production deployment, payment activation or spending performed.
+- Added `member_commercial.py`: least-privilege free baseline license, permission checks, owner-authorized license grant/status changes, agreement/approval references, idempotent commercial attribution events, creation/communication/sale association helpers, and 5% preview against an explicitly supplied eligible commission base.
+- Wired member registration and signed-in profile to provision/show the baseline license and private commercial summary. Enforced entitlements on Creator, project workspace, business-matrix creation and secure Concierge reply paths.
+- Added owner-only same-origin license administration and member commercial read APIs; added owner dashboard panel to inspect member licenses/activity, grant licenses, and change status with approval references.
+- Linked authenticated business matrices, projects, Creator outputs and secure Concierge replies to the member identity. Sale association helper is available for future verified transaction integrations; no checkout or verified live sales feed is active.
+- Updated member account and commercial identity documentation. Added commercial unit tests and API/UI contract tests.
+- Verification checkpoint: Python compile passed on the initial implementation; six initial commercial tests passed; browser smoke and CodeQL passed on that checkpoint. Full suite failed at that checkpoint on existing Render sandbox/model-gateway, WebAuthn configuration and artifact-download tests. Latest exact-head CI checks are pending; do not merge until they complete and failures are reconciled.
+- Release status: staged only; no changes to production Render service. Payment collection, 5% commission collection and payouts remain disabled.
+- Backout: revert PR #73 / branch commits only; production `main` and live deployment were not changed.
+
+
+### Step 5 continuation — access enforcement and owner controls
+- Added owner dashboard controls to load a member by private UUID, inspect license and activity records, assign an agreement-backed license, and change a license status with an approval reference.
+- Added owner-only APIs for member commercial review and license grant/status changes. Mutations require owner authentication and same-origin requests.
+- Expanded permission enforcement to business matrix reads/management, workspace reads/writes, Creator plan/artifact generation, secure Concierge message reads/replies and credential management.
+- Expanded baseline free member permissions only for the ordinary account/workspace/Creator/business-matrix/communications features. Payment charges, payouts, license administration and trading remain excluded.
+- Corrected the member account setup document so passkey and recovery descriptions match current source.
+- Exact-head CI remains unconfirmed; the prior full-suite failure list remains open. Keep PR #73 in draft and do not merge to main or deploy.
+
+
+### Step 5 continuation — owner audit trail and license expiry
+- Added owner-only identity audit records to the member commercial review endpoint and owner dashboard. Authorized owners can now inspect registration, sign-in, license, permission decision, passkey and attributed communication/activity events alongside license and billing records.
+- Added a test contract for the owner audit API and UI.
+- Member and owner license listings now show an active license as expired when its expiry timestamp has passed; permission enforcement already rejected expired entitlements.
+- Updated business-matrix API tests to mock the new license entitlement checks introduced on list and update routes.
+- Latest branch head is mergeable against the identity foundation; exact-head regression, browser and CodeQL checks remain queued/pending. No production merge or deployment.
+
+
+### Step 5 open release blockers — data retention and verified sales
+- Account deletion currently performs a hard delete of the member account; foreign-key cascades can remove that member's license, identity and commercial audit history. Do not claim durable billing/audit retention across account deletion until a privacy-reviewed anonymization/retention design is implemented.
+- External vendor sale association is currently a trusted-server helper only. No signed provider webhook, verified marketplace sales feed or reconciliation process is connected. Commission preview values are not invoices, receivables or settled revenue.
+- Email ownership verification, production passkey configuration/real-device verification and production PostgreSQL migration/restore checks remain open.
+
+
+## 2026-12-04 — Concierge recovery and adaptive runtime add-on
+
+- Created staging branch `feature/concierge-recovery-runtime` from the Step 5 member identity/licensing branch.
+- Added encrypted recovery archive builder: ZIP payload encrypted with Fernet using a per-package salt and scrypt-derived key. The member supplies and retains the recovery secret separately; GreenCo does not store it.
+- Added recursive exclusion of password/session/token/API/private-key/payment/biometric credential fields, package integrity checks, member User ID and Concierge ID binding, 90-day snapshot due calculation, and device resource planning for local/cloud/deferred workload execution.
+- Added member-authenticated archive export and password-confirmed archive inspection APIs. Added member portal controls to download an archive and inspect a selected archive against replacement-device estimates.
+- Current export scope is profile/preferences, identity summary, license records and up to 100 recent commercial attribution events. It is not a complete system clone or full project/data backup.
+- Customer cloud storage provider integration and automatic quarterly scheduling are not active. Current user flow downloads the encrypted package for the member to save to their chosen cloud drive.
+- Restore is staged/inspection-only; no live account overwrite, license reactivation, or account recreation. Account deletion recovery and identity re-binding still require a separate verified workflow.
+- Added recovery module unit tests and API/UI contract tests. First full-suite run found one test assertion mismatch in the new sanitizer test, which was corrected. The same full-suite run exposed four unrelated existing failures in business-project API tests (three) and model gateway output formatting (one); exact-head CI is being rerun.
+- Draft PR #74: https://github.com/KingGreenland/GreenCo-concierge/pull/74, targeting `feature/member-billing-licensing-ledger`; no merge to main, no production deployment, no cloud provider authorization, no paid resources, and no money movement.
+- Backout: revert PR #74 / branch commits only; production main and Render deployment remain unchanged.
+
+
+- Follow-up verification on commit `33587b0ee8b6fbc9e0b9315a50f305031f706aa2`: Python module compilation passed. All eight recovery unit tests and both recovery API/UI contract tests passed. The complete suite ran 497 tests and still reported four unrelated failures: three existing business-project API tests returning 503 and one model-gateway newline-formatting assertion. Browser smoke and CodeQL are running on the latest branch head; no merge until exact-head checks are reviewed.
+
+
+- Follow-up regression repair on 2026-12-04: corrected the three business-project API test setups to mock the new member-license enforcement and include the required workspace ID in the project fixture; corrected model gateway text-block joining to use actual newline characters.
+- Verification on commit `33b5672e540cde7e3aa2e712f23391c0f859247b`: Python compilation passed; all 497 regression tests passed, including all recovery unit and API/UI contract tests; browser smoke passed. CodeQL security analysis was still running at the time of this log entry.
+- PR #74 remains a draft against `feature/member-billing-licensing-ledger`. This is staging integration only; no merge to main or production deployment.
+
+
+- Additional recovery step: added an explicit apply endpoint and member portal confirmation control. After archive integrity, User ID/Concierge ID, current-password and device-resource checks, the member may restore supported profile preferences. Server-side User ID, Concierge ID, licenses and commercial records remain authoritative and are not overwritten. This is not yet a full program/project restore or deleted-account rebinding.
+
+
+## 2026-12-04 — Recovery add-on integrated into Step 5 staging branch
+
+- Completed and merged PR #74 into `feature/member-billing-licensing-ledger` by squash commit `137e6ebf22a0678f7e9067c0f598e915619d3260`.
+- Integrated encrypted recovery package export, integrity checks, member-bound archive inspection, explicit supported-profile preference restore, quarterly due calculation, and adaptive local/cloud/deferred workload planning.
+- Exact-head verification before integration: Python compilation passed; all 497 regression tests passed; CodeQL passed; browser smoke passed on the same commit. No production deployment and no merge to `main`.
+- Remaining blockers: automatic quarterly execution and direct customer-cloud upload require the member's chosen cloud provider and explicit OAuth authorization; device-bound passkey confirmation, full project/artifact/message recovery, deleted-account identity rebinding and live cloud task dispatch remain incomplete.
+- Backout: revert squash commit `137e6ebf22a0678f7e9067c0f598e915619d3260` from this staging branch; production main and Render remain unchanged.
