@@ -235,3 +235,12 @@ All standing constraints remain: $300 initial capital ceiling; no spending, paid
 - The 5% is intended per transaction on income attributable to GreenCo-created/materially adapted programs, including verifiable monetization through outside sales channels, and on sales through/attributable to the GreenCo site, Concierge, marketplace or vendor network, whether the product is produced internally or supplied by an outside vendor.
 - Unrelated and unattributed income remains outside the scope. The agreement must specify covered transaction types, attribution/reporting, evidence, refunds/disputes and settlement.
 - This resolves the specification-scope discrepancy; it does **not** activate collection. Customer/vendor contracts, legal/tax/accounting and payment-provider review, transaction mapping, signed webhooks, split settlement and explicit owner activation approval remain outstanding. No money movement is enabled.
+
+
+## December 4, 2026 — commission calculation defect corrected in staged code
+
+- A source review found that the Game Creator commission preview incorrectly deducted platform-store and payment-processing fees before calculating GreenCo's 5%, contrary to the approved policy.
+- Updated the staged `game_release.py` calculation to deduct only sales tax, refunds and final chargebacks; store and processing fees are separately disclosed and do not reduce the commission base.
+- Added provider currency-exponent support (0–18 decimal places) to the preview and added tests for fee treatment plus JPY/KWD precision. Updated the API test expectation from $4.15 to $4.75 for a $100 sale with $5 tax and $12 fees.
+- Updated the game release accounting documentation and public terms/policy copy to match.
+- These code and test changes are on the consolidated feature branch; they have **not** yet passed exact-head CI. Live billing/collection remains disabled.
