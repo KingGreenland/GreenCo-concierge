@@ -549,3 +549,15 @@ This section supersedes any older status statements elsewhere in this document t
 - Added tests for initial navigation, redirects, tampered action plans, allow-list widening and consequential selectors.
 - Exact candidate commit a700c8c8e5f6617dc88144e8c6e3577bb0ad3df6 passed workflow #1767 (47336022866): 427 tests passed and Python compilation passed.
 - CodeQL workflow #1199 (47336022967) is still in progress at this checkpoint. Browser execution remains disabled because no isolated driver/worker or DNS/IP egress controls are configured.
+
+
+## December 4, 2026 — mobile Concierge interaction repair and release verification
+
+- Reproduced the mobile browser smoke failure from GitHub Actions run 47338685765 / PR run 47338690698: after minimizing the iframe, the launcher container was shown but its child button remained `display:none`. Updated the parent message handler in `app.py` to restore the launcher button.
+- Updated `browser_tests/test_browser_smoke.py` to wait for the asynchronous parent-window minimize message and for the asynchronous Concierge reply before asserting the mobile interaction. These are behavior-based waits, not skipped tests or relaxed route checks.
+- Latest development head at this checkpoint: `a004771c62dcf18bd69fd1354d2b45051e9175cf` on `feature/final-program-readiness-and-central-connector`.
+- Regression workflow #1803 (run `47342510962`) passed on that exact head: **428 tests passed**, Python compilation passed.
+- Browser smoke workflow #29 (run `47342510981`) and CodeQL #1235 (run `47342511305`) were still running at this checkpoint. Earlier browser run #28 failed on the asynchronous message-count assertion; do not call the mobile browser suite passed until run #29 completes successfully.
+- The main integration PR remains draft (#34), with 453 commits ahead and 1 behind `main`. It has not been merged or deployed. Other staged PRs remain separate and require cumulative dependency review; no production release is authorized by this log.
+- Render workspace discovery returned one workspace, `My Workspace` (`tea-dc82m7mtlv9c73c8utug`), but no workspace was selected in this session. Render service/deploy/database inspection is paused pending owner confirmation of that workspace.
+- No paid services, purchases, production configuration changes, database writes, payment activation, trading, or machine control were performed.
