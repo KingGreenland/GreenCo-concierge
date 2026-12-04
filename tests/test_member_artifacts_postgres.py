@@ -53,6 +53,9 @@ class MemberArtifactPostgresTests(unittest.TestCase):
         self.assertEqual(second["version_number"], 2)
         self.assertEqual(len(member_artifacts.list_artifacts(self.member_a)), 2)
         self.assertEqual(member_artifacts.list_artifacts(self.member_b), [])
+        audit = member_artifacts.list_artifact_events(self.member_a)
+        self.assertEqual(sum(event["action"] == "uploaded" for event in audit), 2)
+        self.assertEqual(member_artifacts.list_artifact_events(self.member_b), [])
         fetched = member_artifacts.get_artifact(self.member_a, first["artifact_id"])
         self.assertEqual(fetched["content"], content)
         self.assertEqual(fetched["metadata"]["sha256"], hashlib.sha256(content).hexdigest())
@@ -112,6 +115,8 @@ class MemberArtifactPostgresTests(unittest.TestCase):
         self.assertEqual(member_artifacts.delete_artifact(self.member_a, first["artifact_id"]), first["artifact_id"])
         self.assertIsNone(member_artifacts.get_artifact(self.member_a, first["artifact_id"]))
         self.assertEqual(member_artifacts.get_artifact(self.member_a, second["artifact_id"])["content"], b"two")
+        audit = member_artifacts.list_artifact_events(self.member_a)
+        self.assertEqual(sum(event["action"] == "deleted" for event in audit), 1)
 
 
 if __name__ == "__main__":
