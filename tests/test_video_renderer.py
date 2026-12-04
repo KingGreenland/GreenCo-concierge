@@ -49,6 +49,16 @@ class VideoRendererTests(unittest.TestCase):
                 render_video([{"image_path": "../outside.png", "duration_seconds": 1, "usage_rights_confirmed": True}],
                              asset_root=folder, output_dir=folder)
 
+    def test_render_rejects_incompatible_water_scene_style(self):
+        with tempfile.TemporaryDirectory() as folder:
+            image = Path(folder) / "scene.ppm"
+            write_ppm(image)
+            with self.assertRaisesRegex(ValueError, "require"):
+                render_video([{"image_path": "scene.ppm", "duration_seconds": 1,
+                               "usage_rights_confirmed": True,
+                               "cinematic_style": {"environment": "desert", "water_motion": "breaking_wave"}}],
+                             asset_root=folder, output_dir=folder)
+
     def test_render_rejects_existing_output(self):
         with tempfile.TemporaryDirectory() as folder:
             image = Path(folder) / "scene.ppm"
@@ -75,6 +85,8 @@ class VideoRendererTests(unittest.TestCase):
             self.assertEqual(result["metadata"]["width"], 1280)
             self.assertTrue(result["quality_report"]["passed"])
             self.assertFalse(result["published"])
+            self.assertEqual(result["cinematic_scene_styles"][0]["lighting"], "studio")
+            self.assertIn("digital reframing", result["camera_motion_note"])
 
 
 if __name__ == "__main__":
