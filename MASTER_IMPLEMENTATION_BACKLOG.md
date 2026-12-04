@@ -398,3 +398,16 @@ Next stage: connect the model gateway to structured multi-file generation, then 
 - The preview is a visual aid only and does not imply CAD-kernel, STEP/STL, image recognition or manufacturing validation capability.
 - CI now checks Creator Studio JavaScript syntax and static preview controls/labels. Exact-head checks pending.
 - Next: inspect exact-head checks, browser/manual accessibility review, and plan isolated CAD-kernel validation before any neutral mesh/solid exports.
+
+
+## December 4 — production reconciliation
+
+- [x] Read-only Render/GitHub source-to-deploy comparison completed.
+- [x] Record exact active staged branch chain and exact-head CI status.
+- [x] Document health-check, database connectivity, auto-deploy and source/deployment gap blockers in `PRODUCTION_RELEASE_RECONCILIATION.md`.
+- [ ] Complete exact-head CI for PR #63 and #64, including JavaScript syntax validation and PostgreSQL integration.
+- [ ] Review the 42-commit main-to-live delta as a separate production release, including migrations, auth, payment state, worker configuration and rollback.
+- [ ] Verify the live `/health` endpoint and configure the Render health-check path after the expected response is confirmed.
+- [ ] Obtain explicit owner authorization before any merge to auto-deploying `main`, Render setting change or production deployment.
+- [ ] Establish an approved private database inspection path; do not open the database allowlist publicly.
+
