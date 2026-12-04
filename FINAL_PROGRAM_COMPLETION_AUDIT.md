@@ -131,6 +131,28 @@ The new central client is only a transport library. It does not yet run continuo
 - [ ] Keep the 12,000-acre industrial campus, robotics manufacturing and planetary-settlement initiative as separately staged R&D—not current production capacity.
 - [ ] Deliberately scope any Open Discovery Initiative ↔ Hugging Face integration; do not silently pool identities or data.
 
+
+
+## December 4 PR dependency-chain reconciliation
+
+The live GitHub PR metadata and changed-file lists were inspected before further integration. This is a source-control review only; it does not authorize merging to `main` or deploying.
+
+| PR | Current relationship | Disposition |
+|---|---|---|
+| #12 | Same Concierge navigation files as #13; #13 adds the human-connection flow and is the broader main-based path | Superseded review path; close #12 and retain #13 as the canonical review for this capability |
+| #13 | Main-based navigation + human-connection implementation | Retain as canonical staged PR |
+| #14–#18 | Sequential feature branches for Signal Finder, adaptive learning, emergency handoff, critical-event screening and Health Center | Retain as the staged dependency chain; each remains a separate review unit |
+| #19 | Same head commit as #21, but an alternate base on the Health Center branch | Redundant alternate review path; close #19 and retain #21 as the full integration candidate |
+| #21 | Main-based integrated member/health/emergency/connectivity stack | Retain as the consolidated integration candidate; still draft and unmerged |
+| #22 → #24 → #25 → #26 | Stacked email, game/bidding, governed self-improvement and Business Operations branches | Retain as sequential feature dependencies; do not collapse before reviewing exact diffs and CI |
+| #27 → #29 | Creator Agent and Plant Marketplace work merged into the Business Operations development branch | Already incorporated into the #26 development head; do not re-add as separate cherry-picks |
+| #31 → #32 | Secure federation and HTTPS hardening merged into the Business Operations development branch | Already incorporated into the #26 development head; do not re-add as separate cherry-picks |
+| #33 | Central signed connector and completion audit, based on #26 head | Retain as the next stacked draft; not merged into #26 yet |
+
+The changed-file inventory confirms that `app.py`, `index.html`, `README.md`, `DEVELOPMENT_LOG.md`, and shared tests are touched repeatedly across the staged chain. These are expected stacked changes in several cases, not proof of duplicate runtime implementations. The canonical path must be reviewed as a cumulative diff against its declared base, with the full regression suite rerun after integration. No source conflict or duplicate runtime module was inferred solely from matching filenames.
+
+**Review result:** the two redundant PR paths (#12 and #19) were closed as superseded/alternate review paths. No feature code was deleted. The remaining staged PRs remain open for sequential review. Exact production/main/Render reconciliation and release-candidate consolidation remain open P0 work.
+
 ## Work completed in this audit increment
 
 A central-side connector adapter has been added on the audit branch:
