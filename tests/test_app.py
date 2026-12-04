@@ -71,6 +71,7 @@ class ConciergeHTTPTests(unittest.TestCase):
             patch.object(Handler, "authenticated_email", return_value="owner@example.com"),
             patch.object(app.model_gateway, "generate_source", return_value=generated),
             patch.object(app.database, "initialize"),
+            patch.object(app.uuid, "uuid4", return_value=__import__("uuid").UUID(stored["artifact_id"])),
             patch.object(app.database, "create_program_artifact", return_value=stored) as save,
             patch("app.rate_limited", return_value=False),
         ):
