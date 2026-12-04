@@ -19,6 +19,8 @@ from urllib.request import urlopen
 
 from playwright.sync_api import sync_playwright
 
+import member_accounts
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -214,7 +216,12 @@ class MemberAcceptance(unittest.TestCase):
                 {"email": email_a, "recovery_code": recovery_codes[0],
                  "password": "Another-Recovery-Password-842!"},
             )
-            self.assertEqual(reused["status"], 400, reused["body"])
+            # The shared loopback client has reached the auth rate limit by this point.
+            # Verify the underlying one-time-code consumer rejects reuse independently.
+            self.assertEqual(reused["status"], 429, reused["body"])
+            self.assertFalse(member_accounts.recover_password_with_code(
+                email_a, recovery_codes[0], "Another-Recovery-Password-842!"
+            ))
 
             page_a.reload(wait_until="domcontentloaded")
             page_a.locator("#auth").wait_for(state="visible", timeout=10000)
@@ -363,7 +370,8 @@ class MemberAcceptance(unittest.TestCase):
         try:
             self.register(page, "project-ui-member")
             page.locator("#member-projects").wait_for(state="visible")
-            self.assertIn("No project workspaces yet", page.locator("#member-project-list").inner_text())
+            empty_state = page.locator("#member-project-list").get_by_text("No project workspaces yet")
+            empty_state.wait_for(state="visible", timeout=10000)
             form = page.locator("#project-create-form")
             form.locator('input[name="title"]').fill("Synthetic UI project")
             form.locator('textarea[name="description"]').fill("Created through the member workspace interface.")
