@@ -119,6 +119,23 @@ class MemberCommercialTests(unittest.TestCase):
         self.assertEqual(args.kwargs["commission_base_minor"], 10000)
         self.assertEqual(args.kwargs["currency"], "USD")
 
+    def test_commercial_event_cannot_reference_another_members_license(self):
+        conn = MagicMock()
+        cursor = MagicMock()
+        cursor.fetchone.return_value = None
+        conn.execute.return_value = cursor
+        manager = MagicMock()
+        manager.__enter__.return_value = conn
+        with patch("member_commercial.database.connection", return_value=manager):
+            with self.assertRaises(member_commercial.CommercialAccessError):
+                member_commercial.record_commercial_event(
+                    "00000000-0000-0000-0000-000000000001",
+                    "sale-event-foreign", "sale.attributed", "vendor_sale",
+                    license_id="00000000-0000-0000-0000-000000000002",
+                    gross_amount_minor=100, commission_base_minor=100, currency="USD",
+                )
+        self.assertEqual(conn.execute.call_count, 1)
+
     def test_creation_and_communication_are_distinct_associations(self):
         with patch("member_commercial.record_commercial_event", side_effect=["c1", "m1"]) as record:
             self.assertEqual(member_commercial.associate_creation("member", "creation-1"), "c1")
