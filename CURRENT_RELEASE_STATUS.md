@@ -196,3 +196,16 @@ All standing constraints remain: $300 initial capital ceiling; no spending, paid
 - Historical 369-test pass at cf25b735 applies only to that earlier candidate and must not be represented as the latest result.
 - The master audit remains OPEN. Financial Page and Investment Platform implementation is intentionally sequenced after the reconciliation checklist is complete.
 
+
+
+## December 4, 2026 — central federation CI re-verification
+
+- Corrected candidate commit: `0a6e845822dff300918002dde9334e7ba8b2a270` on the staged PR #33 feature branch.
+- GitHub Actions test run #697 (`47236930924`) completed **successfully**; job `test` concluded `success`.
+- CodeQL run #130 (`47236930914`) completed **successfully**; job `Analyze Python` concluded `success`.
+- This supersedes the earlier note that the 0a6e845 follow-up was awaiting CI. The prior failure on 4863a912 remains part of the history, but it is not the result for the corrected candidate.
+- Scope: these results validate the candidate branch's automated test and CodeQL workflows only. They do not prove a live federation worker, secret-manager pairing, two-company production exchange, DNS/public-IP egress validation, or deployment to Render.
+- Render service remains configured for automatic deployment from `main`. The newest observed live deployment is still `dep-dc8om6s0916s738t9mqg` on `adf890145e3d02b17b464e57754a200738d15957`; repository `main` is at `295a6e1417baf9631ba18062e5906b2631618826`. Deployment synchronization is unresolved.
+- The live HTTP inspection environment could not retrieve `/health` or `/api/status`; route and database status are therefore not newly live-verified.
+- The Render service's configured health-check path is still blank. Set it to `/health` in the Render Dashboard when owner-side service settings are available; no paid plan or service change is required by this audit.
+- No production merge or manual deploy was performed. Auto-deploy is enabled; pushing/merging to `main` would publish code. Continue staging and validating before release.
