@@ -35,11 +35,17 @@ class BrowserSmokeTests(unittest.TestCase):
         hrefs = [href for href in links.evaluate_all("(els) => els.map(a => a.getAttribute('href'))") if href]
         self.assertTrue(any(href.startswith("/business-operations") for href in hrefs))
         self.assertTrue(any(href.startswith("/member") for href in hrefs))
+        for workspace in ("/programs", "/creator-studio", "/extensions", "/game-creator",
+                          "/advanced-bidding", "/vendor-network", "/business-operations",
+                          "/email", "/products", "/funding", "/emergency-call"):
+            with self.subTest(workspace=workspace):
+                self.assertTrue(any(href.startswith(workspace) for href in hrefs))
 
     def test_public_pages_load_without_server_errors(self):
         paths = [
             "/", "/products", "/business-operations", "/member", "/game-creator",
             "/advanced-bidding", "/privacy", "/terms", "/greenmail", "/programs", "/creator-studio", "/extensions",
+            "/vendor-network", "/email", "/funding", "/emergency-call", "/report",
         ]
         for path in paths:
             with self.subTest(path=path):
