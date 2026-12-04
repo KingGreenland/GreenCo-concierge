@@ -33,7 +33,7 @@ class ModelGatewayPostgresTests(unittest.TestCase):
     def test_member_consent_can_be_granted_and_revoked_for_approved_model(self):
         config = model_gateway.GatewayConfig(
             enabled=True, provider_approved=True, spend_approved=True,
-            provider_id="test-provider", model_id="test-model",
+            provider_id="custom_json", model_id="test-model",
             api_url="https://models.example.test/v1/complete", api_key="test-secret",
             allowed_hosts=("models.example.test",),
             daily_budget_micros=100_000_000, max_request_micros=10_000_000,
@@ -53,7 +53,7 @@ class ModelGatewayPostgresTests(unittest.TestCase):
     def test_daily_budget_reservation_and_settlement_are_durable(self):
         config = model_gateway.GatewayConfig(
             enabled=True, provider_approved=True, spend_approved=True,
-            provider_id="test-provider", model_id="test-model",
+            provider_id="custom_json", model_id="test-model",
             api_url="https://models.example.test/v1/complete", api_key="test-secret",
             allowed_hosts=("models.example.test",),
             daily_budget_micros=100_000_000, max_request_micros=10_000_000,
@@ -86,7 +86,7 @@ class ModelGatewayPostgresTests(unittest.TestCase):
     def test_budget_reservation_refuses_to_exceed_daily_cap(self):
         config = model_gateway.GatewayConfig(
             enabled=True, provider_approved=True, spend_approved=True,
-            provider_id="test-provider", model_id="test-model",
+            provider_id="custom_json", model_id="test-model",
             api_url="https://models.example.test/v1/complete", api_key="test-secret",
             allowed_hosts=("models.example.test",),
             daily_budget_micros=1000, max_request_micros=1000,
