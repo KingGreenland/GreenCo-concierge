@@ -1,0 +1,159 @@
+# GreenCo Global Concierge — Final Program Completion Audit
+
+**Audit date:** 2026-12-03  
+**Repository:** KingGreenland/GreenCo-concierge  
+**Audited integration branch:** feature/business-operations-custom-development  
+**Audited head:** 0391d0d0a7545a0c8ed0ba4be2d406b05b961ffd  
+**Production branch:** main  
+**Production deployment:** https://greenco-concierge.onrender.com
+
+## Executive finding
+
+GreenCo is a broad, multi-module software project with a substantial tested development stack. It is not yet one finished, independently operating production Concierge. The development branch contains many capabilities that the deployed main branch does not contain. Several features are planning/API foundations rather than connected AI services or native integrations.
+
+The latest integrated development head 0391d0d0a7545a0c8ed0ba4be2d406b05b961ffd passed GitHub Actions run 663: dependency installation, Python compilation and the complete unittest regression suite. That run is evidence for that exact commit only. It does not establish production deployment, provider configuration, live remote pairing or legal/provider approval.
+
+The development stack remains on feature branches and open draft PRs. No default-branch merge or production deployment is authorized by this audit.
+
+## Owner constraints that remain binding
+
+- Initial capital ceiling: **$300**. No paid model/API, hosting, domain, account, subscription, SDK, service, equipment or other purchase/commitment without explicit approval.
+- Human approval remains mandatory for spending, payment routing, refunds, payouts, legal agreements, patent decisions, public release, production deployment, vendor commitments and irreversible actions.
+- No autonomous trades, custody, bank transfers, purchases, production orders, PLC writes, controller downloads, machine starts/stops or safety-system access.
+- Customer/member/company data remains tenant-isolated. Private prompts, drawings, source, recordings, credentials and sensitive information are not shared for platform learning by default.
+- No production/public release of a GreenCo-created commercial product until the applicable IP/security/legal and human release gates are satisfied.
+- Plant Automation OFF by default; ON means candidate matching and planning, not machine control or automatic purchasing.
+
+## Inventory: present in the integrated development stack
+
+The following areas have code and tests on the integrated feature stack. Unless explicitly stated otherwise, they are not confirmed live on Render.
+
+| Area | Implemented foundation | Remaining limitation |
+|---|---|---|
+| Website and service catalogue | Responsive website, service pages, product/funding/vendor/social surfaces and legal disclosures | Live site still runs main; branch-only pages and APIs are not customer-accessible until approved release |
+| Individual Concierge | Member accounts, personal preferences, evolution proposals, emergency profile and account controls | No connected model-driven autonomous runtime; email verification and MFA/passkey work remain |
+| Conversation/navigation | Context-aware navigation, intent routing, Concierge widget and launcher behavior | Deterministic routing foundation; not a full model-backed agent |
+| Adaptive learning | Consent-gated personal changes and minimized aggregate signal foundations | No cross-tenant private-data training; durable shared learning/model training is not active |
+| Health and emergency | Health context, warning-sign detection, safety information, emergency handoff preparation | Not clinical care or emergency service; external call/dispatch automation is not active |
+| Signal Finder/device intent | Device request interpretation and bounded command proposals | No native device discovery, paired device bridge, verified device receipts or actuation |
+| Piggyback connectivity | Link policy, command parser, suggestions and scheduling foundations | No native radio adapter, OS performance controls, multi-link chunk transfer, microphone integration or deployed encrypted peer relay |
+| Video/media | Video project planning and preference model | No connected generation, editing, rendering or media job queue |
+| Greenmail/email | Email composition and provider-neutral send foundations | greenmail.com domain/mailbox ownership and inbound provisioning are not established; no public email identity should be promised |
+| Game Creator | HTML5 starter and platform-readiness/release planning | No console partner approval, proprietary SDK, native build pipeline or platform certification |
+| Advanced bidding | Advisory comparison foundation | No autonomous bidding or financial commitment |
+| Governed self-improvement | Outcome capture, capability-gap scoring and administrator-reviewed proposals | No autonomous code execution, merge or deployment |
+| Program Studio / Create All Needs | Deterministic project planning and Creator Studio workflows | No approved model gateway, model-backed code generation, isolated execution or full artifact delivery |
+| Creator Agent | Six paths: from scratch, visual reference, technical specs to CAD, workflow automation, CAD automation and plant integration; parametric OpenSCAD starter generation | Image is metadata-only; no vision analysis, general 3D reconstruction, native AutoCAD/CAD execution, workflow runtime or STEP/STL/DWG/DXF generation |
+| Business Operations | Authenticated tenant-scoped project intake, private project listing/detail, deterministic development plan | No full project-stage administration, employee invites/roles, model coding runtime, sandbox, subscription billing or support orchestration |
+| Business Matrix | Persistent company-owned Concierge identity, owner/admin settings and Plant Automation OFF-by-default | Company invitations and role management remain incomplete |
+| Plant marketplace | Owner-authorized capability profiles, technical-document manifests, opportunity matching and material forecast planning | No real demand ingestion, vendor quote network, purchasing, machine dispatch or live equipment connectors |
+| Secure federation | Per-company one-time credentials, hash-only storage, HMAC signing, timestamp/nonce replay defense, tenant-scoped durable messages, replies, polling, acknowledgement, rotation/revocation and HTTPS enforcement | Central peer pairing, secret-manager integration, automated delivery/poll worker, alerting and live two-company verification remain |
+| IP/security gate | Case registry, event history, fail-closed readiness check and separate reviewer worker source | Independent worker is not deployed/configured; no evidence vault, qualified patent counsel, actual filing/acquisition/license or production-order enforcement integration |
+| Revenue participation | 5% calculation/policy and product participation/agreement foundations | No verified Stripe checkout/webhooks, append-only transaction ledger reconciliation, refund/chargeback lifecycle, connected-account payouts or live collection |
+| Funding/markets | Research/advisory and funding scenario foundations | No brokerage, trading, custody, investor-fund pooling or money movement |
+| Products/vendors/manufacturing | Product catalogue, vendor/manufacturing/sales/distribution specifications and incubation concepts | No verified inventory, ordering, vendor contracts, factory, shipping, carrier tracking or fulfillment execution |
+| Open Discovery Initiative | Related science/social/jobs/product ideas and partial marketplace foundations | Not yet deliberately integrated with the Hugging Face project or a durable, fully moderated social network |
+| Standalone Concierge | Cross-platform architecture and packaging requirements documented | No signed iOS/Android/desktop packages, secure native storage, update signing or native reference client |
+
+## Remaining work, ordered by release dependency
+
+### P0 — Establish one truthful release candidate
+
+- [ ] Review the full staged PR dependency chain and exact diffs; resolve duplicate/overlapping implementations before integration.
+- [ ] Consolidate the tested stack into one release candidate and run the full test suite, CodeQL and dependency/secret scans on its exact final SHA.
+- [ ] Compare main, release candidate and Render deployed SHA. Record included and excluded features.
+- [ ] Verify /, /health, /api/status, public service routes, member sign-in/profile and protected admin routes over HTTPS.
+- [ ] Configure Render health-check path to /health and verify healthy status.
+- [ ] Verify owner OAuth client, redirect URI and allowlist; test authorized and unauthorized owner accounts.
+- [ ] Confirm PostgreSQL backup availability, run a restore into a test database, document retention and migrate off the Free database before its stated 2027-01-01 expiry.
+- [ ] Confirm uptime monitor, CodeQL, Dependabot, log review, alert owner, incident response and rollback procedure.
+
+**Release blocker:** the Render-connected workspace/service configuration was not re-verified in this audit. Do not infer a live deployment from GitHub CI.
+
+### P1 — Complete identity, privacy and customer controls
+
+- [ ] Verify email ownership and account recovery delivery; add MFA/passkey option and session/device management.
+- [ ] Add employee invitations, role assignment/removal and company membership audit.
+- [ ] Complete data export, correction, retention and deletion across profile, projects, messages and files.
+- [ ] Complete tenant-isolation/IDOR, CSRF, session lifecycle, abuse, rate-limit, upload and secret scanning.
+- [ ] Review public Git history and rotate any exposed credentials if found.
+
+### P2 — Make the Concierge actually create and deliver programs
+
+- [ ] Add a provider-neutral model gateway with strict structured outputs, allowlist, timeout/retry policy, usage metering, tenant quotas and default-disabled spend ceiling.
+- [ ] Obtain explicit approval for provider, data terms and any spending before configuring live model credentials.
+- [ ] Build durable project orchestration: intake → clarification → research → scope/estimate → customer approval → build → test → independent review → delivery → support.
+- [ ] Add typed specialist-agent contracts for requirements, research, architecture, code, QA/security, media, delivery and support.
+- [ ] Add source citation/provenance and prompt-injection-resistant research handling.
+- [ ] Add isolated per-project execution sandboxes with resource limits, restricted egress, dependency/secret scanning and cleanup.
+- [ ] Deliver versioned editable source/artifacts, run/build instructions, dependencies/licenses, test report, limitations and rollback/change log.
+- [ ] Add image/vision analysis, geometry extraction and native CAD adapters only after approved providers and test environments exist.
+- [ ] Add real workflow automation connectors and plant read-only connectors only with system-owner authorization and least privilege.
+
+### P3 — Finish central/business federation
+
+- [x] Build company-side secure message endpoint and admin inbox/reply controls.
+- [x] Harden signed endpoints with HTTPS enforcement and credential revocation.
+- [x] Add central-side signed HTTPS client adapter with exact host allow-list, bounded timeouts, no redirects, UUID validation and allow-listed message payloads.
+- [ ] Integrate the client into a durable central delivery/polling worker with retry/backoff, idempotency and dead-letter handling.
+- [ ] Resolve each company credential through a managed secret provider; never store raw tokens in the application database, repository, browser or logs.
+- [ ] Add owner/admin peer registration and approved-host verification.
+- [ ] Test two synthetic company tenants end-to-end, including rotation, revocation, replay, retry, acknowledgement and tenant-isolation failures.
+- [ ] Configure and verify Render TLS/reverse-proxy behavior and operational alerts.
+
+The new central client is only a transport library. It does not yet run continuously or deliver messages without the worker, peer configuration and secrets.
+
+### P4 — Commercial, IP and marketplace readiness
+
+- [ ] Complete Stripe merchant verification and required business website/address/legal information.
+- [ ] Implement hosted checkout and signed webhooks in test mode; use idempotency and provider transaction references.
+- [ ] Implement append-only commission ledger for the agreed **5% of qualifying transaction proceeds**, with ex-tax/refund basis, separate processor fees, seller balances and auditable reconciliation.
+- [ ] Implement refunds, disputes, chargebacks, payout reconciliation and export reports in provider sandbox.
+- [ ] Link product-specific participation agreements and rights-holder acceptance to each eligible product before commission accrues.
+- [ ] Complete legal, tax, accounting and provider review before any live collection or payout.
+- [ ] Deploy the separate IP reviewer only after explicit approval of provider/model, data terms and spending ceiling.
+- [ ] Add encrypted private evidence storage and connect every publishing/manufacturing/order-release path to the same fail-closed IP gate.
+- [ ] Obtain qualified patent counsel review; AI review is not patent filing, legal advice or freedom-to-operate clearance.
+
+### P5 — Native devices, media and standalone product
+
+- [ ] Build and test authorized native device adapters, starting with read-only status and notifications.
+- [ ] Add native microphone capture only with OS permission and visible microphone indicators.
+- [ ] Implement Piggyback native telemetry, timed performance restoration, multi-link verified transfers and encrypted opt-in relay.
+- [ ] Connect approved video/media generation/editing/rendering providers and durable job progress.
+- [ ] Build one reference native client with secure storage, authentication, offline queue and signed updates before expanding to iOS, Android, Windows and macOS.
+
+### P6 — Growth, vendors, manufacturing and future R&D
+
+- [ ] Complete persistent social feed, moderation, blocking/reporting, messaging, notifications and consent-first human introductions.
+- [ ] Verify job/vendor listings, seller onboarding, quote provenance, fulfillment, inventory, shipping, tracking, returns and dispute workflows.
+- [ ] Keep funding/markets advisory-only until separately approved regulated partners and compliance controls exist.
+- [ ] Keep the 12,000-acre industrial campus, robotics manufacturing and planetary-settlement initiative as separately staged R&D—not current production capacity.
+- [ ] Deliberately scope any Open Discovery Initiative ↔ Hugging Face integration; do not silently pool identities or data.
+
+## Work completed in this audit increment
+
+A central-side connector adapter has been added on the audit branch:
+
+- central_concierge_connector.py
+- tests/test_central_concierge_connector.py
+
+It signs the exact request timestamp, nonce, method, path and body with HMAC-SHA256; requires HTTPS and an exact hostname allow-list; rejects redirects; limits timeout and response size; restricts calls to the business-federation API path; validates company/message UUIDs and the company Concierge ID; and provides send, poll and acknowledgement methods. It accepts a credential supplied by a caller and does not persist or log it.
+
+**Not yet completed:** background worker, persistent central delivery queue, secret-manager adapter, admin peer-registration UI/API, Render configuration or live remote pairing. The client must pass CI before being marked tested.
+
+## Definition of a final beta
+
+A final beta is ready for a controlled pilot only when:
+1. One release candidate is built from a reconciled source branch.
+2. Full tests and security scans pass on its exact commit.
+3. Authentication, tenant isolation, privacy, export/deletion and backups are verified.
+4. Model and sandbox integrations are approved, configured and tested—or clearly disabled in the beta scope.
+5. Every enabled integration has an owner, scoped credential, audit log, failure behavior and revocation path.
+6. Payment collection and production machine actions remain disabled unless their independent legal, safety, provider and human-approval gates are complete.
+7. Documentation and public claims match the exact live capabilities.
+8. The owner explicitly approves release and deployment.
+
+## Explicit release boundary
+
+This audit does not authorize merging into main, deploying to Render, enabling paid providers, collecting payments, paying vendors, publishing products, executing trades, operating machinery or accepting legal agreements. Those are separate owner-controlled actions.
