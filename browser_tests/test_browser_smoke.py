@@ -206,10 +206,11 @@ class BrowserSmokeTests(unittest.TestCase):
             ),
         )
         status_calls = {"count": 0}
+        cancel_calls = {"count": 0}
 
         def status_response(route):
             status_calls["count"] += 1
-            state = "running" if status_calls["count"] == 1 else "cancelled"
+            state = "cancelled" if cancel_calls["count"] else "running"
             route.fulfill(
                 status=200,
                 content_type="application/json",
@@ -222,14 +223,15 @@ class BrowserSmokeTests(unittest.TestCase):
             )
 
         self.page.route("**/api/programs/sandbox-runs/*", status_response)
-        self.page.route(
-            "**/api/programs/sandbox-runs/*/cancel",
-            lambda route: route.fulfill(
+        def cancel_response(route):
+            cancel_calls["count"] += 1
+            route.fulfill(
                 status=202,
                 content_type="application/json",
                 body=json.dumps({"cancellation_requested": True}),
-            ),
-        )
+            )
+
+        self.page.route("**/api/programs/sandbox-runs/*/cancel", cancel_response)
         response = self.page.goto(BASE_URL + "/programs", wait_until="networkidle")
         self.assertEqual(response.status, 200)
         self.page.locator("#gc-artifact-title").fill("Synthetic cancellation test")
@@ -246,6 +248,7 @@ class BrowserSmokeTests(unittest.TestCase):
             timeout=5000,
         )
         self.assertGreaterEqual(status_calls["count"], 2)
+        self.assertEqual(cancel_calls["count"], 1)
         self.assertTrue(self.page.locator("#gc-cancel-test").is_hidden())
         self.assertTrue(self.page.locator("#gc-test-source").is_enabled())
 
