@@ -460,3 +460,9 @@ At the start of future GreenCo Concierge development sessions:
 - Expanded the regression-test and CodeQL push triggers from `main` only to all branches, while retaining pull-request validation.
 - This ensures a pushed consolidated feature candidate can receive exact-head tests and CodeQL before it is proposed for main.
 - No production source behavior, credentials, paid services or runtime settings were changed by this CI configuration update.
+
+
+### 2026-12-04 — Exact-candidate CI verification trigger
+- This documentation-only child branch is based on consolidated candidate commit `de2752973054c1d0058a48251ace63af50b28206`.
+- Its sole purpose is to trigger the repository's pull-request test and CodeQL workflows against the candidate's exact source tree plus this log-only file.
+- No source code is changed by this verification trigger. The child PR will remain unmerged; no main merge, Render deployment, payment activation, or physical control is authorized.
