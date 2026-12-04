@@ -60,6 +60,14 @@ class MemberApiContractTests(unittest.TestCase):
         self.assertIn('"licenses": member_commercial.list_licenses(member_id)', app)
         self.assertIn('"billing_events": member_commercial.list_commercial_events(member_id)', app)
 
+    def test_license_administration_is_owner_only_and_approval_bound(self):
+        app = (ROOT / "app.py").read_text(encoding="utf-8")
+        self.assertIn('"/api/admin/members/', app)
+        self.assertIn("if not self.authorized():", app)
+        self.assertIn("if not self.same_origin_request():", app)
+        self.assertIn("member_commercial.grant_license(", app)
+        self.assertIn("member_commercial.change_license_status(", app)
+
     def test_member_creation_and_communications_are_attributed_to_signed_user(self):
         app = (ROOT / "app.py").read_text(encoding="utf-8")
         self.assertIn("member_commercial.associate_creation(", app)
