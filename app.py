@@ -2693,7 +2693,7 @@ class Handler(BaseHTTPRequestHandler):
                 review["concierge_handoff"]["assessment"] = concierge_result
                 self.json_response(200, {
                     "review": review,
-                    "next_step": "Automatically pass the repair handoff to the maintenance pipeline for isolated repair, validation, regression testing, and rollback on failure.",
+                    "next_step": "Repair candidate created for separate machine validation. Static review is complete; isolated execution and regression testing have not run. Use the approved sandbox test workflow before accepting the candidate. Production deployment remains disabled.",
                     "source_artifact_unchanged": True,
                 })
             except fix_coding_ai.FixCodingRequestError as exc:
