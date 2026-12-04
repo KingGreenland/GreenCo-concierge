@@ -6,9 +6,9 @@ import access_boundary
 class AccessBoundaryTests(unittest.TestCase):
     def test_unknown_resources_and_actions_are_rejected(self):
         for payload in (
-            {"resource_type":"entire_phone","resource_ref":"device","purpose":"task","actions":["read"]},
-            {"resource_type":"cloud_folder","resource_ref":"f1","purpose":"task","actions":["admin"]},
-            {"resource_type":"cloud_folder","resource_ref":"f1","purpose":"","actions":["read"]},
+            {"resource_type":"entire_phone","resource_ref":"device","purpose":"task","actions":["read"],"confirmed":True},
+            {"resource_type":"cloud_folder","resource_ref":"f1","purpose":"task","actions":["admin"],"confirmed":True},
+            {"resource_type":"cloud_folder","resource_ref":"f1","purpose":"","actions":["read"],"confirmed":True},
         ):
             with self.subTest(payload=payload), self.assertRaises(access_boundary.AccessGrantError):
                 access_boundary.create_grant("member", payload)
@@ -18,14 +18,14 @@ class AccessBoundaryTests(unittest.TestCase):
             conn = connection.return_value.__enter__.return_value
             grant = access_boundary.create_grant("00000000-0000-0000-0000-000000000001", {
                 "resource_type":"cloud_folder","resource_ref":"folder-1",
-                "purpose":"Upload this recovery archive","actions":["create"]
+                "purpose":"Upload this recovery archive","actions":["create"],"confirmed":True
             })
         self.assertFalse(grant["persistent"])
         self.assertEqual(grant["actions"], ["create"])
         self.assertEqual(conn.execute.call_count, 2)
 
     def test_persistent_grant_requires_explicit_flag_and_is_capped(self):
-        base = {"resource_type":"cloud_folder","resource_ref":"folder-1","purpose":"backup","actions":["create"]}
+        base = {"resource_type":"cloud_folder","resource_ref":"folder-1","purpose":"backup","actions":["create"],"confirmed":True}
         with self.assertRaises(access_boundary.AccessGrantError):
             access_boundary.create_grant("member", {**base,"duration_seconds":7200})
         with self.assertRaises(access_boundary.AccessGrantError):
