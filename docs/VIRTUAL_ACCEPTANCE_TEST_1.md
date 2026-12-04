@@ -129,7 +129,19 @@ PostgreSQL integration tests cover schema initialization under concurrency, pers
 
 **Status:** project API, UI and test code are committed to the isolated branch. The current revision's acceptance runs have been created but remain queued; project tests are **NOT YET PASS**. Do not merge this branch until the project-specific tests complete successfully and all discovered failures are repaired and retested.
 
-### 2.7 Workflow verification and revision boundaries
+### 2.7 File evidence safeguards — database acceptance added
+
+The evidence intake path uses a fail-closed ClamAV INSTREAM scanner. Uploads are rejected when the scanner is missing, unreachable, invalid, or reports malware. The module validates filenames, media types and content signatures, applies per-file and combined size limits, computes SHA-256 integrity metadata, and stores evidence with restricted administrator retrieval and access-audit events.
+
+New disposable PostgreSQL tests now verify:
+- A clean, synthetic evidence file is persisted byte-for-byte with matching SHA-256 and size metadata.
+- An administrator evidence-access event is recorded.
+- An unavailable scanner prevents both report and evidence persistence.
+- A malware-positive scanner result prevents both report and evidence persistence.
+
+These new database-backed tests have been added to the isolated acceptance workflow. They have not yet passed CI. The actual ClamAV daemon is not configured in the hosted app; public evidence intake remains disabled and must stay fail-closed until a scanner is deliberately provisioned and tested.
+
+### 2.8 Workflow verification and revision boundaries
 
 Previously verified head `816d7d66673909b31b3bd7235df43087ffe76842`:
 - Python compile and regression suite: **PASS — 543 tests in 3.318 seconds** (run `47380482511`).
@@ -155,8 +167,8 @@ Run one group at a time. Within each group, test each route/control/action separ
 | B | Concierge launcher, widget, message lifecycle, conversation continuity, interruption recovery | PARTIAL PASS — one simulated conversation and offline recovery |
 | C | Member registration, login/logout, backup-code recovery, passkeys, identity, devices, account deletion | PARTIAL PASS — registration, identity, backup-code recovery, session revocation, login/logout and deletion passed; passkeys and device lifecycle remain untested |
 | D | Member preferences, profile, personalization, privacy and tenant isolation | PARTIAL PASS — preference persistence and two-member isolation passed; broader privacy/profile controls not run |
-| E | Project/workspace creation, read/update/delete, job state, assignment and history | IMPLEMENTED ON TEST BRANCH; CI PENDING — CRUD, tenant isolation, workflow approvals and event history test scenarios added; assignment/job scheduling not yet tested |
-| F | File intake, image/media upload, scan/quarantine, download, artifact versioning and recovery | NOT RUN |
+| E | Project/workspace creation, read/update/delete, job state, assignment and history | PARTIAL — project API/UI, member isolation, CRUD, approval gates and activity-history scenarios added; first DB tests passed, corrected full browser rerun pending; job assignment/scheduling not yet tested |
+| F | File intake, image/media upload, scan/quarantine, download, artifact versioning and recovery | PARTIAL — fail-closed ClamAV integration and upload validation unit tests exist; disposable PostgreSQL evidence persistence/access-audit tests added, CI pending; live scanner remains unconfigured |
 | G | Program Studio: planning, consent, generation gates, artifact creation, tests, cancellation and sandbox failure | PARTIAL — consent gate smoke only |
 | H | Creator Studio: plain-language plan, visual/spec input, OpenSCAD export, CAD/workflow adapters | NOT RUN |
 | I | Game Creator, platform catalog, estimate, quote, bidding, release and commission preview | NOT RUN |
