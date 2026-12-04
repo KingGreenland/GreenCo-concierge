@@ -104,7 +104,7 @@ class BusinessConciergeFederationTests(unittest.TestCase):
         report = federation.capability_report()
         self.assertEqual(report["secure_remote_transport"], "signed_connector_and_worker_source_present_but_not_live_paired")
         self.assertFalse(report["automatic_payment"])
-        self.assertEqual(report["tenant_isolation"], "contract_defined_not_yet_persisted")
+        self.assertEqual(report["tenant_isolation"], "persisted_business_matrix_foundation_in_staged_candidate")
 
 
 if __name__ == "__main__":
