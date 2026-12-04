@@ -297,3 +297,10 @@ Do not merge/deploy the entire feature chain as an unreviewed production change.
 - Consolidated review PR #34 is open as a draft from `feature/final-program-readiness-and-central-connector` to `main`, head `b05f043f7164edf8eb8bab1d53fa747058d2d3ec`, 344 commits / 123 changed files. GitHub currently reports it as not mergeable; it is not ready for release.
 - The corrected PR #33 candidate `0a6e845` passed tests #697 and CodeQL #130. Its current branch head advanced through ten further commits to `d1d2c259` and the audit-log commit `b05f043`; no CI runs are currently recorded for that newer head. Do not call the current consolidated head tested until exact-head workflows pass.
 - No production merge, deploy, payment activation or spending occurred in this checkpoint.
+
+
+## December 4, 2026 — synchronized commercial policy update
+
+- Synced commission policy version 2.1 into the consolidated candidate. It now records the 5% per-transaction scope for GreenCo-created/materially adapted program income, including verifiable outside-channel monetization, and GreenCo platform-attributed sales from internal or outside vendors.
+- Added `PLATFORM_REVENUE_PARTICIPATION_DRAFT.md` as a non-binding counsel-review template covering program and vendor transaction schedules, attribution/reporting, refunds, provider settlement, IP, termination and jurisdiction-specific terms.
+- This is documentation only. No customer/vendor agreement has been signed; no billing, collection, transfer or payout is enabled.
