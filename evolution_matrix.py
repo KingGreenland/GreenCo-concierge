@@ -38,7 +38,7 @@ SYSTEM_ADAPTERS = {
     ),
     "identity_access": SystemAdapter(
         "identity_access", "Identity, authorization and tenant boundaries",
-        ("member_accounts.py", "member_identity.py", "access_control.py"),
+        ("member_accounts.py", "member_identity.py"),
         ("tests.test_member_accounts", "tests.test_member_identity",
          "tests.test_member_api_contract"),
         ("tests.test_access_boundary", "tests.test_member_projects_validation"),
