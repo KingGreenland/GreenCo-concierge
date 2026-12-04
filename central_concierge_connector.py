@@ -70,6 +70,7 @@ class _PublicHTTPSConnection(http.client.HTTPSConnection):
         addresses = _resolve_public_addresses(self.host, self.port or 443)
         last_error = None
         for address in addresses:
+            sock = None
             try:
                 sock = socket.create_connection(
                     (address, self.port or 443), self.timeout, self.source_address
@@ -77,6 +78,8 @@ class _PublicHTTPSConnection(http.client.HTTPSConnection):
                 self.sock = self._context.wrap_socket(sock, server_hostname=self.host)
                 return
             except OSError as exc:
+                if sock is not None:
+                    sock.close()
                 last_error = exc
         raise ConnectorError("Could not connect to an approved public peer address.") from last_error
 
@@ -103,7 +106,16 @@ def validate_peer_url(base_url: str, allowed_hosts) -> str:
         raise ConnectorError("Peer URL is malformed.") from None
     if not isinstance(allowed_hosts, (list, tuple, set)) or not all(isinstance(item, str) for item in allowed_hosts):
         raise ConnectorError("An exact hostname allow-list is required.")
-    allowed = {item.encode("idna").decode("ascii").lower().rstrip(".") for item in allowed_hosts}
+    try:
+        allowed = {item.encode("idna").decode("ascii").lower().rstrip(".") for item in allowed_hosts}
+    except UnicodeError:
+        raise ConnectorError("Approved peer hostnames must be valid DNS names.") from None
+    try:
+        ipaddress.ip_address(host)
+    except ValueError:
+        pass
+    else:
+        raise ConnectorError("Peer URLs must use DNS hostnames, not IP literals.")
     if parsed.scheme.lower() != "https":
         raise ConnectorError("Federated Concierge peers must use HTTPS.")
     if not host or host not in allowed:
