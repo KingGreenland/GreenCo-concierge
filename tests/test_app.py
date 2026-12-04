@@ -85,6 +85,18 @@ class ConciergeHTTPTests(unittest.TestCase):
         save.assert_called_once()
         self.assertEqual(save.call_args.args[0]["owner_email"], "owner@example.com")
 
+    def test_program_sandbox_execution_requires_owner_approval(self):
+        with (
+            patch.object(Handler, "authorized", return_value=True),
+            patch("app.rate_limited", return_value=False),
+        ):
+            status, _, body = self.post("/api/programs/artifacts/test", {
+                "artifact_id": "11111111-1111-4111-8111-111111111111",
+                "owner_approved": False,
+            })
+        self.assertEqual(status, 403)
+        self.assertIn("Explicit owner approval", json.loads(body)["error"])
+
     def test_program_artifact_download_requires_owner_and_sets_integrity_headers(self):
         item = {
             "artifact_id": "11111111-1111-4111-8111-111111111111",
