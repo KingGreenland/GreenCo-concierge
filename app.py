@@ -7,7 +7,6 @@ import re
 import ssl
 import threading
 import time
-import traceback
 import uuid
 from collections import defaultdict, deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -1990,8 +1989,6 @@ class Handler(BaseHTTPRequestHandler):
             except ValueError as exc:
                 self.member_json_response(400, {"error": str(exc)})
             except Exception:
-                if os.environ.get("GREENCO_DEBUG_ERRORS") == "1":
-                    traceback.print_exc()
                 self.member_json_response(503, {"error": "Member account service is temporarily unavailable"})
             return
         if path in ("/api/member/preferences", "/api/member/emergency-profile", "/api/member/account"):
