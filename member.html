@@ -554,6 +554,11 @@ function renderProjects(projects){
        try{await api("/api/member/projects/"+encodeURIComponent(project.project_id)+"/artifacts/"+encodeURIComponent(artifact.artifact_id)+"/status","POST",{status:"delivered"});await refreshArtifacts();}
        catch(error){artifactStatus.textContent=error.message;}
       },true));
+      artifactActions.append(projectButton("Reject approved artifact",async()=>{
+       if(!window.confirm("Reject this approved artifact?"))return;
+       try{await api("/api/member/projects/"+encodeURIComponent(project.project_id)+"/artifacts/"+encodeURIComponent(artifact.artifact_id)+"/status","POST",{status:"rejected"});await refreshArtifacts();}
+       catch(error){artifactStatus.textContent=error.message;}
+      },true));
      }
      if(["draft","rejected"].includes(artifact.status)){
       artifactActions.append(projectButton("Delete record",async()=>{
