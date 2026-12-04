@@ -2505,6 +2505,7 @@ class Handler(BaseHTTPRequestHandler):
                     "language": payload.get("language", "python"),
                     "data_sensitivity": validated.data_sensitivity,
                     "provider_processing_approved": payload.get("provider_processing_approved") is True,
+                    "model_usage_cost_approved": payload.get("model_usage_cost_approved") is True,
                     "constraints": list(validated.constraints),
                 }
                 # Verify durable storage before incurring any external model usage.
