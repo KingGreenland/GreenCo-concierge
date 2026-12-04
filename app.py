@@ -29,6 +29,7 @@ import member_accounts
 import access_boundary
 import member_identity
 import member_commercial
+import member_projects
 import concierge_recovery
 import concierge_evolution
 import connectivity_suggestions
@@ -557,6 +558,36 @@ class Handler(BaseHTTPRequestHandler):
                     self.member_json_response(200, {"events": member_identity.list_events(member_id)})
             except Exception:
                 self.member_json_response(503, {"error": "Your identity records are temporarily unavailable"})
+            return
+        member_project_match = re.fullmatch(r"/api/member/projects/([0-9a-fA-F-]{36})", path)
+        if path == "/api/member/projects" or member_project_match:
+            if not self.same_origin_request():
+                self.member_json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            try:
+                member_accounts.initialize()
+                member_id = self.member_id()
+                if not member_id:
+                    self.member_json_response(401, {"error": "Please sign in to your personal Concierge"})
+                    return
+                member_commercial.ensure_member(member_id)
+                if not member_commercial.has_permission(member_id, "workspace.read"):
+                    self.member_json_response(403, {"error": "Project workspace access is not included in your license"})
+                    return
+                member_projects.initialize()
+                if member_project_match:
+                    project = member_projects.get_project(member_id, member_project_match.group(1))
+                    if project is None:
+                        self.member_json_response(404, {"error": "Project not found"})
+                    else:
+                        self.member_json_response(200, {"project": project})
+                else:
+                    self.member_json_response(200, {
+                        "projects": member_projects.list_projects(member_id),
+                        "capabilities": member_projects.capability_status(),
+                    })
+            except Exception:
+                self.member_json_response(503, {"error": "Project workspace is temporarily unavailable"})
             return
         if path == "/api/member/me":
             if not self.same_origin_request():
@@ -1990,6 +2021,62 @@ class Handler(BaseHTTPRequestHandler):
                 self.member_json_response(400, {"error": str(exc)})
             except Exception:
                 self.member_json_response(503, {"error": "Member account service is temporarily unavailable"})
+            return
+        member_project_match = re.fullmatch(r"/api/member/projects/([0-9a-fA-F-]{36})", path)
+        if path == "/api/member/projects" or member_project_match:
+            if not self.same_origin_request():
+                self.member_json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            try:
+                member_accounts.initialize()
+                member_id = self.member_id()
+                if not member_id:
+                    self.member_json_response(401, {"error": "Please sign in to your personal Concierge"})
+                    return
+                member_commercial.ensure_member(member_id)
+                required = "workspace.write" if self.command in ("POST", "PUT", "PATCH", "DELETE") else "workspace.read"
+                if not member_commercial.has_permission(member_id, required):
+                    self.member_json_response(403, {"error": "Project workspace changes are not included in your license"})
+                    return
+                member_projects.initialize()
+                payload = self.read_json(16000) if self.command in ("POST", "PUT", "PATCH") else {}
+                if not isinstance(payload, dict):
+                    raise member_projects.ProjectValidationError("Provide a valid project request.")
+                if path == "/api/member/projects" and self.command == "POST":
+                    project = member_projects.create_project(member_id, payload)
+                    self.member_json_response(201, {"project": project})
+                    return
+                if member_project_match and self.command in ("PUT", "PATCH"):
+                    if "status" in payload and len(payload) == 1:
+                        result = member_projects.transition_project(
+                            member_id, member_project_match.group(1), payload.get("status"),
+                            payload.get("note", ""), payload.get("member_approved") is True,
+                        )
+                        if result is None:
+                            self.member_json_response(404, {"error": "Project not found"})
+                        else:
+                            self.member_json_response(200, {"transition": result})
+                        return
+                    project = member_projects.update_project(member_id, member_project_match.group(1), payload)
+                    if project is None:
+                        self.member_json_response(404, {"error": "Project not found"})
+                    else:
+                        self.member_json_response(200, {"project": project})
+                    return
+                if member_project_match and self.command == "DELETE":
+                    deleted = member_projects.delete_project(member_id, member_project_match.group(1))
+                    if deleted is None:
+                        self.member_json_response(404, {"error": "Project not found"})
+                    else:
+                        self.member_json_response(200, {"deleted": True, "project_id": deleted})
+                    return
+                self.member_json_response(405, {"error": "Method not allowed"})
+            except PermissionError as exc:
+                self.member_json_response(403, {"error": str(exc)})
+            except member_projects.ProjectValidationError as exc:
+                self.member_json_response(400, {"error": str(exc)})
+            except Exception:
+                self.member_json_response(503, {"error": "Project workspace is temporarily unavailable"})
             return
         if path in ("/api/member/preferences", "/api/member/emergency-profile", "/api/member/account"):
             if not self.same_origin_request():
