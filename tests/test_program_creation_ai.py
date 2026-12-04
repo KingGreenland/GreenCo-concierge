@@ -56,5 +56,29 @@ class ProgramCreationAITests(unittest.TestCase):
             })
 
 
+    def test_rejects_unhashable_category_and_sensitivity_values(self):
+        for field, invalid in (
+            ("category", []), ("category", {}), ("category", 1),
+            ("data_sensitivity", []), ("data_sensitivity", {}),
+            ("data_sensitivity", 1), ("data_sensitivity", True),
+        ):
+            with self.subTest(field=field, invalid=invalid):
+                with self.assertRaises(ProgramRequestError):
+                    build_program_request({
+                        "description": "Create a safe workflow application.",
+                        field: invalid,
+                    })
+
+    def test_rejects_control_characters_in_brief_and_lists(self):
+        for description in ("bad\\x00brief", "bad\\x01brief", "bad\\x7fbrief"):
+            with self.subTest(description=description):
+                with self.assertRaises(ProgramRequestError):
+                    build_program_request({"description": description})
+        with self.assertRaises(ProgramRequestError):
+            build_program_request({
+                "description": "Create a safe workflow application.",
+                "languages": ["Python\\x00"],
+            })
+
 if __name__ == "__main__":
     unittest.main()
