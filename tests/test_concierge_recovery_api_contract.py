@@ -20,7 +20,7 @@ class ConciergeRecoveryApiContractTests(unittest.TestCase):
         self.assertIn('id="recovery-inspect"', page)
         self.assertIn('api("/api/member/recovery/export"', page)
         self.assertIn('api("/api/member/recovery/restore/inspect"', page)
-        self.assertIn("Store the archive and its recovery secret separately", page)
+        self.assertIn("keep its recovery secret somewhere separate", page)
 
 
 if __name__ == "__main__":
