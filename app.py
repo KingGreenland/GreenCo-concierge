@@ -1315,15 +1315,16 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(400, {"error": "A valid Creator Agent request is required"})
                 return
             try:
+                member_id = self.member_id()
+                if member_id:
+                    member_commercial.ensure_member(member_id)
+                    required_permission = "creator.artifact" if path == "/api/creator/model" else "creator.plan"
+                    if not member_commercial.has_permission(member_id, required_permission):
+                        self.json_response(403, {"error": "Your current license does not include this Creator capability"})
+                        return
                 if path == "/api/creator/model":
                     result = creator_agent.generate_openscad(payload)
-                    member_id = self.member_id()
                     if member_id:
-                        member_commercial.ensure_member(member_id)
-                        required_permission = "creator.artifact" if path == "/api/creator/model" else "creator.plan"
-                        if not member_commercial.has_permission(member_id, required_permission):
-                            self.json_response(403, {"error": "Your current license does not include this Creator capability"})
-                            return
                         member_commercial.associate_creation(
                             member_id, result.get("artifact_id") or result.get("id") or str(uuid.uuid4()),
                             {"kind": "openscad_artifact"}
@@ -1331,9 +1332,7 @@ class Handler(BaseHTTPRequestHandler):
                     self.json_response(200, {"created": True, "artifact": result})
                 else:
                     plan = creator_agent.create_creator_plan(payload)
-                    member_id = self.member_id()
                     if member_id:
-                        member_commercial.ensure_member(member_id)
                         member_commercial.associate_creation(
                             member_id, str(uuid.uuid4()), {"kind": "creator_plan"}
                         )
