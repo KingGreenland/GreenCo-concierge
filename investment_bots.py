@@ -159,8 +159,6 @@ def run_paper_backtest(
         target_shares = target_value / price
         delta = target_shares - shares
         if abs(delta) > 1e-12:
-            notional = abs(delta) * price
-            fee = notional * cost_rate
             if delta > 0:
                 if cost_model is None:
                     affordable = max(0.0, cash / (price * (1.0 + cost_rate)))
@@ -178,12 +176,17 @@ def run_paper_backtest(
                             high = candidate
                     affordable = low
                 delta = min(delta, affordable)
-                notional = delta * price
-                side = "BUY"
-                parts = cost_model.estimate_order(notional=notional, quantity=delta, side=side) if cost_model else {"total": notional * cost_rate}
-                fee = parts["total"]
-                cash -= notional + fee
-                shares += delta
+                if delta > 1e-12:
+                    notional = delta * price
+                    side = "BUY"
+                    parts = cost_model.estimate_order(notional=notional, quantity=delta, side=side) if cost_model else {"total": notional * cost_rate}
+                    fee = parts["total"]
+                    cash -= notional + fee
+                    shares += delta
+                else:
+                    parts = {"total": 0.0}
+                    fee = 0.0
+                    side = None
             else:
                 delta = max(delta, -shares)
                 notional = abs(delta) * price
@@ -192,15 +195,16 @@ def run_paper_backtest(
                 fee = parts["total"]
                 cash += notional - fee
                 shares += delta
-            total_fees += fee
-            if cost_model is not None:
-                for component in cost_totals:
-                    cost_totals[component] += parts.get(component, 0.0)
-            trades.append({"timestamp": bar["timestamp"], "side": side,
-                           "quantity": round(abs(delta), 8), "price": price,
-                           "estimated_cost": round(fee, 6),
-                           "cost_breakdown": {key: round(value, 6) for key, value in parts.items()},
-                           "simulated_only": True})
+            if side is not None:
+                total_fees += fee
+                if cost_model is not None:
+                    for component in cost_totals:
+                        cost_totals[component] += parts.get(component, 0.0)
+                trades.append({"timestamp": bar["timestamp"], "side": side,
+                               "quantity": round(abs(delta), 8), "price": price,
+                               "estimated_cost": round(fee, 6),
+                               "cost_breakdown": {key: round(value, 6) for key, value in parts.items()},
+                               "simulated_only": True})
         equity = cash + shares * price
         peak_equity = max(peak_equity, equity)
         current_drawdown = 0.0 if peak_equity <= 0 else (peak_equity - equity) / peak_equity
