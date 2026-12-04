@@ -1,5 +1,6 @@
 """Default-deny, member-directed access grants for external Concierge integrations."""
 import json
+import hashlib
 import uuid
 from datetime import datetime, timedelta, timezone
 import database
@@ -86,8 +87,8 @@ def create_grant(member_id, payload):
         """, (grant_id, member_id, payload["resource_type"], resource_ref, purpose, json.dumps(actions), persistent, expires))
         conn.execute("""
             INSERT INTO member_access_audit(member_id,grant_id,event_type,resource_type,resource_ref_hash,purpose,action,outcome)
-            VALUES(%s::uuid,%s::uuid,'grant_created',%s,encode(digest(%s,'sha256'),'hex'),%s,%s,'allowed')
-        """, (member_id, grant_id, payload["resource_type"], resource_ref, purpose, ",".join(actions)))
+            VALUES(%s::uuid,%s::uuid,'grant_created',%s,%s,%s,%s,'allowed')
+        """, (member_id, grant_id, payload["resource_type"], resource_ref, purpose, hashlib.sha256(resource_ref.encode('utf-8')).hexdigest(), ",".join(actions)))
     return {"grant_id": grant_id, "resource_type": payload["resource_type"], "purpose": purpose, "actions": actions, "persistent": persistent, "expires_at": expires.isoformat(), "status": "active"}
 
 
@@ -117,7 +118,7 @@ def revoke_grant(member_id, grant_id):
         conn.execute("""
             INSERT INTO member_access_audit(member_id,grant_id,event_type,resource_type,resource_ref_hash,purpose,outcome)
             VALUES(%s::uuid,%s::uuid,'grant_revoked',%s,encode(digest(%s,'sha256'),'hex'),%s,'revoked')
-        """, (member_id, grant_id, row["resource_type"], row["resource_ref"], row["purpose"]))
+        """, (member_id, grant_id, row["resource_type"], hashlib.sha256(row["resource_ref"].encode('utf-8')).hexdigest(), row["purpose"]))
     return True
 
 
@@ -138,7 +139,7 @@ def authorize_access(member_id, grant_id, resource_type, resource_ref, action):
         conn.execute("""
             INSERT INTO member_access_audit(member_id,grant_id,event_type,resource_type,resource_ref_hash,purpose,action,outcome)
             VALUES(%s::uuid,%s::uuid,'access_attempt',%s,encode(digest(%s,'sha256'),'hex'),%s,%s,%s)
-        """, (member_id, grant_id, resource_type, resource_ref, row["purpose"] if row else "unmatched_or_expired_grant", action, "allowed" if allowed else "denied"))
+        """, (member_id, grant_id, resource_type, hashlib.sha256(resource_ref.encode('utf-8')).hexdigest(), row["purpose"] if row else "unmatched_or_expired_grant", action, "allowed" if allowed else "denied"))
     return allowed
 
 
