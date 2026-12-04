@@ -213,6 +213,96 @@ class ConciergeHTTPTests(unittest.TestCase):
             self.assertIn("approval", data["error"])
             connection.close()
 
+    def test_member_workspace_page_exposes_private_file_intake(self):
+        status, _, body = self.get("/member")
+        page = body.decode("utf-8")
+        self.assertEqual(status, 200)
+        self.assertIn('type="file"', page)
+        self.assertIn("Upload selected file", page)
+        self.assertIn("Quarantined", page)
+
+    def test_project_file_list_requires_authenticated_member(self):
+        project_id = "22222222-2222-4222-8222-222222222222"
+        with patch.object(app.member_accounts, "initialize"), patch.object(Handler, "member_id", return_value=None), patch("app.rate_limited", return_value=False):
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("GET", "/api/member/projects/" + project_id + "/files")
+            response = connection.getresponse()
+            data = json.loads(response.read())
+            self.assertEqual(response.status, 401)
+            self.assertIn("Sign in", data["error"])
+            connection.close()
+
+    def test_project_file_list_is_member_scoped(self):
+        member_id = "11111111-1111-4111-8111-111111111111"
+        project_id = "22222222-2222-4222-8222-222222222222"
+        files = [{"file_id": "33333333-3333-4333-8333-333333333333", "original_filename": "brief.txt", "scan_status": "quarantined"}]
+        with patch.object(app.member_accounts, "initialize"), patch.object(app.member_projects, "initialize"), patch.object(app.project_files, "initialize"), patch.object(Handler, "member_id", return_value=member_id), patch.object(app.project_files, "list_files", return_value=files) as listing, patch("app.rate_limited", return_value=False):
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("GET", "/api/member/projects/" + project_id + "/files")
+            response = connection.getresponse()
+            data = json.loads(response.read())
+            self.assertEqual(response.status, 200)
+            self.assertEqual(data["files"], files)
+            listing.assert_called_once_with(member_id, project_id)
+            connection.close()
+
+    def test_project_file_download_is_attachment_with_nosniff(self):
+        member_id = "11111111-1111-4111-8111-111111111111"
+        project_id = "22222222-2222-4222-8222-222222222222"
+        file_id = "33333333-3333-4333-8333-333333333333"
+        stored = {"original_filename": "brief.txt", "content_type": "text/plain", "content": b"private brief"}
+        with patch.object(app.member_accounts, "initialize"), patch.object(app.member_projects, "initialize"), patch.object(app.project_files, "initialize"), patch.object(Handler, "member_id", return_value=member_id), patch.object(app.project_files, "get_file", return_value=stored) as get_file, patch("app.rate_limited", return_value=False):
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("GET", "/api/member/projects/" + project_id + "/files/" + file_id)
+            response = connection.getresponse()
+            body = response.read()
+            self.assertEqual(response.status, 200)
+            self.assertEqual(body, b"private brief")
+            self.assertIn("attachment", response.getheader("Content-Disposition"))
+            self.assertEqual(response.getheader("X-Content-Type-Options"), "nosniff")
+            get_file.assert_called_once_with(member_id, project_id, file_id)
+            connection.close()
+
+    def test_project_file_upload_uses_authenticated_member_and_validates_multipart(self):
+        member_id = "11111111-1111-4111-8111-111111111111"
+        project_id = "22222222-2222-4222-8222-222222222222"
+        boundary = "greenco-route-test"
+        body = (
+            "--" + boundary + "\\r\\n"
+            'Content-Disposition: form-data; name="file"; filename="brief.txt"\\r\\n'
+            "Content-Type: text/plain\\r\\n\\r\\n"
+            "private brief\\r\\n"
+            "--" + boundary + "--\\r\\n"
+        ).encode()
+        stored = {"file_id": "33333333-3333-4333-8333-333333333333", "scan_status": "quarantined"}
+        with patch.object(app.member_accounts, "initialize"), patch.object(app.member_projects, "initialize"), patch.object(app.project_files, "initialize"), patch.object(Handler, "member_id", return_value=member_id), patch.object(app.project_files, "parse_multipart_file", return_value=("brief.txt", b"private brief", "text/plain")) as parse, patch.object(app.project_files, "store_file", return_value=stored) as store, patch("app.rate_limited", return_value=False):
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("POST", "/api/member/projects/" + project_id + "/files", body=body, headers={
+                "Content-Type": "multipart/form-data; boundary=" + boundary,
+                "Content-Length": str(len(body)), "Origin": self.base_url,
+            })
+            response = connection.getresponse()
+            data = json.loads(response.read())
+            self.assertEqual(response.status, 201)
+            self.assertEqual(data["file"], stored)
+            parse.assert_called_once()
+            store.assert_called_once_with(member_id, project_id, "brief.txt", b"private brief", "text/plain")
+            connection.close()
+
+    def test_project_file_delete_is_member_scoped(self):
+        member_id = "11111111-1111-4111-8111-111111111111"
+        project_id = "22222222-2222-4222-8222-222222222222"
+        file_id = "33333333-3333-4333-8333-333333333333"
+        with patch.object(app.member_accounts, "initialize"), patch.object(app.member_projects, "initialize"), patch.object(app.project_files, "initialize"), patch.object(Handler, "member_id", return_value=member_id), patch.object(app.project_files, "delete_file", return_value=True) as delete, patch("app.rate_limited", return_value=False):
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("DELETE", "/api/member/projects/" + project_id + "/files/" + file_id, headers={"Origin": self.base_url})
+            response = connection.getresponse()
+            data = json.loads(response.read())
+            self.assertEqual(response.status, 200)
+            self.assertTrue(data["deleted"])
+            delete.assert_called_once_with(member_id, project_id, file_id)
+            connection.close()
+
     def test_federation_peer_registry_requires_owner_authentication(self):
         with patch.object(Handler, "authorized", return_value=False):
             connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
