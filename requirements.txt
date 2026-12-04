@@ -4,3 +4,4 @@ argon2-cffi>=23.1,<26
 cryptography>=43,<47
 render==1.13.0
 webauthn>=2.2,<3
+Pillow>=10.4,<13
