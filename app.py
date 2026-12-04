@@ -26,6 +26,7 @@ import human_connection_flow
 import owner_auth
 import member_accounts
 import member_identity
+import member_commercial
 import concierge_evolution
 import connectivity_suggestions
 import email_service
@@ -517,8 +518,19 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 member_identity.initialize()
                 identity = member_identity.identity_summary(member_id)
+                member_commercial.ensure_member(member_id)
+                commercial = {
+                    "licenses": member_commercial.list_licenses(member_id),
+                    "billing_events": member_commercial.list_commercial_events(member_id),
+                    "payments_enabled": False,
+                    "payouts_enabled": False,
+                    "commission_collection_enabled": False,
+                }
                 emergency = member_accounts.get_emergency_profile(member_id)
-                self.member_json_response(200, {"member": member, "identity": identity, "emergency_profile": emergency})
+                self.member_json_response(200, {
+                    "member": member, "identity": identity,
+                    "commercial": commercial, "emergency_profile": emergency
+                })
             except Exception:
                 self.member_json_response(503, {"error": "Member profile service is unavailable"})
             return
@@ -1536,6 +1548,7 @@ class Handler(BaseHTTPRequestHandler):
                     member_id = member_accounts.register(payload.get("email"), payload.get("password"), payload.get("full_name"))
                     member_identity.initialize()
                     member_identity.ensure_identity(member_id)
+                    member_commercial.ensure_member(member_id)
                     member_identity.record_event(member_id, "signup")
                     token = member_accounts.create_session(member_id)
                     cookie = member_accounts.SESSION_COOKIE + "=" + token + "; Max-Age=" + str(member_accounts.SESSION_TTL_SECONDS) + "; Path=/; Secure; HttpOnly; SameSite=Strict"
