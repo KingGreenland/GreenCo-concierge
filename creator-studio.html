@@ -55,7 +55,15 @@
 <div><label for="diameter">Cylinder diameter (mm)</label><input id="diameter" type="number" min="0.01" max="10000" step="0.01" placeholder="40"></div>
 <div><label for="tolerance">Target tolerance (mm, optional)</label><input id="tolerance" type="number" min="0.001" max="100" step="0.001" placeholder="0.1"></div>
 </div>
-<p class="muted">All dimensions are millimetres. The initial export supports simple boxes and cylinders only. It is not a manufacturing-ready engineering drawing.</p>
+<p class="muted">All dimensions are millimetres. The initial export supports simple boxes and cylinders only. It is not a manufacturing-ready engineering drawing.</p><div class="card" id="schematic-preview-card" style="margin:14px 0;background:#0b1b13">
+<h3>Live 3D schematic preview</h3>
+<p class="muted">A browser-rendered, rotatable geometric preview of the simple box/cylinder parameters. This is a visual aid only—not a CAD solid, dimensionally certified drawing, tolerance analysis or manufacturing validation.</p>
+<label for="preview-azimuth">Rotate view</label><input id="preview-azimuth" type="range" min="-180" max="180" value="35" step="1">
+<div id="schematic-preview" role="img" aria-label="Parametric geometry preview" style="min-height:230px;display:grid;place-items:center;background:#07120b;border:1px solid var(--line);border-radius:10px;overflow:hidden">
+<p class="muted">Enter dimensions to display a schematic preview.</p>
+</div>
+<p id="preview-dimensions" class="muted">Waiting for dimensions.</p>
+</div>
 </div>
 <label for="targets">Systems, applications or equipment to connect (comma separated)</label><input id="targets" maxlength="1200" placeholder="AutoCAD, ERP, OPC UA gateway, inventory database">
 <label for="outputs">Desired output formats (comma separated)</label><input id="outputs" maxlength="600" placeholder="OpenSCAD, STEP, DXF, JSON, PDF">
@@ -91,8 +99,38 @@
 (()=>{
 const form=document.getElementById("creator-form"),mode=document.getElementById("mode"),visualFields=document.getElementById("visual-fields"),plantFields=document.getElementById("plant-fields"),geometry=document.getElementById("geometry"),modelFields=document.getElementById("model-fields"),file=document.getElementById("visual-file"),preview=document.getElementById("visual-preview"),feedback=document.getElementById("feedback"),planOut=document.getElementById("plan-output"),artifactOut=document.getElementById("artifact-output"),download=document.getElementById("download-button");
 let artifact=null;
-function updateMode(){visualFields.hidden=mode.value!=="visual_to_model";plantFields.hidden=mode.value!=="plant_integration";modelFields.hidden=!["visual_to_model","technical_specs"].includes(mode.value);}
+function updateMode(){visualFields.hidden=mode.value!=="visual_to_model";plantFields.hidden=mode.value!=="plant_integration";modelFields.hidden=!["visual_to_model","technical_specs"].includes(mode.value);}function updatePreview(){
+ const host=document.getElementById("schematic-preview"),info=document.getElementById("preview-dimensions");
+ const az=Number(document.getElementById("preview-azimuth").value)*Math.PI/180;
+ const isCylinder=geometry.value==="cylinder";
+ const vals={length:Number(document.getElementById("length").value),width:Number(document.getElementById("width").value),height:Number(document.getElementById("height").value),diameter:Number(document.getElementById("diameter").value)};
+ const a=isCylinder?vals.diameter:vals.length,b=isCylinder?vals.diameter:vals.width,h=vals.height;
+ if(!(a>0&&b>0&&h>0)){host.innerHTML='<p class="muted">Enter positive '+(isCylinder?'diameter':'length and width')+' and height values to preview the shape.</p>';info.textContent="Waiting for complete dimensions.";return;}
+ const max=Math.max(a,b,h),scale=150/max,ca=Math.cos(az),sa=Math.sin(az);
+ const project=(x,y,z)=>{const rx=x*ca-y*sa,ry=x*sa+y*ca;return [220+rx*scale*.72,205-(ry*scale*.48)-(z*scale*.82)];};
+ const fmt=p=>p.map(n=>n.toFixed(1)).join(",");
+ let svg='<svg viewBox="0 0 440 270" width="100%" height="270" role="img" aria-label="Rotatable schematic of '+(isCylinder?'a cylinder':'a rectangular block')+'">';
+ svg+='<path d="M24 238H416" stroke="#294735" stroke-width="1"/>';
+ if(isCylinder){
+  const radius=a/2,pts=[];
+  for(let i=0;i<=48;i++){const t=i/48*Math.PI*2;pts.push(project(radius*Math.cos(t),radius*Math.sin(t),0));}
+  const top=[];for(let i=0;i<=48;i++){const t=i/48*Math.PI*2;top.push(project(radius*Math.cos(t),radius*Math.sin(t),h));}
+  svg+='<path d="M'+pts.map(fmt).join(" L")+' Z" fill="#527b62" opacity=".72" stroke="#baf477" stroke-width="1.6"/>';
+  svg+='<path d="M'+top.map(fmt).join(" L")+' Z" fill="#83ad78" stroke="#d5f6a7" stroke-width="1.8"/>';
+  svg+='<path d="M'+fmt(top[0])+' L'+fmt(pts[0])+'" stroke="#d5f6a7" stroke-width="1.4"/>';
+ }else{
+  const v={A:project(-a/2,-b/2,0),B:project(a/2,-b/2,0),C:project(a/2,b/2,0),D:project(-a/2,b/2,0),E:project(-a/2,-b/2,h),F:project(a/2,-b/2,h),G:project(a/2,b/2,h),H:project(-a/2,b/2,h)};
+  const poly=(names,fill)=>'<polygon points="'+names.map(n=>fmt(v[n])).join(" ")+'" fill="'+fill+'" stroke="#d5f6a7" stroke-width="1.5"/>';
+  svg+=poly(["D","C","G","H"],"#527b62")+poly(["B","C","G","F"],"#365d45")+poly(["E","F","G","H"],"#83ad78");
+ }
+ svg+='<text x="220" y="258" text-anchor="middle" fill="#a2b5a7" font-size="11">'+(isCylinder?'Diameter '+a+' mm':'L '+a+' mm · W '+b+' mm')+' · H '+h+' mm</text></svg>';
+ host.innerHTML=svg;
+ info.textContent="Schematic dimensions: "+(isCylinder?"diameter "+a+" mm":"length "+a+" mm, width "+b+" mm")+", height "+h+" mm. Preview only; verify geometry in a CAD application.";
+}
+
 mode.addEventListener("change",updateMode);updateMode();
+["length","width","height","diameter","geometry","preview-azimuth"].forEach(id=>document.getElementById(id).addEventListener("input",updatePreview));
+updatePreview();
 geometry.addEventListener("change",()=>{document.getElementById("diameter").disabled=geometry.value!=="cylinder";document.getElementById("length").disabled=geometry.value!=="box";document.getElementById("width").disabled=geometry.value!=="box";});
 geometry.dispatchEvent(new Event("change"));
 file.addEventListener("change",()=>{
