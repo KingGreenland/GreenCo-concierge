@@ -465,6 +465,29 @@ class MemberAcceptance(unittest.TestCase):
         finally:
             context.close()
 
+    def test_game_creator_multiplatform_estimate_and_html5_download(self):
+        context, page = self.new_member_page()
+        try:
+            page.goto(self.base + "/game-creator", wait_until="domcontentloaded")
+            page.locator("#concept").fill("A cooperative moon base survival game with modular habitats and resource collection.")
+            page.locator('input[name="platform"][value="windows_pc_steam"]').check()
+            with page.expect_response(
+                lambda response: response.url.endswith("/api/games/plan")
+                and response.request.method == "POST"
+            ) as response_info:
+                page.locator("#game-form button[type=submit]").click()
+            self.assertEqual(response_info.value.status, 200)
+            result = response_info.value.json()
+            self.assertEqual(result["market_quote"]["platform_porting_budget"]["selected_platform_count"], 2)
+            self.assertFalse(result["market_quote"]["commercial_policy"]["automatic_charge"])
+            self.assertIsNotNone(result["starter_project"])
+            page.locator("#estimate").get_by_text("Indicative market budget").wait_for()
+            with page.expect_download() as download_info:
+                page.locator("#download").click()
+            self.assertEqual(download_info.value.suggested_filename, "greenco-game-prototype.html")
+        finally:
+            context.close()
+
     def test_creator_studio_plan_and_parametric_export_controls(self):
         context, page = self.new_member_page()
         try:
