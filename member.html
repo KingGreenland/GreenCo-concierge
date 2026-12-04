@@ -417,7 +417,7 @@ function renderProjects(projects){
   const codeArea=node("div",undefined,"project-code-tests");
   codeArea.hidden=true;
   codeArea.append(node("strong","Isolated code testing"));
-  codeArea.append(node("p","Run syntax checks or unit tests in a separate Render microVM sandbox. Only the code and tests you paste here are sent; project attachments are not included. The sandbox blocks outbound network access, receives no GreenCo secrets, and is terminated after the test. It is unavailable until the owner approves and configures the paid sandbox service.","project-meta"));
+  codeArea.append(node("p","Run syntax checks or unit tests in a separate Render Sandbox. Only the code and tests you paste here are sent; project attachments are not included. The sandbox blocks outbound network access, receives no GreenCo secrets, and is terminated after the test. It is unavailable until the owner approves and configures the paid sandbox service.","project-meta"));
   const codeStatus=node("p","Checking sandbox availability…","project-code-status");
   codeArea.append(codeStatus);
   const codeType=document.createElement("select");
