@@ -85,9 +85,11 @@ class ConciergeHTTPTests(unittest.TestCase):
                     self.assertIn("365 days", body)
                     self.assertIn("remains disabled", body)
                 if path == "/terms":
-                    self.assertIn("planned platform commission is 5%", body)
-                    self.assertIn("outside-vendor sales channels", body)
+                    self.assertIn("GreenCo's intended 5% share applies per transaction", body)
+                    self.assertIn("outside sales channels", body)
+                    self.assertIn("outside vendor", body)
                     self.assertIn("intellectual-property release gate", body)
+                    self.assertIn("checkout, transaction tracking, payment splitting and vendor payouts remain inactive", body)
 
     def test_inquiry_retention_policy_is_365_days(self):
         import database
