@@ -21,6 +21,29 @@ class MemberCommercialTests(unittest.TestCase):
                 ["workspace.read"], "owner", "approval-123"
             )
 
+    def test_permission_lookup_is_scoped_to_authenticated_member_and_active_license(self):
+        conn = MagicMock()
+        cursor = MagicMock()
+        cursor.fetchone.return_value = {"allowed": 1}
+        conn.execute.return_value = cursor
+        manager = MagicMock()
+        manager.__enter__.return_value = conn
+        with patch("member_commercial.database.connection", return_value=manager):
+            self.assertTrue(member_commercial.has_permission(
+                "00000000-0000-0000-0000-000000000001", "creator.plan"
+            ))
+        sql, params = conn.execute.call_args.args
+        self.assertIn("member_id=%s::uuid", sql)
+        self.assertIn("status='active'", sql)
+        self.assertEqual(params, ("00000000-0000-0000-0000-000000000001", "creator.plan"))
+
+    def test_invalid_permission_fails_closed_without_database_access(self):
+        with patch("member_commercial.database.connection") as connection:
+            self.assertFalse(member_commercial.has_permission(
+                "00000000-0000-0000-0000-000000000001", "not a permission"
+            ))
+            connection.assert_not_called()
+
     def test_paid_license_requires_authorized_actor_and_approval(self):
         with self.assertRaises(member_commercial.CommercialAccessError):
             member_commercial.grant_license(
