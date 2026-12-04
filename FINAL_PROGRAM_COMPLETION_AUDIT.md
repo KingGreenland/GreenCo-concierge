@@ -263,3 +263,10 @@ This section supersedes earlier descriptions of PR #28, PR #29/#30 and the centr
 - Added Playwright/Chromium browser smoke coverage under browser_tests/ and .github/workflows/browser-smoke.yml. It checks public route loading, navigation presence, JavaScript page errors, health/status payloads and mobile horizontal overflow. Browser workflow run #1 (47336321770) passed all steps. Standard regression run #1775 (47336321268) passed. CodeQL run #1207 (47336321176) was still in progress when this entry was written.
 - The scanner remains intentionally unconfigured in Render. Evidence uploads are blocked until a ClamAV service is provisioned and tested. The browser suite is a smoke layer, not exhaustive verification of every button, authenticated journey, payment, external integration or live deployment.
 - These changes are on the consolidated feature branch only. They have not been merged to main or deployed to Render.
+
+## December 4 — personal device command center request
+
+- Recorded the phone-as-central-controller architecture in `PERSONAL_DEVICE_COMMAND_CENTER.md`, with resource-aware capability assessment, device enrollment, secure relay, task placement, laptop companion and approved remote desktop operation.
+- The design supports the user's mobile-away-from-laptop workflow while requiring local enrollment, explicit OS permissions, visible active remote sessions, audit logs and revocation. It does not permit covert access, hidden control, credential capture or OS security bypass.
+- This is a design/documentation milestone only. No native phone application, device registry, pairing service, desktop agent, remote desktop adapter or physical-device compatibility result exists yet.
+- Implementation is staged and execution remains disabled until contracts, tests, platform adapters, independent security review and owner approval are complete.
