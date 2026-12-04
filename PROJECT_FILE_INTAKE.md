@@ -30,7 +30,7 @@ These limits are conservative initial defaults and can be tuned after measured u
 
 ## Malware scanning and processing gate
 
-Uploads enter a durable `quarantined` scan queue. The optional `project_file_scanner.py` worker uses `clamd_scanner.py` and ClamAV's INSTREAM protocol:
+Uploads enter a durable `quarantined` scan queue. The optional `project_file_scanner.py` worker uses `file_scanner.py` and ClamAV's INSTREAM protocol:
 
 - Configure `CLAMD_HOST` and `CLAMD_PORT` for a private `host:port` endpoint (port defaults to 3310).
 - TCP mode rejects any DNS result that is not private, loopback or link-local. ClamAV TCP must never be exposed to the public internet.
