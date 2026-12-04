@@ -221,6 +221,18 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertIn("Upload selected file", page)
         self.assertIn("Quarantined", page)
 
+    def test_project_capabilities_report_quarantined_file_intake(self):
+        connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+        connection.request("GET", "/api/member/projects/capabilities")
+        response = connection.getresponse()
+        data = json.loads(response.read())
+        self.assertEqual(response.status, 200)
+        self.assertIn("files", data)
+        self.assertFalse(data["files"]["ai_access"])
+        self.assertFalse(data["files"]["file_execution"])
+        self.assertIn("scanner", data["files"])
+        connection.close()
+
     def test_project_file_list_requires_authenticated_member(self):
         project_id = "22222222-2222-4222-8222-222222222222"
         with patch.object(app.member_accounts, "initialize"), patch.object(Handler, "member_id", return_value=None), patch("app.rate_limited", return_value=False):
