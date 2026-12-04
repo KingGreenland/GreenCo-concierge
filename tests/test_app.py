@@ -44,6 +44,60 @@ class ConciergeHTTPTests(unittest.TestCase):
         connection.close()
         return result
 
+    def test_concierge_handoff_requires_same_origin_and_member_session(self):
+        with (
+            patch.object(Handler, "same_origin_request", return_value=True),
+            patch.object(Handler, "member_id", return_value=None),
+        ):
+            status, _, body = self.post("/api/member/concierge/handoff", {
+                "handoff_type": "program_plan",
+                "description": "Create a simple project plan",
+            })
+        self.assertEqual(status, 401)
+        self.assertIn("sign in", json.loads(body)["error"].lower())
+
+    def test_concierge_handoff_routes_to_program_creation_for_signed_member(self):
+        expected = {
+            "handoff": "program_creation_ai",
+            "result": {"status": "draft_for_review"},
+            "source_written": False,
+            "execution_enabled": False,
+            "deployment_enabled": False,
+        }
+        with (
+            patch.object(Handler, "same_origin_request", return_value=True),
+            patch.object(Handler, "member_id", return_value="11111111-1111-4111-8111-111111111111"),
+            patch.object(app.member_accounts, "initialize"),
+            patch.object(app.concierge_ai_bridge, "dispatch_handoff", return_value=expected) as dispatch,
+        ):
+            status, _, body = self.post("/api/member/concierge/handoff", {
+                "handoff_type": "program_plan",
+                "description": "Create a simple project plan",
+            })
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body), expected)
+        dispatch.assert_called_once()
+
+    def test_concierge_handoff_rejects_cross_origin_and_unknown_specialist(self):
+        with patch.object(Handler, "same_origin_request", return_value=False):
+            status, _, body = self.post("/api/member/concierge/handoff", {
+                "handoff_type": "program_plan",
+                "description": "Create a project plan",
+            })
+        self.assertEqual(status, 403)
+        self.assertIn("Cross-origin", json.loads(body)["error"])
+        with (
+            patch.object(Handler, "same_origin_request", return_value=True),
+            patch.object(Handler, "member_id", return_value="11111111-1111-4111-8111-111111111111"),
+            patch.object(app.member_accounts, "initialize"),
+            patch.object(app.concierge_ai_bridge, "dispatch_handoff", side_effect=app.concierge_ai_bridge.ConciergeHandoffError("Choose a valid handoff")),
+        ):
+            status, _, body = self.post("/api/member/concierge/handoff", {
+                "handoff_type": "execute_arbitrary_code",
+            })
+        self.assertEqual(status, 400)
+        self.assertIn("valid handoff", json.loads(body)["error"])
+
     def test_program_generation_checks_storage_before_external_model_call(self):
         payload = {
             "title": "Inventory Tool", "description": "Create a public inventory application",
