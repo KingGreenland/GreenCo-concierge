@@ -3,6 +3,7 @@ import base64
 import hashlib
 import io
 import json
+import math
 import re
 import secrets
 import uuid
@@ -32,6 +33,8 @@ def _uuid(value, label):
 def _json_safe(value, depth=0):
     if depth > 24:
         raise RecoveryError("Recovery data is nested too deeply.")
+    if isinstance(value, float) and not math.isfinite(value):
+        raise RecoveryError("Recovery data contains a non-finite number.")
     if value is None or isinstance(value, (str, int, float, bool)):
         return value
     if isinstance(value, dict):
@@ -113,6 +116,8 @@ def _decrypt_package(package, recovery_secret):
         raise
     except Exception as exc:
         raise RecoveryError("Recovery archive is corrupt or incomplete.") from exc
+    if not isinstance(manifest, dict):
+        raise RecoveryError("Recovery archive manifest must be an object.")
     if (manifest.get("format") != "greenco-concierge-recovery"
             or manifest.get("format_version") != FORMAT_VERSION
             or manifest.get("state_sha256") != hashlib.sha256(state_bytes).hexdigest()
