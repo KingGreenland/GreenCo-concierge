@@ -173,7 +173,7 @@ class ConciergeHTTPTests(unittest.TestCase):
         # preference resolver is exercised below.
         self._default_feature_patch.stop()
         with patch.object(app.member_accounts, "get_member", return_value={
-            "preferences": {"features": {"ai_assistance_enabled": True}}
+            "preferences": {"features": {"project_workspace_enabled": True}}
         }):
             self.assertTrue(app.member_feature_enabled("11111111-1111-4111-8111-111111111111", "ai_assistance_enabled"))
         with patch.object(app.member_accounts, "get_member", side_effect=RuntimeError("database unavailable")):
