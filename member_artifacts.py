@@ -95,7 +95,23 @@ def initialize():
         conn.execute("""
             CREATE INDEX IF NOT EXISTS member_artifacts_version_idx
             ON member_artifacts(member_id, filename_key, version_number DESC)
+        """
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS member_artifact_audit (
+                event_id BIGSERIAL PRIMARY KEY,
+                member_id UUID NOT NULL REFERENCES member_accounts(member_id) ON DELETE CASCADE,
+                artifact_id UUID NOT NULL,
+                filename VARCHAR(180) NOT NULL,
+                version_number INTEGER NOT NULL,
+                action VARCHAR(24) NOT NULL CHECK (action IN ('uploaded', 'deleted')),
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            )
         """)
+        conn.execute("""
+            CREATE INDEX IF NOT EXISTS member_artifact_audit_owner_created_idx
+            ON member_artifact_audit(member_id, created_at DESC)
+        """)
+)
 
 
 def _metadata(row):
@@ -143,6 +159,13 @@ def create_artifact(member_id, filename, media_type, data):
             artifact_id, owner, inspected["filename"], filename_key, version,
             inspected["media_type"], inspected["byte_length"], inspected["sha256"], encrypted,
         )).fetchone()
+    conn_context = None
+    # The artifact and its audit event are committed in the same database transaction.
+    with database.connection() as conn:
+        conn.execute("""
+            INSERT INTO member_artifact_audit(member_id, artifact_id, filename, version_number, action)
+            VALUES (%s,%s,%s,%s,'uploaded')
+        """, (owner, artifact_id, inspected["filename"], version))
     return _metadata(stored)
 
 
@@ -194,6 +217,30 @@ def delete_artifact(member_id, artifact_id):
         row = conn.execute("""
             DELETE FROM member_artifacts
             WHERE member_id=%s AND artifact_id=%s
-            RETURNING artifact_id
+            RETURNING artifact_id, filename, version_number
         """, (owner, identifier)).fetchone()
+        if row:
+            conn.execute("""
+                INSERT INTO member_artifact_audit(member_id, artifact_id, filename, version_number, action)
+                VALUES (%s,%s,%s,%s,'deleted')
+            """, (owner, row["artifact_id"], row["filename"], row["version_number"]))
     return str(row["artifact_id"]) if row else None
+
+
+def list_artifact_events(member_id):
+    owner = _member_id(member_id)
+    with database.connection() as conn:
+        rows = conn.execute("""
+            SELECT artifact_id, filename, version_number, action, created_at
+            FROM member_artifact_audit
+            WHERE member_id=%s
+            ORDER BY created_at DESC, event_id DESC
+            LIMIT 500
+        """, (owner,)).fetchall()
+    return [{
+        "artifact_id": str(row["artifact_id"]),
+        "filename": row["filename"],
+        "version_number": int(row["version_number"]),
+        "action": row["action"],
+        "created_at": row["created_at"],
+    } for row in rows]
