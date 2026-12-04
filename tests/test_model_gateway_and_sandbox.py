@@ -290,7 +290,7 @@ class SandboxRunnerTests(unittest.TestCase):
     def test_sandbox_rejects_invalid_unicode_before_provisioning(self):
         with patch.object(sandbox_runner, "status", return_value={"enabled": True}):
             with self.assertRaises(sandbox_runner.SandboxExecutionError):
-                sandbox_runner.execute_python("print('\\ud800')")
+                sandbox_runner.execute_python("print('\ud800')")
 
 if __name__ == "__main__":
     unittest.main()
