@@ -913,7 +913,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlparse(self.path).path.rstrip("/")
-        if path.startswith("/api/member/passkeys/"):
+        if path.startswith("/api/member/passkeys/") and not re.fullmatch(r"/api/member/passkeys/[0-9a-f]{64}", path):
             if not self.same_origin_request():
                 self.member_json_response(403, {"error": "Cross-origin request rejected"})
                 return
@@ -1526,6 +1526,9 @@ class Handler(BaseHTTPRequestHandler):
                     if not isinstance(payload, dict):
                         raise ValueError("Invalid account details.")
                     member_id = member_accounts.register(payload.get("email"), payload.get("password"), payload.get("full_name"))
+                    member_identity.initialize()
+                    member_identity.ensure_identity(member_id)
+                    member_identity.record_event(member_id, "signup")
                     token = member_accounts.create_session(member_id)
                     cookie = member_accounts.SESSION_COOKIE + "=" + token + "; Max-Age=" + str(member_accounts.SESSION_TTL_SECONDS) + "; Path=/; Secure; HttpOnly; SameSite=Strict"
                     self.member_json_response(201, {"created": True}, cookie)
@@ -1553,6 +1556,9 @@ class Handler(BaseHTTPRequestHandler):
                             ),
                         })
                         return
+                    member_identity.initialize()
+                    member_identity.ensure_identity(member_id)
+                    member_identity.record_event(member_id, "login")
                     token = member_accounts.create_session(member_id)
                     cookie = member_accounts.SESSION_COOKIE + "=" + token + "; Max-Age=" + str(member_accounts.SESSION_TTL_SECONDS) + "; Path=/; Secure; HttpOnly; SameSite=Strict"
                     self.member_json_response(200, {"signed_in": True}, cookie)
