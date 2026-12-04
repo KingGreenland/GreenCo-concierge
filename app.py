@@ -30,6 +30,7 @@ import model_gateway
 import specialist_agents
 import project_research
 import project_jobs
+import project_artifacts
 import concierge_evolution
 import connectivity_suggestions
 import email_service
@@ -441,6 +442,53 @@ class Handler(BaseHTTPRequestHandler):
                 })
             except Exception:
                 self.member_json_response(503, {"error": "AI assistant status is temporarily unavailable"})
+            return
+        project_artifacts_match = re.fullmatch(r"/api/member/projects/([0-9a-fA-F-]{36})/artifacts(?:/([0-9a-fA-F-]{36}))?", path)
+        if project_artifacts_match:
+            if not self.same_origin_request():
+                self.member_json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if rate_limited(self.client_address[0], bucket_name="member-project-artifacts-read", maximum=30):
+                self.member_json_response(429, {"error": "Project artifact request limit reached"})
+                return
+            try:
+                member_accounts.initialize()
+                member_id = self.member_id()
+                if not member_id:
+                    self.member_json_response(401, {"error": "Sign in to access project artifacts"})
+                    return
+                member_projects.initialize()
+                project_artifacts.initialize()
+                project_id, artifact_id = project_artifacts_match.groups()
+                if artifact_id:
+                    artifact = project_artifacts.get_artifact(member_id, project_id, artifact_id)
+                    if artifact is None:
+                        self.member_json_response(404, {"error": "Project artifact not found"})
+                        return
+                    filename = artifact["filename"]
+                    content = artifact["content"]
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/octet-stream")
+                    self.send_header("Content-Length", str(len(content)))
+                    self.send_header("Content-Disposition", 'attachment; filename="' + filename + '"')
+                    self.send_header("Cache-Control", "private, no-store")
+                    self.send_header("X-Content-Type-Options", "nosniff")
+                    self.send_header("Content-Security-Policy", "sandbox")
+                    self.send_header("Cross-Origin-Resource-Policy", "same-origin")
+                    self.send_header("Referrer-Policy", "no-referrer")
+                    self.end_headers()
+                    self.wfile.write(content)
+                else:
+                    artifacts = project_artifacts.list_artifacts(member_id, project_id)
+                    if artifacts is None:
+                        self.member_json_response(404, {"error": "Project not found"})
+                    else:
+                        self.member_json_response(200, {
+                            "artifacts": artifacts,
+                            "capabilities": project_artifacts.capability_status(),
+                        })
+            except Exception:
+                self.member_json_response(503, {"error": "Project artifacts are temporarily unavailable"})
             return
         code_sandbox_status_match = path == "/api/member/code-sandbox/status"
         if code_sandbox_status_match:
@@ -2031,6 +2079,76 @@ class Handler(BaseHTTPRequestHandler):
                 self.member_json_response(400, {"error": "The AI assistant request is invalid"})
             except Exception:
                 self.member_json_response(503, {"error": "AI assistant could not complete the request"})
+            return
+        project_artifact_upload_match = re.fullmatch(r"/api/member/projects/([0-9a-fA-F-]{36})/artifacts", path)
+        project_artifact_status_match = re.fullmatch(r"/api/member/projects/([0-9a-fA-F-]{36})/artifacts/([0-9a-fA-F-]{36})/status", path)
+        project_artifact_delete_match = re.fullmatch(r"/api/member/projects/([0-9a-fA-F-]{36})/artifacts/([0-9a-fA-F-]{36})", path)
+        if (self.command == "POST" and (project_artifact_upload_match or project_artifact_status_match)) or (self.command == "DELETE" and project_artifact_delete_match):
+            if not self.same_origin_request():
+                self.member_json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            bucket = "member-project-artifact-upload" if project_artifact_upload_match else "member-project-artifact-change"
+            maximum = 6 if project_artifact_upload_match else 12
+            if rate_limited(self.client_address[0], bucket_name=bucket, maximum=maximum):
+                self.member_json_response(429, {"error": "Project artifact action limit reached"})
+                return
+            try:
+                member_accounts.initialize()
+                member_id = self.member_id()
+                if not member_id:
+                    self.member_json_response(401, {"error": "Sign in to manage project artifacts"})
+                    return
+                member_projects.initialize()
+                project_artifacts.initialize()
+                if self.command == "DELETE" and project_artifact_delete_match:
+                    project_id, artifact_id = project_artifact_delete_match.groups()
+                    deleted = project_artifacts.delete_artifact(member_id, project_id, artifact_id)
+                    if not deleted:
+                        self.member_json_response(409, {"error": "Only draft or rejected artifacts can be deleted, and the artifact must belong to this project"})
+                    else:
+                        self.member_json_response(200, {"deleted": True})
+                    return
+                if project_artifact_status_match:
+                    payload = self.read_json(4000)
+                    if not isinstance(payload, dict) or payload.get("status") not in ("approved", "delivered", "rejected"):
+                        self.member_json_response(400, {"error": "Choose an allowed artifact status"})
+                        return
+                    project_id, artifact_id = project_artifact_status_match.groups()
+                    updated = project_artifacts.set_artifact_status(
+                        member_id, project_id, artifact_id, payload["status"], member_approved=True
+                    )
+                    if not updated:
+                        self.member_json_response(404, {"error": "Project artifact not found"})
+                    else:
+                        self.member_json_response(200, {"status": payload["status"]})
+                    return
+                project_id = project_artifact_upload_match.group(1)
+                content_length = int(self.headers.get("Content-Length", "0"))
+                if content_length > project_files.MAX_FILE_BYTES + 65536:
+                    self.member_json_response(413, {"error": "The artifact exceeds the 10 MB file limit"})
+                    return
+                body = self.read_raw_body(project_files.MAX_FILE_BYTES + 65536)
+                if body is None:
+                    self.member_json_response(400, {"error": "The artifact upload is empty or invalid"})
+                    return
+                filename, data, declared_type = project_files.parse_multipart_file(
+                    self.headers.get("Content-Type", ""), body
+                )
+                artifact = project_artifacts.create_artifact(
+                    member_id, project_id, filename, data, source="user"
+                )
+                if artifact is None:
+                    self.member_json_response(404, {"error": "Project not found"})
+                else:
+                    self.member_json_response(201, {"artifact": artifact})
+            except project_files.ProjectFileError as exc:
+                self.member_json_response(400, {"error": str(exc)})
+            except PermissionError as exc:
+                self.member_json_response(403, {"error": str(exc)})
+            except (ValueError, TypeError):
+                self.member_json_response(400, {"error": "The project artifact request is invalid"})
+            except Exception:
+                self.member_json_response(503, {"error": "The project artifact could not be saved"})
             return
         code_job_create_match = re.fullmatch(r"/api/member/projects/([0-9a-fA-F-]{36})/code-tests", path)
         code_job_cancel_match = re.fullmatch(r"/api/member/projects/([0-9a-fA-F-]{36})/code-tests/([0-9a-fA-F-]{36})", path)
