@@ -1,4 +1,5 @@
 import asyncio
+import hashlib
 import hmac
 import json
 import os
@@ -1134,6 +1135,9 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 if source_file.get("extension") != ".py":
                     self.member_json_response(415, {"error": "Only Python source files can be executed in this beta"})
+                    return
+                if hashlib.sha256(source_file["content"]).hexdigest() != source_file.get("sha256"):
+                    self.member_json_response(409, {"error": "The source file hash could not be verified"})
                     return
                 capability = sandbox_executor.capability_status()
                 if not capability["available"]:
