@@ -186,10 +186,7 @@ class ConciergeHTTPTests(unittest.TestCase):
             "requested_action": "Return approved capability information",
         }
         payload = json.dumps(message).encode()
-        with patch.object(Handler, "authorized", return_value=True), \\
-             patch.object(app.central_federation_worker, "initialize"), \\
-             patch.object(app.central_federation_worker.DatabasePeerConfigProvider, "list_peers", return_value={company_id: {}}), \\
-             patch.object(app.central_federation_worker, "enqueue_delivery", return_value={"message_id": message["message_id"], "status": "queued"}) as enqueue:
+        with patch.object(Handler, "authorized", return_value=True), patch.object(app.central_federation_worker, "initialize"), patch.object(app.central_federation_worker.DatabasePeerConfigProvider, "list_peers", return_value={company_id: {}}), patch.object(app.central_federation_worker, "enqueue_delivery", return_value={"message_id": message["message_id"], "status": "queued"}) as enqueue:
             connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
             connection.request("POST", "/api/admin/federation/peers/" + company_id + "/messages", body=payload, headers={
                 "Content-Type": "application/json", "Content-Length": str(len(payload)),
