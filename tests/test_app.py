@@ -205,6 +205,20 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertNotIn("attachment", headers.get("Content-Disposition", ""))
         self.assertIn("integrity check failed", json.loads(body)["error"])
 
+    def test_adaptive_extension_manager_page_is_served_and_uses_local_capability_profile(self):
+        status, headers, body = self.get("/extensions")
+        page = body.decode("utf-8")
+        self.assertEqual(status, 200)
+        self.assertIn("text/html", headers.get("Content-Type", ""))
+        self.assertIn("navigator.deviceMemory", page)
+        self.assertIn("navigator.hardwareConcurrency", page)
+        self.assertIn("greenco.local.extensions.v1", page)
+        self.assertIn("greenco.local.notes.v1", page)
+        self.assertIn("SHA-256", page)
+        self.assertIn("Batch Image Preview", page)
+        self.assertIn("does not transmit this profile", page)
+        self.assertIn('href="/extensions"', (app.ROOT / "index.html").read_text(encoding="utf-8"))
+
     def test_business_operations_page_exposes_private_project_workspace(self):
         status, _, body = self.get("/business-operations")
         page = body.decode("utf-8")
