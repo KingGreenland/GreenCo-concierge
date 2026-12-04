@@ -443,3 +443,36 @@ Group I remains **IN PROGRESS** until regression/browser/CodeQL checks pass. Nat
 - Plant Automation is planning/matching only. No PLC, HMI, SCADA, robot or machine connection is enabled.
 
 Group J remains **IN PROGRESS** pending exact-head regression, browser, PostgreSQL and CodeQL results, plus real deployment-edge and peer-pairing acceptance before any live federation is enabled.
+
+### 2.25 Greenmail, emergency handoff and complaint reporting — Group K
+
+**Defensive validation, send-consent repair and browser scenarios added; current CI execution pending.**
+
+**Greenmail / email**
+- Greenmail address formatting and local draft composition are available. Mailbox provisioning, inbound mail, Microsoft 365 and other provider adapters are not connected. Domain ownership is not verified; the page explicitly describes addresses as previews.
+- Outbound SMTP can operate only when trusted SMTP settings are configured. Every send requires a signed-in member, a recipient-specific `email_account` send grant, explicit per-message send confirmation and separate approval of any possible delivery cost.
+- The UI now requires the grant ID and both confirmations, checks member sign-in and SMTP configuration, and resets confirmations after every attempt. The API passes both approval booleans to the service. The previous UI owner-only status did not match the member-grant API and could enable a send button without the required grant; that mismatch is corrected.
+- SMTP uses STARTTLS, validates host/sender/port and requires SMTP username/password to be configured together. Status reports configured settings, not a successful live SMTP connection.
+
+**Emergency profile / dispatcher handoff**
+- Emergency profile values are encrypted by the member account storage layer, member-scoped, require explicit consent to save/use, and can be deleted by the owning member.
+- The emergency page links to the device's normal `tel:911` dialer. It does not place calls in the background, contact dispatch, claim dispatch confirmation or transmit GPS coordinates to GreenCo.
+- Device location is requested only after a human presses the location button. Coordinates are placed in the local dispatcher statement, marked approximate/client-reported and kept separate from the saved street address. No location POST or location history is created.
+- Emergency profile validation now rejects hidden control characters. Dispatcher location timestamps must be timezone-aware ISO 8601 and are explicitly marked as client-reported/unverified.
+
+**Complaint reporting**
+- Public complaint intake remains disabled unless the owner explicitly enables it. When enabled, report fields, evidence content/metadata and audit details are encrypted before storage; evidence scanning is fail-closed.
+- Reporter authority-disclosure consent is a strict boolean. An administrator can record a disclosure decision only when consent exists, but the action records a decision and does not transmit report data to an authority.
+- Complaint text supports ordinary multiline descriptions while rejecting hidden controls. Incident type, currency code, status, audit actors and disclosure fields are type-checked. Evidence base64 size is bounded before decoding.
+
+**Acceptance coverage added**
+- Browser test checks Greenmail address preview, draft template and disabled sending when no provider is configured.
+- Browser test signs in a synthetic member, saves an emergency profile, requests one-time device location, prepares dispatcher notes, verifies the `tel:911` link and confirms that no POST/call is made.
+- Unit tests cover SMTP config and cost approval, email controls, emergency profile controls/timestamps, complaint incident/currency types, bounded evidence payloads and audit input validation.
+
+**Not implemented / blocked**
+- No hosted Greenmail mailbox, inbound email, external mail provider connection, SMS, push notification, automated notification service or phone-call integration is deployed.
+- No emergency call is placed and no AI system diagnoses or dispatches. Humans must contact emergency services directly.
+- Complaint intake/evidence storage remains disabled by default; no report is automatically sent to police, regulators or any third party.
+
+Group K remains **IN PROGRESS** until exact-head regression, browser, PostgreSQL and CodeQL results pass and any configured provider is separately verified in an approved non-production environment.
