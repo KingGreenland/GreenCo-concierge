@@ -272,6 +272,21 @@ SCHEMA_STATEMENTS = (
     "CREATE INDEX IF NOT EXISTS ip_clearance_events_product_idx ON ip_clearance_events (product_id, created_at DESC)",
     "ALTER TABLE ip_clearance_cases ADD COLUMN IF NOT EXISTS independent_review_summary TEXT",
     "ALTER TABLE ip_clearance_cases ADD COLUMN IF NOT EXISTS independent_review_sources TEXT NOT NULL DEFAULT '[]'",
+    """
+    CREATE TABLE IF NOT EXISTS program_artifacts (
+        artifact_id VARCHAR(36) PRIMARY KEY,
+        owner_email VARCHAR(180) NOT NULL,
+        title VARCHAR(160) NOT NULL,
+        language VARCHAR(24) NOT NULL,
+        filename VARCHAR(180) NOT NULL,
+        source_text TEXT NOT NULL,
+        source_sha256 CHAR(64) NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        expires_at TIMESTAMPTZ NOT NULL DEFAULT NOW() + INTERVAL '30 days'
+    )
+    """,
+    "CREATE INDEX IF NOT EXISTS program_artifacts_owner_created_idx ON program_artifacts (owner_email, created_at DESC)",
+    "CREATE INDEX IF NOT EXISTS program_artifacts_expiry_idx ON program_artifacts (expires_at)",
 )
 
 
@@ -1132,3 +1147,37 @@ def production_release_decision(product_id):
     if case is None:
         return {"allowed": False, "decision_status": "blocked", "reasons": ["No IP clearance case exists"]}
     return case["gate"]
+
+
+
+def create_program_artifact(data):
+    """Persist a generated source artifact under the authenticated owner account."""
+    required = ("artifact_id", "owner_email", "title", "language", "filename", "source_text", "source_sha256")
+    if any(not isinstance(data.get(key), str) or not data[key].strip() for key in required):
+        raise ValueError("Program artifact fields are incomplete")
+    if len(data["source_text"].encode("utf-8")) > 100_000:
+        raise ValueError("Program artifact exceeds the storage limit")
+    with connection() as conn:
+        return conn.execute(
+            """
+            INSERT INTO program_artifacts (
+                artifact_id, owner_email, title, language, filename, source_text, source_sha256
+            ) VALUES (%s, %s, %s, %s, %s, %s, %s)
+            RETURNING artifact_id, title, language, filename, source_sha256, created_at, expires_at
+            """,
+            tuple(data[key] for key in required),
+        ).fetchone()
+
+
+def get_program_artifact(artifact_id, owner_email):
+    """Fetch an unexpired artifact only for the owner who created it."""
+    with connection() as conn:
+        return conn.execute(
+            """
+            SELECT artifact_id, owner_email, title, language, filename,
+                   source_text, source_sha256, created_at, expires_at
+            FROM program_artifacts
+            WHERE artifact_id = %s AND owner_email = %s AND expires_at > NOW()
+            """,
+            (artifact_id, owner_email),
+        ).fetchone()
