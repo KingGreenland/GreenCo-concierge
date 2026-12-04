@@ -1470,7 +1470,7 @@ class Handler(BaseHTTPRequestHandler):
                     if not isinstance(details, str) or len(details) > 2000:
                         self.member_json_response(400, {"error": "Task details must be 2000 characters or fewer"})
                         return
-                    if priority not in {"low", "normal", "high"}:
+                    if not isinstance(priority, str) or priority not in {"low", "normal", "high"}:
                         self.member_json_response(400, {"error": "Choose low, normal or high priority"})
                         return
                     task = database.create_concierge_task(
@@ -1479,7 +1479,7 @@ class Handler(BaseHTTPRequestHandler):
                     self.member_json_response(201, {"task": task})
                 else:
                     status = payload.get("status")
-                    if status not in {"open", "in_progress", "blocked", "completed", "cancelled"}:
+                    if not isinstance(status, str) or status not in {"open", "in_progress", "blocked", "completed", "cancelled"}:
                         self.member_json_response(400, {"error": "Choose a supported task status"})
                         return
                     task = database.update_concierge_task(task_match.group(1), member_id, status=status)
