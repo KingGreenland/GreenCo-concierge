@@ -220,3 +220,10 @@ All standing constraints remain: $300 initial capital ceiling; no spending, paid
 - Consolidated review PR #34 is open as a draft from `feature/final-program-readiness-and-central-connector` to `main`, head `b05f043f7164edf8eb8bab1d53fa747058d2d3ec`, 344 commits / 123 changed files. GitHub currently reports it as not mergeable; it is not ready for release.
 - The corrected PR #33 candidate `0a6e845` passed tests #697 and CodeQL #130. Its current branch head advanced through ten further commits to `d1d2c259` and the audit-log commit `b05f043`; no CI runs are currently recorded for that newer head. Do not call the current consolidated head tested until exact-head workflows pass.
 - No production merge, deploy, payment activation or spending occurred in this checkpoint.
+
+
+## December 4, 2026 — consolidated PR conflict status
+
+- PR #34 now includes the main audit rule/register and reconciled README/release-status content in its feature branch. The current branch head is `819ec6c697b0929ebe9036234dd89aee0fd6b249`.
+- GitHub still reports PR #34 as `mergeable=false`. Documentation synchronization alone did not clear the conflict state. A proper branch rebase/merge or an explicit conflict-resolution commit is still required.
+- Feature-branch push triggers for the regression and CodeQL workflows have been broadened to all branches. No workflow run is yet recorded for the current head; do not treat it as tested.
