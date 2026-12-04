@@ -68,7 +68,7 @@ def _intent(message):
         ("operations", r"\b(business operations|plant automation|workflow automation|cad|manufacturing workflow)\b"),
         ("bidding", r"\b(bid|bidding|auction)\b"),
         ("games", r"\b(game|gaming|game creator)\b"),
-        ("vendors", r"\b(vendor|supplier|collaborat|developer network)\b"),
+        ("vendors", r"\b(vendor|supplier|collaborat|developer network|creator network)\b"),
         ("creators", r"\b(creator agent|creator studio|automation|design a product)\b"),
         ("products", r"\b(shop|shopping|products?|buy|purchase|store|marketplace)\b"),
         ("funding", r"\b(funding|invest|investment|market|capital|finance)\b"),
