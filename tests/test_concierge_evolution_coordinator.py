@@ -32,6 +32,14 @@ class ConciergeEvolutionCoordinatorTests(unittest.TestCase):
         with self.assertRaises(EvolutionRequestError):
             assess_discrepancies({"items":[self.item(),self.item()]})
 
+    def test_video_gap_routes_to_joint_research_and_coding_cycle(self):
+        result = assess_discrepancies({"items":[self.item(id="VIDEO-1", **{"class":"motion_realism_gap"})]})
+        package = result["work_packages"][0]
+        self.assertEqual(package["specialist"], "motion_researcher_and_renderer_engineer")
+        self.assertIn("coding_ai_proposes_and_writes_a_scoped_renderer_or_pipeline_change", package["collaboration_sequence"])
+        self.assertIn("media_qa_compares_blinded_before_after_frames_and_motion_sequences", package["collaboration_sequence"])
+        self.assertTrue(package["depends_on_human_approval"])
+
     def test_unbounded_or_boolean_scores_rejected(self):
         with self.assertRaises(EvolutionRequestError):
             assess_discrepancies({"items":[self.item(impact=True)]})
