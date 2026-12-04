@@ -55,7 +55,7 @@ Optional bounded settings:
 - \`CODE_SANDBOX_COMMAND_TIMEOUT_SECONDS\` — 1 to 300, default 120
 - \`CODE_SANDBOX_MAX_OUTPUT_BYTES\` — 1 KB to 1 MB, default 256 KB
 
-The API refuses to queue jobs unless the worker and all owner approvals are enabled. A plan selection is not itself spending approval. GreenCo's standing rule remains no purchase or paid service activation without explicit owner approval.
+The API refuses to queue jobs unless the worker heartbeat is fresh and all owner approvals are enabled. A plan selection is not itself spending approval. GreenCo's standing rule remains no purchase or paid service activation without explicit owner approval.
 
 ## Worker deployment
 
@@ -65,7 +65,7 @@ The worker is not currently deployed or configured in Render. After owner approv
 python sandbox_worker.py
 \`\`\`
 
-Configure the environment variables above on the worker only. Do not put the Render API key in the web browser, project source, sandbox image, or sandbox environment. Do not expose the worker as a public web service. The worker polls the PostgreSQL queue, claims jobs using \`FOR UPDATE SKIP LOCKED\`, and reclaims expired leases at most once.
+Configure the approval flags and non-secret resource settings on the worker, and keep the Render API key on the worker only. Do not put the Render API key in the web service, browser, project source, sandbox image, or sandbox environment. Do not expose the worker as a public web service. The worker polls the PostgreSQL queue, claims jobs using \`FOR UPDATE SKIP LOCKED\`, and reclaims expired leases at most once.
 
 ## Current limitations
 
