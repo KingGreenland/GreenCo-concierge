@@ -353,3 +353,8 @@ Member projects include a scholarly research panel backed by Crossref, arXiv and
 ## Isolated code testing
 
 The member project workspace now includes a gated Python/JavaScript code-testing panel, a durable PostgreSQL job queue and a separate Render Sandboxes worker. Customer code is never run in the public web process. Sandboxes use deny-all network policy, fixed validation commands, bounded input/output/runtime and no GreenCo secrets. This remains disabled until owner approval, a private Render sandbox group, imported runtime image, compute plan and separate worker are configured. See [CODE_SANDBOX.md](CODE_SANDBOX.md).
+
+
+## Versioned project artifacts
+
+Members can upload private source, document, image and CAD files into a project artifact library. Repeated filenames create retained versions; each version has a hash, status and download-only route. Members explicitly approve, reject or mark approved files delivered. New files remain unscanned, are never executed or sent to AI, and are not treated as production releases. See [PROJECT_ARTIFACTS.md](PROJECT_ARTIFACTS.md).

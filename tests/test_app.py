@@ -551,6 +551,95 @@ class ConciergeHTTPTests(unittest.TestCase):
             delete.assert_called_once_with(member_id, project_id, job_id)
             connection.close()
 
+    def test_member_workspace_page_exposes_versioned_artifact_panel(self):
+        status, _, body = self.get("/member")
+        page = body.decode("utf-8")
+        self.assertEqual(status, 200)
+        self.assertIn("Versioned project artifacts", page)
+        self.assertIn("Upload new artifact version", page)
+        self.assertIn("Approve draft", page)
+        self.assertIn("Mark delivered", page)
+
+    def test_member_project_artifact_list_is_authenticated_and_scoped(self):
+        member_id = "11111111-1111-4111-8111-111111111111"
+        project_id = "22222222-2222-4222-8222-222222222222"
+        artifacts = [{"artifact_id": "33333333-3333-4333-8333-333333333333", "filename": "main.py", "version": 1}]
+        with patch.object(app.member_accounts, "initialize"), patch.object(app.member_projects, "initialize"), patch.object(app.project_artifacts, "initialize"), patch.object(Handler, "member_id", return_value=member_id), patch.object(app.project_artifacts, "list_artifacts", return_value=artifacts) as listing, patch.object(app.project_artifacts, "capability_status", return_value={"private_versioned_artifacts": True}), patch("app.rate_limited", return_value=False):
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("GET", "/api/member/projects/" + project_id + "/artifacts")
+            response = connection.getresponse()
+            data = json.loads(response.read())
+            self.assertEqual(response.status, 200)
+            self.assertEqual(data["artifacts"], artifacts)
+            listing.assert_called_once_with(member_id, project_id)
+            connection.close()
+
+    def test_member_project_artifact_upload_uses_private_authenticated_member(self):
+        member_id = "11111111-1111-4111-8111-111111111111"
+        project_id = "22222222-2222-4222-8222-222222222222"
+        boundary = "greenco-artifact-test"
+        body = (
+            "--" + boundary + "\r\n"
+            'Content-Disposition: form-data; name="file"; filename="main.py"\r\n'
+            "Content-Type: text/plain\r\n\r\n"
+            "print('hello')\r\n"
+            "--" + boundary + "--\r\n"
+        ).encode()
+        artifact = {"artifact_id": "33333333-3333-4333-8333-333333333333", "filename": "main.py", "version": 1, "status": "draft"}
+        with patch.object(app.member_accounts, "initialize"), patch.object(app.member_projects, "initialize"), patch.object(app.project_artifacts, "initialize"), patch.object(Handler, "member_id", return_value=member_id), patch.object(app.project_files, "parse_multipart_file", return_value=("main.py", b"print('hello')", "text/plain")) as parse, patch.object(app.project_artifacts, "create_artifact", return_value=artifact) as create, patch("app.rate_limited", return_value=False):
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("POST", "/api/member/projects/" + project_id + "/artifacts", body=body, headers={"Content-Type": "multipart/form-data; boundary=" + boundary, "Content-Length": str(len(body)), "Origin": self.base_url})
+            response = connection.getresponse()
+            data = json.loads(response.read())
+            self.assertEqual(response.status, 201)
+            self.assertEqual(data["artifact"], artifact)
+            parse.assert_called_once()
+            create.assert_called_once_with(member_id, project_id, "main.py", b"print('hello')", source="user")
+            connection.close()
+
+    def test_member_project_artifact_approval_and_deletion_are_owner_scoped(self):
+        member_id = "11111111-1111-4111-8111-111111111111"
+        project_id = "22222222-2222-4222-8222-222222222222"
+        artifact_id = "33333333-3333-4333-8333-333333333333"
+        payload = json.dumps({"status": "approved"}).encode()
+        with patch.object(app.member_accounts, "initialize"), patch.object(app.member_projects, "initialize"), patch.object(app.project_artifacts, "initialize"), patch.object(Handler, "member_id", return_value=member_id), patch.object(app.project_artifacts, "set_artifact_status", return_value=True) as approve, patch("app.rate_limited", return_value=False):
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("POST", "/api/member/projects/" + project_id + "/artifacts/" + artifact_id + "/status", body=payload, headers={"Content-Type": "application/json", "Content-Length": str(len(payload)), "Origin": self.base_url})
+            response = connection.getresponse()
+            data = json.loads(response.read())
+            self.assertEqual(response.status, 200)
+            self.assertEqual(data["status"], "approved")
+            approve.assert_called_once_with(member_id, project_id, artifact_id, "approved", member_approved=True)
+            connection.close()
+
+        with patch.object(app.member_accounts, "initialize"), patch.object(app.member_projects, "initialize"), patch.object(app.project_artifacts, "initialize"), patch.object(Handler, "member_id", return_value=member_id), patch.object(app.project_artifacts, "delete_artifact", return_value=True) as delete, patch("app.rate_limited", return_value=False):
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("DELETE", "/api/member/projects/" + project_id + "/artifacts/" + artifact_id, headers={"Origin": self.base_url})
+            response = connection.getresponse()
+            data = json.loads(response.read())
+            self.assertEqual(response.status, 200)
+            self.assertTrue(data["deleted"])
+            delete.assert_called_once_with(member_id, project_id, artifact_id)
+            connection.close()
+
+    def test_member_project_artifact_download_is_attachment_only(self):
+        member_id = "11111111-1111-4111-8111-111111111111"
+        project_id = "22222222-2222-4222-8222-222222222222"
+        artifact_id = "33333333-3333-4333-8333-333333333333"
+        artifact = {"filename": "main.py", "content": b"print('hello')"}
+        with patch.object(app.member_accounts, "initialize"), patch.object(app.member_projects, "initialize"), patch.object(app.project_artifacts, "initialize"), patch.object(Handler, "member_id", return_value=member_id), patch.object(app.project_artifacts, "get_artifact", return_value=artifact) as get_artifact, patch("app.rate_limited", return_value=False):
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("GET", "/api/member/projects/" + project_id + "/artifacts/" + artifact_id)
+            response = connection.getresponse()
+            body = response.read()
+            self.assertEqual(response.status, 200)
+            self.assertEqual(body, b"print('hello')")
+            self.assertEqual(response.getheader("Content-Type"), "application/octet-stream")
+            self.assertIn("attachment", response.getheader("Content-Disposition"))
+            self.assertEqual(response.getheader("X-Content-Type-Options"), "nosniff")
+            get_artifact.assert_called_once_with(member_id, project_id, artifact_id)
+            connection.close()
+
     def test_federation_peer_registry_requires_owner_authentication(self):
         with patch.object(Handler, "authorized", return_value=False):
             connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)

@@ -35,7 +35,11 @@ TEXT_TYPES = {
     ".py": "text/plain", ".js": "text/plain", ".html": "text/plain",
     ".css": "text/plain", ".xml": "text/plain", ".dxf": "text/plain",
     ".step": "text/plain", ".stp": "text/plain", ".obj": "text/plain",
-    ".mtl": "text/plain",
+    ".mtl": "text/plain", ".svg": "text/plain", ".scad": "text/plain",
+    ".toml": "text/plain", ".ts": "text/plain", ".jsx": "text/plain",
+    ".tsx": "text/plain", ".c": "text/plain", ".h": "text/plain",
+    ".cpp": "text/plain", ".java": "text/plain", ".go": "text/plain",
+    ".rs": "text/plain", ".gcode": "text/plain",
 }
 BINARY_TYPES = {
     ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",

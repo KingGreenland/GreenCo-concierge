@@ -98,9 +98,9 @@ A feature is not production-ready merely because its source exists or unit tests
 - [~] **P2.4 Research/source foundation.** Crossref, arXiv and Europe PMC scholarly search; dated citation metadata, DOI/source URLs, conservative license classification, bounded abstract excerpts, private tenant-scoped source registry and untrusted-source markers.
   - Remaining: general web/news/patent/regulation/market connectors, safe URL import/extraction, citation verification/conflict resolution, and consent-governed research-agent context. External instructions remain untrusted data.
 - [~] **P2.5 Isolated code sandbox foundation.** A separate Render Sandbox worker, durable tenant-scoped job queue, fixed Python/Node validation tasks, bounded source/output/runtime, deny-all egress, no credentials passed to the sandbox, heartbeat-gated queueing, a PostgreSQL-enforced global concurrency cap and terminate-after-job cleanup. Runtime remains disabled until explicit owner approval and a private imported image/group are configured.
-  - Remaining: exact-head CI, actual staging sandbox acceptance after spend approval, attachment malware-scan integration, artifact transfer/storage, additional language runtimes and cleanup/timeout drills.
-- [ ] **P2.6 Delivery/quality gates.** Source/editable files, build/run instructions, dependencies/licenses, test report, limitations and change log.
-  - Pass when: every promised deliverable opens/runs and satisfies approved acceptance tests or is marked incomplete.
+  - Remaining: exact-head CI, actual staging sandbox acceptance after spend approval, attachment malware-scan integration, sandbox output artifact transfer, additional language runtimes and cleanup/timeout drills.
+- [~] **P2.6 Versioned artifact and delivery foundation.** Private member/project artifact store, filename version history, SHA-256 hashes, download-only responses, explicit member approval/rejection/delivery states and deletion of draft/rejected versions.
+  - Remaining: AI-generated artifact manifests, sandbox output transfer, malware scanning, automated validation/test reports, CAD/image previews, build/run instructions and dependency/license reports. Approval is not patent clearance or production release.
 - [ ] **P2.7 Business Operations automation intake.** Candidate now captures creation source mode, selected automation/CAD/visual/plant capabilities, target systems and desired export formats, then creates a deterministic capability plan.
   - Pass when: exact-head CI passes and the intake is connected to approved vision/CAD/workflow adapters, isolated artifact generation, validation and downloadable deliverables. Current implementation is planning-only.
 
@@ -364,3 +364,20 @@ Next stage after scholarly connector acceptance: Stage 5 isolated code execution
 - [ ] Add generated artifact manifests, output retrieval/size scanning, artifact registry, downloadable files and delivery/quality gates.
 
 Next stage after code-test acceptance: Stage 6 artifact generation and versioned artifact storage, then CAD/visual/automation adapters. Keep all execution and deployment approval-gated.
+
+
+
+### Stage 6 — Versioned project artifacts and delivery workflow
+- [x] Add private PostgreSQL artifact storage with member/project isolation and project/member quotas.
+- [x] Add version history per filename, SHA-256, source metadata, timestamps and status.
+- [x] Add attachment-only downloads with nosniff and sandbox content policy; no inline preview or public URLs.
+- [x] Add explicit member approval, rejection and delivered states; preserve approved/delivered records and allow draft/rejected deletion.
+- [x] Extend supported source/CAD text formats and add a customer-facing artifact/version panel.
+- [x] Add authenticated list/upload/download/status/delete APIs and PostgreSQL/HTTP/UI tests.
+- [x] Document format, storage and approval boundaries in PROJECT_ARTIFACTS.md.
+- [ ] Exact-head regression, PostgreSQL integration and CodeQL acceptance.
+- [ ] Connect model-generated file manifests to artifact storage.
+- [ ] Add safe sandbox output transfer, malware scanning, validation reports and artifact provenance.
+- [ ] Add CAD/3D/image previewers and customer delivery packaging; keep production release behind IP/patent and safety gates.
+
+Next stage: connect the model gateway to structured multi-file generation, then transfer generated outputs through isolated validation into the artifact registry. No automatic production or customer release.
