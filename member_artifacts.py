@@ -95,7 +95,7 @@ def initialize():
         conn.execute("""
             CREATE INDEX IF NOT EXISTS member_artifacts_version_idx
             ON member_artifacts(member_id, filename_key, version_number DESC)
-        """
+        """)
         conn.execute("""
             CREATE TABLE IF NOT EXISTS member_artifact_audit (
                 event_id BIGSERIAL PRIMARY KEY,
@@ -111,7 +111,6 @@ def initialize():
             CREATE INDEX IF NOT EXISTS member_artifact_audit_owner_created_idx
             ON member_artifact_audit(member_id, created_at DESC)
         """)
-)
 
 
 def _metadata(row):
