@@ -496,3 +496,28 @@ The final source audit added the complete program inventory beyond the first web
 The Program Studio browser polling code had a missing `sleep` helper and uninitialized active run ID. Both were corrected. A virtual Playwright test now mocks artifact generation, asynchronous status polling and cancellation, then asserts the cancellation endpoint is called and the run reaches a cancelled terminal state. Additional browser tests cover funding-category filters, a synthetic reference-FX response, planning-only bidding, and local SHA-256 file hashing.
 
 The regression workflow now discovers root-level and `tests/` test modules; stale workflow runs are superseded through concurrency cancellation. Exact-head regression, browser smoke, disposable PostgreSQL member acceptance and CodeQL remain queued/pending. No current exact-head pass is claimed. The current release remains IN PROGRESS.
+
+
+### 2.26 IP clearance and independent preliminary review — Group L
+
+**Validation hardening and test-discovery repair added; current CI execution pending.**
+
+- Product IP clearance cases are stored with a deterministic release gate. Missing or inconsistent rights status, ownership evidence, confidentiality/public-disclosure review, freedom-to-operate review, counsel reference, implementation verification or owner approval keeps release blocked.
+- The external reviewer is a separate AI review service using public web search and only non-secret case metadata. Its instructions explicitly prohibit legal advice, definitive patentability/novelty claims or a guaranteed freedom-to-operate conclusion. A passing result is preliminary only; qualified counsel and creator/owner approvals remain separate.
+- Model usage is disabled by default. A new owner-controlled `IP_GUARD_USAGE_ENABLED=true` flag is required in addition to the service token, explicit model name, API key and HTTPS main-service URL. No model call or paid usage is possible while this flag is false.
+- The precheck now requires literal boolean evidence flags, matching rights/protection route, non-empty product and counsel references, and a bounded jurisdiction text field matching the actual database schema.
+- Database write boundaries now validate product IDs/names, creator references, actor types, status enums, booleans, text fields, reviewer references/sources and allowed field names. Unknown fields and malformed types are rejected rather than silently ignored.
+- No confidential drawings, source code, credentials or private documents are sent to the external reviewer.
+
+**Defects corrected**
+- The reviewer precheck previously required `jurisdictions` to be a list even though the database stores it as text; no real case could pass that gate. It now validates the persisted text representation.
+- Root-level IP reviewer tests were outside the configured `tests/` discovery directory. They are now copied into `tests/test_ip_guard_service.py`, with added tests for the explicit cost gate, HTTPS requirement and strict evidence booleans.
+- Added `tests/test_ip_clearance_database.py` to cover database-boundary validation without requiring a live database.
+- Root-level infrastructure, participation-ledger and revenue-share regression suites were also copied under `tests/` so the configured CI discovery actually runs them. The older root `test_app.py` was not duplicated because a newer `tests/test_app.py` already exists.
+
+**Not accepted / blocked**
+- No external model review has been run, no OpenAI API key or IP reviewer token has been configured, and the usage flag remains disabled.
+- No patent attorney, independent law firm, public patent database subscription or human reviewer has been engaged.
+- AI review output is not legal clearance. Product publication must remain blocked until the documented legal/counsel and owner release gates are satisfied.
+
+Group L remains **IN PROGRESS** until the current regression, browser and CodeQL checks pass and the IP gate is tested with synthetic fixtures. External legal review and any paid provider usage require separate explicit approval.
