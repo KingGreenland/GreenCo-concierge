@@ -50,6 +50,10 @@ class CapabilityPlanningTests(unittest.TestCase):
         with self.assertRaisesRegex(capabilities.CapabilityRequestError, "credentials"):
             self.plan(description="Connect with api_key=abc123")
 
+    def test_credentials_are_rejected_in_target_system_labels(self):
+        with self.assertRaisesRegex(capabilities.CapabilityRequestError, "credentials"):
+            self.plan(target_systems=["api_key=abc123"])
+
     def test_invalid_source_mode_is_rejected(self):
         with self.assertRaises(capabilities.CapabilityRequestError):
             self.plan(source_mode="arbitrary_upload")
