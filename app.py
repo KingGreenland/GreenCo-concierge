@@ -39,6 +39,7 @@ import business_concierge_federation
 import business_tenants
 import secure_concierge_transport
 import central_federation_worker
+import finance_data
 from dataclasses import asdict
 from program_creation_ai import ProgramRequestError, ProgramSafetyBlock, create_program_plan
 
@@ -214,6 +215,23 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urlparse(self.path).path.rstrip("/") or "/"
+        if path == "/api/finance/status":
+            self.json_response(200, {"fx_reference_converter": True, "market_data": finance_data.market_data_status(),
+                                     "brokerage": False, "trading": False, "money_movement": False})
+            return
+        if path == "/api/finance/fx":
+            params = parse_qs(urlparse(self.path).query)
+            try:
+                amount = params.get("amount", [""])[0]
+                base = params.get("base", ["USD"])[0]
+                quote_currency = params.get("quote", ["EUR"])[0]
+                result = finance_data.convert_currency(amount, base, quote_currency)
+                self.json_response(200, result)
+            except finance_data.FinanceDataError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception:
+                self.json_response(503, {"error": "Currency conversion is temporarily unavailable."})
+            return
         if path == "/api/admin/federation/peers":
             if not self.authorized():
                 self.json_response(401, {"error": "Administrator authentication required"})
