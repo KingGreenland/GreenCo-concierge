@@ -221,6 +221,10 @@ class SandboxRunnerTests(unittest.TestCase):
         class FakeOutput:
             data = "ignored"
 
+        class FakeNetworkPolicy:
+            def __init__(self, type):
+                self.type = type
+
         class FakeExit:
             exit_code = 1
 
@@ -250,6 +254,7 @@ class SandboxRunnerTests(unittest.TestCase):
         sandbox_module = types.ModuleType("render.sandbox")
         sandbox_module.SandboxExecOutput = FakeOutput
         sandbox_module.SandboxExecExit = FakeExit
+        sandbox_module.NetworkPolicy = FakeNetworkPolicy
 
         with patch.object(sandbox_runner, "status", return_value={"enabled": True}), \
              patch.dict(sys.modules, {"render": render_module, "render.sandbox": sandbox_module}):
