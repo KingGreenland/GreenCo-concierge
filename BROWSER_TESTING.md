@@ -4,7 +4,7 @@
 
 The browser-e2e GitHub Actions job runs Chromium against a fresh local instance of app.py. It does not use Render, production credentials, a production database, or paid AI/payment providers. Browser-originated requests to anything other than the local test server are blocked.
 
-The suite verifies primary public and gated page routes, internal link health, responsive rendering at 390px/768px/1440px, control inventories, and uncaught JavaScript runtime errors. A JSON report is uploaded as the greenco-browser-e2e-report workflow artifact.
+The suite verifies primary public and gated page routes, internal link health, responsive rendering at 390px/768px/1440px, control inventories, uncaught JavaScript runtime errors, and a disposable authenticated member flow (sign-up, project creation, preference persistence, sign-out/sign-in, and test-account deletion) against an ephemeral PostgreSQL service. A JSON report is uploaded as the greenco-browser-e2e-report workflow artifact.
 
 Run locally after installing requirements.txt and requirements-browser.txt and installing Chromium with:
 
