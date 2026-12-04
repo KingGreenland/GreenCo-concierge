@@ -19,6 +19,42 @@ class SelfImprovementTests(unittest.TestCase):
         self.assertEqual(item["gap_score"], 0.667)
         self.assertFalse(report["persistence"])
 
+    def test_persists_only_aggregate_counts_when_store_is_available(self):
+        class Store:
+            def __init__(self):
+                self.counts = {}
+            def record(self, domain, outcome):
+                self.counts[(domain, outcome)] = self.counts.get((domain, outcome), 0) + 1
+            def list_counts(self):
+                return dict(self.counts)
+
+        store = Store()
+        result = agent.record_outcome({
+            "domain": "platform_adaptation", "outcome": "blocked",
+            "issue": "Native build adapter unavailable",
+            "lesson": "Use an approved adapter",
+        }, store=store)
+        report = agent.capability_report(store=store)
+        item = next(x for x in report["domains"] if x["domain"] == "platform_adaptation")
+        self.assertTrue(result["durable"])
+        self.assertEqual(result["retention"], "postgresql_aggregate_only")
+        self.assertEqual(item["blocked"], 1)
+        self.assertEqual(report["persistence"], "postgresql_aggregate_only")
+        self.assertFalse(report["raw_learning_text_persisted"])
+        self.assertFalse(report["model_training"])
+
+    def test_storage_failure_does_not_claim_signal_was_recorded(self):
+        class BrokenStore:
+            def record(self, domain, outcome):
+                raise RuntimeError("database unavailable")
+
+        with self.assertRaisesRegex(agent.EvolutionRequestError, "event was not recorded"):
+            agent.record_outcome({
+                "domain": "general", "outcome": "failed",
+                "issue": "Build failed", "lesson": "Review dependency",
+            }, store=BrokenStore())
+        self.assertEqual(agent.capability_report()["signals_in_memory"], 0)
+
     def test_rejects_sensitive_learning_content(self):
         with self.assertRaises(agent.EvolutionRequestError):
             agent.record_outcome({
