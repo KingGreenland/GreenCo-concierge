@@ -47,7 +47,7 @@ def scan_bytes(data):
         with socket.socket(family, socktype, proto) as client:
             client.settimeout(TIMEOUT_SECONDS)
             client.connect((address, port))
-            client.sendall(b"zINSTREAM\\0")
+            client.sendall(b"zINSTREAM\0")
             for offset in range(0, len(data), CHUNK_SIZE):
                 chunk = bytes(data[offset:offset + CHUNK_SIZE])
                 client.sendall(len(chunk).to_bytes(4, "big") + chunk)
@@ -58,9 +58,9 @@ def scan_bytes(data):
                 if not block:
                     break
                 response.extend(block)
-                if b"\\0" in response or b"\\n" in response:
+                if b"\0" in response or b"\n" in response:
                     break
-        message = bytes(response).strip(b"\\0\\r\\n").decode("utf-8", "replace")
+        message = bytes(response).strip(b"\0\r\n").decode("utf-8", "replace")
         if message.endswith(": OK"):
             return {"status": "clean", "engine": "ClamAV", "detail": "No malware signature was detected."}
         if message.endswith(" FOUND"):
