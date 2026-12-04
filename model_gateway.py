@@ -242,7 +242,7 @@ def generate_concierge_reply(payload: dict, *, opener=None) -> dict:
                 for part in item.get("content", []):
                     if isinstance(part, dict) and part.get("type") == "output_text" and isinstance(part.get("text"), str):
                         parts.append(part["text"])
-        answer = "\\n".join(parts).strip()
+        answer = "\n".join(parts).strip()
     except (UnicodeDecodeError, json.JSONDecodeError, AttributeError, TypeError):
         raise ModelGatewayError("The model provider response was not in the expected format.") from None
     if not answer or len(answer) > 12_000:
