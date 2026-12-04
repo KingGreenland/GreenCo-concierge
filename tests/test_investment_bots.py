@@ -61,6 +61,32 @@ class InvestmentBotTests(unittest.TestCase):
         with self.assertRaises(InvestmentBotInputError):
             run_paper_backtest(rising_bars(), limits=RiskLimits(max_drawdown_fraction=0.9))
 
+    def test_order_size_is_capped_by_limit(self):
+        bars = rising_bars()
+        result = run_paper_backtest(
+            bars, "sma_crossover",
+            limits=RiskLimits(max_position_fraction=0.20, max_order_fraction=0.02)
+        )
+        for trade in result["trades"]:
+            # Approximate order notional is capped at 2% of starting equity on the first fills.
+            self.assertLessEqual(trade["quantity"] * trade["price"], 210.0)
+
+    def test_daily_loss_guard_halts_and_exits_simulated_position(self):
+        bars = [
+            {"timestamp": "1", "close": 100},
+            {"timestamp": "2", "close": 110},
+            {"timestamp": "3", "close": 120},
+            {"timestamp": "4", "close": 130},
+            {"timestamp": "5", "close": 100},
+        ]
+        result = run_paper_backtest(
+            bars, "momentum",
+            limits=RiskLimits(momentum_window=2, max_drawdown_fraction=0.50,
+                              max_daily_loss_fraction=0.10, max_order_fraction=0.05)
+        )
+        self.assertTrue(result["halted_by_daily_loss_or_drawdown"])
+        self.assertEqual(result["equity_curve"][-1]["position_value"], 0.0)
+
     def test_drawdown_guard_halts_simulated_new_positions(self):
         bars = [
             {"timestamp": "1", "close": 100},
