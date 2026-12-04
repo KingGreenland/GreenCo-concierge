@@ -81,7 +81,7 @@ class CentralConnectorTests(unittest.TestCase):
             "summary": "Quote 250 brackets",
             "requested_action": "Assess capability",
         })
-        # Extra fields are rejected before any network request.
+        # The signed transport returns a receipt only; it does not execute the requested action.
         self.assertTrue(result["received"])
         request, timeout = opener.requests[0]
         body = request.data
@@ -100,7 +100,7 @@ class CentralConnectorTests(unittest.TestCase):
         )
         with self.assertRaises(ConnectorError):
             connector.send_message(COMPANY, CONCIERGE, {
-                "message_id": "id", "message_type": "quote_request",
+                "message_id": "44444444-4444-4444-8444-444444444444", "message_type": "quote_request",
                 "reference_id": "r", "summary": "s", "requested_action": "a",
                 "plc_command": "run",
             })
