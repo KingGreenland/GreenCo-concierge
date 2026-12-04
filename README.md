@@ -331,3 +331,8 @@ This foundation does not yet generate or execute code. Learning and proposals ar
 ## Platform-wide GreenCo participation scope
 
 GreenCo's intended 5% participation is per transaction on income attributable to programs/products created or materially adapted through GreenCo, including verifiable monetization through outside sales channels, and on sales through or attributable to the GreenCo site, Concierge, marketplace or vendor network, whether produced internally or supplied by an outside vendor. Unrelated and unattributed income is excluded. Exact covered transaction types, attribution, reporting, evidence, refunds/disputes and settlement require accepted written agreements. This is not active collection: payment processing, transaction tracking, split settlement and payouts remain disabled pending legal/provider review, signed terms, technical verification and explicit owner approval.
+
+
+## Private project file and media intake
+
+The member workspace now accepts private project attachments across common image, video, audio, document, source/reference and CAD/3D formats. Files are tenant-scoped, validated, quota-limited and quarantined pending optional private ClamAV scanning. Downloads are owner-authorized attachments; uploads are never executed or made public. A clean malware verdict does not grant AI access. See [PROJECT_FILE_INTAKE.md](PROJECT_FILE_INTAKE.md) for supported types, limits, scanner configuration and remaining activation steps.
