@@ -388,6 +388,9 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertTrue(data["capabilities"]["creator_parametric_openscad_export"])
         self.assertFalse(data["capabilities"]["creator_vision_model"])
         self.assertFalse(data["capabilities"]["creator_live_plant_control"])
+        self.assertTrue(data["security"]["artifact_scanner"]["fail_closed"])
+        self.assertFalse(data["security"]["artifact_scanner"]["uploads_allowed_without_scan"])
+        self.assertEqual(data["security"]["evidence_upload_policy"], "fail_closed_scan_before_persist")
         self.assertEqual(headers.get("Cache-Control"), "no-store")
 
     def test_dashboard_is_served_and_warns_against_confidential_data(self):
