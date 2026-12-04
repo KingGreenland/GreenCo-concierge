@@ -30,6 +30,8 @@ class SandboxRunnerTests(unittest.TestCase):
         with self.assertRaises(sr.SandboxDisabled):
             sr.validate_config(approved_config(spend_approved=False))
         with self.assertRaises(sr.SandboxDisabled):
+            sr.validate_config(approved_config(worker_enabled=False))
+        with self.assertRaises(sr.SandboxDisabled):
             sr.validate_config(approved_config(group_id=""))
         with self.assertRaises(sr.SandboxDisabled):
             sr.validate_config(approved_config(image_id=""))
