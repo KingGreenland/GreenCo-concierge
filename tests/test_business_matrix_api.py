@@ -59,7 +59,7 @@ class BusinessMatrixAPITests(unittest.TestCase):
         member_id = "11111111-1111-4111-8111-111111111111"
         matrix = {"company_id": "22222222-2222-4222-8222-222222222222", "role": "owner"}
         payload = {"business_name": "Example Manufacturing", "concierge_name": "Example Concierge"}
-        with patch.object(app.member_accounts, "initialize"), patch.object(app.business_tenants, "initialize"), patch.object(Handler, "member_id", return_value=member_id), patch.object(app.business_tenants, "create_business", return_value=matrix) as create, patch("app.rate_limited", return_value=False):
+        with patch.object(app.member_accounts, "initialize"), patch.object(app.business_tenants, "initialize"), patch.object(Handler, "member_id", return_value=member_id), patch.object(app.business_tenants, "create_business", return_value=matrix) as create, patch.object(app.member_commercial, "ensure_member"), patch.object(app.member_commercial, "has_permission", return_value=True), patch.object(app.member_commercial, "associate_creation"), patch("app.rate_limited", return_value=False):
             status, data = self.request("POST", "/api/business-matrices", payload)
         self.assertEqual(status, 201)
         self.assertTrue(data["created"])
