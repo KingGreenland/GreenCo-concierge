@@ -237,16 +237,18 @@ class MemberAcceptance(unittest.TestCase):
                 self.assertEqual(deleted["status"], 200, deleted["body"])
                 self.assertEqual(self.api_json(page, "/api/member/me")["status"], 401)
         finally:
-            for context in (context_a, context_b):
+            for context in (context_a, context_b, context_anon):
                 if context:
                     context.close()
 
 
     def test_member_project_crud_isolation_and_approval_lifecycle(self):
         context_a, page_a = self.new_member_page()
-        context_b = page_b = None
+        context_b = page_b = context_anon = page_anon = None
         try:
             email_a, password_a = self.register(page_a, "project-owner")
+            context_anon, page_anon = self.new_member_page()
+            self.assertEqual(self.api_json(page_anon, "/api/member/projects")["status"], 401)
             context_b, page_b = self.new_member_page()
             email_b, password_b = self.register(page_b, "project-outsider")
 
@@ -263,6 +265,12 @@ class MemberAcceptance(unittest.TestCase):
             outsider_list = self.api_json(page_b, "/api/member/projects")
             self.assertEqual(owner_list["status"], 200)
             self.assertEqual(len(owner_list["body"]["projects"]), 1)
+            self.assertFalse(owner_list["body"]["capabilities"]["model_execution"])
+            self.assertFalse(owner_list["body"]["capabilities"]["code_execution"])
+            self.assertFalse(owner_list["body"]["capabilities"]["external_connectors"])
+            self.assertFalse(owner_list["body"]["capabilities"]["payments"])
+            self.assertFalse(owner_list["body"]["capabilities"]["deployment"])
+            self.assertFalse(owner_list["body"]["capabilities"]["external_actions_enabled"])
             self.assertEqual(outsider_list["status"], 200)
             self.assertEqual(outsider_list["body"]["projects"], [])
 
@@ -278,8 +286,13 @@ class MemberAcceptance(unittest.TestCase):
             )
             self.assertEqual(outsider_delete["status"], 404)
 
+            invalid = self.api_json(
+                page_a, "/api/member/projects", "POST",
+                {"title": "", "description": "Missing title should fail."},
+            )
+            self.assertEqual(invalid["status"], 400, invalid["body"])
             updated = self.api_json(
-                page_a, f"/api/member/projects/{project_id}", "PUT",
+                page_a, f"/api/member/projects/{project_id}", "PATCH",
                 {"title": "Revised synthetic project", "tags": ["revised"]},
             )
             self.assertEqual(updated["status"], 200, updated["body"])
@@ -343,123 +356,6 @@ class MemberAcceptance(unittest.TestCase):
                     context.close()
 
 
-
-    def test_member_project_api_isolation_lifecycle_and_approval(self):
-        context_a, page_a = self.new_member_page()
-        context_b = page_b = context_anon = page_anon = None
-        try:
-            email_a, password_a = self.register(page_a, "project-owner-a")
-            email_b, password_b = None, None
-
-            # Unauthenticated project listing is never public.
-            context_anon, page_anon = self.new_member_page()
-            self.assertEqual(self.api_json(page_anon, "/api/member/projects")["status"], 401)
-
-            context_b, page_b = self.new_member_page()
-            email_b, password_b = self.register(page_b, "project-owner-b")
-
-            created = self.api_json(
-                page_a, "/api/member/projects", "POST",
-                {
-                    "title": "Synthetic inventory application",
-                    "description": "Track stock, reorder points and reports.",
-                    "category": "software",
-                    "tags": ["inventory", "reporting"],
-                },
-            )
-            self.assertEqual(created["status"], 201, created["body"])
-            project_id = created["body"]["project"]["project_id"]
-            self.assertEqual(created["body"]["project"]["status"], "draft")
-
-            listing = self.api_json(page_a, "/api/member/projects")
-            self.assertEqual(listing["status"], 200)
-            self.assertEqual(len(listing["body"]["projects"]), 1)
-            self.assertFalse(listing["body"]["capabilities"]["model_execution"])
-            self.assertFalse(listing["body"]["capabilities"]["code_execution"])
-            self.assertFalse(listing["body"]["capabilities"]["external_connectors"])
-            self.assertFalse(listing["body"]["capabilities"]["payments"])
-            self.assertFalse(listing["body"]["capabilities"]["deployment"])
-            self.assertFalse(listing["body"]["capabilities"]["external_actions_enabled"])
-
-            # Another member cannot enumerate, read, update or delete this project.
-            self.assertEqual(self.api_json(page_b, "/api/member/projects")["body"]["projects"], [])
-            foreign_read = self.api_json(page_b, f"/api/member/projects/{project_id}")
-            self.assertEqual(foreign_read["status"], 404)
-            foreign_update = self.api_json(
-                page_b, f"/api/member/projects/{project_id}", "PATCH",
-                {"title": "Unauthorized overwrite"},
-            )
-            self.assertEqual(foreign_update["status"], 404, foreign_update["body"])
-            foreign_delete = self.api_json(
-                page_b, f"/api/member/projects/{project_id}", "DELETE", {},
-            )
-            self.assertEqual(foreign_delete["status"], 404, foreign_delete["body"])
-
-            # Owner can read and update; invalid input is rejected.
-            detail = self.api_json(page_a, f"/api/member/projects/{project_id}")
-            self.assertEqual(detail["status"], 200)
-            self.assertEqual(detail["body"]["project"]["title"], "Synthetic inventory application")
-            updated = self.api_json(
-                page_a, f"/api/member/projects/{project_id}", "PATCH",
-                {"title": "Revised inventory application", "tags": ["inventory", "verified"]},
-            )
-            self.assertEqual(updated["status"], 200, updated["body"])
-            self.assertEqual(updated["body"]["project"]["title"], "Revised inventory application")
-            invalid = self.api_json(
-                page_a, "/api/member/projects", "POST",
-                {"title": "", "description": "Missing title should fail."},
-            )
-            self.assertEqual(invalid["status"], 400, invalid["body"])
-
-            # Lifecycle is advisory state only; approval milestones require explicit member approval.
-            for status in ("requirements", "research", "scoped", "awaiting_approval"):
-                transition = self.api_json(
-                    page_a, f"/api/member/projects/{project_id}", "PUT", {"status": status},
-                )
-                self.assertEqual(transition["status"], 200, transition["body"])
-            blocked_approval = self.api_json(
-                page_a, f"/api/member/projects/{project_id}", "PUT", {"status": "approved"},
-            )
-            self.assertEqual(blocked_approval["status"], 403, blocked_approval["body"])
-            approved = self.api_json(
-                page_a, f"/api/member/projects/{project_id}", "PUT",
-                {"status": "approved", "member_approved": True, "note": "Synthetic owner approval."},
-            )
-            self.assertEqual(approved["status"], 200, approved["body"])
-            for status in ("building", "testing", "review"):
-                transition = self.api_json(
-                    page_a, f"/api/member/projects/{project_id}", "PUT", {"status": status},
-                )
-                self.assertEqual(transition["status"], 200, transition["body"])
-            blocked_delivery = self.api_json(
-                page_a, f"/api/member/projects/{project_id}", "PUT", {"status": "delivered"},
-            )
-            self.assertEqual(blocked_delivery["status"], 403, blocked_delivery["body"])
-            delivered = self.api_json(
-                page_a, f"/api/member/projects/{project_id}", "PUT",
-                {"status": "delivered", "member_approved": True, "note": "Synthetic owner accepted delivery."},
-            )
-            self.assertEqual(delivered["status"], 200, delivered["body"])
-
-            final_detail = self.api_json(page_a, f"/api/member/projects/{project_id}")
-            self.assertEqual(final_detail["status"], 200)
-            self.assertEqual(final_detail["body"]["project"]["status"], "delivered")
-            self.assertEqual(len(final_detail["body"]["project"]["events"]), 11)
-
-            deleted = self.api_json(
-                page_a, f"/api/member/projects/{project_id}", "DELETE", {},
-            )
-            self.assertEqual(deleted["status"], 200, deleted["body"])
-            self.assertEqual(self.api_json(page_a, f"/api/member/projects/{project_id}")["status"], 404)
-            self.assertEqual(self.api_json(page_b, "/api/member/projects")["body"]["projects"], [])
-
-            for page, password in ((page_a, password_a), (page_b, password_b)):
-                result = self.api_json(page, "/api/member/account", "DELETE", {"password": password})
-                self.assertEqual(result["status"], 200, result["body"])
-        finally:
-            for context in (context_a, context_b, context_anon):
-                if context:
-                    context.close()
 
 
     def test_member_project_workspace_ui_create_update_refresh(self):
