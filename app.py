@@ -46,6 +46,7 @@ import business_operations
 import creator_agent
 import creator_integrations
 import model_gateway
+import fix_coding_ai
 import sandbox_runner
 import plant_marketplace
 import business_concierge_federation
@@ -2653,6 +2654,54 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(202, {"run": run, "cancellation_requested": True})
             except Exception:
                 self.json_response(503, {"error": "Sandbox cancellation could not be recorded"})
+            return
+        if path == "/api/programs/fix-review":
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            if rate_limited(self.client_address[0], bucket_name="program-fix-review", maximum=8):
+                self.json_response(429, {"error": "Fix Coding AI review limit reached"})
+                return
+            payload = self.read_json(5000)
+            if not isinstance(payload, dict):
+                self.json_response(400, {"error": "Provide an artifact_id for review"})
+                return
+            artifact_id = payload.get("artifact_id")
+            if not isinstance(artifact_id, str) or not re.fullmatch(r"[0-9a-fA-F-]{36}", artifact_id):
+                self.json_response(400, {"error": "A valid artifact reference is required"})
+                return
+            try:
+                database.initialize()
+                item = database.get_program_artifact(artifact_id, self.authenticated_email())
+                if item is None:
+                    self.json_response(404, {"error": "Program artifact not found or expired"})
+                    return
+                review = fix_coding_ai.review_source({
+                    "artifact_id": item["artifact_id"],
+                    "title": item["title"],
+                    "language": item["language"],
+                    "source": item["source_text"],
+                    "project_context": payload.get("project_context", ""),
+                    "file_manifest": payload.get("file_manifest", [item["filename"]]),
+                })
+                concierge_result = concierge_evolution_coordinator.assess_discrepancies(
+                    review["concierge_handoff"]["payload"]
+                )
+                review["concierge_handoff"]["assessment"] = concierge_result
+                self.json_response(200, {
+                    "review": review,
+                    "next_step": "Submit program_generation_handoff to the Program Creation AI for a reviewed repair artifact; no source is overwritten automatically.",
+                    "source_artifact_unchanged": True,
+                })
+            except fix_coding_ai.FixCodingRequestError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except concierge_evolution_coordinator.EvolutionRequestError as exc:
+                self.json_response(400, {"error": "Concierge handoff rejected: " + str(exc)})
+            except Exception:
+                self.json_response(503, {"error": "Fix Coding AI review is temporarily unavailable"})
             return
         if path == "/api/programs/artifacts/test":
             if not self.same_origin_request():
