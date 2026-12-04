@@ -710,3 +710,12 @@ This section supersedes any older status statements elsewhere in this document t
 - Require synchronized side-by-side playback of reference, attempt A and attempt B, with matched start/duration/speed where possible, plus pause, seek and frame-step review; retain an A/B-only option and comparative reviewer ratings.
 - Added coordinator sequence assertions for the two recreation and side-by-side review steps.
 - This is workflow specification/routing plus a unit-test update. A synchronized comparison player and actual two-render execution are not yet implemented or verified. Exact-head tests remain pending; no merge or production deployment.
+
+
+### 2026-12-04 — Iterative measured video-renderer optimization in Concierge test workflow
+- Reworked the video specialist sequence so the Concierge records a fixed-input baseline (quality, motion, temporal consistency, render time/frame, FPS, memory and streaming measures), diagnoses measured bottlenecks, and asks the coding specialist for a narrowly scoped upgrade with expected benefit and regression risks.
+- The test cycle now requires two independent recreations of the same scene, synchronized reference/A/B review, repeated fixed-input measurements against the previous verified baseline, and an explicit retain-or-revert decision. A retained candidate becomes the next test baseline; the loop repeats until its iteration limit or acceptance criteria.
+- Added unit-test assertions for baseline measurement, diagnosis, scoped coding change, dual recreation, speed/quality comparison, retain/revert gates and repeat-cycle behavior.
+- Documented that bounded experiments may run only in a disposable isolated test workspace; no production credentials/data, spending, shared-branch merge or deployment. Human approval remains required for shared integration and separate explicit approval for production release.
+- This change updates orchestration instructions and test coverage; it does not yet connect a live coding model, actual renderer, durable experiment store, sandbox executor or synchronized comparison player. No actual recreation or speed/quality improvement is claimed. Exact-head CI is pending.
+- Branch: `feature/concierge-evolution-coordinator`; PR #82 remains draft and unmerged. No main/development merge, production deployment, paid resource use or spending.
