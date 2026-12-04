@@ -274,3 +274,13 @@ PR #21 remains draft and unmerged. Render auto-deploys `main`; do not merge unti
 - Render PostgreSQL instance greenco-concierge-db is available on the free plan and expires 2027-01-01T16:10:58Z. Its IP allow-list is empty. A read-only query from the hosted Render connector was blocked by that allow-list; no allow-list widening was attempted. Backup/restore and migration remain unverified.
 - Latest code test run on commit 7b85a721320d8d764d69368bb0b8cb26e7488383 passed compilation and all 428 regression tests. CodeQL run #1217 was still in progress at this checkpoint. Browser smoke run #1 on the preceding code-identical candidate passed all steps; the browser suite itself was not changed by the later ClamAV protocol-test-only commit.
 - No production route smoke test was recorded from this session: the external browser fetch could not access the Render URL, and Render request logs returned no request records. Treat live route verification as open.
+
+
+## December 4 — personal device command center architecture
+
+- Added [PERSONAL_DEVICE_COMMAND_CENTER.md](PERSONAL_DEVICE_COMMAND_CENTER.md) to capture the requested phone-as-command-center design: OS-permission-based capability profiling, phone/laptop/desktop enrollment, secure device registry, resource-aware task placement, encrypted relay, desktop companion and owner-visible remote sessions.
+- Defined a staged implementation path: capability contracts; native mobile shells; secure pairing; limited laptop task worker; visible remote viewing/input; cross-device orchestration; independent security and physical-device testing.
+- Explicit boundary: no silent takeover, covert remote access, hidden surveillance, permission bypass, or unrestricted shell. Device owners enroll and can see, limit and revoke sessions. The user's ability to work away from the laptop is supported through approved remote sessions, not invisible access.
+- Current implementation remains design-only for this feature. Existing browser automation, company federation and device-intent contracts are not a native personal device fleet. No mobile app, device pairing, remote desktop session or live device control is active.
+- Next engineering step: implement and test device/capability/pairing/task/revocation contracts with execution disabled; then build native shells and secure enrollment. Physical iOS/Android and Windows/macOS/Linux testing remains mandatory.
+- No paid service provisioned, no credentials requested, no production deployment, and no change to the $300 spending ceiling.
