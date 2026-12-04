@@ -272,6 +272,8 @@ def search_europe_pmc(query, limit=5):
         doi = item.get("doi", "")
         pmcid = item.get("pmcid", "")
         pmid = item.get("pmid", "")
+        if not (doi or pmcid or pmid):
+            continue
         external = "doi:" + doi if doi else ("pmcid:" + pmcid if pmcid else "pmid:" + pmid)
         url = "https://doi.org/" + doi if doi else (
             "https://europepmc.org/articles/" + pmcid if pmcid else "https://europepmc.org/article/MED/" + pmid
