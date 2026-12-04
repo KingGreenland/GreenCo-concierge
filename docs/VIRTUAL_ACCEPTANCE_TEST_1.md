@@ -410,3 +410,36 @@ Group H remains **IN PROGRESS** until the latest tests pass. Image interpretatio
 - Added browser acceptance scenario selects web plus Windows/Steam, verifies the multi-platform estimate and no-automatic-charge policy, then downloads the HTML5 starter.
 
 Group I remains **IN PROGRESS** until regression/browser/CodeQL checks pass. Native engine code generation, asset generation, builds, platform SDK adapters, live marketplaces, publishing, commission collection, live bid intake, bidder identity verification, awards and payment/escrow remain **NOT IMPLEMENTED / DISABLED**.
+
+### 2.24 Business Operations, tenant matrices and federated Concierge — Group J
+
+**Source review, defensive fixes and synthetic browser acceptance coverage added; current CI execution pending.**
+
+- Business project intake validates the brief, rejects likely credentials, prepares a deterministic review plan and stores projects under the authenticated member's business workspace. It does not execute code, authorize spending or deploy changes.
+- Company matrices are persisted per business UUID. The creator is the initial owner; only owners/admins may change company name, local Concierge display name or Plant Automation matching preference. Operator/billing roles cannot change company settings.
+- Plant Automation and opportunity matching are coupled settings. Even when enabled, they only support demand matching/planning. Automatic material purchase and machine dispatch remain disabled, with human acceptance and separate purchase approval required.
+- Federation contracts bind a named business Concierge to one company UUID and permit only allow-listed handoff types and bounded text. No machine commands or payment instructions are included in transport messages.
+- Company credentials are shown once, stored as a SHA-256 verifier at the receiving business endpoint and signed per request using HMAC over timestamp, nonce, method, path and exact body. Nonce replay is rejected. HTTPS is required at the deployment edge.
+- The central worker uses a durable PostgreSQL queue, idempotent message IDs, bounded retries, lease recovery and dead-letter state. It is disabled by default and only starts when `GREENCO_FEDERATION_WORKER_ENABLED=true`.
+- Central outbound connector now disables ambient proxy settings, rejects redirects, resolves DNS at connection time, rejects any non-global IP result and connects to the resolved IP while retaining TLS hostname verification. This prevents a configured DNS name from redirecting the connection to loopback/private/link-local destinations.
+
+**Defects corrected**
+- Federation reply polling referenced a nonexistent `EnvironmentPeerConfigProvider`; it now defaults to the same database-backed approved peer registry as delivery.
+- Malformed/unhashable message types, roles and handoff states now produce controlled validation errors rather than unhandled type errors.
+- Company-admin approval and the company-approval-required flag must be literal booleans; truthy strings are rejected.
+- Business project fields, company/Concierge names and federation text reject prohibited control characters.
+- Business matrix creation now validates the member UUID before database writes.
+- The central transport rejects malformed roles, message types and control characters.
+
+**Acceptance coverage added**
+- Disposable two-member browser scenario: member A submits a business project, creates a company matrix and enables opportunity matching; member B sees neither member A's projects nor company matrix and cannot retrieve its matrix ID.
+- The browser scenario verifies that enabling Plant Automation still reports human acceptance required, automatic purchasing false and machine dispatch false.
+- Unit tests cover federation polling's database-peer default, public DNS address filtering, connector message validation, business matrix identity and federation approval/type checks.
+
+**Not accepted / blocked**
+- No real company peer has been paired and no live cross-company message was sent. Worker delivery/reply tests use mock peers/connectors and the worker remains disabled by default.
+- Actual production HTTPS edge configuration, peer DNS/certificate operations, secret-manager installation and remote peer security review remain outstanding.
+- The company matrix is a persisted tenant foundation; the broader federated master-matrix hierarchy, durable AI agent coordination, and cross-company production/billing execution are not live.
+- Plant Automation is planning/matching only. No PLC, HMI, SCADA, robot or machine connection is enabled.
+
+Group J remains **IN PROGRESS** pending exact-head regression, browser, PostgreSQL and CodeQL results, plus real deployment-edge and peer-pairing acceptance before any live federation is enabled.
