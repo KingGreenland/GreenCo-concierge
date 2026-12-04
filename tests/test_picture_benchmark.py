@@ -30,6 +30,8 @@ class PictureBenchmarkTests(unittest.TestCase):
             self.assertEqual(record["schema_version"], "greenco.picture-benchmark.v1")
             self.assertEqual(record["acceptance"]["status"], "awaiting_human_review")
             self.assertFalse(record["acceptance"]["automatic_pass"])
+            self.assertEqual(record["objective_measurements"]["comparison"]["candidate_minus_reference"]["shadow"], 2.0)
+            self.assertEqual(record["progress_tracking"]["iteration"], 1)
             self.assertIsNone(record["objective_measurements"].get("single_quality_score"))
 
     def test_rights_and_match_gates_are_mandatory(self):
@@ -41,6 +43,8 @@ class PictureBenchmarkTests(unittest.TestCase):
                 build_benchmark_record(replace(benchmark, candidate_rights_confirmed=False), {}, {})
             with self.assertRaises(ValueError):
                 build_benchmark_record(replace(benchmark, framing_match=False), {}, {})
+            with self.assertRaises(ValueError):
+                build_benchmark_record(replace(benchmark, iteration=0), {}, {})
 
     def test_reviewer_scores_are_bounded_and_known(self):
         with tempfile.TemporaryDirectory() as folder:
