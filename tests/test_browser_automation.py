@@ -75,7 +75,7 @@ class BrowserAutomationTests(unittest.TestCase):
             "actions": [{"type": "read_text", "selector": "h1"}],
         }, allowed_hosts={"example.com"})
         with self.assertRaises(PermissionError):
-            browser.execute_browser_plan(plan, FakeDriver(), owner_approved=True, user_approved=True, isolated_runtime=False)
+            browser.execute_browser_plan(plan, FakeDriver(), owner_approved=True, user_approved=True, isolated_runtime=False, allowed_hosts={"example.com"})
 
     def test_safe_execution_uses_injected_driver_and_records_actions(self):
         plan = browser.build_browser_plan({
@@ -87,11 +87,35 @@ class BrowserAutomationTests(unittest.TestCase):
             ],
         }, allowed_hosts={"example.com"})
         driver = FakeDriver()
-        result = browser.execute_browser_plan(plan, driver, owner_approved=True, user_approved=True, isolated_runtime=True)
+        result = browser.execute_browser_plan(plan, driver, owner_approved=True, user_approved=True, isolated_runtime=True, allowed_hosts={"example.com"})
         self.assertEqual(result["status"], "completed")
-        self.assertEqual(result["actions_completed"], 3)
+        self.assertEqual(result["actions_completed"], 4)
         self.assertFalse(result["payment_performed"])
-        self.assertEqual(len(result["audit"]), 3)
+        self.assertEqual(len(result["audit"]), 4)
+
+    def test_click_selectors_for_submit_or_payment_are_blocked(self):
+        for selector in ("button[type=submit]", "#checkout", "#delete-account"):
+            with self.subTest(selector=selector):
+                with self.assertRaises(browser.BrowserAutomationError):
+                    browser.build_browser_plan({
+                        "start_url": "https://example.com",
+                        "actions": [{
+                            "type": "click", "selector": selector,
+                            "human_approved": True, "approval_reason": "test",
+                        }],
+                    }, allowed_hosts={"example.com"})
+
+    def test_modified_plan_is_rejected_before_driver_execution(self):
+        plan = browser.build_browser_plan({
+            "start_url": "https://example.com",
+            "actions": [{"type": "read_text", "selector": "h1"}],
+        }, allowed_hosts={"example.com"})
+        plan["actions"][0]["type"] = "payment"
+        driver = FakeDriver()
+        with self.assertRaises(browser.BrowserAutomationError):
+            browser.execute_browser_plan(plan, driver, owner_approved=True, user_approved=True,
+                                         isolated_runtime=True, allowed_hosts={"example.com"})
+        self.assertEqual(driver.calls, [])
 
     def test_execution_stops_if_driver_navigates_outside_allowlist(self):
         plan = browser.build_browser_plan({
@@ -103,7 +127,7 @@ class BrowserAutomationTests(unittest.TestCase):
             def goto(self, url):
                 self.current_url = "https://evil.example/"
         with self.assertRaises(browser.BrowserAutomationError):
-            browser.execute_browser_plan(plan, RedirectingDriver(), owner_approved=True, user_approved=True, isolated_runtime=True)
+            browser.execute_browser_plan(plan, RedirectingDriver(), owner_approved=True, user_approved=True, isolated_runtime=True, allowed_hosts={"example.com"})
 
 
 if __name__ == "__main__":
