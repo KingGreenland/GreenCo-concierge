@@ -26,7 +26,7 @@ Picture quality is evaluated after scene motion and action have been judged natu
 
 ## Important limits
 
-This is a screening report, not an enhancement engine, learned perceptual metric, or automated director. It does not detect faces/skin quality, infer depth of field, measure optical lens behavior, prove detail is authentic, or certify cinematic realism. Its analysis frames are reduced to 160x90, so final approval must use full-resolution playback and human review. The report deliberately does not auto-correct footage.
+This is a screening report, not an enhancement engine, learned perceptual metric, or automated director. It does not detect faces/skin quality, infer depth of field, measure optical lens behavior, prove detail is authentic, or certify cinematic realism. Its analysis frames are reduced to 320x180, so final approval must use full-resolution playback and human review. The report deliberately does not auto-correct footage.
 
 ## Example
 
