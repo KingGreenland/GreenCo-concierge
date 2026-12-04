@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GreenCo Multi-Platform Game Creator</title>
+<style>
+:root{color-scheme:dark}body{font:16px/1.6 system-ui;background:#0d1b14;color:#eef7ef;max-width:980px;margin:32px auto;padding:0 20px}
+a{color:#baf477}.panel{background:#14271c;border:1px solid #355442;border-radius:14px;padding:18px;margin:18px 0}
+label{display:block;margin:12px 0 5px}input,select,textarea{box-sizing:border-box;width:100%;padding:11px;border-radius:9px;border:1px solid #52705c;background:#0e1d14;color:white}
+fieldset{border:1px solid #52705c;border-radius:10px;margin:16px 0;padding:12px}fieldset label{display:flex;gap:10px;align-items:flex-start;margin:8px 0}fieldset input{width:auto;margin-top:5px}
+button{margin:8px 8px 8px 0;padding:12px 18px;border:0;border-radius:24px;background:#baf477;color:#102015;font-weight:800;cursor:pointer}
+button.secondary{background:#294b37;color:#eff7ef}button:disabled{opacity:.5}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0e1d14;padding:14px;border-radius:10px;max-height:480px;overflow:auto}
+.small{font-size:.9rem;color:#c3d5c7}.warn{color:#ffda91}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+</style>
+</head>
+<body>
+<p><a href="/">← GreenCo Concierge</a></p>
+<h1>Multi-Platform Game Creator</h1>
+<p>Describe a game once, select its target systems and storefronts, and receive a shared production plan plus platform-specific export requirements and an indicative market budget.</p>
+
+<form id="game-form">
+<section class="panel">
+<h2>Game brief</h2>
+<label for="concept">Game concept</label>
+<textarea id="concept" rows="5" minlength="12" maxlength="4000" required placeholder="Describe the world, player, goal, gameplay and what makes the game fun…"></textarea>
+<div class="grid">
+<div><label for="genre">Genre</label><select id="genre"><option>other</option><option>action</option><option>adventure</option><option>puzzle</option><option>strategy</option><option>role_playing</option><option>simulation</option><option>racing</option><option>sports</option><option>educational</option><option>casual</option><option>sandbox</option></select></div>
+<div><label for="audience">Audience</label><input id="audience" maxlength="120" value="general audience"></div>
+<div><label for="visual">Visual style</label><input id="visual" maxlength="160" placeholder="e.g. stylized 3D, pixel art, realistic"></div>
+<div><label for="scope">Production scope</label><select id="scope"><option value="prototype">Prototype</option><option value="vertical_slice">Vertical slice</option><option value="full_game">Full game</option></select></div>
+</div>
+</section>
+
+<section class="panel">
+<h2>Choose every intended target</h2>
+<p class="small">Select multiple systems. GreenCo will maintain one shared project specification and list each target's separate adapter, SDK, testing and approval requirements.</p>
+<fieldset>
+<legend>Browser, computer and handheld PC</legend>
+<div class="grid">
+<label><input type="checkbox" name="platform" value="web_html5" checked> Web / HTML5</label>
+<label><input type="checkbox" name="platform" value="windows_pc_steam"> Windows PC / Steam</label>
+<label><input type="checkbox" name="platform" value="windows_pc_epic"> Windows PC / Epic Games Store</label>
+<label><input type="checkbox" name="platform" value="windows_pc_microsoft"> Windows PC / Microsoft Store</label>
+<label><input type="checkbox" name="platform" value="macos_pc"> macOS</label>
+<label><input type="checkbox" name="platform" value="linux_pc"> Linux PC</label>
+<label><input type="checkbox" name="platform" value="steam_deck"> Steam Deck</label>
+</div>
+</fieldset>
+<fieldset>
+<legend>Mobile</legend>
+<div class="grid">
+<label><input type="checkbox" name="platform" value="ios_ipados"> iPhone / iPad</label>
+<label><input type="checkbox" name="platform" value="android_google_play"> Android / Google Play</label>
+</div>
+</fieldset>
+<fieldset>
+<legend>Console systems</legend>
+<div class="grid">
+<label><input type="checkbox" name="platform" value="xbox_series"> Xbox Series X|S</label>
+<label><input type="checkbox" name="platform" value="xbox_one"> Xbox One family</label>
+<label><input type="checkbox" name="platform" value="playstation5"> PlayStation 5</label>
+<label><input type="checkbox" name="platform" value="playstation4"> PlayStation 4</label>
+<label><input type="checkbox" name="platform" value="nintendo_switch2"> Nintendo Switch 2</label>
+<label><input type="checkbox" name="platform" value="nintendo_switch"> Nintendo Switch</label>
+</div>
+</fieldset>
+<fieldset>
+<legend>Virtual reality</legend>
+<div class="grid">
+<label><input type="checkbox" name="platform" value="meta_quest"> Meta Quest VR</label>
+<label><input type="checkbox" name="platform" value="pc_vr_steam"> PC VR / SteamVR</label>
+</div>
+</fieldset>
+<fieldset>
+<legend>Legacy / retro systems — export availability must be verified individually</legend>
+<div class="grid">
+<label><input type="checkbox" name="platform" value="playstation3"> PlayStation 3</label>
+<label><input type="checkbox" name="platform" value="playstation_vita"> PlayStation Vita</label>
+<label><input type="checkbox" name="platform" value="xbox360"> Xbox 360</label>
+<label><input type="checkbox" name="platform" value="xbox_original"> Original Xbox</label>
+<label><input type="checkbox" name="platform" value="nintendo_wii_u"> Nintendo Wii U</label>
+<label><input type="checkbox" name="platform" value="nintendo_3ds"> Nintendo 3DS</label>
+<label><input type="checkbox" name="platform" value="nintendo_wii"> Nintendo Wii</label>
+<label><input type="checkbox" name="platform" value="nintendo_ds"> Nintendo DS</label>
+<label><input type="checkbox" name="platform" value="nintendo_gamecube"> Nintendo GameCube</label>
+<label><input type="checkbox" name="platform" value="sony_psp"> PlayStation Portable</label>
+<label><input type="checkbox" name="platform" value="sega_dreamcast"> Sega Dreamcast</label>
+<label><input type="checkbox" name="platform" value="sega_genesis"> Sega Genesis / Mega Drive</label>
+<label><input type="checkbox" name="platform" value="nintendo_gba"> Game Boy Advance</label>
+<label><input type="checkbox" name="platform" value="nintendo_gameboy"> Game Boy family</label>
+<label><input type="checkbox" name="platform" value="nintendo_nes_snes"> NES / SNES</label>
+</div>
+</fieldset>
+<div class="grid">
+<div><label for="production">Game production market category</label><select id="production"><option value="small_2d">Small 2D / casual</option><option value="mid_scale">Mid-scale commercial game</option><option value="high_end_3d">High-end 3D / multi-platform</option><option value="multiplayer_live">Multiplayer / live service</option></select></div>
+<div><label for="porting">Platform adaptation complexity</label><select id="porting"><option value="simple_2d">Simple 2D / light 3D port</option><option value="standard_3d">3D / multiplayer / first console port</option><option value="complex_custom">Complex engine / multi-console port</option></select></div>
+</div>
+<button type="submit">Create production plan and market estimate</button>
+</section>
+</form>
+
+<section class="panel">
+<h2>Estimate and export status</h2>
+<p class="small">The market estimate is an independent benchmark, not a GreenCo invoice or a guaranteed price. No charge or purchase occurs here. Paid work requires a separate written quote and your approval.</p>
+<div id="estimate" aria-live="polite">Choose target systems and submit your game brief to calculate an estimate.</div>
+<button id="download" type="button" hidden>Download playable HTML5 starter</button>
+<pre id="result" aria-live="polite">Your production plan will appear here.</pre>
+</section>
+
+<section class="panel">
+<h2>Platform-brand and release safeguards</h2>
+<ul>
+<li>Platform names identify compatibility targets only. They do not mean GreenCo is endorsed, certified or partnered by the platform holder.</li>
+<li>Official logos, distinctive trade dress and branded promotional assets are excluded unless permission is confirmed.</li>
+<li>Console builds require approved partner access, confidential SDKs, authorized development hardware and platform certification.</li>
+<li>Only the generic HTML5 starter currently produces a downloadable build. Other systems are catalogued and costed, but their build adapters are not yet connected.</li>
+<li>Store registration, developer memberships, dev kits, taxes, engine licences, hosting, ratings and marketing are itemized separately where known.</li>
+</ul>
+<p class="small">Market research sources: published studio production and porting budgets, plus official platform developer documentation. Benchmarks are indicative and must be refreshed before a customer quote is issued.</p>
+</section>
+
+<script>
+const form=document.getElementById("game-form"),result=document.getElementById("result"),estimate=document.getElementById("estimate"),download=document.getElementById("download");
+let starterBlob=null;
+form.addEventListener("submit",async event=>{
+ event.preventDefault();
+ const platforms=[...document.querySelectorAll('input[name="platform"]:checked')].map(node=>node.value);
+ if(!platforms.length){estimate.textContent="Select at least one target platform.";return;}
+ result.textContent="Building the plan and estimate…";estimate.textContent="Calculating…";download.hidden=true;starterBlob=null;
+ const payload={
+  concept:document.getElementById("concept").value,
+  genre:document.getElementById("genre").value,
+  audience:document.getElementById("audience").value,
+  visual_style:document.getElementById("visual").value,
+  scope:document.getElementById("scope").value,
+  platforms,
+  production_tier:document.getElementById("production").value,
+  port_tier:document.getElementById("porting").value
+ };
+ try{
+  const response=await fetch("/api/games/plan",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+  const data=await response.json();
+  if(!response.ok){throw new Error(data.error||"The request could not be completed.");}
+  const quote=data.market_quote;
+  const money=value=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",maximumFractionDigits:0}).format(value);
+  estimate.innerHTML="<h3>Indicative market budget</h3><p><strong>Game production:</strong> "+money(quote.production_budget.market_low_usd)+" – "+money(quote.production_budget.market_high_usd)+(quote.production_budget.market_high_is_open_ended?"+":"")+"</p><p><strong>Platform adaptation:</strong> "+money(quote.platform_porting_budget.market_low_usd)+" – "+money(quote.platform_porting_budget.market_high_usd)+(quote.platform_porting_budget.market_high_is_open_ended?"+":"")+"</p><p><strong>Combined planning range:</strong> "+money(quote.production_budget.market_low_usd+quote.platform_porting_budget.market_low_usd)+" – "+money(quote.production_budget.market_high_usd+quote.platform_porting_budget.market_high_usd)+((quote.production_budget.market_high_is_open_ended||quote.platform_porting_budget.market_high_is_open_ended)?"+":"")+"</p><p><strong>Published third-party fees:</strong> "+(quote.published_third_party_fees.length?quote.published_third_party_fees.map(item=>item.brand+": "+money(item.amount_usd)+" ("+item.period+")").join("; "):"No public fixed registration fee identified for the selected targets.")+"</p><p class='warn'>Not a GreenCo offer. No payment is collected. Platform, engine, legal, tax and hardware costs may be additional.</p><h3>Selected target status</h3><ul>"+quote.selected_platforms.map(item=>"<li><strong>"+item.name+"</strong> — "+money(item.market_adaptation_low_usd)+" to "+money(item.market_adaptation_high_usd)+" adaptation estimate; "+(item.downloadable_build_status==="starter_available"?"HTML5 starter downloadable":"native adapter not yet connected")+(item.requires_platform_approval?"; platform approval required":"")+"</li>").join("")+"</ul>";
+  if(data.starter_project){starterBlob=new Blob([data.starter_project.source],{type:"text/html;charset=utf-8"});download.hidden=false;}
+  result.textContent=JSON.stringify({...data,starter_project:data.starter_project?{filename:data.starter_project.filename,language:data.starter_project.language,template:data.starter_project.template,note:data.starter_project.note}:null},null,2);
+ }catch(error){estimate.textContent=error.message;result.textContent="The estimate could not be generated.";}
+});
+download.addEventListener("click",()=>{
+ if(!starterBlob)return;
+ const url=URL.createObjectURL(starterBlob),anchor=document.createElement("a");
+ anchor.href=url;anchor.download="greenco-game-prototype.html";anchor.click();URL.revokeObjectURL(url);
+});
+</script>
+</body></html>

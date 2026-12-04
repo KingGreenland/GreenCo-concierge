@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Greenmail</title>
+<style>
+:root{color-scheme:dark;--bg:#08140e;--panel:#102219;--line:#294735;--text:#edf6ef;--muted:#a2b5a7;--lime:#baf477}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{width:min(820px,calc(100% - 32px));margin:36px auto}.top{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:22px}.top a{color:var(--lime)}.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:22px}
+h1{margin:0 0 6px;font-size:30px}.muted{color:var(--muted);font-size:13px}.grid{display:grid;gap:13px;margin-top:20px}label{display:grid;gap:6px;font-size:12px;color:#c5d7c9}
+input,textarea{width:100%;border:1px solid var(--line);border-radius:10px;background:#091910;color:var(--text);padding:11px;font:inherit}textarea{min-height:260px;resize:vertical}
+.actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:16px}button{border:1px solid var(--line);border-radius:99px;padding:10px 16px;background:#193324;color:var(--text);font-weight:700;cursor:pointer}button.primary{background:var(--lime);color:#102016;border-color:var(--lime)}button:disabled{opacity:.5;cursor:not-allowed}
+#status{min-height:24px;margin-top:12px;color:var(--lime);font-size:13px}.note{margin-top:18px;padding:12px;border-left:3px solid var(--lime);background:#baf4770d;color:#c5d7c9;font-size:12px}
+</style></head>
+<body><main>
+<div class="top"><a href="/">← GreenCo Concierge</a><span class="muted">Greenmail · Drafts remain yours</span></div>
+<section class="panel">
+<div class="muted">GREENMAIL BY GREENCO</div><h1>Greenmail</h1>
+<p class="muted">Greenmail is GreenCo’s planned email service. Greenmail addresses use the format username@greenmail.com. Prepare professional messages here; mailbox creation and incoming mail will activate after domain and mail-hosting setup.</p>
+<form id="composer" class="grid">
+<label>Your Greenmail username<input id="greenmail-user" type="text" maxlength="64" autocomplete="username" placeholder="yourname" pattern="[A-Za-z0-9][A-Za-z0-9._-]{0,62}[A-Za-z0-9]" title="Choose a username for yourname@greenmail.com"></label>
+<div class="muted" id="greenmail-preview">Your address preview: username@greenmail.com · domain ownership and mailbox activation pending</div>
+<label>To<input id="to" type="email" maxlength="254" autocomplete="email" placeholder="recipient@example.com" required></label>
+<label>Subject<input id="subject" maxlength="180" placeholder="Subject" required></label>
+<label>Message<textarea id="body" maxlength="12000" placeholder="Write your message…" required></textarea></label>
+<div class="actions">
+<button type="button" id="formal">Insert formal email template</button>
+<button class="primary" type="button" id="greenmail-draft">Prepare draft</button>
+<button type="button" id="mailto">Open in email app</button>
+<button type="button" id="copy">Copy message</button>
+<button type="button" id="send" disabled>Send through Greenmail (owner only)</button>
+<button type="button" id="clear">Clear</button>
+</div>
+</form>
+<div id="status" role="status" aria-live="polite"></div>
+<div class="note"><strong>Sending and connections:</strong> Greenmail is the planned first-party mailbox service. Until hosted mailboxes are activated, this page prepares drafts for the device’s configured email application. Direct GreenCo sending is owner-only and requires approved SMTP configuration. Important: domain ownership has not been verified. Public lookup results suggest greenmail.com is already registered; do not issue addresses or configure mail until GreenCo confirms legal control and brand clearance. Incoming mail and mailbox provisioning are not active. Never paste passwords, API keys, bank details or other secrets into an email draft.</div>
+</section></main>
+<script>
+const $=id=>document.getElementById(id);
+function values(){return {to:$("to").value.trim(),subject:$("subject").value.trim(),body:$("body").value.trim()};}
+function valid(){const v=values();if(!v.to||!$("to").checkValidity()||!v.subject||!v.body){$("status").textContent="Enter a valid recipient, subject and message.";return false;}return true;}
+function mailtoUrl(v){return "mailto:"+encodeURIComponent(v.to)+"?"+new URLSearchParams({subject:v.subject,body:v.body}).toString();}
+$("greenmail-user").addEventListener("input",()=>{const name=$("greenmail-user").value.trim().toLowerCase();$("greenmail-preview").textContent=name?"Your Greenmail address preview: "+name+"@greenmail.com · mailbox activation pending":"Your address preview: username@greenmail.com · mailbox activation pending";});
+
+$("formal").addEventListener("click",()=>{
+  $("subject").value=$("subject").value||"GreenCo Global — Formal Correspondence";
+  $("body").value=[
+    "Dear [Recipient Name],",
+    "",
+    "I am writing regarding [purpose of this email].",
+    "",
+    "[Present the relevant information, request, decision or next steps in clear, concise paragraphs.]",
+    "",
+    "Please let me know if you require any additional information. I appreciate your time and consideration.",
+    "",
+    "Kind regards,",
+    "[Your Name]",
+    "GreenCo Global"
+  ].join("\n");
+  $("status").textContent="Formal GreenCo email template inserted. Replace the bracketed fields before sending.";
+});
+$("greenmail-draft").addEventListener("click",()=>{if(valid())window.location.href=mailtoUrl(values());});
+$("mailto").addEventListener("click",()=>{if(valid()){const v=values();window.location.href="mailto:"+encodeURIComponent(v.to)+"?"+new URLSearchParams({subject:v.subject,body:v.body}).toString();}});
+$("copy").addEventListener("click",async()=>{if(!valid())return;const v=values();try{await navigator.clipboard.writeText("To: "+v.to+"\nSubject: "+v.subject+"\n\n"+v.body);$("status").textContent="Message copied."; }catch(e){$("status").textContent="Clipboard access unavailable; select and copy the fields manually.";}});
+$("send").addEventListener("click",async()=>{
+  if(!valid())return;
+  $("send").disabled=true;
+  $("status").textContent="Sending through the configured Greenmail mail service…";
+  try{
+    const response=await fetch("/api/email/send",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify(values())});
+    const result=await response.json();
+    if(!response.ok)throw new Error(result.error||"Email delivery failed.");
+    $("status").textContent="Email sent through Greenmail's configured mail provider.";
+  }catch(error){$("status").textContent=error.message||"Email delivery failed.";}
+  finally{$("send").disabled=false;}
+});
+Promise.all([
+  fetch("/api/admin/auth-check",{credentials:"same-origin"}).then(r=>r.ok),
+  fetch("/api/email/status").then(r=>r.json()).then(s=>Boolean(s.providers&&s.providers.smtp_delivery_configured))
+]).then(([owner,smtp])=>{if(owner&&smtp){$("send").disabled=false;$("send").textContent="Send through GreenCo";}});
+$("clear").addEventListener("click",()=>{$("composer").reset();$("status").textContent="Draft cleared from this page.";});
+</script></body></html>

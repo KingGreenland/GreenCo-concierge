@@ -3,9 +3,10 @@ name: GreenCo Concierge tests
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: ['**']
   pull_request:
-    branches: [main]
+    branches: ['**']
+    types: [opened, synchronize, reopened]
 
 permissions:
   contents: read
@@ -15,12 +16,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Install dependencies
         run: pip install -r requirements.txt
+      - name: Compile Python modules
+        run: python -m compileall -q .
       - name: Run regression tests
-        run: python -m unittest -v
+        run: python -m unittest discover -s tests -v

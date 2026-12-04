@@ -238,14 +238,32 @@ The reconciliation inventory is materially more complete, but the audit remains 
 - Updated the branch's tests and CodeQL workflow push filters to include feature branches, but GitHub Actions has not reported a run for the latest branch head `819ec6c`. The exact-head verification gap remains open.
 
 
-### FIN-10 follow-up — commission preview calculation
+## December 4 superseding candidate reconciliation — head 7e60aba7
 
-A concrete implementation discrepancy was found in the staged Game Creator commission preview: it had subtracted platform-store and payment-processing fees before calculating 5%, while the approved policy calculates 5% after sales tax, refunds and final chargebacks and discloses store/payment fees separately. The staged `game_release.py` and regression tests have been updated accordingly, including explicit currency-exponent handling. Status: IMPLEMENTED in staged branch; exact-head TESTED status remains unverified pending CI.
+This section supersedes earlier status statements in this register where they describe an older candidate head, PR base, or integration relationship.
 
+### Current branch and PR facts
 
-### December 4 latest checkpoint — staged commission fix and verification blocker
+- Main head: 7a426065820a6cd5f4fe6917f014da4a7e55004b.
+- Consolidated candidate: feature/final-program-readiness-and-central-connector at 7e60aba7dc1761f139fedc4dfff89e65d3fa50a9.
+- PR #33 is draft and clean/mergeable against feature/business-operations-custom-development at 0391d0d0a7545a0c8ed0ba4be2d406b05b961ffd. The candidate is 84 commits ahead, 0 behind, with 29 changed files and 2,817 changed lines relative to that feature base. No merge was made.
+- PR #34 is the same candidate branch proposed directly against main. The comparison is 369 commits ahead, 26 behind, 127 changed files and 15,156 changed lines; GitHub reports PR #34 dirty/unmergeable. Keep it draft; do not merge or automatically rebase.
+- PR #35 was a documentation-only CI-verification attempt based on an older head. It is closed unmerged and is not evidence for the current head.
+- Exact-head test and CodeQL results for 7e60aba7 are not confirmed. Tests #697 and CodeQL #130 apply only to older commit 0a6e845.
 
-- Updated the staged Game Creator commission preview to follow the owner-approved 5% basis: deduct sales tax, refunds and final chargebacks; disclose store/processing fees separately; do not deduct those fees from GreenCo's 5%.
-- Added tests for fee treatment, final chargebacks, invalid currency exponent and JPY/KWD precision. API expectation corrected accordingly.
-- Current consolidated PR #34 head is `7e60aba7`. GitHub reports mergeable=false and no exact-head test/CodeQL runs are available. Do not promote the code to TESTED until exact-head CI succeeds.
-- Main has the policy, public terms and README commission-scope updates, plus a non-binding counsel-review platform revenue participation draft. No collection or payout is enabled.
+### Reconciled creator and plant work
+
+- PR #28 was closed without merge. Its Business Operations intake is a distinct layer from PR #27's Creator Agent. The useful PR #28 requirements—source mode, selected capabilities, target systems and desired export formats—have been recovered in the candidate through automation_capabilities.py, business_operations.py, business-operations.html and focused tests. This creates a deterministic plan only; no image pixels are analyzed and no CAD/workflow/plant adapter executes.
+- PR #29/#30 were merged into their own feature branches, not into the #26 base. Their source is present in the consolidated candidate: business_tenants.py, plant_marketplace.py, business_concierge_federation.py, Business Matrix settings UI/API, documentation and tests. These remain staged and unverified on the exact current head.
+- Creator Agent and Business Operations still have related but separate planning surfaces. The candidate should consolidate capability semantics without inventing duplicate execution runtimes. Visual analysis, native AutoCAD execution, DWG/DXF/STEP/STL exports, live workflow connectors, PLC retrieval and machine control remain unavailable.
+
+### Reconciled federation work
+
+- The earlier owner peer-registration HTTP 404 regression was traced to a misplaced route block and corrected in the current candidate. The exact current head has not yet passed a fresh full regression run.
+- central_federation_worker.py now contains the durable PostgreSQL delivery queue, idempotent enqueue, concurrent-safe claims, stale-lease recovery, bounded exponential retry, dead-letter handling, reply persistence before acknowledgement, owner-managed peer registry, owner-only registration/revocation/message enqueue/queue-status/manual-retry APIs, and an environment-backed secret-provider interface.
+- business_concierge_federation.py is aligned to the UUID company identity used by business_tenants.py and the signed connector. It can convert a validated handoff envelope into the allow-listed transport message; the worker uses the shared handoff-type contract.
+- Worker remains disabled and undeployed. No peer credential or live pairing is configured. Two-company end-to-end testing, DNS/IP egress protection, secret deployment, Render TLS verification and operational alerting remain open.
+
+### Release boundary
+
+The candidate is not production-ready. No main merge, Render deployment, payment activation, vendor settlement, trade execution, or physical machine control is authorized. Financial Page/Investment Platform work remains deferred until the master audit completion checklist passes or the owner explicitly changes the sequence.

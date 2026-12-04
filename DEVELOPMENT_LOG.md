@@ -45,6 +45,42 @@ This file is the durable project handoff record. Add a dated entry whenever code
 - Role-based permissions or administrative controls.
 - Confidential-data protections.
 
+### 2026-12-03 — Business Operations service option
+- Added a public `/business-operations` service page describing GreenCo as a custom software and automation department for businesses.
+- Added homepage navigation and Business & Ideas feed links to the new service.
+- Documented the subscription concept: business workspace, authorized users/roles, ordinary internal program creation without a separate per-program development charge within agreed usage/hosting limits; pricing, seat definition and quotas remain undecided.
+- Clarified that private internal-use tools do not automatically require commercial marketplace IP clearance. Products intentionally offered for sale through GreenCo enter the separate commercial rights/release process.
+- Added an HTTP regression test for the route and key scope/limitation disclosures.
+- GitHub Actions run #617 passed: dependency installation, Python module compilation and full regression test suite all succeeded for commit `6cc729757c9a672e01d10e829d0435bc530cd852`.
+- This is a public service description only. No model-backed development runtime, business tenant workspace, subscription billing or production deployment was activated. Changes are on `feature/business-operations-custom-development`, stacked on draft PR #25; not merged or deployed.
+
+### 2026-12-03 — Business Operations project workspace foundation
+- Added `business_operations.py` with PostgreSQL-backed business workspaces, project briefs and append-only project submission events.
+- Workspaces are scoped to the signed-in member and a normalized business name. Project list/detail queries filter by workspace owner; clients cannot supply a member ID.
+- Added authenticated `POST /api/business/projects`, `GET /api/business/projects` and owner-scoped `GET /api/business/projects/{project_id}` endpoints with same-origin checks, bounded payloads and rate limits.
+- Added a customer-facing project intake form and private project list to `/business-operations`, linked to the existing member account portal.
+- Added validation for required fields, maximum lengths, capability count and common credential patterns; project submissions start at `submitted` and are audit-recorded.
+- Connected the existing Program Creation planning engine to project intake: each valid brief receives a deterministic draft plan with review phases and explicit code-execution/deployment disabled flags. The plan is stored with the project; this is not an LLM code-generation runtime.
+- Added API regression tests for authentication, create/list/detail, non-owner 404 and cross-origin rejection, plus validation tests for input, credentials and UUIDs.
+- GitHub Actions run #635 passed on commit `9341325e5d4971313cae9393a933be32f2d23a06`: Python module compilation and all 265 tests passed, including the new business workspace, project API, plan-generation and safety tests.
+- Database persistence requires the existing PostgreSQL database and member-account schema. No AI coding runtime, stage-transition/admin workflow, employee role management, subscription billing, sandbox or production deployment is activated.
+- Changes remain on `feature/business-operations-custom-development` in draft PR #26; no merge, deployment, purchase or paid service activation.
+
+### 2026-12-03 — Creator Agent global automation beta foundation
+- Created `creator_agent.py` with six creation paths: from scratch, visual reference, technical specifications, workflow automation, CAD automation and plant integration.
+- Added structured specialist-agent role plans, bounded request validation, a conservative malicious-intent screen and approval phases.
+- Added a basic parametric OpenSCAD source exporter for explicitly dimensioned rectangular blocks and cylinders; no arbitrary code execution or manufacturing claims.
+- Created `creator_integrations.py` with a catalog/adapter contract for REST/webhooks, ERP/MES/WMS, AutoCAD, FreeCAD, OpenSCAD, Fusion, SOLIDWORKS, vision, sandbox and industrial protocols.
+- Added a hard policy that denies live PLC/robot/controller writes, program downloads and machine actuation even if an owner approval flag is supplied. Industrial read access remains unconnected.
+- Added opt-in anonymous aggregate outcome tags; no raw prompts, images, customer identifiers or source code are stored. Counters are in-memory only and do not train model weights.
+- Added `/creator-studio`, homepage navigation, `/api/creator/capabilities`, `/api/creator/plan`, `/api/creator/model`, and opt-in learning status/observe endpoints.
+- Added unit and HTTP tests for planning, parametric exports, input bounds, malicious requests, cross-origin rejection, adapter registry, learning consent and plant-write denial.
+- Added `CREATOR_AGENT_GLOBAL_AUTOMATION_BETA.md` documenting implemented scope, disconnected adapters, privacy boundaries and industrial safeguards.
+- GitHub Actions run #639 passed on commit `4c9fe510dc64ad4283a0e274914a1a7a82542fca`: Python module compilation and all 296 tests passed, including the Creator Agent, adapter registry, API, learning-consent and industrial write-denial tests.
+- The image reference UI previews files locally and sends metadata only; no file upload, pixel analysis or automatic geometry extraction is claimed. Vision provider integration is pending.
+- No CAD application, workflow system, plant network, PLC or safety controller is connected. No merge, deployment, SDK purchase or paid service activation occurred.
+- Work is on `feature/creator-agent-global-automation`, based on `feature/business-operations-custom-development` / draft PR #26, and is available as stacked draft PR #27. CI run #639 passed; PR #27 remains unmerged and undeployed.
+
 ## Work history
 
 ### 2026-12-02 — Initial Render deployment
@@ -143,3 +179,295 @@ At the start of future GreenCo Concierge development sessions:
 - The public Concierge remains read-only; authentication, durable task storage, and live agent orchestration remain unimplemented.
 - Next integration requirement: obtain/attach the database's internal connection string through Render's supported service/database linking mechanism or a user-controlled secret entry, then add authenticated session handling, CSRF protection, input validation, task CRUD, audit events, and end-to-end tests before enabling writes.
 - The temporary free database must be migrated or replaced before its expiry; do not treat it as durable production storage.
+
+
+### 2026-12-03 — Consolidated project audit and master implementation backlog
+- Reviewed the prior GreenCo project requirements and current GitHub repository state, including the Render service configuration, deployed commit history, database expiry, open pull requests, feature branch comparisons and latest CI runs.
+- Added MASTER_IMPLEMENTATION_BACKLOG.md as the ordered source of truth for P0 release integrity, P1 security/privacy, P2 Concierge runtime, P3 individualized/social features, P4 media and standalone client, P5 Piggyback, P6 payments/5% participation, P7 independent IP/release gate, and P8 funding/vendor/manufacturing/future R&D.
+- Main branch observed at de0f2a2217ebc0ed73309e2409b34669480ac850. Feature branch feature/emergency-dispatch-script is 90 commits ahead of main and contains member Concierge, adaptive learning, Signal Finder, health/emergency, video planning and Piggyback source/tests.
+- Latest observed feature-branch CI run for commit 4b4bd62469798e25edbfd0bca279e66c27289da9 completed successfully. This does not make those branch-only features live.
+- Render service remains configured to deploy main. Latest confirmed live deployment observed is adf890145e3d02b17b464e57754a200738d15957. Health-check path remains blank.
+- Render PostgreSQL remains free and is listed to expire 2027-01-01. Backup/restore drill and migration plan remain open.
+- Payment collection, 5% ledger settlement/payouts, connected model runtime, native client, real Piggyback transport, independent IP reviewer deployment and integrated fail-closed release gates remain unverified/inactive.
+- No purchases, paid services, deployment changes or payment activation were performed.
+- Next: review this backlog against each PR and close only the items with test/deployment evidence; complete P0 before public customer intake.
+
+
+### 2026-12-03 — Test evidence and deployment-drift correction
+- GitHub Actions run 47204196081 completed successfully on commit a295d0f327f9af3f1957bd2f7dc824d898fb0365. The full discovered test suite reported **205 tests in 1.186 seconds; OK**.
+- GitHub Actions run 47204155368 for backlog commit 73b0fcb4e860ca7eac2dfb706b9c7954f91cfe41 also completed successfully.
+- GitHub commit comparison confirms main is 16 commits ahead of deployed commit adf890145e3d02b17b464e57754a200738d15957. The delta includes application code for complaint reporting, infrastructure management, program planning, social marketplace and associated tests. The live service does not match current main.
+- Do not call this a documentation-only drift. A controlled main-branch deployment and live route/feature verification remain P0.
+- The later audit-document commits are documentation-only; their corresponding CI runs should be checked before treating the latest docs SHA as green.
+
+
+### 2026-12-03 — Full-site integration review staged
+- Reconfirmed Render service `greenco-concierge` remains on Free plan, auto-deploys `main`, and has blank health-check path.
+- Compared deployed commit `adf890145e3d02b17b464e57754a200738d15957` with `main` `de0f2a2217ebc0ed73309e2409b34669480ac850`: main is 16 commits ahead and contains application-code changes. This is release drift, not documentation-only drift.
+- Compared feature branch `feature/emergency-dispatch-script` with main: feature branch is 97 commits ahead, 0 behind. Opened draft PR #21 to main with 76 files, 5,986 additions and 17 deletions for consolidated review; no merge/deploy performed.
+- PR #21 exact head `1ca33a491861511f719a494bc3ba5f89b87dd5ca`; test workflow run #481 (`47204421821`) completed successfully. Dependency installation, Python compile and regression test steps passed.
+- PR #21 has no submitted reviews or inline review threads yet. The PR remains draft because successful CI is not equivalent to a security, privacy, deployment or product acceptance review.
+- Live direct web checks of `/health` and `/api/status` were inaccessible from the inspection environment. Prior scheduled monitor evidence is retained but not overstated as fresh verification.
+- Render health-check path still needs dashboard configuration to `/health`; no service-update action is available through the connected Render management tools.
+- No paid API/provider, paid Render plan, database migration, customer intake, payment, payout, production merge or deployment was activated. The $300 capital ceiling remains in force.
+- Next: review PR #21 code path-by-path, check CodeQL/dependency/security results, validate member isolation and route/API contracts, complete live P0 checks, and only then request explicit owner approval for any merge that would auto-deploy.
+
+
+### 2026-12-03 — Remediated shared UI, throttling and route fall-through defects
+- `app.py`: shared page wrapper now injects Concierge iframe with `display:none`; launcher click opens it. Previously the iframe was visible immediately, overlapping the page before user activation.
+- `app.py`: replaced one shared five-request/10-minute per-IP throttle with isolated per-purpose buckets. General APIs: 60/10 minutes; member registration/login: 10/10 minutes; complaint intake: 5/10 minutes. This prevents one API family or shared public IP from exhausting the tiny allowance for all Concierge and health workflows.
+- `app.py`: added explicit returns after OAuth login/callback/logout and Hugging Face redirect responses to prevent route fall-through and a second response attempt.
+- `tests/test_app.py`: added regression coverage for launcher visibility, rate-limit bucket isolation, owner login unconfigured response and clean redirect body.
+- Candidate head `e7cbb3ea838e9e32f2b97d660c69e48365f442a2`; PR #21 regression run #494 succeeded (dependency install, compile, tests). CodeQL run #101 was still in progress at review time.
+- PR #21 body updated with the remediation details. PR remains draft/unmerged because Render auto-deploys `main` and live release checks remain incomplete.
+- Not completed by code-only changes: owner OAuth credentials, Render health-check setting, DB backup/restore drill and free DB expiry migration, external model runtime, Stripe onboarding and money movement, native media/device integrations, IP reviewer deployment and legal review.
+
+
+### Verification follow-up
+- Confirmed CodeQL workflow #101 completed with success on code candidate `e7cbb3ea838e9e32f2b97d660c69e48365f442a2`.
+- Confirmed regression workflow #494 completed with success on the same code candidate.
+- Latest branch head after documentation-only updates: `ea9c968150d3bf6fd00c67b21b8ba2981420013b`; no application code changed after the tested candidate.
+
+
+## 2026-12-03 — Member login lockout
+
+**Request:** Limit failed member password logins to three attempts, followed by a five-minute cooldown.
+
+**Implementation**
+- `member_accounts.py`: added database columns `failed_login_attempts` and `login_locked_until`, with additive startup migrations for existing databases.
+- Added `login_with_lockout()` with row-level locking, three-failure threshold, 300-second cooldown, reset after expiry and reset on successful authentication.
+- `app.py`: member login now returns HTTP 429 while locked, with `retry_after_seconds`; ordinary failures report the remaining attempts without disclosing whether an email address exists.
+- `tests/test_app.py`: added regression coverage for policy constants, cooldown response and remaining-attempt response.
+
+**Verification**
+- GitHub regression workflow #508 (`47210127588`) passed on commit `8492266bbae637d2fe1276c9c045590bbb50944a`.
+- CodeQL workflow #108 was still running at the time of this log entry.
+- Change remains on the draft integration branch; not merged or deployed. No Render configuration or production database was changed.
+
+
+## 2026-12-03 — Formal password reset and backup account recovery
+
+**Research basis:** OWASP Forgot Password guidance and NIST SP 800-63B-4 account recovery guidance. Implemented single-use expiring reset tokens, neutral request responses, rate limiting, secure storage, and saved recovery codes.
+
+**Implementation**
+- `member_accounts.py`: added additive PostgreSQL tables for reset-token hashes and backup-code hashes; 30-minute reset tokens; single-use token consumption; invalidation of previous reset links; session revocation after password reset; ten one-time backup codes with 128-bit random entropy; backup-code generation requires current-password reauthentication; recovery with a code invalidates all remaining codes/reset tokens and all active sessions.
+- `app.py`: added forgot-password, password-reset, backup-code recovery, and signed-in backup-code generation routes. Forgot-password responses remain neutral for existing/non-existing accounts and mail configuration failures.
+- `member.html`: added Forgot password, backup-code recovery and backup-code generation interfaces; reset page sets `Referrer-Policy: no-referrer`.
+- Added regression tests for neutral forgot-password response, reset API and recovery interface.
+
+**External configuration**
+- Outbound email is not configured in this environment. Render must receive `PUBLIC_BASE_URL`, `SMTP_HOST`, `SMTP_FROM`, and as needed `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`. Secrets must be entered directly in Render settings.
+- Email address verification, email delivery confirmation, and end-to-end live email testing remain outstanding.
+
+**Release status**
+- Implementation commits include `14b71b2f1b958f5249464ddcdc7a838a98df3d08` through `ce7d56e514d371af645a27e20fe7f443a091af54`.
+- GitHub regression workflow #522 and CodeQL #115 were triggered for candidate `f406978598d5f122ed5a6adadd92441ef9deafdf`; the subsequent commits will trigger updated checks. No successful result for the latest head is confirmed yet.
+- Draft PR #21 remains unmerged. No production database migration, live email, or Render deployment was performed.
+
+- Added best-effort asynchronous security-notification emails after password reset, backup-code generation and backup-code recovery. SMTP configuration is shared with reset-email delivery.
+
+
+### 2026-12-03 — Provider-neutral GreenCo Email Studio
+- Created feature branch `feature/universal-email-service` from `feature/emergency-dispatch-script`; the existing draft PR and production branch were not changed.
+- Added `email_service.py` as the shared email message/transport boundary. It validates single recipients and headers, produces text and HTML variants, generates Gmail compose handoff URLs, reports provider readiness and sends through configured SMTP using STARTTLS.
+- Added `email.html` at `/email`, with a branded GreenCo composer, Gmail and default-mail-app draft actions, copy action and formal correspondence template. The site-wide public-page link opens Email Studio.
+- Added `GET /api/email/status` and owner-authenticated, same-origin, rate-limited `POST /api/email/send`. The server does not expose a public open relay.
+- Routed member password-reset and account-security notification email through the shared SMTP adapter.
+- Added `tests/test_email_service.py` and HTTP tests in `tests/test_app.py`.
+- Gmail compose handoff is implemented in source; it does not connect to or read a Gmail mailbox. Gmail API and Microsoft 365 OAuth adapters remain future integrations requiring explicit provider authorization and secure token storage.
+- No credentials, provider links, SMTP configuration, external sends, paid resources, merge or production deploy were performed.
+- Next: run full CI, fix any failures, review provider integration boundaries, then configure a no-cost/approved SMTP provider in Render only after the owner chooses one. Do not ask for credentials in chat.
+
+
+### 2026-12-03 — Greenmail naming and @greenmail.com address format
+- Rebranded the feature as Greenmail; removed Gmail compose-specific UI and helper references.
+- Added `greenmail_address(username)` validation/formatting and the intended `username@greenmail.com` identity.
+- Added canonical `/greenmail` route and kept `/email` as an alias; updated site-wide navigation and service status.
+- Documented that mailbox provisioning, inbound mail and hosted webmail are not active. Domain control, DNS MX/SPF/DKIM/DMARC, mail hosting, per-user credentials, abuse controls and live end-to-end tests must be completed before issuing usable mailboxes.
+- No domain purchase, service subscription, mailbox creation, email send, merge or deployment occurred.
+
+
+### Greenmail domain and brand clearance warning
+- Public search surfaced an existing registration record for `greenmail.com` and historical Greenmail, Inc. trademark activity in electronic mail transmission. The cited secondary data is not conclusive or a substitute for current ICANN RDAP and USPTO TSDR checks.
+- No domain acquisition, account access, ownership confirmation or legal clearance was performed. Do not launch `@greenmail.com` addresses until verified.
+
+
+- Final Greenmail rebrand regression run #552 (`47213966324`) passed on branch head `94109eaa5ad9d5b47a031c2fe28cc702b8e8bc76`; Python compile and full unittest suite succeeded, including the explicit unverified-domain status test.
+
+
+### 2026-12-03 — Game Creator and Advanced Bidding planning modules
+
+- Created feature branch `feature/game-creator-advanced-bidding` from `feature/universal-email-service`; production `main` was not changed.
+- Added `game_creation.py` with bounded brief validation and structured production plans for genre, audience, scope, target platform, game design, mechanics, engine selection, asset briefs, QA and release checks.
+- Added `bidding_engine.py` with event planning for sealed bids, open ascending auctions, reverse auctions, RFQs and RFPs, including timezone-aware closing-time validation, published award criteria and fairness/audit controls.
+- Added browser interfaces at `/game-creator` and `/advanced-bidding`, linked from the homepage.
+- Added same-origin POST APIs `/api/games/plan` and `/api/bidding/plan`, bounded request bodies and separate per-purpose rate limits.
+- Added regression tests for valid plans, invalid inputs, route delivery and truthful capability flags. Test execution/CI result is pending.
+- Application version set to 0.8.8. Status explicitly reports planning available while source-code generation, game builds, publishing, live bid collection and automated awards remain disabled.
+- No database writes, model-provider calls, external web retrieval, bidder onboarding, contracts, purchases, payments, deployments or paid services were activated. No spend occurred.
+- Next: run compile and complete test suite; fix any failures; inspect the branch diff; create a draft PR for review. Do not merge or deploy without explicit approval.
+
+
+- Validation checkpoint: GitHub Actions run #555 (`47215809329`) passed Python compilation and regression discovery on commit `d2609dbd61e91bede4373b39ba3917690888a2a4`. Additional direct POST API integration tests were added afterward in commit `1faae510389fe17093e8bc550cdec3896475a936`; those latest tests still require a fresh CI result.
+
+### 2026-12-03 — Playable HTML5 game starter added
+
+- Extended Game Creator with deterministic generation of a self-contained HTML5 Canvas starter game for web and cross-platform requests.
+- The starter is a playable 2D collect-the-stars scaffold with keyboard and touch input, score tracking and restart control. The Game Creator page now offers a downloadable HTML file.
+- This is a template scaffold, not full AI-generated custom gameplay, native mobile/desktop/console compilation, asset generation or publishing. Status keeps those advanced capabilities disabled.
+- Added tests for generated HTML source and API delivery. The earlier CI run #555 did not include these follow-up changes; a fresh CI result is required.
+### 2026-12-03 — Advisory bid evaluation
+
+- Added weighted bid comparison for price, quality, delivery and sustainability scores, with configurable lower-price/higher-price preference, normalized weights, input validation and deterministic ranking.
+- Added owner-session-only endpoint `POST /api/admin/bidding/evaluate`, same-origin protection, bounded payloads and a dedicated rate limit. It returns an advisory ranking and always sets `award_authorized: false`.
+- Live bid intake, bidder identity checks, sealed-bid storage, automatic award, contracts, escrow and payment execution remain disabled.
+- Added regression tests for ranking, duplicate bidder references, invalid weights and status flags. Fresh CI is required for this latest update.
+- Final CI validation: GitHub Actions run #573 (`47216876375`) passed on commit `e3d99dd076ad59c483aa299caf27af6223fdc31b`. Both Python compilation and the complete unittest discovery step completed successfully, including the latest game starter, API, bidding ranking and authorization-status tests.
+- Draft PR #24 remains open and unmerged. Its base is `feature/universal-email-service`; no changes have been merged to `main` and no Render deployment was triggered.
+### 2026-12-03 — Multi-platform game targets and market pricing
+
+- Added `game_platforms.py` with a metadata-driven catalog for web/HTML5, Windows storefronts, macOS, Linux, Steam Deck, iOS/iPadOS, Android, Xbox Series and Xbox One, PlayStation 5 and 4, Nintendo Switch 2 and Switch, Meta Quest, PC VR/SteamVR, and selected legacy/retro console and handheld families.
+- Added `GET /api/games/platforms` and `POST /api/games/quote`. `/api/games/plan` now accepts multiple platform IDs, returns a target compatibility/approval matrix and an indicative market estimate, and still generates the HTML5 starter when web is among the selected targets.
+- Rebuilt `/game-creator` with multi-select platform groups (current PC, mobile, console, VR and legacy/retro), production-budget category, porting complexity, quote output and HTML5 download.
+- Market estimator separates production and porting budgets. Published studio benchmark ranges encoded: small 2D $30K–$400K; mid-scale $400K–$3M; high-end 3D/multiplatform $3M–$15M; multiplayer/live-service $500K–$3M. Porting ranges: simple $10K–$40K; 3D/multiplayer/first console $40K–$120K; complex/custom engine/multi-console $180K–$600K. Additional platforms estimated at 33%–50% of the first port.
+- Known public third-party registration charges are itemized separately: Steam Direct $100 per app; Apple Developer Program $99 annually; Google Play Console $25 one-time; Nintendo developer portal registration/tools $0 (hardware and access approvals are separate). These are not GreenCo fees. Unpublished console SDK, hardware, certification, licensing, tax and engine costs are excluded pending verified quotes.
+- Platform brand names are used only to identify target compatibility. Logos, trade dress, implied endorsement and brand licensing are excluded. Platform-specific partner approvals, confidential SDKs, development kits and certification remain required where applicable.
+- Only the HTML5 starter currently creates a downloadable game artifact. All other platforms are catalogued and estimated, not yet buildable from this repository. No native platform adapter, SDK, dev kit, platform partnership or publishing account has been activated.
+- Pricing is advisory only; there is no automatic charge or checkout. A separate GreenCo quote and explicit customer acceptance are required before paid production or porting work.
+- Market research references: Innovecs Games 2026 published indie production budgets and porting cost guide; official Steamworks, Apple Developer, Google Play, Nintendo Developer Portal, Xbox ID@Xbox and PlayStation Partners documentation. See README section for URLs.
+- New tests cover catalog breadth, pricing arithmetic, unknown platform rejection, HTTP catalog and quote endpoints, multi-platform planning, and status flags. Latest CI result pending.
+- Catalog expanded with selected historical platforms (PS3, Vita, Xbox 360/original Xbox, Wii/Wii U, 3DS/DS, GameCube, PSP, Dreamcast, Genesis, Game Boy families and NES/SNES). This is a metadata catalog, not a claim that every historic console is supported. Nintendo's own guidance is reflected: new Wii U and 3DS titles/patches cannot be submitted through its former channels.
+- Added explicit open-ended budget indicators for high-end 3D, multiplayer/live-service and complex custom-engine/multi-console ranges so the displayed ceilings are not mistaken for maximum costs.
+- UI now displays plus markers for open-ended ranges and separates public platform registration fees from GreenCo's own still-unapproved service price.
+- Important boundary: the user asked for all known systems. This pass covers major current systems plus selected historic families; the catalog is intentionally extensible and not an exhaustive inventory of every console ever manufactured.
+- Added per-target adaptation estimate lines to the quote output. The first selected target uses the full benchmark porting band; each additional target uses the modeled 33%–50% incremental band. Regression tests assert the per-target allocations sum exactly to the aggregate platform-adaptation estimate.
+- The per-target estimate is for engineering/QA adaptation, not a licence to use the platform holder's logo or trade dress. Actual GreenCo prices, discounts and customer billing remain unapproved/unavailable until a written quote and payment workflow are implemented.
+- Final expanded validation: GitHub Actions run #601 (`47218539492`) passed on code commit `4099444f524b6e54787b159b6ebc82bd4109c4d6`. Python compilation and the complete unittest discovery step both succeeded, including the platform catalog, pricing calculations, per-platform estimate reconciliation, quote/catalog HTTP routes, multi-target planning and legacy-platform release restrictions.
+- Draft PR #24 remains open, unmerged and based on `feature/universal-email-service`. Production `main` and Render were not changed; no customer charge, purchase, SDK access or platform account setup occurred.
+
+### 2026-12-03 — PS5 release gates and game-sale commission preview
+
+- Added `game_release.py` with common game-release gates and platform-specific PS5, Xbox and Nintendo approval/SDK/build/certification requirements. Readiness results remain blocked until every required evidence flag is present; even a complete checklist is marked pending independent verification and never authorizes publication.
+- Added decimal-safe GreenCo 5% commission preview based on confirmed settled receipts after sales tax, refunds, platform-store fees and payment-processing fees. Preview returns creator net and GreenCo share but cannot collect, transfer or pay funds.
+- Added same-origin, rate-limited APIs `POST /api/games/release-check` and `POST /api/games/revenue-preview`; added status flags separating preview capability from live marketplace sales and commission collection.
+- Added `GAME_RELEASE_AND_MARKETPLACE.md` describing the PS5 end-to-end workflow, independent GreenCo/Sony gates, creator agreements, and the difference between direct GreenCo checkout and PlayStation Store settlement.
+- PS5-specific truth: Sony requires partner registration/approval, an executed developer/publisher agreement, authorized SDK and hardware access, and platform certification. A GreenCo-generated build or QA pass cannot substitute for Sony approval. External PS Store sales cannot automatically remit GreenCo's 5% absent an approved publisher/payee or separate contractual remittance arrangement.
+- Tests added for PS5 certification blocking, 5% arithmetic, invalid settlement inputs, both new HTTP endpoints, and truthful capability flags. Fresh CI pending.
+- No model provider, code-generation worker, native PS5 SDK/build, Sony developer account, payment processor, marketplace checkout, webhooks, creator payout, or external money movement was activated. No spend or production deployment occurred.
+
+- Final validation: GitHub Actions run #611 (`47219108272`) passed on code commit `96698026b8e9347baf65cfce1bda5b2d762e6fa8`. Python compilation and the full unittest discovery suite succeeded, including PS5 release gate blocking, unknown platform rejection, 5% settled-net arithmetic, invalid settlement validation, both HTTP endpoints, and truthful status flags. A subsequent commit only records this result in the log.
+
+
+### 2026-12-03 — Governed Code-Writing Agent evolution foundation
+- Added `self_improvement.py` with bounded task outcome signals, per-domain capability-gap scoring, improvement proposals, protected-area blocking and administrator review.
+- Added `tests/test_self_improvement.py` covering signal validation, gap scoring, sensitive-content rejection, proposal approval boundaries and protected-control blocking.
+- Added `CODE_WRITING_AGENT_EVOLUTION.md` documenting current implementation, limitations and staged roadmap.
+- Added same-origin/rate-limited learning endpoint `POST /api/agent/learning/observe`, status endpoint `GET /api/agent/evolution/status`, and administrator-only proposal/list/review endpoints under `/api/admin/agent/evolution`.
+- Status flags explicitly report model-backed code generation, isolated execution, durable learning, automatic PR creation and deployment as disabled.
+- Signals/proposals currently live in process memory only and are lost on restart. No model provider, sandbox, code execution, PR automation or self-deployment is active.
+- Test and CI result: pending.
+
+- GitHub Actions pull-request run #615 (commit `c95a17bba1f2c7af04075a906259e34f1096b7e7`) completed successfully. Verified steps: dependency installation, Python compilation and full `unittest discover -s tests -v` regression suite.
+- The branch is a draft PR (#25) targeting the prior game-creator feature branch. It is not merged and has not been deployed to Render.
+
+
+### 2026-12-03 — Creator Agent global automation beta checkpoint
+- Recovered the active Creator Agent work in draft PR #27 and reviewed its implementation against the requested workflow automation, AutoCAD/CAD, visual-reference creation, technical-specification conversion, from-scratch creation, plant integration and cross-project learning requirements.
+- Confirmed the Creator Studio, capability catalog, specialist planning roles, adapter registry, OpenSCAD starter export, API routes and opt-in aggregate learning are already implemented on `feature/creator-agent-global-automation`.
+- Confirmed GitHub Actions run #639 passed Python compilation and the complete **296-test** suite on implementation commit `4c9fe510dc64ad4283a0e274914a1a7a82542fca`.
+- PR #28 was created during recovery before the existing PR #27 was discovered. It duplicated the Creator Agent foundation and failed one integration test because selected output formats were not propagated. It was closed unmerged as superseded by PR #27; no code from PR #28 was merged.
+- Current boundary remains: local OpenSCAD starter export only; image pixel analysis, native CAD automation, desktop execution, plant read connectors, PLC program retrieval, sandbox code execution and production deployment remain disconnected. Live plant writes and machine actuation remain blocked.
+- No merge to `main`, Render deployment, paid service, purchase or external account activation occurred.
+- Next: review and resolve the prerequisite PR stack beginning with Business Operations PR #26, then re-run the full Creator Agent suite against the final combined branch before considering merge or deployment. Obtain explicit owner approval before merging or deploying.
+
+## 2026-12-03 — Persistent company Concierge matrices and Plant Automation settings
+
+- Added `business_tenants.py` with PostgreSQL-backed company matrices and company membership records.
+- A signed-in member who creates a matrix becomes its initial owner; company data is listed and retrieved only through that member's membership.
+- Added owner/administrator-only changes to the business name, local Concierge display name and Plant Automation setting.
+- Added authenticated same-origin GET/POST/PATCH API routes and the Business Operations settings UI.
+- Plant Automation remains OFF by default. ON enables demand opportunity matching/planning only; human order acceptance and separate material-purchase approval remain mandatory. Automatic purchasing and machine dispatch remain disabled.
+- Added business-matrix service tests and HTTP API tests.
+- PR #30 passed the full GitHub Actions workflow: Python compile and unittest regression suite. It was squash-merged into the PR #29 feature branch after the successful run (merge commit `5165c6304e1dd850a507517c4cac009832dfef6b`).
+- PR #29 remains open and draft, stacked on PR #27. No merge to the default branch or production deployment was performed.
+- Remaining blockers: company invitations/role management, secure remote Concierge transport and authentication, durable handoff queue, real demand ingestion, read-only equipment/document connectors, connected AI vision/CAD/workflow runtimes, and separately approved billing/payment integrations.
+
+## 2026-12-03 — Creator Agent, Plant Automation and company matrices incorporated
+
+- PR #29 (including the tested PR #30 Business Matrix settings increment) was squash-merged into the Creator Agent feature branch after the full regression suite passed on the stacked source.
+- The Creator Agent, Plant Automation demand-matching foundation, named Business Concierge federation contracts, PostgreSQL company matrix settings, and Business Operations settings UI are now together on this feature branch.
+- The latest full validation before incorporation completed successfully: Python module compilation and all unittest regression tests.
+- A fresh CI run is being requested for the updated PR #27 head. This remains a feature-branch integration; no merge to the default branch and no production deployment occurred.
+
+## 2026-12-03 — Creator and federated plant features integrated into Business Operations branch
+
+- PR #27 was squash-merged into this Business Operations feature branch after its updated stack passed Python compilation and the complete unittest regression suite.
+- The branch now contains the Creator Agent beta foundation, demand-driven Plant Automation planning, company-owned named Concierge Matrix contracts, persistent company settings/membership, and the Business Operations settings UI.
+- Plant Automation remains OFF by default. Enabling it permits matching/planning only; human acceptance, separate material-purchase approval and local safety authority remain required.
+- No production deployment or merge to the default branch occurred. A fresh CI run for this updated PR #26 branch is pending.
+
+### Final validation for this integration
+- GitHub Actions run `47230280603` completed successfully on the integrated PR #26 feature commit `695aacd7c428e297e6000b22f1fddd1065af5eec`.
+- Dependency installation, Python compilation and the complete unittest regression suite all passed.
+- PR #26 remains open/draft on the feature branch. No merge to the default branch and no production deployment occurred.
+
+## 2026-12-03 — Secure federated Concierge communications integrated
+
+- PR #31 was merged after the complete Python compile and unittest workflow passed. It adds per-company endpoint credentials, hash-only credential storage, HMAC-SHA256 signed requests, timestamp and nonce replay protection, durable tenant-scoped inbound/outbound message records, idempotent inbound message IDs, owner/admin reply queue, signed central polling and acknowledgements, and Business Operations credential/inbox controls.
+- PR #32 was merged after its full regression workflow passed. It adds HTTPS/TLS enforcement to signed inbound, polling and acknowledgement endpoints, plus owner/admin credential revocation.
+- Raw endpoint credentials are shown once and must be stored in a secret manager. Rotation invalidates the previous credential. The trusted reverse proxy must overwrite `X-Forwarded-Proto`.
+- The central connector still requires secret-manager pairing and production deployment configuration. No remote central agent, automatic delivery worker, machine command, PLC write, procurement, or payment movement is enabled.
+- The secure communications code is now integrated into the open PR #26 feature branch. Production/default-branch merge and deployment have not occurred.
+
+
+## 2026-12-04 — Full program audit and central federation client
+
+- Audited the prior GreenCo Concierge requirements and the integrated feature branch against the repository tree, pull-request chain, release documentation and latest CI evidence.
+- Added FINAL_PROGRAM_COMPLETION_AUDIT.md with an inventory of implemented foundations, explicit limitations, release blockers and a dependency-ordered completion checklist.
+- Added central_concierge_connector.py: HTTPS-only peer client with exact hostname allow-list, no redirects, bounded timeouts/response size, HMAC signing, restricted federation API paths, UUID and Concierge identity validation, and send/poll/ack operations.
+- Added tests/test_central_concierge_connector.py. Full GitHub Actions run 47233161951 passed on commit fe02f4672f0f960be3202f99c1a5b0ad156abc72.
+- Opened draft PR #33 stacked on feature/business-operations-custom-development. No merge to main, Render deployment, background worker, secret-manager pairing, payment activation or machine control was performed.
+- Remaining blockers are documented in the audit. In particular, the central connector is a tested client library, not a continuously running delivery worker; production pairing still requires peer registration, managed secret resolution, worker scheduling, TLS/proxy verification and a two-tenant integration test.
+
+
+### 2026-12-04 — PR dependency-chain audit
+- Inspected current GitHub PR state, head/base SHAs and changed-file inventories across the staged Concierge feature chain.
+- Identified PR #12 as superseded by broader PR #13 and PR #19 as an alternate-base review path using the same head SHA as PR #21. Closed those two redundant review paths; no code or feature branches were deleted.
+- Confirmed PR #27/#29 and #31/#32 are already merged into the Business Operations development branch; PR #33 remains a draft stacked on PR #26.
+- Documented canonical review paths and repeated shared-file touchpoints in FINAL_PROGRAM_COMPLETION_AUDIT.md and MASTER_IMPLEMENTATION_BACKLOG.md.
+- This completes the source-control inventory portion of P0.1 only. Production/main/Render SHA reconciliation, live routes, backups, monitoring and final release-candidate consolidation remain open. No main merge, deployment, paid activation or spending occurred.
+
+
+### 2026-12-04 — Central federation worker foundation
+- Added `central_federation_worker.py` and focused tests.
+- Implemented durable PostgreSQL delivery queue, idempotent enqueue, concurrency-safe claiming, stale lease recovery, bounded retry/backoff, dead-letter handling, allow-listed peer reply persistence before acknowledgement and an environment-backed secret provider interface.
+- Worker startup initializes database/member/business-matrix dependencies and requires explicit `GREENCO_FEDERATION_WORKER_ENABLED=true`; it remains disabled by default and is not deployed.
+- GitHub Actions run #47234946942 passed dependency installation, Python compilation and regression tests on commit `da4ca52a08257a62f582c6d8d27e29a80ca168b4`.
+- Peer registration, live secret configuration, separate Render worker service and two-company integration verification remain open. No credentials, purchases, payments or machine controls were activated.
+
+
+## December 4, 2026 — consolidated candidate re-verification
+
+- The current central-connector branch head before this log entry was `d1d2c259ed7010a88f3c863c659a69755fb5ad4b`.
+- This head contains 10 commits after the previously CI-verified `0a6e845822dff300918002dde9334e7ba8b2a270`, including the Creator Automation capability registry and associated application/business-operations integration changes.
+- The successful test run #697 and CodeQL run #130 apply to `0a6e845`, not automatically to the newer `d1d2c` head.
+- This log-only commit is intended to trigger fresh test and CodeQL workflows on the exact consolidated candidate. Do not merge/release until those results are confirmed.
+- The PR remains stacked on the Business Operations feature branch; all upstream requirements and feature ancestry still need a controlled merge to main.
+
+
+## December 4, 2026 — feature-branch CI trigger correction
+
+- Expanded the regression-test and CodeQL push triggers from `main` only to all branches, while retaining pull-request validation.
+- This ensures a pushed consolidated feature candidate can receive exact-head tests and CodeQL before it is proposed for main.
+- No production source behavior, credentials, paid services or runtime settings were changed by this CI configuration update.
+
+
+### 2026-12-04 — Creator intake and federation contract consolidation
+- Recovered the distinct PR #28 Business Operations intake layer into the consolidated candidate: source mode, selected automation/CAD/visual/plant capabilities, target systems, desired output formats and deterministic capability planning. Added explicit UI disclosures that image analysis, CAD exports and live automation are not active.
+- Reconciled PR #29/#30 company matrix, tenant, plant marketplace and Business Concierge federation source in the consolidated candidate; these modules/UI/API/tests are staged in PR #33/#34, not in #26 base or main.
+- Aligned business_concierge_federation.py to UUID company identities and the signed connector's bizconcierge-{company_uuid} identity. Added bounded handoff-to-transport conversion and connected the worker's supported handoff types to the shared contract.
+- Extended central_federation_worker.py with owner/admin peer registry, exact HTTPS hostname allow-list, credential-presence gate, peer revocation, admin message enqueue, queue status and manual dead-letter retry APIs. Revocation dead-letters pending deliveries. Worker remains disabled; no live secrets or peer are configured.
+- Corrected the prior peer-registration 404 route regression by restoring the route handler at the correct method scope and adding explicit method guards.
+- Updated the master reconciliation register, implementation backlog and final completion audit with the exact candidate/base/main comparisons and remaining operational gates.
+- Current candidate head before this log update: 7e60aba7dc1761f139fedc4dfff89e65d3fa50a9. PR #33 is clean against feature base 0391d0d0 (84 ahead, 0 behind; 29 files, 2,817 changed lines). PR #34 to main is dirty (369 ahead, 26 behind; 127 files, 15,156 changed lines).
+- No exact-head tests or CodeQL results are confirmed for 7e60aba7. Earlier passing runs apply only to 0a6e845. No merge, deployment, spend, payment activation or machine control occurred.

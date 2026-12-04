@@ -52,6 +52,12 @@ The public service catalog now includes Create All Needs, a proposed universal p
 
 This is a product direction and public service description, not a claim that the autonomous orchestration engine is active. Tool discovery, agent coordination, code execution, client accounts and checkout require implementation and testing before launch.
 
+## Business Operations — custom software department for businesses
+
+The public service catalog now includes a distinct Business Operations offer at `/business-operations`. It describes GreenCo as a custom development department: map a company's needs, design from scratch, build tailored internal software and automations, validate them, and continue evolving them as operations change. The intended subscription is business-workspace access with authorized employee roles and user-based capacity; ordinary internal programs are included without a separate per-program development fee within agreed usage/hosting limits. Exact prices, seat definitions and quotas remain undecided.
+
+Internal-use tools do not automatically enter the commercial marketplace or require the full sale-readiness package. A business that later chooses to sell/license a product through GreenCo must use the separate commercial rights/release and listing process. A first authenticated project-workspace backend is now implemented: signed-in members can submit business briefs, create tenant-scoped business workspaces, and retrieve only their own project list/details. The database-backed intake requires the existing PostgreSQL connection and member-account tables. The workspace stores the brief, an initial `submitted` status and a deterministic, reviewable development plan using the existing Program Creation planning engine. This plan is not model-generated code. The workspace does not yet provide model-backed code generation, project-stage administration, a coding sandbox, employee seats/roles, subscriptions, billing or production deployment.
+
 ## Research and custom software development concierge
 
 The public service catalog now includes custom software and application development, code repair/modernization, and research/technical feasibility request categories. The intended customer workflow is requirements discovery, cited web research, scoped quote, customer approval, isolated code generation/adaptation, automated testing, security review and documented delivery. See [AGENT_PLATFORM_PLAN.md](AGENT_PLATFORM_PLAN.md) for the architecture, security controls, commercial workflow and activation gates.
@@ -64,6 +70,12 @@ This is currently a service-request pathway, not an active self-service AI codin
 The Program Studio now has a connected, server-side planning endpoint at `POST /api/programs/plan`. It accepts a bounded plain-language brief and returns a structured, reviewable software-development plan for accounting, workflow, inventory, integrations, repairs, research and other legitimate software needs. The initial Python module includes input validation, category recognition and a conservative first-pass malicious-intent screen.
 
 This is **not yet a model-backed coding agent**. It does not generate source code, execute code, persist briefs, access external accounts, use customer credentials, or deploy. The runtime reports program planning as available while code generation, code execution and deployment remain disabled. The safety screen is not a complete security classifier. The next stage requires an approved model provider, isolated sandbox, tenant-isolated project storage, reviewed connectors, adversarial safety testing, dependency/secret scanning and human release approval. See [PROGRAM_CREATION_AND_INTEGRATION_AI.md](PROGRAM_CREATION_AND_INTEGRATION_AI.md).
+
+## Creator Agent — Global Automation and CAD Beta Foundation
+
+The new Creator Studio at `/creator-studio` exposes creation paths for from-scratch software, visual references, technical specifications, business workflow automation, CAD automation and industrial/plant integration. The capability API and adapter registry catalog REST/webhooks, ERP/MES/WMS, AutoCAD, FreeCAD, OpenSCAD, Fusion, SOLIDWORKS, neutral CAD formats and industrial protocols. The initial parametric model exporter can create a basic OpenSCAD starter from explicit box/cylinder dimensions. See [CREATOR_AGENT_GLOBAL_AUTOMATION_BETA.md](CREATOR_AGENT_GLOBAL_AUTOMATION_BETA.md).
+
+The current beta is a planning and starter-export foundation, not a globally connected automation runtime. Image pixel analysis, native CAD adapters, workflow execution, industrial read connectors, controller program retrieval, code generation and sandbox testing are not connected. Live plant/controller writes and safety-system control are explicitly blocked. Anonymous collective learning counters require explicit opt-in and exist only in process memory; they are not model training or durable learning.
 
 ## Tier 1 Social Network and Tier 2 Business Development
 
@@ -87,7 +99,7 @@ The left navigation exposes a separate Tier 2 Business Development entry. The /b
 - The public website form remains draft-only until the privacy notice, 365-day retention policy, database connection and owner privacy contact process are configured and tested.
 - The admin page is a private tool surface; its API requires a bearer token configured as a secret environment variable.
 - Inquiry storage does not currently send email notifications. An administrator must review the queue.
-- No customer accounts, payments, subscriptions, or live AI agent runtime are connected.
+- Basic individual member registration, sign-in, preference settings and encrypted optional emergency profiles are implemented in the development branch. They are not yet production-ready: email verification, recovery, MFA, export, independent security/privacy review and required encryption-key configuration remain outstanding. Payments, subscriptions and a model-backed AI agent runtime are not connected.
 - The public homepage includes a payment-method launch matrix. It describes planned options without implying they are currently available.
 - `/api/status` reports each payment rail separately under `payment_methods`; every method remains disabled until its provider integration, eligibility, security tests and launch approval are complete.
 - Planned first payment rail: Stripe Checkout for cards and eligible wallets. ACH Direct Debit and Instant Bank Payments are conditional on Stripe account and transaction eligibility. Bank transfer/wire may be offered by verified invoice workflow.
@@ -184,6 +196,10 @@ Customer enrollment records the product's transaction/sales currency separately 
 The registration disclosure is now version `setup-disclosure-1.2`. It distinguishes the product's sales/transaction currency from the customer's preferred payout currency. If no payout currency is entered, it defaults to the sales currency. The transaction currency is the basis for the 5% calculation; provider conversion to a different payout currency is never assumed.
 
 
+## Master implementation backlog and release test plan
+
+The consolidated audit and ordered P0–P8 implementation checklist is maintained in [MASTER_IMPLEMENTATION_BACKLOG.md](MASTER_IMPLEMENTATION_BACKLOG.md). It distinguishes designed, coded, tested and deployed capabilities and records the acceptance criteria for controlled finished-product testing. The checklist is the current cross-conversation work queue; do not treat its planned features as live.
+
 ## Current release checkpoint
 
 See [CURRENT_RELEASE_STATUS.md](CURRENT_RELEASE_STATUS.md) for the latest tested commit, Render deployment state and exact remaining steps.
@@ -240,3 +256,78 @@ The complaint-report section is available at `/report`. It accepts reports of sc
 Financial-loss reports receive high triage priority; immediate-risk reports receive critical priority. Priority is not a finding of guilt. Reporters can consent to lawful authority disclosure. The admin workflow records authority, legal basis and approving reviewer, but **does not automatically transmit reports or evidence to any agency**. Human review, verified authority, lawful basis, minimization and audit are required. The reporter is given FBI IC3 and financial-provider guidance.
 
 The feature requires `DATABASE_URL` and `COMPLAINT_INTAKE_ENABLED=true`; the flag defaults to false and public evidence storage remains closed until explicit owner activation. It creates its complaint tables on first use. It has not been enabled or tested against the live Render database. A production privacy/retention policy, durable storage, malware scanning/quarantine for uploaded files, distributed rate limiting, operational alerting and independent security review remain launch gates.
+
+## Individual member Concierge
+
+The member portal is available at `/member`. It provides individual password accounts, private preference settings, member-approved preference evolution proposals, encrypted emergency profile storage, and member-controlled emergency profile/account deletion. The emergency dispatcher preparation page at `/emergency-call` reads only the signed-in member's own saved emergency name/address for review and keeps one-time GPS coordinates local to the browser.
+
+See [MEMBER_ACCOUNT_SETUP.md](MEMBER_ACCOUNT_SETUP.md) for the required Render environment configuration and current limitations. Member emergency profile storage requires `MEMBER_DATA_ENCRYPTION_KEY`; do not commit this secret. Account email verification, password recovery, MFA, export, and full model-backed adaptive behavior are not yet implemented.
+
+
+## Greenmail — GreenCo email service
+
+- Open `/greenmail` (also available at `/email`) for the Greenmail-branded message composer.
+- Greenmail user identities are intended to use `username@greenmail.com`. The composer previews a requested address; it does not reserve or provision a mailbox.
+- The shared message contract produces plain-text and HTML messages, including a formal GreenCo correspondence template.
+- Until Greenmail hosting is activated, draft handoff opens the device's configured email application. It does not connect to an external mailbox or claim to be Greenmail webmail.
+- `email_service.py` validates Greenmail usernames and formats `@greenmail.com` addresses, and provides a provider-neutral message contract plus STARTTLS SMTP transport.
+- The authenticated owner-only `POST /api/email/send` endpoint is rate-limited; public visitors cannot use GreenCo as an open email relay. `GET /api/email/status` reports readiness without exposing credentials.
+- **Mailbox provisioning, inbound mail, per-user authentication, mailbox storage, spam/abuse controls, DNS, MX, SPF, DKIM, DMARC and operational mail hosting are not active yet.** They require verified ownership/control of `greenmail.com` and a selected mail-hosting infrastructure provider.
+- Microsoft 365 and other technology adapters may be added behind the same provider interface after security review. The Code Creator can assist with implementation, but no external account connection or mailbox is represented as active.
+- Account recovery and security notices use the shared SMTP adapter, but delivery is not operational until the Greenmail mail transport is configured and tested.
+
+
+**Domain/brand clearance gate:** A public domain lookup result indicates that `greenmail.com` is already registered, with existing DNS/mail records reported; a historical U.S. trademark record also shows Greenmail, Inc. in electronic mail transmission, although that listed registration later expired. These are warning signals, not a legal ownership determination. GreenCo has not established control of the domain or clearance to use the name. Do not create or advertise live `@greenmail.com` accounts until the owner verifies domain control and qualified counsel completes a trademark/brand clearance review. See the ICANN lookup tool for authoritative current registration data.
+
+## Game Creator and Advanced Bidding
+
+The Concierge now includes two provider-neutral planning modules and browser interfaces:
+
+- `/game-creator` and `POST /api/games/plan`: validate a game brief and produce a structured game-production plan covering design, mechanics, engine/platform selection, assets, QA, accessibility, compatibility and release gates.
+- `/advanced-bidding` and `POST /api/bidding/plan`: create structured plans for sealed bids, open ascending auctions, reverse auctions, requests for quotes and requests for proposals, including fair-process controls and auditable award criteria.
+- Both endpoints enforce same-origin requests, bounded JSON payloads and separate rate limits. The planning modules are deterministic and do not call paid providers.
+- Game Creator also generates a downloadable, self-contained HTML5 Canvas starter game (a simple playable 2D collect-the-stars scaffold) for web/cross-platform briefs. This is deterministic template generation, not model-generated custom gameplay. Native mobile/desktop/console builds, custom gameplay generation, original art/audio generation, automated builds and publishing remain inactive.
+- Bidding creates event plans and supports owner-only advisory bid comparison at `POST /api/admin/bidding/evaluate`, using explicit weighted price/quality/delivery/sustainability scores. Evaluation returns a ranked comparison but never awards a contract. Live bid collection, bidder verification, secure sealed-bid storage, automated awards, contracts, escrow and payments remain inactive. These require tenant-isolated workspaces, authenticated participants, independent audit controls, security/legal review and explicit approvals.
+
+### Multi-platform exports and market-based pricing (2026-12-03)
+
+- Added `game_platforms.py` with target catalog entries for HTML5/web, Windows storefronts, macOS, Linux, Steam Deck, iOS/iPadOS, Android, Xbox Series X|S and Xbox One, PlayStation 5 and 4, Nintendo Switch 2 and Switch, Meta Quest VR, PC VR/SteamVR, and selected historical PlayStation, Xbox, Nintendo and Sega systems.
+- Added `GET /api/games/platforms`, `POST /api/games/quote`, multi-target selection on `/game-creator`, and market estimates included in `POST /api/games/plan`.
+- The pricing model separates indicative full-game production budgets from platform-porting budgets. Published market ranges used: small 2D $30K–$400K; mid-scale $400K–$3M; high-end 3D/multiplatform $3M–$15M; multiplayer/live-service $500K–$3M. Porting ranges: simple $10K–$40K; 3D/multiplayer/first console $40K–$120K; complex engine/multi-console $180K–$600K+. Additional platforms are modeled at 33%–50% of the first port. High-end 3D and multiplayer ranges are open-ended above their displayed upper benchmarks. These are third-party market benchmarks, not GreenCo's approved prices or guaranteed quotes.
+- Known public distribution/developer charges are itemized separately: Steam Direct $100 per app; Apple Developer Program $99/year; Google Play Console $25 one-time; Nintendo developer portal registration/tools $0. Other console access, SDK, development-kit, hardware and certification charges are not assumed to be free or known.
+- Brand names identify compatibility targets only. No platform logos, trade dress, implied endorsements or brand licences are included. Official brand assets require permission. Console build adapters require partner approval, confidential SDKs, authorized development hardware and certification.
+- Only the HTML5 starter currently creates a downloadable game file. The other targets are selectable, catalogued and cost-estimated, but native platform adapters, builds and publishing are not active. The legacy list is a selected historical catalog, not every console ever manufactured; unsupported/closed legacy systems are explicitly marked and must not be promised as releasable.
+- No automatic billing or payment is enabled. Customers must receive and accept a separate GreenCo quote before paid production or porting work starts.
+
+Market reference links used by the estimator:
+- Indie production budgets: https://www.innovecsgames.com/blog/indie-game-development-cost/
+- Porting budgets and additional-platform cost assumptions: https://www.innovecsgames.com/blog/game-porting-cost/
+- Steam Direct fee: https://partner.steamgames.com/doc/gettingstarted/appfee
+- Apple Developer Program membership: https://developer.apple.com/programs/
+- Google Play Console registration: https://support.google.com/googleplay/android-developer/answer/6112435
+- Nintendo developer access and review: https://developer.nintendo.com/the-process
+- Xbox ID@Xbox approval and development process: https://developer.microsoft.com/en-us/games/articles/2023/11/publishing-pathways-id-at-xbox/
+- PlayStation Partners: https://partners.playstation.net/
+- The quote now breaks the platform-adaptation benchmark into a separate line for each selected target: the first target carries the base porting band and each additional target carries the modeled 33%–50% incremental band. The sum matches the displayed adaptation estimate. These are planning allocations, not platform-brand licensing fees.
+
+## Game release and marketplace revenue share
+
+The Game Creator now includes a PS5 release-readiness checklist and a decimal-safe preview of GreenCo's proposed 5% share from confirmed settled game-sale receipts. The model separates GreenCo QA/IP/human release approval from Sony's required developer-partner approval, authorized SDK/hardware access and platform certification. It also distinguishes direct GreenCo checkout from sales settled through PlayStation Store. See [GAME_RELEASE_AND_MARKETPLACE.md](GAME_RELEASE_AND_MARKETPLACE.md).
+
+These are planning/checking and accounting-preview capabilities only. There is no model-backed source-code generation, native PS5 build, Sony partner account, platform certification, persistent release dossier, live marketplace checkout, commission collection or creator payout enabled. The preview endpoints cannot move money.
+
+
+## Governed Code-Writing Agent evolution
+
+The site now exposes a first-stage learning and improvement workflow:
+- `POST /api/agent/learning/observe` records bounded task outcomes and lessons.
+- `GET /api/agent/evolution/status` reports capability-gap signals and current runtime limitations.
+- Administrator-only `POST /api/admin/agent/evolution/proposals` creates reviewable improvement proposals.
+- Administrator-only `GET /api/admin/agent/evolution/proposals` lists proposals.
+- Administrator-only `POST /api/admin/agent/evolution/review` approves a proposal for isolated-build preparation or rejects it.
+
+This foundation does not yet generate or execute code. Learning and proposals are process-memory only. Model-provider integration, durable tenant-scoped memory, isolated execution, automated tests/scanning, draft PR creation and deployment gates remain future stages. See [CODE_WRITING_AGENT_EVOLUTION.md](CODE_WRITING_AGENT_EVOLUTION.md).
+
+## Platform-wide GreenCo participation scope
+
+GreenCo's intended 5% participation is per transaction on income attributable to programs/products created or materially adapted through GreenCo, including verifiable monetization through outside sales channels, and on sales through or attributable to the GreenCo site, Concierge, marketplace or vendor network, whether produced internally or supplied by an outside vendor. Unrelated and unattributed income is excluded. Exact covered transaction types, attribution, reporting, evidence, refunds/disputes and settlement require accepted written agreements. This is not active collection: payment processing, transaction tracking, split settlement and payouts remain disabled pending legal/provider review, signed terms, technical verification and explicit owner approval.

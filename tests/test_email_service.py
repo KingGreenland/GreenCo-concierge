@@ -1,0 +1,65 @@
+import os
+import unittest
+from unittest.mock import patch
+
+import email_service
+
+
+class EmailServiceTests(unittest.TestCase):
+    def test_builds_plain_text_and_html_email(self):
+        draft = email_service.build_draft(
+            "client@example.com", "Project update", "Hello <client>\nNext steps"
+        )
+        self.assertEqual(draft["to"], "client@example.com")
+        self.assertEqual(draft["subject"], "Project update")
+        self.assertIn("Hello <client>", draft["text"])
+        self.assertIn("Hello &lt;client&gt;", draft["html"])
+        self.assertIn("<br>", draft["html"])
+
+    def test_rejects_header_injection(self):
+        with self.assertRaises(email_service.EmailValidationError):
+            email_service.build_draft(
+                "client@example.com", "Hello\nBcc: attacker@example.com", "Body"
+            )
+
+    def test_rejects_multiple_or_malformed_recipients(self):
+        for address in ("a@example.com,b@example.com", "not-an-email", "Name <a@example.com>"):
+            with self.subTest(address=address):
+                with self.assertRaises(email_service.EmailValidationError):
+                    email_service.build_draft(address, "Subject", "Body")
+
+    def test_greenmail_address_uses_greenmail_domain(self):
+        self.assertEqual(email_service.greenmail_address("King.Green"), "king.green@greenmail.com")
+
+    def test_greenmail_address_rejects_invalid_usernames(self):
+        for username in ("", ".bad", "bad.", "bad..name", "two words", "x" * 65):
+            with self.subTest(username=username):
+                with self.assertRaises(email_service.EmailValidationError):
+                    email_service.greenmail_address(username)
+
+    def test_smtp_delivery_uses_starttls_and_configured_sender(self):
+        env = {
+            "SMTP_HOST": "smtp.example.com",
+            "SMTP_FROM": "greenco@example.com",
+            "SMTP_PORT": "587",
+            "SMTP_USERNAME": "greenco",
+            "SMTP_PASSWORD": "not-a-real-secret",
+        }
+        with patch.dict(os.environ, env, clear=False), patch.object(email_service.smtplib, "SMTP") as smtp_cls:
+            result = email_service.send_via_smtp(
+                "client@example.com", "Approved update", "Hello from GreenCo"
+            )
+            smtp = smtp_cls.return_value.__enter__.return_value
+            self.assertEqual(result, {"sent": True, "provider": "smtp"})
+            smtp.starttls.assert_called_once()
+            smtp.login.assert_called_once_with("greenco", "not-a-real-secret")
+            smtp.send_message.assert_called_once()
+
+    def test_smtp_delivery_fails_closed_without_configuration(self):
+        with patch.dict(os.environ, {"SMTP_HOST": "", "SMTP_FROM": ""}, clear=False):
+            with self.assertRaises(RuntimeError):
+                email_service.send_via_smtp("client@example.com", "Subject", "Body")
+
+
+if __name__ == "__main__":
+    unittest.main()
