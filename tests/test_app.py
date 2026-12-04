@@ -49,6 +49,7 @@ class ConciergeHTTPTests(unittest.TestCase):
             "title": "Inventory Tool", "description": "Create a public inventory application",
             "language": "python", "data_sensitivity": "public",
             "provider_processing_approved": True,
+            "model_usage_cost_approved": True,
         }
         with (
             patch.object(Handler, "authorized", return_value=True),
@@ -790,13 +791,15 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertFalse(data["providers"]["greenmail_mailbox_provisioning_active"])
         self.assertFalse(data["providers"]["greenmail_inbound_mail_active"])
         self.assertFalse(data["mailbox_access"])
-        self.assertEqual(data["send_policy"], "owner_authorized_only")
+        self.assertEqual(data["send_policy"], "member_recipient_grant_and_explicit_send_and_cost_confirmation")
 
-    def test_email_studio_exposes_owner_only_send_control(self):
+    def test_email_studio_exposes_member_grant_and_cost_approval_send_control(self):
         status, _, body = self.get("/email")
         page = body.decode("utf-8")
         self.assertEqual(status, 200)
-        self.assertIn("Send through Greenmail (owner only)", page)
+        self.assertIn("Recipient-specific email send grant ID", page)
+        self.assertIn("I approve any delivery charge or other cost that may apply.", page)
+        self.assertIn("Send through configured mail provider", page)
         self.assertIn("/api/email/send", page)
 
     def test_email_send_api_rejects_unauthenticated_visitors(self):
