@@ -27,6 +27,23 @@ class MemberEmergencyProfileTests(unittest.TestCase):
         self.assertFalse(result["fresh_device_location"]["verified_street_address"])
         self.assertFalse(result["call_placed"])
 
+    def test_emergency_profile_rejects_hidden_controls(self):
+        bad = dict(self.profile, full_name="Alex\x00Example")
+        with self.assertRaises(ValueError):
+            validate_emergency_profile(bad, member_subject="auth-subject-1", consented=True)
+
+    def test_device_location_requires_timezone_aware_iso_timestamp(self):
+        for captured in ("now", "2026-12-03T14:00:00"):
+            with self.subTest(captured=captured):
+                with self.assertRaises(ValueError):
+                    build_dispatcher_details(
+                        self.profile, member_subject="auth-subject-1", consented=True,
+                        device_location={
+                            "latitude": 40.5, "longitude": -78.4, "accuracy_m": 12,
+                            "captured_at": captured,
+                        },
+                    )
+
     def test_missing_device_location_is_not_fabricated(self):
         result = build_dispatcher_details(self.profile, member_subject="auth-subject-2", consented=True)
         self.assertIsNone(result["fresh_device_location"])
