@@ -167,6 +167,7 @@ class BrowserAcceptance(unittest.TestCase):
         project_title = "Browser E2E disposable project"
         try:
             page.goto(self.base + "/member", wait_until="domcontentloaded")
+            self.assertTrue(page.locator("#auth a[href='/concierge-avatar']").count(), "Signup must offer optional character creation")
             page.locator("#register input[name='full_name']").fill("Browser Test Member")
             page.locator("#register input[name='email']").fill(email)
             page.locator("#register input[name='password']").fill(password)
@@ -237,6 +238,70 @@ class BrowserAcceptance(unittest.TestCase):
                 "result":"passed",
                 "test_account":"disposable-and-deleted",
             }]
+        finally:
+            context.close()
+
+    def test_concierge_character_skin_creator_and_exports(self):
+        import json
+        context, page = self.new_page()
+        context.set_default_timeout(10000)
+        try:
+            page.goto(self.base + "/", wait_until="domcontentloaded")
+            self.assertTrue(page.locator("a[href='/concierge-avatar']").count(), "Homepage must expose Character Studio")
+            page.goto(self.base + "/concierge-avatar", wait_until="domcontentloaded")
+            page.locator("#skin-library").wait_for(state="visible")
+            self.assertEqual(page.locator(".skin-pack").count(), 6)
+
+            page.locator('[data-skin-pack="cosmic"]').click()
+            self.assertEqual(page.locator("#custom-skin").input_value(), "#a98fd2")
+            self.assertIn("theme-cosmos", page.locator(".avatar-stage").get_attribute("class"))
+            self.assertIn("idle-float", page.locator("#avatar").get_attribute("class"))
+
+            page.locator("#species").select_option("dragon")
+            page.locator("#accessory").select_option("crown")
+            page.locator("#animation-style").select_option("sway")
+            page.locator("#animation-speed").fill("1.7")
+            page.locator("#custom-skin").fill("#ab55cc")
+            page.locator("#name").fill("Nova")
+            self.assertIn("#ab55cc", page.locator("#avatar svg").inner_html())
+            self.assertIn("idle-sway", page.locator("#avatar").get_attribute("class"))
+            self.assertIn("accessory-layer", page.locator("#avatar svg").inner_html())
+
+            with page.expect_download() as json_download:
+                page.locator("#download").click()
+            json_file = json_download.value
+            payload = json.loads(Path(json_file.path()).read_text(encoding="utf-8"))
+            self.assertEqual(payload["format"], "GreenCoConciergeCharacter")
+            self.assertEqual(payload["character"]["species"], "dragon")
+            self.assertEqual(payload["character"]["name"], "Nova")
+            self.assertEqual(payload["character"]["accessory"], "crown")
+            self.assertEqual(payload["character"]["customColors"]["skin"], "#ab55cc")
+
+            with page.expect_download() as svg_download:
+                page.locator("#download-svg").click()
+            svg_file = svg_download.value
+            svg_text = Path(svg_file.path()).read_text(encoding="utf-8")
+            self.assertIn("<svg", svg_text)
+            self.assertIn("@keyframes sway", svg_text)
+            self.assertIn("accessory-layer", svg_text)
+
+            # Round-trip the portable settings file through the import control.
+            page.locator("#name").fill("Temporary")
+            page.locator("#import-file").set_input_files({
+                "name":"nova.greenco-character.json",
+                "mimeType":"application/json",
+                "buffer":json.dumps(payload).encode("utf-8"),
+            })
+            self.assertEqual(page.locator("#name").input_value(), "Nova")
+            self.assertEqual(page.locator("#species").input_value(), "dragon")
+            self.assertEqual(page.locator("#accessory").input_value(), "crown")
+            self.report["character_creator"] = {
+                "skin_packs":6,
+                "custom_palette":"passed",
+                "species_accessory_animation":"passed",
+                "settings_download_import_roundtrip":"passed",
+                "animated_svg_download":"passed",
+            }
         finally:
             context.close()
 
