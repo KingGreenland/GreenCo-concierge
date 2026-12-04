@@ -67,6 +67,15 @@ class MemberApiContractTests(unittest.TestCase):
         self.assertIn('has_permission(member_id, "workspace.write")', app)
         self.assertIn('has_permission(member_id, "communications.send")', app)
 
+    def test_creator_routes_require_signed_member_and_license(self):
+        app = (ROOT / "app.py").read_text(encoding="utf-8")
+        creator = app.split('if path in ("/api/creator/plan", "/api/creator/model"):', 1)[1]
+        creator = creator.split("inbound_federation_match =", 1)[0]
+        self.assertIn("if not member_id:", creator)
+        self.assertIn('member_commercial.has_permission(member_id, required_permission)', creator)
+        self.assertIn('member_identity.record_event(member_id, "activity.denied"', creator)
+        self.assertIn('member_identity.record_event(member_id, "activity.authorized"', creator)
+
     def test_member_setup_documents_settings_and_limitations(self):
         docs = (ROOT / "MEMBER_ACCOUNT_SETUP.md").read_text(encoding="utf-8")
         self.assertIn("master personalization switch", docs)
