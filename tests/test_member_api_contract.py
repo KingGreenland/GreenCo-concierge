@@ -73,7 +73,13 @@ class MemberApiContractTests(unittest.TestCase):
         self.assertIn("member_commercial.associate_creation(", app)
         self.assertIn("member_commercial.associate_communication(", app)
         self.assertIn('has_permission(member_id, "workspace.write")', app)
+        self.assertIn('has_permission(member_id, "workspace.read")', app)
+        self.assertIn('has_permission(member_id, "business.matrix.create")', app)
+        self.assertIn('has_permission(member_id, "business.matrix.read")', app)
+        self.assertIn('has_permission(member_id, "business.matrix.manage")', app)
+        self.assertIn('has_permission(member_id, "communications.read")', app)
         self.assertIn('has_permission(member_id, "communications.send")', app)
+        self.assertIn('has_permission(member_id, "communications.manage")', app)
 
     def test_creator_routes_require_signed_member_and_license(self):
         app = (ROOT / "app.py").read_text(encoding="utf-8")
