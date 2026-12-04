@@ -580,3 +580,19 @@ This section supersedes any older status statements elsewhere in this document t
 - Documentation: RESEARCH_CONNECTORS.md; README and master backlog updated. Draft branch feature/research-source-connectors is stacked on Stage 3 PR #50.
 - Remaining research tasks: general web/news/patent/regulation/market connectors, safe URL import, PDF/OCR, citation verification and explicit consent-gated source context for the research specialist.
 - Next planned code stage: isolated code execution and artifact generation; no customer code may execute in the web process.
+
+
+## 2026-12-04 — Create Anything Stage 5: isolated code validation and durable jobs
+
+- Added `sandbox_runner.py` using the current Render Python SDK (pinned 1.13.0) with owner-only gateway/provider/spend/worker flags.
+- Requires an existing sandbox group, a pre-imported image in that same group and an explicit compute plan; no default plan, group creation or image import occurs.
+- Every sandbox is created with `NetworkPolicy(type="deny-all")`, bounded runtime and idle timeout, fixed command allowlist, no sandbox environment variables, bounded source/output, and terminate-after-job cleanup. Cleanup failure is treated as job failure.
+- Added four fixed job types: Python syntax, Python unittest, JavaScript syntax and JavaScript tests. No arbitrary user shell commands or package installation.
+- Added durable PostgreSQL member/project-scoped job queue with row-lock/skip-locked claiming, expiring leases, one retry, status history and queued-job cancellation.
+- Added a separate `sandbox_worker.py` entry point; it must run as a private Render Background Worker and is not deployed. The Render API key remains only in the worker process and is never passed into the sandbox.
+- Added a minimal Python/Node sandbox runtime Dockerfile, member-facing code testing panel, status/job APIs, unit tests and PostgreSQL queue tests.
+- Current Render Sandboxes are public beta. The documented 1c-2g plan charges $0.038/hour for 2 GB memory plus $0.12 per CPU-hour used; no sandbox was created and no spend occurred. See CODE_SANDBOX.md.
+- No API key, provider approval, spend approval, worker enablement, sandbox group, imported image or compute plan has been configured. The feature remains disabled by default.
+- Exact-head regression, PostgreSQL integration and CodeQL checks are pending. No live sandbox execution has been tested.
+- Documentation: CODE_SANDBOX.md; README and master backlog updated. Draft Stage 5 branch is stacked on Stage 4 PR #52.
+- Remaining: CI acceptance, owner-approved staging setup, malware-scanner integration for project attachments, artifact generation/storage/download, and delivery quality gates.
