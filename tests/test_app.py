@@ -449,6 +449,17 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertIn("version", data)
         self.assertIn("application/json", headers.get("Content-Type", ""))
 
+    def test_health_readiness_fails_when_configured_database_is_unreachable(self):
+        connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+        with patch.object(app.database, "database_url", return_value="postgresql://configured"), patch.object(app.database, "ping", return_value=False):
+            connection.request("GET", "/health")
+            response = connection.getresponse()
+            data = json.loads(response.read())
+        self.assertEqual(response.status, 503)
+        self.assertEqual(data["status"], "degraded")
+        self.assertFalse(data["ready"])
+        connection.close()
+
     def test_status_endpoint_reports_truthful_capabilities(self):
         status, headers, body = self.get("/api/status")
         data = json.loads(body)
