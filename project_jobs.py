@@ -286,7 +286,6 @@ def capability_status():
     except Exception:
         worker = {"ready": False, "worker_id": "", "last_seen_at": None}
     status["worker_ready"] = worker["ready"]
-    status["worker_id"] = worker["worker_id"]
     status["worker_last_seen_at"] = worker["last_seen_at"]
     status["enabled"] = bool(status["enabled"] and worker["ready"])
     if not worker["ready"]:
