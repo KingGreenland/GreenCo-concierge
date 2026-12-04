@@ -98,7 +98,11 @@ def _migrate_legacy_plaintext(conn):
         SELECT id, filename, content FROM complaint_evidence
         WHERE metadata_ciphertext IS NULL
     """).fetchall()
-    if not legacy_reports and not legacy_evidence:
+    legacy_audit = conn.execute("""
+        SELECT id, details FROM complaint_audit_events
+        WHERE details_ciphertext IS NULL
+    """).fetchall()
+    if not legacy_reports and not legacy_evidence and not legacy_audit:
         return
     fernet = _fernet()
     for row in legacy_reports:
@@ -133,6 +137,12 @@ def _migrate_legacy_plaintext(conn):
             SET filename='[encrypted]', content=%s, metadata_ciphertext=%s
             WHERE id=%s
         """, (encrypted_content, encrypted_metadata, row["id"]))
+    for row in legacy_audit:
+        conn.execute("""
+            UPDATE complaint_audit_events
+            SET details='{}'::jsonb, details_ciphertext=%s
+            WHERE id=%s
+        """, (_encrypt_json(fernet, row["details"]), row["id"]))
 
 
 def _db():
@@ -196,9 +206,11 @@ def initialize():
                 actor_type VARCHAR(24) NOT NULL CHECK (actor_type IN ('reporter','administrator')),
                 event_type VARCHAR(48) NOT NULL,
                 details JSONB NOT NULL DEFAULT '{}'::jsonb,
+                details_ciphertext BYTEA,
                 created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
             )
         """)
+        conn.execute("ALTER TABLE complaint_audit_events ADD COLUMN IF NOT EXISTS details_ciphertext BYTEA")
         conn.execute("CREATE INDEX IF NOT EXISTS complaint_audit_report_idx ON complaint_audit_events (report_id, created_at)")
 
 
@@ -325,9 +337,13 @@ def create_report(data):
                 ) VALUES (%s,'[encrypted]',%s,%s,%s,%s,%s)
             """, (row["id"], media_type, len(raw), digest, encrypted_content, encrypted_metadata))
         conn.execute("""
-            INSERT INTO complaint_audit_events (report_id, actor_type, event_type, details)
-            VALUES (%s, 'reporter', 'report_submitted', %s)
-        """, (row["id"], json.dumps({"evidence_count": len(evidence), "authority_disclosure_consent": data.get("authority_disclosure_consent", False)})))
+            INSERT INTO complaint_audit_events (
+                report_id, actor_type, event_type, details, details_ciphertext
+            ) VALUES (%s, 'reporter', 'report_submitted', '{}'::jsonb, %s)
+        """, (row["id"], _encrypt_json(fernet, {
+            "evidence_count": len(evidence),
+            "authority_disclosure_consent": data.get("authority_disclosure_consent", False),
+        })))
         return row
 
 
@@ -393,9 +409,10 @@ def update_report(report_id, status, note, actor="administrator"):
         """, (status, report_id)).fetchone()
         if row:
             conn.execute("""
-                INSERT INTO complaint_audit_events (report_id, actor_type, event_type, details)
-                VALUES (%s, %s, 'status_updated', %s)
-            """, (report_id, actor, json.dumps({"status": status, "note": note})))
+                INSERT INTO complaint_audit_events (
+                    report_id, actor_type, event_type, details, details_ciphertext
+                ) VALUES (%s, %s, 'status_updated', '{}'::jsonb, %s)
+            """, (report_id, actor, _encrypt_json(_fernet(), {"status": status, "note": note})))
         return row
 
 
@@ -416,10 +433,31 @@ def record_disclosure(report_id, authority, legal_basis, approved_by):
         if not report["authority_disclosure_consent"]:
             raise ComplaintValidationError("Reporter did not consent to authority disclosure")
         conn.execute("""
-            INSERT INTO complaint_audit_events (report_id, actor_type, event_type, details)
-            VALUES (%s, 'administrator', 'authority_disclosure_recorded', %s)
-        """, (report_id, json.dumps({"authority": authority, "legal_basis": legal_basis, "approved_by": approved_by})))
+            INSERT INTO complaint_audit_events (
+                report_id, actor_type, event_type, details, details_ciphertext
+            ) VALUES (%s, 'administrator', 'authority_disclosure_recorded', '{}'::jsonb, %s)
+        """, (report_id, _encrypt_json(_fernet(), {
+            "authority": authority, "legal_basis": legal_basis, "approved_by": approved_by,
+        })))
         return report
+
+def list_audit_events(report_id):
+    with _db() as conn:
+        rows = conn.execute("""
+            SELECT id, report_id, actor_type, event_type, details,
+                   details_ciphertext, created_at
+            FROM complaint_audit_events
+            WHERE report_id=%s ORDER BY created_at, id
+        """, (report_id,)).fetchall()
+    fernet = _fernet()
+    result = []
+    for row in rows:
+        item = dict(row)
+        item["details"] = _decrypt_json(fernet, item.get("details_ciphertext"))
+        item.pop("details_ciphertext", None)
+        result.append(item)
+    return result
+
 
 def record_evidence_access(report_id, evidence_id, actor):
     with _db() as conn:
@@ -430,7 +468,10 @@ def record_evidence_access(report_id, evidence_id, actor):
         if not exists:
             return False
         conn.execute("""
-            INSERT INTO complaint_audit_events (report_id, actor_type, event_type, details)
-            VALUES (%s, 'administrator', 'evidence_accessed', %s)
-        """, (report_id, json.dumps({"evidence_id": evidence_id, "actor": str(actor)[:180]})))
+            INSERT INTO complaint_audit_events (
+                report_id, actor_type, event_type, details, details_ciphertext
+            ) VALUES (%s, 'administrator', 'evidence_accessed', '{}'::jsonb, %s)
+        """, (report_id, _encrypt_json(_fernet(), {
+            "evidence_id": evidence_id, "actor": str(actor)[:180],
+        })))
         return True
