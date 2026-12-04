@@ -1320,6 +1320,10 @@ class Handler(BaseHTTPRequestHandler):
                     member_id = self.member_id()
                     if member_id:
                         member_commercial.ensure_member(member_id)
+                        required_permission = "creator.artifact" if path == "/api/creator/model" else "creator.plan"
+                        if not member_commercial.has_permission(member_id, required_permission):
+                            self.json_response(403, {"error": "Your current license does not include this Creator capability"})
+                            return
                         member_commercial.associate_creation(
                             member_id, result.get("artifact_id") or result.get("id") or str(uuid.uuid4()),
                             {"kind": "openscad_artifact"}
@@ -1475,6 +1479,10 @@ class Handler(BaseHTTPRequestHandler):
                 if not matrix:
                     self.member_json_response(404, {"error": "Business matrix not found"})
                     return
+                member_commercial.ensure_member(member_id)
+                if not member_commercial.has_permission(member_id, "communications.send"):
+                    self.member_json_response(403, {"error": "Your current license does not include secure Concierge replies"})
+                    return
                 secure_concierge_transport.initialize()
                 result = secure_concierge_transport.queue_reply(
                     member_id, matrix["company_id"], matrix["role"],
@@ -1510,6 +1518,10 @@ class Handler(BaseHTTPRequestHandler):
                 if not isinstance(payload, dict):
                     self.member_json_response(400, {"error": "A valid business matrix request is required"})
                     return
+                member_commercial.ensure_member(member_id)
+                if not member_commercial.has_permission(member_id, "business.matrix.create"):
+                    self.member_json_response(403, {"error": "Your current license does not include business matrix creation"})
+                    return
                 business_tenants.initialize()
                 matrix = business_tenants.create_business(member_id, payload)
                 member_commercial.ensure_member(member_id)
@@ -1538,6 +1550,10 @@ class Handler(BaseHTTPRequestHandler):
                 payload = self.read_json(20000)
                 if not isinstance(payload, dict):
                     self.member_json_response(400, {"error": "A valid business project brief is required"})
+                    return
+                member_commercial.ensure_member(member_id)
+                if not member_commercial.has_permission(member_id, "workspace.write"):
+                    self.member_json_response(403, {"error": "Your current license does not include project workspace access"})
                     return
                 business_operations.initialize()
                 project = business_operations.create_project(member_id, payload)
