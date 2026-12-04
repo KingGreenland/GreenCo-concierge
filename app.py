@@ -1918,8 +1918,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(429, {"error": "Sandbox test limit reached"})
                 return
             payload = self.read_json(2000)
-            if not isinstance(payload, dict) or payload.get("owner_approved") is not True:
-                self.json_response(403, {"error": "Explicit owner approval is required before sandbox execution"})
+            if not isinstance(payload, dict) or payload.get("user_approved") is not True:
+                self.json_response(403, {"error": "Explicit user approval is required before sandbox execution; owner enablement is controlled server-side"})
                 return
             artifact_id = payload.get("artifact_id")
             if not isinstance(artifact_id, str) or not re.fullmatch(r"[0-9a-fA-F-]{36}", artifact_id):
