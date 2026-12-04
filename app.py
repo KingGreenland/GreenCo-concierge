@@ -24,6 +24,7 @@ import human_connection_flow
 import owner_auth
 import member_accounts
 import member_projects
+import project_files
 import concierge_evolution
 import connectivity_suggestions
 import email_service
@@ -159,6 +160,16 @@ class Handler(BaseHTTPRequestHandler):
             return json.loads(self.rfile.read(length).decode("utf-8"))
         except (UnicodeDecodeError, json.JSONDecodeError):
             return None
+
+    def read_raw_body(self, max_bytes):
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            return None
+        if length < 1 or length > max_bytes:
+            return None
+        body = self.rfile.read(length)
+        return body if len(body) == length else None
 
     def authenticated_email(self):
         origin = self.headers.get("Origin")
@@ -398,6 +409,51 @@ class Handler(BaseHTTPRequestHandler):
             report = business_concierge_federation.capability_report()
             report["secure_transport"] = secure_concierge_transport.capability_report()
             self.json_response(200, report)
+            return
+        project_file_match = re.fullmatch(r"/api/member/projects/([0-9a-fA-F-]{36})/files(?:/([0-9a-fA-F-]{36}))?", path)
+        if project_file_match:
+            if not self.same_origin_request():
+                self.member_json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if rate_limited(self.client_address[0], bucket_name="member-project-files-read", maximum=30):
+                self.member_json_response(429, {"error": "Project file request limit reached"})
+                return
+            try:
+                member_accounts.initialize()
+                member_id = self.member_id()
+                if not member_id:
+                    self.member_json_response(401, {"error": "Sign in to access private project files"})
+                    return
+                member_projects.initialize()
+                project_files.initialize()
+                project_id, file_id = project_file_match.groups()
+                if file_id:
+                    stored = project_files.get_file(member_id, project_id, file_id)
+                    if stored is None:
+                        self.member_json_response(404, {"error": "Project file not found"})
+                        return
+                    filename = stored["original_filename"]
+                    self.send_response(200)
+                    self.send_header("Content-Type", stored["content_type"])
+                    self.send_header("Content-Length", str(len(stored["content"])))
+                    self.send_header("Content-Disposition", 'attachment; filename="' + filename + '"')
+                    self.send_header("Cache-Control", "private, no-store")
+                    self.send_header("X-Content-Type-Options", "nosniff")
+                    self.send_header("Content-Security-Policy", "sandbox")
+                    self.send_header("Cross-Origin-Resource-Policy", "same-origin")
+                    self.send_header("Referrer-Policy", "no-referrer")
+                    self.end_headers()
+                    self.wfile.write(stored["content"])
+                else:
+                    files = project_files.list_files(member_id, project_id)
+                    if files is None:
+                        self.member_json_response(404, {"error": "Project not found"})
+                    else:
+                        self.member_json_response(200, {"files": files})
+            except project_files.ProjectFileError as exc:
+                self.member_json_response(400, {"error": str(exc)})
+            except Exception:
+                self.member_json_response(503, {"error": "Private project files are temporarily unavailable"})
             return
         member_project_match = re.fullmatch(r"/api/member/projects/([0-9a-fA-F-]{36})", path)
         if path == "/api/member/projects/capabilities":
@@ -1803,6 +1859,55 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(400, {"error": str(exc)})
             except Exception:
                 self.json_response(503, {"error": "Disclosure record could not be saved"})
+            return
+        project_file_upload_match = re.fullmatch(r"/api/member/projects/([0-9a-fA-F-]{36})/files", path)
+        project_file_delete_match = re.fullmatch(r"/api/member/projects/([0-9a-fA-F-]{36})/files/([0-9a-fA-F-]{36})", path)
+        if project_file_upload_match or (self.command == "DELETE" and project_file_delete_match):
+            if not self.same_origin_request():
+                self.member_json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if rate_limited(self.client_address[0], bucket_name="member-project-files-write", maximum=8):
+                self.member_json_response(429, {"error": "Project file change limit reached"})
+                return
+            try:
+                member_accounts.initialize()
+                member_id = self.member_id()
+                if not member_id:
+                    self.member_json_response(401, {"error": "Sign in to manage private project files"})
+                    return
+                member_projects.initialize()
+                project_files.initialize()
+                if self.command == "DELETE" and project_file_delete_match:
+                    project_id, file_id = project_file_delete_match.groups()
+                    deleted = project_files.delete_file(member_id, project_id, file_id)
+                    if not deleted:
+                        self.member_json_response(404, {"error": "Project file not found"})
+                    else:
+                        self.member_json_response(200, {"deleted": True})
+                    return
+                content_length = int(self.headers.get("Content-Length", "0"))
+                if content_length > project_files.MAX_FILE_BYTES + 65536:
+                    self.member_json_response(413, {"error": "The upload request exceeds the 10 MB file limit"})
+                    return
+                body = self.read_raw_body(project_files.MAX_FILE_BYTES + 65536)
+                if body is None:
+                    self.member_json_response(400, {"error": "The upload request is empty or invalid"})
+                    return
+                filename, data, declared_type = project_files.parse_multipart_file(
+                    self.headers.get("Content-Type", ""), body
+                )
+                project_id = project_file_upload_match.group(1)
+                stored = project_files.store_file(member_id, project_id, filename, data, declared_type)
+                if stored is None:
+                    self.member_json_response(404, {"error": "Project not found"})
+                else:
+                    self.member_json_response(201, {"file": stored})
+            except project_files.ProjectFileError as exc:
+                self.member_json_response(400, {"error": str(exc)})
+            except (TypeError, ValueError):
+                self.member_json_response(400, {"error": "The upload request is invalid"})
+            except Exception:
+                self.member_json_response(503, {"error": "The project attachment could not be saved"})
             return
         member_project_match = re.fullmatch(r"/api/member/projects/([0-9a-fA-F-]{36})", path)
         if path == "/api/member/projects" or member_project_match:
