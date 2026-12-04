@@ -53,6 +53,7 @@ import business_tenants
 import secure_concierge_transport
 import central_federation_worker
 import finance_data
+import concierge_evolution_coordinator
 from dataclasses import asdict
 from program_creation_ai import ProgramRequestError, ProgramSafetyBlock, build_program_request, create_program_plan
 
@@ -617,6 +618,13 @@ class Handler(BaseHTTPRequestHandler):
                     self.member_json_response(200, {"business_matrices": business_tenants.list_businesses(member_id)})
             except Exception:
                 self.member_json_response(503, {"error": "Business matrix settings are temporarily unavailable"})
+            return
+        if path in ("/concierge-evolution", "/concierge-evolution.html"):
+            try:
+                page = (ROOT / "concierge-evolution.html").read_text(encoding="utf-8")
+                self.respond(200, "text/html", page, no_store=True)
+            except OSError:
+                self.respond(500, "text/plain", "Concierge Evolution is unavailable", no_store=True)
             return
         if path in ("/creator-studio", "/creator-studio.html"):
             try:
@@ -2686,6 +2694,27 @@ class Handler(BaseHTTPRequestHandler):
                 })
             except Exception:
                 self.json_response(503, {"error": "Sandbox execution or run-record storage is temporarily unavailable"})
+            return
+        if path == "/api/concierge/evolution/assess":
+            if not self.same_origin_request():
+                self.member_json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if rate_limited(self.client_address[0], bucket_name="concierge-evolution", maximum=12):
+                self.member_json_response(429, {"error": "Evolution assessment rate limit reached"})
+                return
+            try:
+                member_accounts.initialize()
+                member_id = self.member_id()
+                if not member_id:
+                    self.member_json_response(401, {"error": "Sign in to your personal Concierge"})
+                    return
+                payload = self.read_json(16000)
+                result = concierge_evolution_coordinator.assess_discrepancies(payload)
+                self.member_json_response(200, result)
+            except concierge_evolution_coordinator.EvolutionRequestError as exc:
+                self.member_json_response(400, {"error": str(exc)})
+            except Exception:
+                self.member_json_response(503, {"error": "Concierge evolution assessment is temporarily unavailable"})
             return
         if path == "/api/programs/plan":
             # Planning remains available without external provider calls.
