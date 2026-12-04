@@ -8,6 +8,7 @@ on:
       - "trading_costs.py"
       - "investment_bots.py"
       - "investment_training.py"
+      - "investment_matrix.py"
       - "tests/test_trading_costs.py"
       - "tests/test_market_data_feed.py"
       - "scripts/run_24h_market_observation.py"
