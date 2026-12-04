@@ -20,7 +20,8 @@ BASE_LICENSE = "greenco.concierge.member"
 BASE_PERMISSIONS = [
     "account.read", "account.update", "concierge.basic",
     "workspace.read", "workspace.write", "business.matrix.create",
-    "business.matrix.read", "business.matrix.manage", "communications.read",\n    "communications.send", "communications.manage", "creator.plan", "creator.artifact", "license.read",
+    "business.matrix.read", "business.matrix.manage", "communications.read",
+    "communications.send", "communications.manage", "creator.plan", "creator.artifact", "license.read",
     "billing.read", "activity.read",
 ]
 
