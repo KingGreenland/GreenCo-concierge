@@ -15,8 +15,8 @@ from pathlib import Path
 
 MAX_SOURCE_BYTES = 100_000
 MAX_OUTPUT_BYTES = 64_000
-SANDBOX_RUNTIME_SECONDS = 180
-GUEST_COMMAND_TIMEOUT_SECONDS = 30
+SANDBOX_RUNTIME_SECONDS = 60
+GUEST_COMMAND_TIMEOUT_SECONDS = 15
 
 
 class SandboxUnavailable(RuntimeError):
@@ -68,7 +68,7 @@ async def _execute_async(source: str, on_created=None) -> dict:
             )
             if on_created is not None:
                 on_created(sandbox.id)
-            await sandboxes.wait_until_running(sandbox.id, timeout_seconds=60)
+            await sandboxes.wait_until_running(sandbox.id, timeout_seconds=20)
             await sandboxes.copy_to(sandbox.id, str(local_source), "/tmp/main.py")
             command = (
                 "set -o pipefail; timeout -k 2 "
