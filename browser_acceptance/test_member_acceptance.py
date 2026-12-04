@@ -393,6 +393,29 @@ class MemberAcceptance(unittest.TestCase):
                 page.locator("#refresh-projects").click()
             self.assertEqual(refreshed.value.status, 200)
             self.assertIn("Updated UI project", page.locator("#member-project-list").inner_text())
+
+            card = page.locator("#member-project-list article").filter(has_text="Updated UI project")
+            card.locator('select[aria-label="New project status"]').select_option("requirements")
+            with page.expect_response(
+                lambda response: "/api/member/projects/" in response.url
+                and response.request.method == "PUT"
+            ) as moved:
+                card.locator("button", has_text="Update status").click()
+            self.assertEqual(moved.value.status, 200, moved.value.text())
+            page.locator("#member-project-list article").filter(
+                has_text="Updated UI project · requirements"
+            ).wait_for()
+
+            card = page.locator("#member-project-list article").filter(has_text="Updated UI project")
+            self.assertIn("Project activity", card.locator("details summary").inner_text())
+            page.once("dialog", lambda dialog: dialog.accept())
+            with page.expect_response(
+                lambda response: "/api/member/projects/" in response.url
+                and response.request.method == "DELETE"
+            ) as deleted:
+                card.locator("button", has_text="Delete project").click()
+            self.assertEqual(deleted.value.status, 200, deleted.value.text())
+            self.assertIn("No project workspaces yet", page.locator("#member-project-list").inner_text())
         finally:
             context.close()
 
