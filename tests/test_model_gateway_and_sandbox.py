@@ -93,7 +93,7 @@ class ModelGatewayTests(unittest.TestCase):
             ]}],
         })
         result = model_gateway.generate_concierge_reply(self.concierge_payload(), opener=opener)
-        self.assertEqual(result["reply"], "First paragraph.\\nSecond paragraph.")
+        self.assertEqual(result["reply"], "First paragraph.\nSecond paragraph.")
         self.assertFalse(result["conversation_persisted"])
         body = json.loads(opener.request.data.decode("utf-8"))
         self.assertFalse(body["store"])
