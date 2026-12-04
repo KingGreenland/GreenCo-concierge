@@ -43,6 +43,7 @@ class SandboxConfig:
     enabled: bool
     provider_approved: bool
     spend_approved: bool
+    worker_enabled: bool
     api_key: str
     workspace_id: str
     group_id: str
@@ -73,6 +74,7 @@ def load_config():
         enabled=_flag("CODE_SANDBOX_ENABLED"),
         provider_approved=_flag("CODE_SANDBOX_PROVIDER_APPROVED"),
         spend_approved=_flag("CODE_SANDBOX_SPEND_APPROVED"),
+        worker_enabled=_flag("CODE_SANDBOX_WORKER_ENABLED"),
         api_key=os.environ.get("RENDER_API_KEY", "").strip(),
         workspace_id=os.environ.get("RENDER_WORKSPACE_ID", "").strip(),
         group_id=os.environ.get("RENDER_SANDBOX_GROUP_ID", "").strip(),
@@ -85,7 +87,7 @@ def load_config():
 
 
 def validate_config(config):
-    if not (config.enabled and config.provider_approved and config.spend_approved):
+    if not (config.enabled and config.provider_approved and config.spend_approved and config.worker_enabled):
         raise SandboxDisabled("Isolated code execution is disabled until GreenCo approves the provider and spending.")
     if not all((config.api_key, config.workspace_id, config.group_id, config.image_id)):
         raise SandboxDisabled("The approved Render workspace, sandbox group, image and API key must be configured.")
@@ -125,6 +127,7 @@ def capability_status():
         "secrets_passed_into_sandbox": False,
         "user_commands_allowed": False,
         "automatic_deployment": False,
+        "worker_enabled": bool(config.worker_enabled) if config else _flag("CODE_SANDBOX_WORKER_ENABLED"),
         "spend_requires_explicit_approval": True,
     }
 
