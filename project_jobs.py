@@ -36,6 +36,13 @@ def initialize():
         """)
         conn.execute("CREATE INDEX IF NOT EXISTS member_project_code_jobs_owner_idx ON member_project_code_jobs(member_id, project_id, created_at DESC)")
         conn.execute("CREATE INDEX IF NOT EXISTS member_project_code_jobs_queue_idx ON member_project_code_jobs(status, created_at) WHERE status='queued'")
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS member_project_code_worker_heartbeats (
+                worker_id VARCHAR(120) PRIMARY KEY,
+                state VARCHAR(16) NOT NULL CHECK (state IN ('ready', 'stopping')),
+                last_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            )
+        """)
 
 
 def _owned_project(conn, member_id, project_id):
@@ -64,7 +71,9 @@ def _job_dict(row, include_result=True):
 
 
 def create_code_job(member_id, project_id, job_type, files):
-    config = sandbox_runner.validate_config(sandbox_runner.load_config())
+    sandbox_runner.validate_config(sandbox_runner.load_config(), require_api_key=False)
+    if not worker_status()["ready"]:
+        raise sandbox_runner.SandboxDisabled("The dedicated code testing worker is not currently online.")
     normalized = sandbox_runner.validate_manifest(job_type, files)
     try:
         member_id = str(uuid.UUID(str(member_id)))
@@ -233,5 +242,53 @@ def finish_job(job_id, status, result=None, error_code="", sandbox_id=""):
     return True
 
 
+def record_worker_heartbeat(worker_id, state="ready"):
+    if not isinstance(worker_id, str) or not worker_id or len(worker_id) > 120:
+        raise ValueError("A valid worker ID is required.")
+    if state not in ("ready", "stopping"):
+        raise ValueError("The worker state is invalid.")
+    initialize()
+    with database.connection() as conn:
+        conn.execute("""
+            INSERT INTO member_project_code_worker_heartbeats(worker_id, state, last_seen_at)
+            VALUES (%s, %s, NOW())
+            ON CONFLICT(worker_id) DO UPDATE
+            SET state=EXCLUDED.state, last_seen_at=NOW()
+        """, (worker_id, state))
+        conn.execute("""
+            DELETE FROM member_project_code_worker_heartbeats
+            WHERE last_seen_at < NOW() - INTERVAL '7 days'
+              AND worker_id <> %s
+        """, (worker_id,))
+
+
+def worker_status():
+    initialize()
+    with database.connection() as conn:
+        row = conn.execute("""
+            SELECT worker_id, state, last_seen_at
+            FROM member_project_code_worker_heartbeats
+            ORDER BY last_seen_at DESC LIMIT 1
+        """).fetchone()
+    if row is None:
+        return {"ready": False, "worker_id": "", "last_seen_at": None}
+    last_seen = row["last_seen_at"]
+    from datetime import datetime, timezone
+    age = (datetime.now(timezone.utc) - last_seen).total_seconds()
+    ready = row["state"] == "ready" and age <= 90
+    return {"ready": ready, "worker_id": row["worker_id"] if ready else "", "last_seen_at": last_seen}
+
+
 def capability_status():
-    return sandbox_runner.capability_status()
+    status = sandbox_runner.capability_status()
+    try:
+        worker = worker_status()
+    except Exception:
+        worker = {"ready": False, "worker_id": "", "last_seen_at": None}
+    status["worker_ready"] = worker["ready"]
+    status["worker_id"] = worker["worker_id"]
+    status["worker_last_seen_at"] = worker["last_seen_at"]
+    status["enabled"] = bool(status["enabled"] and worker["ready"])
+    if not worker["ready"]:
+        status["reason"] = "dedicated_worker_not_heartbeat_ready"
+    return status
