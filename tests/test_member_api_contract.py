@@ -69,6 +69,26 @@ class MemberApiContractTests(unittest.TestCase):
         self.assertIn("No native GreenCo voice runtime is connected", page)
         self.assertIn("Continuous/background learning", page)
 
+    def test_feature_settings_display_licenses_costs_and_revenue_share_separately(self):
+        page = (ROOT / "member.html").read_text(encoding="utf-8")
+        for phrase in ("GreenCo Member Beta License v1", "GreenCo Business Workspace Beta License v1",
+                       "GreenCo Project File Handling Beta License v1",
+                       "not published; usage-based pricing is not configured",
+                       "Activation locked until license, price and billing are ready",
+                       "no upfront creation fee", "separate 5% participation"):
+            self.assertIn(phrase, page)
+        app = (ROOT / "app.py").read_text(encoding="utf-8")
+        self.assertIn("feature_catalog", app)
+        self.assertIn("feature_activation_errors", app)
+        self.assertIn('"activation_errors"', app)
+
+    def test_feature_catalog_has_server_side_license_and_price_gates(self):
+        evolution = (ROOT / "concierge_evolution.py").read_text(encoding="utf-8")
+        self.assertIn("FEATURE_CATALOG", evolution)
+        self.assertIn("def feature_activation_errors(", evolution)
+        self.assertIn("activation_available", evolution)
+        self.assertIn("feature_licenses", evolution)
+
     def test_server_enforces_member_feature_settings(self):
         app = (ROOT / "app.py").read_text(encoding="utf-8")
         for feature in ("project_workspace_enabled", "business_operations_enabled",
