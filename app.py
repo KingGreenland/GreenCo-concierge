@@ -225,6 +225,21 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urlparse(self.path).path.rstrip("/") or "/"
+        sandbox_run_match = re.fullmatch(r"/api/programs/sandbox-runs/([0-9a-fA-F-]{36})", path)
+        if sandbox_run_match:
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            try:
+                database.initialize()
+                run = database.get_program_sandbox_run(sandbox_run_match.group(1), self.authenticated_email())
+                if run is None:
+                    self.json_response(404, {"error": "Sandbox run not found"})
+                else:
+                    self.json_response(200, {"run": run, "deployment": "disabled"})
+            except Exception:
+                self.json_response(503, {"error": "Sandbox run status is temporarily unavailable"})
+            return
         artifact_match = re.fullmatch(r"/api/programs/artifacts/([0-9a-fA-F-]{36})", path)
         if artifact_match:
             if not self.authorized():
@@ -1872,13 +1887,14 @@ class Handler(BaseHTTPRequestHandler):
                     "provider_processing_approved": payload.get("provider_processing_approved") is True,
                     "constraints": list(validated.constraints),
                 }
+                # Verify durable storage before incurring any external model usage.
+                database.initialize()
                 generated = model_gateway.generate_source(provider_payload)
                 artifact_id = str(uuid.uuid4())
                 extensions = {"python": "py", "javascript": "js", "typescript": "ts", "html": "html", "css": "css"}
                 safe_title = re.sub(r"[^A-Za-z0-9_-]+", "-", generated["title"]).strip("-")[:48] or "greenco-program"
                 filename = safe_title + "." + extensions[generated["language"]]
                 source = generated["source"]
-                database.initialize()
                 record = database.create_program_artifact({
                     "artifact_id": artifact_id,
                     "owner_email": self.authenticated_email(),
@@ -1944,14 +1960,41 @@ class Handler(BaseHTTPRequestHandler):
                 if item["language"] != "python":
                     self.json_response(400, {"error": "The isolated test runner currently supports Python artifacts only"})
                     return
-                result = sandbox_runner.execute_python(item["source_text"])
-                self.json_response(200, {"artifact_id": artifact_id, "test_result": result, "deployment": "disabled"})
-            except sandbox_runner.SandboxUnavailable as exc:
-                self.json_response(503, {"error": str(exc), "status": "sandbox_not_configured"})
-            except sandbox_runner.SandboxExecutionError as exc:
-                self.json_response(400, {"error": str(exc)})
+                run_id = str(uuid.uuid4())
+                owner_email = self.authenticated_email()
+                database.create_program_sandbox_run(run_id, owner_email, artifact_id)
+
+                def persist_sandbox_id(sandbox_id):
+                    database.update_program_sandbox_run(
+                        run_id, owner_email, status="running", sandbox_id=sandbox_id
+                    )
+
+                try:
+                    result = sandbox_runner.execute_python(item["source_text"], on_created=persist_sandbox_id)
+                    final_status = "passed" if result["status"] == "passed" else "failed"
+                    database.update_program_sandbox_run(
+                        run_id, owner_email, status=final_status,
+                        sandbox_id=result.get("sandbox_id"), exit_code=result.get("exit_code"),
+                        output_text=result.get("output", ""),
+                    )
+                    self.json_response(200, {
+                        "run_id": run_id, "artifact_id": artifact_id,
+                        "test_result": result, "deployment": "disabled",
+                        "status_url": "/api/programs/sandbox-runs/" + run_id,
+                    })
+                except sandbox_runner.SandboxUnavailable as exc:
+                    database.update_program_sandbox_run(
+                        run_id, owner_email, status="failed", error_message=str(exc)
+                    )
+                    self.json_response(503, {"run_id": run_id, "error": str(exc), "status": "sandbox_not_configured"})
+                except sandbox_runner.SandboxExecutionError as exc:
+                    final_status = "cleanup_unconfirmed" if "termination" in str(exc).lower() else "failed"
+                    database.update_program_sandbox_run(
+                        run_id, owner_email, status=final_status, error_message=str(exc)
+                    )
+                    self.json_response(400, {"run_id": run_id, "error": str(exc), "status": final_status})
             except Exception:
-                self.json_response(503, {"error": "Sandbox execution is temporarily unavailable"})
+                self.json_response(503, {"error": "Sandbox execution or run-record storage is temporarily unavailable"})
             return
         if path == "/api/programs/plan":
             # Planning remains available without external provider calls.
