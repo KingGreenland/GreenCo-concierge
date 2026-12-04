@@ -104,7 +104,7 @@ def append_benchmark_record(path: str | Path, record: dict[str, Any]) -> None:
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
     with target.open("a", encoding="utf-8") as stream:
-        stream.write(json.dumps(record, sort_keys=True, ensure_ascii=False) + "\\n")
+        stream.write(json.dumps(record, sort_keys=True, ensure_ascii=False) + "\n")
 
 
 def compare_metric_deltas(reference: dict[str, Any], candidate: dict[str, Any]) -> dict[str, Any]:
