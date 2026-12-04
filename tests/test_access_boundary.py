@@ -42,7 +42,7 @@ class AccessBoundaryTests(unittest.TestCase):
                 "cloud_folder", "folder-1", "read"
             )
             self.assertTrue(allowed)
-            query, params = conn.execute.call_args_list[0]
+            query, params = conn.execute.call_args_list[0][0]
             self.assertIn("member_id=%s::uuid", query)
             self.assertIn("resource_ref=%s", query)
             self.assertEqual(params, (
@@ -61,7 +61,7 @@ class AccessBoundaryTests(unittest.TestCase):
                 "cloud_folder", "folder-1", "delete"
             )
             self.assertFalse(allowed)
-            audit_query, audit_params = conn.execute.call_args_list[1]
+            audit_query, audit_params = conn.execute.call_args_list[1][0]
             self.assertIn("'access_attempt'", audit_query)
             self.assertEqual(audit_params[-1], "denied")
 
