@@ -163,7 +163,7 @@ def set_mode(member_id, mode: str, risk_policy: dict | None = None,
     return get_preferences(member_id)
 
 
-def save_paper_run(member_id, strategy: str, asset_class: str, bars: list, result: dict) -> dict:
+def save_paper_run(member_id, strategy: str, asset_class: str, bars: list, result: dict, manager_review: dict | None = None) -> dict:
     initialize()
     prefs = get_preferences(member_id)
     if prefs.get("mode") != "paper_autonomous":
@@ -184,6 +184,7 @@ def save_paper_run(member_id, strategy: str, asset_class: str, bars: list, resul
     summary["dataset_sha256"] = digest
     summary["asset_class"] = asset_class
     summary["execution_type"] = "simulation_only"
+    summary["manager_review"] = manager_review or {"status": "not_evaluated_metadata_required"}
     with database.connection() as conn:
         conn.execute("""
             INSERT INTO autonomous_paper_runs
