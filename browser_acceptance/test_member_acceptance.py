@@ -41,8 +41,8 @@ class _ClamdFixtureHandler(socketserver.BaseRequestHandler):
 
     def handle(self):
         try:
-            if self._read_exact(10) != b"zINSTREAM\\x00":
-                self.request.sendall(b"protocol error\\n")
+            if self._read_exact(10) != b"zINSTREAM\x00":
+                self.request.sendall(b"protocol error\n")
                 return
             content = bytearray()
             while True:
@@ -50,13 +50,13 @@ class _ClamdFixtureHandler(socketserver.BaseRequestHandler):
                 if size == 0:
                     break
                 if len(content) + size > 10 * 1024 * 1024:
-                    self.request.sendall(b"stream too large ERROR\\n")
+                    self.request.sendall(b"stream too large ERROR\n")
                     return
                 content.extend(self._read_exact(size))
             if b"EICAR-STANDARD-ANTIVIRUS-TEST-FILE" in content:
-                self.request.sendall(b"stream: Eicar-Test-Signature FOUND\\n")
+                self.request.sendall(b"stream: Eicar-Test-Signature FOUND\n")
             else:
-                self.request.sendall(b"stream: OK\\n")
+                self.request.sendall(b"stream: OK\n")
         except (ConnectionError, OSError, struct.error):
             return
 
@@ -173,7 +173,7 @@ class MemberAcceptance(unittest.TestCase):
         ) as registration:
             page.locator("#register button").click()
         response = registration.value
-        self.assertEqual(response.status, 201, response.text() + "\\nServer log:\\n" + self.log_path.read_text(encoding="utf-8", errors="replace")[-8000:])
+        self.assertEqual(response.status, 201, response.text() + "\nServer log:\n" + self.log_path.read_text(encoding="utf-8", errors="replace")[-8000:])
         page.locator("#workspace").wait_for(state="visible", timeout=15000)
         page.locator("#user-id").wait_for()
         return email, password
