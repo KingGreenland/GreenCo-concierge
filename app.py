@@ -18,6 +18,7 @@ import database
 import complaint_reporting
 import adaptive_learning
 import video_evolution
+import video_production_pipeline
 import health_safety
 import health_monitor
 import health_context
@@ -2325,6 +2326,7 @@ class Handler(BaseHTTPRequestHandler):
                 if video_evolution.is_video_request(message):
                     preferences = payload.get("video_preferences", {})
                     result = video_evolution.create_video_project(message, preferences)
+                    result["production_package"] = video_production_pipeline.build_production_package(result)
                     result["adaptive_context"] = {
                         "version": "greenco.adaptive-context.v1",
                         "tier": "tier1",
