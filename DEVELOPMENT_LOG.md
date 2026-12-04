@@ -580,3 +580,13 @@ This section supersedes any older status statements elsewhere in this document t
 - Documentation: RESEARCH_CONNECTORS.md; README and master backlog updated. Draft branch feature/research-source-connectors is stacked on Stage 3 PR #50.
 - Remaining research tasks: general web/news/patent/regulation/market connectors, safe URL import, PDF/OCR, citation verification and explicit consent-gated source context for the research specialist.
 - Next planned code stage: isolated code execution and artifact generation; no customer code may execute in the web process.
+
+
+### 2026-12-04 — Stage 3 gateway verification and Stage 4 research rights correction
+
+- Stage 3 provider-neutral gateway branch `feature/provider-neutral-model-gateway` is at `047e8ce9696676f5beb9e7bf9289cc9f1a4d404d`. Exact-head push regression run `47260305532` passed and CodeQL run `47260305533` passed. Exact-head pull-request regression run `47260209475` passed and pull-request CodeQL run `47260209698` passed. No provider credentials, paid model calls or production deployment were enabled.
+- Original Stage 4 PR #51 was closed unmerged because its branch history was replaced by a linear stacked candidate. PR #52 is the active draft Stage 4 review, targeting the Stage 3 branch. No code was merged or deployed.
+- Stage 4 candidate branch: `feature/research-source-connectors-v2`. The initial regression run found one defect: Europe PMC's known `CC BY 4.0` label was overwritten as `open_access_license_unverified` when no license URL was supplied. The implementation now preserves the known license classification while the rights helper continues to label genuinely unspecified open-access records as unverified.
+- Fix commit: `877e640c27db81676fe8f960ba5bdd3ebc1ec83e`. Exact-head regression run `47261060216` was queued at the time of this log update. Stage 4 CodeQL and PR checks for the corrected head remain to be verified.
+- The previous Stage 4 PostgreSQL integration job passed; CodeQL passed on the previous candidate head. Neither result substitutes for exact-head checks after the fix.
+- Next: verify exact-head regression/PostgreSQL and CodeQL on PR #52, correct any remaining failures, then proceed to P2.5 isolated execution using a disposable Render Sandbox adapter. Sandboxes are beta; the integration must remain disabled until the owner approves any required billing and supplies credentials through Render environment settings. Network egress defaults must be explicitly set to deny-all; no secrets or production credentials enter guest code.
