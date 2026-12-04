@@ -44,9 +44,28 @@ class GameCreationTests(unittest.TestCase):
         wiiu = next(item for item in list_platforms()['platforms'] if item['id'] == 'nintendo_wii_u')
         self.assertEqual(wiiu['adapter_status'], 'legacy_no_new_release_path')
 
+    def test_market_quote_rejects_unhashable_alias_and_budget_categories(self):
+        for payload in (
+            {"platform": []},
+            {"platforms": ["web_html5"], "production_tier": []},
+            {"platforms": ["web_html5"], "port_tier": {}},
+        ):
+            with self.subTest(payload=payload):
+                with self.assertRaises(PlatformRequestError):
+                    create_market_quote(payload)
+
     def test_market_quote_rejects_unknown_platform(self):
         with self.assertRaises(PlatformRequestError):
             create_market_quote({'platforms':['invented_console']})
+    def test_generated_html5_prototype_escapes_script_closing_in_user_concept(self):
+        payload = {"concept": "</script><script>alert(1)</script> a safe game"}
+        starter = generate_html5_prototype(payload)
+        self.assertNotIn("</script><script>alert(1)</script>", starter["source"])
+        self.assertIn("\\u003c/script\\u003e", starter["source"])
+
+    def test_game_brief_rejects_control_characters(self):
+        with self.assertRaises(GameRequestError):
+            create_game_plan({"concept": "A valid game idea with hidden\\x00control"})
     def test_rejects_short_brief_and_invalid_platform(self):
         with self.assertRaises(GameRequestError):
             create_game_plan({"concept": "tiny"})
@@ -114,6 +133,12 @@ class GameReleaseAndRevenueTests(unittest.TestCase):
         self.assertEqual(result["greenco_commission"], "4.25")
         self.assertEqual(result["fees_disclosed_separately"]["platform_store_fees"], "25.00")
 
+    def test_commission_preview_rejects_invalid_currency_code(self):
+        with self.assertRaises(GameReleaseError):
+            calculate_greenmail_commission({
+                "settlement_confirmed": True, "gross_sales": "100", "currency": ["USD"],
+            })
+
     def test_commission_preview_rejects_invalid_currency_exponent(self):
         with self.assertRaises(GameReleaseError):
             calculate_greenmail_commission({
@@ -158,6 +183,13 @@ class BiddingPlanTests(unittest.TestCase):
             evaluate_bids({"bids": [{"id": "same", "price": 10}, {"id": "same", "price": 12}]})
         with self.assertRaises(BiddingRequestError):
             evaluate_bids({"bids": [{"id": "one", "price": 10}], "weights": {"price": -1}})
+    def test_bid_evaluation_rejects_extreme_integer_values_without_overflow(self):
+        huge = 10 ** 1000
+        with self.assertRaises(BiddingRequestError):
+            evaluate_bids({"bids": [{"id": "huge-price", "price": huge}]})
+        with self.assertRaises(BiddingRequestError):
+            evaluate_bids({"bids": [{"id": "huge-score", "price": 10, "quality": huge}]})
+
     def test_rejects_timezone_free_deadline(self):
         with self.assertRaises(BiddingRequestError):
             create_bidding_plan({"title": "Tender", "description": "Supply equipment to the project", "close_at": "2030-01-01T12:00:00"})
