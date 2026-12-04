@@ -47,7 +47,8 @@ class EmailServiceTests(unittest.TestCase):
         }
         with patch.dict(os.environ, env, clear=False), patch.object(email_service.smtplib, "SMTP") as smtp_cls, patch.object(email_service.access_boundary, "authorize_access", return_value=True) as authorize:
             result = email_service.send_via_smtp(
-                "client@example.com", "Approved update", "Hello from GreenCo"
+                "client@example.com", "Approved update", "Hello from GreenCo",
+                member_id="member-1", access_grant_id="grant-1", member_confirmed=True
             )
             smtp = smtp_cls.return_value.__enter__.return_value
             self.assertEqual(result, {"sent": True, "provider": "smtp"})\n            authorize.assert_called_once_with("member-1", "grant-1", "external_api", "client@example.com", "send")
