@@ -20,8 +20,9 @@ Set these in the Render service's protected Environment page; never commit them 
 
 - `OPENAI_API_KEY`
 - `OPENAI_MODEL`
+- `MODEL_USAGE_ENABLED=true` — only after explicit approval of paid model usage
 
-Model calls can incur usage charges. The generation route is owner-authenticated and requires `provider_processing_approved=true` in each request, plus `data_sensitivity` of `public` or `internal`. No key was supplied or installed in this development session, and no paid API call was made. Provider connectivity and generated output quality have not been live-tested.
+Model calls can incur usage charges. The generation route is owner-authenticated and requires `provider_processing_approved=true` in each request, plus `data_sensitivity` of `public` or `internal`. No key was supplied or installed in this development session, the usage flag remains off, and no paid API call was made. Provider connectivity and generated output quality have not been live-tested.
 
 ### Isolated program execution
 
