@@ -576,3 +576,15 @@ This section supersedes any older status statements elsewhere in this document t
 - No Stripe settlement, ClamAV daemon, provider secret, paid sandbox, production deploy, purchase, trading or machine control was activated.
 
 - Follow-up hardening: the Render Sandbox adapter now requires an explicitly selected `RENDER_SANDBOX_GROUP_ID`, uses typed `NetworkPolicy(type="deny-all")` per current Render SDK guidance, and limits the synchronous smoke test to a 60-second sandbox/15-second guest command. A Postgres run record is created before sandbox provisioning; the sandbox ID is persisted immediately after creation and before readiness polling, with status/output/exit-code and cleanup-unconfirmed states recorded for owner-only retrieval. No sandbox was created or billed.
+
+
+### 2026-12-04 — Group G Program Studio generation and cancellation hardening
+- Fixed model response assembly so multiple output-text blocks are joined with real newline characters; corrected the regression assertion to catch literal backslash-n output.
+- Changed isolated Python tests from a long synchronous HTTP request to durable asynchronous run records with owner-scoped status polling.
+- Added an owner-authenticated, same-origin cancellation endpoint. Cancellation requests are persisted in PostgreSQL; the runner polls run state, cancels the guest execution task, and always enters sandbox termination cleanup.
+- Added Program Studio browser controls for polling test status and requesting cancellation.
+- Added regression coverage for async job scheduling, owner-scoped cancellation and cancellation before guest code execution; added the cancellation acceptance gate to the runtime checklist.
+- Work is staged in draft PR #79 on `feature/program-studio-generation-hardening`, based on the runtime validation branch. Latest source head: `81bf325910463f195b097e6acc106e61960f3bad`; subsequent documentation commits update the branch.
+- Regression, browser smoke and CodeQL workflows have been triggered on the updated branch. They are queued and not yet verified as passing.
+- No OpenAI key/model usage was configured, no paid API call was made, and no billable Render Sandbox was created or run. Live generation, sandbox execution/cancellation, provider quality, production deployment and live browser acceptance remain unverified pending owner credentials, sandbox-group selection and explicit cost approval.
+- No changes were made to `main` or the live Render service.
