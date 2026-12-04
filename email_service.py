@@ -9,6 +9,8 @@ import html
 import os
 import re
 import smtplib
+
+import access_boundary
 from email.message import EmailMessage
 from urllib.parse import urlencode
 from email.utils import parseaddr
@@ -99,9 +101,13 @@ def provider_status():
     }
 
 
-def send_via_smtp(recipient, subject, body):
-    """Send one owner-authorized message through configured STARTTLS SMTP."""
+def send_via_smtp(recipient, subject, body, *, member_id=None, access_grant_id=None, member_confirmed=False):
+    """Send only after explicit member confirmation and a matching recipient grant."""
     draft = build_draft(recipient, subject, body)
+    if not member_id or not access_grant_id or member_confirmed is not True:
+        raise PermissionError("A signed-in member, recipient-specific access grant and explicit send confirmation are required.")
+    if not access_boundary.authorize_access(member_id, access_grant_id, "external_api", draft["to"], "send"):
+        raise PermissionError("The member has not authorized sending to this recipient.")
     required = ("SMTP_HOST", "SMTP_FROM")
     if any(not os.environ.get(key, "").strip() for key in required):
         raise RuntimeError("GreenCo outbound email is not configured.")
