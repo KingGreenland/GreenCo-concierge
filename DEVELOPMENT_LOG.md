@@ -702,3 +702,11 @@ This section supersedes any older status statements elsewhere in this document t
 - Requires source/channel, title, publication date, relevant timestamps, provenance confidence and license/permission status to be recorded. YouTube availability alone is not a reuse license; downloading, reproducing, training on, redistributing or incorporating footage requires applicable rights and permissions.
 - References are for observing and measuring real-world visual/motion characteristics, not copying a creator's footage. Multiple independent sources and blinded before/after comparisons are required.
 - Source changes are on `feature/concierge-evolution-coordinator`; exact-head tests and deployed runtime behavior remain unverified. No merge, production deployment, spending or external footage reuse performed.
+
+
+### 2026-12-04 — Dual recreation and synchronized visual comparison
+- Extended the video-evolution workflow: after observing a verified real-world reference, create two independent GreenCo attempts from neutral written scene/motion observations, using independent seeds or controlled variations.
+- Prohibit tracing/extracting source frames, reusing source footage, copying exact composition, or imitating a creator's distinctive style. The goal is independent plausible motion, not a duplicate.
+- Require synchronized side-by-side playback of reference, attempt A and attempt B, with matched start/duration/speed where possible, plus pause, seek and frame-step review; retain an A/B-only option and comparative reviewer ratings.
+- Added coordinator sequence assertions for the two recreation and side-by-side review steps.
+- This is workflow specification/routing plus a unit-test update. A synchronized comparison player and actual two-render execution are not yet implemented or verified. Exact-head tests remain pending; no merge or production deployment.
