@@ -2,3 +2,4 @@ psycopg[binary]>=3.3.9,<4
 google-auth[requests]>=2.63.1,<3
 argon2-cffi>=23.1,<26
 cryptography>=43,<47
+render==1.5.0
