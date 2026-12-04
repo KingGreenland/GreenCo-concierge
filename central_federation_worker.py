@@ -13,7 +13,6 @@ import os
 import time
 import uuid
 from typing import Any
-from urllib.parse import urlsplit
 
 import database
 from central_concierge_connector import (
@@ -69,9 +68,10 @@ def validate_peer_registration(company_id: str, base_url: str, allowed_hosts) ->
         host = item.strip().lower().rstrip(".")
         try:
             ipaddress.ip_address(host)
-            raise FederationWorkerError("Peer hostnames must be DNS names, not IP literals.")
         except ValueError:
             pass
+        else:
+            raise FederationWorkerError("Peer hostnames must be DNS names, not IP literals.")
         if host == "localhost" or host.endswith((".localhost", ".local", ".internal")):
             raise FederationWorkerError("Local and internal hostnames are not allowed.")
         if len(host) > 253 or not all(
@@ -83,7 +83,6 @@ def validate_peer_registration(company_id: str, base_url: str, allowed_hosts) ->
         if host not in hosts:
             hosts.append(host)
     origin = validate_peer_url(base_url, hosts)
-    parsed = urlsplit(origin)
     return {
         "company_id": company_id,
         "base_url": origin,
