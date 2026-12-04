@@ -36,3 +36,13 @@ Portable recovery archives for a member's assigned Concierge, plus resource-awar
 Run: python -m unittest tests.test_concierge_recovery -v
 
 Tests do not deploy, connect cloud storage, start paid resources or restore live customer accounts.
+
+
+## Cloud-storage discovery design (approved direction, implementation pending)
+- During setup, the Concierge should discover storage destinations exposed by the device's operating system and installed cloud-storage integrations, rather than requiring the member to select Google Drive, OneDrive, iCloud Drive or another provider in advance.
+- Use the native document/file picker or provider authorization flow. A provider may be suggested when the operating system exposes it as an available signed-in location, but the member must explicitly select the destination and approve access before any archive is written.
+- Do not enumerate or inspect photo libraries, unrelated files, account contents, contacts, location history or general phone activity to identify a provider. The picker should grant access only to the selected folder/file destination.
+- Persist the provider type and an opaque provider/folder reference only after authorization; do not store cloud passwords or reuse the phone's unrelated app credentials. Let the member review, replace or revoke the destination at any time.
+- If no authorized provider is exposed, offer a local download/export fallback and let the member connect a provider later. Never silently upload or assume that a signed-in phone account grants GreenCo permission.
+- Platform support must be implemented separately for iOS, Android and desktop/web. Browser-only code cannot reliably enumerate every signed-in phone account; the operating system picker is the portable permission boundary.
+- Quarterly archive delivery remains inactive until provider authorization, refresh-token handling (where applicable), scheduler configuration, retry/notification behavior and end-to-end tests are complete.
