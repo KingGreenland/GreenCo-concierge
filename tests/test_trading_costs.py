@@ -49,6 +49,18 @@ class TradingCostTests(unittest.TestCase):
         self.assertLess(result["ending_equity_simulation_units"],1200)
         self.assertGreater(result["gross_ending_equity_before_costs"],result["ending_equity_simulation_units"])
 
+    def test_fixed_ticket_fee_cannot_create_negative_cash_or_zero_quantity_trade(self):
+        bars=[{"timestamp":f"2026-01-{i:02d}","close":100.0+i} for i in range(1,21)]
+        model=TradingCostModel(name="unaffordable ticket",asset_class="test",
+            spread_bps=0,slippage_bps=0,fixed_order_fee=1000)
+        result=run_paper_backtest(bars,strategy="sma_crossover",
+            starting_cash=100,limits=RiskLimits(max_position_fraction=0.2,
+                fast_window=2,slow_window=3,momentum_window=2,mean_reversion_window=3),
+            cost_model=model)
+        self.assertEqual(result["trade_count"],0)
+        self.assertTrue(all(point["cash"]>=0 for point in result["equity_curve"]))
+        self.assertEqual(result["ending_equity_simulation_units"],100.0)
+
     def test_cost_model_rejects_negative_assumptions(self):
         model=TradingCostModel(name="invalid",asset_class="test",commission_bps=-1)
         with self.assertRaises(ValueError):
