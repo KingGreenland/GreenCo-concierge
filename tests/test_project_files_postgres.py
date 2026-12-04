@@ -47,6 +47,40 @@ class ProjectFilePostgresIntegrationTests(unittest.TestCase):
         self.assertTrue(project_files.delete_file(self.member_a, self.project["project_id"], stored["file_id"]))
         self.assertEqual(project_files.list_files(self.member_a, self.project["project_id"]), [])
 
+    def test_scan_queue_and_clean_only_ai_file_access(self):
+        stored = project_files.store_file(
+            self.member_a, self.project["project_id"], "spec.txt", b"Build a safe tool."
+        )
+        self.assertIsNone(project_files.get_ai_eligible_file(
+            self.member_a, self.project["project_id"], stored["file_id"]
+        ))
+        claimed = project_files.claim_scan_batch(limit=10)
+        self.assertEqual(len(claimed), 1)
+        self.assertEqual(claimed[0]["file_id"], stored["file_id"])
+        self.assertEqual(claimed[0]["content"], b"Build a safe tool.")
+        self.assertTrue(project_files.record_scan_result(
+            stored["file_id"], "clean", scanner_version="ClamAV test"
+        ))
+        eligible = project_files.get_ai_eligible_file(
+            self.member_a, self.project["project_id"], stored["file_id"]
+        )
+        self.assertEqual(eligible["content"], b"Build a safe tool.")
+        self.assertEqual(eligible["scan_status"], "clean")
+
+    def test_rejected_file_never_becomes_ai_eligible(self):
+        stored = project_files.store_file(
+            self.member_a, self.project["project_id"], "unsafe.txt", b"Do not process."
+        )
+        claimed = project_files.claim_scan_batch(limit=10)
+        self.assertEqual(len(claimed), 1)
+        self.assertTrue(project_files.record_scan_result(
+            stored["file_id"], "rejected", scanner_version="ClamAV test",
+            error_summary="Malware signature detected",
+        ))
+        self.assertIsNone(project_files.get_ai_eligible_file(
+            self.member_a, self.project["project_id"], stored["file_id"]
+        ))
+
     def test_storage_quota_is_checked_before_insert(self):
         original = project_files.MAX_PROJECT_BYTES
         try:
