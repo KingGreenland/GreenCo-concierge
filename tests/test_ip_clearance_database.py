@@ -9,7 +9,7 @@ class IPClearanceValidationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             database.create_ip_clearance_case({"product_id": [], "product_name": "Synthetic"})
         with self.assertRaises(ValueError):
-            database.create_ip_clearance_case({"product_id": "GC-1", "product_name": "Bad\\x00Name"})
+            database.create_ip_clearance_case({"product_id": "GC-1", "product_name": "Bad\x00Name"})
         with self.assertRaises(ValueError):
             database.create_ip_clearance_case({
                 "product_id": "GC-1", "product_name": "Synthetic",
