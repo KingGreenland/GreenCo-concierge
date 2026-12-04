@@ -436,3 +436,11 @@ At the start of future GreenCo Concierge development sessions:
 - Confirmed PR #27/#29 and #31/#32 are already merged into the Business Operations development branch; PR #33 remains a draft stacked on PR #26.
 - Documented canonical review paths and repeated shared-file touchpoints in FINAL_PROGRAM_COMPLETION_AUDIT.md and MASTER_IMPLEMENTATION_BACKLOG.md.
 - This completes the source-control inventory portion of P0.1 only. Production/main/Render SHA reconciliation, live routes, backups, monitoring and final release-candidate consolidation remain open. No main merge, deployment, paid activation or spending occurred.
+
+
+### 2026-12-04 — Central federation worker foundation
+- Added `central_federation_worker.py` and focused tests.
+- Implemented durable PostgreSQL delivery queue, idempotent enqueue, concurrency-safe claiming, stale lease recovery, bounded retry/backoff, dead-letter handling, allow-listed peer reply persistence before acknowledgement and an environment-backed secret provider interface.
+- Worker startup initializes database/member/business-matrix dependencies and requires explicit `GREENCO_FEDERATION_WORKER_ENABLED=true`; it remains disabled by default and is not deployed.
+- GitHub Actions run #47234946942 passed dependency installation, Python compilation and regression tests on commit `da4ca52a08257a62f582c6d8d27e29a80ca168b4`.
+- Peer registration, live secret configuration, separate Render worker service and two-company integration verification remain open. No credentials, purchases, payments or machine controls were activated.
