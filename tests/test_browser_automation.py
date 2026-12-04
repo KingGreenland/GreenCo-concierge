@@ -117,6 +117,18 @@ class BrowserAutomationTests(unittest.TestCase):
                                          isolated_runtime=True, allowed_hosts={"example.com"})
         self.assertEqual(driver.calls, [])
 
+    def test_execution_cannot_widen_plan_allowlist(self):
+        plan = browser.build_browser_plan({
+            "start_url": "https://example.com",
+            "actions": [{"type": "read_text", "selector": "h1"}],
+        }, allowed_hosts={"example.com"})
+        plan["actions"] = [{"type": "navigate", "url": "https://evil.example", "host": "evil.example"}]
+        with self.assertRaises(browser.BrowserAutomationError):
+            browser.execute_browser_plan(
+                plan, FakeDriver(), owner_approved=True, user_approved=True,
+                isolated_runtime=True, allowed_hosts={"example.com", "evil.example"},
+            )
+
     def test_execution_stops_if_driver_navigates_outside_allowlist(self):
         plan = browser.build_browser_plan({
             "start_url": "https://example.com",
