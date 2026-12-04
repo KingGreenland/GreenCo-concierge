@@ -111,7 +111,6 @@ def generate_source(payload: dict, *, opener=None) -> dict:
         "input": user_prompt,
         "max_output_tokens": 6000,
         "store": False,
-        "store": False,
     }, separators=(",", ":")).encode("utf-8")
     if len(body) > 24_000:
         raise ModelGatewayError("The model request exceeds the configured size limit.")
