@@ -69,6 +69,20 @@ class MemberCommercialTests(unittest.TestCase):
                 commission_base_minor=100, currency="USD"
             )
 
+    def test_monetary_events_require_exact_minor_units_and_currency(self):
+        with self.assertRaises(member_commercial.CommercialAccessError):
+            member_commercial.record_commercial_event(
+                "00000000-0000-0000-0000-000000000001", "sale-event-0004",
+                "sale.attributed", "vendor_sale", gross_amount_minor=100.5,
+                commission_base_minor=100, currency="USD"
+            )
+        with self.assertRaises(member_commercial.CommercialAccessError):
+            member_commercial.record_commercial_event(
+                "00000000-0000-0000-0000-000000000001", "sale-event-0005",
+                "sale.attributed", "vendor_sale", gross_amount_minor=100,
+                commission_base_minor=100, currency=None
+            )
+
     def test_sale_association_uses_eligible_commission_base(self):
         with patch("member_commercial.record_commercial_event", return_value="sale-event") as record:
             result = member_commercial.associate_sale(
