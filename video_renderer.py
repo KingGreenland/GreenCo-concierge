@@ -13,6 +13,8 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
+from cinematic_controls import validate_scene_style
+
 RENDERER_VERSION = "greenco.ffmpeg-renderer.v1"
 PROFILES = {
     "preview": {"width": 1280, "height": 720, "fps": 24, "crf": 23, "preset": "veryfast", "max_seconds": 60},
@@ -135,6 +137,7 @@ def render_video(
     spec = PROFILES[profile]
     total_duration = 0.0
     assets = []
+    cinematic_styles = []
     for scene in scenes:
         if not isinstance(scene, dict):
             raise RenderError("Each scene must be an object.")
@@ -147,6 +150,7 @@ def render_video(
         if not 0.5 <= duration <= MAX_SCENE_SECONDS:
             raise RenderError("Each scene must be between 0.5 and 60 seconds.")
         total_duration += duration
+        cinematic_styles.append(validate_scene_style(scene.get("cinematic_style")))
         assets.append(_asset_path(asset_root, scene.get("image_path"), ALLOWED_IMAGE_SUFFIXES))
     if total_duration > min(MAX_TOTAL_SECONDS, spec["max_seconds"]):
         raise RenderError(f"The {profile} profile is limited to {min(MAX_TOTAL_SECONDS, spec['max_seconds'])} seconds per render.")
@@ -176,12 +180,40 @@ def render_video(
 
     filters = []
     labels = []
-    for index in range(len(assets)):
+    for index, (scene, style) in enumerate(zip(scenes, cinematic_styles)):
         label = f"scene{index}"
+        duration_frames = max(1, int(float(scene["duration_seconds"]) * fps))
+        pace_scale = {"slow": 0.45, "natural": 1.0, "fast": 1.5, "extreme": 2.0}[style["action_pace"]]
+        camera = style["camera_move"]
+        zoom = "1"
+        x_expr = "(iw-iw/zoom)/2"
+        y_expr = "(ih-ih/zoom)/2"
+        if camera == "slow_push_in":
+            zoom = f"min(1+0.06*on/{duration_frames},1.06)"
+        elif camera == "slow_pull_out":
+            zoom = f"max(1.06-0.06*on/{duration_frames},1.0)"
+        elif camera in {"pan_left", "pan_right", "tracking"}:
+            zoom = "1.04"
+            direction = "1" if camera == "pan_left" else "0"
+            if camera == "tracking":
+                direction = "1"
+            x_expr = f"(iw-iw/zoom)*({direction}+({1.0 if camera == 'pan_left' else 0.0}-{direction})*on/{duration_frames})"
+        elif camera in {"crane_up", "crane_down"}:
+            zoom = "1.04"
+            direction = "1" if camera == "crane_up" else "0"
+            y_expr = f"(ih-ih/zoom)*({direction}+({1.0 if camera == 'crane_up' else 0.0}-{direction})*on/{duration_frames})"
+        elif camera == "handheld_subtle":
+            zoom = "1.025"
+            x_expr = f"(iw-iw/zoom)/2+2*sin(on*0.18*{pace_scale})"
+            y_expr = f"(ih-ih/zoom)/2+2*cos(on*0.14*{pace_scale})"
+        elif camera == "orbit":
+            zoom = "1.035"
+            x_expr = f"(iw-iw/zoom)/2+4*sin(on*0.035*{pace_scale})"
+            y_expr = "(ih-ih/zoom)/2"
         filters.append(
             f"[{index}:v]scale={width}:{height}:force_original_aspect_ratio=increase,"
-            f"crop={width}:{height},zoompan=z='min(zoom+0.00025,1.06)':d=1:"
-            f"s={width}x{height}:fps={fps},setsar=1,format=yuv420p[{label}]"
+            f"crop={width}:{height},zoompan=z='{zoom}':x='{x_expr}':y='{y_expr}':"
+            f"d=1:s={width}x{height}:fps={fps},setsar=1,format=yuv420p[{label}]"
         )
         labels.append(f"[{label}]")
     filters.append(f"{''.join(labels)}concat=n={len(assets)}:v=1:a=0[vout]")
@@ -221,6 +253,8 @@ def render_video(
         "output_file": str(destination),
         "profile": profile,
         "scene_count": len(scenes),
+        "cinematic_scene_styles": cinematic_styles,
+        "camera_motion_note": "Camera moves on still images are digital reframing effects, not captured camera movement or real subject motion.",
         "expected_duration_seconds": total_duration,
         "metadata": metadata,
         "quality_report": quality,
