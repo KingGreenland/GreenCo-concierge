@@ -132,7 +132,7 @@ def record_event(member_id, event_type, resource_type="account", resource_ref=No
                "license.changed", "license.revoked", "activity.authorized",
                "activity.denied", "passkey.registered", "passkey.used",
                "passkey.revoked", "device.enrolled", "device.revoked",
-               "creation.recorded", "business.transaction.associated"}
+               "creation.recorded", "business.transaction.associated", "communication.associated"}
     if event_type not in allowed:
         raise IdentityError("Unsupported identity event.")
     safe_details = details if isinstance(details, dict) else {}
