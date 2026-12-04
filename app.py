@@ -2471,6 +2471,9 @@ class Handler(BaseHTTPRequestHandler):
                 if not member_id:
                     self.member_json_response(401, {"error": "Sign in to manage project deliveries"})
                     return
+                if not member_feature_enabled(member_id, "project_workspace_enabled"):
+                    self.member_json_response(403, {"error": "Project Workspace is turned off in your Settings"})
+                    return
                 member_projects.initialize()
                 project_files.initialize()
                 delivery_manifests.initialize()
