@@ -276,5 +276,64 @@ class SandboxRunnerTests(unittest.TestCase):
         self.assertEqual(calls["terminated"], "sbx-failure")
 
 
+    def test_cancel_requested_before_guest_execution_terminates_sandbox(self):
+        import sys
+        import types
+        from types import SimpleNamespace
+
+        calls = {}
+
+        class FakeOutput:
+            def __init__(self, data):
+                self.data = data
+
+        class FakeExit:
+            def __init__(self, exit_code):
+                self.exit_code = exit_code
+
+        class FakeNetworkPolicy:
+            def __init__(self, type):
+                self.type = type
+
+        class FakeSandboxes:
+            async def create(self, **kwargs):
+                calls["created"] = True
+                return SimpleNamespace(id="sbx-cancel")
+
+            async def wait_until_running(self, *args, **kwargs):
+                calls["waited"] = True
+
+            async def copy_to(self, *args, **kwargs):
+                calls["copied"] = True
+
+            async def exec(self, *args, **kwargs):
+                calls["executed"] = True
+                yield FakeExit(0)
+
+            async def terminate(self, sandbox_id):
+                calls["terminated"] = sandbox_id
+
+        class FakeRenderAsync:
+            def __init__(self):
+                self.sandboxes = FakeSandboxes()
+
+        render_module = types.ModuleType("render")
+        render_module.RenderAsync = FakeRenderAsync
+        sandbox_module = types.ModuleType("render.sandbox")
+        sandbox_module.SandboxExecOutput = FakeOutput
+        sandbox_module.SandboxExecExit = FakeExit
+        sandbox_module.NetworkPolicy = FakeNetworkPolicy
+
+        with patch.object(sandbox_runner, "status", return_value={"enabled": True}), \
+             patch.dict(sys.modules, {"render": render_module, "render.sandbox": sandbox_module}):
+            result = sandbox_runner.execute_python("print('never run')", should_cancel=lambda: True)
+
+        self.assertEqual(result["status"], "cancelled")
+        self.assertTrue(calls["created"])
+        self.assertNotIn("copied", calls)
+        self.assertNotIn("executed", calls)
+        self.assertEqual(calls["terminated"], "sbx-cancel")
+
+
 if __name__ == "__main__":
     unittest.main()
