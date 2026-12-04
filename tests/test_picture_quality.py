@@ -36,7 +36,7 @@ class PictureQualityTests(unittest.TestCase):
             report = analyze_picture_quality(video, scene_type="sunlight")
             self.assertEqual(report["version"], "greenco.picture-quality.v1")
             self.assertIn("luma_p99", report["metrics"])
-            self.assertIn("fine_detail_residual", report["metrics"])
+            self.assertIn("fine_detail_residual", report["metrics"])\n            self.assertIn("edge_contrast_p90", report["metrics"])\n            self.assertIn("edge_contrast_p99", report["metrics"])
             self.assertIn("mean_rgb_change", report["temporal"])
             self.assertIn("scope", report)
 
