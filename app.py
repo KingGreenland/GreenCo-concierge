@@ -1540,10 +1540,10 @@ class Handler(BaseHTTPRequestHandler):
                 self.member_json_response(200, result)
             except concierge_ai_bridge.ConciergeHandoffError as exc:
                 self.member_json_response(400, {"error": str(exc)})
-            except (ProgramRequestError, fix_coding_ai.FixCodingRequestError) as exc:
-                self.member_json_response(400, {"error": str(exc)})
             except ProgramSafetyBlock as exc:
                 self.member_json_response(403, {"error": str(exc)})
+            except (ProgramRequestError, fix_coding_ai.FixCodingRequestError) as exc:
+                self.member_json_response(400, {"error": str(exc)})
             except Exception:
                 self.member_json_response(503, {"error": "Concierge AI handoff is temporarily unavailable"})
             return
