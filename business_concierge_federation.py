@@ -1,17 +1,14 @@
-"""Federated business concierge matrix contracts.
+"""Company-scoped Concierge federation contracts and transport envelopes.
 
-Each participating company operates its own named concierge matrix. GreenCo's
-central matrix coordinates through that company-level endpoint; it is not a
-direct controller of the company's machines, employees, or financial accounts.
-
-This beta defines validated handoff envelopes only. It does not persist tenant
-registrations, authenticate remote endpoints, transmit messages, invoice, or
-move money. Those require separate identity, transport, ledger and approval work.
+This module validates business identity and bounded handoffs. The signed HTTPS
+connector and durable worker live in separate modules. No message response is
+executed, no money moves, and no machine command is permitted.
 """
 from __future__ import annotations
 
 from datetime import datetime, timezone
 import re
+import uuid
 from typing import Any
 
 MAX_NAME = 80
@@ -36,24 +33,34 @@ def _clean(value: Any, field: str, limit: int = MAX_REF) -> str:
     return value.strip()
 
 
+def _company_id(value: Any) -> str:
+    try:
+        return str(uuid.UUID(str(value)))
+    except (ValueError, TypeError, AttributeError):
+        raise FederationError("company_id must be a valid company UUID.") from None
+
+
+def concierge_id_for_company(company_id: str) -> str:
+    return "bizconcierge-" + _company_id(company_id)
+
+
 def register_business_concierge(payload: dict[str, Any], *, company_admin_approved: bool) -> dict[str, Any]:
     """Create a normalized registration proposal for a company's own named concierge."""
     if not company_admin_approved:
         raise FederationPermissionError("A company administrator must approve its concierge registration.")
     if not isinstance(payload, dict):
         raise FederationError("Registration must be an object.")
-    company_id = _clean(payload.get("company_id"), "company_id")
+    company_id = _company_id(payload.get("company_id"))
     display_name = _clean(payload.get("display_name"), "display_name", MAX_NAME)
     endpoint_id = _clean(payload.get("endpoint_id"), "endpoint_id")
     roles = payload.get("roles", ["company_concierge"])
     if not isinstance(roles, list) or not roles or any(role not in ALLOWED_ROLES for role in roles):
         raise FederationError("Concierge roles must be selected from the supported role list.")
-    # An endpoint identifier is a logical connector reference, not a URL to fetch.
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:-]{2,159}", endpoint_id):
         raise FederationError("endpoint_id must be a safe logical connector identifier.")
     return {
         "company_id": company_id,
-        "concierge_id": "bizconcierge-" + re.sub(r"[^a-z0-9]+", "-", company_id.lower()).strip("-"),
+        "concierge_id": concierge_id_for_company(company_id),
         "display_name": display_name,
         "endpoint_id": endpoint_id,
         "roles": list(dict.fromkeys(roles)),
@@ -68,16 +75,18 @@ def register_business_concierge(payload: dict[str, Any], *, company_admin_approv
 def build_handoff(*, company_id: str, concierge_id: str, handoff_type: str,
                   reference_id: str, payload_summary: str,
                   requested_action: str, requires_company_approval: bool = True) -> dict[str, Any]:
-    """Build a bounded auditable message for central↔business matrix coordination."""
-    company_id = _clean(company_id, "company_id")
-    concierge_id = _clean(concierge_id, "concierge_id")
+    """Build a bounded auditable handoff for the signed transport worker."""
+    company_id = _company_id(company_id)
+    if concierge_id != concierge_id_for_company(company_id):
+        raise FederationPermissionError("Concierge identity does not match the company UUID.")
     reference_id = _clean(reference_id, "reference_id")
     payload_summary = _clean(payload_summary, "payload_summary", 1200)
     requested_action = _clean(requested_action, "requested_action", 300)
     if handoff_type not in ALLOWED_HANDOFFS:
         raise FederationError("Unsupported handoff type.")
     return {
-        "handoff_id": "handoff-" + __import__("uuid").uuid4().hex,
+        "handoff_id": "handoff-" + uuid.uuid4().hex,
+        "message_id": str(uuid.uuid4()),
         "company_id": company_id,
         "recipient_concierge_id": concierge_id,
         "handoff_type": handoff_type,
@@ -93,6 +102,31 @@ def build_handoff(*, company_id: str, concierge_id: str, handoff_type: str,
     }
 
 
+def to_transport_message(handoff: dict[str, Any]) -> dict[str, Any]:
+    """Convert a validated handoff to the allow-listed signed-connector payload."""
+    if not isinstance(handoff, dict):
+        raise FederationError("Handoff must be an object.")
+    company_id = _company_id(handoff.get("company_id"))
+    concierge_id = concierge_id_for_company(company_id)
+    if handoff.get("recipient_concierge_id") != concierge_id:
+        raise FederationPermissionError("Handoff recipient does not match the company identity.")
+    handoff_type = handoff.get("handoff_type")
+    if handoff_type not in ALLOWED_HANDOFFS:
+        raise FederationError("Unsupported handoff type.")
+    try:
+        message_id = str(uuid.UUID(str(handoff.get("message_id"))))
+    except (ValueError, TypeError, AttributeError):
+        raise FederationError("Handoff message_id must be a UUID.") from None
+    return {
+        "message_id": message_id,
+        "message_type": handoff_type,
+        "reference_id": _clean(handoff.get("reference_id"), "reference_id"),
+        "summary": _clean(handoff.get("summary"), "summary", 1200),
+        "requested_action": _clean(handoff.get("requested_action"), "requested_action", 300),
+        "created_at": _clean(handoff.get("created_at"), "created_at", 40),
+    }
+
+
 def validate_handoff_response(handoff: dict[str, Any], response: dict[str, Any],
                               *, authenticated_business_concierge: bool) -> dict[str, Any]:
     """Validate a response from the authenticated company concierge; never execute it."""
@@ -100,24 +134,30 @@ def validate_handoff_response(handoff: dict[str, Any], response: dict[str, Any],
         raise FederationPermissionError("Only the authenticated recipient business concierge may respond.")
     if not isinstance(handoff, dict) or not isinstance(response, dict):
         raise FederationError("Handoff and response must be objects.")
+    company_id = _company_id(handoff.get("company_id"))
     if response.get("handoff_id") != handoff.get("handoff_id"):
         raise FederationError("Response does not match the originating handoff.")
-    if response.get("company_id") != handoff.get("company_id"):
+    if _company_id(response.get("company_id")) != company_id:
         raise FederationPermissionError("A business concierge cannot respond for another company.")
+    if handoff.get("recipient_concierge_id") != concierge_id_for_company(company_id):
+        raise FederationPermissionError("Handoff recipient does not match the company identity.")
     state = response.get("status")
     if state not in ALLOWED_STATES:
         raise FederationError("Unsupported handoff response status.")
     note = response.get("note", "")
     if not isinstance(note, str) or len(note) > 1200:
         raise FederationError("Response note exceeds the allowed limit.")
+    approval = response.get("company_approval")
+    if approval not in (None, True, False):
+        raise FederationError("Company approval must be true, false or omitted.")
     return {
         "handoff_id": handoff["handoff_id"],
-        "company_id": handoff["company_id"],
+        "company_id": company_id,
         "responding_concierge_id": handoff["recipient_concierge_id"],
         "status": state,
         "note": note.strip(),
-        "approval_status": "approved" if response.get("company_approval") is True else
-                           ("declined" if response.get("company_approval") is False else "pending"),
+        "approval_status": "approved" if approval is True else
+                           ("declined" if approval is False else "pending"),
         "machine_action_executed": False,
         "payment_executed": False,
         "recorded_at": datetime.now(timezone.utc).isoformat(),
@@ -130,12 +170,13 @@ def capability_report() -> dict[str, Any]:
         "business_owned_named_concierge": True,
         "central_matrix_role": "coordinate_audited_company_scoped_handoffs",
         "company_matrix_role": "local_operations_billing_and_production_coordination",
-        "tenant_isolation": "contract_defined_not_yet_persisted",
-        "secure_remote_transport": "not_connected",
-        "authentication": "not_connected",
+        "tenant_isolation": "persisted_business_matrix_foundation_in_staged_candidate",
+        "handoff_contract": "validated_company_uuid_and_signed_transport_payload",
+        "secure_remote_transport": "signed_connector_and_worker_source_present_but_not_live_paired",
+        "authentication": "company credential pairing required",
         "billing_ledger_and_settlement": "not_connected",
         "automatic_payment": False,
         "machine_dispatch": False,
         "company_approval_required_for_commitments": True,
-        "status": "contract_and_validation_foundation",
+        "status": "staged_contract_tenant_and_transport_foundation_not_live",
     }
