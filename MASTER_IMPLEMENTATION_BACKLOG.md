@@ -256,3 +256,39 @@ PR #21 remains draft and unmerged. Render auto-deploys `main`; do not merge unti
 - PR #29/#30 source (business matrix/tenant, plant marketplace and federation contract modules plus UI/API/tests) is present in the candidate, but not in the #26 base branch or main.
 - The central federation worker and owner/admin APIs are source-complete foundations, not operational. The worker is disabled; no live credentials or peers are configured; no two-company test or Render worker deployment exists.
 - Exact-head tests/CodeQL are not confirmed for 7e60aba7. Prior passing runs on 0a6e845 do not verify this newer candidate. Main/live Render status and owner activation gates remain separate.
+
+
+## December 4, 2026 — Create Anything platform build sequence
+
+The user's priority is a fully working, user-friendly creation platform. Public discoverability, launch marketing and live production deployment are secondary until the product's core workflows are complete. Work proceeds one stage at a time; when an external credential, provider, legal decision or user approval blocks progress, record the blocker and resume at the same stage.
+
+### Stage 1 — Customer project workspaces
+- [x] Durable PostgreSQL project records scoped to the authenticated member.
+- [x] Project lifecycle with requirements, research, scope, approval, build, test, review, delivery, support and blocked states.
+- [x] Project event history.
+- [x] Explicit member approval required before build approval and delivery.
+- [x] Authenticated, same-origin API routes with request limits.
+- [x] Customer-facing project creation form, project list, status and history view, and approval controls in the member workspace.
+- [x] Regression tests for authentication, cross-origin rejection, project creation, member-scoped listing, and approval gate.
+- [x] Exact-head regression workflow 47255825092 passed on 78d4c04ba1c1715192077d7ede3154ad67e834fc (419 tests).
+- [ ] Exact-head CodeQL workflow 47255825058 pending at the time of this entry.
+- [ ] Runtime verification against a configured PostgreSQL environment and signed-in browser session remains to be completed; source/CI success is not proof of live DB operation.
+
+Implementation review: draft PR #48, targeting the consolidated candidate branch. Do not merge or deploy without explicit owner review.
+
+### Next stage
+Stage 2 — File and media intake: secure project-owned upload, file validation, private storage, download authorization, malware/content scanning strategy, image/document/specification intake, and safe processing status. Follow OWASP file-upload and multi-tenant storage guidance. Do not enable public file URLs or code execution of uploads. External object storage or scanning providers may require credentials and/or spending; keep disabled until approved.
+
+### Platform build sequence
+1. Customer project workspaces (Stage 1 above).
+2. File and media intake.
+3. Provider-neutral AI model gateway and specialist reasoning.
+4. Research/discovery connectors.
+5. Creation engine for applications, websites, code, documents and designs.
+6. Isolated build/test environment.
+7. CAD and engineering automation.
+8. Quality review, packaging and delivery.
+9. Customer commerce and 5% transaction accounting.
+10. Consent-governed continuous improvement.
+
+Current boundary: project workspaces are implemented in the draft candidate; model execution, file uploads, code execution, external connectors, payments, deployment and autonomous agent execution remain disabled or incomplete.

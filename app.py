@@ -23,6 +23,7 @@ import health_program
 import human_connection_flow
 import owner_auth
 import member_accounts
+import member_projects
 import concierge_evolution
 import connectivity_suggestions
 import email_service
@@ -415,6 +416,35 @@ class Handler(BaseHTTPRequestHandler):
             report = business_concierge_federation.capability_report()
             report["secure_transport"] = secure_concierge_transport.capability_report()
             self.json_response(200, report)
+            return
+        member_project_match = re.fullmatch(r"/api/member/projects/([0-9a-fA-F-]{36})", path)
+        if path == "/api/member/projects/capabilities":
+            self.member_json_response(200, member_projects.capability_status())
+            return
+        if path == "/api/member/projects" or member_project_match:
+            if not self.same_origin_request():
+                self.member_json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if rate_limited(self.client_address[0], bucket_name="member-projects-read", maximum=30):
+                self.member_json_response(429, {"error": "Project workspace request limit reached"})
+                return
+            try:
+                member_accounts.initialize()
+                member_id = self.member_id()
+                if not member_id:
+                    self.member_json_response(401, {"error": "Sign in to access your private project workspaces"})
+                    return
+                member_projects.initialize()
+                if member_project_match:
+                    project = member_projects.get_project(member_id, member_project_match.group(1))
+                    if project is None:
+                        self.member_json_response(404, {"error": "Project not found"})
+                    else:
+                        self.member_json_response(200, {"project": project})
+                else:
+                    self.member_json_response(200, {"projects": member_projects.list_projects(member_id)})
+            except Exception:
+                self.member_json_response(503, {"error": "Project workspaces are temporarily unavailable"})
             return
         if path == "/api/member/me":
             if not self.same_origin_request():
@@ -1791,6 +1821,48 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(400, {"error": str(exc)})
             except Exception:
                 self.json_response(503, {"error": "Disclosure record could not be saved"})
+            return
+        member_project_match = re.fullmatch(r"/api/member/projects/([0-9a-fA-F-]{36})", path)
+        if path == "/api/member/projects" or member_project_match:
+            if not self.same_origin_request():
+                self.member_json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if rate_limited(self.client_address[0], bucket_name="member-projects-write", maximum=12):
+                self.member_json_response(429, {"error": "Project workspace change limit reached"})
+                return
+            try:
+                member_accounts.initialize()
+                member_id = self.member_id()
+                if not member_id:
+                    self.member_json_response(401, {"error": "Sign in to create or update a private project"})
+                    return
+                member_projects.initialize()
+                payload = self.read_json(16000)
+                if not isinstance(payload, dict):
+                    self.member_json_response(400, {"error": "Provide a valid project request"})
+                    return
+                if path == "/api/member/projects" and self.command == "POST":
+                    project = member_projects.create_project(member_id, payload)
+                    self.member_json_response(201, {"project": project})
+                    return
+                if member_project_match and self.command in ("POST", "PUT", "PATCH"):
+                    result = member_projects.transition_project(
+                        member_id, member_project_match.group(1), payload.get("status"),
+                        note=payload.get("note", ""),
+                        member_approved=payload.get("member_approved") is True,
+                    )
+                    if result is None:
+                        self.member_json_response(404, {"error": "Project not found"})
+                    else:
+                        self.member_json_response(200, {"result": result})
+                    return
+                self.member_json_response(405, {"error": "Use POST to create a project or advance its workflow status"})
+            except member_projects.ProjectValidationError as exc:
+                self.member_json_response(400, {"error": str(exc)})
+            except PermissionError as exc:
+                self.member_json_response(403, {"error": str(exc)})
+            except Exception:
+                self.member_json_response(503, {"error": "Project workspace update could not be saved"})
             return
         if path == "/api/programs/plan":
             # This endpoint creates a plan only. It does not call an LLM, persist

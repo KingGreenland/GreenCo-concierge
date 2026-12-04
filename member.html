@@ -17,6 +17,8 @@
 .settings-note{font-size:.9rem;color:#5a695e}
 @media(prefers-reduced-motion:reduce){.switch-track,.switch-track:before{transition:none}}
 
+
+.project-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px;margin-top:14px}.project-card{border:1px solid #dbe5d9;border-radius:12px;padding:14px;background:#fbfdfb;min-width:0}.project-card h3{margin:0 0 6px;overflow-wrap:anywhere}.project-card p{margin:7px 0;overflow-wrap:anywhere}.project-meta{font-size:.85rem;color:#5a695e}.project-status{display:inline-block;border-radius:999px;padding:3px 9px;background:#e8f0e5;color:#244b30;font-size:.8rem;font-weight:700}.project-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}.project-actions button{margin:0}.project-detail{border-top:1px solid #dbe5d9;margin-top:12px;padding-top:10px}.project-detail ol{padding-left:20px}.project-detail li{margin:6px 0}.project-empty{padding:18px;border:1px dashed #b7c7b5;border-radius:12px;color:#5a695e}.project-form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}.project-card button:focus-visible,#project-create button:focus-visible{outline:3px solid #6aa5db;outline-offset:2px}
 </style></head><body>
 <header><a href="/">GreenCo Global</a> · <a href="#settings">Settings</a><h1>My Personal Concierge</h1><p>Build a private Concierge that adapts to your communication style, interests, goals and needs.</p></header>
 <div id="status" role="status" aria-live="polite">Checking account service…</div>
@@ -28,7 +30,22 @@
 <div id="reset-panel" class="hidden"><h3>Choose a new password</h3><form id="reset-password"><label>New password (12+ characters)</label><input name="password" type="password" minlength="12" maxlength="256" required autocomplete="new-password"><button>Set new password</button></form></div>
 </section>
 <div id="workspace" class="hidden">
-<section><h2>Your identity</h2><p id="identity"></p><button id="logout" class="secondary">Sign out</button><button id="delete-account" class="secondary">Delete my account</button></section><section><h2>Backup account recovery codes</h2><p class="muted">Generate a fresh set after signing in. Your current password is required. Each code works once and all remaining codes are invalidated after any backup-code recovery. Store them offline; GreenCo cannot display them again.</p><form id="generate-recovery-codes"><label>Current password</label><input name="current_password" type="password" required autocomplete="current-password"><button>Generate new backup codes</button></form><pre id="recovery-codes-output" class="hidden" style="white-space:pre-wrap;overflow-wrap:anywhere;background:#edf5e9;padding:12px;border-radius:8px"></pre></section><section id="settings">
+<section><h2>Your identity</h2><p id="identity"></p><button id="logout" class="secondary">Sign out</button><button id="delete-account" class="secondary">Delete my account</button></section>
+<section id="member-projects">
+<h2>Your creation projects</h2>
+<p class="muted">Start with an idea in ordinary language. Your private workspace keeps the brief, progress and decisions together. You remain in control of approvals and delivery.</p>
+<form id="project-create">
+<div class="project-form-grid">
+<div><label for="project-title">What are we making?</label><input id="project-title" name="title" maxlength="160" required placeholder="e.g. A website for my business"></div>
+<div><label for="project-category">Project type</label><select id="project-category" name="category"><option value="custom">Not sure / other</option><option value="software">Software or application</option><option value="website">Website or web service</option><option value="research">Research and analysis</option><option value="design">Product or visual design</option><option value="automation">Workflow or automation</option><option value="cad">CAD or engineering design</option><option value="business">Business tool</option></select></div>
+</div>
+<label for="project-description">Describe what you want it to do</label><textarea id="project-description" name="description" maxlength="12000" required placeholder="Tell us the goal, who will use it, what it should do, and anything you already know. You can add files in a later project stage."></textarea>
+<label for="project-tags">Optional keywords (one per line)</label><textarea id="project-tags" name="tags" rows="2" placeholder="Inventory&#10;Mobile-friendly&#10;Reporting"></textarea>
+<button type="submit">Create my project workspace</button>
+</form>
+<p id="project-status-message" class="muted" role="status" aria-live="polite">Sign in to load your private projects.</p>
+<div id="project-list" class="project-grid" aria-live="polite"></div>
+</section><section><h2>Backup account recovery codes</h2><p class="muted">Generate a fresh set after signing in. Your current password is required. Each code works once and all remaining codes are invalidated after any backup-code recovery. Store them offline; GreenCo cannot display them again.</p><form id="generate-recovery-codes"><label>Current password</label><input name="current_password" type="password" required autocomplete="current-password"><button>Generate new backup codes</button></form><pre id="recovery-codes-output" class="hidden" style="white-space:pre-wrap;overflow-wrap:anywhere;background:#edf5e9;padding:12px;border-radius:8px"></pre></section><section id="settings">
 <details class="settings-menu" open>
 <summary>Settings · Personalization controls</summary>
 <p class="settings-note">Each switch controls whether your saved preference may be used by your personal Concierge. Turning a switch off preserves the saved value so you can turn it back on later. The master switch pauses all personalization. These settings are applied to supported Concierge navigation replies. A model-backed personality engine is not yet connected.</p>
@@ -119,4 +136,80 @@ document.getElementById("evolve").addEventListener("submit",async e=>{e.preventD
 document.getElementById("emergency").addEventListener("submit",async e=>{e.preventDefault();const v=values(e.target),profile={};for(const k of ["full_name","callback_number","street_address","unit","building","floor","entrance","access_instructions","emergency_contact_name","emergency_contact_number"])profile[k]=v[k]||"";try{await api("/api/member/emergency-profile","PUT",{profile,consented:v.consent==="on"});say("Your emergency profile has been saved encrypted.");}catch(x){say(x.message);}});
 document.getElementById("delete-emergency").addEventListener("click",async()=>{try{await api("/api/member/emergency-profile","DELETE");document.getElementById("emergency").reset();say("Saved emergency profile deleted.");}catch(x){say(x.message);}});
 refresh();
-</script></body></html>
+</script>
+<script>
+(function(){
+const projectForm=document.getElementById("project-create");
+if(!projectForm)return;
+const projectList=document.getElementById("project-list");
+const projectMessage=document.getElementById("project-status-message");
+const nextStage={draft:"requirements",requirements:"research",research:"scoped",scoped:"awaiting_approval",awaiting_approval:"approved",approved:"building",building:"testing",testing:"review",review:"delivered",delivered:"support",blocked:"requirements"};
+const stageNames={draft:"Draft",requirements:"Requirements",research:"Research",scoped:"Scope ready",awaiting_approval:"Your approval needed",approved:"Approved",building:"Building",testing:"Testing",review:"Your review",delivered:"Delivered",support:"Support",blocked:"Blocked",declined:"Declined",cancelled:"Cancelled"};
+function node(tag,text,className){const el=document.createElement(tag);if(text!==undefined)el.textContent=text;if(className)el.className=className;return el;}
+function projectButton(label,handler,secondary){const b=node("button",label,secondary?"secondary":"");b.type="button";b.addEventListener("click",handler);return b;}
+function renderProjects(projects){
+ projectList.replaceChildren();
+ if(!projects.length){projectList.append(node("div","No projects yet. Start with a description above. You can create one project for each idea or job.","project-empty"));return;}
+ for(const project of projects){
+  const card=node("article",undefined,"project-card");
+  const heading=node("h3",project.title);card.append(heading);
+  const status=node("span",stageNames[project.status]||project.status,"project-status");card.append(status);
+  const desc=node("p",project.description);card.append(desc);
+  const meta=node("p",(project.category||"custom")+" · Updated "+(project.updated_at?new Date(project.updated_at).toLocaleString():"recently"),"project-meta");card.append(meta);
+  const actions=node("div",undefined,"project-actions");
+  const detail=node("div",undefined,"project-detail");detail.hidden=true;
+  actions.append(projectButton("Project history",async()=>{
+   if(!detail.hidden){detail.hidden=true;return;}
+   try{
+    const data=await api("/api/member/projects/"+encodeURIComponent(project.project_id));
+    detail.replaceChildren();
+    detail.append(node("strong","Project activity"));
+    const list=node("ol");
+    for(const event of (data.project.events||[])){
+     const when=event.created_at?new Date(event.created_at).toLocaleString():"";
+     list.append(node("li",(event.from_status?((stageNames[event.from_status]||event.from_status)+" → "):"")+(stageNames[event.to_status]||event.to_status||event.event_type)+(event.note?" — "+event.note:"")+(when?" · "+when:"")));
+    }
+    if(!data.project.events||!data.project.events.length)list.append(node("li","No activity recorded yet."));
+    detail.append(list);detail.hidden=false;
+   }catch(error){projectMessage.textContent=error.message;}
+  },true));
+  const target=nextStage[project.status];
+  if(target){
+   const approval=target==="approved"||target==="delivered";
+   actions.append(projectButton(approval?(target==="approved"?"Approve build":"Approve delivery"):"Move to "+(stageNames[target]||target),async()=>{
+    if(approval&&!window.confirm(target==="approved"?"Approve this project to begin the build stage?":"Approve this project as delivered?"))return;
+    try{await api("/api/member/projects/"+encodeURIComponent(project.project_id),"POST",{status:target,note:approval?"Member explicitly approved this milestone.":"Member advanced the project workflow.",member_approved:approval});projectMessage.textContent="Project progress saved.";await loadProjects();}
+    catch(error){projectMessage.textContent=error.message;}
+   }));
+  }
+  if(project.status==="awaiting_approval"){
+   actions.append(projectButton("Decline proposal",async()=>{
+    if(!window.confirm("Decline this project proposal?"))return;
+    try{await api("/api/member/projects/"+encodeURIComponent(project.project_id),"POST",{status:"declined",note:"Member declined the proposed scope."});await loadProjects();}
+    catch(error){projectMessage.textContent=error.message;}
+   },true));
+  }
+  card.append(actions,detail);projectList.append(card);
+ }
+}
+async function loadProjects(){
+ try{const data=await api("/api/member/projects");renderProjects(data.projects||[]);projectMessage.textContent=(data.projects||[]).length+" saved project"+((data.projects||[]).length===1?"":"s")+". Your projects are private to your account.";}
+ catch(error){projectMessage.textContent=error.message;projectList.replaceChildren(node("div","Project workspaces could not be loaded. Please sign in again or retry.","project-empty"));}
+}
+const originalShowProfile=showProfile;
+showProfile=function(data){originalShowProfile(data);loadProjects();};
+projectForm.addEventListener("submit",async event=>{
+ event.preventDefault();
+ const values=Object.fromEntries(new FormData(projectForm).entries());
+ const tags=(values.tags||"").split(/\r?\n/).map(x=>x.trim()).filter(Boolean).slice(0,20);
+ const button=projectForm.querySelector('button[type="submit"]');button.disabled=true;button.textContent="Creating workspace…";
+ try{
+  const result=await api("/api/member/projects","POST",{title:values.title,description:values.description,category:values.category,tags});
+  projectForm.reset();projectMessage.textContent="Your project workspace has been created.";
+  await loadProjects();
+ }catch(error){projectMessage.textContent=error.message;}
+ finally{button.disabled=false;button.textContent="Create my project workspace";}
+});
+})();
+</script>
+</body></html>
