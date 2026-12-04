@@ -1953,7 +1953,6 @@ class Handler(BaseHTTPRequestHandler):
                 member_id = self.member_id()
                 if member_id:
                     try:
-                        import concierge_evolution
                         member_record = member_accounts.get_member(member_id)
                         if member_record:
                             member_profile_accessed = True
