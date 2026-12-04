@@ -53,7 +53,7 @@ def process_job(job):
     except sandbox_runner.SandboxExecutionError as exc:
         project_jobs.finish_job(
             job_id, "failed", result={"message": str(exc)},
-            error_code=exc.code,
+            error_code=exc.code, sandbox_id=exc.sandbox_id,
         )
         logger.warning("Sandbox job %s failed with code %s", job_id, exc.code)
     except sandbox_runner.SandboxInputError as exc:
