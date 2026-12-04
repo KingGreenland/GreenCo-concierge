@@ -12,7 +12,7 @@ import json
 from pathlib import Path
 from typing import Callable, Iterable, Mapping, Any
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 SIMULATED_HOURS = 24
 SEGMENTS = 5
 TICKS_PER_MINUTE = 1
@@ -30,24 +30,33 @@ AGENT_ROLES = (
 # All scores are normalized: 0.0 is unacceptable, 1.0 is excellent.
 QUALITY_METRICS = (
     "reference_match",
-    "anatomy_continuity",
-    "gait_plausibility",
-    "foot_contact",
-    "balance_recovery",
-    "environment_interaction",
+    "subject_identity_consistency",
+    "geometry_and_proportion",
+    "motion_plausibility",
+    "contact_and_interaction",
+    "environment_response",
     "temporal_consistency",
-    "visual_naturalness",
+    "lighting_and_materials",
+    "detail_naturalness",
+    "composition_and_camera",
 )
 DEFAULT_THRESHOLDS = {
     "reference_match": 0.70,
-    "anatomy_continuity": 0.90,
-    "gait_plausibility": 0.75,
-    "foot_contact": 0.80,
-    "balance_recovery": 0.75,
-    "environment_interaction": 0.70,
+    "subject_identity_consistency": 0.90,
+    "geometry_and_proportion": 0.85,
+    "motion_plausibility": 0.80,
+    "contact_and_interaction": 0.75,
+    "environment_response": 0.75,
     "temporal_consistency": 0.90,
-    "visual_naturalness": 0.75,
+    "lighting_and_materials": 0.80,
+    "detail_naturalness": 0.75,
+    "composition_and_camera": 0.75,
 }
+
+SCENE_DOMAINS = (
+    "people", "animals", "vehicles", "machinery", "nature", "weather",
+    "architecture", "crowds", "sports", "science", "abstract", "mixed",
+)
 
 
 class MotionEvolutionError(ValueError):
@@ -66,9 +75,22 @@ class MotionCandidate:
 class Scenario:
     scenario_id: str
     description: str
-    species: str = "moose"
-    terrain: str = "shallow_stream_over_rock"
-    event: str = "walk_slip_recover_climb"
+    domain: str = "mixed"
+    subjects: tuple[str, ...] = ()
+    environment: str = "unspecified"
+    actions: tuple[str, ...] = ()
+    camera: str = "unspecified"
+    detail_level: str = "high"
+    # Legacy fields retained for the initial moose benchmark.
+    species: str | None = None
+    terrain: str | None = None
+    event: str | None = None
+
+    def __post_init__(self) -> None:
+        if self.domain not in SCENE_DOMAINS:
+            raise MotionEvolutionError(f"Unsupported domain: {self.domain}")
+        if self.detail_level not in {"preview", "standard", "high", "ultra"}:
+            raise MotionEvolutionError("Invalid detail level.")
 
 
 @dataclass(frozen=True)
