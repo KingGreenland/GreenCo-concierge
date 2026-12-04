@@ -26,8 +26,11 @@ class ConciergeHTTPTests(unittest.TestCase):
         cls.thread.join(timeout=2)
 
     def get(self, path):
-        with urlopen(self.base_url + path, timeout=3) as response:
-            return response.status, response.headers, response.read()
+        try:
+            with urlopen(self.base_url + path, timeout=3) as response:
+                return response.status, response.headers, response.read()
+        except HTTPError as response:
+            return response.code, response.headers, response.read()
 
     def post(self, path, payload):
         body = json.dumps(payload).encode()
