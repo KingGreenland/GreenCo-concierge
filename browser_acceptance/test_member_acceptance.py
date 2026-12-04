@@ -41,7 +41,12 @@ class _ClamdFixtureHandler(socketserver.BaseRequestHandler):
 
     def handle(self):
         try:
-            if self._read_exact(10) != b"zINSTREAM\x00":
+            prefix = self._read_exact(6)
+            if prefix == b"zPING\x00":
+                self.request.sendall(b"zPONG\x00")
+                return
+            protocol = prefix + self._read_exact(4)
+            if protocol != b"zINSTREAM\x00":
                 self.request.sendall(b"protocol error\n")
                 return
             content = bytearray()
