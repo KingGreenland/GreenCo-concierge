@@ -25,7 +25,7 @@ This file is the durable project handoff record. Add a dated entry whenever code
 - The dashboard is public. Do not enter confidential information until authentication and appropriate security controls are implemented.
 - Render Free's local filesystem must not be treated as durable persistent storage across restarts/redeploys.
 
-## Current implementation inventory
+## Initial implementation inventory (2026-12-02 baseline; superseded by subsequent dated entries)
 
 ### Implemented in source
 - Python standard-library HTTP server in `app.py`.
@@ -36,13 +36,15 @@ This file is the durable project handoff record. Add a dated entry whenever code
 - Dashboard requests `/api/status` and refreshes the process status every 30 seconds.
 - Unknown routes return HTTP 404.
 
-### Not implemented
+### Not implemented at the 2026-12-02 baseline
 - User accounts or authentication.
 - Database or persistent task/notes storage.
 - AI Concierge agent or model integration.
 - Task creation, assignment, workflow routing, or progress management.
 - Durable audit/activity history.
 - Role-based permissions or administrative controls.
+
+These bullets describe the initial dashboard snapshot only; later dated entries and the master product index describe subsequent source additions and their still-unverified operational dependencies.
 - Confidential-data protections.
 
 ### 2026-12-03 — Business Operations service option
@@ -611,3 +613,13 @@ This section supersedes any older status statements elsewhere in this document t
 - Latest candidate SHA: `e35c383ee107217d2a5249a051856156221b0e98`; comparison to `main`: 573 commits ahead, 0 behind.
 - Exact candidate CI still queued; no test or security pass is claimed. Local test execution is blocked because this environment cannot resolve github.com for source checkout.
 - Repository remains public; Render production service remains suspended. No production or paid integrations activated.
+
+
+### 2026-12-04 — verified acceptance checkpoint refresh
+- Rechecked GitHub repository metadata: repository visibility is public. The acceptance branch name does not provide repository privacy.
+- Rechecked branch comparison: `integration/unified-private-acceptance` is 574 commits ahead and 0 behind `main`; merge base is `f561b814e14e8c708c293a93f99ab0be98751500`.
+- Rechecked exact-candidate GitHub Actions: regression run `47396812139`, browser smoke run `47396811947`, and CodeQL run `47396811823` remain queued, with no conclusion. No test pass is claimed.
+- Rechecked Render service `srv-dc83l9tg1s2s738k9cfg`: user-suspended, Free plan, still configured to deploy `main` automatically if resumed; health-check path is blank and inbound allowlist is open to `0.0.0.0/0`. It remains suspended.
+- Rechecked Render Postgres `greenco-concierge-db`: available, Free plan, expiry reported as `2027-01-01T16:10:58Z`. Snapshot/backup retention and restore have not been demonstrated.
+- This refresh is documentation-only. No deployment, paid service, live payment, trading, machine control, or customer-data processing was initiated.
+- Release verdict remains **not accepted** pending exact-head CI and all operational release gates.
