@@ -90,7 +90,7 @@ class ConciergeHTTPTests(unittest.TestCase):
             "artifact_id": "11111111-1111-4111-8111-111111111111",
             "owner_email": "owner@example.com", "title": "Inventory Tool",
             "language": "python", "filename": "Inventory-Tool.py",
-            "source_text": "print('inventory')\\n", "source_sha256": "a" * 64,
+            "source_text": "print('inventory')\\n", "source_sha256": app.hashlib.sha256("print('inventory')\\n".encode()).hexdigest(),
         }
         with (
             patch.object(Handler, "authorized", return_value=True),
