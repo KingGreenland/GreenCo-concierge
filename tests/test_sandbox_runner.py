@@ -26,6 +26,23 @@ class SandboxRunnerTests(unittest.TestCase):
             with self.assertRaises(sr.SandboxDisabled):
                 sr.validate_config(sr.load_config())
 
+    def test_web_capability_check_does_not_require_render_api_key(self):
+        env = {
+            "CODE_SANDBOX_ENABLED": "true",
+            "CODE_SANDBOX_PROVIDER_APPROVED": "true",
+            "CODE_SANDBOX_SPEND_APPROVED": "true",
+            "CODE_SANDBOX_WORKER_ENABLED": "true",
+            "RENDER_WORKSPACE_ID": "tea-dc82m7mtlv9c73c8utug",
+            "RENDER_SANDBOX_GROUP_ID": "sandbox-group-12345678",
+            "RENDER_SANDBOX_IMAGE_ID": "sbb-cph1rs3idesc73a2b2mg",
+            "RENDER_SANDBOX_PLAN": "1c-2g",
+        }
+        with patch.dict(os.environ, env, clear=True):
+            self.assertTrue(sr.capability_status()["enabled"])
+            with self.assertRaises(sr.SandboxDisabled):
+                sr.validate_config(sr.load_config(), require_api_key=True)
+            self.assertTrue(sr.validate_config(sr.load_config(), require_api_key=False))
+
     def test_requires_four_gates_and_explicit_resources(self):
         with self.assertRaises(sr.SandboxDisabled):
             sr.validate_config(approved_config(spend_approved=False))
