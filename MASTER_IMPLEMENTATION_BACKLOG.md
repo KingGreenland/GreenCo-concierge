@@ -390,3 +390,10 @@ Next stage: connect the model gateway to structured multi-file generation, then 
 - Stacked development branches remain draft and unmerged. PR #54 and PR #55 are divergent Stage 5 implementations; PR #56/#57 build on the #55/#56 chain. They must be reconciled by file-level review and exact-head CI before any merge.
 - Production `main` and the live Render deployment remain unchanged. No deployment, external model/API activation, sandbox creation, purchase or payment enablement is authorized by this checkpoint.
 - Next integration gates: reconcile duplicate sandbox implementations; merge the selected Stage 5 foundation into the Stage 4 branch only after review; then layer artifact storage/scanning and delivery manifests; wire every future public/manufacturing release action to the same IP decision; complete independent worker activation only after explicit model/cost/privacy approval.
+
+
+## December 4 — Task 6 Creator Studio preview work
+
+- Added a rotatable browser-side schematic preview for simple box/cylinder geometry; no dependency or external provider required.
+- The preview is a visual aid only and does not imply CAD-kernel, STEP/STL, image recognition or manufacturing validation capability.
+- CI and UI verification remain pending. Next: inspect exact-head checks, add an automated frontend syntax/markup regression, and plan isolated CAD-kernel validation before any neutral mesh/solid exports.
