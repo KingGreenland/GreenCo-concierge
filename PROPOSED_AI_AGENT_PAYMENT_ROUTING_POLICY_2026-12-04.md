@@ -28,3 +28,7 @@ Provider activation; bank changes; beneficiary changes; crypto checkout; connect
 
 ## Revalidation
 Recheck official pricing, eligibility, settlement and return rules before release and after provider notices. Public rates are indicative until confirmed in GreenCo's approved account and signed terms. See PAYMENT_RAIL_RESEARCH_2026-12-04.md.
+
+
+## 2027 FedNow notice (researched 2026-12-04)
+The FedNow 2027 fee schedule is published and effective 2027-01-01. Core origination/RFP charges remain $0.045/$0.01 at the participant level; the general $25 monthly participation fee is discounted to $0 in 2027. New statement-credit discounts are conditional on bank participant enablement, subscribed fraud/exception services and volume qualifications. These do not establish GreenCo's bank tariff or customer price. Source: https://www.frbservices.org/resources/service-fees/fednow-2027/.
