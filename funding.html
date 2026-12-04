@@ -127,7 +127,12 @@
 <label>Strategy<select id="ai-strategy" style="display:block;width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;margin-top:5px"><option value="sma_crossover">Moving average crossover</option><option value="momentum">Momentum</option><option value="mean_reversion">Mean reversion</option></select></label>
 <label>Market category<select id="ai-run-asset" style="display:block;width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;margin-top:5px"><option value="equities">Equities</option><option value="funds_etfs">Funds / ETFs</option><option value="fixed_income">Fixed income</option><option value="foreign_exchange">Foreign exchange</option><option value="digital_assets">Digital assets</option><option value="commodities">Commodities</option><option value="indices">Indices</option><option value="derivatives">Derivatives</select></label>
 <label>Starting simulated cash<input id="ai-starting-cash" type="number" min="100" max="100000000" step="100" value="10000" style="display:block;width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;margin-top:5px"></label>
+<label>Market identifier<input id="ai-market-id" placeholder="e.g. NYSE:ABC" style="display:block;width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;margin-top:5px"></label>
+<label>Jurisdiction country code<input id="ai-jurisdiction" maxlength="2" placeholder="e.g. US" style="display:block;width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;margin-top:5px"></label>
+<label>Base currency<input id="ai-base-currency" maxlength="3" placeholder="e.g. USD" style="display:block;width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;margin-top:5px"></label>
+<label>Quote currency<input id="ai-quote-currency" maxlength="3" placeholder="e.g. USD" style="display:block;width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;margin-top:5px"></label>
 </div>
+<p class="small">Market metadata is used for the Investment Intelligence Manager's research-stage review. It is format validation only; it does not verify exchange access, data licensing, or legal eligibility.</p>
 <textarea id="ai-bars" rows="7" placeholder='[{"timestamp":"2026-01-01","close":100},{"timestamp":"2026-01-02","close":101},{"timestamp":"2026-01-03","close":102}]' style="width:100%;margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:9px;font:12px/1.5 ui-monospace,monospace"></textarea>
 <button class="btn" type="button" id="autonomous-run">Run simulated strategy</button>
 <pre id="autonomous-run-result" style="white-space:pre-wrap;overflow-wrap:anywhere;background:#f5f7f3;padding:14px;border-radius:10px;font-size:12px" aria-live="polite">No simulation run yet.</pre>
@@ -189,7 +194,7 @@ $("autonomous-run").addEventListener("click",async()=>{
  const output=$("autonomous-run-result");output.textContent="Running simulation…";
  try{
   const bars=JSON.parse($("ai-bars").value);
-  const data=await api("/api/member/autonomous-investing/paper-run","POST",{bars,strategy:$("ai-strategy").value,asset_class:$("ai-run-asset").value,starting_cash:Number($("ai-starting-cash").value)});
+  const data=await api("/api/member/autonomous-investing/paper-run","POST",{bars,strategy:$("ai-strategy").value,asset_class:$("ai-run-asset").value,starting_cash:Number($("ai-starting-cash").value),market_id:$("ai-market-id").value, jurisdiction:$("ai-jurisdiction").value,base_currency:$("ai-base-currency").value,quote_currency:$("ai-quote-currency").value});
   output.textContent=JSON.stringify(data.paper_run,null,2);await refresh();
  }catch(e){output.textContent=e.message;}
 });
