@@ -601,3 +601,13 @@ This section supersedes any older status statements elsewhere in this document t
 - Exact-head CI remains unverified. GitHub Actions runs on earlier commits `57d2087c` and `8d97e675` remain queued without a conclusion; subsequent commits have no confirmed workflow results. Local clone/test was blocked because this environment cannot resolve github.com.
 - Candidate branch at this checkpoint: `0de2ce38b2ac912d4580cce6dccb128799c13b72` before this log entry. Production Render remains suspended. Repository visibility remains public; no claim of private source or private staging is made.
 - No provider credentials, paid API calls, paid sandbox, purchases, payment processing, trading, machine control, production deployment or public launch were activated.
+
+
+### 2026-12-04 — expanded acceptance matrix and CI queue control
+- Extended browser smoke coverage to the Concierge widget, avatar studio, participation registration and admin shell, and added unauthenticated 401 checks for the IP-clearance console and complaint review console.
+- Confirmed the previous federation capability-report regression assertion is now aligned with the code: the test explicitly expects signed connector/worker source to be present but not live-paired; billing/settlement remains not connected. This is source inspection only, not an executed test pass.
+- Added per-workflow concurrency groups with cancellation of superseded runs and bounded job timeouts to avoid accumulating redundant queued checks while the branch is being updated.
+- Expanded repository regression discovery to include root-level test modules. Browser tests remain a separate Playwright workflow.
+- Latest candidate SHA: `e35c383ee107217d2a5249a051856156221b0e98`; comparison to `main`: 573 commits ahead, 0 behind.
+- Exact candidate CI still queued; no test or security pass is claimed. Local test execution is blocked because this environment cannot resolve github.com for source checkout.
+- Repository remains public; Render production service remains suspended. No production or paid integrations activated.

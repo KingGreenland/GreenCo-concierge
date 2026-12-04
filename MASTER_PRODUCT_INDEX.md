@@ -88,3 +88,13 @@ Source presence does not prove that a provider, worker, device, payment rail or 
 - Reconciled the candidate with the then-current `main` head `f561b814e14e8c708c293a93f99ab0be98751500` using a two-parent merge commit `98c84c66213cfd1dc8dbdd83ed5e20fae9561866`; GitHub comparison now reports the candidate 565 commits ahead and 0 behind `main` before this documentation-only follow-up.
 - The mainline payment research and proposed agent routing policy were synced into the candidate. The extra Business Operations regression coverage already present in the candidate was preserved.
 - Exact-head tests, browser smoke and CodeQL must still complete successfully before acceptance.
+
+
+## Latest audit update — 2026-12-04
+
+- Browser acceptance now covers additional public pages (Concierge widget, avatar studio, participation registration and admin shell) and asserts that owner-only IP clearance and complaint review pages return 401 without a session.
+- Full regression discovery now includes root-level test modules as well as the `tests/` package. Browser/Playwright checks run separately.
+- CI workflows now use per-workflow/per-branch concurrency cancellation and explicit job timeouts to prevent stale queued runs from accumulating.
+- The older federation status test mismatch is no longer present in the current source: the test expectation matches the honest `signed_connector_and_worker_source_present_but_not_live_paired` capability value. It still requires an actual passing CI result.
+- Current candidate `e35c383ee107217d2a5249a051856156221b0e98` is 573 commits ahead and zero behind `main`.
+- Current release verdict remains **not accepted** until exact-SHA regression, browser and CodeQL runs finish successfully and external configuration/recovery gates are verified.
