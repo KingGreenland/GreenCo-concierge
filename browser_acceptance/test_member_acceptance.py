@@ -465,6 +465,46 @@ class MemberAcceptance(unittest.TestCase):
         finally:
             context.close()
 
+    def test_creator_studio_plan_and_parametric_export_controls(self):
+        context, page = self.new_member_page()
+        try:
+            self.assertEqual(
+                self.api_json(page, "/api/creator/plan", "POST", {
+                    "mode": "from_scratch", "title": "Unauthorized", "description": "Create a workflow."
+                })["status"],
+                401,
+            )
+            self.register(page, "creator-member")
+            page.goto(self.base + "/creator-studio", wait_until="domcontentloaded")
+            page.locator("#title").fill("Acceptance Test Enclosure")
+            page.locator("#description").fill("Create a rectangular enclosure starter model for a synthetic test.")
+            page.locator("#mode").select_option("from_scratch")
+            with page.expect_response(
+                lambda response: response.url.endswith("/api/creator/plan")
+                and response.request.method == "POST"
+            ) as plan_response:
+                page.locator("#creator-form button[type=submit]").click()
+            self.assertEqual(plan_response.value.status, 200)
+            page.locator("#plan-output").get_by_text("requirements_architect").wait_for()
+
+            page.locator("#mode").select_option("technical_specs")
+            page.locator("#length").fill("120")
+            page.locator("#width").fill("80")
+            page.locator("#height").fill("40")
+            with page.expect_response(
+                lambda response: response.url.endswith("/api/creator/model")
+                and response.request.method == "POST"
+            ) as model_response:
+                page.locator("#model-button").click()
+            self.assertEqual(model_response.value.status, 200)
+            page.locator("#artifact-output").wait_for(state="visible")
+            self.assertIn("cube([length, width, height]", page.locator("#artifact-output").inner_text())
+            with page.expect_download() as download_info:
+                page.locator("#download-button").click()
+            self.assertEqual(download_info.value.suggested_filename, "Acceptance-Test-Enclosure.scad")
+        finally:
+            context.close()
+
     def test_member_project_crud_isolation_and_approval_lifecycle(self):
         context_a, page_a = self.new_member_page()
         context_b = page_b = context_anon = page_anon = None
