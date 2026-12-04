@@ -30,7 +30,7 @@ class BrowserAcceptance(unittest.TestCase):
         cls.base = f"http://127.0.0.1:{cls.port}"
         env = os.environ.copy()
         env.update({"PORT": str(cls.port), "PYTHONUNBUFFERED": "1",
-            "DATABASE_URL": "", "INTAKE_ENABLED": "false", "COMPLAINT_INTAKE_ENABLED": "false",
+            "DATABASE_URL": os.environ.get("DATABASE_URL", ""), "INTAKE_ENABLED": "false", "COMPLAINT_INTAKE_ENABLED": "false",
             "PARTICIPATION_INTAKE_ENABLED": "false", "AI_PROVIDER_ENABLED": "false",
             "PAYMENTS_ENABLED": "false", "TRADING_ENABLED": "false", "PLANT_CONTROL_ENABLED": "false"})
         cls.server = subprocess.Popen([sys.executable, "app.py"], cwd=ROOT, env=env,
@@ -143,6 +143,82 @@ class BrowserAcceptance(unittest.TestCase):
                     })""")
                     self.report["controls"].append({"path":path,"width":width, **data})
                     self.assertGreater(data["viewport"], 0)
+        finally:
+            context.close()
+
+
+    def test_member_signup_login_preferences_and_project_lifecycle(self):
+        # This workflow runs only against the disposable PostgreSQL service in CI.
+        import uuid
+        context, page = self.new_page()
+        email = f"browser-{uuid.uuid4().hex[:12]}@example.test"
+        password = "Test-only-Password-842!"
+        project_title = "Browser E2E disposable project"
+        try:
+            page.goto(self.base + "/member", wait_until="domcontentloaded")
+            page.locator("#register input[name='full_name']").fill("Browser Test Member")
+            page.locator("#register input[name='email']").fill(email)
+            page.locator("#register input[name='password']").fill(password)
+            page.locator("#register button[type='submit']").click()
+            page.wait_for_function(
+                "document.getElementById('auth').classList.contains('hidden')",
+                timeout=15000,
+            )
+            self.assertIn(email, page.locator("#identity").inner_text())
+
+            page.locator("#project-title").fill(project_title)
+            page.locator("#project-description").fill(
+                "Disposable browser acceptance project. No external work is requested."
+            )
+            page.locator("#project-create button[type='submit']").click()
+            page.get_by_text(project_title, exact=True).wait_for(timeout=15000)
+
+            enabled = page.locator(
+                "#personalization-settings input[name='enabled']"
+            )
+            if enabled.is_checked():
+                enabled.uncheck()
+            page.locator("#personalization-settings button[type='submit']").click()
+            page.get_by_text(
+                "Personalization settings saved.", exact=False
+            ).wait_for(timeout=10000)
+
+            page.reload(wait_until="domcontentloaded")
+            page.wait_for_function(
+                "document.getElementById('auth').classList.contains('hidden')",
+                timeout=15000,
+            )
+            self.assertFalse(page.locator(
+                "#personalization-settings input[name='enabled']"
+            ).is_checked())
+            page.get_by_text(project_title, exact=True).wait_for(timeout=10000)
+
+            page.locator("#logout").click()
+            page.wait_for_function(
+                "!document.getElementById('auth').classList.contains('hidden')",
+                timeout=10000,
+            )
+            page.locator("#login input[name='email']").fill(email)
+            page.locator("#login input[name='password']").fill(password)
+            page.locator("#login button[type='submit']").click()
+            page.wait_for_function(
+                "document.getElementById('auth').classList.contains('hidden')",
+                timeout=15000,
+            )
+            page.get_by_text(project_title, exact=True).wait_for(timeout=10000)
+
+            # Delete the disposable account and its test records at the end.
+            page.once("dialog", lambda dialog: dialog.accept(password))
+            page.locator("#delete-account").click()
+            page.wait_for_function(
+                "!document.getElementById('auth').classList.contains('hidden')",
+                timeout=15000,
+            )
+            self.report["authenticated_workflows"] = [{
+                "flow":"signup-login-preferences-project-delete",
+                "result":"passed",
+                "test_account":"disposable-and-deleted",
+            }]
         finally:
             context.close()
 
