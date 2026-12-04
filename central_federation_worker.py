@@ -14,6 +14,8 @@ import uuid
 from typing import Any
 
 import database
+import member_accounts
+import business_tenants
 from central_concierge_connector import (
     CentralConciergeConnector,
     ConnectorError,
@@ -384,6 +386,9 @@ def run_forever(*, interval_seconds=DEFAULT_POLL_SECONDS):
         raise FederationWorkerError("Federation worker is disabled; explicit service configuration is required.")
     if not isinstance(interval_seconds, int) or not 5 <= interval_seconds <= 300:
         raise FederationWorkerError("Worker interval must be between 5 and 300 seconds.")
+    database.initialize()
+    member_accounts.initialize()
+    business_tenants.initialize()
     initialize()
     while True:
         run_once()
