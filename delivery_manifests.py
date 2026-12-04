@@ -275,6 +275,12 @@ def list_deliveries(member_id, project_id, limit=20):
         limit = 20
     limit = max(1, min(limit, 50))
     with database.connection() as conn:
+        owner = conn.execute("""
+            SELECT project_id FROM member_projects
+            WHERE member_id=%s::uuid AND project_id=%s::uuid
+        """, (member_id, project_id)).fetchone()
+        if owner is None:
+            return None
         rows = conn.execute("""
             SELECT delivery_id, member_id, project_id, version, title, status,
                    manifest, review_note, created_at, updated_at, reviewed_at
