@@ -172,19 +172,12 @@ def execute_browser_plan(plan: dict[str, Any], driver: Any, *, owner_approved: b
 
     def check_current_host():
         current = getattr(driver, "current_url", "")
-        host = _host_for_url(current, hosts)
-        require_member_grant(host, "read")
-        return host
-
-    initial_host = _host_for_url(plan["start_url"], hosts)
-    require_member_grant(initial_host, "read")
+        return _host_for_url(current, hosts)
     driver.goto(plan["start_url"])
     audit.append({"action": "navigate", "host": check_current_host(), "completed": True, "initial": True})
     for action in plan.get("actions", []):
         kind = action["type"]
         if kind == "navigate":
-            destination_host = _host_for_url(action["url"], hosts)
-            require_member_grant(destination_host, "read")
             driver.goto(action["url"])
             host = check_current_host()
         elif kind == "click":
