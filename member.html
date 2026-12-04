@@ -256,7 +256,7 @@ function renderProjects(projects){
   const consentBox=document.createElement("input");consentBox.type="checkbox";consentBox.disabled=true;
   const consentCopy=node("span","I agree to send this project's title, description and the task I submit to the displayed AI provider/model, which will process it under its API data-handling terms. Attachments are not included. I can revoke this consent at any time.");
   consentRow.append(consentBox,consentCopy);aiArea.append(consentRow);
-  let aiGatewayEnabled=false,consentSaved=false;
+  let aiGatewayEnabled=false,consentSaved=false,consentRevocable=false;
   const consentButton=projectButton("Save AI consent choice",async()=>{
    consentButton.disabled=true;
    try{
