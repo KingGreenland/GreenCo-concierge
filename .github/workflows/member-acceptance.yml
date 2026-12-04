@@ -1,0 +1,57 @@
+name: GreenCo disposable member acceptance
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['**']
+  pull_request:
+    branches: ['**']
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  member-acceptance:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: greenco_test
+          POSTGRES_PASSWORD: greenco_test_password
+          POSTGRES_DB: greenco_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U greenco_test -d greenco_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://greenco_test:greenco_test_password@127.0.0.1:5432/greenco_test
+      INTAKE_ENABLED: 'false'
+      COMPLAINT_INTAKE_ENABLED: 'false'
+      PARTICIPATION_INTAKE_ENABLED: 'false'
+      AI_PROVIDER_ENABLED: 'false'
+      PAYMENTS_ENABLED: 'false'
+      TRADING_ENABLED: 'false'
+      PLANT_CONTROL_ENABLED: 'false'
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Install application and browser dependencies
+        run: |
+          pip install -r requirements.txt
+          pip install -r requirements-browser.txt
+      - name: Create disposable encryption key
+        run: |
+          python -c "from cryptography.fernet import Fernet; print('MEMBER_DATA_ENCRYPTION_KEY=' + Fernet.generate_key().decode())" >> "$GITHUB_ENV"
+      - name: Install Chromium
+        run: python -m playwright install --with-deps chromium
+      - name: Run member acceptance scenarios
+        run: python -m unittest discover -s browser_acceptance -v
