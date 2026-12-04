@@ -12,6 +12,8 @@ class CreatorIntegrationRegistryTests(unittest.TestCase):
         self.assertIn("http_rest", ids)
         self.assertIn("opc_ua", ids)
         self.assertIn("vision_provider", ids)
+        self.assertIn("browser_automation", ids)
+        self.assertFalse(creator_integrations.get_adapter("browser_automation").connected)
 
     def test_only_local_openscad_source_export_is_connected(self):
         self.assertTrue(creator_integrations.get_adapter("openscad").connected)
@@ -42,6 +44,8 @@ class CreatorIntegrationRegistryTests(unittest.TestCase):
     def test_capability_status_does_not_claim_plant_control(self):
         status = creator_integrations.capability_status()
         self.assertFalse(status["industrial_read_connectors_connected"])
+        self.assertFalse(status["browser_automation_connected"])
+        self.assertFalse(status["browser_isolated_worker_connected"])
         self.assertFalse(status["live_plant_writes_enabled"])
         self.assertFalse(status["safety_controller_access_enabled"])
 
