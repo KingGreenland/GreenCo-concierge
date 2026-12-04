@@ -4,7 +4,7 @@
 
 The model gateway is the controlled boundary between GreenCo project workflows and an approved AI model provider. Business logic calls the GreenCo contract; provider-specific shims can be added without making project modules depend on one vendor.
 
-The gateway currently includes three adapters: OpenAI Responses API, Anthropic Messages API, and a generic GreenCo JSON contract for a vetted provider proxy. No provider is configured by default. The vendor adapters are based on the current official API references: [OpenAI Responses API](https://developers.openai.com/api/reference/resources/responses/methods/create) and [Anthropic Messages API](https://platform.claude.com/docs/en/api/messages/create).
+The gateway currently includes four adapters: OpenAI Responses API, Anthropic Messages API, Google Gemini generateContent, and a generic GreenCo JSON contract for a vetted provider proxy. No provider is configured by default. The vendor adapters are based on current official API references: [OpenAI Responses API](https://developers.openai.com/api/reference/resources/responses/methods/create), [Anthropic Messages API](https://platform.claude.com/docs/en/api/messages/create), and [Gemini generateContent](https://ai.google.dev/api/generate-content).
 
 ## Owner-only environment configuration
 
@@ -41,7 +41,7 @@ The gateway sends:
 }
 \`\`\`
 
-For the OpenAI adapter, set MODEL_API_URL to `https://api.openai.com/v1/responses` and allowlist `api.openai.com`. The adapter sets `store=false`, requests no tools and reads the assistant output text and token usage from the Responses API result. For Anthropic, set MODEL_API_URL to `https://api.anthropic.com/v1/messages` and allowlist `api.anthropic.com`; the adapter uses `x-api-key`, the owner-configurable `ANTHROPIC_VERSION` header (default `2026-10-21`), and the Messages API system/messages/usage fields. The custom_json adapter uses the GreenCo request/response contract below.
+For the OpenAI adapter, set MODEL_API_URL to `https://api.openai.com/v1/responses` and allowlist `api.openai.com`. The adapter sets `store=false`, requests no tools and reads the assistant output text and token usage from the Responses API result. For Anthropic, set MODEL_API_URL to `https://api.anthropic.com/v1/messages` and allowlist `api.anthropic.com`; the adapter uses `x-api-key`, the owner-configurable `ANTHROPIC_VERSION` header (default `2026-10-21`), and the Messages API system/messages/usage fields. For Gemini, set MODEL_API_URL to `https://generativelanguage.googleapis.com/v1beta/models`, allowlist `generativelanguage.googleapis.com`, and set MODEL_ID to the model name; the adapter uses `x-goog-api-key`, maps system/user/assistant roles to systemInstruction/contents, requests no tools, and meters promptTokenCount plus candidatesTokenCount and thoughtsTokenCount. The custom_json adapter uses the GreenCo request/response contract below.
 
 The custom_json endpoint must return:
 
@@ -79,7 +79,7 @@ Specialist output is a draft requiring customer review. It does not browse, exec
 Implemented in draft Stage 3 branch:
 
 - Provider-neutral configuration and generic HTTP contract adapter
-- OpenAI Responses and Anthropic Messages adapters with no tool requests
+- OpenAI Responses, Anthropic Messages and Gemini generateContent adapters with no tool requests
 - Default-disabled owner/provider/spend approval gates
 - Exact HTTPS host allowlist and redirect rejection
 - Per-request and UTC-day budget reservation/settlement with PostgreSQL usage ledger
