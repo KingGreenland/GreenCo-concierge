@@ -1,0 +1,209 @@
+"""Disposable PostgreSQL member acceptance tests.
+
+Only synthetic accounts and data are created. The app runs locally, browser
+requests to non-local origins are blocked, and no email/passkey/provider/payment
+or production service is contacted.
+"""
+from __future__ import annotations
+
+import os
+import socket
+import subprocess
+import sys
+import time
+import unittest
+import uuid
+from pathlib import Path
+from urllib.error import URLError
+from urllib.request import urlopen
+
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def reserve_port() -> int:
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        return sock.getsockname()[1]
+
+
+class MemberAcceptance(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        if not os.environ.get("DATABASE_URL"):
+            raise RuntimeError("A disposable PostgreSQL DATABASE_URL is required")
+        cls.port = reserve_port()
+        cls.base = f"http://127.0.0.1:{cls.port}"
+        env = os.environ.copy()
+        env.update({
+            "PORT": str(cls.port),
+            "HOST": "127.0.0.1",
+            "PYTHONUNBUFFERED": "1",
+            "INTAKE_ENABLED": "false",
+            "COMPLAINT_INTAKE_ENABLED": "false",
+            "PARTICIPATION_INTAKE_ENABLED": "false",
+            "AI_PROVIDER_ENABLED": "false",
+            "PAYMENTS_ENABLED": "false",
+            "TRADING_ENABLED": "false",
+            "PLANT_CONTROL_ENABLED": "false",
+        })
+        cls.log_path = Path("member-acceptance-server.log")
+        cls.log = cls.log_path.open("w+", encoding="utf-8")
+        cls.server = subprocess.Popen(
+            [sys.executable, "app.py"], cwd=ROOT, env=env,
+            stdout=cls.log, stderr=subprocess.STDOUT,
+        )
+        deadline = time.monotonic() + 40
+        while time.monotonic() < deadline:
+            if cls.server.poll() is not None:
+                cls.log.flush()
+                raise RuntimeError("Local app exited during startup: " + cls.log_path.read_text(errors="replace")[-6000:])
+            try:
+                with urlopen(cls.base + "/health", timeout=1) as response:
+                    if response.status == 200:
+                        break
+            except (URLError, TimeoutError, OSError):
+                time.sleep(0.25)
+        else:
+            raise RuntimeError("Local app health endpoint did not become available")
+        cls.playwright = sync_playwright().start()
+        cls.browser = cls.playwright.chromium.launch(headless=True)
+
+    @classmethod
+    def tearDownClass(cls):
+        browser = getattr(cls, "browser", None)
+        if browser:
+            browser.close()
+        playwright = getattr(cls, "playwright", None)
+        if playwright:
+            playwright.stop()
+        server = getattr(cls, "server", None)
+        if server and server.poll() is None:
+            server.terminate()
+            try:
+                server.wait(timeout=8)
+            except subprocess.TimeoutExpired:
+                server.kill()
+                server.wait(timeout=5)
+        log = getattr(cls, "log", None)
+        if log:
+            log.flush()
+            log.close()
+
+    def new_member_page(self):
+        context = self.browser.new_context(viewport={"width": 390, "height": 844})
+        context.route(
+            "**/*",
+            lambda route: route.continue_()
+            if route.request.url.startswith(self.base + "/")
+            else route.abort(),
+        )
+        page = context.new_page()
+        page.goto(self.base + "/member", wait_until="domcontentloaded")
+        return context, page
+
+    def register(self, page, label):
+        email = f"{label}-{uuid.uuid4().hex[:12]}@example.test"
+        password = "Disposable-Test-Password-842!"
+        page.locator("#register input[name='full_name']").fill("Synthetic " + label)
+        page.locator("#register input[name='email']").fill(email)
+        page.locator("#register input[name='password']").fill(password)
+        with page.expect_response(
+            lambda response: response.url.endswith("/api/member/register")
+            and response.request.method == "POST"
+        ) as registration:
+            page.locator("#register button").click()
+        response = registration.value
+        self.assertEqual(response.status, 201, response.text())
+        page.locator("#workspace").wait_for(state="visible", timeout=15000)
+        page.locator("#user-id").wait_for()
+        return email, password
+
+    def api_json(self, page, path, method="GET", payload=None):
+        return page.evaluate(
+            """async ({path, method, payload}) => {
+              const response = await fetch(path, {
+                method,
+                credentials: "same-origin",
+                headers: payload === null ? {} : {"Content-Type":"application/json"},
+                body: payload === null ? undefined : JSON.stringify(payload)
+              });
+              return {status: response.status, body: await response.json()};
+            }""",
+            {"path": path, "method": method, "payload": payload},
+        )
+
+    def test_two_member_identity_preferences_login_and_deletion(self):
+        context_a, page_a = self.new_member_page()
+        context_b = page_b = None
+        try:
+            email_a, password_a = self.register(page_a, "member-a")
+            identity_a = self.api_json(page_a, "/api/member/identity")
+            self.assertEqual(identity_a["status"], 200)
+            user_a = identity_a["body"]["identity"]["user_id"]
+            concierge_a = identity_a["body"]["identity"]["concierge_id"]
+            self.assertTrue(user_a)
+            self.assertTrue(concierge_a)
+            self.assertFalse(identity_a["body"]["identity"]["biometric_data_stored_by_greenco"])
+
+            save = self.api_json(
+                page_a, "/api/member/preferences", "PUT",
+                {"preferences": {"personalization": {"enabled": False, "tone_enabled": False}}},
+            )
+            self.assertEqual(save["status"], 200, save["body"])
+            self.assertFalse(save["body"]["preferences"]["personalization"]["enabled"])
+
+            context_b, page_b = self.new_member_page()
+            email_b, password_b = self.register(page_b, "member-b")
+            identity_b = self.api_json(page_b, "/api/member/identity")
+            self.assertEqual(identity_b["status"], 200)
+            user_b = identity_b["body"]["identity"]["user_id"]
+            concierge_b = identity_b["body"]["identity"]["concierge_id"]
+            self.assertNotEqual(user_a, user_b)
+            self.assertNotEqual(concierge_a, concierge_b)
+
+            profile_b = self.api_json(page_b, "/api/member/me")
+            self.assertEqual(profile_b["status"], 200)
+            self.assertEqual(profile_b["body"]["member"]["email"], email_b)
+            prefs_b = profile_b["body"]["member"].get("preferences") or {}
+            self.assertNotEqual(prefs_b.get("personalization", {}).get("enabled"), False)
+
+            # The first browser context must continue to resolve only member A.
+            profile_a = self.api_json(page_a, "/api/member/me")
+            self.assertEqual(profile_a["status"], 200)
+            self.assertEqual(profile_a["body"]["member"]["email"], email_a)
+            self.assertFalse(
+                profile_a["body"]["member"]["preferences"]["personalization"]["enabled"]
+            )
+
+            # Sign-out invalidates the server-side session; fresh sign-in restores it.
+            logout = self.api_json(page_a, "/api/member/logout", "POST", {})
+            self.assertEqual(logout["status"], 200)
+            self.assertEqual(self.api_json(page_a, "/api/member/me")["status"], 401)
+            page_a.locator("#login input[name='email']").fill(email_a)
+            page_a.locator("#login input[name='password']").fill(password_a)
+            with page_a.expect_response(
+                lambda response: response.url.endswith("/api/member/login")
+                and response.request.method == "POST"
+            ) as login:
+                page_a.locator("#login button").click()
+            self.assertEqual(login.value.status, 200, login.value.text())
+            page_a.locator("#workspace").wait_for(state="visible", timeout=10000)
+            self.assertEqual(self.api_json(page_a, "/api/member/me")["status"], 200)
+
+            # Delete both synthetic accounts using their authenticated sessions.
+            for page, password in ((page_a, password_a), (page_b, password_b)):
+                deleted = self.api_json(
+                    page, "/api/member/account", "DELETE", {"password": password}
+                )
+                self.assertEqual(deleted["status"], 200, deleted["body"])
+                self.assertEqual(self.api_json(page, "/api/member/me")["status"], 401)
+        finally:
+            for context in (context_a, context_b):
+                if context:
+                    context.close()
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
