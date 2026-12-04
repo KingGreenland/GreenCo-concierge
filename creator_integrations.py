@@ -43,6 +43,7 @@ ADAPTER_CATALOG = (
     AdapterDescriptor("modbus_tcp", "industrial", "Modbus TCP", ("describe", "read_registers"), "read_only_when_implemented"),
     AdapterDescriptor("ethernet_ip", "industrial", "EtherNet/IP", ("describe", "read_tags"), "read_only_when_implemented"),
     AdapterDescriptor("vision_provider", "vision", "Image / drawing interpretation", ("describe", "analyze_reference"), "not_connected"),
+    AdapterDescriptor("browser_automation", "browser", "Guarded browser automation", ("describe", "navigate", "click", "fill", "read_text", "screenshot"), "isolated_runtime_required"),
     AdapterDescriptor("code_sandbox", "execution", "Isolated code sandbox", ("describe", "execute_tests"), "not_connected"),
 )
 
@@ -90,6 +91,8 @@ def capability_status() -> dict[str, Any]:
         "cad_application_automation_connected": False,
         "vision_provider_connected": False,
         "industrial_read_connectors_connected": False,
+        "browser_automation_connected": False,
+        "browser_isolated_worker_connected": False,
         "live_plant_writes_enabled": False,
         "safety_controller_access_enabled": False,
     }
