@@ -30,6 +30,7 @@ class ConciergeNavigationTests(unittest.TestCase):
         cases = {
             "open Creator Studio": "/creator-studio",
             "find a supplier": "/vendor-network",
+            "open creator network": "/vendor-network",
             "open my account": "/member",
             "open email studio": "/email",
             "open emergency help": "/emergency-call",
