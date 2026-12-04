@@ -305,6 +305,34 @@ SCHEMA_STATEMENTS = (
     """,
     "CREATE INDEX IF NOT EXISTS program_sandbox_runs_owner_created_idx ON program_sandbox_runs (owner_email, created_at DESC)",
     "CREATE INDEX IF NOT EXISTS program_sandbox_runs_status_updated_idx ON program_sandbox_runs (status, updated_at)",
+    """
+    CREATE TABLE IF NOT EXISTS agent_learning_signals (
+        signal_id VARCHAR(32) PRIMARY KEY,
+        domain VARCHAR(40) NOT NULL,
+        outcome VARCHAR(16) NOT NULL CHECK (outcome IN ('completed','partial','blocked','failed')),
+        issue VARCHAR(400) NOT NULL,
+        lesson VARCHAR(400) NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+    """,
+    "CREATE INDEX IF NOT EXISTS agent_learning_domain_created_idx ON agent_learning_signals (domain, created_at DESC)",
+    """
+    CREATE TABLE IF NOT EXISTS agent_evolution_proposals (
+        proposal_id VARCHAR(32) PRIMARY KEY,
+        title VARCHAR(140) NOT NULL,
+        domain VARCHAR(40) NOT NULL,
+        rationale VARCHAR(800) NOT NULL,
+        proposed_change VARCHAR(1200) NOT NULL,
+        protected_areas JSONB NOT NULL DEFAULT '[]'::jsonb,
+        blocked_areas JSONB NOT NULL DEFAULT '[]'::jsonb,
+        status VARCHAR(40) NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        reviewed_at TIMESTAMPTZ,
+        execution_authorized BOOLEAN NOT NULL DEFAULT FALSE,
+        deployment_authorized BOOLEAN NOT NULL DEFAULT FALSE
+    )
+    """,
+    "CREATE INDEX IF NOT EXISTS agent_evolution_proposals_created_idx ON agent_evolution_proposals (created_at DESC)",
 )
 
 
@@ -1302,4 +1330,78 @@ def get_program_sandbox_run(run_id, owner_email):
             WHERE run_id = %s AND owner_email = %s
             """,
             (run_id, owner_email),
+        ).fetchone()
+
+
+def create_agent_learning_signal(signal):
+    """Persist a minimized, non-sensitive coding-agent learning signal."""
+    with connection() as conn:
+        return conn.execute(
+            """
+            INSERT INTO agent_learning_signals (signal_id, domain, outcome, issue, lesson)
+            VALUES (%s, %s, %s, %s, %s)
+            RETURNING signal_id, domain, outcome, issue, lesson, created_at
+            """,
+            (signal["id"], signal["domain"], signal["outcome"], signal["issue"], signal["lesson"]),
+        ).fetchone()
+
+
+def list_agent_learning_signals(limit=500):
+    limit = max(1, min(int(limit), 2000))
+    with connection() as conn:
+        return conn.execute(
+            """
+            SELECT signal_id, domain, outcome, issue, lesson, created_at
+            FROM agent_learning_signals ORDER BY created_at DESC LIMIT %s
+            """,
+            (limit,),
+        ).fetchall()
+
+
+def create_agent_evolution_proposal(proposal):
+    """Persist an owner-reviewable improvement proposal."""
+    import json
+    with connection() as conn:
+        return conn.execute(
+            """
+            INSERT INTO agent_evolution_proposals (
+                proposal_id, title, domain, rationale, proposed_change,
+                protected_areas, blocked_areas, status, execution_authorized,
+                deployment_authorized
+            ) VALUES (%s, %s, %s, %s, %s, %s::jsonb, %s::jsonb, %s, FALSE, FALSE)
+            RETURNING *
+            """,
+            (
+                proposal["id"], proposal["title"], proposal["domain"], proposal["rationale"],
+                proposal["proposed_change"], json.dumps(proposal["protected_areas"]),
+                json.dumps(proposal["blocked_areas"]), proposal["status"],
+            ),
+        ).fetchone()
+
+
+def list_agent_evolution_proposals(limit=200):
+    limit = max(1, min(int(limit), 1000))
+    with connection() as conn:
+        return conn.execute(
+            "SELECT * FROM agent_evolution_proposals ORDER BY created_at DESC LIMIT %s",
+            (limit,),
+        ).fetchall()
+
+
+def review_agent_evolution_proposal(proposal_id, decision):
+    """Atomically review a proposal; protected areas cannot pass this gate."""
+    status = "rejected" if decision == "reject" else "approved_for_isolated_build"
+    authorized = decision == "approve_for_isolated_build"
+    with connection() as conn:
+        return conn.execute(
+            """
+            UPDATE agent_evolution_proposals
+            SET status = %s, reviewed_at = NOW(), execution_authorized = %s,
+                deployment_authorized = FALSE
+            WHERE proposal_id = %s
+              AND jsonb_array_length(blocked_areas) = 0
+              AND status = 'awaiting_owner_review'
+            RETURNING *
+            """,
+            (status, authorized, str(proposal_id)),
         ).fetchone()
