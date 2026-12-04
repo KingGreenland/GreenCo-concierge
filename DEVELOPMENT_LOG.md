@@ -684,3 +684,14 @@ This section supersedes any older status statements elsewhere in this document t
 - The existing root `DEVELOPMENT_LOG.md` remains the single chronological change/upgrade feed; no second feed folder was created.
 - `main` remains the GitHub default/production branch. No repository default setting, merge to main, deployment, paid service, or production action was changed or authorized.
 - Next verification: exact-head CI on `development`; the current evolution-framework workflow run must complete before the shared branch is treated as validated.
+
+
+### 2026-12-04 — Evolution matrix adapter foundation (isolated branch)
+- Created `evolution_matrix.py` with an explicit allowlist of four subsystem adapters: core Concierge, identity/access, business federation/central matrix, and media/creator.
+- Each adapter inventories source files and invokes only named, repository-owned unittest modules. No caller-supplied shell commands or module paths are executed.
+- Added five evidence gates per system: source observation/fingerprint, baseline/candidate comparison identifiers, actual subsystem tests, security-boundary tests, and rollback-evidence validation.
+- Rollback is deliberately blocked by default. Supplying a rollback evidence reference and isolated-branch assertion only satisfies the evidence gate; the code explicitly does not claim to execute a Git rollback.
+- Added matrix tests for registry allowlisting, unknown-system denial, a real media/creator adapter test run, and fail-closed rollback evidence.
+- Updated the evolution workflow to run on `development` and `system/**` branches and include the matrix test suite.
+- Branch: `system/evolution-matrix-readiness`, based on the shared `development` branch. This is an isolated candidate; no merge to `development`, change to `main`, production deployment, external account access, or spending was authorized.
+- Verification status at log entry: workflow result pending. Matrix readiness remains unproven until the workflow passes on this exact branch head and the remaining subsystem adapters/rollback drill are validated. No claim of production readiness.
