@@ -7,7 +7,7 @@
 
 ## What this branch adds
 
-- A bounded OpenAI Chat Completions gateway for supervised source generation. It reads `OPENAI_API_KEY` and `OPENAI_MODEL` only from protected environment variables, sends requests only to the fixed OpenAI HTTPS endpoint, and requires explicit per-request approval for external provider processing. It rejects confidential, regulated, and unknown data classifications. It does not run or deploy generated source.
+- A bounded OpenAI Responses API gateway for supervised source generation. It reads `OPENAI_API_KEY` and `OPENAI_MODEL` only from protected environment variables, sends requests only to the fixed OpenAI HTTPS endpoint, and requires explicit per-request approval for external provider processing. It rejects confidential, regulated, and unknown data classifications. It does not run or deploy generated source.
 - An owner-authenticated `POST /api/programs/generate` endpoint. Generated source is stored in Postgres with an owner association, SHA-256 checksum, and 30-day expiry. A private `GET /api/programs/artifacts/{artifact_id}` endpoint checks ownership, expiry, filename safety and checksum before download.
 - A disposable Render Sandboxes adapter for Python tests. It uses SDK 1.5.0, creates each microVM with `network_policy="deny-all"`, uploads only the requested source file, runs a fixed bounded command, collects bounded output, and attempts termination in a `finally` path. It never forwards the Render API key to the guest. Execution is disabled by default.
 - Health readiness semantics: `/health` reports `503 degraded` if a configured database is unreachable; `/api/status` remains a diagnostic endpoint. Disconnected-client write errors are handled without noisy tracebacks.
