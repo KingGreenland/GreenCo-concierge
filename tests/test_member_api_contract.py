@@ -63,6 +63,7 @@ class MemberApiContractTests(unittest.TestCase):
     def test_license_administration_is_owner_only_and_approval_bound(self):
         app = (ROOT / "app.py").read_text(encoding="utf-8")
         self.assertIn('"/api/admin/members/', app)
+        self.assertIn('"identity_events": member_identity.list_events(target_member)', app)
         self.assertIn("if not self.authorized():", app)
         self.assertIn("if not self.same_origin_request():", app)
         self.assertIn("member_commercial.grant_license(", app)
@@ -94,6 +95,8 @@ class MemberApiContractTests(unittest.TestCase):
         admin = (ROOT / "admin.html").read_text(encoding="utf-8")
         self.assertIn('id="memberPanel"', admin)
         self.assertIn('id="memberLicenseForm"', admin)
+        self.assertIn('id="memberIdentityEvents"', admin)
+        self.assertIn("data.identity_events", admin)
         self.assertIn("/api/admin/members/", admin)
         self.assertIn("Signed agreement document reference", admin)
 
