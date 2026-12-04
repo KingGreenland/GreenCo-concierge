@@ -1,9 +1,4 @@
-"""Low-cost visual diagnostics for GreenCo MP4 exports.
-
-Metrics are sampled-frame indicators, not an AI aesthetic judgement or a
-claim of equivalence to a studio film. Reference comparison is meaningful
-only when clips are similar in content, framing, and shot selection.
-"""
+"""Scene-aware sampled-frame quality diagnostics for GreenCo MP4 exports."""
 from __future__ import annotations
 
 import math
@@ -11,11 +6,13 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from video_renderer import RendererUnavailable, inspect_video
+from video_renderer import RendererUnavailable
+from cinematic_controls import cinematic_shot_report
 
 SAMPLE_WIDTH = 160
 SAMPLE_HEIGHT = 90
 BYTES_PER_FRAME = SAMPLE_WIDTH * SAMPLE_HEIGHT * 3
+SAMPLE_FPS = 8
 
 
 def _sample_frames(path: str | Path, *, ffmpeg_path: str | None = None, timeout_seconds: int = 120) -> list[bytes]:
@@ -27,7 +24,7 @@ def _sample_frames(path: str | Path, *, ffmpeg_path: str | None = None, timeout_
         [
             executable, "-hide_banner", "-loglevel", "error", "-i", str(target),
             "-an", "-sn", "-vf",
-            f"fps=1,scale={SAMPLE_WIDTH}:{SAMPLE_HEIGHT}:force_original_aspect_ratio=decrease,"
+            f"fps={SAMPLE_FPS},scale={SAMPLE_WIDTH}:{SAMPLE_HEIGHT}:force_original_aspect_ratio=decrease,"
             f"pad={SAMPLE_WIDTH}:{SAMPLE_HEIGHT}:(ow-iw)/2:(oh-ih)/2,format=rgb24",
             "-f", "rawvideo", "-pix_fmt", "rgb24", "pipe:1",
         ],
@@ -42,12 +39,18 @@ def _sample_frames(path: str | Path, *, ffmpeg_path: str | None = None, timeout_
 
 def _frame_metrics(frame: bytes) -> dict:
     luma = []
-    clipped = 0
+    saturation = []
+    clipped_highlights = 0
+    clipped_shadows = 0
     for index in range(0, len(frame), 3):
-        value = (77 * frame[index] + 150 * frame[index + 1] + 29 * frame[index + 2]) >> 8
+        rgb = frame[index:index + 3]
+        value = (77 * rgb[0] + 150 * rgb[1] + 29 * rgb[2]) >> 8
         luma.append(value)
-        if value <= 5 or value >= 250:
-            clipped += 1
+        saturation.append(max(rgb) - min(rgb))
+        if value >= 245:
+            clipped_highlights += 1
+        if value <= 8:
+            clipped_shadows += 1
     count = len(luma)
     mean = sum(luma) / count
     variance = sum((value - mean) ** 2 for value in luma) / count
@@ -60,62 +63,89 @@ def _frame_metrics(frame: bytes) -> dict:
         "mean_luma": mean,
         "contrast_stddev": math.sqrt(variance),
         "edge_detail": (horizontal + vertical) / edge_count,
-        "clipped_pixel_fraction": clipped / count,
+        "clipped_highlight_fraction": clipped_highlights / count,
+        "clipped_shadow_fraction": clipped_shadows / count,
+        "mean_saturation": sum(saturation) / count,
         "luma": luma,
     }
 
 
-def measure_visual_quality(path: str | Path, *, ffmpeg_path: str | None = None) -> dict:
-    """Measure brightness, contrast, edge detail, clipping and frozen samples."""
+def measure_visual_quality(
+    path: str | Path, *, ffmpeg_path: str | None = None, scene_style: dict | None = None
+) -> dict:
+    """Measure exposure, detail, color and motion cadence; optionally apply per-shot checks."""
     frames = _sample_frames(path, ffmpeg_path=ffmpeg_path)
     if not frames:
         raise ValueError("No frames could be sampled from the video.")
     measured = [_frame_metrics(frame) for frame in frames]
-    freeze_samples = 0
     motion_differences = []
+    freeze_samples = 0
     for previous, current in zip(measured, measured[1:]):
         difference = sum(abs(a - b) for a, b in zip(previous["luma"], current["luma"])) / len(current["luma"])
         motion_differences.append(difference)
         if difference < 0.75:
             freeze_samples += 1
+    mean_change = sum(motion_differences) / len(motion_differences) if motion_differences else 0.0
+    cadence_irregularity = (
+        math.sqrt(sum((value - mean_change) ** 2 for value in motion_differences) / len(motion_differences)) / mean_change
+        if mean_change else 0.0
+    )
+
     def average(key: str) -> float:
         return sum(item[key] for item in measured) / len(measured)
+
+    duplicate_ratio = freeze_samples / len(motion_differences) if motion_differences else 0.0
+    metrics = {
+        "mean_luma": average("mean_luma"),
+        "clipped_highlight_fraction": average("clipped_highlight_fraction"),
+        "clipped_shadow_fraction": average("clipped_shadow_fraction"),
+        "duplicate_frame_ratio": duplicate_ratio,
+        "cadence_irregularity": cadence_irregularity,
+    }
     return {
         "sample_count": len(measured),
-        "sampling_rate": "1 frame per second",
+        "sampling_rate": f"{SAMPLE_FPS} frames per second",
         "mean_luma": round(average("mean_luma"), 2),
         "contrast_stddev": round(average("contrast_stddev"), 2),
         "edge_detail": round(average("edge_detail"), 2),
-        "clipped_pixel_fraction": round(average("clipped_pixel_fraction"), 5),
+        "clipped_highlight_fraction": round(average("clipped_highlight_fraction"), 5),
+        "clipped_shadow_fraction": round(average("clipped_shadow_fraction"), 5),
+        "mean_saturation": round(average("mean_saturation"), 2),
         "freeze_sample_count": freeze_samples,
-        "mean_inter_sample_change": round(sum(motion_differences) / len(motion_differences), 2) if motion_differences else None,
+        "duplicate_frame_ratio": round(duplicate_ratio, 4),
+        "mean_inter_sample_change": round(mean_change, 2) if motion_differences else None,
+        "cadence_irregularity": round(cadence_irregularity, 4),
+        "cinematic_report": cinematic_shot_report(metrics, scene_style) if scene_style is not None else None,
         "scope": "Coarse sampled-frame diagnostics; not a perceptual or cinematic-quality score.",
     }
 
 
 def compare_visual_quality(reference_path: str | Path, candidate_path: str | Path, *,
                            ffmpeg_path: str | None = None) -> dict:
-    """Compare global visual metrics; does not compare scene meaning or acting."""
+    """Compare global visual metrics; does not compare scene meaning, water physics or acting."""
     reference = measure_visual_quality(reference_path, ffmpeg_path=ffmpeg_path)
     candidate = measure_visual_quality(candidate_path, ffmpeg_path=ffmpeg_path)
-    keys = ("mean_luma", "contrast_stddev", "edge_detail", "clipped_pixel_fraction")
+    keys = ("mean_luma", "contrast_stddev", "edge_detail", "clipped_highlight_fraction",
+            "clipped_shadow_fraction", "mean_saturation")
     deltas = {key: round(candidate[key] - reference[key], 3) for key in keys}
     tolerances = {
         "mean_luma": 18.0,
         "contrast_stddev": 12.0,
         "edge_detail": 10.0,
-        "clipped_pixel_fraction": 0.05,
+        "clipped_highlight_fraction": 0.05,
+        "clipped_shadow_fraction": 0.05,
+        "mean_saturation": 18.0,
     }
     closeness = {
         key: max(0.0, 100.0 * (1.0 - abs(deltas[key]) / tolerance))
         for key, tolerance in tolerances.items()
     }
     return {
-        "version": "greenco.visual-comparison.v1",
+        "version": "greenco.visual-comparison.v2",
         "reference": reference,
         "candidate": candidate,
         "metric_deltas_candidate_minus_reference": deltas,
         "metric_alignment_percent": round(sum(closeness.values()) / len(closeness), 1),
         "metric_alignment": closeness,
-        "warning": "This is only coarse brightness/contrast/detail/clipping alignment. It does not prove equivalent footage, realism, motion, continuity, cinematography, or artistic quality. Compare matched shots and obtain human review.",
+        "warning": "Coarse brightness/contrast/detail/color alignment only. It does not prove equivalent footage, realism, water physics, motion, continuity, cinematography, or artistic quality. Compare matched shots and obtain human review.",
     }
