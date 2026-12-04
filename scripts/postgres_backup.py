@@ -181,7 +181,12 @@ def backup(output: Path) -> dict:
             target.write(len(manifest).to_bytes(4, "big"))
             target.write(manifest)
             shutil.copyfileobj(source, target, length=CHUNK_BYTES)
-        _encrypt(plaintext, output, key)
+        try:
+            _encrypt(plaintext, output, key)
+            os.chmod(output, 0o600)
+        except Exception:
+            output.unlink(missing_ok=True)
+            raise
     return {"backup_path": str(output), "encrypted": True, "format": "GCBK1",
             "source_database": parts["database"], "archive_sha256": digest.hexdigest(),
             "archive_size": archive_size}
