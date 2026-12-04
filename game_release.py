@@ -4,6 +4,7 @@ This module evaluates submitted evidence flags; it does not certify a title,
 grant platform access, publish a game, collect money, or issue payouts.
 """
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+import re
 from game_platforms import PLATFORM_CATALOG
 
 KNOWN_PLATFORMS = {item["id"]: item for item in PLATFORM_CATALOG}
@@ -142,9 +143,13 @@ def calculate_greenmail_commission(payload):
     commission_base = (gross - deductions).quantize(quantum, rounding=ROUND_HALF_UP)
     commission = (commission_base * GREENCO_COMMISSION_RATE).quantize(quantum, rounding=ROUND_HALF_UP)
     creator = (commission_base - commission).quantize(quantum, rounding=ROUND_HALF_UP)
+    currency = payload.get("currency") or "USD"
+    if not isinstance(currency, str) or not re.fullmatch(r"[A-Za-z]{3}", currency):
+        raise GameReleaseError("currency must be a three-letter currency code.")
+    currency = currency.upper()
     return {
         "kind": "game_sale_commission_preview",
-        "currency": str(payload.get("currency") or "USD").upper(),
+        "currency": currency,
         "currency_exponent": exponent,
         "gross_sales": display(gross),
         "deductions": {
