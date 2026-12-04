@@ -33,6 +33,8 @@ class InvestmentBotInputError(ValueError):
 class RiskLimits:
     max_position_fraction: float = 0.20
     max_drawdown_fraction: float = 0.15
+    max_daily_loss_fraction: float = 0.05
+    max_order_fraction: float = 0.05
     fee_bps: float = 5.0
     slippage_bps: float = 5.0
     fast_window: int = 5
@@ -46,6 +48,10 @@ class RiskLimits:
             raise InvestmentBotInputError("max_position_fraction must be > 0 and <= 0.25")
         if not 0 < self.max_drawdown_fraction <= 0.50:
             raise InvestmentBotInputError("max_drawdown_fraction must be > 0 and <= 0.50")
+        if not 0 < self.max_daily_loss_fraction <= self.max_drawdown_fraction:
+            raise InvestmentBotInputError("max_daily_loss_fraction must be > 0 and <= max_drawdown_fraction")
+        if not 0 < self.max_order_fraction <= self.max_position_fraction:
+            raise InvestmentBotInputError("max_order_fraction must be > 0 and <= max_position_fraction")
         if not 0 <= self.fee_bps <= 500 or not 0 <= self.slippage_bps <= 500:
             raise InvestmentBotInputError("fee and slippage must be between 0 and 500 bps")
         for name in ("fast_window", "slow_window", "momentum_window", "mean_reversion_window"):
@@ -138,13 +144,15 @@ def run_paper_backtest(
     total_fees = 0.0
     trades = []
     equity_curve = []
+    previous_equity = starting_cash
     cost_rate = (limits.fee_bps + limits.slippage_bps) / 10000.0
 
     for index, bar in enumerate(data):
         price = bar["close"]
         equity_before = cash + shares * price
         drawdown = 0.0 if peak_equity <= 0 else max(0.0, (peak_equity - equity_before) / peak_equity)
-        if drawdown >= limits.max_drawdown_fraction:
+        daily_loss = 0.0 if previous_equity <= 0 else max(0.0, (previous_equity - equity_before) / previous_equity)
+        if drawdown >= limits.max_drawdown_fraction or daily_loss >= limits.max_daily_loss_fraction:
             halted = True
         desired_fraction = 0.0
         if not halted and index > 0 and _signal(strategy, [b["close"] for b in data[:index]], limits):
@@ -152,6 +160,11 @@ def run_paper_backtest(
         target_value = equity_before * desired_fraction
         target_shares = target_value / price
         delta = target_shares - shares
+        # Normal simulated orders are capped by the mandate; a risk halt exits the
+        # entire simulated position so the stop is not defeated by the order cap.
+        if not halted and abs(delta) * price > equity_before * limits.max_order_fraction:
+            max_delta = (equity_before * limits.max_order_fraction) / price
+            delta = max_delta if delta > 0 else -max_delta
         if abs(delta) > 1e-12:
             notional = abs(delta) * price
             fee = notional * cost_rate
@@ -176,6 +189,7 @@ def run_paper_backtest(
                            "estimated_cost": round(fee, 6), "simulated_only": True})
         equity = cash + shares * price
         peak_equity = max(peak_equity, equity)
+        previous_equity = equity
         current_drawdown = 0.0 if peak_equity <= 0 else (peak_equity - equity) / peak_equity
         equity_curve.append({"timestamp": bar["timestamp"], "equity": round(equity, 6),
                              "cash": round(cash, 6), "position_value": round(shares * price, 6),
@@ -204,6 +218,7 @@ def run_paper_backtest(
         "estimated_transaction_costs": round(total_fees, 6),
         "trade_count": len(trades),
         "halted_by_drawdown_limit": halted,
+        "halted_by_daily_loss_or_drawdown": halted,
         "risk_limits": asdict(limits),
         "trades": trades,
         "equity_curve": equity_curve,
