@@ -1,4 +1,6 @@
 ## Master program audit and discrepancy control
+> Unified application map, module status and release gates: [MASTER_PRODUCT_INDEX.md](MASTER_PRODUCT_INDEX.md). Full virtual acceptance evidence: [docs/VIRTUAL_ACCEPTANCE_TEST_1.md](docs/VIRTUAL_ACCEPTANCE_TEST_1.md). Features marked blocked or not live must not be represented as operational.
+
 
 The controlling five-way audit rule is [MASTER_AUDIT_DISCREPANCY_RULE.md](MASTER_AUDIT_DISCREPANCY_RULE.md). The current cross-conversation and repository inventory is [MASTER_PROGRAM_RECONCILIATION.md](MASTER_PROGRAM_RECONCILIATION.md). The audit is in progress; neither document represents a declaration that all features are operational. Financial Page and Investment Platform implementation is sequenced after the audit completion checklist.
 
