@@ -40,3 +40,8 @@ comparison = compare_picture_quality(
 ```
 
 Reference footage must be supplied by the user or obtained with documented rights. Internet research can inform evaluation methods, but it is not permission to download copyrighted movies or train on them. This module does not upload footage or update model weights.
+
+
+## Ordered acceptance gate
+
+The `evaluate_scene_quality(..., motion_naturalness_approved=True)` entry point enforces the intended order: a human reviewer must first approve the naturalness of the scene's motion/action. Only then does the picture-quality stage run. A clear automated screen still ends in `human_review_required`; it is not an automatic quality certification.
