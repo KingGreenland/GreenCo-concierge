@@ -204,6 +204,19 @@ The consolidated audit and ordered P0–P8 implementation checklist is maintaine
 
 See [CURRENT_RELEASE_STATUS.md](CURRENT_RELEASE_STATUS.md) for the latest tested commit, Render deployment state and exact remaining steps.
 
+
+## Artifact malware scanning and integrity protection
+
+The Creator/security stack now includes `artifact_security.py`, a fail-closed upload inspection layer. It validates filenames and declared media types against file signatures, rejects active-content/executable file extensions and path traversal, computes SHA-256 integrity metadata, and streams evidence bytes to a separately managed ClamAV daemon using its INSTREAM protocol. Complaint evidence is not persisted unless the scanner returns a clean result. If the scanner is absent, unreachable or returns an error, the upload is rejected. The health/status endpoint reports whether scanner configuration is present without exposing host details.
+
+**Not live yet:** no ClamAV daemon is configured in Render, no scanner service has been deployed or health-tested, and complaint intake remains disabled by default. This is a scanner integration, not a claim that malware scanning is active or that all threats can be detected. Blocked files are rejected rather than placed in a persistent quarantine. Production activation still requires scanner deployment, EICAR/clean-file tests, alerting, retention, restore testing and owner approval.
+
+## Guarded browser automation foundation
+
+The Creator Agent now includes `browser_automation.py`, a provider-neutral browser task policy and injected-driver contract. It supports allow-listed HTTPS navigation, controlled page interaction, text extraction and screenshots, with per-step human approval for interactive actions. It rejects embedded credentials, private/loopback/reserved IP destinations, password/payment fields and prohibited actions such as purchases, submissions, downloads, uploads, deletion and publishing. Browser tasks require owner approval, user approval and an isolated runtime.
+
+**Not live yet:** no isolated browser worker or browser driver is connected. DNS-rebinding prevention, worker-level network egress restrictions, session isolation, artifact handling and live browser acceptance tests remain required. Browser execution is disabled.
+
 ## December 2 design update
 
 The public homepage now describes the 5% platform commission and the mandatory independent IP/security release gate. The product marketplace page explains that the same planned 5% rule applies to qualifying GreenCo and approved outside-vendor listings. Both pages clearly state that payment processing, vendor settlement and payouts are not active. See [PLATFORM_COMMISSION_AND_IP_RELEASE_POLICY.md](PLATFORM_COMMISSION_AND_IP_RELEASE_POLICY.md).
@@ -255,7 +268,7 @@ The complaint-report section is available at `/report`. It accepts reports of sc
 
 Financial-loss reports receive high triage priority; immediate-risk reports receive critical priority. Priority is not a finding of guilt. Reporters can consent to lawful authority disclosure. The admin workflow records authority, legal basis and approving reviewer, but **does not automatically transmit reports or evidence to any agency**. Human review, verified authority, lawful basis, minimization and audit are required. The reporter is given FBI IC3 and financial-provider guidance.
 
-The feature requires `DATABASE_URL` and `COMPLAINT_INTAKE_ENABLED=true`; the flag defaults to false and public evidence storage remains closed until explicit owner activation. It creates its complaint tables on first use. It has not been enabled or tested against the live Render database. A production privacy/retention policy, durable storage, malware scanning/quarantine for uploaded files, distributed rate limiting, operational alerting and independent security review remain launch gates.
+The feature requires `DATABASE_URL` and `COMPLAINT_INTAKE_ENABLED=true`; the flag defaults to false and public evidence storage remains closed until explicit owner activation. It creates its complaint tables on first use. It has not been enabled or tested against the live Render database. A production privacy/retention policy, durable storage, configured malware-scanner service, distributed rate limiting, operational alerting and independent security review remain launch gates.
 
 ## Individual member Concierge
 
