@@ -528,3 +528,18 @@ This section supersedes any older status statements elsewhere in this document t
 - Stage 1 still needs a live PostgreSQL + authenticated-browser acceptance test. This environment did not have a configured customer session or live production DB verification, so do not mark runtime acceptance complete.
 - Stage 2 is file/media intake. OWASP guidance informs the planned controls: allowlisted file types, content validation rather than trusting MIME headers, size limits, generated storage keys, authenticated ownership checks, storage outside the webroot, scanning/sandboxing where available, and tenant-aware object authorization. No file upload execution or public file access is enabled.
 - No paid service, purchase, deployment, merge to main, live payment, live trade, external account action or physical machine control occurred.
+
+
+## 2026-12-04 — Create Anything Stage 2: private project file and media intake
+
+- Added private project attachments to the customer workspace: upload, list, authenticated download and deletion.
+- Supported formats include common image/video/audio formats, PDF and Office documents, text/data/source references, and DXF/STEP/STL/OBJ/MTL design references. All uploads remain inert; no execution or inline rendering is provided.
+- Enforced content-signature/structure checks, server-selected content types, filename normalization, office archive path/expansion checks, and per-file/project/member quotas.
+- Stored attachments as private PostgreSQL BYTEA rows tied to both member and project. Download requires the authenticated owner and uses attachment disposition, nosniff, no-store and sandbox headers.
+- Added a durable quarantine queue with bounded scan attempts, atomic worker claims, scan audit events and a clean-only future AI retrieval helper.
+- Added a ClamAV INSTREAM client and optional worker. The scanner is disabled until a local Unix socket or private-only TCP endpoint is configured. Scanner failures remain quarantined; malware detections are rejected. A clean scan does not enable AI access.
+- Added tests for format validation, multipart intake, HTTP route authorization, Clamd protocol behavior, worker outcomes and real PostgreSQL tenant isolation/scan lifecycle.
+- Exact earlier PR head a57d9f8d02fc9f5745d1109a886bb0847eed850e had successful regression, PostgreSQL integration and CodeQL runs (47257049663, 47257049610). Later cleanup commits removed a duplicate scanner adapter and restored the single durable ClamAV worker path; exact checks for the latest head still need confirmation.
+- Documentation: PROJECT_FILE_INTAKE.md; README and master backlog updated. Draft PR #49 targets the Stage 1 project-workspace branch and remains unmerged.
+- Not activated: no private ClamAV service/worker deployed, no staging browser acceptance, no OCR/CAD extraction/preview pipeline, no AI file ingestion, no paid storage provider, no production merge or deployment.
+- Next planned stage: Stage 3 provider-neutral AI model gateway and specialist reasoning, with provider spending/credentials disabled pending explicit approval.
