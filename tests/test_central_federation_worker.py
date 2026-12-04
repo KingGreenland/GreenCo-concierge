@@ -42,6 +42,12 @@ class FakeStore:
     def mark_reply_acknowledged(self, company_id, message_id):
         self.acks.append((company_id, message_id))
 
+    def list_deliveries(self, status, limit):
+        return [{"status": status, "limit": limit}]
+
+    def retry_dead_letter(self, company_id, message_id):
+        return {"company_id": company_id, "message_id": message_id, "status": "queued"}
+
 
 class FakePeerProvider:
     def __init__(self, peers):
@@ -155,6 +161,27 @@ class CentralFederationWorkerTests(unittest.TestCase):
         with self.assertRaises(worker.FederationWorkerError):
             worker.validate_peer_registration(self.company_id, "https://localhost",
                                                ["localhost"])
+
+    def test_peer_registration_requires_preconfigured_secret_before_database_write(self):
+        class MissingSecretProvider(worker.SecretProvider):
+            def get_secret(self, name):
+                raise worker.FederationWorkerError("missing")
+        with self.assertRaises(worker.FederationWorkerError):
+            worker.register_peer(
+                self.company_id, "https://peer.example", ["peer.example"],
+                "owner@greenco.example", secret_provider=MissingSecretProvider()
+            )
+
+    def test_queue_admin_helpers_validate_filters_and_retry_ids(self):
+        store = FakeStore()
+        rows = worker.list_deliveries("dead_letter", 25, store=store)
+        self.assertEqual(rows, [{"status": "dead_letter", "limit": 25}])
+        with self.assertRaises(worker.FederationWorkerError):
+            worker.list_deliveries("unknown", 25, store=store)
+        retried = worker.retry_dead_letter(self.company_id, self.message_id, store=store)
+        self.assertEqual(retried["status"], "queued")
+        with self.assertRaises(worker.FederationWorkerError):
+            worker.retry_dead_letter("bad-company", self.message_id, store=store)
 
     def test_secret_provider_only_resolves_namespaced_environment_secrets(self):
         provider = worker.EnvironmentSecretProvider()
