@@ -19,7 +19,9 @@ class GameRequestError(ValueError):
 def _clean(value, maximum):
     if not isinstance(value, str):
         return ""
-    return re.sub(r"\s+", " ", value).strip()[:maximum]
+    if any((ord(ch) < 32 and ch not in "\\n\\r\\t") or ord(ch) == 127 for ch in value):
+        raise GameRequestError("Game request contains unsupported control characters.")
+    return re.sub(r"\\s+", " ", value).strip()[:maximum]
 
 
 def create_game_plan(payload):
@@ -93,7 +95,12 @@ def generate_html5_prototype(payload):
     if plan["target_platform"] not in {"web", "cross_platform"}:
         raise GameRequestError("The built-in starter project currently targets web or cross-platform browser delivery.")
     title = html.escape(plan["concept"][:100], quote=True)
-    concept_js = json.dumps(plan["concept"][:500])
+    concept_js = (
+        json.dumps(plan["concept"][:500], ensure_ascii=True)
+        .replace("<", "\\\\u003c")
+        .replace(">", "\\\\u003e")
+        .replace("&", "\\\\u0026")
+    )
     source = """<!doctype html>
 <html lang="en">
 <head>
