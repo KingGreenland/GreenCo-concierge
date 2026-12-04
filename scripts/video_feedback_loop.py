@@ -7,7 +7,13 @@ import shutil
 import subprocess
 import tempfile
 import time
+import sys
 from pathlib import Path
+
+# GitHub Actions executes this file from scripts/, so add repository root for module imports.
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 from statistics import mean
 
 from PIL import Image, ImageChops, ImageFilter, ImageStat
