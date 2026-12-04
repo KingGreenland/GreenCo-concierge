@@ -235,11 +235,11 @@ class Handler(BaseHTTPRequestHandler):
                 self.member_json_response(403, {"error": "Cross-origin request rejected"})
                 return
             try:
-                member_accounts.initialize()
                 member_id = self.member_id()
                 if not member_id:
                     self.member_json_response(401, {"error": "Please sign in to your personal Concierge"})
                     return
+                member_accounts.initialize()
                 access_boundary.initialize()
                 self.member_json_response(200, {"grants": access_boundary.list_grants(member_id)})
             except Exception:
@@ -1408,7 +1408,6 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(400, {"error": "Invalid email draft"})
                 return
             try:
-                member_accounts.initialize()
                 member_id = self.member_id()
                 if not member_id:
                     self.json_response(401, {"error": "A signed-in member account is required to send external email"})
