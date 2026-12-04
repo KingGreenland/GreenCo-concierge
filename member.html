@@ -25,6 +25,8 @@
 .project-ai{border-top:1px solid #dbe5d9;margin-top:12px;padding-top:12px}.project-ai p{margin:8px 0}.project-ai-consent{display:flex;align-items:flex-start;gap:9px;margin:10px 0;font-size:.9rem}.project-ai-consent input{margin-top:4px}.project-ai select,.project-ai textarea{display:block;width:100%;max-width:100%;box-sizing:border-box;margin:9px 0;padding:10px;border:1px solid #aab9ad;border-radius:8px;font:inherit;background:#fff;color:#203328}.project-ai-result{white-space:pre-wrap;overflow-wrap:anywhere;background:#f4f7f3;border-radius:8px;padding:12px;max-height:420px;overflow:auto;font:inherit}.project-ai-status{font-size:.9rem;font-weight:600}
 
 .project-research{border-top:1px solid #dbe5d9;margin-top:12px;padding-top:12px}.project-research-controls{display:grid;grid-template-columns:1fr 2fr auto;gap:8px;margin:10px 0}.project-research-controls select,.project-research-controls input{min-width:0;width:100%;box-sizing:border-box;padding:9px;border:1px solid #aab9ad;border-radius:8px;font:inherit}.project-research-list{display:grid;gap:10px}.project-research-source{border:1px solid #dbe5d9;border-radius:9px;padding:10px;min-width:0}.project-research-source a{display:inline-block;color:#214d31;text-decoration:underline;overflow-wrap:anywhere}.project-research-citation{font-size:.85rem;color:#4b5f51}.project-research-excerpt{font-size:.9rem;line-height:1.45}.project-research-status{font-size:.9rem;font-weight:600}@media(max-width:640px){.project-research-controls{grid-template-columns:1fr}}
+
+.project-code-tests{border-top:1px solid #dbe5d9;margin-top:12px;padding-top:12px}.project-code-tests select,.project-code-tests textarea{display:block;width:100%;max-width:100%;box-sizing:border-box;margin:9px 0;padding:10px;border:1px solid #aab9ad;border-radius:8px;font:inherit;background:#fff;color:#203328}.project-code-tests textarea{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:.88rem;white-space:pre;overflow:auto}.project-code-status{font-size:.9rem;font-weight:600}.project-code-job-list{display:grid;gap:9px;margin-top:10px}.project-code-job{border:1px solid #dbe5d9;border-radius:9px;padding:10px;min-width:0}.project-code-output{white-space:pre-wrap;overflow-wrap:anywhere;background:#f4f7f3;border-radius:7px;padding:9px;max-height:220px;overflow:auto;font-size:.82rem}
 </style></head><body>
 <header><a href="/">GreenCo Global</a> · <a href="#settings">Settings</a><h1>My Personal Concierge</h1><p>Build a private Concierge that adapts to your communication style, interests, goals and needs.</p></header>
 <div id="status" role="status" aria-live="polite">Checking account service…</div>
@@ -412,7 +414,81 @@ function renderProjects(projects){
    if(!researchArea.hidden){researchArea.hidden=true;return;}
    researchArea.hidden=false;await refreshResearchSources();
   },true));
-  card.append(actions,detail,fileArea,aiArea,researchArea);projectList.append(card);
+  const codeArea=node("div",undefined,"project-code-tests");
+  codeArea.hidden=true;
+  codeArea.append(node("strong","Isolated code testing"));
+  codeArea.append(node("p","Run syntax checks or unit tests in a separate Render microVM sandbox. The sandbox blocks outbound network access, receives no GreenCo secrets, and is terminated after the test. It is unavailable until the owner approves and configures the paid sandbox service.","project-meta"));
+  const codeStatus=node("p","Checking sandbox availability…","project-code-status");
+  codeArea.append(codeStatus);
+  const codeType=document.createElement("select");
+  codeType.setAttribute("aria-label","Code validation type");
+  [["python_syntax","Python syntax check"],["python_unittest","Python unit tests"],["node_syntax","JavaScript syntax check"],["node_tests","JavaScript unit tests"]].forEach(([value,label])=>{const option=document.createElement("option");option.value=value;option.textContent=label;codeType.append(option);});
+  const codeInput=document.createElement("textarea");
+  codeInput.rows=8;codeInput.maxLength=262144;
+  codeInput.placeholder="Paste your main.py or main.js source code here…";
+  codeInput.setAttribute("aria-label","Main source code");
+  const testInput=document.createElement("textarea");
+  testInput.rows=6;testInput.maxLength=262144;
+  testInput.placeholder="Optional test file contents. Required for unit-test runs…";
+  testInput.setAttribute("aria-label","Unit test source code");
+  const runCodeButton=projectButton("Run isolated test",async()=>{
+   if(!sandboxEnabled){codeStatus.textContent="Sandbox service is not approved or configured.";return;}
+   const type=codeType.value,mainPath=type.startsWith("python")?"main.py":"main.js";
+   const files=[{path:mainPath,content:codeInput.value}];
+   if(type==="python_unittest")files.push({path:"tests/test_main.py",content:testInput.value});
+   if(type==="node_tests")files.push({path:"tests/main.test.js",content:testInput.value});
+   runCodeButton.disabled=true;runCodeButton.textContent="Queueing…";
+   try{
+    const result=await api("/api/member/projects/"+encodeURIComponent(project.project_id)+"/code-tests","POST",{job_type:type,files});
+    codeStatus.textContent="Code test queued. Refresh the job list to see its result.";
+    await refreshCodeJobs();
+   }catch(error){codeStatus.textContent=error.message;}
+   finally{runCodeButton.disabled=!sandboxEnabled;runCodeButton.textContent="Run isolated test";}
+  },true);
+  const refreshCodeButton=projectButton("Refresh test history",async()=>{await refreshCodeJobs();},true);
+  const jobList=node("div",undefined,"project-code-job-list");
+  async function refreshCodeJobs(){
+   try{
+    const data=await api("/api/member/projects/"+encodeURIComponent(project.project_id)+"/code-tests");
+    jobList.replaceChildren();
+    if(!(data.jobs||[]).length){jobList.append(node("p","No code tests have been run for this project.","project-meta"));return;}
+    for(const job of data.jobs){
+     const item=node("article",undefined,"project-code-job");
+     item.append(node("strong",job.job_type+" · "+job.status));
+     item.append(node("p","Created: "+new Date(job.created_at).toLocaleString(),"project-meta"));
+     if(job.error_code)item.append(node("p","Result code: "+job.error_code,"project-meta"));
+     if(job.result_json){
+      if(job.result_json.passed!==undefined)item.append(node("p",job.result_json.passed?"Validation passed":"Validation failed","project-meta"));
+      if(job.result_json.exit_code!==undefined)item.append(node("p","Exit code: "+job.result_json.exit_code,"project-meta"));
+      if(job.result_json.stdout){const out=node("pre",job.result_json.stdout,"project-code-output");item.append(out);}
+      if(job.result_json.stderr){const err=node("pre",job.result_json.stderr,"project-code-output");item.append(err);}
+     }
+     if(job.status==="queued")item.append(projectButton("Cancel queued test",async()=>{
+      try{await api("/api/member/projects/"+encodeURIComponent(project.project_id)+"/code-tests/"+encodeURIComponent(job.job_id),"DELETE");await refreshCodeJobs();}
+      catch(error){codeStatus.textContent=error.message;}
+     },true));
+     jobList.append(item);
+    }
+   }catch(error){jobList.replaceChildren(node("p","Code test history could not be loaded: "+error.message));}
+  }
+  let sandboxEnabled=false;
+  async function refreshSandboxStatus(){
+   try{
+    const data=await api("/api/member/code-sandbox/status");
+    sandboxEnabled=!!(data.sandbox&&data.sandbox.enabled);
+    codeStatus.textContent=sandboxEnabled?"Isolated sandbox is approved and configured. Choose a fixed validation task; custom shell commands and network access are not allowed.":"Sandbox unavailable: owner approval, a Render sandbox group, an imported runtime image, a compute plan and credentials are still required.";
+    runCodeButton.disabled=!sandboxEnabled;
+   }catch(error){
+    sandboxEnabled=false;runCodeButton.disabled=true;
+    codeStatus.textContent="Sandbox availability could not be checked: "+error.message;
+   }
+  }
+  codeArea.append(codeType,codeInput,testInput,runCodeButton,refreshCodeButton,jobList);
+  actions.append(projectButton("Code testing",async()=>{
+   if(!codeArea.hidden){codeArea.hidden=true;return;}
+   codeArea.hidden=false;await refreshSandboxStatus();await refreshCodeJobs();
+  },true));
+  card.append(actions,detail,fileArea,aiArea,researchArea,codeArea);projectList.append(card);
  }
 }
 async function loadProjects(){
