@@ -88,7 +88,7 @@ def load_config():
 
 def validate_config(config):
     if not (config.enabled and config.provider_approved and config.spend_approved and config.worker_enabled):
-        raise SandboxDisabled("Isolated code execution is disabled until GreenCo approves the provider and spending.")
+        raise SandboxDisabled("Isolated code execution is disabled until GreenCo approves spending and enables the dedicated worker.")
     if not all((config.api_key, config.workspace_id, config.group_id, config.image_id)):
         raise SandboxDisabled("The approved Render workspace, sandbox group, image and API key must be configured.")
     if config.plan not in ALLOWED_PLANS:
