@@ -29,12 +29,15 @@ class BrowserAcceptance(unittest.TestCase):
         cls.port = reserve_port()
         cls.base = f"http://localhost:{cls.port}"
         env = os.environ.copy()
-        env.update({"PORT": str(cls.port), "PYTHONUNBUFFERED": "1",
+        Path("artifacts").mkdir(exist_ok=True)
+        cls.server_log_path = Path("artifacts/browser-e2e-server.log")
+        cls.server_log = cls.server_log_path.open("w+", encoding="utf-8")
+        env.update({"PORT": str(cls.port), "PYTHONUNBUFFERED": "1", "GREENCO_DEBUG_ERRORS": "1",
             "DATABASE_URL": os.environ.get("DATABASE_URL", ""), "INTAKE_ENABLED": "false", "COMPLAINT_INTAKE_ENABLED": "false",
             "PARTICIPATION_INTAKE_ENABLED": "false", "AI_PROVIDER_ENABLED": "false",
             "PAYMENTS_ENABLED": "false", "TRADING_ENABLED": "false", "PLANT_CONTROL_ENABLED": "false"})
         cls.server = subprocess.Popen([sys.executable, "app.py"], cwd=ROOT, env=env,
-                                      stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
+                                      stdout=cls.server_log, stderr=subprocess.STDOUT)
         deadline = time.time() + 30
         while time.time() < deadline:
             if cls.server.poll() is not None:
@@ -57,10 +60,6 @@ class BrowserAcceptance(unittest.TestCase):
     @classmethod
     def tearDownClass(cls):
         try:
-            Path("artifacts").mkdir(exist_ok=True)
-            Path("artifacts/browser-e2e-report.json").write_text(
-                json.dumps(cls.report, indent=2), encoding="utf-8")
-        finally:
             cls.browser.close()
             cls.pw.stop()
             cls.server.terminate()
@@ -68,6 +67,16 @@ class BrowserAcceptance(unittest.TestCase):
                 cls.server.wait(timeout=5)
             except subprocess.TimeoutExpired:
                 cls.server.kill()
+            cls.server_log.flush()
+            cls.server_log.close()
+            if cls.server_log_path.exists():
+                cls.report["server_log_tail"] = cls.server_log_path.read_text(
+                    encoding="utf-8", errors="replace"
+                )[-12000:]
+        finally:
+            Path("artifacts").mkdir(exist_ok=True)
+            Path("artifacts/browser-e2e-report.json").write_text(
+                json.dumps(cls.report, indent=2), encoding="utf-8")
 
     def new_page(self):
         context = self.browser.new_context(
