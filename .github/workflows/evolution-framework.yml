@@ -5,7 +5,9 @@ on:
   push:
     branches: ['development', 'system/**', 'feature/motion-evolution-24h-randomized-training']
     paths:
-      - 'greenco_evolution.py'\n      - 'evolution_matrix.py'\n      - 'tests/test_evolution_matrix.py'
+      - 'greenco_evolution.py'
+      - 'evolution_matrix.py'
+      - 'tests/test_evolution_matrix.py'
       - 'tests/test_greenco_evolution.py'
       - '.github/workflows/evolution-framework.yml'
       - 'evolution-evidence/**'
@@ -16,7 +18,7 @@ permissions:
 jobs:
   evolution-framework:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -24,9 +26,9 @@ jobs:
           python-version: '3.12'
       - name: Install project dependencies
         run: python -m pip install --upgrade pip && pip install -r requirements.txt
-      - name: Compile framework
+      - name: Compile framework and matrix
         run: python -m py_compile greenco_evolution.py evolution_matrix.py tests/test_greenco_evolution.py tests/test_evolution_matrix.py
-      - name: Run framework safety and audit tests
+      - name: Run framework and matrix tests
         run: python -m unittest tests.test_greenco_evolution tests.test_evolution_matrix -v
       - name: Run core foundation regression tests
         run: |
