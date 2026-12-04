@@ -320,6 +320,66 @@ class PostgresQueueStore:
             """, (company_id, message_id))
 
 
+    def list_deliveries(self, status=None, limit=100):
+        with database.connection() as conn:
+            if status:
+                rows = conn.execute("""
+                    SELECT queue_id, company_id::text AS company_id,
+                           message_id::text AS message_id,
+                           payload->>'message_type' AS message_type,
+                           status, attempts, max_attempts, last_error_code,
+                           created_at, updated_at, delivered_at
+                    FROM central_federation_delivery_queue
+                    WHERE status = %s
+                    ORDER BY created_at DESC LIMIT %s
+                """, (status, limit)).fetchall()
+            else:
+                rows = conn.execute("""
+                    SELECT queue_id, company_id::text AS company_id,
+                           message_id::text AS message_id,
+                           payload->>'message_type' AS message_type,
+                           status, attempts, max_attempts, last_error_code,
+                           created_at, updated_at, delivered_at
+                    FROM central_federation_delivery_queue
+                    ORDER BY created_at DESC LIMIT %s
+                """, (limit,)).fetchall()
+        return [dict(row) for row in rows]
+
+    def retry_dead_letter(self, company_id: str, message_id: str):
+        with database.connection() as conn:
+            row = conn.execute("""
+                UPDATE central_federation_delivery_queue AS q
+                SET status = 'queued', attempts = 0, next_attempt_at = NOW(),
+                    locked_at = NULL, last_error_code = NULL, updated_at = NOW()
+                WHERE q.company_id = %s::uuid AND q.message_id = %s::uuid
+                  AND q.status = 'dead_letter'
+                  AND EXISTS (
+                      SELECT 1 FROM central_federation_peers p
+                      WHERE p.company_id = q.company_id AND p.status = 'active'
+                  )
+                RETURNING q.message_id::text AS message_id, q.status
+            """, (company_id, message_id)).fetchone()
+        return dict(row) if row else None
+
+
+def list_deliveries(status=None, limit=100, *, store=None):
+    if status not in (None, "queued", "processing", "delivered", "dead_letter"):
+        raise FederationWorkerError("Unsupported federation queue status.")
+    if not isinstance(limit, int) or not 1 <= limit <= 200:
+        raise FederationWorkerError("Queue limit must be between 1 and 200.")
+    return (store or PostgresQueueStore()).list_deliveries(status, limit)
+
+
+def retry_dead_letter(company_id: str, message_id: str, *, store=None):
+    try:
+        company_id = str(uuid.UUID(str(company_id)))
+        message_id = str(uuid.UUID(str(message_id)))
+    except (ValueError, TypeError, AttributeError):
+        raise FederationWorkerError("Company and message IDs must be UUIDs.") from None
+    result = (store or PostgresQueueStore()).retry_dead_letter(company_id, message_id)
+    return result
+
+
 def validate_delivery(company_id: str, payload: dict) -> dict:
     if not isinstance(payload, dict):
         raise FederationWorkerError("Delivery payload must be an object.")
