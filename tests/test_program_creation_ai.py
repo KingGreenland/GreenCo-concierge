@@ -70,14 +70,14 @@ class ProgramCreationAITests(unittest.TestCase):
                     })
 
     def test_rejects_control_characters_in_brief_and_lists(self):
-        for description in ("bad\\x00brief", "bad\\x01brief", "bad\\x7fbrief"):
+        for description in ("bad\x00brief", "bad\x01brief", "bad\x7fbrief"):
             with self.subTest(description=description):
                 with self.assertRaises(ProgramRequestError):
                     build_program_request({"description": description})
         with self.assertRaises(ProgramRequestError):
             build_program_request({
                 "description": "Create a safe workflow application.",
-                "languages": ["Python\\x00"],
+                "languages": ["Python\x00"],
             })
 
 if __name__ == "__main__":
