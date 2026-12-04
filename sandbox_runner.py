@@ -65,7 +65,7 @@ async def _execute_async(source: str) -> dict:
                 network_policy="deny-all",
             )
             await sandboxes.wait_until_running(sandbox.id, timeout_seconds=60)
-            await sandboxes.copy_to(sandbox.id, str(local_source), "/workspace/main.py")
+            await sandboxes.copy_to(sandbox.id, str(local_source), "/tmp/main.py")
             command = (
                 "set -o pipefail; timeout -k 2 "
                 + str(GUEST_COMMAND_TIMEOUT_SECONDS)
@@ -77,12 +77,12 @@ async def _execute_async(source: str) -> dict:
             exit_code = None
             async for event in sandboxes.exec(sandbox.id, command):
                 if isinstance(event, SandboxExecOutput):
-                    chunk = str(event.data)
+                    chunk = str(event.data).encode("utf-8", "replace")
                     remaining = MAX_OUTPUT_BYTES - output_bytes
                     if remaining > 0:
                         kept = chunk[:remaining]
                         output.append(kept)
-                        output_bytes += len(kept.encode("utf-8", "replace"))
+                        output_bytes += len(kept)
                 elif isinstance(event, SandboxExecExit):
                     exit_code = event.exit_code
             if exit_code is None:
@@ -90,7 +90,7 @@ async def _execute_async(source: str) -> dict:
             result = {
                 "status": "passed" if exit_code == 0 else "failed",
                 "exit_code": exit_code,
-                "output": "".join(output),
+                "output": b"".join(output).decode("utf-8", "replace"),
                 "network_policy": "deny-all",
                 "guest_received_render_api_key": False,
                 "sandbox_id": sandbox.id,
