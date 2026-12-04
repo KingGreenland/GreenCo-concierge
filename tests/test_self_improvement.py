@@ -17,7 +17,8 @@ class SelfImprovementTests(unittest.TestCase):
         item = next(x for x in report["domains"] if x["domain"] == "platform_adaptation")
         self.assertEqual(item["blocked"], 1)
         self.assertEqual(item["gap_score"], 0.667)
-        self.assertFalse(report["persistence"])
+        self.assertEqual(report["persistence"], "process_memory_only")
+        self.assertFalse(report["durable_learning"])
 
     def test_persists_only_aggregate_counts_when_store_is_available(self):
         class Store:
