@@ -58,6 +58,30 @@ class AutonomousInvestingGovernanceTests(unittest.TestCase):
         })
         self.assertIn("all_risk_disclosures_accepted", result["failed_gates"])
 
+    def test_rejects_non_finite_risk_limits(self):
+        bad = policy()
+        bad["max_daily_loss_fraction"] = float("nan")
+        with self.assertRaises(gov.AutonomousInvestingInputError):
+            gov.evaluate_autonomous_mode({"mode": "paper_autonomous", "risk_policy": bad})
+
+    def test_rejects_non_boolean_leverage_flags(self):
+        bad = policy()
+        bad["allow_margin"] = "false"
+        with self.assertRaises(gov.AutonomousInvestingInputError):
+            gov.evaluate_autonomous_mode({"mode": "paper_autonomous", "risk_policy": bad})
+
+    def test_rejects_non_list_asset_allowlist(self):
+        bad = policy()
+        bad["allowed_asset_classes"] = "equities"
+        with self.assertRaises(gov.AutonomousInvestingInputError):
+            gov.evaluate_autonomous_mode({"mode": "paper_autonomous", "risk_policy": bad})
+
+    def test_rejects_unhashable_disclosure_values(self):
+        with self.assertRaises(gov.AutonomousInvestingInputError):
+            gov.evaluate_autonomous_mode({
+                "mode": "live_autonomous", "accepted_disclosures": [{"unexpected": "object"}]
+            })
+
     def test_status_defaults_to_off(self):
         status = gov.autonomous_investing_status()
         self.assertEqual(status["default_mode"], "off")

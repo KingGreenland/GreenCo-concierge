@@ -38,6 +38,31 @@ class AutonomousInvestingStoreValidationTests(unittest.TestCase):
                 "paper_autonomous", policy, list(store.PAPER_DISCLOSURES)
             )
 
+    def test_rejects_non_string_disclosure_values(self):
+        disclosures = list(store.PAPER_DISCLOSURES) + [{"unexpected": "object"}]
+        with self.assertRaises(store.AutonomousStoreError):
+            store.set_mode(
+                "00000000-0000-0000-0000-000000000001",
+                "paper_autonomous", valid_policy(), disclosures
+            )
+
+    def test_rejects_unknown_disclosure_identifiers(self):
+        disclosures = list(store.PAPER_DISCLOSURES) + ["unknown_disclosure"]
+        with self.assertRaises(store.AutonomousStoreError):
+            store.set_mode(
+                "00000000-0000-0000-0000-000000000001",
+                "paper_autonomous", valid_policy(), disclosures
+            )
+
+    def test_rejects_non_boolean_margin_setting(self):
+        policy = valid_policy()
+        policy["allow_margin"] = "false"
+        with self.assertRaises(store.AutonomousStoreError):
+            store.set_mode(
+                "00000000-0000-0000-0000-000000000001",
+                "paper_autonomous", policy, list(store.PAPER_DISCLOSURES)
+            )
+
     def test_status_is_default_off_and_non_custodial(self):
         status = store.status()
         self.assertEqual(status["default_mode"], "off")

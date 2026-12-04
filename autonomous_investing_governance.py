@@ -7,6 +7,7 @@ never authorizes live trading or replaces legal/provider obligations.
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
+from math import isfinite
 from typing import Any
 
 
@@ -28,8 +29,9 @@ class UserRiskPolicy:
         for name in ("max_daily_loss_fraction", "max_total_drawdown_fraction",
                      "max_single_position_fraction", "max_order_fraction"):
             value = getattr(self, name)
-            if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 < value <= 1:
-                raise AutonomousInvestingInputError(f"{name} must be a fraction in (0, 1]")
+            if (isinstance(value, bool) or not isinstance(value, (int, float))
+                    or not isfinite(value) or not 0 < value <= 1):
+                raise AutonomousInvestingInputError(f"{name} must be a finite fraction in (0, 1]")
         if self.max_daily_loss_fraction > self.max_total_drawdown_fraction:
             raise AutonomousInvestingInputError("daily loss limit cannot exceed total drawdown limit")
         if self.max_order_fraction > self.max_single_position_fraction:
@@ -40,6 +42,10 @@ class UserRiskPolicy:
             raise AutonomousInvestingInputError("at least one explicitly allowed asset class is required")
         if any(not isinstance(item, str) or item not in supported for item in self.allowed_asset_classes):
             raise AutonomousInvestingInputError("allowed_asset_classes contains an unsupported market category")
+        if len(set(self.allowed_asset_classes)) != len(self.allowed_asset_classes):
+            raise AutonomousInvestingInputError("allowed_asset_classes cannot contain duplicates")
+        if not isinstance(self.allow_margin, bool) or not isinstance(self.allow_short_selling, bool):
+            raise AutonomousInvestingInputError("margin and short-selling settings must be explicit booleans")
         if self.allow_margin or self.allow_short_selling:
             raise AutonomousInvestingInputError("margin and short selling are disabled in this investing foundation")
 
@@ -59,7 +65,10 @@ def evaluate_autonomous_mode(request: dict[str, Any]) -> dict:
     """Fail-closed readiness assessment; never returns permission to trade."""
     if not isinstance(request, dict):
         raise AutonomousInvestingInputError("request must be an object")
-    mode = str(request.get("mode", "off")).lower()
+    raw_mode = request.get("mode", "off")
+    if not isinstance(raw_mode, str):
+        raise AutonomousInvestingInputError("mode must be a string")
+    mode = raw_mode.strip().lower()
     if mode not in {"off", "paper_autonomous", "live_autonomous"}:
         raise AutonomousInvestingInputError("mode must be off, paper_autonomous or live_autonomous")
 
@@ -68,12 +77,15 @@ def evaluate_autonomous_mode(request: dict[str, Any]) -> dict:
     if policy_data is not None:
         if not isinstance(policy_data, dict):
             raise AutonomousInvestingInputError("risk_policy must be an object")
+        asset_classes = policy_data.get("allowed_asset_classes", ())
+        if not isinstance(asset_classes, (list, tuple)):
+            raise AutonomousInvestingInputError("allowed_asset_classes must be a list or tuple")
         policy = UserRiskPolicy(
             max_daily_loss_fraction=policy_data.get("max_daily_loss_fraction", 0),
             max_total_drawdown_fraction=policy_data.get("max_total_drawdown_fraction", 0),
             max_single_position_fraction=policy_data.get("max_single_position_fraction", 0),
             max_order_fraction=policy_data.get("max_order_fraction", 0),
-            allowed_asset_classes=tuple(policy_data.get("allowed_asset_classes", ())),
+            allowed_asset_classes=tuple(asset_classes),
             allow_margin=policy_data.get("allow_margin", False),
             allow_short_selling=policy_data.get("allow_short_selling", False),
         )
@@ -103,8 +115,8 @@ def evaluate_autonomous_mode(request: dict[str, Any]) -> dict:
         }
 
     disclosures = request.get("accepted_disclosures", [])
-    if not isinstance(disclosures, list):
-        raise AutonomousInvestingInputError("accepted_disclosures must be a list")
+    if not isinstance(disclosures, list) or any(not isinstance(item, str) for item in disclosures):
+        raise AutonomousInvestingInputError("accepted_disclosures must be a list of disclosure identifiers")
     gates = {
         "explicit_live_opt_in": request.get("user_opt_in") is True,
         "separate_live_mode_confirmation": request.get("live_mode_confirmed") is True,

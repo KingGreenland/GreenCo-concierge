@@ -63,3 +63,26 @@ Bots and matrices may evolve through evidence, paper trials, reproducible valida
 - Tests cover governance, member-store validation, paper limits and market-intelligence validation.
 
 Not implemented: generative AI portfolio manager, licensed market feeds, continuous monitoring scheduler, portfolio allocation across instruments, asset-specific derivatives/futures mechanics, broker integration, live order execution, custody, customer-funds access, identity/KYC or legal/provider activation. This branch is not merged or deployed.
+
+
+## Hardening pass — December 2026
+
+- Risk fractions must be finite numeric values within their documented bounds; NaN and infinities are rejected.
+- Asset allowlists must be explicit lists/tuples of supported identifiers, contain no duplicates and cannot be supplied as a string.
+- Margin and short-selling controls must be explicit booleans and remain disabled in this paper-only implementation.
+- Disclosure payloads must contain strings; malformed objects and unknown paper-disclosure identifiers are rejected.
+- Member persistence rejects malformed modes and disclosure payloads before writing preferences or audit records.
+- Independent market-source review is now a state-changing HTTPS POST operation with same-origin checking, a separate reviewer bearer credential, rate limiting and audit recording. GET no longer performs source-review mutations.
+- Regression tests cover malformed risk policies, non-finite values, invalid disclosure payloads, and HTTP method/authentication boundaries.
+
+## Remaining work before a true autonomous-investing beta
+
+1. Connect a model-backed strategy reasoning service only after a provider, data handling terms, scoped credentials and prompt-injection controls are approved. The current bot/manager are deterministic, not a generative investment AI.
+2. Add licensed market-data connectors after explicit approval of commercial rights, cost and jurisdiction coverage. The current system uses user-supplied bars and manually approved source intake.
+3. Build a continuous, restart-safe scheduler with idempotent jobs, drift checks, stale-data detection, alerts and tested emergency pause. No continuous market monitoring is active.
+4. Expand from single-instrument long-only simulations to portfolio-level allocation only after independent testing for correlations, liquidity, corporate actions, spreads, rejected orders, taxes and realistic execution assumptions.
+5. Add walk-forward/out-of-sample datasets, stress tests, benchmark comparison and independent reproducibility evidence. A manager-stage label is not certification or a prediction of returns.
+6. Complete deployment/database migration, backups, retention, monitoring and tenant-isolation testing on the actual hosted environment.
+7. Keep live mode blocked until separate legal/provider approval, identity and eligibility checks, regulated broker/custodian integration, customer-funds safeguards, signed terms, customer mandate, independent risk review and explicit owner release are all completed.
+
+No live broker, execution, custody, customer-funds access, paid data feed or spending is enabled by this hardening pass.

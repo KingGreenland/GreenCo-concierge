@@ -29,6 +29,38 @@ class ConciergeHTTPTests(unittest.TestCase):
         with urlopen(self.base_url + path, timeout=3) as response:
             return response.status, response.headers, response.read()
 
+    def test_independent_source_review_is_not_mutated_by_get(self):
+        with patch.object(app.market_intelligence_store, "review_source") as review:
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("GET", "/api/internal/market-intelligence/sources/review")
+            response = connection.getresponse()
+            response.read()
+            self.assertEqual(response.status, 404)
+            review.assert_not_called()
+            connection.close()
+
+    def test_independent_source_review_requires_authenticated_https_post(self):
+        payload = json.dumps({
+            "source_id": "source-1", "decision": "approved",
+            "reviewer_reference": "independent-reviewer-1", "note": "Rights checked",
+        }).encode()
+        with patch.object(Handler, "same_origin_request", return_value=True), \
+             patch.object(Handler, "independent_guard_authorized", return_value=True), \
+             patch.object(Handler, "secure_transport_request", return_value=True), \
+             patch("app.rate_limited", return_value=False), \
+             patch.object(app.market_intelligence_store, "review_source", return_value={"status": "approved"}) as review:
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("POST", "/api/internal/market-intelligence/sources/review", body=payload, headers={
+                "Content-Type": "application/json", "Content-Length": str(len(payload)),
+                "Origin": self.base_url,
+            })
+            response = connection.getresponse()
+            data = json.loads(response.read())
+            self.assertEqual(response.status, 200)
+            self.assertEqual(data["status"], "approved")
+            review.assert_called_once_with("source-1", "approved", "independent-reviewer-1", "Rights checked")
+            connection.close()
+
     def test_business_operations_page_exposes_private_project_workspace(self):
         status, _, body = self.get("/business-operations")
         page = body.decode("utf-8")

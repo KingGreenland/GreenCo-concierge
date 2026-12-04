@@ -263,28 +263,6 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 self.json_response(503, {"error": "Independent source review queue is temporarily unavailable"})
             return
-        if path == "/api/internal/market-intelligence/sources/review":
-            if not self.independent_guard_authorized():
-                self.json_response(401, {"error": "Independent source reviewer authentication required"})
-                return
-            if not self.secure_transport_request():
-                self.json_response(403, {"error": "Independent reviewer requests require HTTPS"})
-                return
-            payload = self.read_json(6000)
-            if not isinstance(payload, dict):
-                self.json_response(400, {"error": "A valid independent source review is required"})
-                return
-            try:
-                result = market_intelligence_store.review_source(
-                    payload.get("source_id"), payload.get("decision"),
-                    payload.get("reviewer_reference"), payload.get("note")
-                )
-                self.json_response(200, result)
-            except market_intelligence_store.MarketIntelligenceStoreError as exc:
-                self.json_response(400, {"error": str(exc)})
-            except Exception:
-                self.json_response(503, {"error": "Independent source review could not be recorded"})
-            return
         if path.startswith("/api/admin/market-intelligence/"):
             if not self.authorized():
                 self.json_response(401, {"error": "Administrator authentication required"})
@@ -933,6 +911,34 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlparse(self.path).path.rstrip("/")
+        if path == "/api/internal/market-intelligence/sources/review":
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if not self.independent_guard_authorized():
+                self.json_response(401, {"error": "Independent source reviewer authentication required"})
+                return
+            if not self.secure_transport_request():
+                self.json_response(403, {"error": "Independent reviewer requests require HTTPS"})
+                return
+            if rate_limited(self.client_address[0], bucket_name="independent-source-review", maximum=10):
+                self.json_response(429, {"error": "Independent source review rate limit reached"})
+                return
+            payload = self.read_json(6000)
+            if not isinstance(payload, dict):
+                self.json_response(400, {"error": "A valid independent source review is required"})
+                return
+            try:
+                result = market_intelligence_store.review_source(
+                    payload.get("source_id"), payload.get("decision"),
+                    payload.get("reviewer_reference"), payload.get("note")
+                )
+                self.json_response(200, result)
+            except market_intelligence_store.MarketIntelligenceStoreError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception:
+                self.json_response(503, {"error": "Independent source review could not be recorded"})
+            return
         if path in ("/api/member/autonomous-investing/mode",
                     "/api/member/autonomous-investing/disable",
                     "/api/member/autonomous-investing/paper-run"):
