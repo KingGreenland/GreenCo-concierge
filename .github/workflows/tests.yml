@@ -8,12 +8,17 @@ on:
     branches: ['**']
     types: [opened, synchronize, reopened]
 
+concurrency:
+  group: greenco-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Check out source
         uses: actions/checkout@v7
