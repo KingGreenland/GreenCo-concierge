@@ -31,6 +31,40 @@ class AccessBoundaryTests(unittest.TestCase):
         with self.assertRaises(access_boundary.AccessGrantError):
             access_boundary.create_grant("member", {**base,"persistent":True,"duration_seconds":access_boundary.MAX_GRANT_SECONDS+1})
 
+
+    def test_access_check_is_member_resource_and_action_scoped(self):
+        with patch.object(access_boundary.database, "connection") as connection:
+            conn = connection.return_value.__enter__.return_value
+            conn.execute.return_value.fetchone.return_value = {"actions": ["read"], "purpose": "Read selected folder"}
+            allowed = access_boundary.authorize_access(
+                "00000000-0000-0000-0000-000000000001",
+                "00000000-0000-0000-0000-000000000002",
+                "cloud_folder", "folder-1", "read"
+            )
+            self.assertTrue(allowed)
+            query, params = conn.execute.call_args_list[0]
+            self.assertIn("member_id=%s::uuid", query)
+            self.assertIn("resource_ref=%s", query)
+            self.assertEqual(params, (
+                "00000000-0000-0000-0000-000000000002",
+                "00000000-0000-0000-0000-000000000001",
+                "cloud_folder", "folder-1"
+            ))
+
+    def test_insufficient_action_scope_is_denied_and_audited(self):
+        with patch.object(access_boundary.database, "connection") as connection:
+            conn = connection.return_value.__enter__.return_value
+            conn.execute.return_value.fetchone.return_value = {"actions": ["read"], "purpose": "Read only"}
+            allowed = access_boundary.authorize_access(
+                "00000000-0000-0000-0000-000000000001",
+                "00000000-0000-0000-0000-000000000002",
+                "cloud_folder", "folder-1", "delete"
+            )
+            self.assertFalse(allowed)
+            audit_query, audit_params = conn.execute.call_args_list[1]
+            self.assertIn("'access_attempt'", audit_query)
+            self.assertEqual(audit_params[-1], "denied")
+
     def test_invalid_grant_is_denied(self):
         self.assertFalse(access_boundary.authorize_access("member","bad-id","cloud_folder","folder-1","read"))
         self.assertFalse(access_boundary.authorize_access("member","00000000-0000-0000-0000-000000000001","cloud_folder","folder-1","admin"))
