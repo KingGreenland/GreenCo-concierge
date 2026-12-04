@@ -15,6 +15,7 @@ MAX_OUTPUTS = 12
 
 CAPABILITY_CATALOG = {
     "workflow_automation": "Map and automate approved business workflows.",
+    "browser_automation": "Automate approved browser tasks through an isolated, allow-listed browser worker.",
     "desktop_system_automation": "Automate approved desktop and enterprise software tasks.",
     "cad_design_adaptation": "Create or adapt CAD designs from approved specifications.",
     "visual_reverse_engineering": "Interpret an uploaded image as a design reference after vision services are enabled.",
@@ -34,6 +35,7 @@ OUTPUT_FORMATS = {
 PLANT_TERMS = re.compile(r"\b(plant|factory|production line|plc|scada|hmi|robot cell|industrial control|machine control)\b", re.I)
 CAD_TERMS = re.compile(r"\b(cad|autocad|drawing|blueprint|mechanical design|3d model|step file|dxf)\b", re.I)
 WORKFLOW_TERMS = re.compile(r"\b(workflow|automate|automation|desktop|erp|crm|spreadsheet)\b", re.I)
+BROWSER_TERMS = re.compile(r"\b(browser|web portal|web application|website form|web page)\b", re.I)
 
 
 class CapabilityRequestError(ValueError):
@@ -95,6 +97,8 @@ def build_capability_plan(payload):
         selected.extend(["cad_design_adaptation", "technical_specification_to_design", "artifact_export"])
     if WORKFLOW_TERMS.search(text):
         selected.extend(["workflow_automation", "desktop_system_automation"])
+    if BROWSER_TERMS.search(text):
+        selected.append("browser_automation")
     if source_mode == "image_reference":
         selected.extend(["visual_reverse_engineering", "from_scratch_creator"])
     if source_mode == "technical_specification":
