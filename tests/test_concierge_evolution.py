@@ -77,7 +77,7 @@ class ConciergeEvolutionTests(unittest.TestCase):
             self.assertIn("license", catalog[feature])
             self.assertIn("price", catalog[feature])
             self.assertIn("billing", catalog[feature])
-        self.assertEqual(catalog["project_workspace_enabled"]["price"], "$0 additional feature fee during beta")
+        self.assertIn("No standalone feature price is published", catalog["project_workspace_enabled"]["price"])
         self.assertFalse(catalog["ai_assistance_enabled"]["activation_available"])
         self.assertFalse(catalog["research_enabled"]["activation_available"])
         self.assertFalse(catalog["code_testing_enabled"]["activation_available"])
