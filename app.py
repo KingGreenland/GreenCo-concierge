@@ -1603,6 +1603,9 @@ class Handler(BaseHTTPRequestHandler):
                     cookies = SimpleCookie()
                     cookies.load(self.headers.get("Cookie", ""))
                     token = cookies[member_accounts.SESSION_COOKIE].value if member_accounts.SESSION_COOKIE in cookies else ""
+                    member_id = self.member_id()
+                    if member_id:
+                        member_identity.record_event(member_id, "logout")
                     member_accounts.revoke_session(token)
                     cookie = member_accounts.SESSION_COOKIE + "=; Max-Age=0; Path=/; Secure; HttpOnly; SameSite=Strict"
                     self.member_json_response(200, {"signed_out": True}, cookie)
@@ -1673,6 +1676,7 @@ class Handler(BaseHTTPRequestHandler):
                     if not isinstance(payload, dict):
                         raise ValueError("Invalid preferences.")
                     saved = member_accounts.update_preferences(member_id, payload.get("preferences"))
+                    member_identity.record_event(member_id, "profile.updated", "profile")
                     self.member_json_response(200, {"preferences": saved})
                     return
                 if path == "/api/member/emergency-profile" and self.command == "PUT":
