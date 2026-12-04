@@ -250,6 +250,11 @@ def store_file(member_id, project_id, filename, data, declared_content_type=None
     metadata, data = validate_upload(filename, data, declared_content_type)
     file_id = uuid.uuid4()
     with database.connection() as conn:
+        member = conn.execute("""
+            SELECT member_id FROM member_accounts WHERE member_id=%s::uuid FOR UPDATE
+        """, (member_id,)).fetchone()
+        if member is None:
+            return None
         project = conn.execute("""
             SELECT project_id FROM member_projects
             WHERE member_id=%s::uuid AND project_id=%s::uuid FOR UPDATE
