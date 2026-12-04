@@ -1,0 +1,42 @@
+import unittest
+from concierge_evolution_coordinator import assess_discrepancies, EvolutionRequestError
+
+class ConciergeEvolutionCoordinatorTests(unittest.TestCase):
+    def item(self, **updates):
+        value = {"id":"CORE-1","class":"implementation_gap","stage":"specified","title":"Missing module","detail":"The approved requirement has no implementation.","impact":5,"urgency":4,"confidence":5,"effort":2}
+        value.update(updates)
+        return value
+
+    def test_ranks_and_builds_specialist_work_package(self):
+        result = assess_discrepancies({"items":[self.item()]})
+        self.assertEqual(result["status"], "advisory_plan_only")
+        self.assertEqual(result["ranked_discrepancies"][0]["id"], "CORE-1")
+        self.assertEqual(result["work_packages"][0]["specialist"], "software_developer")
+        self.assertFalse(result["controls"]["source_changes"])
+        self.assertTrue(result["controls"]["human_approval_required"])
+
+    def test_higher_priority_is_ranked_first(self):
+        low = self.item(id="LOW", impact=1, urgency=1, confidence=1, effort=5)
+        high = self.item(id="HIGH", impact=5, urgency=5, confidence=5, effort=1)
+        result = assess_discrepancies({"items":[low, high]})
+        self.assertEqual([x["id"] for x in result["ranked_discrepancies"]], ["HIGH","LOW"])
+
+    def test_blocked_item_is_not_started(self):
+        result = assess_discrepancies({"items":[self.item(stage="blocked")]})
+        self.assertEqual(result["ranked_discrepancies"][0]["recommended_action"], "Record the blocker or approval needed; do not start implementation.")
+        self.assertEqual(result["work_packages"][0]["status"], "proposed_not_assigned")
+
+    def test_invalid_class_and_duplicate_ids_rejected(self):
+        with self.assertRaises(EvolutionRequestError):
+            assess_discrepancies({"items":[self.item(**{"class":"arbitrary"})]})
+        with self.assertRaises(EvolutionRequestError):
+            assess_discrepancies({"items":[self.item(),self.item()]})
+
+    def test_unbounded_or_boolean_scores_rejected(self):
+        with self.assertRaises(EvolutionRequestError):
+            assess_discrepancies({"items":[self.item(impact=True)]})
+        with self.assertRaises(EvolutionRequestError):
+            assess_discrepancies({"items":[self.item(urgency=9)]})
+
+if __name__ == "__main__":
+    unittest.main()
