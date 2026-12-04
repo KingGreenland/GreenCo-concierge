@@ -59,6 +59,28 @@ class SecureConciergeTransportTests(unittest.TestCase):
         with self.assertRaises(transport.SecureCommunicationError):
             transport._message_payload(payload, COMPANY, transport.concierge_id_for_company(COMPANY))
 
+    def test_message_validation_rejects_unhashable_type_and_control_characters(self):
+        payload = {
+            "message_id": "33333333-3333-4333-8333-333333333333",
+            "sender_matrix_id": "greenco-central",
+            "recipient_company_id": COMPANY,
+            "recipient_concierge_id": transport.concierge_id_for_company(COMPANY),
+            "message_type": [],
+            "reference_id": "customer-job-1",
+            "summary": "A safe summary",
+            "requested_action": "Review.",
+        }
+        with self.assertRaises(transport.SecureCommunicationError):
+            transport._message_payload(payload, COMPANY, transport.concierge_id_for_company(COMPANY))
+        payload["message_type"] = "quote_request"
+        payload["summary"] = "Hidden\\x00control"
+        with self.assertRaises(transport.SecureCommunicationError):
+            transport._message_payload(payload, COMPANY, transport.concierge_id_for_company(COMPANY))
+
+    def test_endpoint_role_must_be_a_supported_string(self):
+        with self.assertRaises(transport.SecureCommunicationError):
+            transport.create_or_rotate_endpoint(MEMBER, COMPANY, [])
+
     def test_hmac_signing_binds_method_path_timestamp_nonce_and_exact_body(self):
         body = b'{"example":"message"}'
         timestamp = str(int(time.time()))
