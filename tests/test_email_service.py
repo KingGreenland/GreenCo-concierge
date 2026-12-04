@@ -51,7 +51,8 @@ class EmailServiceTests(unittest.TestCase):
                 member_id="member-1", access_grant_id="grant-1", member_confirmed=True
             )
             smtp = smtp_cls.return_value.__enter__.return_value
-            self.assertEqual(result, {"sent": True, "provider": "smtp"})\n            authorize.assert_called_once_with("member-1", "grant-1", "external_api", "client@example.com", "send")
+            self.assertEqual(result, {"sent": True, "provider": "smtp"})
+            authorize.assert_called_once_with("member-1", "grant-1", "external_api", "client@example.com", "send")
             smtp.starttls.assert_called_once()
             smtp.login.assert_called_once_with("greenco", "not-a-real-secret")
             smtp.send_message.assert_called_once()
