@@ -100,10 +100,10 @@ class BusinessProjectValidationTests(unittest.TestCase):
 
     def test_business_brief_rejects_hidden_control_characters(self):
         for field, value in (
-            ("business_name", "Example\\x00 Manufacturing"),
-            ("title", "Inventory\\x7f manager"),
-            ("description", "Build a system\\x01 safely"),
-            ("requested_capabilities", ["Inventory\\x00"]),
+            ("business_name", "Example\x00 Manufacturing"),
+            ("title", "Inventory\x7f manager"),
+            ("description", "Build a system\x01 safely"),
+            ("requested_capabilities", ["Inventory\x00"]),
         ):
             with self.subTest(field=field):
                 payload = self.valid_brief()
