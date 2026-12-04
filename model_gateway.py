@@ -25,7 +25,7 @@ CONSENT_VERSION = "member-ai-processing-1.0"
 MAX_PROMPT_BYTES = 48_000
 MAX_OUTPUT_CHARS = 100_000
 MAX_DAILY_BUDGET_USD = Decimal("300.00")
-SUPPORTED_PROVIDERS = frozenset(("custom_json", "openai", "anthropic"))
+SUPPORTED_PROVIDERS = frozenset(("custom_json", "openai", "anthropic", "gemini"))
 
 
 class GatewayError(RuntimeError):
@@ -156,7 +156,7 @@ class _NoRedirect(HTTPRedirectHandler):
         return None
 
 
-def _post_json(config, payload, extra_headers=None, use_bearer=True):
+def _post_json(config, payload, extra_headers=None, use_bearer=True, url_override=None):
     parsed = _validate_config(config)
     try:
         ipaddress.ip_address(parsed.hostname)
@@ -172,8 +172,12 @@ def _post_json(config, payload, extra_headers=None, use_bearer=True):
         headers["Authorization"] = "Bearer " + config.api_key
     if extra_headers:
         headers.update(extra_headers)
+    target_url = url_override or config.api_url
+    target = urlsplit(target_url)
+    if target.scheme != "https" or target.hostname != parsed.hostname or target.query or target.fragment:
+        raise GatewayDisabled("The model adapter attempted to use an unapproved endpoint.")
     request = Request(
-        config.api_url,
+        target_url,
         data=json.dumps(payload, separators=(",", ":")).encode("utf-8"),
         headers=headers,
         method="POST",
@@ -293,11 +297,71 @@ class AnthropicMessagesProvider:
         return _validated_result("".join(parts), usage, self.config)
 
 
+class GeminiGenerateContentProvider:
+    """Google Gemini generateContent adapter using x-goog-api-key authentication."""
+
+    def __init__(self, config):
+        self.config = config
+
+    def complete(self, messages):
+        model = self.config.model_id
+        if not re.fullmatch(r"[A-Za-z0-9._-]{1,160}", model):
+            raise GatewayDisabled("The Gemini model identifier is invalid.")
+        system = "\n\n".join(
+            item["content"] for item in messages
+            if item.get("role") == "system"
+        )
+        contents = []
+        for item in messages:
+            role = item["role"]
+            if role == "system":
+                continue
+            contents.append({
+                "role": "model" if role == "assistant" else "user",
+                "parts": [{"text": item["content"]}],
+            })
+        if not contents:
+            raise ProviderResponseError("Gemini requires at least one user message.")
+        payload = {
+            "systemInstruction": {"parts": [{"text": system}]} if system else None,
+            "contents": contents,
+            "generationConfig": {"maxOutputTokens": self.config.max_output_tokens},
+        }
+        payload = {key: value for key, value in payload.items() if value is not None}
+        headers = {"x-goog-api-key": self.config.api_key}
+        endpoint = self.config.api_url.rstrip("/") + "/" + model + ":generateContent"
+        data = _post_json(self.config, payload, headers, use_bearer=False, url_override=endpoint)
+        candidates = data.get("candidates", [])
+        parts = []
+        finish_reason = None
+        if candidates:
+            candidate = candidates[0]
+            finish_reason = candidate.get("finishReason")
+            content = candidate.get("content", {})
+            for part in content.get("parts", []):
+                if isinstance(part, dict) and isinstance(part.get("text"), str):
+                    parts.append(part["text"])
+        if finish_reason not in ("STOP", "MAX_TOKENS"):
+            raise ProviderResponseError("Gemini did not return a completed text candidate.")
+        usage = data.get("usageMetadata")
+        if not isinstance(usage, dict):
+            raise ProviderResponseError("Gemini did not return token usage metadata.")
+        try:
+            input_tokens = int(usage["promptTokenCount"])
+            output_tokens = int(usage.get("candidatesTokenCount", 0)) + int(usage.get("thoughtsTokenCount", 0))
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ProviderResponseError("Gemini returned invalid token usage metadata.") from exc
+        return _validated_result("".join(parts), {
+            "input_tokens": input_tokens, "output_tokens": output_tokens,
+        }, self.config)
+
+
 def provider_for(config):
     providers = {
         "custom_json": HTTPJSONProvider,
         "openai": OpenAIResponsesProvider,
         "anthropic": AnthropicMessagesProvider,
+        "gemini": GeminiGenerateContentProvider,
     }
     provider = providers.get(config.provider_id)
     if provider is None:
