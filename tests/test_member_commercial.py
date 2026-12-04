@@ -226,5 +226,31 @@ class MemberCommercialTests(unittest.TestCase):
         )
 
 
+    def test_base_license_provisioning_takes_member_lock_before_check_and_insert(self):
+        member_id = "00000000-0000-0000-0000-000000000001"
+        license_id = "00000000-0000-0000-0000-000000000002"
+        conn = MagicMock()
+        lookup = MagicMock()
+        lookup.fetchone.return_value = None
+        insert = MagicMock()
+        insert.fetchone.return_value = {"license_id": license_id}
+        conn.execute.side_effect = [MagicMock(), lookup, insert]
+        manager = MagicMock()
+        manager.__enter__.return_value = conn
+        with patch("member_commercial.initialize"), patch(
+            "member_commercial.database.connection", return_value=manager
+        ), patch("member_identity.record_event") as record_event:
+            result = member_commercial.ensure_member(member_id)
+        self.assertEqual(result, license_id)
+        lock_sql, lock_params = conn.execute.call_args_list[0].args
+        self.assertIn("pg_advisory_xact_lock", lock_sql)
+        self.assertEqual(lock_params, ("greenco:base-license:" + member_id,))
+        lookup_sql = conn.execute.call_args_list[1].args[0]
+        insert_sql = conn.execute.call_args_list[2].args[0]
+        self.assertIn("SELECT license_id", lookup_sql)
+        self.assertIn("INSERT INTO member_licenses", insert_sql)
+        record_event.assert_called_once()
+
+
 if __name__ == "__main__":
     unittest.main()
