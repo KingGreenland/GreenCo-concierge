@@ -643,8 +643,10 @@ def capability_status():
         _validate_config(config)
         ready = True
         reason = "owner_approved_and_configured"
-    except (GatewayError, ValueError):
-        reason = "invalid_or_unapproved_configuration"
+    except GatewayError as exc:
+        reason = exc.code
+    except ValueError:
+        reason = "invalid_configuration"
     try:
         allowed = bool(
             config.api_url and config.allowed_hosts and urlsplit(config.api_url).hostname
