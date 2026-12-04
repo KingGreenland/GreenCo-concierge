@@ -36,7 +36,7 @@ function readCast(){
  image_source:el.querySelector(".source").value,is_real_person:el.querySelector(".real-person").checked,
  image_rights_confirmed:el.querySelector(".rights").checked,likeness_consent:el.querySelector(".likeness").checked,
  use_voice:el.querySelector(".use-voice").checked,voice_consent:el.querySelector(".voice-consent").checked,
- asset_id:""
+ asset_id:el.dataset.stockIndex!==undefined?"greenco-stock-portrait-"+el.dataset.stockIndex:""
  }));
 }
 $("create-plan").onclick=async()=>{
