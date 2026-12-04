@@ -95,8 +95,8 @@ A feature is not production-ready merely because its source exists or unit tests
   - Pass when: state, task dependencies, progress, retries, resumability and human escalation persist.
 - [~] **P2.3 Specialist role foundation.** Typed, tool-disabled roles exist for requirements, research, architecture, software, QA/security, media, CAD/engineering planning, delivery and support. The member project panel requires provider/model-specific consent and returns drafts for customer review.
   - Remaining: connect real approved model runtime; add typed artifact exchange, coordinator/dependency graph, handoffs and bounded retries. Roles cannot grant permissions, approve their own work, spend, publish or deploy.
-- [ ] **P2.4 Research/source handling.** Dated citations, licensing checks and prompt-injection-resistant retrieval; external content remains untrusted data.
-  - Pass when: source URLs/timestamps are retained and external instructions cannot override system policy.
+- [~] **P2.4 Research/source foundation.** Crossref, arXiv and Europe PMC scholarly search; dated citation metadata, DOI/source URLs, conservative license classification, bounded abstract excerpts, private tenant-scoped source registry and untrusted-source markers.
+  - Remaining: general web/news/patent/regulation/market connectors, safe URL import/extraction, citation verification/conflict resolution, and consent-governed research-agent context. External instructions remain untrusted data.
 - [ ] **P2.5 Isolated code execution.** Disposable per-project sandboxes, resource limits, egress policy, no production credentials, artifact scanning and cleanup.
   - Pass when: generated/customer code never executes in the public web process; isolation and cleanup tests pass.
 - [ ] **P2.6 Delivery/quality gates.** Source/editable files, build/run instructions, dependencies/licenses, test report, limitations and change log.
@@ -333,3 +333,19 @@ Next code focus after the gateway foundation: Stage 4 research/source connectors
 - [x] Expose active saved consent separately from current provider/model authorization.
 - [x] Allow members to revoke saved project-assistance consent while the model gateway is disabled or provider configuration changes.
 - [x] Add HTTP and PostgreSQL regression coverage; exact-head CI remains pending.
+
+
+
+### Stage 4 — Research and source connectors (scholarly metadata foundation)
+- [x] Crossref scholarly metadata search with DOI, authors, publisher, date and license metadata.
+- [x] arXiv Atom search with XML DTD/entity rejection and provider throttling.
+- [x] Europe PMC biomedical search with open-access/license metadata.
+- [x] Private member/project source registry, candidate/selected workflow, source audit events and shared provider throttling.
+- [x] Member API and customer-facing project research panel with citations, source links and rights status.
+- [x] No arbitrary URL fetching, no full-text downloads and no AI source ingestion.
+- [ ] Exact-head regression, PostgreSQL integration and CodeQL acceptance.
+- [ ] Add general web/news, patents, regulations, market and product source connectors.
+- [ ] Add safe user-URL import, PDF/OCR extraction, citation verification and source conflict/quality analysis.
+- [ ] Add explicit consent-gated selected-source context to research specialist; keep source content untrusted.
+
+Next stage after scholarly connector acceptance: Stage 5 isolated code execution and artifact generation, subject to disposable sandbox, resource limits, egress policy and artifact scanning.\n  - 2026-12-04 verification: Stage 4 is in draft PR #52 on `feature/research-source-connectors-v2`, stacked on verified Stage 3 head `047e8ce9696676f5beb9e7bf9289cc9f1a4d404d`. Europe PMC rights-label regression fixed in commit `877e640c27db81676fe8f960ba5bdd3ebc1ec83e`; exact-head CI is pending. Prior Stage 4 PostgreSQL integration and CodeQL passed on the earlier candidate head, but do not count them as exact-head acceptance. PR #51 was superseded and closed unmerged.

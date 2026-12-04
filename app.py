@@ -28,6 +28,7 @@ import member_projects
 import project_files
 import model_gateway
 import specialist_agents
+import project_research
 import concierge_evolution
 import connectivity_suggestions
 import email_service
@@ -439,6 +440,34 @@ class Handler(BaseHTTPRequestHandler):
                 })
             except Exception:
                 self.member_json_response(503, {"error": "AI assistant status is temporarily unavailable"})
+            return
+        project_sources_match = re.fullmatch(r"/api/member/projects/([0-9a-fA-F-]{36})/sources", path)
+        if project_sources_match:
+            if not self.same_origin_request():
+                self.member_json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if rate_limited(self.client_address[0], bucket_name="member-project-sources-read", maximum=30):
+                self.member_json_response(429, {"error": "Research source request limit reached"})
+                return
+            try:
+                member_accounts.initialize()
+                member_id = self.member_id()
+                if not member_id:
+                    self.member_json_response(401, {"error": "Sign in to access project research sources"})
+                    return
+                member_projects.initialize()
+                project_research.initialize()
+                project_id = project_sources_match.group(1)
+                sources = project_research.list_project_sources(member_id, project_id)
+                if sources is None:
+                    self.member_json_response(404, {"error": "Project not found"})
+                else:
+                    self.member_json_response(200, {
+                        "sources": sources,
+                        "capabilities": project_research.capability_status(),
+                    })
+            except Exception:
+                self.member_json_response(503, {"error": "Project research sources are temporarily unavailable"})
             return
         project_file_match = re.fullmatch(r"/api/member/projects/([0-9a-fA-F-]{36})/files(?:/([0-9a-fA-F-]{36}))?", path)
         if project_file_match:
@@ -1955,6 +1984,68 @@ class Handler(BaseHTTPRequestHandler):
                 self.member_json_response(400, {"error": "The AI assistant request is invalid"})
             except Exception:
                 self.member_json_response(503, {"error": "AI assistant could not complete the request"})
+            return
+        project_research_search_match = re.fullmatch(r"/api/member/projects/([0-9a-fA-F-]{36})/research/search", path)
+        project_source_select_match = re.fullmatch(r"/api/member/projects/([0-9a-fA-F-]{36})/sources/([0-9a-fA-F-]{36})/select", path)
+        project_source_delete_match = re.fullmatch(r"/api/member/projects/([0-9a-fA-F-]{36})/sources/([0-9a-fA-F-]{36})", path)
+        if (self.command == "POST" and (project_research_search_match or project_source_select_match)) or (self.command == "DELETE" and project_source_delete_match):
+            if not self.same_origin_request():
+                self.member_json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            bucket = "member-project-research-search" if project_research_search_match else "member-project-research-change"
+            maximum = 3 if project_research_search_match else 12
+            if rate_limited(self.client_address[0], bucket_name=bucket, maximum=maximum):
+                self.member_json_response(429, {"error": "Project research request limit reached"})
+                return
+            try:
+                member_accounts.initialize()
+                member_id = self.member_id()
+                if not member_id:
+                    self.member_json_response(401, {"error": "Sign in to manage project research"})
+                    return
+                member_projects.initialize()
+                project_research.initialize()
+                if self.command == "DELETE" and project_source_delete_match:
+                    project_id, source_id = project_source_delete_match.groups()
+                    deleted = project_research.delete_project_source(member_id, project_id, source_id)
+                    if not deleted:
+                        self.member_json_response(404, {"error": "Project research source not found"})
+                    else:
+                        self.member_json_response(200, {"deleted": True})
+                    return
+                payload = self.read_json(12000)
+                if not isinstance(payload, dict):
+                    self.member_json_response(400, {"error": "A valid research request is required"})
+                    return
+                if project_research_search_match:
+                    project_id = project_research_search_match.group(1)
+                    sources = project_research.search_project_sources(
+                        member_id, project_id, payload.get("provider"),
+                        payload.get("query"), payload.get("limit", 5)
+                    )
+                    if sources is None:
+                        self.member_json_response(404, {"error": "Project not found"})
+                    else:
+                        self.member_json_response(200, {"sources": sources})
+                    return
+                project_id, source_id = project_source_select_match.groups()
+                selected = payload.get("selected")
+                if not isinstance(selected, bool):
+                    self.member_json_response(400, {"error": "Choose whether to add this source to the project"})
+                    return
+                updated = project_research.select_project_source(member_id, project_id, source_id, selected)
+                if not updated:
+                    self.member_json_response(404, {"error": "Project research source not found"})
+                else:
+                    self.member_json_response(200, {"selected": selected})
+            except project_research.ResearchRateLimit as exc:
+                self.member_json_response(429, {"error": str(exc), "retry_after": exc.retry_after})
+            except project_research.research_connectors.ResearchProviderError as exc:
+                self.member_json_response(502, {"error": str(exc)})
+            except (ValueError, TypeError):
+                self.member_json_response(400, {"error": "The project research request is invalid"})
+            except Exception:
+                self.member_json_response(503, {"error": "Project research could not complete the request"})
             return
         project_file_upload_match = re.fullmatch(r"/api/member/projects/([0-9a-fA-F-]{36})/files", path)
         project_file_delete_match = re.fullmatch(r"/api/member/projects/([0-9a-fA-F-]{36})/files/([0-9a-fA-F-]{36})", path)

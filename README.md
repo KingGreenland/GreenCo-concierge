@@ -343,3 +343,8 @@ The member workspace now accepts private project attachments across common image
 The member project workspace now includes a provider-neutral model gateway foundation with OpenAI Responses, Anthropic Messages and Google Gemini adapters, a generic GreenCo JSON adapter, owner-only provider/spend approval gates, exact HTTPS host allowlisting, token and spend limits, global and per-member PostgreSQL usage budgets, and provider/model-specific member consent. Each project includes a specialist assistant panel for requirements, research, architecture, software, QA/security, media, CAD planning, delivery and support.
 
 This remains disabled by default. No provider credentials, spend approval or live provider call is configured. The usage ledger records token/cost metadata but not prompts or outputs. Specialist roles have no external tools, cannot access attachments, and cannot execute code, send messages, publish, deploy or control equipment. See [MODEL_GATEWAY.md](MODEL_GATEWAY.md).
+
+
+## Project research and source citations
+
+Member projects include a scholarly research panel backed by Crossref, arXiv and Europe PMC. Search results are saved as private project citations with DOI/source links, publication metadata, conservative license status and short abstract excerpts. The connectors do not fetch arbitrary URLs or full text; external source text remains untrusted and is not sent to the AI gateway. See [RESEARCH_CONNECTORS.md](RESEARCH_CONNECTORS.md).

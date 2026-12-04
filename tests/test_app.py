@@ -384,6 +384,83 @@ class ConciergeHTTPTests(unittest.TestCase):
             self.assertEqual(data["code"], "gateway_disabled")
             connection.close()
 
+    def test_member_project_research_search_requires_authenticated_member(self):
+        project_id = "22222222-2222-4222-8222-222222222222"
+        payload = json.dumps({"provider": "crossref", "query": "modular systems", "limit": 5}).encode()
+        with patch.object(app.member_accounts, "initialize"), patch.object(app.member_projects, "initialize"), patch.object(app.project_research, "initialize"), patch.object(Handler, "member_id", return_value=None), patch("app.rate_limited", return_value=False), patch.object(app.project_research, "search_project_sources") as search:
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("POST", "/api/member/projects/" + project_id + "/research/search", body=payload, headers={"Content-Type": "application/json", "Content-Length": str(len(payload)), "Origin": self.base_url})
+            response = connection.getresponse()
+            data = json.loads(response.read())
+            self.assertEqual(response.status, 401)
+            self.assertIn("Sign in", data["error"])
+            search.assert_not_called()
+            connection.close()
+
+    def test_member_project_research_search_uses_authenticated_owner_and_provider(self):
+        member_id = "11111111-1111-4111-8111-111111111111"
+        project_id = "22222222-2222-4222-8222-222222222222"
+        sources = [{"source_id": "33333333-3333-4333-8333-333333333333", "title": "A Study", "status": "candidate"}]
+        payload = json.dumps({"provider": "crossref", "query": "modular systems", "limit": 4}).encode()
+        with patch.object(app.member_accounts, "initialize"), patch.object(app.member_projects, "initialize"), patch.object(app.project_research, "initialize"), patch.object(Handler, "member_id", return_value=member_id), patch.object(app.project_research, "search_project_sources", return_value=sources) as search, patch("app.rate_limited", return_value=False):
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("POST", "/api/member/projects/" + project_id + "/research/search", body=payload, headers={"Content-Type": "application/json", "Content-Length": str(len(payload)), "Origin": self.base_url})
+            response = connection.getresponse()
+            data = json.loads(response.read())
+            self.assertEqual(response.status, 200)
+            self.assertEqual(data["sources"], sources)
+            search.assert_called_once_with(member_id, project_id, "crossref", "modular systems", 4)
+            connection.close()
+
+    def test_member_project_research_source_selection_and_delete_are_owner_scoped(self):
+        member_id = "11111111-1111-4111-8111-111111111111"
+        project_id = "22222222-2222-4222-8222-222222222222"
+        source_id = "33333333-3333-4333-8333-333333333333"
+        payload = json.dumps({"selected": True}).encode()
+        with patch.object(app.member_accounts, "initialize"), patch.object(app.member_projects, "initialize"), patch.object(app.project_research, "initialize"), patch.object(Handler, "member_id", return_value=member_id), patch.object(app.project_research, "select_project_source", return_value=True) as select, patch("app.rate_limited", return_value=False):
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("POST", "/api/member/projects/" + project_id + "/sources/" + source_id + "/select", body=payload, headers={"Content-Type": "application/json", "Content-Length": str(len(payload)), "Origin": self.base_url})
+            response = connection.getresponse()
+            data = json.loads(response.read())
+            self.assertEqual(response.status, 200)
+            self.assertTrue(data["selected"])
+            select.assert_called_once_with(member_id, project_id, source_id, True)
+            connection.close()
+
+        with patch.object(app.member_accounts, "initialize"), patch.object(app.member_projects, "initialize"), patch.object(app.project_research, "initialize"), patch.object(Handler, "member_id", return_value=member_id), patch.object(app.project_research, "delete_project_source", return_value=True) as delete, patch("app.rate_limited", return_value=False):
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("DELETE", "/api/member/projects/" + project_id + "/sources/" + source_id, headers={"Origin": self.base_url})
+            response = connection.getresponse()
+            data = json.loads(response.read())
+            self.assertEqual(response.status, 200)
+            self.assertTrue(data["deleted"])
+            delete.assert_called_once_with(member_id, project_id, source_id)
+            connection.close()
+
+    def test_member_workspace_page_exposes_research_source_panel(self):
+        status, _, body = self.get("/member")
+        page = body.decode("utf-8")
+        self.assertEqual(status, 200)
+        self.assertIn("Research sources", page)
+        self.assertIn("Crossref scholarly works", page)
+        self.assertIn("arXiv preprints", page)
+        self.assertIn("Europe PMC biomedical", page)
+        self.assertIn("Add to research plan", page)
+
+    def test_member_project_sources_list_requires_authenticated_owner(self):
+        member_id = "11111111-1111-4111-8111-111111111111"
+        project_id = "22222222-2222-4222-8222-222222222222"
+        sources = [{"source_id": "33333333-3333-4333-8333-333333333333", "title": "Reference"}]
+        with patch.object(app.member_accounts, "initialize"), patch.object(app.member_projects, "initialize"), patch.object(app.project_research, "initialize"), patch.object(Handler, "member_id", return_value=member_id), patch.object(app.project_research, "list_project_sources", return_value=sources) as listing, patch.object(app.project_research, "capability_status", return_value={"providers": []}), patch("app.rate_limited", return_value=False):
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("GET", "/api/member/projects/" + project_id + "/sources")
+            response = connection.getresponse()
+            data = json.loads(response.read())
+            self.assertEqual(response.status, 200)
+            self.assertEqual(data["sources"], sources)
+            listing.assert_called_once_with(member_id, project_id)
+            connection.close()
+
     def test_federation_peer_registry_requires_owner_authentication(self):
         with patch.object(Handler, "authorized", return_value=False):
             connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
