@@ -22,7 +22,7 @@ PROFILES = {
 MAX_SCENES = 24
 MAX_SCENE_SECONDS = 60
 MAX_TOTAL_SECONDS = 180
-ALLOWED_IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff"}
+ALLOWED_IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff", ".ppm"}
 ALLOWED_AUDIO_SUFFIXES = {".wav", ".mp3", ".m4a", ".aac", ".ogg", ".flac"}
 
 
