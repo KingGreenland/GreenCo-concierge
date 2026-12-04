@@ -613,3 +613,14 @@ This section supersedes any older status statements elsewhere in this document t
 - Added PostgreSQL integration tests for approved-project gating, clean scan requirement, Python-only restriction, job lifecycle and member isolation; added HTTP authentication tests for run/history endpoints.
 - Important remaining boundary: execution is synchronous in the request thread; background queue, cancellation, idempotency, stale-job recovery, artifact transfer/scanning/quarantine/downloads and UI run/history controls are still pending. ClamAV must report clean before uploaded source can run; unscanned files remain quarantined.
 - Exact-head regression, PostgreSQL integration and CodeQL checks are pending on the latest branch head. No live sandbox has been created or billed; provider flags remain disabled.
+
+
+### 2026-12-04 — Stage 6 member-reviewed delivery quality gates
+
+- Added `delivery_manifests.py` with PostgreSQL-backed, member/project-scoped delivery records and immutable file-reference rows that prevent deletion of files retained by a delivery.
+- Manifest validation requires clean-scanned files with matching SHA-256, explicit file roles, build/run instructions, declared dependencies/licenses, a clean test report file, zero failing tests, limitations, change log and acceptance criteria. Code deliverables require at least one passing test.
+- Added member-scoped delivery list/detail, submission, explicit acceptance and rejection APIs. Acceptance updates the project from `review` to `delivered` only after an explicit member confirmation and rechecks file scan/hash status under lock.
+- Customer acceptance explicitly does not authorize IP clearance, production/manufacturing, public publishing, vendor handoff or deployment. Declared dependencies/licenses are not independently verified.
+- Added PostgreSQL integration tests for clean scan/hash checks, failing-test rejection, unique versions, owner isolation and explicit acceptance; added HTTP authentication tests.
+- Added `DELIVERY_MANIFESTS.md`. Actual build/package artifacts, downloadable bundles, UI authoring/review, independent license verification and IP release integration remain incomplete.
+- This work is on the Stage 5 development branch and shares its exact-head CI queue. No merge, deployment or paid resource was created.
