@@ -339,6 +339,7 @@ class ConciergeHTTPTests(unittest.TestCase):
             self.assertFalse(data["consent"])
             self.assertEqual(data["specialists"], specialists)
             self.assertFalse(data["attachments_available_to_ai"])
+            self.assertTrue(data["consent_revocable"])
             connection.close()
 
     def test_member_ai_consent_records_authenticated_member_choice(self):
