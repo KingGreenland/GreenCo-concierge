@@ -116,13 +116,16 @@ def calculate_greenmail_commission(payload):
 
     def amount(key):
         value = payload.get(key, "0")
+        value_text = str(value)
+        if len(value_text) > 64:
+            raise GameReleaseError(f"{key} exceeds the supported amount length.")
         try:
-            result = Decimal(str(value))
-        except (InvalidOperation, ValueError):
-            raise GameReleaseError(f"{key} must be a valid non-negative amount.")
-        if not result.is_finite() or result < 0:
-            raise GameReleaseError(f"{key} must be a valid non-negative amount.")
-        return result.quantize(quantum, rounding=ROUND_HALF_UP)
+            result = Decimal(value_text)
+            if not result.is_finite() or result < 0:
+                raise GameReleaseError(f"{key} must be a valid non-negative amount.")
+            return result.quantize(quantum, rounding=ROUND_HALF_UP)
+        except InvalidOperation:
+            raise GameReleaseError(f"{key} is outside the supported currency precision.") from None
 
     def display(value):
         return f"{value:.{exponent}f}"
