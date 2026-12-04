@@ -248,3 +248,12 @@ This section supersedes earlier descriptions of PR #28, PR #29/#30 and the centr
 - Against main head 7a426065, the candidate is 369 commits ahead and 26 behind, with 127 changed files and 15,156 changed lines; PR #34 is dirty/unmergeable and draft.
 - No exact-head test or CodeQL result is confirmed for 7e60aba7. Older passing runs do not transfer to this head.
 - No main merge or Render deployment occurred. The last recorded Render deployment remains adf890145e3d02b17b464e57754a200738d15957; the live environment has not been re-verified in this session.
+
+
+### December 4 — governed self-improvement recovery
+
+- PR #11's evolution_governance.py, tests and documentation are now recovered into the consolidated candidate; PR #11 remains a separate open direct-to-main PR and must not be merged independently.
+- self_improvement.py is integrated with the shared policy. Proposals require evidence, affected areas, risk level, reversibility, required tests and rollback plan. The application review route supplies the authenticated human identity; the author cannot approve its own proposal; approval requires tests_passed.
+- Sensitive payment, finance, security, privacy, production and legal areas are blocked from this workflow. Approval is only for an isolated build; deployment_authorized remains false. Canary eligibility is report-only and requires owner pre-authorization, monitoring and rollback verification.
+- Still missing: durable learning/proposal persistence, model-backed gap analysis, isolated sandbox execution, provider-backed code generation, automated test runners, staging, production monitoring and rollback automation.
+- The exact consolidated candidate head has not yet passed a fresh full regression/CodeQL run. Do not mark the governance feature production-ready based only on source presence.
