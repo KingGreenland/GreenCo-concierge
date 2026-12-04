@@ -7,7 +7,7 @@ import clamd_scanner
 
 
 class FakeSocket:
-    def __init__(self, response=b"stream: OK\\x00"):
+    def __init__(self, response=b"stream: OK\x00"):
         self.response = response
         self.sent = []
         self.closed = False
@@ -41,21 +41,21 @@ class ClamDScannerTests(unittest.TestCase):
             self.assertEqual(clamd_scanner._private_addresses("clamd.internal", 3310), [record])
 
     def test_interprets_clean_and_infected_results(self):
-        self.assertEqual(clamd_scanner._interpret_response(b"stream: OK\\x00")["status"], "clean")
+        self.assertEqual(clamd_scanner._interpret_response(b"stream: OK\x00")["status"], "clean")
         with self.assertRaises(clamd_scanner.MalwareDetected):
-            clamd_scanner._interpret_response(b"stream: Test-Signature FOUND\\x00")
+            clamd_scanner._interpret_response(b"stream: Test-Signature FOUND\x00")
         with self.assertRaises(clamd_scanner.ScannerUnavailable):
-            clamd_scanner._interpret_response(b"stream: ERROR\\x00")
+            clamd_scanner._interpret_response(b"stream: ERROR\x00")
 
     def test_streams_file_using_bounded_instream_chunks(self):
         fake = FakeSocket()
         with patch.object(clamd_scanner, "_connect", return_value=fake):
             result = clamd_scanner.scan_bytes(b"hello world")
         self.assertEqual(result["status"], "clean")
-        self.assertEqual(fake.sent[0], b"zINSTREAM\\x00")
+        self.assertEqual(fake.sent[0], b"zINSTREAM\x00")
         self.assertEqual(fake.sent[1], struct.pack("!I", 11))
         self.assertEqual(fake.sent[2], b"hello world")
-        self.assertEqual(fake.sent[3], b"\\x00\\x00\\x00\\x00")
+        self.assertEqual(fake.sent[3], b"\x00\x00\x00\x00")
         self.assertTrue(fake.closed)
 
     def test_rejects_empty_or_oversized_content(self):
