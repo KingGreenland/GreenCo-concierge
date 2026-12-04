@@ -35,3 +35,7 @@ Member-facing commercial data is read-only and returned only for the signed-in m
 
 ## Runtime setup and migration
 The commercial module creates its PostgreSQL tables idempotently when a member registers or opens their profile. It depends on the existing `DATABASE_URL` and `member_accounts` table. Deploy only after the full test suite, migration review, tenant-isolation checks and security review pass. This branch is not a production release.
+
+
+## Expiry reporting
+- Member and owner license listings report an active entitlement as `expired` when its expiry timestamp has passed; permission checks already reject it at the database layer.
