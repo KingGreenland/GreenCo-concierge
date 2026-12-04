@@ -154,6 +154,40 @@ class MemberCommercialTests(unittest.TestCase):
                 )
         self.assertEqual(conn.execute.call_count, 1)
 
+    def test_member_identifiers_and_license_audit_fields_are_strict(self):
+        with patch("member_commercial.database.connection") as connection:
+            self.assertFalse(member_commercial.has_permission("not-a-uuid", "creator.plan"))
+            connection.assert_not_called()
+        with self.assertRaises(member_commercial.CommercialAccessError):
+            member_commercial.ensure_member("not-a-uuid")
+        with self.assertRaises(member_commercial.CommercialAccessError):
+            member_commercial.grant_license(
+                "00000000-0000-0000-0000-000000000001", "greenco.pro",
+                ["workspace.read"], "Owner\x00Name", "approval-123",
+                terms_version="v1", agreement_ref="signed-1",
+            )
+
+    def test_commercial_event_bounds_bigint_and_metadata_types(self):
+        member = "00000000-0000-0000-0000-000000000001"
+        with self.assertRaises(member_commercial.CommercialAccessError):
+            member_commercial.record_commercial_event(
+                member, "sale-event-0006", "sale.attributed", "vendor_sale",
+                gross_amount_minor=9_223_372_036_854_775_808,
+                commission_base_minor=1, currency="USD",
+            )
+        with self.assertRaises(member_commercial.CommercialAccessError):
+            member_commercial.record_commercial_event(
+                member, "sale-event-0007", "sale.attributed", "vendor_sale",
+                gross_amount_minor=100, commission_base_minor=100,
+                currency="USD", metadata=[],
+            )
+        with self.assertRaises(member_commercial.CommercialAccessError):
+            member_commercial.record_commercial_event(
+                member, "sale-event-0008", "sale.attributed", "vendor_sale",
+                source_ref=[], gross_amount_minor=100, commission_base_minor=100,
+                currency="USD",
+            )
+
     def test_creation_and_communication_are_distinct_associations(self):
         with patch("member_commercial.record_commercial_event", side_effect=["c1", "m1"]) as record:
             self.assertEqual(member_commercial.associate_creation("member", "creation-1"), "c1")
