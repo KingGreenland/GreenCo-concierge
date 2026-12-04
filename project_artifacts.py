@@ -48,6 +48,12 @@ def initialize():
             )
         """)
         conn.execute("CREATE INDEX IF NOT EXISTS member_project_artifacts_owner_idx ON member_project_artifacts(member_id, project_id, created_at DESC)")
+        conn.execute("ALTER TABLE member_project_artifacts ADD COLUMN IF NOT EXISTS scan_attempts INTEGER NOT NULL DEFAULT 0")
+        conn.execute("ALTER TABLE member_project_artifacts ADD COLUMN IF NOT EXISTS scan_claimed_at TIMESTAMPTZ")
+        conn.execute("ALTER TABLE member_project_artifacts ADD COLUMN IF NOT EXISTS scan_error TEXT")
+        conn.execute("ALTER TABLE member_project_artifacts ADD COLUMN IF NOT EXISTS scanner_version VARCHAR(120)")
+        conn.execute("ALTER TABLE member_project_artifacts ADD COLUMN IF NOT EXISTS scanned_at TIMESTAMPTZ")
+        conn.execute("CREATE INDEX IF NOT EXISTS member_project_artifacts_scan_queue_idx ON member_project_artifacts(security_status, scan_claimed_at, created_at)")
         conn.execute("CREATE INDEX IF NOT EXISTS member_project_artifacts_path_idx ON member_project_artifacts(member_id, project_id, relative_path, version DESC)")
 
 
@@ -132,7 +138,7 @@ def create_artifact(member_id, project_id, filename, data, source="user"):
             )
             RETURNING artifact_id, member_id, project_id, filename, relative_path,
                       artifact_type, content_type, size_bytes, sha256, version,
-                      status, source, security_status, created_at, updated_at
+                      status, source, security_status, scan_attempts, scan_error, scanner_version, scanned_at, created_at, updated_at
         """, (
             artifact_id, member_id, project_id, metadata["original_filename"],
             metadata["original_filename"], artifact_type, metadata["content_type"],
@@ -164,7 +170,7 @@ def list_artifacts(member_id, project_id):
         rows = conn.execute("""
             SELECT artifact_id, member_id, project_id, filename, relative_path,
                    artifact_type, content_type, size_bytes, sha256, version,
-                   status, source, security_status, created_at, updated_at
+                   status, source, security_status, scan_attempts, scan_error, scanner_version, scanned_at, created_at, updated_at
             FROM member_project_artifacts
             WHERE member_id=%s::uuid AND project_id=%s::uuid
             ORDER BY relative_path ASC, version DESC
@@ -184,11 +190,81 @@ def get_artifact(member_id, project_id, artifact_id):
         row = conn.execute("""
             SELECT artifact_id, member_id, project_id, filename, relative_path,
                    artifact_type, content_type, size_bytes, sha256, version,
-                   status, source, security_status, content, created_at, updated_at
+                   status, source, security_status, scan_attempts, scan_error, scanner_version, scanned_at, content, created_at, updated_at
             FROM member_project_artifacts
             WHERE member_id=%s::uuid AND project_id=%s::uuid AND artifact_id=%s::uuid
         """, (member_id, project_id, artifact_id)).fetchone()
+    if row is None or row["security_status"] == "rejected":
+        return None
     return _artifact_dict(row, include_content=True)
+
+
+def claim_scan_batch(limit=10):
+    """Claim a bounded batch of unscanned artifacts using expiring leases."""
+    if not isinstance(limit, int) or isinstance(limit, bool):
+        limit = 10
+    limit = max(1, min(limit, 20))
+    initialize()
+    with database.connection() as conn:
+        rows = conn.execute("""
+            WITH candidates AS (
+                SELECT artifact_id FROM member_project_artifacts
+                WHERE security_status='unscanned' AND scan_attempts < 3
+                  AND (scan_claimed_at IS NULL OR scan_claimed_at < NOW() - INTERVAL '10 minutes')
+                ORDER BY created_at, artifact_id
+                LIMIT %s
+                FOR UPDATE SKIP LOCKED
+            )
+            UPDATE member_project_artifacts AS artifacts
+            SET scan_claimed_at=NOW(), scan_attempts=artifacts.scan_attempts + 1,
+                scan_error=NULL
+            FROM candidates
+            WHERE artifacts.artifact_id=candidates.artifact_id
+            RETURNING artifacts.artifact_id, artifacts.project_id,
+                      artifacts.member_id, artifacts.content
+        """, (limit,)).fetchall()
+    return [{
+        "artifact_id": str(row["artifact_id"]),
+        "project_id": str(row["project_id"]),
+        "member_id": str(row["member_id"]),
+        "content": bytes(row["content"]),
+    } for row in rows]
+
+
+def record_scan_result(artifact_id, status, scanner_version=None, error_summary=None):
+    """Record a scanner verdict; scanner failures always leave the artifact unscanned."""
+    if status not in ("clean", "rejected", "unscanned"):
+        raise ValueError("Unsupported artifact security scan result.")
+    if scanner_version is not None:
+        scanner_version = str(scanner_version)[:120]
+    if error_summary is not None:
+        import re
+        error_summary = re.sub(r"[\\x00-\\x1f\\x7f]", " ", str(error_summary))[:500]
+    try:
+        artifact_id = str(uuid.UUID(str(artifact_id)))
+    except (ValueError, TypeError, AttributeError) as exc:
+        raise ValueError("Invalid artifact reference.") from exc
+    with database.connection() as conn:
+        row = conn.execute("""
+            UPDATE member_project_artifacts
+            SET security_status=%s, scan_claimed_at=NULL, scanner_version=%s,
+                scan_error=%s,
+                scanned_at=CASE WHEN %s IN ('clean', 'rejected') THEN NOW() ELSE NULL END,
+                updated_at=NOW()
+            WHERE artifact_id=%s::uuid AND security_status='unscanned'
+              AND scan_claimed_at IS NOT NULL
+            RETURNING project_id, member_id, filename
+        """, (status, scanner_version, error_summary, status, artifact_id)).fetchone()
+        if row is None:
+            return False
+        conn.execute("""
+            INSERT INTO member_project_events(project_id, member_id, event_type, note)
+            VALUES (%s::uuid, %s::uuid, %s, %s)
+        """, (
+            row["project_id"], row["member_id"], "artifact_scan_" + status,
+            "Artifact security scan result: " + status + ": " + row["filename"][:200],
+        ))
+    return True
 
 
 def set_artifact_status(member_id, project_id, artifact_id, status, member_approved=False):
