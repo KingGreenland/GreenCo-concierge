@@ -778,6 +778,9 @@ class Handler(BaseHTTPRequestHandler):
         peer_message_match = re.fullmatch(r"/api/admin/federation/peers/([0-9a-fA-F-]{36})/messages", path)
         peer_revoke_match = re.fullmatch(r"/api/admin/federation/peers/([0-9a-fA-F-]{36})", path)
         if path == "/api/admin/federation/peers":
+            if self.command != "POST":
+                self.json_response(405, {"error": "Method not allowed"})
+                return
             if not self.same_origin_request():
                 self.json_response(403, {"error": "Cross-origin request rejected"})
                 return
@@ -817,6 +820,9 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(503, {"error": "Federation peer could not be revoked"})
             return
         if peer_message_match:
+            if self.command != "POST":
+                self.json_response(405, {"error": "Method not allowed"})
+                return
             if not self.same_origin_request():
                 self.json_response(403, {"error": "Cross-origin request rejected"})
                 return
