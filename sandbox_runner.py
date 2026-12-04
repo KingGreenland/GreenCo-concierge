@@ -159,7 +159,11 @@ def execute_python(source: str, *, on_created=None, should_cancel=None) -> dict:
         )
     if not isinstance(source, str) or not source.strip():
         raise SandboxExecutionError("Source code is required.")
-    if len(source.encode("utf-8")) > MAX_SOURCE_BYTES:
+    try:
+        source_size = len(source.encode("utf-8"))
+    except UnicodeEncodeError:
+        raise SandboxExecutionError("Source code contains invalid Unicode text.") from None
+    if source_size > MAX_SOURCE_BYTES:
         raise SandboxExecutionError("Source code exceeds the sandbox size limit.")
     try:
         return asyncio.run(_execute_async(source, on_created=on_created, should_cancel=should_cancel))
