@@ -385,3 +385,28 @@ Group G remains **IN PROGRESS / NOT ACCEPTED** until the latest regression, brow
 - Unit tests cover Creator control-character validation, safe visual-reference metadata, non-ASCII title filename handling and malformed industrial operation/approval values.
 
 Group H remains **IN PROGRESS** until the latest tests pass. Image interpretation, actual file upload for visual references, native CAD automation, browser automation, industrial read-only connectors, PLC project retrieval and live plant control remain **NOT IMPLEMENTED / BLOCKED**. Live plant writes remain prohibited.
+
+### 2.23 Game Creator, market estimates, release gates and bidding — Group I
+
+**Source review, input hardening and browser scenario added; current CI execution pending.**
+
+- Game Creator produces a structured planning document and an indicative market/porting estimate for selected targets. The platform catalog covers web, PC, mobile, console, VR and legacy targets. Catalog entries do not imply GreenCo partner status, SDK access, trademark rights or certification.
+- The only downloadable game artifact is a deterministic HTML5 collect-the-stars starter template. It is not model-generated game logic or a native build for the selected console/mobile/PC target.
+- Multi-platform estimate distinguishes production budget, per-platform adaptation, published third-party fees and excluded costs. It is planning-only and never charges or purchases anything.
+- Release-readiness checks compare submitted evidence flags to common and platform-specific gates. Evidence is self-reported; even a complete checklist remains pending independent verification. Publishing and payment collection remain disabled.
+- GreenCo's 5% commission calculator is a preview only. It requires settlement confirmation and calculates from settled receipts after sales tax, refunds and final chargebacks; platform/store and payment-processing fees are disclosed separately and not deducted from the commission base. It never collects or pays funds.
+- Bidding supports event planning and advisory weighted bid ranking only. It does not verify bidders, accept live submissions, award contracts, sign agreements, purchase goods or move money.
+
+**Hardening completed**
+- Generated HTML5 prototype now escapes user-controlled game concepts before embedding them in a JavaScript string, preventing a concept containing a closing script tag from breaking out into executable markup.
+- Game brief fields reject hidden control characters.
+- Platform aliases and production/port budget categories reject malformed and unhashable values with controlled validation errors.
+- Commission preview validates currency codes and bounds amount-string length/precision.
+- Bidding plan text rejects hidden control characters; bid prices, scores and weights are bounded before float conversion to avoid overflow on extremely large integer inputs.
+
+**Acceptance coverage**
+- Existing regression tests cover game planning, HTML5 template generation, multi-platform estimates, release blockers, 5% settled-receipt commission calculation, bidding plans and advisory ranking.
+- Added regression cases cover script-tag injection, malformed platform/budget values, invalid commission currency/oversized amounts, extreme bid numbers/weights and hidden control characters.
+- Added browser acceptance scenario selects web plus Windows/Steam, verifies the multi-platform estimate and no-automatic-charge policy, then downloads the HTML5 starter.
+
+Group I remains **IN PROGRESS** until regression/browser/CodeQL checks pass. Native engine code generation, asset generation, builds, platform SDK adapters, live marketplaces, publishing, commission collection, live bid intake, bidder identity verification, awards and payment/escrow remain **NOT IMPLEMENTED / DISABLED**.
