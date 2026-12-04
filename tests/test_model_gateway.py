@@ -121,6 +121,51 @@ class ModelGatewayTests(unittest.TestCase):
                     {"role": "user", "content": "hello"}
                 ])
 
+    def test_openai_responses_adapter_uses_no_storage_and_no_tools(self):
+        payload = json.dumps({
+            "status": "completed",
+            "output": [{"type": "message", "role": "assistant", "content": [
+                {"type": "output_text", "text": "OpenAI draft"}
+            ]}],
+            "usage": {"input_tokens": 50, "output_tokens": 40},
+        }).encode()
+        opener = FakeOpener(FakeResponse(payload))
+        with patch.object(model_gateway, "build_opener", return_value=opener):
+            result = model_gateway.OpenAIResponsesProvider(config(provider_id="openai")).complete([
+                {"role": "system", "content": "System rules"},
+                {"role": "user", "content": "Help me"},
+            ])
+        request = json.loads(opener.request.data.decode())
+        self.assertFalse(request["store"])
+        self.assertEqual(request["tools"], [])
+        self.assertEqual(request["max_output_tokens"], 500)
+        self.assertEqual(result["output_text"], "OpenAI draft")
+        self.assertEqual(result["input_tokens"], 50)
+
+    def test_anthropic_messages_adapter_uses_system_field_and_api_key_header(self):
+        payload = json.dumps({
+            "content": [{"type": "text", "text": "Anthropic draft"}],
+            "usage": {"input_tokens": 60, "output_tokens": 70},
+        }).encode()
+        opener = FakeOpener(FakeResponse(payload))
+        with patch.object(model_gateway, "build_opener", return_value=opener):
+            result = model_gateway.AnthropicMessagesProvider(config(provider_id="anthropic")).complete([
+                {"role": "system", "content": "System rules"},
+                {"role": "user", "content": "Help me"},
+            ])
+        request = json.loads(opener.request.data.decode())
+        headers = {key.lower(): value for key, value in opener.request.header_items()}
+        self.assertEqual(request["system"], "System rules")
+        self.assertEqual(request["messages"], [{"role": "user", "content": "Help me"}])
+        self.assertEqual(request["max_tokens"], 500)
+        self.assertEqual(headers["x-api-key"], "test-secret")
+        self.assertNotIn("authorization", headers)
+        self.assertEqual(result["output_text"], "Anthropic draft")
+
+    def test_provider_registry_rejects_unknown_adapter(self):
+        with self.assertRaises(model_gateway.GatewayDisabled):
+            model_gateway.provider_for(config(provider_id="unreviewed-vendor"))
+
     def test_specialist_catalog_has_no_tools_or_external_actions(self):
         roles = specialist_agents.list_specialists()
         self.assertGreaterEqual(len(roles), 8)
