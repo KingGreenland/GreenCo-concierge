@@ -145,6 +145,10 @@ def grant_license(member_id, license_code, permissions, authorized_by,
         raise CommercialAccessError("Invalid permission code.")
     if not isinstance(authorized_by, str) or not authorized_by.strip() or not isinstance(approval_ref, str) or not approval_ref.strip():
         raise CommercialAccessError("An authorized actor and approval reference are required.")
+    if not isinstance(terms_version, str) or not terms_version.strip():
+        raise CommercialAccessError("A versioned license agreement is required.")
+    if not isinstance(agreement_ref, str) or not agreement_ref.strip():
+        raise CommercialAccessError("A signed agreement reference is required before granting this license.")
     license_id = str(uuid.uuid4())
     with database.connection() as conn:
         row = conn.execute("""
