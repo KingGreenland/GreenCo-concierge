@@ -61,6 +61,8 @@ class ModelGatewayPostgresTests(unittest.TestCase):
             output_rate_micros_per_million=15_000_000,
             max_input_tokens=1000, max_output_tokens=500, timeout_seconds=10,
         )
+        with patch.object(model_gateway, "load_config", return_value=config):
+            model_gateway.record_consent(self.member_id, True)
         request_id = uuid.uuid4()
         today, reservation = model_gateway._reserve(
             self.member_id, self.project["project_id"], config, request_id
@@ -94,6 +96,8 @@ class ModelGatewayPostgresTests(unittest.TestCase):
             output_rate_micros_per_million=15_000_000,
             max_input_tokens=1000, max_output_tokens=500, timeout_seconds=10,
         )
+        with patch.object(model_gateway, "load_config", return_value=config):
+            model_gateway.record_consent(self.member_id, True)
         with self.assertRaises(model_gateway.BudgetExceeded):
             model_gateway._reserve(
                 self.member_id, self.project["project_id"], config, uuid.uuid4()
