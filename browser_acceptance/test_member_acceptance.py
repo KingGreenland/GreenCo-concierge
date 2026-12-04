@@ -277,7 +277,7 @@ class MemberAcceptance(unittest.TestCase):
             )
             # The shared loopback client has reached the auth rate limit by this point.
             # Verify the underlying one-time-code consumer rejects reuse independently.
-            self.assertEqual(reused["status"], 400, reused["body"])
+            self.assertEqual(reused["status"], 429, reused["body"])
             self.assertFalse(member_accounts.recover_password_with_code(
                 email_a, recovery_codes[0], "Another-Recovery-Password-842!"
             ))
