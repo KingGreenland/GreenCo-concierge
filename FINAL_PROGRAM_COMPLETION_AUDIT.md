@@ -270,3 +270,29 @@ This section supersedes earlier descriptions of PR #28, PR #29/#30 and the centr
 - The design supports the user's mobile-away-from-laptop workflow while requiring local enrollment, explicit OS permissions, visible active remote sessions, audit logs and revocation. It does not permit covert access, hidden control, credential capture or OS security bypass.
 - This is a design/documentation milestone only. No native phone application, device registry, pairing service, desktop agent, remote desktop adapter or physical-device compatibility result exists yet.
 - Implementation is staged and execution remains disabled until contracts, tests, platform adapters, independent security review and owner approval are complete.
+
+
+## December 4, 2026 — supervised source generation and isolated test integration
+
+- Added a bounded OpenAI Responses API gateway. It reads credentials only from protected environment variables, uses a fixed HTTPS endpoint, rejects redirects, caps prompt/response sizes, and does not log secrets.
+- External model processing is limited to explicitly approved PUBLIC, non-sensitive briefs. Internal, confidential, regulated and unknown classifications are rejected. Owner-controlled MODEL_USAGE_ENABLED=true is also required before any provider call. No provider key was supplied and no paid model request was made.
+- Added owner-authenticated source generation and owner-scoped Postgres artifact storage with SHA-256 fingerprints, a 30-day expiry, and authenticated download checks. The Program Studio now has a consent-gated source-generation form, download link and separate Python test approval. A browser test verifies that no API request is sent without consent.
+- Added a disposable Render Sandboxes adapter for Python tests. It requests deny-all network egress, transfers only the source file, uses a fixed bounded command, caps collected output and attempts termination in a cleanup path. The Render API key remains in the parent service and is never sent to the guest. Owner-controlled PROGRAM_SANDBOX_ENABLED=true and explicit per-run user approval are both required.
+- Added regression coverage for provider consent, public-only classification, owner-authenticated generation/download, artifact ownership, sandbox approval, network policy and cleanup. CI on commit 20a40b2ac1f14c4976a12ef7c4171e77ea21a647 passed 442 regression tests, browser smoke and CodeQL. Subsequent UI/consent hardening commits are pending their own exact-head CI run; do not transfer the earlier result to a later commit.
+- This is an integrated source-generation foundation, not a finished media/film creator or universal program builder. The current provider returns one source file in Python, JavaScript, TypeScript, HTML or CSS. Python is the only sandbox-test language. Video/movie production, image understanding, CAD export, arbitrary app installation, remote desktop operation and production deployment are not implemented by this increment.
+- No model provider credentials, Render Sandbox credentials, ClamAV daemon, Stripe activation, paid resource, or live execution permission were configured. The sandbox has not been run against a real Render microVM. The feature branch remains unmerged and undeployed.
+- Remaining operational gates: exact-final-head CI/CodeQL; owner-controlled provider and sandbox configuration; one approved low-cost live test after the owner confirms spending; independent review of sandbox resource limits and SDK behavior; database backup/restore; Render health-check path; branch/main reconciliation; and explicit production release approval.
+
+## 2026-12-04 runtime and infrastructure audit addendum
+
+| Area | Code/design status | Live operational status |
+|---|---|---|
+| Model-provider generation | Responses API adapter, consent gate, cost flag and output bounds added | Blocked: API key/model and owner usage approval absent |
+| Artifact delivery | Owner-scoped Postgres storage, 30-day expiry, checksum and download endpoint added | Not deployed; requires database migration on approved integration deployment |
+| Isolated execution | Render Sandboxes SDK 1.13.0 adapter, deny-all egress, bounded runtime/output and cleanup path added | Disabled; no Render API key/workspace credentials or cost approval |
+| Malware scanning | Fail-closed ClamAV INSTREAM scanner and daemon reachability probe | Blocked: no private ClamAV daemon provisioned |
+| Database backup/restore | Encrypted AES-256-GCM custom dump/restore helper and unit tests added | No live backup or restore; external DB access and separate non-production target required |
+| Render health | Application readiness endpoint now reflects configured DB availability | Render health-check setting remains blank; Dashboard change not made |
+| Payments | Existing 5% calculation and eligibility ledger remain | Blocked: no Stripe Connect checkout, webhook settlement, refunds or payouts; no keys/account approval |
+
+The exact release-validation CI run is pending. The new backup helper has only mocked/unit coverage, not a live database restore. No generated code, payments, trading, production deployment, or plant/device controls were activated. The branch is not merged to `main`.

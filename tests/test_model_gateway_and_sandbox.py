@@ -1,0 +1,280 @@
+import json
+import os
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import model_gateway
+import sandbox_runner
+
+
+class _Response:
+    status = 200
+
+    def __init__(self, payload):
+        self.payload = json.dumps(payload).encode("utf-8")
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        return False
+
+    def read(self, limit):
+        return self.payload[:limit]
+
+
+class _Opener:
+    def __init__(self, payload):
+        self.payload = payload
+        self.request = None
+        self.timeout = None
+
+    def open(self, request, timeout):
+        self.request = request
+        self.timeout = timeout
+        return _Response(self.payload)
+
+
+class ModelGatewayTests(unittest.TestCase):
+    def setUp(self):
+        self.env = patch.dict(os.environ, {
+            "OPENAI_API_KEY": "test-secret-not-real",
+            "OPENAI_MODEL": "test-model",
+            "MODEL_USAGE_ENABLED": "true",
+        }, clear=True)
+        self.env.start()
+
+    def tearDown(self):
+        self.env.stop()
+
+    def payload(self, **overrides):
+        data = {
+            "title": "Inventory Tool",
+            "description": "Create a safe inventory tracking application.",
+            "language": "python",
+            "data_sensitivity": "public",
+            "provider_processing_approved": True,
+            "constraints": ["Use standard library"],
+        }
+        data.update(overrides)
+        return data
+
+    def test_provider_status_never_exposes_secret(self):
+        status = model_gateway.provider_status()
+        self.assertTrue(status["configured"])
+        self.assertTrue(status["api_key_configured"])
+        self.assertNotIn("test-secret-not-real", json.dumps(status))
+        self.assertFalse(status["execution_enabled"])
+
+    def test_generation_requires_explicit_external_processing_approval(self):
+        with self.assertRaises(PermissionError):
+            model_gateway.generate_source(self.payload(provider_processing_approved=False))
+
+    def test_generation_rejects_sensitive_data_classes(self):
+        for sensitivity in ("internal", "confidential", "regulated", "unknown"):
+            with self.subTest(sensitivity=sensitivity):
+                with self.assertRaises(PermissionError):
+                    model_gateway.generate_source(self.payload(data_sensitivity=sensitivity))
+
+    def test_generation_requires_provider_configuration(self):
+        with patch.dict(os.environ, {"OPENAI_API_KEY": "", "OPENAI_MODEL": ""}, clear=True):
+            with self.assertRaises(model_gateway.ModelNotConfigured):
+                model_gateway.generate_source(self.payload())
+
+    def test_generation_requires_explicit_owner_usage_enablement(self):
+        with patch.dict(os.environ, {
+            "OPENAI_API_KEY": "test-secret-not-real",
+            "OPENAI_MODEL": "test-model",
+            "MODEL_USAGE_ENABLED": "false",
+        }, clear=True):
+            with self.assertRaises(model_gateway.ModelNotConfigured):
+                model_gateway.generate_source(self.payload())
+
+    def test_generation_validates_language(self):
+        with self.assertRaises(model_gateway.ModelGatewayError):
+            model_gateway.generate_source(self.payload(language="bash"))
+
+    def test_generation_sends_bounded_https_request_and_cleans_code_fence(self):
+        opener = _Opener({"status":"completed","output":[{"type":"message","content":[{"type":"output_text","text":"```python\nprint('hello')\n```"}]}]})
+        result = model_gateway.generate_source(self.payload(), opener=opener)
+        self.assertEqual(result["source"], "print('hello')\n")
+        self.assertEqual(opener.request.full_url, "https://api.openai.com/v1/responses")
+        self.assertTrue(opener.request.get_header("Authorization").startswith("Bearer "))
+        request_body = json.loads(opener.request.data.decode("utf-8"))
+        self.assertFalse(request_body["store"])
+        self.assertEqual(request_body["max_output_tokens"], 6000)
+        self.assertEqual(opener.timeout, model_gateway.TIMEOUT_SECONDS)
+        self.assertFalse(result["execution_enabled"])
+        self.assertTrue(result["human_review_required"])
+
+    def test_multiple_output_text_blocks_are_joined_with_newlines(self):
+        opener = _Opener({
+            "status": "completed",
+            "output": [{
+                "type": "message",
+                "content": [
+                    {"type": "output_text", "text": "first line"},
+                    {"type": "output_text", "text": "second line"},
+                ],
+            }],
+        })
+        result = model_gateway.generate_source(self.payload(), opener=opener)
+        self.assertEqual(result["source"], "first line\\nsecond line\\n")
+
+    def test_incomplete_provider_response_is_not_saved_as_source(self):
+        opener = _Opener({"status": "incomplete", "output": [{"type": "message", "content": [{"type": "output_text", "text": "print('partial')"}]}]})
+        with self.assertRaises(model_gateway.ModelGatewayError):
+            model_gateway.generate_source(self.payload(), opener=opener)
+
+    def test_provider_request_disables_response_storage(self):
+        opener = _Opener({"status": "completed", "output": [{"type": "message", "content": [{"type": "output_text", "text": "print('ok')"}]}]})
+        model_gateway.generate_source(self.payload(), opener=opener)
+        request_body = json.loads(opener.request.data.decode("utf-8"))
+        self.assertIs(request_body["store"], False)
+    def test_invalid_provider_response_fails_closed(self):
+        opener = _Opener({"unexpected": "response"})
+        with self.assertRaises(model_gateway.ModelGatewayError):
+            model_gateway.generate_source(self.payload(), opener=opener)
+
+
+class SandboxRunnerTests(unittest.TestCase):
+    def test_execution_is_disabled_without_explicit_configuration(self):
+        with patch.dict(os.environ, {}, clear=True), patch.object(sandbox_runner.importlib.util, "find_spec", return_value=None):
+            self.assertFalse(sandbox_runner.status()["enabled"])
+            with self.assertRaises(sandbox_runner.SandboxUnavailable):
+                sandbox_runner.execute_python("print('hello')")
+
+    def test_sandbox_group_must_be_explicitly_selected(self):
+        env = {
+            "RENDER_API_KEY": "test-token",
+            "RENDER_WORKSPACE_ID": "tea-test",
+            "PROGRAM_SANDBOX_ENABLED": "true",
+        }
+        with patch.dict(os.environ, env, clear=True), patch.object(sandbox_runner.importlib.util, "find_spec", return_value=object()):
+            status = sandbox_runner.status()
+        self.assertFalse(status["configured"])
+        self.assertFalse(status["enabled"])
+
+    def test_source_size_is_checked_before_sandbox_creation(self):
+        with patch.object(sandbox_runner, "status", return_value={"enabled": True}):
+            with self.assertRaises(sandbox_runner.SandboxExecutionError):
+                sandbox_runner.execute_python("x" * (sandbox_runner.MAX_SOURCE_BYTES + 1))
+
+    def test_execution_uses_deny_all_network_and_always_terminates(self):
+        import sys
+        import types
+        from types import SimpleNamespace
+
+        calls = {}
+
+        class FakeOutput:
+            def __init__(self, data):
+                self.data = data
+
+        class FakeExit:
+            def __init__(self, exit_code):
+                self.exit_code = exit_code
+
+        class FakeNetworkPolicy:
+            def __init__(self, type):
+                self.type = type
+
+        class FakeSandboxes:
+            async def create(self, **kwargs):
+                calls["create"] = kwargs
+                return SimpleNamespace(id="sbx-test")
+
+            async def wait_until_running(self, sandbox_id, timeout_seconds):
+                calls["wait"] = (sandbox_id, timeout_seconds)
+                calls["persisted_before_wait"] = calls.get("persisted") == sandbox_id
+
+            async def copy_to(self, sandbox_id, local_path, remote_path):
+                calls["copy"] = (sandbox_id, Path(local_path).read_text(), remote_path)
+
+            async def exec(self, sandbox_id, command):
+                calls["command"] = command
+                yield FakeOutput("hello from isolated execution\n")
+                yield FakeExit(0)
+
+            async def terminate(self, sandbox_id):
+                calls["terminated"] = sandbox_id
+
+        class FakeRenderAsync:
+            def __init__(self):
+                self.sandboxes = FakeSandboxes()
+
+        render_module = types.ModuleType("render")
+        render_module.RenderAsync = FakeRenderAsync
+        sandbox_module = types.ModuleType("render.sandbox")
+        sandbox_module.SandboxExecOutput = FakeOutput
+        sandbox_module.SandboxExecExit = FakeExit
+        sandbox_module.NetworkPolicy = FakeNetworkPolicy
+
+        with patch.object(sandbox_runner, "status", return_value={"enabled": True}), \
+             patch.dict(sys.modules, {"render": render_module, "render.sandbox": sandbox_module}):
+            result = sandbox_runner.execute_python("print('hello')", on_created=lambda sandbox_id: calls.update(persisted=sandbox_id))
+
+        self.assertEqual(result["status"], "passed")
+        self.assertEqual(result["output"], "hello from isolated execution\n")
+        self.assertEqual(calls["create"]["network_policy"].type, "deny-all")
+        self.assertEqual(calls["copy"][2], "/tmp/main.py")
+        self.assertIn("timeout -k 2", calls["command"])
+        self.assertEqual(calls["terminated"], "sbx-test")
+        self.assertTrue(calls["persisted_before_wait"])
+        self.assertFalse(result["guest_received_render_api_key"])
+
+    def test_sandbox_is_terminated_when_upload_or_execution_fails(self):
+        import sys
+        import types
+        from types import SimpleNamespace
+
+        calls = {}
+
+        class FakeOutput:
+            data = "ignored"
+
+        class FakeNetworkPolicy:
+            def __init__(self, type):
+                self.type = type
+
+        class FakeExit:
+            exit_code = 1
+
+        class FakeSandboxes:
+            async def create(self, **kwargs):
+                return SimpleNamespace(id="sbx-failure")
+
+            async def wait_until_running(self, sandbox_id, timeout_seconds):
+                pass
+
+            async def copy_to(self, sandbox_id, local_path, remote_path):
+                pass
+
+            async def exec(self, sandbox_id, command):
+                raise RuntimeError("simulated failure")
+                yield
+
+            async def terminate(self, sandbox_id):
+                calls["terminated"] = sandbox_id
+
+        class FakeRenderAsync:
+            def __init__(self):
+                self.sandboxes = FakeSandboxes()
+
+        render_module = types.ModuleType("render")
+        render_module.RenderAsync = FakeRenderAsync
+        sandbox_module = types.ModuleType("render.sandbox")
+        sandbox_module.SandboxExecOutput = FakeOutput
+        sandbox_module.SandboxExecExit = FakeExit
+        sandbox_module.NetworkPolicy = FakeNetworkPolicy
+
+        with patch.object(sandbox_runner, "status", return_value={"enabled": True}), \
+             patch.dict(sys.modules, {"render": render_module, "render.sandbox": sandbox_module}):
+            with self.assertRaises(sandbox_runner.SandboxExecutionError):
+                sandbox_runner.execute_python("raise RuntimeError('fail')")
+        self.assertEqual(calls["terminated"], "sbx-failure")
+
+
+if __name__ == "__main__":
+    unittest.main()

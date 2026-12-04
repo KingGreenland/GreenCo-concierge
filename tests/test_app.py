@@ -29,6 +29,182 @@ class ConciergeHTTPTests(unittest.TestCase):
         with urlopen(self.base_url + path, timeout=3) as response:
             return response.status, response.headers, response.read()
 
+    def post(self, path, payload):
+        body = json.dumps(payload).encode()
+        connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+        connection.request("POST", path, body=body, headers={
+            "Content-Type": "application/json", "Content-Length": str(len(body)),
+            "Host": "127.0.0.1:%s" % self.server.server_address[1],
+        })
+        response = connection.getresponse()
+        result = response.status, response.headers, response.read()
+        connection.close()
+        return result
+
+    def test_program_generation_checks_storage_before_external_model_call(self):
+        payload = {
+            "title": "Inventory Tool", "description": "Create a public inventory application",
+            "language": "python", "data_sensitivity": "public",
+            "provider_processing_approved": True,
+        }
+        with (
+            patch.object(Handler, "authorized", return_value=True),
+            patch.object(app.database, "initialize", side_effect=RuntimeError("database unavailable")),
+            patch.object(app.model_gateway, "generate_source") as generate,
+            patch("app.rate_limited", return_value=False),
+        ):
+            status, _, body = self.post("/api/programs/generate", payload)
+        self.assertEqual(status, 503)
+        generate.assert_not_called()
+        self.assertIn("temporarily unavailable", json.loads(body)["error"])
+
+    def test_program_generation_requires_owner_authentication(self):
+        with patch.object(Handler, "authorized", return_value=False):
+            status, _, body = self.post("/api/programs/generate", {
+                "title": "Demo", "description": "Create a demo", "language": "python",
+                "data_sensitivity": "public", "provider_processing_approved": True,
+            })
+        self.assertEqual(status, 401)
+        self.assertIn("Administrator authentication required", json.loads(body)["error"])
+
+    def test_program_generation_persists_owner_scoped_downloadable_artifact(self):
+        generated = {
+            "title": "Inventory Tool", "language": "python", "source": "print('inventory')\\n",
+            "model": "test-model", "provider": "openai",
+        }
+        stored = {
+            "artifact_id": "11111111-1111-4111-8111-111111111111",
+            "title": "Inventory Tool", "language": "python", "filename": "Inventory-Tool.py",
+            "source_sha256": "a" * 64, "created_at": "2026-12-04T00:00:00Z",
+            "expires_at": "2027-01-03T00:00:00Z",
+        }
+        payload = {
+            "title": "Inventory Tool", "description": "Create an inventory application",
+            "language": "python", "data_sensitivity": "public",
+            "provider_processing_approved": True,
+        }
+        with (
+            patch.object(Handler, "authorized", return_value=True),
+            patch.object(Handler, "authenticated_email", return_value="owner@example.com"),
+            patch.object(app.model_gateway, "generate_source", return_value=generated),
+            patch.object(app.database, "initialize"),
+            patch.object(app.uuid, "uuid4", return_value=__import__("uuid").UUID(stored["artifact_id"])),
+            patch.object(app.database, "create_program_artifact", return_value=stored) as save,
+            patch("app.rate_limited", return_value=False),
+        ):
+            status, _, body = self.post("/api/programs/generate", payload)
+        result = json.loads(body)
+        self.assertEqual(status, 201)
+        self.assertEqual(result["status"], "artifact_created")
+        self.assertEqual(result["artifact"]["download_url"], "/api/programs/artifacts/" + stored["artifact_id"])
+        self.assertTrue(result["review_required"])
+        self.assertEqual(result["execution"], "not_run")
+        save.assert_called_once()
+        self.assertEqual(save.call_args.args[0]["owner_email"], "owner@example.com")
+
+    def test_program_sandbox_execution_requires_explicit_user_approval(self):
+        with (
+            patch.object(Handler, "authorized", return_value=True),
+            patch("app.rate_limited", return_value=False),
+        ):
+            status, _, body = self.post("/api/programs/artifacts/test", {
+                "artifact_id": "11111111-1111-4111-8111-111111111111",
+                "user_approved": False,
+            })
+        self.assertEqual(status, 403)
+        self.assertIn("Explicit user approval", json.loads(body)["error"])
+
+    def test_sandbox_run_persists_remote_id_before_execution_and_records_result(self):
+        artifact_id = "11111111-1111-4111-8111-111111111111"
+        run_id = "22222222-2222-4222-8222-222222222222"
+        item = {
+            "artifact_id": artifact_id, "owner_email": "owner@example.com",
+            "language": "python", "source_text": "print('hello')\\n",
+        }
+
+        def fake_execute(source, *, on_created=None):
+            on_created("sbx-test")
+            return {
+                "status": "passed", "exit_code": 0, "output": "hello\\n",
+                "sandbox_id": "sbx-test", "deployment": "disabled",
+            }
+
+        with (
+            patch.object(Handler, "authorized", return_value=True),
+            patch.object(Handler, "authenticated_email", return_value="owner@example.com"),
+            patch.object(app.uuid, "uuid4", return_value=__import__("uuid").UUID(run_id)),
+            patch.object(app.database, "initialize"),
+            patch.object(app.database, "get_program_artifact", return_value=item),
+            patch.object(app.database, "create_program_sandbox_run") as create_run,
+            patch.object(app.database, "update_program_sandbox_run") as update_run,
+            patch.object(app.sandbox_runner, "execute_python", side_effect=fake_execute),
+            patch("app.rate_limited", return_value=False),
+        ):
+            status, _, body = self.post("/api/programs/artifacts/test", {
+                "artifact_id": artifact_id, "user_approved": True,
+            })
+        result = json.loads(body)
+        self.assertEqual(status, 200)
+        self.assertEqual(result["run_id"], run_id)
+        create_run.assert_called_once_with(run_id, "owner@example.com", artifact_id)
+        self.assertEqual(update_run.call_args_list[0].kwargs["status"], "running")
+        self.assertEqual(update_run.call_args_list[0].kwargs["sandbox_id"], "sbx-test")
+        self.assertEqual(update_run.call_args_list[1].kwargs["status"], "passed")
+
+    def test_sandbox_run_status_is_owner_scoped(self):
+        run_id = "22222222-2222-4222-8222-222222222222"
+        run = {"run_id": run_id, "status": "passed", "sandbox_id": "sbx-test"}
+        with (
+            patch.object(Handler, "authorized", return_value=True),
+            patch.object(Handler, "authenticated_email", return_value="owner@example.com"),
+            patch.object(app.database, "initialize"),
+            patch.object(app.database, "get_program_sandbox_run", return_value=run) as get_run,
+        ):
+            status, _, body = self.get("/api/programs/sandbox-runs/" + run_id)
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body)["run"]["sandbox_id"], "sbx-test")
+        get_run.assert_called_once_with(run_id, "owner@example.com")
+
+    def test_program_artifact_download_requires_owner_and_sets_integrity_headers(self):
+        item = {
+            "artifact_id": "11111111-1111-4111-8111-111111111111",
+            "owner_email": "owner@example.com", "title": "Inventory Tool",
+            "language": "python", "filename": "Inventory-Tool.py",
+            "source_text": "print('inventory')\\n", "source_sha256": app.hashlib.sha256("print('inventory')\\n".encode()).hexdigest(),
+        }
+        with (
+            patch.object(Handler, "authorized", return_value=True),
+            patch.object(Handler, "authenticated_email", return_value="owner@example.com"),
+            patch.object(app.database, "initialize"),
+            patch.object(app.database, "get_program_artifact", return_value=item),
+        ):
+            status, headers, body = self.get("/api/programs/artifacts/" + item["artifact_id"])
+        self.assertEqual(status, 200)
+        self.assertEqual(body.decode(), item["source_text"])
+        self.assertIn("attachment", headers.get("Content-Disposition", ""))
+        self.assertEqual(headers.get("X-Artifact-SHA256"), item["source_sha256"])
+        self.assertEqual(headers.get("Cache-Control"), "no-store")
+
+    def test_program_artifact_download_rejects_integrity_mismatch(self):
+        original = "print('inventory')\\n"
+        item = {
+            "artifact_id": "11111111-1111-4111-8111-111111111111",
+            "owner_email": "owner@example.com", "title": "Inventory Tool",
+            "language": "python", "filename": "Inventory-Tool.py",
+            "source_text": "tampered source\\n",
+            "source_sha256": app.hashlib.sha256(original.encode()).hexdigest(),
+        }
+        with (
+            patch.object(Handler, "authorized", return_value=True),
+            patch.object(Handler, "authenticated_email", return_value="owner@example.com"),
+            patch.object(app.database, "initialize"),
+            patch.object(app.database, "get_program_artifact", return_value=item),
+        ):
+            status, headers, body = self.get("/api/programs/artifacts/" + item["artifact_id"])
+        self.assertEqual(status, 500)
+        self.assertNotIn("attachment", headers.get("Content-Disposition", ""))
+        self.assertIn("integrity check failed", json.loads(body)["error"])
+
     def test_business_operations_page_exposes_private_project_workspace(self):
         status, _, body = self.get("/business-operations")
         page = body.decode("utf-8")
@@ -372,6 +548,17 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertEqual(data["service"], "greenco-concierge")
         self.assertIn("version", data)
         self.assertIn("application/json", headers.get("Content-Type", ""))
+
+    def test_health_readiness_fails_when_configured_database_is_unreachable(self):
+        connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+        with patch.object(app.database, "database_url", return_value="postgresql://configured"), patch.object(app.database, "ping", return_value=False):
+            connection.request("GET", "/health")
+            response = connection.getresponse()
+            data = json.loads(response.read())
+        self.assertEqual(response.status, 503)
+        self.assertEqual(data["status"], "degraded")
+        self.assertFalse(data["ready"])
+        connection.close()
 
     def test_status_endpoint_reports_truthful_capabilities(self):
         status, headers, body = self.get("/api/status")

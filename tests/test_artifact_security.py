@@ -90,6 +90,41 @@ class ArtifactSecurityTests(unittest.TestCase):
         self.assertTrue(status["fail_closed"])
         self.assertFalse(status["uploads_allowed_without_scan"])
 
+    def test_scanner_status_pings_daemon_before_reporting_healthy(self):
+        class FakeConnection:
+            def __enter__(self):
+                return self
+            def __exit__(self, *args):
+                return False
+            def settimeout(self, value):
+                self.timeout = value
+            def sendall(self, data):
+                self.command = data
+            def recv(self, size):
+                return b"PONG\0"
+
+        fake = FakeConnection()
+        with (
+            patch.dict(os.environ, {"CLAMD_HOST": "scanner.internal", "CLAMD_PORT": "3310"}),
+            patch.object(guard.socket, "create_connection", return_value=fake),
+        ):
+            status = guard.scanner_status()
+        self.assertTrue(status["configured"])
+        self.assertTrue(status["reachable"])
+        self.assertEqual(status["status"], "healthy")
+        self.assertEqual(fake.command, b"zPING\0")
+
+    def test_scanner_status_reports_unreachable_daemon(self):
+        with (
+            patch.dict(os.environ, {"CLAMD_HOST": "scanner.internal", "CLAMD_PORT": "3310"}),
+            patch.object(guard.socket, "create_connection", side_effect=OSError("offline")),
+        ):
+            status = guard.scanner_status()
+        self.assertTrue(status["configured"])
+        self.assertFalse(status["reachable"])
+        self.assertEqual(status["status"], "unreachable")
+        self.assertTrue(status["fail_closed"])
+
 
 if __name__ == "__main__":
     unittest.main()

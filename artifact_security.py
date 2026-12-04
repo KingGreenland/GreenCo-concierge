@@ -148,9 +148,30 @@ def inspect_upload(filename: Any, media_type: Any, data: Any) -> dict[str, Any]:
 
 
 def scanner_status() -> dict[str, Any]:
+    host = os.environ.get("CLAMD_HOST", "").strip()
+    port_raw = os.environ.get("CLAMD_PORT", "3310").strip()
+    if not host:
+        return {
+            "engine": "ClamAV daemon (INSTREAM)",
+            "configured": False, "reachable": False, "status": "not_configured",
+            "fail_closed": True, "uploads_allowed_without_scan": False,
+        }
+    try:
+        port = int(port_raw)
+        if not 1 <= port <= 65535:
+            raise ValueError("invalid port")
+        with socket.create_connection((host, port), timeout=1) as conn:
+            conn.settimeout(1)
+            conn.sendall(b"zPING" + bytes([0]))
+            reply = conn.recv(128).decode("ascii", "replace").strip("\x00\r\n ")
+        reachable = reply.endswith("PONG")
+    except (OSError, ValueError):
+        reachable = False
     return {
         "engine": "ClamAV daemon (INSTREAM)",
-        "configured": bool(os.environ.get("CLAMD_HOST", "").strip()),
+        "configured": True,
+        "reachable": reachable,
+        "status": "healthy" if reachable else "unreachable",
         "fail_closed": True,
         "uploads_allowed_without_scan": False,
     }
