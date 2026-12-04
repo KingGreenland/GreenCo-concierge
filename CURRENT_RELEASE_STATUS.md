@@ -404,3 +404,13 @@ This checkpoint supersedes older status paragraphs above when they conflict with
 - Browser execution was hardened to navigate to the approved start URL, revalidate the plan before execution, bind execution to the exact owner-approved host set, reject attempts to widen the allow-list, and block selectors that indicate submit/checkout/payment/delete/publish/transfer actions. Added regression tests for tampered plans and allow-list widening.
 - The branch remains 431 commits ahead and 1 commit behind main by GitHub compare metadata. The only observed main-side divergence is the test-only commission wording correction; equivalent assertions were applied on the feature branch, but ancestry has not been reconciled. Do not describe PR #34 as mergeable based only on source-tree similarity.
 - Candidate remains unmerged and undeployed. The Render service still runs the earlier main deployment. No production activation occurred.
+
+
+## December 4, 2026 — Program Studio source-generation increment
+
+- Added an owner-gated OpenAI Responses API source generator and Program Studio UI. External processing requires a per-request consent and is limited to public, non-sensitive briefs; the server owner must separately enable model usage. No API credentials were added and no paid model call was made.
+- Generated source is stored under the authenticated owner's identity, hashed, expires after 30 days and can be downloaded only by that owner.
+- Added a separately gated Python test action backed by disposable Render Sandboxes with deny-all network egress. Owner-side environment enablement and explicit user approval are required. No real sandbox was provisioned or run.
+- Added regression and browser coverage. The last verified exact candidate checkpoint before the final UI/consent refinements was 20a40b2ac1f14c4976a12ef7c4171e77ea21a647: 442 regression tests, browser smoke and CodeQL passed. A new exact-head run is required for subsequent commits.
+- Production remains on Render main, commit adf890145e3d02b17b464e57754a200738d15957; the candidate branch is not deployed. Health-check path is blank. Free Postgres is available but expires 2027-01-01; backup/restore remains unverified.
+- This increment does not create movies/video, interpret images, create manufacturing-ready CAD, install programs, deploy generated code or operate devices. It is source generation with optional isolated Python test only.
