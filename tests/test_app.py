@@ -41,6 +41,23 @@ class ConciergeHTTPTests(unittest.TestCase):
         connection.close()
         return result
 
+    def test_program_generation_checks_storage_before_external_model_call(self):
+        payload = {
+            "title": "Inventory Tool", "description": "Create a public inventory application",
+            "language": "python", "data_sensitivity": "public",
+            "provider_processing_approved": True,
+        }
+        with (
+            patch.object(Handler, "authorized", return_value=True),
+            patch.object(app.database, "initialize", side_effect=RuntimeError("database unavailable")),
+            patch.object(app.model_gateway, "generate_source") as generate,
+            patch("app.rate_limited", return_value=False),
+        ):
+            status, _, body = self.post("/api/programs/generate", payload)
+        self.assertEqual(status, 503)
+        generate.assert_not_called()
+        self.assertIn("temporarily unavailable", json.loads(body)["error"])
+
     def test_program_generation_requires_owner_authentication(self):
         with patch.object(Handler, "authorized", return_value=False):
             status, _, body = self.post("/api/programs/generate", {
