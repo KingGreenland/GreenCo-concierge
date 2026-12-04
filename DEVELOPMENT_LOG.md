@@ -590,3 +590,16 @@ This section supersedes any older status statements elsewhere in this document t
 - Fix commit: `877e640c27db81676fe8f960ba5bdd3ebc1ec83e`. Exact-head regression run `47261060216` was queued at the time of this log update. Stage 4 CodeQL and PR checks for the corrected head remain to be verified.
 - The previous Stage 4 PostgreSQL integration job passed; CodeQL passed on the previous candidate head. Neither result substitutes for exact-head checks after the fix.
 - Next: verify exact-head regression/PostgreSQL and CodeQL on PR #52, correct any remaining failures, then proceed to P2.5 isolated execution using a disposable Render Sandbox adapter. Sandboxes are beta; the integration must remain disabled until the owner approves any required billing and supplies credentials through Render environment settings. Network egress defaults must be explicitly set to deny-all; no secrets or production credentials enter guest code.
+
+
+### 2026-12-04 — Stage 5 isolated execution adapter foundation
+
+- Added `sandbox_executor.py` as a provider adapter for disposable Render Sandboxes. It never executes code in the public web process and has no local fallback.
+- Added explicit independent owner gates: `CODE_EXECUTION_ENABLED`, `CODE_EXECUTION_PROVIDER_APPROVED`, and `CODE_EXECUTION_BILLING_APPROVED`, plus host-side Render API/workspace credentials.
+- Pinned the current documented Python SDK major range with `render>=1.10.0,<2`; the current SDK requires Python 3.11+. Repository CI uses Python 3.12.
+- Sandbox creation explicitly uses the minimum documented plan `1c-2g`, `deny-all` egress, empty guest environment, 180-second continuous runtime timeout and 300-second idle timeout. Execution is standard-library-only Python with `-I -S`, guest process limits, 50-second command timeout, bounded source/output, and unconditional termination attempt.
+- Added tests for disabled-by-default behavior, approval gates, deny-all policy, bounded command, success/failure exit codes, missing exit events and cleanup failure. Tests use fake SDK objects; they do not create billable sandboxes.
+- Added `SANDBOX_EXECUTION.md` and exposed sandbox readiness in Creator/member capability reports and health status. Live execution remains unavailable unless all owner gates and credentials are configured.
+- Important Render beta constraints: no credential brokering, no private networking to other Render services/databases, and no public sandbox preview URLs. No credentials are passed to guest code. No paid resource, sandbox, Render service, or production configuration was created or changed.
+- Current limitations: no durable execution-job queue/history, customer run API, input file transfer, output artifacts, ClamAV scan/quarantine, dependency resolver, or live provider test. P2.5 is partial, not complete.
+- Branch: `feature/isolated-code-execution`, stacked on Stage 4 branch `feature/research-source-connectors-v2`. Exact-head regression and CodeQL checks are pending. No PR has been opened yet; no merge/deployment occurred.
