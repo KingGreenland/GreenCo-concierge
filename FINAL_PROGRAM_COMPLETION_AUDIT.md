@@ -1,5 +1,8 @@
 # GreenCo Global Concierge — Final Program Completion Audit
 
+> **Current controlling status:** Use [MASTER_PRODUCT_INDEX.md](MASTER_PRODUCT_INDEX.md) for the unified application, complete program catalogue, active candidate branch and current release gates. This document retains earlier audit evidence and historical branch checkpoints; older PR/branch references below are not the current release target. The active candidate is `integration/unified-product-acceptance` under draft PR #81; it is unmerged and undeployed.
+
+
 **Audit date:** 2026-12-03  
 **Repository:** KingGreenland/GreenCo-concierge  
 **Audited integration branch:** feature/business-operations-custom-development  
