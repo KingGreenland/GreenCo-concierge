@@ -90,7 +90,8 @@ class CentralConnectorTests(unittest.TestCase):
         payload = json.loads(body)
         self.assertEqual(COMPANY, payload["recipient_company_id"])
         expected = build_signature(TOKEN, "1700000000", "nonce-123", "POST", request.full_url.replace("https://plant.example.com", ""), body)
-        self.assertEqual(expected, request.get_header("X-greenco-signature"))
+        signature_header = next(value for key, value in request.headers.items() if key.lower() == "x-greenco-signature")
+        self.assertEqual(expected, signature_header)
 
     def test_send_message_rejects_extra_fields_before_transport(self):
         opener = FakeOpener()
@@ -106,13 +107,13 @@ class CentralConnectorTests(unittest.TestCase):
         self.assertEqual([], opener.requests)
 
     def test_poll_and_ack_use_signed_get_and_post(self):
-        opener = FakeOpener({"messages": [{"message_id": "reply-1", "summary": "Quote ready"}]})
+        opener = FakeOpener({"messages": [{"message_id": "33333333-3333-4333-8333-333333333333", "summary": "Quote ready"}]})
         connector = CentralConciergeConnector(
             "https://plant.example.com", TOKEN, allowed_hosts={"plant.example.com"},
             opener=opener, clock=lambda: 1700000000, nonce_factory=lambda: "nonce-123",
         )
         self.assertEqual(1, len(connector.poll_replies(COMPANY)))
-        connector.acknowledge_reply(COMPANY, "reply-1")
+        connector.acknowledge_reply(COMPANY, "33333333-3333-4333-8333-333333333333")
         self.assertEqual(["GET", "POST"], [item[0].get_method() for item in opener.requests])
         self.assertEqual(b"{}", opener.requests[1][0].data)
 
