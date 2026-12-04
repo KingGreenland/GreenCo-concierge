@@ -282,7 +282,7 @@ Implementation review: draft PR #48, targeting the consolidated candidate branch
 - [x] 10 MB/file, 30 MB/project, 100 MB/member and 30-file/project limits.
 - [x] Private PostgreSQL BYTEA storage, no public URLs, attachment-only downloads, nosniff and no-store headers.
 - [x] Durable quarantine queue, bounded scan attempts, scan audit events and clean-only future AI retrieval helper.
-- [x] Fail-closed ClamAV INSTREAM client and optional worker; scanner is disabled until a private socket or private TCP endpoint is configured.
+- [x] Fail-closed ClamAV INSTREAM client and optional worker; scanner is disabled until a private TCP endpoint is configured.
 - [x] Unit, HTTP route and PostgreSQL integration coverage added.
 - [ ] Configure and run a private ClamAV service plus background worker in staging; do not expose ClamAV TCP publicly.
 - [ ] Verify signed-in browser upload/download/delete against a staging PostgreSQL database.
