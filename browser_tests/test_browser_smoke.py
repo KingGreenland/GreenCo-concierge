@@ -41,6 +41,11 @@ class BrowserSmokeTests(unittest.TestCase):
             with self.subTest(workspace=workspace):
                 self.assertTrue(any(href.startswith(workspace) for href in hrefs))
 
+    def test_restricted_business_development_route_fails_closed(self):
+        response = self.page.goto(BASE_URL + "/business-development", wait_until="domcontentloaded")
+        self.assertEqual(response.status, 503)
+        self.assertIn("dedicated Tier 2 authentication", self.page.locator("body").inner_text())
+
     def test_public_pages_load_without_server_errors(self):
         paths = [
             "/", "/products", "/business-operations", "/member", "/game-creator",
