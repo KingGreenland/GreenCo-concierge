@@ -121,6 +121,98 @@ class ConciergeHTTPTests(unittest.TestCase):
             self.assertIn("Cross-origin", data["error"])
             connection.close()
 
+    def test_member_project_workspace_page_exposes_create_form(self):
+        status, _, body = self.get("/member")
+        page = body.decode("utf-8")
+        self.assertEqual(status, 200)
+        self.assertIn('id="member-projects"', page)
+        self.assertIn('id="project-create"', page)
+        self.assertIn("/api/member/projects", page)
+        self.assertIn("Your creation projects", page)
+
+    def test_member_project_list_requires_authenticated_member(self):
+        with patch.object(app.member_accounts, "initialize"), patch.object(Handler, "member_id", return_value=None), patch("app.rate_limited", return_value=False):
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("GET", "/api/member/projects")
+            response = connection.getresponse()
+            data = json.loads(response.read())
+            self.assertEqual(response.status, 401)
+            self.assertIn("Sign in", data["error"])
+            connection.close()
+
+    def test_member_project_list_is_scoped_to_authenticated_member(self):
+        member_id = "11111111-1111-4111-8111-111111111111"
+        projects = [{"project_id": "22222222-2222-4222-8222-222222222222", "title": "Private"}]
+        with patch.object(app.member_accounts, "initialize"), patch.object(app.member_projects, "initialize"), patch.object(Handler, "member_id", return_value=member_id), patch.object(app.member_projects, "list_projects", return_value=projects) as listing, patch("app.rate_limited", return_value=False):
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("GET", "/api/member/projects")
+            response = connection.getresponse()
+            data = json.loads(response.read())
+            self.assertEqual(response.status, 200)
+            self.assertEqual(data["projects"], projects)
+            listing.assert_called_once_with(member_id)
+            connection.close()
+
+    def test_member_project_create_requires_authenticated_member_and_valid_origin(self):
+        payload = json.dumps({"title": "My tool", "description": "Create a useful tool", "category": "software"}).encode()
+        with patch.object(app.member_accounts, "initialize"), patch.object(Handler, "member_id", return_value=None), patch("app.rate_limited", return_value=False):
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("POST", "/api/member/projects", body=payload, headers={
+                "Content-Type": "application/json", "Content-Length": str(len(payload)),
+                "Origin": self.base_url,
+            })
+            response = connection.getresponse()
+            data = json.loads(response.read())
+            self.assertEqual(response.status, 401)
+            self.assertIn("Sign in", data["error"])
+            connection.close()
+
+        with patch("app.rate_limited", return_value=False):
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("POST", "/api/member/projects", body=payload, headers={
+                "Content-Type": "application/json", "Content-Length": str(len(payload)),
+                "Origin": "https://attacker.example",
+            })
+            response = connection.getresponse()
+            data = json.loads(response.read())
+            self.assertEqual(response.status, 403)
+            self.assertIn("Cross-origin", data["error"])
+            connection.close()
+
+    def test_member_project_create_persists_for_authenticated_member(self):
+        member_id = "11111111-1111-4111-8111-111111111111"
+        project = {"project_id": "22222222-2222-4222-8222-222222222222", "status": "draft", "title": "My tool"}
+        payload_data = {"title": "My tool", "description": "Create a useful tool", "category": "software", "tags": ["automation"]}
+        payload = json.dumps(payload_data).encode()
+        with patch.object(app.member_accounts, "initialize"), patch.object(app.member_projects, "initialize"), patch.object(Handler, "member_id", return_value=member_id), patch.object(app.member_projects, "create_project", return_value=project) as create, patch("app.rate_limited", return_value=False):
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("POST", "/api/member/projects", body=payload, headers={
+                "Content-Type": "application/json", "Content-Length": str(len(payload)),
+                "Origin": self.base_url,
+            })
+            response = connection.getresponse()
+            data = json.loads(response.read())
+            self.assertEqual(response.status, 201)
+            self.assertEqual(data["project"], project)
+            create.assert_called_once_with(member_id, payload_data)
+            connection.close()
+
+    def test_member_project_approval_route_requires_explicit_member_approval(self):
+        member_id = "11111111-1111-4111-8111-111111111111"
+        project_id = "22222222-2222-4222-8222-222222222222"
+        payload = json.dumps({"status": "approved", "note": "Approve build"}).encode()
+        with patch.object(app.member_accounts, "initialize"), patch.object(app.member_projects, "initialize"), patch.object(Handler, "member_id", return_value=member_id), patch.object(app.member_projects, "transition_project", side_effect=PermissionError("Explicit member approval is required")), patch("app.rate_limited", return_value=False):
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("POST", "/api/member/projects/" + project_id, body=payload, headers={
+                "Content-Type": "application/json", "Content-Length": str(len(payload)),
+                "Origin": self.base_url,
+            })
+            response = connection.getresponse()
+            data = json.loads(response.read())
+            self.assertEqual(response.status, 403)
+            self.assertIn("approval", data["error"])
+            connection.close()
+
     def test_federation_peer_registry_requires_owner_authentication(self):
         with patch.object(Handler, "authorized", return_value=False):
             connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
