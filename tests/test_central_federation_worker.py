@@ -135,6 +135,20 @@ class CentralFederationWorkerTests(unittest.TestCase):
         with self.assertRaises(worker.FederationWorkerError):
             worker.validate_delivery(self.company_id, dict(self.payload, machine_command="start"))
 
+    def test_federation_handoff_contract_produces_worker_compatible_message(self):
+        handoff = worker.business_concierge_federation.build_handoff(
+            company_id=self.company_id,
+            concierge_id="bizconcierge-" + self.company_id,
+            handoff_type="production_opportunity",
+            reference_id="opportunity-1",
+            payload_summary="Review a customer production opportunity.",
+            requested_action="Return a capability and quote proposal."
+        )
+        payload = worker.business_concierge_federation.to_transport_message(handoff)
+        normalized = worker.validate_delivery(self.company_id, payload)
+        self.assertEqual(normalized["message_type"], "production_opportunity")
+        self.assertEqual(normalized["message_id"], handoff["message_id"])
+
     def test_enqueue_is_idempotent_by_company_and_message(self):
         store = FakeStore()
         first = worker.enqueue_delivery(self.company_id, self.payload, store=store)
