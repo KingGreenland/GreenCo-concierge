@@ -47,8 +47,32 @@ class ComplaintEvidencePostgresTests(unittest.TestCase):
         self.assertEqual(len(evidence), 1)
         item = cr.get_evidence(report["id"], evidence[0]["id"])
         self.assertEqual(item["content"], raw)
+        self.assertEqual(item["filename"], "evidence.txt")
         self.assertEqual(item["byte_length"], len(raw))
         self.assertEqual(item["sha256"], hashlib.sha256(raw).hexdigest())
+        decrypted_report = cr.get_report(report["id"])
+        self.assertEqual(decrypted_report["reporter_name"], "Synthetic Reporter")
+        self.assertEqual(decrypted_report["reporter_email"], "synthetic-reporter@example.test")
+        self.assertEqual(decrypted_report["description"], "Synthetic report for isolated evidence persistence testing.")
+
+        # Database rows contain ciphertext and safe placeholders, never the raw report/evidence.
+        with cr._db() as conn:
+            stored_report = conn.execute(
+                "SELECT reporter_name, reporter_email, description, reporter_data_ciphertext FROM complaint_reports WHERE id=%s",
+                (report["id"],),
+            ).fetchone()
+            stored_evidence = conn.execute(
+                "SELECT filename, content, metadata_ciphertext FROM complaint_evidence WHERE report_id=%s",
+                (report["id"],),
+            ).fetchone()
+        self.assertEqual(stored_report["reporter_name"], "[encrypted]")
+        self.assertEqual(stored_report["reporter_email"], "[encrypted]")
+        self.assertEqual(stored_report["description"], "[encrypted]")
+        self.assertNotIn(b"synthetic-reporter@example.test", bytes(stored_report["reporter_data_ciphertext"]))
+        self.assertEqual(stored_evidence["filename"], "[encrypted]")
+        self.assertNotEqual(bytes(stored_evidence["content"]), raw)
+        self.assertNotIn(raw, bytes(stored_evidence["content"]))
+        self.assertTrue(stored_evidence["metadata_ciphertext"])
         self.assertTrue(cr.record_evidence_access(report["id"], evidence[0]["id"], "synthetic-admin@example.test"))
         with cr._db() as conn:
             event = conn.execute(
