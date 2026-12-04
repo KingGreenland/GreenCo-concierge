@@ -97,7 +97,7 @@ The following areas have code and tests on the integrated feature stack. Unless 
 - [x] Add central-side signed HTTPS client adapter with exact host allow-list, bounded timeouts, no redirects, UUID validation and allow-listed message payloads.
 - [x] Implemented and CI-tested `central_federation_worker.py` with a PostgreSQL durable queue, per-company/message idempotent enqueue, `FOR UPDATE SKIP LOCKED` claims, stale-lease recovery, bounded exponential retry, dead-letter state, allow-listed reply persistence before acknowledgement, and a runtime secret-provider interface. Focused tests cover delivery, retry, dead-letter, idempotency, invalid peer data and acknowledgement order. **Source/test complete only; no background worker is deployed or enabled.**
 - [ ] Resolve each company credential through a managed secret provider; never store raw tokens in the application database, repository, browser or logs.
-- [ ] Add owner/admin peer registration and approved-host verification.
+- [x] Implement owner/admin peer registration, revocation and exact HTTPS host allow-list validation (source/API tests only; peer onboarding is not live-configured).
 - [ ] Test two synthetic company tenants end-to-end, including rotation, revocation, replay, retry, acknowledgement and tenant-isolation failures.
 - [ ] Configure and verify Render TLS/reverse-proxy behavior and operational alerts.
 
@@ -191,3 +191,14 @@ A final beta is ready for a controlled pilot only when:
 ## Explicit release boundary
 
 This audit does not authorize merging into main, deploying to Render, enabling paid providers, collecting payments, paying vendors, publishing products, executing trades, operating machinery or accepting legal agreements. Those are separate owner-controlled actions.
+
+
+## December 4 — owner peer administration and regression checkpoint
+
+- Added owner-authenticated federation peer administration APIs for listing, registering and revoking company Concierge peers. Registration validates a UUID company identity, HTTPS origin, exact hostname allow-list and rejects IP literals and local/internal hostnames. Credentials remain caller-resolved secret references; raw tokens are not accepted in peer registration payloads.
+- Added HTTP regression tests for owner-only peer listing, owner-only registration and revocation, plus secret-reference handling.
+- The first owner-API test commit contained malformed Python line continuations. Fixed the four malformed continuations in `tests/test_app.py` in commit `760b180c6f0c22f3958be7ae25f28c97a33b09bc`.
+- Latest PR #33 regression run #679 (`47235601543`) passed dependency installation, Python compilation and all **366 tests** on that exact commit.
+- Earlier run #675 failed on a peer-host validation exception; the exception normalization was corrected in commit `e74cb8c6bae16ae1c2cf0c1fe59fec8c29906a92`, and run #676 passed. Runs #677 and #678 failed at compile time due to the subsequently corrected test syntax; they are superseded by passing run #679.
+- CodeQL is not automatically running on this stacked PR because the workflow's pull-request trigger targets `main`; CodeQL/security analysis on the final consolidated candidate remains open. Dependency/secret scanning and the two-synthetic-company end-to-end test also remain open.
+- This closes the source/API implementation portion of owner/admin peer registration only. No live peer was registered, no secret was configured, no worker was enabled/deployed, no two-company transport was paired, and no merge to `main` or Render deployment occurred.
