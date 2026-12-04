@@ -43,6 +43,17 @@
 <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><h3 style="margin-right:auto">Your saved projects</h3><button type="button" id="refresh-projects" class="secondary">Refresh projects</button></div>
 <div id="member-project-list" aria-live="polite"><p class="muted">Your projects will appear here after sign-in.</p></div>
 </section>
+<section id="member-artifacts">
+<h2>My private files</h2>
+<p class="muted">Files are scanned before storage, encrypted at rest and private to your member account. Each replacement is saved as a new version. Unsupported files or unavailable malware scanning are rejected.</p>
+<form id="artifact-upload-form" style="border:1px solid #dbe5d9;border-radius:10px;padding:14px;margin:12px 0">
+<label for="member-artifact-file">Choose a file (maximum 10 MB)</label>
+<input id="member-artifact-file" name="file" type="file" accept=".pdf,.jpg,.jpeg,.png,.gif,.webp,.txt,.eml,application/pdf,image/jpeg,image/png,image/gif,image/webp,text/plain,message/rfc822" required>
+<button type="submit">Scan and save file</button>
+</form>
+<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><h3 style="margin-right:auto">Saved file versions</h3><button type="button" id="refresh-artifacts" class="secondary">Refresh files</button></div>
+<div id="member-artifact-list" aria-live="polite"><p class="muted">Your private files will appear here after sign-in.</p></div>
+</section>
 <section id="external-access">
 <h2>Connected services and access permissions</h2>
 <p class="muted">Your Concierge may access external services only when you explicitly authorize a specific resource for a specific task. Review active, expired and revoked permissions below. Revoking a permission blocks future access through integrations that enforce this permission check.</p>
@@ -147,7 +158,7 @@ function values(form){return Object.fromEntries(new FormData(form).entries())}
 function lines(v){return v.split(/\r?\n/).map(x=>x.trim()).filter(Boolean)}
 function formatMinor(amount,currency){try{const fmt=new Intl.NumberFormat(undefined,{style:"currency",currency});const digits=fmt.resolvedOptions().maximumFractionDigits;return fmt.format(amount/Math.pow(10,digits));}catch{return amount+" "+(currency||"")+" minor units";}}
 function renderCommercial(commercial){const licenses=document.getElementById("member-licenses"),events=document.getElementById("member-billing-events");licenses.replaceChildren();events.replaceChildren();for(const item of (commercial?.licenses||[])){const card=document.createElement("div");card.style.cssText="border:1px solid #dbe5d9;border-radius:10px;padding:12px;margin:8px 0";const title=document.createElement("strong");title.textContent=item.license_code+" · "+item.status;card.append(title);const perms=document.createElement("p");perms.className="muted";perms.textContent="Permissions: "+(item.permissions||[]).join(", ");card.append(perms);if(item.expires_at){const expiry=document.createElement("p");expiry.className="muted";expiry.textContent="Expires: "+item.expires_at;card.append(expiry);}licenses.append(card);}if(!licenses.childNodes.length)licenses.textContent="No license records are available yet.";for(const item of (commercial?.billing_events||[])){const row=document.createElement("p");row.className="muted";const amount=item.currency?(" · "+formatMinor(item.gross_amount_minor,item.currency)):"";const commission=item.commission_amount_minor?(" · 5% preview: "+formatMinor(item.commission_amount_minor,item.currency)):"";row.textContent=item.event_type+" · "+item.source_type+(item.source_ref?" · "+item.source_ref:"")+amount+commission+" · "+item.billing_state;events.append(row);}if(!events.childNodes.length)events.textContent="No billable or attributable activity has been recorded.";document.getElementById("billing-status").textContent=(commercial?.payments_enabled?"Payment collection status requires review.":"Payment collection, commission collection and payouts are disabled. This is an attribution/preview ledger, not a charge or invoice.");}
-function showProfile(data){auth.classList.add("hidden");workspace.classList.remove("hidden");document.getElementById("identity").textContent=data.member.full_name+" · "+data.member.email;document.getElementById("user-id").textContent=data.identity?.user_id||data.member.member_id;document.getElementById("concierge-id").textContent=data.identity?.concierge_id||"Provisioning";renderCommercial(data.commercial||{});loadPasskeys();loadAccessGrants();loadProjects();
+function showProfile(data){auth.classList.add("hidden");workspace.classList.remove("hidden");document.getElementById("identity").textContent=data.member.full_name+" · "+data.member.email;document.getElementById("user-id").textContent=data.identity?.user_id||data.member.member_id;document.getElementById("concierge-id").textContent=data.identity?.concierge_id||"Provisioning";renderCommercial(data.commercial||{});loadPasskeys();loadAccessGrants();loadProjects();loadArtifacts();
 const p=data.member.preferences||{},f=document.getElementById("preferences"),sf=document.getElementById("personalization-settings");
 const settingDefaults={enabled:true,conversation_enabled:true,tone_enabled:true,detail_level_enabled:true,humor_enabled:true,format_enabled:true,interests_enabled:true,goals_enabled:true,work_style_enabled:true,planning_style_enabled:true,initiative_enabled:true,feedback_style_enabled:true,accessibility_enabled:true,plain_language_enabled:true,captions_enabled:true,reduced_motion_enabled:true,evolution_suggestions_enabled:false,connectivity_suggestions_enabled:false};
 const savedSettings=p.personalization||{};
@@ -203,6 +214,65 @@ document.getElementById("project-create-form").addEventListener("submit",async e
  catch(error){say(error.message);}
 });
 document.getElementById("refresh-projects").addEventListener("click",loadProjects);
+
+async function loadArtifacts(){
+ const box=document.getElementById("member-artifact-list");
+ box.replaceChildren();
+ try{
+  const data=await api("/api/member/artifacts");
+  const artifacts=data.artifacts||[];
+  if(!artifacts.length){box.textContent="No files saved yet. Choose a supported file above.";return;}
+  for(const artifact of artifacts){
+   const card=document.createElement("article");
+   card.style.cssText="border:1px solid #dbe5d9;border-radius:10px;padding:12px;margin:10px 0";
+   const title=document.createElement("strong");
+   title.textContent=artifact.filename+" · version "+artifact.version_number;
+   card.append(title);
+   const meta=document.createElement("p");meta.className="muted";
+   meta.textContent=artifact.media_type+" · "+artifact.byte_length+" bytes · scanned clean · "+new Date(artifact.created_at).toLocaleString();
+   card.append(meta);
+   const download=document.createElement("button");download.type="button";download.className="secondary";download.textContent="Download";
+   download.addEventListener("click",async()=>{
+    download.disabled=true;
+    try{
+     const result=await api("/api/member/artifacts/"+encodeURIComponent(artifact.artifact_id));
+     const binary=atob(result.content_base64);const bytes=new Uint8Array(binary.length);
+     for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+     const blob=new Blob([bytes],{type:artifact.media_type});
+     const url=URL.createObjectURL(blob);const link=document.createElement("a");
+     link.href=url;link.download=artifact.filename;document.body.append(link);link.click();link.remove();
+     setTimeout(()=>URL.revokeObjectURL(url),1000);
+    }catch(error){say(error.message);}
+    finally{download.disabled=false;}
+   });
+   const remove=document.createElement("button");remove.type="button";remove.className="secondary";remove.textContent="Delete version";
+   remove.addEventListener("click",async()=>{
+    if(!confirm("Permanently delete this saved file version?"))return;
+    remove.disabled=true;
+    try{await api("/api/member/artifacts/"+encodeURIComponent(artifact.artifact_id),"DELETE",{});await loadArtifacts();say("File version deleted.");}
+    catch(error){say(error.message);remove.disabled=false;}
+   });
+   card.append(download,remove);box.append(card);
+  }
+ }catch(error){box.textContent="Files could not be loaded. Confirm you are signed in and file storage is configured.";say(error.message);}
+}
+document.getElementById("artifact-upload-form").addEventListener("submit",async event=>{
+ event.preventDefault();
+ const form=event.currentTarget,file=form.elements.file.files[0];
+ if(!file)return;
+ if(file.size<1||file.size>10*1024*1024){say("Choose a non-empty file no larger than 10 MB.");return;}
+ const allowed=["application/pdf","image/jpeg","image/png","image/gif","image/webp","text/plain","message/rfc822"];
+ if(!allowed.includes(file.type)){say("This file type is not supported. Choose PDF, JPEG, PNG, GIF, WebP, text or email.");return;}
+ const button=form.querySelector("button[type=submit]");button.disabled=true;
+ try{
+  const bytes=new Uint8Array(await file.arrayBuffer());let binary="";
+  for(let offset=0;offset<bytes.length;offset+=0x8000)binary+=String.fromCharCode(...bytes.subarray(offset,offset+0x8000));
+  await api("/api/member/artifacts","POST",{filename:file.name,media_type:file.type,content_base64:btoa(binary)});
+  form.reset();await loadArtifacts();say("File scanned and saved as a new version.");
+ }catch(error){say(error.message);}
+ finally{button.disabled=false;}
+});
+document.getElementById("refresh-artifacts").addEventListener("click",loadArtifacts);
 
 async function loadAccessGrants(){
  const box=document.getElementById("access-grants-list");
