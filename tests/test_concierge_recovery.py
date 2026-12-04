@@ -26,7 +26,7 @@ class ConciergeRecoveryTests(unittest.TestCase):
         staged = concierge_recovery.restore_package(package, SECRET, USER, True, self.device())
         self.assertTrue(staged["verified"])
         self.assertTrue(staged["staged_only"])
-        self.assertNotIn("credentials", staged["state"])
+        self.assertEqual(staged["state"].get("credentials"), {})
         self.assertNotIn("session_token", staged["state"])
         self.assertEqual(staged["manifest"]["user_id"], USER)
         self.assertFalse(manifest["contains_passwords_or_private_credentials"])
