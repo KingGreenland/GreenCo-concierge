@@ -32,7 +32,7 @@ These limits are conservative initial defaults and can be tuned after measured u
 
 Uploads enter a durable `quarantined` scan queue. The optional `project_file_scanner.py` worker uses `clamd_scanner.py` and ClamAV's INSTREAM protocol:
 
-- Configure either `CLAMD_SOCKET_PATH` for a local Unix socket or `CLAMD_HOSTPORT` for a private `host:port`.
+- Configure `CLAMD_HOST` and `CLAMD_PORT` for a private `host:port` endpoint (port defaults to 3310).
 - TCP mode rejects any DNS result that is not private, loopback or link-local. ClamAV TCP must never be exposed to the public internet.
 - Scanner timeouts, errors, malformed responses and missing configuration never count as clean.
 - A malware signature moves the file to `rejected`; a successful verdict moves it to `clean`.
@@ -45,7 +45,7 @@ Run the worker only after a private ClamAV service is available:
 python project_file_scanner.py
 ```
 
-Without scanner configuration the worker exits with `scanner_not_configured` and claims no files. Do not mark uploads clean manually to bypass this control.
+Without `CLAMD_HOST` the worker exits with `scanner_not_configured` and claims no files. Do not mark uploads clean manually to bypass this control.
 
 A clean scan is not permission to run a program or to disclose a customer's content to an AI provider. The future model gateway may retrieve only a clean file through `get_ai_eligible_file(member_id, project_id, file_id)`; that function enforces both ownership and clean scan status. Agent access remains disabled until a separate, explicit customer consent and model-provider privacy gate is implemented.
 
