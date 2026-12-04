@@ -22,12 +22,14 @@ CLEANUP_TIMEOUT_SECONDS = 15
 REMOTE_SOURCE_PATH = "/tmp/greenco-job.py"
 
 COMMAND = (
-    "set -eu; "
-    "ulimit -t 45; "
-    "ulimit -v 524288; "
-    "ulimit -f 8192; "
-    "ulimit -u 32; "
-    "exec timeout -k 2 50s python -I -S /tmp/greenco-job.py"
+    "python -I -S -c 'import resource,runpy; "
+    "resource.setrlimit(resource.RLIMIT_CPU, (45, 45)); "
+    "resource.setrlimit(resource.RLIMIT_AS, (536870912, 536870912)); "
+    "resource.setrlimit(resource.RLIMIT_FSIZE, (4194304, 4194304)); "
+    "resource.setrlimit(resource.RLIMIT_NPROC, (32, 32)); "
+    "resource.setrlimit(resource.RLIMIT_NOFILE, (64, 64)); "
+    "resource.setrlimit(resource.RLIMIT_CORE, (0, 0)); "
+    "runpy.run_path(\\\"/tmp/greenco-job.py\\\", run_name=\\\"__main__\\\")'"
 )
 
 
@@ -193,7 +195,7 @@ async def execute_python(source: str) -> dict:
             await sandboxes.copy_to(sandbox_id, str(local_script), REMOTE_SOURCE_PATH)
         events = await asyncio.wait_for(
             _collect_events(sandboxes.exec(sandbox_id, COMMAND), output_type, exit_type),
-            timeout=COMMAND_TIMEOUT_SECONDS + 10,
+            timeout=COMMAND_TIMEOUT_SECONDS,
         )
         result.update(events)
         if events["exit_code"] is None:
