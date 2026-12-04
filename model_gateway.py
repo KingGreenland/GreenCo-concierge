@@ -68,8 +68,8 @@ def generate_source(payload: dict, *, opener=None) -> dict:
     if payload.get("provider_processing_approved") is not True:
         raise PermissionError("Explicit approval for external model processing is required.")
     sensitivity = payload.get("data_sensitivity", "unknown")
-    if sensitivity not in {"public", "internal"}:
-        raise PermissionError("Only public or internal briefs may be sent to the configured model.")
+    if sensitivity != "public":
+        raise PermissionError("Only public, non-sensitive briefs may be sent to the external model provider.")
     description = payload.get("description")
     if not isinstance(description, str) or not description.strip() or len(description) > MAX_PROMPT_CHARS:
         raise ModelGatewayError("Program description is empty or exceeds the allowed length.")
