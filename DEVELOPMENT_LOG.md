@@ -599,3 +599,11 @@ This section supersedes any older status statements elsewhere in this document t
 - Expanded baseline free member permissions only for the ordinary account/workspace/Creator/business-matrix/communications features. Payment charges, payouts, license administration and trading remain excluded.
 - Corrected the member account setup document so passkey and recovery descriptions match current source.
 - Exact-head CI remains unconfirmed; the prior full-suite failure list remains open. Keep PR #73 in draft and do not merge to main or deploy.
+
+
+### Step 5 continuation — owner audit trail and license expiry
+- Added owner-only identity audit records to the member commercial review endpoint and owner dashboard. Authorized owners can now inspect registration, sign-in, license, permission decision, passkey and attributed communication/activity events alongside license and billing records.
+- Added a test contract for the owner audit API and UI.
+- Member and owner license listings now show an active license as expired when its expiry timestamp has passed; permission enforcement already rejected expired entitlements.
+- Updated business-matrix API tests to mock the new license entitlement checks introduced on list and update routes.
+- Latest branch head is mergeable against the identity foundation; exact-head regression, browser and CodeQL checks remain queued/pending. No production merge or deployment.
