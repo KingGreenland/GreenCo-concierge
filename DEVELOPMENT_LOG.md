@@ -512,3 +512,31 @@ This section supersedes any older status statements elsewhere in this document t
 - Existing specifications/source cover planning foundations for some items; none is being promoted to deployed/live status. Greenmail domain/mailbox control, media rendering, native standalone clients, platform SDK/build certification, fully integrated social learning and page/plugin publishing remain incomplete.
 - Updated candidate head is documented by GitHub as `f19ef6695e782e523660f5f584aa14183bd155c9`. Comparison to `main` is 399 commits ahead, 0 behind; PR #34 remains open, draft and unmerged.
 - No workflow run was found for this exact head for either push or pull-request events at audit time. Prior successful test/CodeQL runs remain evidence only for their own earlier commits. No local test execution, merge, Render deployment, purchase, paid activation, payment collection or plant control occurred.
+
+## December 4, 2026 — artifact security, browser automation and live verification
+
+### Artifact security
+- Added artifact_security.py with filename/path checks, active-content extension blocking, MIME/signature validation, SHA-256 manifests and ClamAV INSTREAM scanning.
+- Integrated mandatory clean-scan checks into complaint evidence intake. Scanner errors or missing CLAMD_HOST fail closed; evidence is not stored without a clean result.
+- Added scanner readiness to /health and /api/status without exposing scanner host details.
+- Added tests for scanner unavailable, malware detected, signature mismatch, path traversal, active-content names, hash integrity and fail-closed behavior.
+- Important limitation: ClamAV is not deployed/configured in Render; complaint intake remains disabled. The module is a source integration, not an active antivirus service or a guarantee against all malware.
+
+### Guarded browser automation
+- Added browser_automation.py with a provider-neutral task validator and injected-driver execution contract.
+- Enforced exact HTTPS allowlists, blocked embedded credentials and private/loopback/reserved IPs, required owner/user approvals and per-step approval for interactive actions, and blocked payment, purchase, submission, upload/download, deletion and publishing actions.
+- Integrated browser automation into Creator capability planning and adapter catalog.
+- Added fake-driver policy and execution tests. The browser driver/isolated worker is not connected; DNS-rebinding controls, network egress enforcement, session isolation and live browser tests remain open. Execution is disabled.
+
+### Verification
+- Candidate commit 25000a0731adc6ada24f8a6a4db0ec250d231f38 passed regression workflow #1745 (47335572780): 424 tests passed, compile step passed.
+- Candidate CodeQL workflow #1177 (47335572790) was queued at that checkpoint. Exact current documentation head is 1cc464bd28919821b664ee5b08b172000a9bd1d1; its own test and CodeQL runs must be checked before claiming exact-head verification.
+- Main commit b315d960b0ca1cae33b52a3b02298b2544a8d94b passed regression workflow #1719, uptime monitor #70 and CodeQL #1151. The monitor verified nine public routes, PostgreSQL connectivity and unauthorized admin/IP-console denial.
+- Render remains on the earlier live deployment adf890145e3d02b17b464e57754a200738d15957. No merge or deployment of the candidate occurred.
+
+### Remaining blockers
+- Configure and test the ClamAV service; do not enable complaint evidence intake before this.
+- Deploy and test an isolated browser worker with DNS/IP egress restrictions; do not enable browser execution before this.
+- Configure Render health-check path /health, verify owner OAuth, and complete PostgreSQL backup/restore and migration before the Free database expiry 2027-01-01.
+- Complete secret/dependency scanning, tenant-isolation/privacy review, operational alerting, incident response and rollback rehearsal.
+- Preserve the $300 initial capital ceiling; no paid service or purchase was initiated.
