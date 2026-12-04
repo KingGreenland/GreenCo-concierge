@@ -1,0 +1,227 @@
+import json
+import unittest
+import uuid
+
+import central_federation_worker as worker
+
+
+class FakeStore:
+    def __init__(self, items=None):
+        self.items = list(items or [])
+        self.delivered = []
+        self.retries = []
+        self.replies = {}
+        self.acks = []
+
+    def enqueue(self, company_id, payload, max_attempts):
+        key = (company_id, payload["message_id"])
+        existing = self.replies.get(("queue", key))
+        if existing:
+            return existing
+        result = {"message_id": payload["message_id"], "status": "queued"}
+        self.replies[("queue", key)] = result
+        return result
+
+    def claim_next(self, lease_seconds):
+        if not self.items:
+            return None
+        return self.items.pop(0)
+
+    def mark_delivered(self, queue_id):
+        self.delivered.append(queue_id)
+
+    def schedule_retry(self, queue_id, attempts, max_attempts, delay_seconds, error_code):
+        self.retries.append((queue_id, attempts, max_attempts, delay_seconds, error_code))
+        return "dead_letter" if attempts >= max_attempts else "queued"
+
+    def persist_reply(self, company_id, message_id, payload):
+        key = (company_id, message_id)
+        created = key not in self.replies
+        self.replies[key] = payload
+        return created
+
+    def mark_reply_acknowledged(self, company_id, message_id):
+        self.acks.append((company_id, message_id))
+
+
+class FakePeerProvider:
+    def __init__(self, peers):
+        self.peers = peers
+
+    def list_peers(self):
+        return self.peers
+
+
+class FakeSecretProvider(worker.SecretProvider):
+    def get_secret(self, name):
+        return "gcf_" + "x" * 64
+
+
+class FakeConnector:
+    def __init__(self, base_url, token, *, allowed_hosts):
+        self.base_url = base_url
+        self.token = token
+        self.allowed_hosts = allowed_hosts
+        self.sent = []
+        self.acked = []
+
+    def send_message(self, company_id, concierge_id, payload):
+        self.sent.append((company_id, concierge_id, payload))
+        return {"received": True}
+
+    def poll_replies(self, company_id):
+        return []
+
+    def acknowledge_reply(self, company_id, message_id):
+        self.acked.append((company_id, message_id))
+        return {"acknowledged": True}
+
+
+class ConnectorFactory:
+    def __init__(self, replies=None, fail_send=False, fail_ack=False):
+        self.replies = replies or []
+        self.fail_send = fail_send
+        self.fail_ack = fail_ack
+        self.instances = []
+
+    def __call__(self, base_url, token, *, allowed_hosts):
+        instance = FakeConnector(base_url, token, allowed_hosts=allowed_hosts)
+        instance.poll_replies = lambda company_id: self.replies
+        if self.fail_send:
+            def fail(*args, **kwargs):
+                raise worker.ConnectorError("Peer connection failed.")
+            instance.send_message = fail
+        if self.fail_ack:
+            def fail_acknowledge(*args, **kwargs):
+                raise worker.ConnectorError("Peer acknowledgement failed.")
+            instance.acknowledge_reply = fail_acknowledge
+        self.instances.append(instance)
+        return instance
+
+
+class CentralFederationWorkerTests(unittest.TestCase):
+    def setUp(self):
+        self.company_id = str(uuid.uuid4())
+        self.message_id = str(uuid.uuid4())
+        self.peer = {
+            self.company_id: {
+                "base_url": "https://peer.example",
+                "allowed_hosts": ["peer.example"],
+                "concierge_id": "bizconcierge-" + self.company_id,
+                "secret_name": "GREENCO_FEDERATION_TOKEN_" + self.company_id.replace("-", "").upper(),
+            }
+        }
+        self.payload = {
+            "message_id": self.message_id,
+            "message_type": "capability_query",
+            "reference_id": "project-1",
+            "summary": "Request available capacity",
+            "requested_action": "Return a capability summary",
+        }
+        self.item = {
+            "queue_id": 7, "company_id": self.company_id,
+            "message_id": self.message_id, "payload": self.payload,
+            "attempts": 1, "max_attempts": 8,
+        }
+
+    def test_validate_delivery_normalizes_and_rejects_unknown_fields(self):
+        clean = worker.validate_delivery(self.company_id, self.payload)
+        self.assertEqual(clean["message_id"], self.message_id)
+        with self.assertRaises(worker.FederationWorkerError):
+            worker.validate_delivery(self.company_id, dict(self.payload, machine_command="start"))
+
+    def test_enqueue_is_idempotent_by_company_and_message(self):
+        store = FakeStore()
+        first = worker.enqueue_delivery(self.company_id, self.payload, store=store)
+        second = worker.enqueue_delivery(self.company_id, self.payload, store=store)
+        self.assertEqual(first, second)
+        self.assertEqual(first["status"], "queued")
+
+    def test_environment_peer_config_has_no_token_field_and_derives_secret_name(self):
+        env = {
+            worker.PEERS_ENV: json.dumps({
+                self.company_id: {"base_url": "https://peer.example",
+                                  "allowed_hosts": ["peer.example"]}
+            })
+        }
+        peer = worker.EnvironmentPeerConfigProvider(env).list_peers()[self.company_id]
+        self.assertNotIn("token", peer)
+        self.assertTrue(peer["secret_name"].startswith("GREENCO_FEDERATION_TOKEN_"))
+        self.assertEqual(peer["concierge_id"], "bizconcierge-" + self.company_id)
+
+    def test_environment_peer_config_rejects_bad_host_configuration(self):
+        env = {worker.PEERS_ENV: json.dumps({self.company_id: {"base_url": "https://peer.example",
+                                                                "allowed_hosts": []}})}
+        with self.assertRaises(worker.FederationWorkerError):
+            worker.EnvironmentPeerConfigProvider(env).list_peers()
+
+    def test_secret_provider_only_resolves_namespaced_environment_secrets(self):
+        provider = worker.EnvironmentSecretProvider()
+        with self.assertRaises(worker.FederationWorkerError):
+            provider.get_secret("DATABASE_URL")
+
+    def test_delivery_marks_queue_item_delivered(self):
+        store = FakeStore([self.item.copy()])
+        factory = ConnectorFactory()
+        result = worker.deliver_one(store=store, peer_provider=FakePeerProvider(self.peer),
+                                    secret_provider=FakeSecretProvider(), connector_factory=factory)
+        self.assertEqual(result["status"], "delivered")
+        self.assertEqual(store.delivered, [7])
+        self.assertEqual(factory.instances[0].sent[0][0], self.company_id)
+
+    def test_delivery_failure_schedules_bounded_retry(self):
+        store = FakeStore([self.item.copy()])
+        factory = ConnectorFactory(fail_send=True)
+        result = worker.deliver_one(store=store, peer_provider=FakePeerProvider(self.peer),
+                                    secret_provider=FakeSecretProvider(), connector_factory=factory)
+        self.assertEqual(result["status"], "queued")
+        self.assertEqual(store.retries[0][3], 5)
+        self.assertEqual(store.retries[0][4], "connector_error")
+
+    def test_delivery_failure_dead_letters_at_attempt_limit(self):
+        item = dict(self.item, attempts=8, max_attempts=8)
+        store = FakeStore([item])
+        factory = ConnectorFactory(fail_send=True)
+        result = worker.deliver_one(store=store, peer_provider=FakePeerProvider(self.peer),
+                                    secret_provider=FakeSecretProvider(), connector_factory=factory)
+        self.assertEqual(result["status"], "dead_letter")
+
+    def test_missing_peer_configuration_does_not_drop_message(self):
+        store = FakeStore([self.item.copy()])
+        result = worker.deliver_one(store=store, peer_provider=FakePeerProvider({}),
+                                    secret_provider=FakeSecretProvider(), connector_factory=ConnectorFactory())
+        self.assertEqual(result["status"], "queued")
+        self.assertEqual(store.retries[0][4], "worker_error")
+
+    def test_poll_persists_allowlisted_reply_before_acknowledging(self):
+        reply_id = str(uuid.uuid4())
+        reply = {
+            "message_id": reply_id, "message_type": "capability_response",
+            "reference_id": "project-1", "summary": "Capacity available",
+            "requested_action": "Review the attached proposal",
+            "machine_command": "start",
+        }
+        factory = ConnectorFactory(replies=[reply])
+        store = FakeStore()
+        stats = worker.poll_peer_replies(store=store, peer_provider=FakePeerProvider(self.peer),
+                                         secret_provider=FakeSecretProvider(), connector_factory=factory)
+        self.assertEqual(stats["received"], 1)
+        self.assertEqual(stats["acknowledged"], 1)
+        self.assertNotIn("machine_command", store.replies[(self.company_id, reply_id)])
+        self.assertEqual(store.acks, [(self.company_id, reply_id)])
+
+    def test_invalid_peer_reply_is_not_acknowledged(self):
+        reply = {"message_id": "not-a-uuid", "message_type": "capability_response"}
+        factory = ConnectorFactory(replies=[reply])
+        store = FakeStore()
+        stats = worker.poll_peer_replies(store=store, peer_provider=FakePeerProvider(self.peer),
+                                         secret_provider=FakeSecretProvider(), connector_factory=factory)
+        self.assertEqual(stats["errors"], 1)
+        self.assertEqual(store.acks, [])
+
+    def test_worker_is_disabled_by_default(self):
+        self.assertFalse(worker.capability_report()["worker_default_enabled"])
+
+
+if __name__ == "__main__":
+    unittest.main()
