@@ -60,6 +60,22 @@ class ProjectFileValidationTests(unittest.TestCase):
         with self.assertRaises(project_files.ProjectFileError):
             project_files.validate_upload("bad.docx", bad.getvalue())
 
+    def test_validates_mobile_images_and_audio_video_references(self):
+        heic = b"\x00\x00\x00\x18ftypheic"
+        mp4 = b"\x00\x00\x00\x18ftypisom"
+        mov = b"\x00\x00\x00\x18ftypqt  "
+        webm = b"\x1a\x45\xdf\xa3" + b"webm"
+        mp3 = b"ID3" + b"\x04\x00\x00" + b"\x00" * 8
+        wav = b"RIFF" + b"\x00\x00\x00\x10" + b"WAVE"
+        self.assertEqual(project_files.validate_upload("phone.heic", heic)[0]["content_type"], "image/heic")
+        self.assertEqual(project_files.validate_upload("clip.mp4", mp4)[0]["content_type"], "video/mp4")
+        self.assertEqual(project_files.validate_upload("clip.mov", mov)[0]["content_type"], "video/quicktime")
+        self.assertEqual(project_files.validate_upload("clip.webm", webm)[0]["content_type"], "video/webm")
+        self.assertEqual(project_files.validate_upload("voice.mp3", mp3)[0]["content_type"], "audio/mpeg")
+        self.assertEqual(project_files.validate_upload("voice.wav", wav)[0]["content_type"], "audio/wav")
+        with self.assertRaises(project_files.ProjectFileError):
+            project_files.validate_upload("clip.mp4", b"not an mp4")
+
     def test_parse_single_multipart_file(self):
         boundary = "greenco-test-boundary"
         body = (
