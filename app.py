@@ -236,11 +236,17 @@ class Handler(BaseHTTPRequestHandler):
                 if item is None:
                     self.json_response(404, {"error": "Program artifact not found or expired"})
                     return
+                if not re.fullmatch(r"[A-Za-z0-9_-]{1,48}\\.(?:py|js|ts|html|css)", item["filename"]):
+                    self.json_response(500, {"error": "Stored artifact filename failed validation"})
+                    return
                 mime = {
                     "python": "text/x-python", "javascript": "application/javascript",
                     "typescript": "text/plain", "html": "text/html", "css": "text/css",
                 }.get(item["language"], "text/plain")
                 data = item["source_text"].encode("utf-8")
+                if not hmac.compare_digest(hashlib.sha256(data).hexdigest(), item["source_sha256"]):
+                    self.json_response(500, {"error": "Stored artifact integrity check failed"})
+                    return
                 self.send_response(200)
                 self.send_header("Content-Type", mime + "; charset=utf-8")
                 self.send_header("Content-Length", str(len(data)))
