@@ -296,3 +296,11 @@ This section supersedes earlier descriptions of PR #28, PR #29/#30 and the centr
 | Payments | Existing 5% calculation and eligibility ledger remain | Blocked: no Stripe Connect checkout, webhook settlement, refunds or payouts; no keys/account approval |
 
 The exact release-validation CI run is pending. The new backup helper has only mocked/unit coverage, not a live database restore. No generated code, payments, trading, production deployment, or plant/device controls were activated. The branch is not merged to `main`.
+
+## 2026-12-04 adaptive local extension manager addendum
+
+- The validation branch now includes a responsive `/extensions` page, a homepage navigation entry, local capability assessment, local feature preferences and five bundled browser-side utilities.
+- The capability model uses approximate `navigator.deviceMemory` classes when exposed, logical processor threads as a secondary conservative gate, and browser storage quota as a separate measurement. It does not claim to know currently free RAM. When RAM is unavailable it stays in the lightweight profile.
+- Implemented local tools: Quick Notes (browser local storage), SHA-256 file integrity calculation, bounded text/source preview, bounded single-image preview and bounded batch-image thumbnails. No files or capability profile are uploaded by this page.
+- Automated test coverage has been added for the HTTP route, homepage navigation, 320px low-memory phone layout, local note persistence and high-memory feature unlocks. Exact-head regression, browser and CodeQL workflows are queued; they are not yet passed.
+- This is a feature-branch implementation only. It has not been merged or deployed. It does not include signed third-party extension packages, local AI models, movie rendering, native device control or Master Concierge task handoff. Those require separate security and platform work.
