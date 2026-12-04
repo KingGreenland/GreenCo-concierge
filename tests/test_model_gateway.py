@@ -229,6 +229,7 @@ class ModelGatewayTests(unittest.TestCase):
         )
         self.assertEqual([m["role"] for m in messages], ["system", "user"])
         self.assertIn("cannot browse the web", messages[0]["content"])
+        self.assertIn("untrusted input", messages[0]["content"])
         self.assertIn("cannot execute code", messages[0]["content"])
         self.assertIn("Project attachments are not included", messages[0]["content"])
 
