@@ -101,6 +101,11 @@ class ProjectArtifactsPostgresTests(unittest.TestCase):
             project_artifacts.set_artifact_status(
                 self.member_a, self.project["project_id"], artifact_id, "approved"
             )
+        # Approval requires a successful malware scan as well as explicit member consent.
+        project_artifacts.claim_scan_batch()
+        self.assertTrue(project_artifacts.record_scan_result(
+            artifact_id, "clean", scanner_version="test-engine"
+        ))
         self.assertTrue(project_artifacts.set_artifact_status(
             self.member_a, self.project["project_id"], artifact_id, "approved", member_approved=True
         ))
