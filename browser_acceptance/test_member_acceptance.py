@@ -462,5 +462,44 @@ class MemberAcceptance(unittest.TestCase):
                     context.close()
 
 
+    def test_member_project_workspace_ui_create_update_refresh(self):
+        context, page = self.new_member_page()
+        try:
+            self.register(page, "project-ui-member")
+            page.locator("#member-projects").wait_for(state="visible")
+            self.assertIn("No project workspaces yet", page.locator("#member-project-list").inner_text())
+            form = page.locator("#project-create-form")
+            form.locator('input[name="title"]').fill("Synthetic UI project")
+            form.locator('textarea[name="description"]').fill("Created through the member workspace interface.")
+            form.locator('input[name="category"]').fill("software")
+            form.locator('input[name="tags"]').fill("ui, acceptance")
+            with page.expect_response(
+                lambda response: response.url.endswith("/api/member/projects")
+                and response.request.method == "POST"
+            ) as created:
+                form.locator('button[type="submit"]').click()
+            self.assertEqual(created.value.status, 201, created.value.text())
+            card = page.locator("#member-project-list article").filter(has_text="Synthetic UI project")
+            card.wait_for(state="visible")
+            self.assertIn("Created through the member workspace interface.", card.inner_text())
+            card.locator('input[aria-label="Project title"]').fill("Updated UI project")
+            with page.expect_response(
+                lambda response: "/api/member/projects/" in response.url
+                and response.request.method == "PATCH"
+            ) as updated:
+                card.locator("button", has_text="Save project details").click()
+            self.assertEqual(updated.value.status, 200, updated.value.text())
+            page.locator("#member-project-list article").filter(has_text="Updated UI project").wait_for()
+            with page.expect_response(
+                lambda response: response.url.endswith("/api/member/projects")
+                and response.request.method == "GET"
+            ) as refreshed:
+                page.locator("#refresh-projects").click()
+            self.assertEqual(refreshed.value.status, 200)
+            self.assertIn("Updated UI project", page.locator("#member-project-list").inner_text())
+        finally:
+            context.close()
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
