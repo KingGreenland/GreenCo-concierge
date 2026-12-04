@@ -16,6 +16,8 @@ SENSITIVE_AREAS = {
     "authentication", "authorization", "permissions", "security", "privacy",
     "moderation", "finance", "payments", "legal", "intellectual_property",
     "data_retention", "secrets", "production_release", "safety",
+    "security_policy", "payment_controls", "financial_controls",
+    "privacy_controls", "production_deployment", "legal_release_gates",
 }
 VALID_RISKS = {"low", "medium", "high", "critical"}
 VALID_STATUSES = {"proposed", "approved", "rejected", "staged", "released", "rolled_back"}
