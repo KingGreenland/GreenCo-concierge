@@ -279,7 +279,7 @@ def set_artifact_status(member_id, project_id, artifact_id, status, member_appro
     initialize()
     with database.connection() as conn:
         row = conn.execute("""
-            SELECT filename, status FROM member_project_artifacts
+            SELECT filename, status, security_status FROM member_project_artifacts
             WHERE member_id=%s::uuid AND project_id=%s::uuid AND artifact_id=%s::uuid
             FOR UPDATE
         """, (member_id, project_id, artifact_id)).fetchone()
@@ -287,7 +287,7 @@ def set_artifact_status(member_id, project_id, artifact_id, status, member_appro
             return False
         current = row["status"]
         allowed = (
-            (status == "approved" and current in ("draft", "validated"))
+            (status == "approved" and current in ("draft", "validated") and row["security_status"] == "clean")
             or (status == "delivered" and current == "approved")
             or (status == "rejected" and current in ("draft", "validated", "approved"))
         )
@@ -342,7 +342,7 @@ def capability_status():
         "max_artifacts_per_project": MAX_ARTIFACTS_PER_PROJECT,
         "version_history": True,
         "member_approval_required_for_approval_or_delivery": True,
-        "security_scan_configured": False,
+        "security_scan_configured": project_files.file_scanner.capability_status()["configured"],\n        "security_scan_engine": "ClamAV" if project_files.file_scanner.capability_status()["configured"] else None,\n        "security_scan_fail_closed": True,
         "ai_access": False,
         "inline_preview": False,
         "file_execution": False,
