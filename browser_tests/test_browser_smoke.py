@@ -263,6 +263,8 @@ class BrowserSmokeTests(unittest.TestCase):
         self.assertTrue(self.page.locator("#provider-consent").is_visible())
         self.assertTrue(self.page.locator("#cost-consent").is_visible())
         self.assertTrue(self.page.locator("#task-form").is_visible())
+        self.assertTrue(self.page.locator("#handoff-type").is_visible())
+        self.assertTrue(self.page.locator("#handoff-send").is_visible())
 
     def test_health_and_status_endpoints_are_available(self):
         for path in ("/health", "/api/status"):
