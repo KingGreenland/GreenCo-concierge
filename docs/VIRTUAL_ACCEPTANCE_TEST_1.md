@@ -99,48 +99,51 @@ Result: **1 end-to-end Playwright scenario passed.**
 
 Scope limits: password-reset/recovery email, passkeys, biometric enrollment, trusted-device challenge delivery and actual external identity providers were not exercised; they remain BLOCKED or NOT RUN. The single scenario does not certify every member/account control or production authentication readiness.
 
-### 2.6 Final member acceptance rerun with backup-code recovery
+### 2.5 Member backup-code recovery acceptance
 
 Test-only head: `816d7d66673909b31b3bd7235df43087ffe76842`  
-Workflow run: `47380481440`  
-Job: `145206925192`  
+Workflow run: `47380481440` · Job: `145206925192`  
 Result: **PASS — 1 end-to-end scenario in 6.334 seconds**.
 
-This final run was executed after the licensing cursor fix and after removing temporary diagnostic traceback logging. It also added and passed:
+The isolated two-member scenario also passed:
 - Generate ten one-time recovery codes after current-password verification.
 - Recover the synthetic member account using one code.
 - Confirm the old authenticated session is invalidated.
 - Confirm reuse of the consumed recovery code is rejected (HTTP 400).
 - Sign in with the recovered password and confirm access is restored.
 
-The acceptance branch contains the `member_commercial.py` one-line repair, the isolated test workflow and test code, and this register. It remains unmerged pending broader program acceptance.
-### 2.5 Project workspace implementation and test coverage
+Temporary diagnostic traceback logging was removed before this passing run.
 
-The isolated acceptance branch now adds a member-owned project workspace module and authenticated API routes:
-- Create and list projects under the signed-in member ID.
-- Retrieve one project only when it belongs to the requesting member.
-- Update project title, description, category and tags.
-- Delete a project only under its owning member ID.
+### 2.6 Member project workspace implementation
+
+The isolated acceptance branch adds a member-owned project workspace module and authenticated API routes:
+- Create, list and retrieve project briefs under the signed-in member ID.
+- Update title, description, category and tags; delete only under the owning member ID.
 - Record project lifecycle events and enforce allowed status transitions.
 - Require explicit member approval before moving to `approved` or `delivered`.
 - Require the member license to include `workspace.read` or `workspace.write`.
+- Provide a member-facing UI to create, refresh, edit, advance, inspect activity and delete projects.
 - No model execution, code execution, external connectors, payments or deployment are enabled by this project module.
 
-Added tests cover PostgreSQL schema initialization under concurrency, durable create/read/list, cross-member denial, project update/delete ownership, event history, status transitions and approval gates. A browser/API acceptance scenario creates two synthetic members, tests create/read/update/delete and unauthorized access, tests approval gates, and deletes both test accounts.
+PostgreSQL integration tests cover schema initialization under concurrency, persistence, cross-member denial, update/delete ownership, event history, status transitions and approval gates. Browser acceptance scenarios cover two-member isolation and the project API lifecycle; a separate UI scenario covers create, edit and refresh through the member page.
 
-**Status:** implementation and test code committed on the isolated branch; the latest GitHub Actions runs are queued and have not yet returned results. These tests are NOT PASS until those runs complete successfully.
+**Status:** project API, UI and test code are committed to the isolated branch. The current revision's acceptance runs have been created but remain queued; project tests are **NOT YET PASS**. Do not merge this branch until the project-specific tests complete successfully and all discovered failures are repaired and retested.
 
-### 2.5 Latest workflow verification
+### 2.7 Workflow verification and revision boundaries
 
-On final test-only head `816d7d66673909b31b3bd7235df43087ffe76842`:
+Previously verified head `816d7d66673909b31b3bd7235df43087ffe76842`:
 - Python compile and regression suite: **PASS — 543 tests in 3.318 seconds** (run `47380482511`).
 - Browser smoke suite: **PASS — 11 tests in 9.739 seconds** (run `47380481528`).
 - Disposable PostgreSQL member acceptance: **PASS — 1 end-to-end scenario in 6.334 seconds**, including backup-code recovery (run `47380481440`).
 - CodeQL security analysis: **PASS** (run `47380481588`).
 
-The Python, browser, member-acceptance and CodeQL jobs all completed successfully on this test head. These checks validate the tested code paths only. CodeQL success means the analysis completed without failing the workflow; it does not mean all security risks are eliminated.
+The project API, project UI and expanded project tests were added after that passing head. On current head `ff01a1887e3e0b18829bbe0d78d7750ac15af609`, the four GitHub Actions runs are queued:
+- Regression tests: run `47382191568`.
+- Browser smoke: run `47382191498`.
+- CodeQL: run `47382191613`.
+- Disposable PostgreSQL member acceptance: run `47382191716`.
 
-These checks validate the tested code paths only. CodeQL success means the analysis completed without failing the workflow; it does not mean all security risks are eliminated.
+No result is claimed for these queued runs. The earlier passing results do not validate code added afterward. CodeQL success on the earlier revision does not mean all security risks are eliminated.
 
 ## 3. Program-wide test queue
 
