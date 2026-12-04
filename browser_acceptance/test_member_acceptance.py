@@ -155,6 +155,16 @@ class MemberAcceptance(unittest.TestCase):
             )
             self.assertEqual(save["status"], 200, save["body"])
             self.assertFalse(save["body"]["preferences"]["personalization"]["enabled"])
+            malformed_preference = self.api_json(
+                page_a, "/api/member/preferences", "PUT",
+                {"preferences": {"conversation": {"tone": ["warm"]}}},
+            )
+            self.assertEqual(malformed_preference["status"], 400, malformed_preference["body"])
+            unchanged_profile = self.api_json(page_a, "/api/member/me")
+            self.assertEqual(
+                unchanged_profile["body"]["member"]["preferences"]["personalization"]["enabled"],
+                False,
+            )
 
             context_b, page_b = self.new_member_page()
             email_b, password_b = self.register(page_b, "member-b")
