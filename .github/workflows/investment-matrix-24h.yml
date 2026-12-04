@@ -23,7 +23,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: python scripts/run_24h_market_observation.py --segment 1 --duration-seconds 21600 --interval-seconds 60
+      - run: python scripts/run_24h_market_observation.py --segment 1 --duration-seconds 17280 --interval-seconds 60
       - uses: actions/upload-artifact@v4
         with:
           name: market-observation-segment-1
