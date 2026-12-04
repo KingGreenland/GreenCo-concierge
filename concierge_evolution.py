@@ -151,6 +151,8 @@ def feature_settings(preferences):
 def feature_enabled(preferences, feature):
     if feature not in FEATURE_DEFAULTS:
         raise ValueError("Unsupported member feature setting.")
+    if FEATURE_CATALOG[feature]["activation_available"] is not True:
+        return False
     return feature_settings(preferences).get(feature) is True
 
 
