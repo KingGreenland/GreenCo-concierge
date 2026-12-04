@@ -1,0 +1,149 @@
+"""Bounded OpenAI model gateway for GreenCo program creation.
+
+Secrets are read only from environment variables. Requests are explicit, size-limited,
+HTTPS-only, and never logged. This module generates reviewable source; it never runs,
+publishes, or deploys model output.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import ssl
+from urllib.error import HTTPError, URLError
+from urllib.request import HTTPSHandler, HTTPRedirectHandler, Request, build_opener
+
+MAX_PROMPT_CHARS = 12_000
+MAX_OUTPUT_CHARS = 100_000
+MAX_RESPONSE_BYTES = 160_000
+TIMEOUT_SECONDS = 45
+ALLOWED_LANGUAGES = {"python", "javascript", "typescript", "html", "css"}
+_API_URL = "https://api.openai.com/v1/chat/completions"
+
+
+class ModelGatewayError(RuntimeError):
+    """Provider configuration, transport, or response failure."""
+
+
+class ModelNotConfigured(ModelGatewayError):
+    """The required provider credentials or model are absent."""
+
+
+class _RejectRedirects(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def provider_status() -> dict:
+    return {
+        "provider": "openai",
+        "configured": bool(os.environ.get("OPENAI_API_KEY", "").strip()
+                           and os.environ.get("OPENAI_MODEL", "").strip()),
+        "model_configured": bool(os.environ.get("OPENAI_MODEL", "").strip()),
+        "api_key_configured": bool(os.environ.get("OPENAI_API_KEY", "").strip()),
+        "source_generation_enabled": False,
+        "external_provider_calls_require_explicit_request": True,
+        "execution_enabled": False,
+        "deployment_enabled": False,
+    }
+
+
+def _clean_code(text: str) -> str:
+    value = text.strip()
+    match = re.fullmatch(r"```(?:[a-zA-Z0-9_+-]+)?\s*\n?(.*?)\n?```", value, re.S)
+    if match:
+        value = match.group(1).strip()
+    if not value or len(value) > MAX_OUTPUT_CHARS:
+        raise ModelGatewayError("The model returned an empty or oversized source artifact.")
+    return value + "\n"
+
+
+def generate_source(payload: dict, *, opener=None) -> dict:
+    """Generate source code only after explicit data-processing consent."""
+    if not isinstance(payload, dict):
+        raise ModelGatewayError("A program-generation request is required.")
+    if payload.get("provider_processing_approved") is not True:
+        raise PermissionError("Explicit approval for external model processing is required.")
+    sensitivity = payload.get("data_sensitivity", "unknown")
+    if sensitivity not in {"public", "internal"}:
+        raise PermissionError("Only public or internal briefs may be sent to the configured model.")
+    description = payload.get("description")
+    if not isinstance(description, str) or not description.strip() or len(description) > MAX_PROMPT_CHARS:
+        raise ModelGatewayError("Program description is empty or exceeds the allowed length.")
+    language = payload.get("language", "python")
+    if language not in ALLOWED_LANGUAGES:
+        raise ModelGatewayError("The requested source language is not supported.")
+    api_key = os.environ.get("OPENAI_API_KEY", "").strip()
+    model = os.environ.get("OPENAI_MODEL", "").strip()
+    if not api_key or not model:
+        raise ModelNotConfigured("Model provider is not configured. Add OPENAI_API_KEY and OPENAI_MODEL in the protected service environment.")
+
+    title = payload.get("title", "GreenCo program")
+    if not isinstance(title, str):
+        title = "GreenCo program"
+    title = title.strip()[:160] or "GreenCo program"
+    constraints = payload.get("constraints", [])
+    if not isinstance(constraints, list) or any(not isinstance(x, str) for x in constraints):
+        raise ModelGatewayError("Constraints must be a list of text values.")
+    constraints = [x.strip()[:300] for x in constraints[:12] if x.strip()]
+
+    system_prompt = (
+        "You are GreenCo's supervised software creation engine. Produce one reviewable "
+        "source file only. Do not include secrets, destructive behavior, credential collection, "
+        "stealth, persistence, unauthorized access, network scanning, or code that disables "
+        "security controls. Do not claim the code has been executed or tested. Prefer safe "
+        "defaults, comments, input validation, and standard-library dependencies. If the brief "
+        "is unsafe or materially ambiguous, return a short explanation instead of code."
+    )
+    user_prompt = (
+        f"Project: {title}\nLanguage: {language}\nRequirements:\n{description.strip()}\n"
+        f"Constraints:\n" + ("\n".join("- " + item for item in constraints) if constraints else "- None supplied")
+        + "\nReturn source code only. Do not include markdown fences."
+    )
+    body = json.dumps({
+        "model": model,
+        "temperature": 0.2,
+        "max_tokens": 6000,
+        "messages": [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_prompt},
+        ],
+    }, separators=(",", ":")).encode("utf-8")
+    if len(body) > 24_000:
+        raise ModelGatewayError("The model request exceeds the configured size limit.")
+    request = Request(_API_URL, data=body, method="POST", headers={
+        "Authorization": "Bearer " + api_key,
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+        "User-Agent": "GreenCo-Concierge/1.0",
+    })
+    client = opener or build_opener(HTTPSHandler(context=ssl.create_default_context()), _RejectRedirects())
+    try:
+        response = client.open(request, timeout=TIMEOUT_SECONDS)
+        with response:
+            raw = response.read(MAX_RESPONSE_BYTES + 1)
+            status = getattr(response, "status", 200)
+    except HTTPError as exc:
+        raise ModelGatewayError("The model provider rejected the request (HTTP " + str(exc.code) + ").") from None
+    except (URLError, TimeoutError, OSError):
+        raise ModelGatewayError("The model provider could not be reached; no artifact was created.") from None
+    if status < 200 or status >= 300 or len(raw) > MAX_RESPONSE_BYTES:
+        raise ModelGatewayError("The model provider returned an invalid or oversized response.")
+    try:
+        decoded = json.loads(raw.decode("utf-8"))
+        content = decoded["choices"][0]["message"]["content"]
+    except (UnicodeDecodeError, json.JSONDecodeError, KeyError, IndexError, TypeError):
+        raise ModelGatewayError("The model provider response was not in the expected format.") from None
+    if not isinstance(content, str):
+        raise ModelGatewayError("The model provider returned no source text.")
+    source = _clean_code(content)
+    return {
+        "title": title,
+        "language": language,
+        "model": model,
+        "source": source,
+        "provider": "openai",
+        "execution_enabled": False,
+        "deployment_enabled": False,
+        "human_review_required": True,
+    }
