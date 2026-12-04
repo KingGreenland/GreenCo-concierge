@@ -4,6 +4,7 @@ import unittest
 from pathlib import Path
 
 from picture_studio import create_observation_clip, create_observation_picture
+from picture_quality import analyze_still_picture
 
 
 class PictureStudioTests(unittest.TestCase):
@@ -18,6 +19,17 @@ class PictureStudioTests(unittest.TestCase):
             self.assertFalse(result["photorealistic"])
             self.assertEqual(first.read_bytes(), second.read_bytes())
             self.assertTrue(first.read_bytes().startswith(b"P6\n320 180\n255\n"))
+
+    @unittest.skipUnless(shutil.which("ffmpeg"), "FFmpeg unavailable")
+    def test_original_picture_can_be_measured_before_video_rendering(self):
+        with tempfile.TemporaryDirectory() as folder:
+            picture = Path(folder) / "observation.ppm"
+            create_observation_picture(picture, width=320, height=180, seed=31)
+            report = analyze_still_picture(picture, scene_type="dusk")
+            self.assertEqual(report["version"], "greenco.still-picture-quality.v1")
+            self.assertEqual(report["analysis_resolution"], "320x180")
+            self.assertIn("fine_detail_residual", report["metrics"])
+            self.assertIn("scope", report)
 
     def test_different_seed_changes_picture(self):
         with tempfile.TemporaryDirectory() as folder:
