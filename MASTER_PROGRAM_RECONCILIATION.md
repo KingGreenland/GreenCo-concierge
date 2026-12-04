@@ -112,33 +112,36 @@ Do not begin this stage until the master audit completion checklist passes.
 | SEC-07 | Render deployment/database durability | Release/development logs | Main/live commit discrepancy previously recorded; health path blank; Free DB expiry previously reported as 2027-01-01 | Refresh current deployment, health path, DB expiry and live routes |
 
 ## 4. Branch and pull-request reconciliation
-Main was observed at commit cae1fc0900051a4e98dccbc769aea43a2ffc2029 during this audit sweep. Render was previously recorded at adf890145e3d02b17b464e57754a200738d15957; refresh before release claims.
+Default branch main is now at commit 7494f501ce2e87e6c1a1edf83b70697203ddd441 (the master audit rule/register and README links). Render's latest observed live deployment remains commit adf890145e3d02b17b464e57754a200738d15957. Auto-deploy is configured for commits to main, but the documentation-only commits had not appeared in Render deploy history at the time of this check. This reinforces the deployment-sync discrepancy.
 
-Relevant PRs/branches found:
-- #33 central connector/completion audit — open draft, based on feature branch #26.
-- #32 secure transport hardening — closed, based on business-operations feature branch; verify merge to base and main.
-- #31 secure federation communications — closed, based on business-operations branch; verify merge/test state.
-- #30 Business Matrix settings — closed, based on plant automation branch.
-- #29 plant marketplace automation — closed, based on Creator Agent branch.
-- #28 CAD/visual creator and plant automation — closed draft; branch exists.
-- #27 Creator Agent global automation — closed; branch exists.
-- #26 business operations/custom development — open draft, based on governed code-agent evolution.
-- #25 governed code-agent evolution — open draft.
-- #24 game creator/advanced bidding — open draft.
-- #22 universal email service — open draft.
-- #21 emergency-dispatch integration — open draft.
-- #20 personal Concierge/emergency profile — closed; verify merge/runtime.
-- #18, #17, #16 health/emergency chain — open drafts.
-- #15 adaptive learning — open draft.
-- #14 device-intent bridge — open, non-draft.
-- #13 human-connection conversation — open, non-draft.
-- #12 continuous navigation — closed; verify merge/runtime.
-- #11 governed self-evolution scaffold — open.
-- #5 avatar studio and #4 visual overhaul — closed; verify merge/runtime.
-- Dependabot PRs #6-9 and #23 require routine review.
+The GitHub PR API confirms these exact merge states:
+- #33 central connector/completion audit — open draft; head feature/final-program-readiness-and-central-connector; base feature/business-operations-custom-development. Not merged to main.
+- #32 secure transport hardening — merged into feature/business-operations-custom-development, not main.
+- #31 secure federation communications — merged into feature/business-operations-custom-development, not main.
+- #30 Business Matrix settings — merged into feature/plant-marketplace-automation, not main.
+- #29 plant marketplace automation — merged into feature/creator-agent-global-automation, not main.
+- #28 CAD/visual creator and plant automation — closed WITHOUT merge. Its feature branch remains and must be reconciled manually into the intended stack; do not treat the PR as integrated.
+- #27 Creator Agent global automation — merged into feature/business-operations-custom-development, not main.
+- #26 business operations/custom development — open draft; base feature/governed-code-agent-evolution. Not merged to main.
+- #25 governed code-agent evolution — open draft; base feature/game-creator-advanced-bidding.
+- #24 game creator/advanced bidding — open draft; base feature/universal-email-service.
+- #22 universal email service — open draft; base feature/emergency-dispatch-script.
+- #21 emergency-dispatch integration — open draft; base main.
+- #20 personal Concierge/emergency profile — merged into feature/emergency-dispatch-script, not main.
+- #19 emergency dispatcher statement — closed WITHOUT merge.
+- #18 health center, #17 critical health detection and #16 emergency call handoff — open draft chain, not main.
+- #15 adaptive learning — open draft; #14 device intent bridge — open non-draft; #13 human-connection conversation — open non-draft. All are stacked and not merged to main.
+- #12 continuous Concierge navigation — closed WITHOUT merge.
+- #11 governed self-evolution scaffold — open, not merged to main.
+- #10 security/auth design correction — merged to main as commit de0f2a2217ebc0ed73309e2409b34669480ac850.
+- #5 avatar studio — merged to main as part of commit ae7d3293c63d9dc4d9b3b6ae918e8fe237e4fb1e.
+- #4 visual overhaul — merged to main.
+- #3 growth AI integration — merged to main, but its browser-local demos do not equal a live autonomous AI platform.
+- #2 growth AI collaboration/revenue — closed WITHOUT merge.
+- Dependabot PRs #6-9 and #23 are open and require routine dependency review.
 
-Feature branches are heavily stacked. Large ahead counts are not independent feature sizes. Do not merge all branches into main or close them blindly. Reconstruct PR ancestry, verify merge results, resolve duplicate/conflicting files and run one consolidated regression/security candidate.
-
+Important: a PR merged into another feature branch is not merged into main. A closed PR without merged_at is not integrated. Branches are heavily stacked; do not merge all into main or close them blindly. Reconstruct the intended ancestry, reconcile the unmerged #28/#19/#12/#2 work, resolve duplicates/conflicts and run one consolidated regression/security candidate.
+ 
 ## 5. Financial platform target architecture after audit
 1. Financial Home: owner/customer separation, authorized balances only, activity, realized/unrealized P&L labels, cash flow, fees, reserves and risk.
 2. Markets: stock/ETF research, market data, watchlists, charts, news/events and timestamps.
