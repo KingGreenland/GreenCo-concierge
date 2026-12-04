@@ -64,7 +64,7 @@ class ConciergeEvolutionTests(unittest.TestCase):
             "conversation": {"tone": "warm"},
         })
         self.assertFalse(evolution.feature_enabled(saved, "project_workspace_enabled"))
-        self.assertTrue(evolution.feature_enabled(saved, "ai_assistance_enabled"))
+        self.assertFalse(evolution.feature_enabled(saved, "ai_assistance_enabled"))
         self.assertEqual(saved["conversation"]["tone"], "warm")
         with self.assertRaises(ValueError):
             evolution.validate_preferences({"features": {"research_enabled": "yes"}})
