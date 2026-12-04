@@ -182,3 +182,49 @@ def evaluate_scene_quality(
         "final_acceptance": "human_review_required",
         "note": "A clear metric screen is not final approval; inspect full-resolution playback and matched references.",
     }
+
+
+def analyze_still_picture(
+    path: str | Path, *, ffmpeg_path: str | None = None, scene_type: str = "general"
+) -> dict:
+    """Measure a still image directly, using the same RGB sample metrics as video QA."""
+    if scene_type not in {
+        "general", "sunlight", "bright_sunlight", "fast_action", "slow_detail",
+        "dusk", "night", "rain", "ocean", "underwater", "mixed"
+    }:
+        raise ValueError("unsupported scene_type")
+    executable = ffmpeg_path or __import__("shutil").which("ffmpeg")
+    if not executable:
+        raise RuntimeError("FFmpeg is required for still-image quality analysis.")
+    target = Path(path).resolve(strict=True)
+    command = [
+        executable, "-v", "error", "-i", str(target), "-frames:v", "1",
+        "-vf", f"scale={SAMPLE_WIDTH}:{SAMPLE_HEIGHT}:flags=lanczos",
+        "-f", "rawvideo", "-pix_fmt", "rgb24", "pipe:1",
+    ]
+    import subprocess
+    result = subprocess.run(command, capture_output=True, timeout=30, check=False)
+    expected = SAMPLE_WIDTH * SAMPLE_HEIGHT * 3
+    if result.returncode != 0 or len(result.stdout) != expected:
+        raise ValueError("The still image could not be decoded at the expected sample size.")
+    metrics = _measure_frame(result.stdout)
+    warnings = []
+    if metrics["highlight_clip_fraction"] > 0.025:
+        warnings.append("Review clipped highlights and lost texture in bright surfaces.")
+    if metrics["shadow_clip_fraction"] > (0.24 if scene_type == "night" else 0.12):
+        warnings.append("Review crushed blacks and retain intentional shadow detail.")
+    if metrics["fine_detail_residual"] < 1.5:
+        warnings.append("Very low fine-detail signal; verify source resolution and focus before sharpening.")
+    if metrics["fine_detail_residual"] > 38:
+        warnings.append("High-frequency detail is unusually strong; inspect for noise or sharpening halos.")
+    return {
+        "version": "greenco.still-picture-quality.v1",
+        "scene_type": scene_type,
+        "analysis_resolution": f"{SAMPLE_WIDTH}x{SAMPLE_HEIGHT}",
+        "metrics": {key: round(value, 3) for key, value in metrics.items()},
+        "warnings": warnings,
+        "scope": (
+            "Low-resolution objective screening only. It cannot establish photographic realism, "
+            "authentic texture, depth of field, lens quality, or artistic merit. Review the original image."
+        ),
+    }
