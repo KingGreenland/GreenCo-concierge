@@ -79,6 +79,7 @@ def initialize():
         conn.execute("""
             CREATE TABLE IF NOT EXISTS member_passkeys (
                 credential_id BYTEA PRIMARY KEY,
+                credential_fingerprint CHAR(64) UNIQUE,
                 member_id UUID NOT NULL REFERENCES member_accounts(member_id) ON DELETE CASCADE,
                 public_key BYTEA NOT NULL,
                 sign_count BIGINT NOT NULL DEFAULT 0,
@@ -89,6 +90,7 @@ def initialize():
                 revoked_at TIMESTAMPTZ
             )
         """)
+        conn.execute("ALTER TABLE member_passkeys ADD COLUMN IF NOT EXISTS credential_fingerprint CHAR(64)")
         conn.execute("CREATE INDEX IF NOT EXISTS member_passkeys_member_idx ON member_passkeys(member_id, created_at DESC)")
         conn.execute("""
             CREATE TABLE IF NOT EXISTS member_webauthn_challenges (
@@ -165,7 +167,7 @@ def list_passkeys(member_id):
     member_id = _member_uuid(member_id)
     with database.connection() as conn:
         rows = conn.execute("""
-            SELECT encode(digest(credential_id, 'sha256'), 'hex') AS credential_fingerprint,
+            SELECT credential_fingerprint,
                    label, transports, created_at, last_used_at
             FROM member_passkeys
             WHERE member_id=%s::uuid AND revoked_at IS NULL
@@ -258,10 +260,10 @@ def verify_registration(member_id, challenge_token, credential, label="This devi
     transports = [str(x)[:24] for x in transports[:8] if isinstance(x, str)]
     with database.connection() as conn:
         conn.execute("""
-            INSERT INTO member_passkeys(credential_id,member_id,public_key,sign_count,label,transports)
-            VALUES (%s,%s::uuid,%s,%s,%s,%s::jsonb)
-        """, (verification.credential_id, member_id, verification.credential_public_key,
-              verification.sign_count, label, json.dumps(transports)))
+            INSERT INTO member_passkeys(credential_id,credential_fingerprint,member_id,public_key,sign_count,label,transports)
+            VALUES (%s,%s,%s::uuid,%s,%s,%s,%s::jsonb)
+        """, (verification.credential_id, hashlib.sha256(verification.credential_id).hexdigest(),
+              member_id, verification.credential_public_key, verification.sign_count, label, json.dumps(transports)))
     record_event(member_id, "passkey.registered", "device", hashlib.sha256(verification.credential_id).hexdigest())
     return {"registered": True, "label": label, "biometric_data_stored_by_greenco": False}
 
@@ -318,7 +320,7 @@ def revoke_passkey(member_id, credential_fingerprint):
         row = conn.execute("""
             UPDATE member_passkeys SET revoked_at=NOW()
             WHERE member_id=%s::uuid AND revoked_at IS NULL
-              AND encode(digest(credential_id, 'sha256'), 'hex')=%s
+              AND credential_fingerprint=%s
             RETURNING credential_id
         """, (member_id, credential_fingerprint)).fetchone()
     if not row:
