@@ -18,7 +18,7 @@ MAX_OUTPUT_CHARS = 100_000
 MAX_RESPONSE_BYTES = 160_000
 TIMEOUT_SECONDS = 45
 ALLOWED_LANGUAGES = {"python", "javascript", "typescript", "html", "css"}
-_API_URL = "https://api.openai.com/v1/chat/completions"
+_API_URL = "https://api.openai.com/v1/responses"
 
 
 class ModelGatewayError(RuntimeError):
@@ -102,12 +102,9 @@ def generate_source(payload: dict, *, opener=None) -> dict:
     )
     body = json.dumps({
         "model": model,
-        "temperature": 0.2,
-        "max_tokens": 6000,
-        "messages": [
-            {"role": "system", "content": system_prompt},
-            {"role": "user", "content": user_prompt},
-        ],
+        "instructions": system_prompt,
+        "input": user_prompt,
+        "max_output_tokens": 6000,
     }, separators=(",", ":")).encode("utf-8")
     if len(body) > 24_000:
         raise ModelGatewayError("The model request exceeds the configured size limit.")
@@ -131,10 +128,17 @@ def generate_source(payload: dict, *, opener=None) -> dict:
         raise ModelGatewayError("The model provider returned an invalid or oversized response.")
     try:
         decoded = json.loads(raw.decode("utf-8"))
-        content = decoded["choices"][0]["message"]["content"]
-    except (UnicodeDecodeError, json.JSONDecodeError, KeyError, IndexError, TypeError):
+        output_parts = []
+        for item in decoded.get("output", []):
+            if not isinstance(item, dict) or item.get("type") != "message":
+                continue
+            for part in item.get("content", []):
+                if isinstance(part, dict) and part.get("type") == "output_text" and isinstance(part.get("text"), str):
+                    output_parts.append(part["text"])
+        content = "\\n".join(output_parts)
+    except (UnicodeDecodeError, json.JSONDecodeError, AttributeError, TypeError):
         raise ModelGatewayError("The model provider response was not in the expected format.") from None
-    if not isinstance(content, str):
+    if not content:
         raise ModelGatewayError("The model provider returned no source text.")
     source = _clean_code(content)
     return {
