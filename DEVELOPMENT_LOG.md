@@ -418,3 +418,13 @@ At the start of future GreenCo Concierge development sessions:
 - Raw endpoint credentials are shown once and must be stored in a secret manager. Rotation invalidates the previous credential. The trusted reverse proxy must overwrite `X-Forwarded-Proto`.
 - The central connector still requires secret-manager pairing and production deployment configuration. No remote central agent, automatic delivery worker, machine command, PLC write, procurement, or payment movement is enabled.
 - The secure communications code is now integrated into the open PR #26 feature branch. Production/default-branch merge and deployment have not occurred.
+
+
+## 2026-12-04 — Full program audit and central federation client
+
+- Audited the prior GreenCo Concierge requirements and the integrated feature branch against the repository tree, pull-request chain, release documentation and latest CI evidence.
+- Added FINAL_PROGRAM_COMPLETION_AUDIT.md with an inventory of implemented foundations, explicit limitations, release blockers and a dependency-ordered completion checklist.
+- Added central_concierge_connector.py: HTTPS-only peer client with exact hostname allow-list, no redirects, bounded timeouts/response size, HMAC signing, restricted federation API paths, UUID and Concierge identity validation, and send/poll/ack operations.
+- Added tests/test_central_concierge_connector.py. Full GitHub Actions run 47233161951 passed on commit fe02f4672f0f960be3202f99c1a5b0ad156abc72.
+- Opened draft PR #33 stacked on feature/business-operations-custom-development. No merge to main, Render deployment, background worker, secret-manager pairing, payment activation or machine control was performed.
+- Remaining blockers are documented in the audit. In particular, the central connector is a tested client library, not a continuously running delivery worker; production pairing still requires peer registration, managed secret resolution, worker scheduling, TLS/proxy verification and a two-tenant integration test.
