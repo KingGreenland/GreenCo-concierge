@@ -14,6 +14,24 @@ class MemberCommercialTests(unittest.TestCase):
         self.assertNotIn("business.matrix.manage", member_commercial.BASE_PERMISSIONS)
         self.assertNotIn("communications.manage", member_commercial.BASE_PERMISSIONS)
 
+    def test_license_listing_marks_expired_active_entitlements_as_expired(self):
+        conn = MagicMock()
+        conn.execute.return_value.fetchall.return_value = [{
+            "license_id": "00000000-0000-0000-0000-000000000002",
+            "license_code": "greenco.creator.pro", "product_ref": None,
+            "status": "expired", "permissions": ["creator.plan"],
+            "terms_version": "v1", "agreement_ref": "agreement-123",
+            "effective_at": None, "expires_at": None,
+        }]
+        with patch("member_commercial.database.connection") as db:
+            db.return_value.__enter__.return_value = conn
+            licenses = member_commercial.list_licenses(
+                "00000000-0000-0000-0000-000000000001"
+            )
+        sql = conn.execute.call_args.args[0]
+        self.assertIn("expires_at <= NOW()", sql)
+        self.assertEqual(licenses[0]["status"], "expired")
+
     def test_permission_codes_are_validated(self):
         with self.assertRaises(member_commercial.CommercialAccessError):
             member_commercial.grant_license(
