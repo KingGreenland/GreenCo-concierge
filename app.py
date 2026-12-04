@@ -2053,11 +2053,17 @@ class Handler(BaseHTTPRequestHandler):
                 project_jobs.initialize()
                 if self.command == "DELETE" and code_job_cancel_match:
                     project_id, job_id = code_job_cancel_match.groups()
-                    canceled = project_jobs.cancel_code_job(member_id, project_id, job_id)
-                    if not canceled:
-                        self.member_json_response(404, {"error": "Queued code test job not found"})
+                    job = project_jobs.get_code_job(member_id, project_id, job_id)
+                    if job is None:
+                        self.member_json_response(404, {"error": "Code test job not found"})
+                    elif job["status"] == "queued":
+                        canceled = project_jobs.cancel_code_job(member_id, project_id, job_id)
+                        self.member_json_response(200, {"canceled": True}) if canceled else self.member_json_response(409, {"error": "The code test job changed state; refresh and try again"})
+                    elif job["status"] in ("succeeded", "failed", "canceled"):
+                        deleted = project_jobs.delete_code_job(member_id, project_id, job_id)
+                        self.member_json_response(200, {"deleted": True}) if deleted else self.member_json_response(409, {"error": "The code test record changed state; refresh and try again"})
                     else:
-                        self.member_json_response(200, {"canceled": True})
+                        self.member_json_response(409, {"error": "A running code test cannot be deleted"})
                     return
                 payload = self.read_json(1200000)
                 if not isinstance(payload, dict):
