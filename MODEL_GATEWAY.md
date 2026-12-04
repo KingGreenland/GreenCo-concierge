@@ -4,7 +4,7 @@
 
 The model gateway is the controlled boundary between GreenCo project workflows and an approved AI model provider. Business logic calls the GreenCo contract; provider-specific shims can be added without making project modules depend on one vendor.
 
-The current HTTP adapter uses a small GreenCo JSON contract. A provider proxy or vendor adapter must translate that contract to the selected vendor's API. No provider is configured by default.
+The gateway currently includes three adapters: OpenAI Responses API, Anthropic Messages API, and a generic GreenCo JSON contract for a vetted provider proxy. No provider is configured by default. The vendor adapters are based on the current official API references: [OpenAI Responses API](https://developers.openai.com/api/reference/resources/responses/methods/create) and [Anthropic Messages API](https://platform.claude.com/docs/en/api/messages/create).
 
 ## Owner-only environment configuration
 
@@ -41,7 +41,9 @@ The gateway sends:
 }
 \`\`\`
 
-The endpoint must return:
+For the OpenAI adapter, set MODEL_API_URL to `https://api.openai.com/v1/responses` and allowlist `api.openai.com`. The adapter sets `store=false`, requests no tools and reads the assistant output text and token usage from the Responses API result. For Anthropic, set MODEL_API_URL to `https://api.anthropic.com/v1/messages` and allowlist `api.anthropic.com`; the adapter uses `x-api-key`, the owner-configurable `ANTHROPIC_VERSION` header (default `2026-10-21`), and the Messages API system/messages/usage fields. The custom_json adapter uses the GreenCo request/response contract below.
+
+The custom_json endpoint must return:
 
 \`\`\`json
 {
@@ -76,7 +78,8 @@ Specialist output is a draft requiring customer review. It does not browse, exec
 
 Implemented in draft Stage 3 branch:
 
-- Provider-neutral configuration and HTTP contract adapter
+- Provider-neutral configuration and generic HTTP contract adapter
+- OpenAI Responses and Anthropic Messages adapters with no tool requests
 - Default-disabled owner/provider/spend approval gates
 - Exact HTTPS host allowlist and redirect rejection
 - Per-request and UTC-day budget reservation/settlement with PostgreSQL usage ledger
