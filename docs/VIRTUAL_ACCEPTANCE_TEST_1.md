@@ -327,3 +327,38 @@ Added a general member-owned artifact service and member-page controls on the is
 **Additional storage safeguards:** member storage is capped at 100 retained file versions and 100 MiB total, with a 100-version cap per normalized filename. A per-member PostgreSQL advisory lock serializes quota and version allocation across concurrent uploads. Upload and deletion audit events are written transactionally to a tenant-scoped audit table; account deletion cascades the member's artifact records and audit history. Regression coverage includes quota enforcement and upload/deletion audit entries.
 
 The member artifact encryption key is a separate required secret. It must be backed up and rotated under an approved key-management procedure; losing it makes stored files unrecoverable. No production key has been created or installed.
+
+### 2.21 Program Studio and isolated execution review — Group G
+
+Source review and defensive input hardening completed; end-to-end acceptance remains pending.
+
+**Implemented and observed**
+- `/api/programs/plan` produces a review-only plan without model calls or code execution. It remains available without provider configuration.
+- Program briefs are size-bounded, categorized, screened for a limited set of explicitly malicious patterns, and produce required approval phases. The screen is only an initial filter, not a comprehensive safety classifier.
+- `/api/programs/generate` is owner-authenticated and rate-limited. It requires explicit external-processing consent, only permits public/non-sensitive briefs to the external model, and requires provider credentials plus the owner-controlled `MODEL_USAGE_ENABLED=true` flag.
+- Added a separate per-request `model_usage_cost_approved=true` gate. External provider processing consent and spending consent are distinct; no model call should occur without both.
+- Generated source is stored as an owner-email-scoped artifact with SHA-256 validation and 30-day expiry. The route returns it for review and does not execute or deploy it.
+- `/api/programs/artifacts/test` requires owner authentication, an explicit per-run user approval and an existing owner-owned Python artifact.
+- The Render sandbox runner is disabled by default; requires the SDK, API key, workspace ID, explicitly selected sandbox group and owner enablement. It applies deny-all network egress, does not forward the Render API key to the guest, limits source to 100 KB, command runtime to 15 seconds, sandbox lifetime to 60 seconds, output to 64 KB, and attempts termination on all execution paths.
+- Sandbox results are stored with owner-scoped run records. Deployment remains disabled.
+
+**Defects corrected**
+- Program category and data-sensitivity validation now reject non-string and unhashable values with controlled request errors.
+- Program descriptions and list fields reject unsupported control characters.
+- Model source language validation now rejects non-string/unhashable values cleanly.
+- Removed a duplicate `store: false` JSON request key.
+- Sandbox input now converts invalid Unicode into a controlled validation error before provisioning.
+
+**Tests added/expanded**
+- Program planning tests cover invalid category/sensitivity types and control characters.
+- Model gateway tests cover language validation and separate data-processing and cost approvals.
+- Sandbox tests cover invalid Unicode, deny-all egress, source size limits, run cleanup and failure cleanup.
+
+**Not accepted / blockers**
+- Tests mock the model provider and Render SDK. No live model-provider request or Render Sandbox was made; no paid usage or external sandbox was started.
+- Program source text is currently stored in the `program_artifacts.source_text` database column without application-level encryption. This is a source/IP confidentiality gap to address before storing customer-confidential source.
+- Program artifacts and sandbox execution are currently scoped to the administrator's email session, not the individual member UUID and member license permissions. This is not yet the intended per-member Concierge workspace.
+- The Program Studio page currently exposes planning, not a complete member-facing generation/review/test workflow.
+- The limited malicious-request regex is not a complete security review; generated source must remain untrusted and must not execute automatically.
+
+Group G remains **IN PROGRESS / NOT ACCEPTED** until the latest regression, browser, disposable database and CodeQL checks pass, and the source encryption/member ownership gaps are resolved or explicitly excluded from the release scope.
