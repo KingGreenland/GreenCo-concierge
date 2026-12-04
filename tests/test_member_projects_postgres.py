@@ -6,7 +6,9 @@ The dedicated GitHub Actions job supplies an ephemeral PostgreSQL service.
 import os
 import unittest
 import uuid
+from contextlib import contextmanager
 from concurrent.futures import ThreadPoolExecutor
+from unittest.mock import patch
 
 import database
 import member_projects
@@ -34,16 +36,36 @@ class MemberProjectPostgresIntegrationTests(unittest.TestCase):
                          (self.member_a, self.member_b))
 
     def test_concurrent_schema_initialization_is_serialized(self):
+        schema = "greenco_init_" + uuid.uuid4().hex
         with database.connection() as conn:
-            conn.execute("DROP TABLE IF EXISTS member_project_events CASCADE")
-            conn.execute("DROP TABLE IF EXISTS member_projects CASCADE")
-        with ThreadPoolExecutor(max_workers=8) as pool:
-            results = list(pool.map(lambda _index: member_projects.initialize(), range(8)))
-        self.assertEqual(results, [None] * 8)
-        with database.connection() as conn:
-            self.assertIsNotNone(conn.execute(
-                "SELECT to_regclass('public.member_projects') AS table_name"
-            ).fetchone()["table_name"])
+            conn.execute(f'CREATE SCHEMA "{schema}"')
+            conn.execute(
+                f'CREATE TABLE "{schema}".member_accounts (member_id UUID PRIMARY KEY)'
+            )
+        original_connection = database.connection
+
+        @contextmanager
+        def isolated_connection():
+            with original_connection() as conn:
+                conn.execute(f'SET search_path TO "{schema}"')
+                yield conn
+
+        try:
+            with patch("database.connection", isolated_connection):
+                with ThreadPoolExecutor(max_workers=8) as pool:
+                    results = list(pool.map(
+                        lambda _index: member_projects.initialize(), range(8)
+                    ))
+            self.assertEqual(results, [None] * 8)
+            with original_connection() as conn:
+                row = conn.execute(
+                    "SELECT to_regclass(%s) AS table_name",
+                    (f"{schema}.member_projects",),
+                ).fetchone()
+                self.assertIsNotNone(row["table_name"])
+        finally:
+            with original_connection() as conn:
+                conn.execute(f'DROP SCHEMA "{schema}" CASCADE')
 
     def test_project_persists_and_isolated_between_members(self):
         project = member_projects.create_project(self.member_a, {
