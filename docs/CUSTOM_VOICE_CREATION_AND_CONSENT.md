@@ -31,3 +31,7 @@ A member may select a saved voice for a private conversation mode, choose approv
 
 ## Implementation status
 This change adds consent policy primitives, recording-manifest validation, revocation rules, disclosure text, and tests. It does not record audio, provide a voice cloning engine, connect a speech provider, create a consent UI, or store voice assets. A provider and secure encrypted storage integration are still required. No voice samples are being collected by this code.
+
+## Current UI implementation note
+
+The `/concierge-avatar` page now includes a consent-gated microphone recording and audio-file preview. Samples remain in browser memory for playback only and are not uploaded, stored, cloned, or sent to a provider. The voice provider, encrypted storage, authenticated upload, consent-record persistence, and actual custom voice creation remain unimplemented.
