@@ -579,11 +579,11 @@ class ConciergeHTTPTests(unittest.TestCase):
         project_id = "22222222-2222-4222-8222-222222222222"
         boundary = "greenco-artifact-test"
         body = (
-            "--" + boundary + "\\r\\n"
-            'Content-Disposition: form-data; name="file"; filename="main.py"\\r\\n'
-            "Content-Type: text/plain\\r\\n\\r\\n"
-            "print('hello')\\r\\n"
-            "--" + boundary + "--\\r\\n"
+            "--" + boundary + "\r\n"
+            'Content-Disposition: form-data; name="file"; filename="main.py"\r\n'
+            "Content-Type: text/plain\r\n\r\n"
+            "print('hello')\r\n"
+            "--" + boundary + "--\r\n"
         ).encode()
         artifact = {"artifact_id": "33333333-3333-4333-8333-333333333333", "filename": "main.py", "version": 1, "status": "draft"}
         with patch.object(app.member_accounts, "initialize"), patch.object(app.member_projects, "initialize"), patch.object(app.project_artifacts, "initialize"), patch.object(Handler, "member_id", return_value=member_id), patch.object(app.project_files, "parse_multipart_file", return_value=("main.py", b"print('hello')", "text/plain")) as parse, patch.object(app.project_artifacts, "create_artifact", return_value=artifact) as create, patch("app.rate_limited", return_value=False):
