@@ -27,6 +27,8 @@
 .project-research{border-top:1px solid #dbe5d9;margin-top:12px;padding-top:12px}.project-research-controls{display:grid;grid-template-columns:1fr 2fr auto;gap:8px;margin:10px 0}.project-research-controls select,.project-research-controls input{min-width:0;width:100%;box-sizing:border-box;padding:9px;border:1px solid #aab9ad;border-radius:8px;font:inherit}.project-research-list{display:grid;gap:10px}.project-research-source{border:1px solid #dbe5d9;border-radius:9px;padding:10px;min-width:0}.project-research-source a{display:inline-block;color:#214d31;text-decoration:underline;overflow-wrap:anywhere}.project-research-citation{font-size:.85rem;color:#4b5f51}.project-research-excerpt{font-size:.9rem;line-height:1.45}.project-research-status{font-size:.9rem;font-weight:600}@media(max-width:640px){.project-research-controls{grid-template-columns:1fr}}
 
 .project-code-tests{border-top:1px solid #dbe5d9;margin-top:12px;padding-top:12px}.project-code-tests select,.project-code-tests textarea{display:block;width:100%;max-width:100%;box-sizing:border-box;margin:9px 0;padding:10px;border:1px solid #aab9ad;border-radius:8px;font:inherit;background:#fff;color:#203328}.project-code-tests textarea{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:.88rem;white-space:pre;overflow:auto}.project-code-status{font-size:.9rem;font-weight:600}.project-code-job-list{display:grid;gap:9px;margin-top:10px}.project-code-job{border:1px solid #dbe5d9;border-radius:9px;padding:10px;min-width:0}.project-code-output{white-space:pre-wrap;overflow-wrap:anywhere;background:#f4f7f3;border-radius:7px;padding:9px;max-height:220px;overflow:auto;font-size:.82rem}
+
+.project-artifacts{border-top:1px solid #dbe5d9;margin-top:12px;padding-top:12px}.project-artifacts input[type=file]{max-width:100%;font:inherit;font-size:.9rem}.project-artifact-list{display:grid;gap:9px;margin-top:10px}.project-artifact-item{border:1px solid #dbe5d9;border-radius:9px;padding:10px;min-width:0}.project-artifact-item a{color:#214d31;text-decoration:underline;overflow-wrap:anywhere}.project-artifact-status{font-size:.9rem;font-weight:600}
 </style></head><body>
 <header><a href="/">GreenCo Global</a> · <a href="#settings">Settings</a><h1>My Personal Concierge</h1><p>Build a private Concierge that adapts to your communication style, interests, goals and needs.</p></header>
 <div id="status" role="status" aria-live="polite">Checking account service…</div>
@@ -493,7 +495,82 @@ function renderProjects(projects){
    if(!codeArea.hidden){codeArea.hidden=true;return;}
    codeArea.hidden=false;await refreshSandboxStatus();await refreshCodeJobs();
   },true));
-  card.append(actions,detail,fileArea,aiArea,researchArea,codeArea);projectList.append(card);
+  const artifactArea=node("div",undefined,"project-artifacts");
+  artifactArea.hidden=true;
+  artifactArea.append(node("strong","Versioned project artifacts"));
+  artifactArea.append(node("p","Upload and manage private project outputs, source files, CAD drawings and documents. Every upload is a draft version; files download as attachments only and are not executed, previewed inline or sent to AI.","project-meta"));
+  const artifactInput=document.createElement("input");
+  artifactInput.type="file";
+  artifactInput.accept=".png,.jpg,.jpeg,.gif,.webp,.pdf,.docx,.xlsx,.pptx,.txt,.md,.csv,.json,.yaml,.yml,.py,.js,.html,.css,.xml,.dxf,.stl,.step,.stp,.obj,.mtl,.svg,.scad,.toml,.ts,.jsx,.tsx,.c,.h,.cpp,.java,.go,.rs,.gcode";
+  artifactInput.setAttribute("aria-label","Choose an artifact file");
+  artifactInput.style.maxWidth="100%";
+  const artifactStatus=node("p","Upload a file to create its first draft version.","project-artifact-status");
+  const uploadArtifactButton=projectButton("Upload new artifact version",async()=>{
+   const file=artifactInput.files&&artifactInput.files[0];
+   if(!file){artifactStatus.textContent="Choose a file first.";return;}
+   if(file.size>10*1024*1024){artifactStatus.textContent="Each artifact must be 10 MB or smaller.";return;}
+   uploadArtifactButton.disabled=true;uploadArtifactButton.textContent="Uploading…";
+   try{
+    const form=new FormData();form.append("file",file);
+    const response=await fetch("/api/member/projects/"+encodeURIComponent(project.project_id)+"/artifacts",{method:"POST",credentials:"same-origin",body:form});
+    const result=await response.json().catch(()=>({}));
+    if(!response.ok)throw new Error(result.error||"The artifact could not be uploaded.");
+    artifactInput.value="";
+    artifactStatus.textContent="Saved "+result.artifact.filename+" as version "+result.artifact.version+". It remains a private draft and is not scanned or AI-accessible.";
+    await refreshArtifacts();
+   }catch(error){artifactStatus.textContent=error.message;}
+   finally{uploadArtifactButton.disabled=false;uploadArtifactButton.textContent="Upload new artifact version";}
+  },true);
+  artifactArea.append(artifactInput,uploadArtifactButton,artifactStatus);
+  const artifactList=node("div",undefined,"project-artifact-list");
+  artifactArea.append(artifactList);
+  async function refreshArtifacts(){
+   try{
+    const data=await api("/api/member/projects/"+encodeURIComponent(project.project_id)+"/artifacts");
+    artifactList.replaceChildren();
+    if(!(data.artifacts||[]).length){artifactList.append(node("p","No project artifacts yet.","project-meta"));return;}
+    for(const artifact of data.artifacts){
+     const item=node("article",undefined,"project-artifact-item");
+     item.append(node("strong",artifact.filename+" · v"+artifact.version));
+     item.append(node("p",artifact.artifact_type+" · "+artifact.status+" · "+Math.ceil(artifact.size_bytes/1024)+" KB","project-meta"));
+     item.append(node("p","Security: "+artifact.security_status+" · AI access off · download only","project-meta"));
+     const link=node("a","Download file");
+     link.href="/api/member/projects/"+encodeURIComponent(project.project_id)+"/artifacts/"+encodeURIComponent(artifact.artifact_id);
+     link.download=artifact.filename;item.append(link);
+     const artifactActions=node("div",undefined,"project-actions");
+     if(artifact.status==="draft"){
+      artifactActions.append(projectButton("Approve draft",async()=>{
+       if(!window.confirm("Approve this artifact for the project workflow? This does not scan, validate, patent-review or release it to production."))return;
+       try{await api("/api/member/projects/"+encodeURIComponent(project.project_id)+"/artifacts/"+encodeURIComponent(artifact.artifact_id)+"/status","POST",{status:"approved"});await refreshArtifacts();}
+       catch(error){artifactStatus.textContent=error.message;}
+      },true));
+      artifactActions.append(projectButton("Reject",async()=>{
+       try{await api("/api/member/projects/"+encodeURIComponent(project.project_id)+"/artifacts/"+encodeURIComponent(artifact.artifact_id)+"/status","POST",{status:"rejected"});await refreshArtifacts();}
+       catch(error){artifactStatus.textContent=error.message;}
+      },true));
+     }else if(artifact.status==="approved"){
+      artifactActions.append(projectButton("Mark delivered",async()=>{
+       if(!window.confirm("Mark this artifact as delivered to the project? This is not a production release."))return;
+       try{await api("/api/member/projects/"+encodeURIComponent(project.project_id)+"/artifacts/"+encodeURIComponent(artifact.artifact_id)+"/status","POST",{status:"delivered"});await refreshArtifacts();}
+       catch(error){artifactStatus.textContent=error.message;}
+      },true));
+     }
+     if(["draft","rejected"].includes(artifact.status)){
+      artifactActions.append(projectButton("Delete record",async()=>{
+       if(!window.confirm("Delete this artifact version and its stored file?"))return;
+       try{await api("/api/member/projects/"+encodeURIComponent(project.project_id)+"/artifacts/"+encodeURIComponent(artifact.artifact_id),"DELETE");await refreshArtifacts();}
+       catch(error){artifactStatus.textContent=error.message;}
+      },true));
+     }
+     item.append(artifactActions);artifactList.append(item);
+    }
+   }catch(error){artifactList.replaceChildren(node("p","Artifacts could not be loaded: "+error.message));}
+  }
+  actions.append(projectButton("Artifacts and versions",async()=>{
+   if(!artifactArea.hidden){artifactArea.hidden=true;return;}
+   artifactArea.hidden=false;await refreshArtifacts();
+  },true));
+  card.append(actions,detail,fileArea,aiArea,researchArea,codeArea,artifactArea);projectList.append(card);
  }
 }
 async function loadProjects(){
