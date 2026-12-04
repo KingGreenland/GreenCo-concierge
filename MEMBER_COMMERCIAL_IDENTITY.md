@@ -28,6 +28,7 @@ The member commercial event ledger supports idempotent association of:
 Amounts are recorded as integer minor currency units with a three-letter ISO currency code. The 5% commission preview is calculated only on the explicitly supplied eligible commission base. Tax, refunds, chargebacks and unrelated income must be excluded by the trusted transaction integration before an event is recorded. Duplicate idempotency keys do not create duplicate commercial events.
 
 ## Explicitly inactive
+- Account deletion currently cascades through member commercial and identity records. Before any real sale, commission or payment data is recorded, GreenCo must implement a reviewed retention/anonymization workflow that preserves legally required transaction and audit records without retaining unnecessary personal profile data. No live payment or settled sales records are created by this staged implementation.
 This implementation is an identity, entitlement and attribution foundation—not a payment processor. Payment collection, invoice settlement, connected-account onboarding, commission collection, refunds, chargebacks, vendor payouts and tax reporting remain disabled. No card is charged and no money moves. Provider webhooks and legal, tax, accounting and payment-provider review are required before activation. No live payment credentials or customer payment details belong in the member profile.
 
 ## Access and privacy
