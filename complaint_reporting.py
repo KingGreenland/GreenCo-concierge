@@ -198,7 +198,6 @@ def initialize():
         """)
         conn.execute("ALTER TABLE complaint_evidence ADD COLUMN IF NOT EXISTS metadata_ciphertext BYTEA")
         conn.execute("CREATE INDEX IF NOT EXISTS complaint_evidence_report_idx ON complaint_evidence (report_id, uploaded_at)")
-        _migrate_legacy_plaintext(conn)
         conn.execute("""
             CREATE TABLE IF NOT EXISTS complaint_audit_events (
                 id BIGSERIAL PRIMARY KEY,
@@ -212,6 +211,7 @@ def initialize():
         """)
         conn.execute("ALTER TABLE complaint_audit_events ADD COLUMN IF NOT EXISTS details_ciphertext BYTEA")
         conn.execute("CREATE INDEX IF NOT EXISTS complaint_audit_report_idx ON complaint_audit_events (report_id, created_at)")
+        _migrate_legacy_plaintext(conn)
 
 
 def _text(data, key, maximum, required=False):
