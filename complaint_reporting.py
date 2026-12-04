@@ -428,11 +428,17 @@ def update_report(report_id, status, note, actor="administrator"):
 
 def record_disclosure(report_id, authority, legal_basis, approved_by):
     """Record a human-reviewed disclosure event; never sends data externally."""
-    authority = str(authority or "").strip()[:180]
-    legal_basis = str(legal_basis or "").strip()[:1000]
-    approved_by = str(approved_by or "").strip()[:180]
+    fields = (authority, legal_basis, approved_by)
+    limits = (180, 1000, 180)
+    if any(not isinstance(value, str) for value in fields):
+        raise ComplaintValidationError("Authority, legal basis and approving reviewer must be text")
+    authority, legal_basis, approved_by = (value.strip() for value in fields)
     if not authority or not legal_basis or not approved_by:
         raise ComplaintValidationError("Authority, legal basis and approving reviewer are required")
+    if any(len(value) > limit for value, limit in zip((authority, legal_basis, approved_by), limits)):
+        raise ComplaintValidationError("Disclosure text exceeds the allowed length")
+    if any(ord(ch) < 32 or ord(ch) == 127 for value in (authority, legal_basis, approved_by) for ch in value):
+        raise ComplaintValidationError("Disclosure text contains unsupported control characters")
     with _db() as conn:
         report = conn.execute("""
             SELECT public_ref, authority_disclosure_consent FROM complaint_reports
@@ -470,6 +476,8 @@ def list_audit_events(report_id):
 
 
 def record_evidence_access(report_id, evidence_id, actor):
+    if not isinstance(actor, str) or not actor.strip() or len(actor) > 180 or any(ord(ch) < 32 or ord(ch) == 127 for ch in actor):
+        raise ComplaintValidationError("Evidence access actor is invalid")
     with _db() as conn:
         exists = conn.execute(
             "SELECT id FROM complaint_evidence WHERE report_id=%s AND id=%s",
