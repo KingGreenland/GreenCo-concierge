@@ -473,15 +473,33 @@ def complete(member_id, project_id, messages):
 
 
 def capability_status():
-    config = load_config()
+    try:
+        config = load_config()
+    except (GatewayError, ValueError):
+        return {
+            "enabled": False, "provider": None, "model": None,
+            "provider_approved": False, "spend_approved": False,
+            "daily_budget_usd": "0", "max_request_usd": "0",
+            "api_key_configured": False, "api_host_allowlisted": False,
+            "reason": "invalid_configuration",
+            "stores_prompts_or_outputs": False,
+            "spend_requires_explicit_approval": True,
+        }
     ready = False
     reason = "disabled_by_default"
     try:
         _validate_config(config)
         ready = True
         reason = "owner_approved_and_configured"
-    except GatewayError as exc:
-        reason = exc.code
+    except (GatewayError, ValueError):
+        reason = "invalid_or_unapproved_configuration"
+    try:
+        allowed = bool(
+            config.api_url and config.allowed_hosts and urlsplit(config.api_url).hostname
+            and urlsplit(config.api_url).hostname.lower().rstrip(".") in config.allowed_hosts
+        )
+    except ValueError:
+        allowed = False
     return {
         "enabled": ready,
         "provider": config.provider_id or None,
@@ -491,7 +509,7 @@ def capability_status():
         "daily_budget_usd": str(Decimal(config.daily_budget_micros) / Decimal(1_000_000)),
         "max_request_usd": str(Decimal(config.max_request_micros) / Decimal(1_000_000)),
         "api_key_configured": bool(config.api_key),
-        "api_host_allowlisted": bool(config.api_url and config.allowed_hosts and urlsplit(config.api_url).hostname and urlsplit(config.api_url).hostname.lower().rstrip(".") in config.allowed_hosts),
+        "api_host_allowlisted": allowed,
         "reason": reason,
         "stores_prompts_or_outputs": False,
         "spend_requires_explicit_approval": True,
