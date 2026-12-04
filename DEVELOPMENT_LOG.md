@@ -539,7 +539,7 @@ This section supersedes any older status statements elsewhere in this document t
 - Added a durable quarantine queue with bounded scan attempts, atomic worker claims, scan audit events and a clean-only future AI retrieval helper.
 - Added a ClamAV INSTREAM client and optional worker. The scanner is disabled until a private-only TCP endpoint is configured. Scanner failures remain quarantined; malware detections are rejected. A clean scan does not enable AI access.
 - Added tests for format validation, multipart intake, HTTP route authorization, Clamd protocol behavior, worker outcomes and real PostgreSQL tenant isolation/scan lifecycle.
-- Exact earlier PR head a57d9f8d02fc9f5745d1109a886bb0847eed850e had successful regression, PostgreSQL integration and CodeQL runs (47257049663, 47257049610). Later cleanup commits removed a duplicate scanner adapter and restored the single durable ClamAV worker path; exact checks for the latest head still need confirmation.
+- Stage 2 PR #49 head 95fff5e92d8e57085b49d414492ec7021a46c55a passed pull-request regression and PostgreSQL integration (47257755595) and CodeQL (47257755600).
 - Documentation: PROJECT_FILE_INTAKE.md; README and master backlog updated. Draft PR #49 targets the Stage 1 project-workspace branch and remains unmerged.
 - Not activated: no private ClamAV service/worker deployed, no staging browser acceptance, no OCR/CAD extraction/preview pipeline, no AI file ingestion, no paid storage provider, no production merge or deployment.
 - Next planned stage: Stage 3 provider-neutral AI model gateway and specialist reasoning, with provider spending/credentials disabled pending explicit approval.
