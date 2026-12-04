@@ -35,7 +35,7 @@ def _worker_id():
     return "greenco-" + host + "-" + uuid.uuid4().hex[:16]
 
 
-def process_job(job):
+def process_job(job, worker_id):
     job_id = job["job_id"]
     request = job["request_json"]
     try:
@@ -48,13 +48,13 @@ def process_job(job):
         error_code = "" if result["passed"] else "validation_failed"
         project_jobs.finish_job(
             job_id, status, result=result, error_code=error_code,
-            sandbox_id=result.get("sandbox_id", ""),
+            sandbox_id=result.get("sandbox_id", ""), worker_id=worker_id,
         )
         logger.info("Completed code validation job %s with status %s", job_id, status)
     except sandbox_runner.SandboxExecutionError as exc:
         project_jobs.finish_job(
             job_id, "failed", result={"message": str(exc)},
-            error_code=exc.code, sandbox_id=exc.sandbox_id,
+            error_code=exc.code, sandbox_id=exc.sandbox_id, worker_id=worker_id,
         )
         logger.warning("Sandbox job %s failed with code %s", job_id, exc.code)
     except sandbox_runner.SandboxInputError as exc:
@@ -66,7 +66,7 @@ def process_job(job):
     except Exception:
         project_jobs.finish_job(
             job_id, "failed", result={"message": "The isolated validation worker encountered an unexpected error."},
-            error_code="worker_unexpected_error",
+            error_code="worker_unexpected_error", worker_id=worker_id,
         )
         logger.exception("Unexpected error while processing code validation job %s", job_id)
 
@@ -104,7 +104,7 @@ def run_worker():
                 if job is None:
                     time.sleep(2)
                     continue
-                process_job(job)
+                process_job(job, worker_id)
             except Exception:
                 logger.exception("Sandbox worker queue operation failed")
                 time.sleep(5)
