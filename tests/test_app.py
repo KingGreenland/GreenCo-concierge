@@ -66,12 +66,14 @@ class ConciergeHTTPTests(unittest.TestCase):
             "language": "python", "data_sensitivity": "public",
             "provider_processing_approved": True,
         }
-        with patch.object(Handler, "authorized", return_value=True), \\
-             patch.object(Handler, "authenticated_email", return_value="owner@example.com"), \\
-             patch.object(app.model_gateway, "generate_source", return_value=generated), \\
-             patch.object(app.database, "initialize"), \\
-             patch.object(app.database, "create_program_artifact", return_value=stored) as save, \\
-             patch("app.rate_limited", return_value=False):
+        with (
+            patch.object(Handler, "authorized", return_value=True),
+            patch.object(Handler, "authenticated_email", return_value="owner@example.com"),
+            patch.object(app.model_gateway, "generate_source", return_value=generated),
+            patch.object(app.database, "initialize"),
+            patch.object(app.database, "create_program_artifact", return_value=stored) as save,
+            patch("app.rate_limited", return_value=False),
+        ):
             status, _, body = self.post("/api/programs/generate", payload)
         result = json.loads(body)
         self.assertEqual(status, 201)
@@ -89,10 +91,12 @@ class ConciergeHTTPTests(unittest.TestCase):
             "language": "python", "filename": "Inventory-Tool.py",
             "source_text": "print('inventory')\\n", "source_sha256": "a" * 64,
         }
-        with patch.object(Handler, "authorized", return_value=True), \\
-             patch.object(Handler, "authenticated_email", return_value="owner@example.com"), \\
-             patch.object(app.database, "initialize"), \\
-             patch.object(app.database, "get_program_artifact", return_value=item):
+        with (
+            patch.object(Handler, "authorized", return_value=True),
+            patch.object(Handler, "authenticated_email", return_value="owner@example.com"),
+            patch.object(app.database, "initialize"),
+            patch.object(app.database, "get_program_artifact", return_value=item),
+        ):
             status, headers, body = self.get("/api/programs/artifacts/" + item["artifact_id"])
         self.assertEqual(status, 200)
         self.assertEqual(body.decode(), item["source_text"])
