@@ -131,6 +131,8 @@ def capability_status():
         "runtime_timeout_seconds": config.runtime_timeout_seconds if config else 300,
         "command_timeout_seconds": config.command_timeout_seconds if config else 120,
         "secrets_passed_into_sandbox": False,
+        "render_api_key_required_on_worker_only": True,
+        "worker_heartbeat_required": True,
         "user_commands_allowed": False,
         "automatic_deployment": False,
         "worker_enabled": bool(config.worker_enabled) if config else _flag("CODE_SANDBOX_WORKER_ENABLED"),
