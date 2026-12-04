@@ -1,3 +1,4 @@
+import json
 import os
 import unittest
 
@@ -105,6 +106,148 @@ class BrowserSmokeTests(unittest.TestCase):
         )
         self.assertEqual(requests, [])
         self.assertTrue(self.page.locator("#gc-provider-consent").is_visible())
+
+
+    def test_extension_manager_file_hash_button(self):
+        response = self.page.goto(BASE_URL + "/extensions", wait_until="networkidle")
+        self.assertEqual(response.status, 200)
+        self.page.locator("#hash-file").set_input_files({
+            "name": "hello.txt", "mimeType": "text/plain", "buffer": b"hello"
+        })
+        self.page.get_by_role("button", name="Calculate SHA-256").click()
+        self.assertIn(
+            "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824",
+            self.page.locator("#hash-output").inner_text(),
+        )
+
+    def test_funding_filters_and_reference_fx_conversion(self):
+        self.page.route(
+            "**/api/finance/fx?*",
+            lambda route: route.fulfill(
+                status=200,
+                content_type="application/json",
+                body=json.dumps({
+                    "amount": "100", "base": "USD", "quote": "EUR",
+                    "rate": "0.92", "converted_amount": "92.00",
+                    "rate_date": "2026-12-04", "source": "synthetic browser fixture",
+                    "disclaimer": "Reference rate only. No funds move.",
+                }),
+            ),
+        )
+        response = self.page.goto(BASE_URL + "/funding", wait_until="networkidle")
+        self.assertEqual(response.status, 200)
+        cards = self.page.locator("#market-grid [data-type]")
+        self.page.locator('#market-filters button[data-filter="digital"]').click()
+        visible_types = cards.evaluate_all(
+            "(els) => els.filter(el => getComputedStyle(el).display !== 'none').map(el => el.dataset.type)"
+        )
+        self.assertTrue(visible_types)
+        self.assertTrue(all(value == "digital" for value in visible_types))
+        self.page.locator('#market-filters button[data-filter="all"]').click()
+        self.assertEqual(len(cards.evaluate_all(
+            "(els) => els.filter(el => getComputedStyle(el).display !== 'none')"
+        )), cards.count())
+        self.page.locator("#fx-amount").fill("100")
+        self.page.locator("#fx-base").select_option("USD")
+        self.page.locator("#fx-quote").select_option("EUR")
+        self.page.locator("#fx-convert").click()
+        self.page.wait_for_function("document.getElementById('fx-result').textContent.includes('92.00')")
+        self.assertIn("EUR", self.page.locator("#fx-result").inner_text())
+        self.assertIn("No funds move", self.page.locator("#fx-meta").inner_text())
+
+    def test_advanced_bidding_form_creates_plan_without_awarding_contract(self):
+        response = self.page.goto(BASE_URL + "/advanced-bidding", wait_until="networkidle")
+        self.assertEqual(response.status, 200)
+        self.page.locator("#title").fill("Prototype component sourcing")
+        self.page.locator("#description").fill(
+            "Request comparable supplier proposals for a non-binding prototype component order."
+        )
+        self.page.locator("#method").select_option("request_for_quote")
+        self.page.locator("#currency").fill("USD")
+        self.page.get_by_role("button", name="Create bidding plan").click()
+        self.page.wait_for_function(
+            "document.getElementById('result').textContent.includes('planning_only')"
+        )
+        result = self.page.locator("#result").inner_text()
+        self.assertIn('"live_bid_collection": false', result)
+        self.assertIn('"award_authorized": false', result)
+        self.assertIn('"payment_or_escrow": false', result)
+
+    def test_program_studio_async_sandbox_run_can_be_cancelled_in_browser(self):
+        run_id = "22222222-2222-4222-8222-222222222222"
+        self.page.route(
+            "**/api/programs/generate",
+            lambda route: route.fulfill(
+                status=200,
+                content_type="application/json",
+                body=json.dumps({
+                    "artifact": {
+                        "artifact_id": "11111111-1111-4111-8111-111111111111",
+                        "title": "Synthetic cancellation test",
+                        "language": "python",
+                        "filename": "main.py",
+                        "expires_at": "2026-12-05T00:00:00Z",
+                        "sha256": "a" * 64,
+                        "download_url": "/api/programs/artifacts/11111111-1111-4111-8111-111111111111/download",
+                    }
+                }),
+            ),
+        )
+        self.page.route(
+            "**/api/programs/artifacts/test",
+            lambda route: route.fulfill(
+                status=202,
+                content_type="application/json",
+                body=json.dumps({
+                    "run_id": run_id, "status": "requested",
+                    "status_url": "/api/programs/sandbox-runs/" + run_id,
+                    "cancel_url": "/api/programs/sandbox-runs/" + run_id + "/cancel",
+                }),
+            ),
+        )
+        status_calls = {"count": 0}
+
+        def status_response(route):
+            status_calls["count"] += 1
+            state = "running" if status_calls["count"] == 1 else "cancelled"
+            route.fulfill(
+                status=200,
+                content_type="application/json",
+                body=json.dumps({
+                    "run": {
+                        "run_id": run_id, "status": state, "sandbox_id": "synthetic-sandbox",
+                        "exit_code": None, "output_text": "", "error_message": "",
+                    }
+                }),
+            )
+
+        self.page.route("**/api/programs/sandbox-runs/*", status_response)
+        self.page.route(
+            "**/api/programs/sandbox-runs/*/cancel",
+            lambda route: route.fulfill(
+                status=202,
+                content_type="application/json",
+                body=json.dumps({"cancellation_requested": True}),
+            ),
+        )
+        response = self.page.goto(BASE_URL + "/programs", wait_until="networkidle")
+        self.assertEqual(response.status, 200)
+        self.page.locator("#gc-artifact-title").fill("Synthetic cancellation test")
+        self.page.locator("#gc-artifact-brief").fill("Create a harmless Python greeting utility.")
+        self.page.locator("#gc-provider-consent").check()
+        self.page.locator("#gc-generate-source").click()
+        self.page.locator("#gc-artifact-result").wait_for(state="visible")
+        self.page.locator("#gc-sandbox-consent").check()
+        self.page.locator("#gc-test-source").click()
+        self.page.locator("#gc-cancel-test").wait_for(state="visible")
+        self.page.locator("#gc-cancel-test").click()
+        self.page.wait_for_function(
+            "document.getElementById('gc-sandbox-output').textContent.includes('Test status: cancelled')",
+            timeout=5000,
+        )
+        self.assertGreaterEqual(status_calls["count"], 2)
+        self.assertTrue(self.page.locator("#gc-cancel-test").is_hidden())
+        self.assertTrue(self.page.locator("#gc-test-source").is_enabled())
 
     def test_mobile_viewport_has_no_horizontal_overflow(self):
         self.page.set_viewport_size({"width": 390, "height": 844})
