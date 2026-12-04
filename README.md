@@ -342,14 +342,23 @@ These are planning/checking and accounting-preview capabilities only. There is n
 
 ## Governed Code-Writing Agent evolution
 
-The site now exposes a first-stage learning and improvement workflow:
-- `POST /api/agent/learning/observe` records bounded task outcomes and lessons.
-- `GET /api/agent/evolution/status` reports capability-gap signals and current runtime limitations.
+The site exposes a bounded learning and improvement workflow:
+- `POST /api/agent/learning/observe` records minimized task outcomes and lessons; PostgreSQL persistence is used when `DATABASE_URL` is configured.
+- `GET /api/agent/evolution/status` reports capability-gap signals, persistence state and runtime limitations.
 - Administrator-only `POST /api/admin/agent/evolution/proposals` creates reviewable improvement proposals.
 - Administrator-only `GET /api/admin/agent/evolution/proposals` lists proposals.
 - Administrator-only `POST /api/admin/agent/evolution/review` approves a proposal for isolated-build preparation or rejects it.
 
-This foundation does not yet generate or execute code. Learning and proposals are process-memory only. Model-provider integration, durable tenant-scoped memory, isolated execution, automated tests/scanning, draft PR creation and deployment gates remain future stages. See [CODE_WRITING_AGENT_EVOLUTION.md](CODE_WRITING_AGENT_EVOLUTION.md).
+Provider-backed code generation and sandbox execution remain separately gated by owner-managed credentials and usage settings. Source execution, merging and production deployment are not automatically authorized. See [CODE_WRITING_AGENT_EVOLUTION.md](CODE_WRITING_AGENT_EVOLUTION.md).
+
+## Concierge specialist AI handoff
+
+The signed-in member workspace at `/concierge-chat` includes:
+- Personal task management.
+- Consent-gated external model chat at `POST /api/member/concierge/chat`.
+- Local specialist handoffs at `POST /api/member/concierge/handoff`: Program Creation AI planning, Fix Coding AI source review, and a chained review-to-repair-plan workflow.
+
+Specialist handoffs do not call external providers, write source, execute code, or deploy. External chat requires explicit external-processing and cost approval for each message, and consent resets after each submission. See [CONCIERGE_AI_HANDOFF.md](CONCIERGE_AI_HANDOFF.md).
 
 ## Platform-wide GreenCo participation scope
 
