@@ -49,6 +49,19 @@ def build_cast_member(payload: dict, *, index: int = 0) -> dict:
         raise ValueError("Explicit permission from the person is required to use their likeness.")
     if payload.get("use_voice", False) is True and is_real_person and not voice_consent:
         raise ValueError("Explicit permission from the speaker is required to use their voice.")
+    design = payload.get("character_design", {})
+    if not isinstance(design, dict):
+        raise ValueError("Character design must be an object.")
+    design_fields = {
+        "presentation": 40, "body_build": 60, "hair": 80,
+        "hair_color": 50, "wardrobe": 100, "visual_style": 80,
+    }
+    character_design = {}
+    for field, limit in design_fields.items():
+        value = design.get(field, "")
+        if value and not isinstance(value, str):
+            raise ValueError("Character design fields must be text.")
+        character_design[field] = _bounded_text(value, limit)
     asset_id = payload.get("asset_id", "")
     if asset_id and (not isinstance(asset_id, str) or len(asset_id) > 128 or any(ord(ch) < 32 for ch in asset_id)):
         raise ValueError("Cast image asset reference is invalid.")
@@ -58,6 +71,7 @@ def build_cast_member(payload: dict, *, index: int = 0) -> dict:
         "role": role,
         "image_source": source,
         "asset_id": asset_id,
+        "character_design": character_design,
         "is_real_person": is_real_person,
         "image_rights_confirmed": True,
         "likeness_consent": likeness_consent if is_real_person else False,
