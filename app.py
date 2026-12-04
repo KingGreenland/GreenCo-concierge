@@ -1411,12 +1411,22 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(400, {"error": "Invalid email draft"})
                 return
             try:
+                member_accounts.initialize()
+                member_id = self.member_id()
+                if not member_id:
+                    self.json_response(401, {"error": "A signed-in member account is required to send external email"})
+                    return
                 result = email_service.send_via_smtp(
-                    payload.get("to"), payload.get("subject"), payload.get("body")
+                    payload.get("to"), payload.get("subject"), payload.get("body"),
+                    member_id=member_id,
+                    access_grant_id=payload.get("access_grant_id"),
+                    member_confirmed=payload.get("member_confirmed") is True,
                 )
                 self.json_response(200, result)
             except email_service.EmailValidationError as exc:
                 self.json_response(400, {"error": str(exc)})
+            except PermissionError as exc:
+                self.json_response(403, {"error": str(exc)})
             except RuntimeError as exc:
                 self.json_response(503, {"error": str(exc)})
             except Exception:
