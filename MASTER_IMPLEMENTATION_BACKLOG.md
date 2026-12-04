@@ -100,6 +100,8 @@ A feature is not production-ready merely because its source exists or unit tests
   - Pass when: generated/customer code never executes in the public web process; isolation and cleanup tests pass.
 - [ ] **P2.6 Delivery/quality gates.** Source/editable files, build/run instructions, dependencies/licenses, test report, limitations and change log.
   - Pass when: every promised deliverable opens/runs and satisfies approved acceptance tests or is marked incomplete.
+- [ ] **P2.7 Business Operations automation intake.** Candidate now captures creation source mode, selected automation/CAD/visual/plant capabilities, target systems and desired export formats, then creates a deterministic capability plan.
+  - Pass when: exact-head CI passes and the intake is connected to approved vision/CAD/workflow adapters, isolated artifact generation, validation and downloadable deliverables. Current implementation is planning-only.
 
 ### P3 — Individual Concierge and social/collaboration platform
 
@@ -113,8 +115,10 @@ A feature is not production-ready merely because its source exists or unit tests
   - Pass when: applicant data is limited to authorized parties and provenance/report flows work.
 - [ ] **P3.5 Human connection.** Consent-first introductions and contact exchange.
   - Pass when: no contact data is disclosed before both parties consent.
-- [x] **P3.6 Central federation worker foundation.** Durable PostgreSQL queue, idempotent delivery, stale-lease recovery, bounded retry/backoff, dead-letter state, reply persistence-before-ack and runtime secret-provider interface are coded and CI-tested on the audit branch. Worker remains disabled and undeployed.
-  - Pass for source foundation: focused tests and full CI pass. Still required for operational completion: owner/admin peer registration, configured host allow-lists and secrets, separate Render worker deployment, TLS verification and two-company end-to-end tests.
+- [ ] **P3.6 Central federation worker foundation.** Durable PostgreSQL queue, idempotent delivery, stale-lease recovery, bounded retry/backoff, dead-letter state, reply persistence-before-ack, owner/admin peer registry and queue-management APIs are present in the consolidated candidate. The current candidate head has not yet passed a fresh full CI run; worker remains disabled and undeployed.
+  - Pass when: exact-head tests/CodeQL pass, managed secrets and approved peer config are set, egress/DNS controls are enforced, separate worker deployment is verified, and two-company end-to-end tests pass.
+- [ ] **P3.7 Federation identity/transport contract.** UUID company identity is aligned across Business Matrix, handoff envelope and signed connector; handoff-to-transport conversion is implemented in the candidate.
+  - Pass when: exact-head tests pass and cross-tenant replay, impersonation, rotation, revocation and isolation tests succeed.
 
 ### P4 — Media and standalone Concierge products
 
@@ -240,6 +244,15 @@ PR #21 remains draft and unmerged. Render auto-deploys `main`; do not merge unti
 - The comprehensive cross-conversation requirements inventory and dependency-ordered release checklist now live in [FINAL_PROGRAM_COMPLETION_AUDIT.md](FINAL_PROGRAM_COMPLETION_AUDIT.md). Use that document as the detailed audit companion to this master backlog.
 - The integrated feature branch at 0391d0d passed full CI run 663. This does not mean the code is deployed or that all provider/native integrations are active.
 - Secure company-side federation is implemented and tested. A central-side signed HTTPS client was added in PR #33; its focused tests and the full suite passed on PR head 685e55a44c849b7a7898606f48f154f1e76579ee in Actions run 665.
-- Central federation delivery worker, durable central delivery queue, managed secret resolution, peer registration, and two-tenant live verification remain open.
+- Central federation worker, durable PostgreSQL queue, owner/admin peer registration/revocation and queue status/retry APIs are now present in the consolidated candidate; exact-head CI remains unverified. Managed secret deployment, DNS/IP egress controls, separate worker deployment, live peer pairing and two-tenant end-to-end verification remain open.
 - PR #33 is a draft stacked on feature/business-operations-custom-development. No default-branch merge or Render deployment has occurred.
 - The remaining P0–P6 items in FINAL_PROGRAM_COMPLETION_AUDIT.md are still release blockers or provider/owner/legal/native-integration dependencies. No feature is to be described as live solely because its source or tests exist.
+
+
+## December 4 superseding candidate status — head 7e60aba7
+
+- Consolidated candidate branch: feature/final-program-readiness-and-central-connector at 7e60aba7. PR #33 is clean against feature/business-operations-custom-development (84 commits ahead, 0 behind, 29 files, 2,817 changed lines). PR #34 to main is dirty (369 ahead, 26 behind, 127 files, 15,156 changed lines); do not merge either PR without owner approval.
+- PR #28's distinct Business Operations intake layer has been recovered into the candidate. It records source mode, capability choices, target systems and desired output formats and creates a deterministic plan only. It does not perform vision analysis, CAD export or live automation.
+- PR #29/#30 source (business matrix/tenant, plant marketplace and federation contract modules plus UI/API/tests) is present in the candidate, but not in the #26 base branch or main.
+- The central federation worker and owner/admin APIs are source-complete foundations, not operational. The worker is disabled; no live credentials or peers are configured; no two-company test or Render worker deployment exists.
+- Exact-head tests/CodeQL are not confirmed for 7e60aba7. Prior passing runs on 0a6e845 do not verify this newer candidate. Main/live Render status and owner activation gates remain separate.
