@@ -811,7 +811,7 @@ class ConciergeHTTPTests(unittest.TestCase):
         response = connection.getresponse()
         data = json.loads(response.read())
         self.assertEqual(response.status, 401)
-        self.assertIn("Administrator authentication required", data["error"])
+        self.assertIn("signed-in member account is required", data["error"])
         connection.close()
 
     def test_unknown_route_returns_404(self):
