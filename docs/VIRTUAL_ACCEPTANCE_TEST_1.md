@@ -362,3 +362,26 @@ Source review and defensive input hardening completed; end-to-end acceptance rem
 - The limited malicious-request regex is not a complete security review; generated source must remain untrusted and must not execute automatically.
 
 Group G remains **IN PROGRESS / NOT ACCEPTED** until the latest regression, browser, disposable database and CodeQL checks pass, and the source encryption/member ownership gaps are resolved or explicitly excluded from the release scope.
+
+### 2.22 Creator Studio and adapter catalog review — Group H
+
+**Verified by source review and new test coverage; latest CI execution pending.**
+
+- Creator planning and OpenSCAD starter generation are authenticated to a signed-in member and gated by the member's `creator.plan` / `creator.artifact` license permissions.
+- Creator Studio's visual reference input is a local browser preview only. It sends filename and MIME metadata, not image bytes. There is no connected vision provider or image-to-CAD interpretation.
+- The only connected CAD output is a simple parameterized OpenSCAD box/cylinder source file. It is a starter model, not a certified drawing or manufacturing-ready design.
+- AutoCAD, FreeCAD, Fusion, SOLIDWORKS, browser automation, workflow connectors and industrial read connectors remain catalogued/planned, not connected.
+- Industrial writes, program download to PLC, start/stop/reset and setpoint actions remain blocked regardless of owner approval. No live plant connection or actuation is available.
+- Creator learning signals are in-process aggregate counters only, require explicit opt-in and do not train a model or persist durable learning.
+
+**Hardening completed**
+- Creator titles/descriptions/metadata and list fields reject prohibited control characters.
+- Visual references require a safe filename and an explicit allowlisted JPEG/PNG/GIF/WebP/PDF MIME type; SVG and path-bearing filenames are rejected.
+- OpenSCAD filenames now fall back to a safe default when a title contains no ASCII filename characters.
+- Industrial adapter operation values must be strings and owner authorization must be the literal boolean `true`, not a truthy string.
+
+**New acceptance coverage**
+- Browser scenario: unauthenticated Creator plan request is denied; a synthetic member creates a plan, generates a parameterized OpenSCAD model and downloads the resulting file.
+- Unit tests cover Creator control-character validation, safe visual-reference metadata, non-ASCII title filename handling and malformed industrial operation/approval values.
+
+Group H remains **IN PROGRESS** until the latest tests pass. Image interpretation, actual file upload for visual references, native CAD automation, browser automation, industrial read-only connectors, PLC project retrieval and live plant control remain **NOT IMPLEMENTED / BLOCKED**. Live plant writes remain prohibited.
