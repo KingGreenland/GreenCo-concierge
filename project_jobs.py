@@ -159,8 +159,8 @@ def claim_next_job(worker_id):
             SELECT job_id, member_id, project_id, job_type, request_json, attempt_count
             FROM member_project_code_jobs
             WHERE status='queued'
-            ORDER BY created_at ASC
-            FOR UPDATE SKIP LOCKED LIMIT 1
+            ORDER BY created_at ASC LIMIT 1
+            FOR UPDATE SKIP LOCKED
         """).fetchone()
         if row is None:
             return None
