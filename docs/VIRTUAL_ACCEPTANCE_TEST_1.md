@@ -262,3 +262,9 @@ Code commits:
 - Enum malformed-value regression test: `2e9afd291c3e3a50678f65074a6d8c3f05fe4e08`.
 
 All workflows on the latest test commit were queued at inspection. No pass is claimed yet.
+
+### 2.15 Preference API negative-path acceptance
+
+Extended the disposable two-member scenario to submit a malformed preference enum (an array where a string is required). The API is expected to return HTTP 400 and leave the member's previously saved preferences unchanged. This verifies the controlled validation behavior at the HTTP boundary, not only in the validator unit test.
+
+Test commit: `987440c0a9b458c8f0a032a0d483cd751a41bacb`. Latest test revision is awaiting GitHub Actions; no execution result is claimed.
