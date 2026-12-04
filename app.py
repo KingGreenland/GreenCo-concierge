@@ -2047,7 +2047,7 @@ class Handler(BaseHTTPRequestHandler):
                     self.member_json_response(201, {"project": project})
                     return
                 if member_project_match and self.command in ("PUT", "PATCH"):
-                    if "status" in payload and len(payload) == 1:
+                    if "status" in payload and set(payload).issubset({"status", "note", "member_approved"}):
                         result = member_projects.transition_project(
                             member_id, member_project_match.group(1), payload.get("status"),
                             payload.get("note", ""), payload.get("member_approved") is True,
