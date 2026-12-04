@@ -70,8 +70,8 @@ def _validate(resource_type, resource_ref, purpose, actions):
 
 
 def create_grant(member_id, payload):
-    if not isinstance(payload, dict):
-        raise AccessGrantError("A member authorization request is required.")
+    if not isinstance(payload, dict) or payload.get("confirmed") is not True:
+        raise AccessGrantError("The member must explicitly confirm this specific access request.")
     resource_ref, purpose, actions = _validate(payload.get("resource_type"), payload.get("resource_ref"), payload.get("purpose"), payload.get("actions"))
     persistent = payload.get("persistent") is True
     duration = payload.get("duration_seconds", MAX_GRANT_SECONDS if persistent else 3600)
@@ -95,7 +95,7 @@ def create_grant(member_id, payload):
 def list_grants(member_id):
     with database.connection() as conn:
         rows = conn.execute("""
-            SELECT grant_id::text AS grant_id,resource_type,purpose,actions,persistent,expires_at,revoked_at,created_at,
+            SELECT grant_id::text AS grant_id,resource_type,resource_ref,purpose,actions,persistent,expires_at,revoked_at,created_at,
               CASE WHEN revoked_at IS NOT NULL THEN 'revoked' WHEN expires_at<=NOW() THEN 'expired' ELSE 'active' END AS status
             FROM member_access_grants WHERE member_id=%s::uuid ORDER BY created_at DESC LIMIT 100
         """, (member_id,)).fetchall()
