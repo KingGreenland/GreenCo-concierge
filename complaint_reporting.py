@@ -219,7 +219,7 @@ def _text(data, key, maximum, required=False):
     if not isinstance(value, str):
         raise ComplaintValidationError(key + " must be text")
     value = value.strip()
-    if any(ord(ch) < 32 or ord(ch) == 127 for ch in value):
+    if any((ord(ch) < 32 and ch not in "\n\r\t") or ord(ch) == 127 for ch in value):
         raise ComplaintValidationError(key + " contains unsupported control characters")
     if required and not value:
         raise ComplaintValidationError(key + " is required")
