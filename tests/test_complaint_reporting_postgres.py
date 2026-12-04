@@ -66,6 +66,10 @@ class ComplaintEvidencePostgresTests(unittest.TestCase):
                 "SELECT filename, content, metadata_ciphertext FROM complaint_evidence WHERE report_id=%s",
                 (report["id"],),
             ).fetchone()
+            stored_audit = conn.execute(
+                "SELECT details, details_ciphertext FROM complaint_audit_events WHERE report_id=%s ORDER BY id LIMIT 1",
+                (report["id"],),
+            ).fetchone()
         self.assertEqual(stored_report["reporter_name"], "[encrypted]")
         self.assertEqual(stored_report["reporter_email"], "[encrypted]")
         self.assertEqual(stored_report["description"], "[encrypted]")
@@ -155,6 +159,8 @@ class ComplaintEvidencePostgresTests(unittest.TestCase):
         self.assertEqual(stored_evidence["filename"], "[encrypted]")
         self.assertNotEqual(bytes(stored_evidence["content"]), raw)
         self.assertTrue(stored_evidence["metadata_ciphertext"])
+        self.assertEqual(stored_audit["details"], {})
+        self.assertTrue(stored_audit["details_ciphertext"])
 
     def test_unavailable_scanner_prevents_report_and_evidence_persistence(self):
         raw = b"scanner must fail closed"
