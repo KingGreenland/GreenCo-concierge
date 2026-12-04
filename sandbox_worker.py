@@ -60,7 +60,7 @@ def process_job(job, worker_id):
     except sandbox_runner.SandboxInputError as exc:
         project_jobs.finish_job(
             job_id, "failed", result={"message": str(exc)},
-            error_code=exc.code,
+            error_code=exc.code, worker_id=worker_id,
         )
         logger.warning("Sandbox job %s failed input validation", job_id)
     except Exception:
