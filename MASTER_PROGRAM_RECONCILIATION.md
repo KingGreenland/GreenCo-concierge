@@ -324,3 +324,20 @@ The second-pass conversation audit found requirement groups that needed more exp
 - **WEB-01** — One-click page creation from user-designed parameters, with safe plugin compatibility, permissions, preview and rollback; not yet verified as an operational page-builder.
 
 Status for all seven items is DISCOVERED/APPROVED requirement with implementation gaps unless a narrower existing foundation is explicitly identified in the addendum. None is to be marked deployed or live-verified from source/spec presence alone.
+## Financial platform detail check — December 4, 2026
+
+A focused source-tree inspection was performed after the owner asked whether the investment section, financial registration, streaming adjustable market displays, currency converter and currency-moving programs were complete. The findings below refine FIN-01 through FIN-12; they do not authorize live financial services.
+
+| ID | Explicit capability | Verified source evidence | Finding / acceptance gap |
+|---|---|---|---|
+| FIN-13 | Live currency converter | No currency-conversion module, API route, converter UI or conversion test found in the consolidated source tree. | NOT BUILT. Add a sourced FX-rate provider, timestamp/staleness display, supported currency pairs, fees/spread disclosure and deterministic conversion calculations. |
+| FIN-14 | Streaming, adjustable market displays and analysis | `funding.html` is a static informational prototype. It explicitly says it has no live market prices. Category filters are client-side only. No market-data adapter, streaming subscription, watchlist persistence, adjustable chart/timeframe/indicator engine or market-analysis runtime was found. | NOT BUILT. Requires licensed data-source evaluation, adapter/cache, timestamps and stale-data handling, watchlists, configurable charts and sourced analysis with uncertainty/provenance. |
+| FIN-15 | Investment-specific user registration/onboarding | Generic member registration/sign-in exists in `member_accounts.py`; the funding page has no investment onboarding flow. No investment eligibility, KYC/AML, jurisdiction screening, risk disclosure acknowledgement, provider account authorization or regulated brokerage onboarding was found. | PARTIAL ONLY. Generic website membership is not investment-account registration. Build only after legal/provider review and use provider-hosted onboarding where required. |
+| FIN-16 | Currency-moving programs (FX execution, transfers or automated money movement) | No FX order execution, transfer, wallet, payment rail or money-movement engine is present. Payment status in `app.py` remains false; the payment policy states live transfers and value-bearing actions are disabled. | NOT BUILT / DISABLED BY POLICY. Do not implement live movement until legal/provider approval, owner authorization, transaction controls, audit, idempotency and reconciliation are complete. |
+| FIN-17 | Market research and analysis engine | `FUNDING_AND_MARKETS_SPEC.md` describes research and validation requirements; `funding.html` contains educational category descriptions and an illustrative strategy-review table only. | SPECIFIED/PROTOTYPED, NOT OPERATIONAL. No connected live data, strategy runtime, backtest engine or paper-trading fleet verified. |
+
+### Direct answer
+
+The consolidated candidate does not contain a completed financial investment platform. The `/funding` route and `funding.html` page exist, and generic member registration exists, but the funding page is explicitly non-transactional and non-live. No live market stream, adjustable chart system, investment-specific onboarding, currency converter, FX execution or money-transfer program was found. Existing payment and transaction-billing flags are disabled. The Financial Page/Investment Platform remains a deferred release stage, not a completed section.
+
+These findings are source-tree findings only; exact-head automated tests and production runtime remain separately unverified.
