@@ -5,7 +5,7 @@ from pathlib import Path
 
 from picture_benchmark import (
     ShotBenchmark, build_benchmark_record, append_benchmark_record,
-    compare_metric_deltas,
+    compare_metric_deltas, write_comparison_html,
 )
 
 
@@ -67,6 +67,25 @@ class PictureBenchmarkTests(unittest.TestCase):
             comparison = compare_metric_deltas({"luma": 10}, {"luma": 12})
             self.assertEqual(comparison["candidate_minus_reference"]["luma"], 2.0)
             self.assertIsNone(comparison["single_quality_score"])
+
+    def test_writes_local_side_by_side_html_report(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            benchmark = self._benchmark(root, {"overall_picture_acceptability": 4})
+            record = build_benchmark_record(benchmark, {"detail": 4.0}, {"detail": 5.0})
+            reference_video = root / "reference.mp4"
+            candidate_video = root / "candidate.mp4"
+            reference_video.write_bytes(b"reference-video")
+            candidate_video.write_bytes(b"candidate-video")
+            report_path = root / "comparison.html"
+            written = write_comparison_html(record, report_path, reference_video, candidate_video)
+            self.assertEqual(written, str(report_path.resolve()))
+            report = report_path.read_text(encoding="utf-8")
+            self.assertIn("<video controls", report)
+            self.assertIn("Candidate − reference", report)
+            self.assertIn("1.0", report)
+            self.assertIn("Reference", report)
+            self.assertIn("GreenCo candidate", report)
 
     def test_metric_schema_must_match(self):
         with self.assertRaises(ValueError):
