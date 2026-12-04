@@ -227,6 +227,27 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urlparse(self.path).path.rstrip("/") or "/"
+        admin_member_commercial_match = re.fullmatch(r"/api/admin/members/([0-9a-fA-F-]{36})/commercial", path)
+        if admin_member_commercial_match:
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            try:
+                target_member = admin_member_commercial_match.group(1)
+                member_accounts.initialize()
+                if not member_accounts.get_member(target_member):
+                    self.json_response(404, {"error": "Member account not found"})
+                    return
+                member_commercial.initialize()
+                self.json_response(200, {
+                    "licenses": member_commercial.list_licenses(target_member),
+                    "billing_events": member_commercial.list_commercial_events(target_member),
+                    "payments_enabled": False,
+                    "payouts_enabled": False,
+                })
+            except Exception:
+                self.json_response(503, {"error": "Member commercial records are temporarily unavailable"})
+            return
         sandbox_run_match = re.fullmatch(r"/api/programs/sandbox-runs/([0-9a-fA-F-]{36})", path)
         if sandbox_run_match:
             if not self.authorized():
@@ -925,6 +946,49 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlparse(self.path).path.rstrip("/")
+        admin_license_grant_match = re.fullmatch(r"/api/admin/members/([0-9a-fA-F-]{36})/licenses", path)
+        admin_license_status_match = re.fullmatch(r"/api/admin/members/([0-9a-fA-F-]{36})/licenses/([0-9a-fA-F-]{36})", path)
+        if admin_license_grant_match or admin_license_status_match:
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            try:
+                payload = self.read_json(8000)
+                if not isinstance(payload, dict):
+                    self.json_response(400, {"error": "A valid license administration request is required"})
+                    return
+                target_member = (admin_license_grant_match or admin_license_status_match).group(1)
+                member_accounts.initialize()
+                if not member_accounts.get_member(target_member):
+                    self.json_response(404, {"error": "Member account not found"})
+                    return
+                member_commercial.initialize()
+                actor = self.authenticated_email()
+                if admin_license_grant_match and self.command == "POST":
+                    license_id = member_commercial.grant_license(
+                        target_member, payload.get("license_code"), payload.get("permissions"),
+                        actor, payload.get("approval_ref"), payload.get("product_ref"),
+                        payload.get("terms_version"), payload.get("agreement_ref"),
+                        payload.get("expires_at"),
+                    )
+                    self.json_response(201, {"assigned": True, "license_id": license_id})
+                    return
+                if admin_license_status_match and self.command == "PUT":
+                    changed = member_commercial.change_license_status(
+                        target_member, admin_license_status_match.group(2),
+                        payload.get("status"), actor, payload.get("approval_ref"),
+                    )
+                    if not changed:
+                        self.json_response(404, {"error": "License not found"})
+                    else:
+                        self.json_response(200, {"updated": True})
+                    return
+                self.json_response(405, {"error": "Method not allowed"})
+            except member_commercial.CommercialAccessError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception:
+                self.json_response(503, {"error": "License administration is temporarily unavailable"})
+            return
         if path.startswith("/api/member/passkeys/") and not re.fullmatch(r"/api/member/passkeys/[0-9a-f]{64}", path):
             if not self.same_origin_request():
                 self.member_json_response(403, {"error": "Cross-origin request rejected"})
