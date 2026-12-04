@@ -940,6 +940,10 @@ class Handler(BaseHTTPRequestHandler):
                     self.member_json_response(401, {"error": "Sign in before enrolling or managing a passkey"})
                     return
                 if path == "/api/member/passkeys/register/options":
+                    payload = self.read_json(2000)
+                    if not isinstance(payload, dict) or not member_accounts.verify_member_password(member_id, payload.get("current_password")):
+                        self.member_json_response(403, {"error": "Enter your current password to enroll a new passkey"})
+                        return
                     self.member_json_response(200, member_identity.registration_options(member_id))
                     return
                 if path == "/api/member/passkeys/register/verify":
@@ -971,6 +975,10 @@ class Handler(BaseHTTPRequestHandler):
                 self.member_json_response(401, {"error": "Sign in to manage your passkeys"})
                 return
             try:
+                payload = self.read_json(2000)
+                if not isinstance(payload, dict) or not member_accounts.verify_member_password(member_id, payload.get("current_password")):
+                    self.member_json_response(403, {"error": "Enter your current password to revoke a passkey"})
+                    return
                 member_identity.initialize()
                 removed = member_identity.revoke_passkey(member_id, passkey_revoke.group(1))
                 self.member_json_response(200 if removed else 404, {"revoked": bool(removed)})
