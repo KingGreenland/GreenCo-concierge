@@ -18,6 +18,31 @@ def _noise(x: int, y: int, seed: int) -> float:
     return ((n ^ (n >> 16)) & 0xFFFFFFFF) / 4294967295.0
 
 
+def _smooth_noise(x: float, y: float, scale: float, seed: int) -> float:
+    """Bilinearly interpolated value noise with smooth cell transitions."""
+    gx, gy = x / scale, y / scale
+    x0, y0 = math.floor(gx), math.floor(gy)
+    tx, ty = gx - x0, gy - y0
+    tx = tx * tx * (3 - 2 * tx)
+    ty = ty * ty * (3 - 2 * ty)
+    a = _noise(x0, y0, seed)
+    b = _noise(x0 + 1, y0, seed)
+    c = _noise(x0, y0 + 1, seed)
+    d = _noise(x0 + 1, y0 + 1, seed)
+    top = a * (1 - tx) + b * tx
+    bottom = c * (1 - tx) + d * tx
+    return top * (1 - ty) + bottom * ty
+
+
+def _fractal_noise(x: float, y: float, seed: int) -> float:
+    """Layer broad forms and fine texture without a single harsh noise scale."""
+    return (
+        0.58 * _smooth_noise(x, y, 150, seed)
+        + 0.28 * _smooth_noise(x, y, 48, seed + 11)
+        + 0.14 * _smooth_noise(x, y, 13, seed + 23)
+    )
+
+
 def create_observation_picture(
     output_path: str | Path,
     *,
@@ -42,7 +67,7 @@ def create_observation_picture(
             row = bytearray()
             for x in range(width):
                 nx, ny = x / width, y / height
-                grain = (_noise(x // 3, y // 3, seed) - 0.5) * 4.0
+                broad_texture = _fractal_noise(x, y, seed) - 0.5\n                grain = broad_texture * 2.2 + (_noise(x, y, seed + 101) - 0.5) * 0.8
                 if y < horizon:
                     # Cool upper sky gradually warms near the horizon.
                     t = y / max(1, horizon)
@@ -77,11 +102,11 @@ def create_observation_picture(
                     # Lake with horizon reflection and restrained wind ripples.
                     t = (y - height * 0.69) / (height * 0.31)
                     reflection = max(0.0, 1 - abs(nx - 0.73) * 13) * max(0.0, 1 - t * 1.3)
-                    ripple = math.sin(y * 0.23 + x * 0.018) * 2.4
+                    ripple_band = math.sin(y * 0.19 + x * 0.012 + _smooth_noise(x, y, 90, seed + 67) * 2.1)\n                    ripple = ripple_band * 1.6 + (_smooth_noise(x, y, 24, seed + 71) - 0.5) * 2.0
                     r = 34 + 20 * t + 72 * reflection + ripple
                     g = 82 + 23 * t + 46 * reflection + ripple
                     b = 99 + 20 * t + 20 * reflection + ripple
-                    if _noise(x // 5, y // 2, seed + 9) > 0.988:
+                    if _fractal_noise(x, y, seed + 9) > 0.78:
                         r += 12
                         g += 12
                         b += 10
