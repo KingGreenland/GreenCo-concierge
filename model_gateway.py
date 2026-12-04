@@ -138,10 +138,7 @@ def _validate_config(config):
         raise GatewayDisabled("The configured daily budget exceeds GreenCo's $300 approval ceiling.")
     if not config.input_rate_micros_per_million or not config.output_rate_micros_per_million:
         raise GatewayDisabled("Both input and output model prices must be configured.")
-    worst_case = int((
-        Decimal(config.max_input_tokens) * Decimal(config.input_rate_micros_per_million)
-        + Decimal(config.max_output_tokens) * Decimal(config.output_rate_micros_per_million)
-    ).to_integral_value(rounding=ROUND_CEILING) / Decimal(1_000_000))
+    worst_case = _cost_micros(config.max_input_tokens, config.max_output_tokens, config)
     if worst_case > config.max_request_micros:
         raise GatewayDisabled("The approved per-request cap is below the maximum configured token cost.")
     return parsed
@@ -294,10 +291,7 @@ def _cost_micros(input_tokens, output_tokens, config):
 
 
 def _reserve(member_id, project_id, config, request_id):
-    reservation = int((
-        Decimal(config.max_input_tokens) * Decimal(config.input_rate_micros_per_million)
-        + Decimal(config.max_output_tokens) * Decimal(config.output_rate_micros_per_million)
-    ).to_integral_value(rounding=ROUND_CEILING) / Decimal(1_000_000))
+    reservation = _cost_micros(config.max_input_tokens, config.max_output_tokens, config)
     today = datetime.now(timezone.utc).date()
     with database.connection() as conn:
         conn.execute("""
