@@ -256,6 +256,14 @@ class BrowserSmokeTests(unittest.TestCase):
         )
         self.assertLessEqual(dimensions["scroll"], dimensions["width"] + 2)
 
+    def test_member_concierge_chat_page_is_served_with_consent_controls(self):
+        response = self.page.goto(BASE_URL + "/concierge-chat", wait_until="networkidle")
+        self.assertEqual(response.status, 200)
+        expect(self.page.locator("h1")).to_contain_text("Your GreenCo Concierge")
+        self.assertTrue(self.page.locator("#provider-consent").is_visible())
+        self.assertTrue(self.page.locator("#cost-consent").is_visible())
+        self.assertTrue(self.page.locator("#task-form").is_visible())
+
     def test_health_and_status_endpoints_are_available(self):
         for path in ("/health", "/api/status"):
             response = self.page.request.get(BASE_URL + path)
