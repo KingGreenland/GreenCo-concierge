@@ -49,7 +49,7 @@ def status() -> dict:
     }
 
 
-async def _execute_async(source: str) -> dict:
+async def _execute_async(source: str, on_created=None) -> dict:
     from render import RenderAsync
     from render.sandbox import NetworkPolicy, SandboxExecExit, SandboxExecOutput
 
@@ -66,6 +66,8 @@ async def _execute_async(source: str) -> dict:
                 timeout_seconds=SANDBOX_RUNTIME_SECONDS,
                 network_policy=NetworkPolicy(type="deny-all"),
             )
+            if on_created is not None:
+                on_created(sandbox.id)
             await sandboxes.wait_until_running(sandbox.id, timeout_seconds=60)
             await sandboxes.copy_to(sandbox.id, str(local_source), "/tmp/main.py")
             command = (
@@ -113,7 +115,7 @@ async def _execute_async(source: str) -> dict:
     return result
 
 
-def execute_python(source: str) -> dict:
+def execute_python(source: str, *, on_created=None) -> dict:
     """Run source in a disposable Render microVM with all network egress denied."""
     current = status()
     if not current["enabled"]:
@@ -126,7 +128,7 @@ def execute_python(source: str) -> dict:
     if len(source.encode("utf-8")) > MAX_SOURCE_BYTES:
         raise SandboxExecutionError("Source code exceeds the sandbox size limit.")
     try:
-        return asyncio.run(_execute_async(source))
+        return asyncio.run(_execute_async(source, on_created=on_created))
     except SandboxUnavailable:
         raise
     except SandboxExecutionError:
