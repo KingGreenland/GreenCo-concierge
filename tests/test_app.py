@@ -622,6 +622,24 @@ class ConciergeHTTPTests(unittest.TestCase):
             delete.assert_called_once_with(member_id, project_id, artifact_id)
             connection.close()
 
+    def test_member_project_artifact_download_is_attachment_only(self):
+        member_id = "11111111-1111-4111-8111-111111111111"
+        project_id = "22222222-2222-4222-8222-222222222222"
+        artifact_id = "33333333-3333-4333-8333-333333333333"
+        artifact = {"filename": "main.py", "content": b"print('hello')"}
+        with patch.object(app.member_accounts, "initialize"), patch.object(app.member_projects, "initialize"), patch.object(app.project_artifacts, "initialize"), patch.object(Handler, "member_id", return_value=member_id), patch.object(app.project_artifacts, "get_artifact", return_value=artifact) as get_artifact, patch("app.rate_limited", return_value=False):
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("GET", "/api/member/projects/" + project_id + "/artifacts/" + artifact_id)
+            response = connection.getresponse()
+            body = response.read()
+            self.assertEqual(response.status, 200)
+            self.assertEqual(body, b"print('hello')")
+            self.assertEqual(response.getheader("Content-Type"), "application/octet-stream")
+            self.assertIn("attachment", response.getheader("Content-Disposition"))
+            self.assertEqual(response.getheader("X-Content-Type-Options"), "nosniff")
+            get_artifact.assert_called_once_with(member_id, project_id, artifact_id)
+            connection.close()
+
     def test_federation_peer_registry_requires_owner_authentication(self):
         with patch.object(Handler, "authorized", return_value=False):
             connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
