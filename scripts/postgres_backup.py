@@ -161,6 +161,7 @@ def backup(output: Path) -> dict:
         archive = root / "database.dump"
         parts = _run_pg_dump(url, archive)
         _verify_archive(archive)
+        archive_size = archive.stat().st_size
         digest = hashlib.sha256()
         with archive.open("rb") as source:
             for chunk in iter(lambda: source.read(CHUNK_BYTES), b""):
@@ -170,7 +171,7 @@ def backup(output: Path) -> dict:
             "version": 1,
             "source_database": parts["database"],
             "created_at": datetime.now(timezone.utc).isoformat(),
-            "archive_size": archive.stat().st_size,
+            "archive_size": archive_size,
             "archive_sha256": digest.hexdigest(),
         }, separators=(",", ":")).encode("utf-8")
         if len(manifest) > MAX_MANIFEST_BYTES:
@@ -183,7 +184,7 @@ def backup(output: Path) -> dict:
         _encrypt(plaintext, output, key)
     return {"backup_path": str(output), "encrypted": True, "format": "GCBK1",
             "source_database": parts["database"], "archive_sha256": digest.hexdigest(),
-            "archive_size": archive.stat().st_size}
+            "archive_size": archive_size}
 
 
 def restore(source_path: Path) -> dict:
