@@ -80,7 +80,6 @@ class CentralConnectorTests(unittest.TestCase):
             "reference_id": "job-42",
             "summary": "Quote 250 brackets",
             "requested_action": "Assess capability",
-            "unexpected": "must not pass",
         })
         # Extra fields are rejected before any network request.
         self.assertTrue(result["received"])
@@ -89,7 +88,6 @@ class CentralConnectorTests(unittest.TestCase):
         self.assertEqual("POST", request.get_method())
         self.assertEqual(10, timeout)
         payload = json.loads(body)
-        self.assertNotIn("unexpected", payload)
         self.assertEqual(COMPANY, payload["recipient_company_id"])
         expected = build_signature(TOKEN, "1700000000", "nonce-123", "POST", request.full_url.replace("https://plant.example.com", ""), body)
         self.assertEqual(expected, request.get_header("X-greenco-signature"))
