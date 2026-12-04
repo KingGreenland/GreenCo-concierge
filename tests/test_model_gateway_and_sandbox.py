@@ -164,7 +164,7 @@ class SandboxRunnerTests(unittest.TestCase):
         self.assertEqual(result["status"], "passed")
         self.assertEqual(result["output"], "hello from isolated execution\n")
         self.assertEqual(calls["create"]["network_policy"], "deny-all")
-        self.assertEqual(calls["copy"][2], "/workspace/main.py")
+        self.assertEqual(calls["copy"][2], "/tmp/main.py")
         self.assertIn("timeout -k 2", calls["command"])
         self.assertEqual(calls["terminated"], "sbx-test")
         self.assertFalse(result["guest_received_render_api_key"])
