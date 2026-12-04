@@ -45,7 +45,7 @@ import secure_concierge_transport
 import central_federation_worker
 import finance_data
 from dataclasses import asdict
-from program_creation_ai import ProgramRequestError, ProgramSafetyBlock, create_program_plan, screen_program_request
+from program_creation_ai import ProgramRequestError, ProgramSafetyBlock, build_program_request, create_program_plan
 
 STARTED_AT = time.time()
 VERSION = "0.8.9"
@@ -1863,8 +1863,16 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(400, {"error": "Provide a valid program-generation request"})
                 return
             try:
-                screen_program_request(payload.get("description", ""))
-                generated = model_gateway.generate_source(payload)
+                validated = build_program_request(payload)
+                provider_payload = {
+                    "title": validated.title,
+                    "description": validated.description,
+                    "language": payload.get("language", "python"),
+                    "data_sensitivity": validated.data_sensitivity,
+                    "provider_processing_approved": payload.get("provider_processing_approved") is True,
+                    "constraints": list(validated.constraints),
+                }
+                generated = model_gateway.generate_source(provider_payload)
                 artifact_id = str(uuid.uuid4())
                 extensions = {"python": "py", "javascript": "js", "typescript": "ts", "html": "html", "css": "css"}
                 safe_title = re.sub(r"[^A-Za-z0-9_-]+", "-", generated["title"]).strip("-")[:48] or "greenco-program"
@@ -1898,6 +1906,8 @@ class Handler(BaseHTTPRequestHandler):
                 })
             except ProgramSafetyBlock as exc:
                 self.json_response(403, {"error": str(exc), "status": "blocked"})
+            except ProgramRequestError as exc:
+                self.json_response(400, {"error": str(exc)})
             except PermissionError as exc:
                 self.json_response(403, {"error": str(exc)})
             except model_gateway.ModelNotConfigured as exc:
@@ -1918,8 +1928,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(429, {"error": "Sandbox test limit reached"})
                 return
             payload = self.read_json(2000)
-            if not isinstance(payload, dict) or payload.get("owner_approved") is not True:
-                self.json_response(403, {"error": "Explicit owner approval is required before sandbox execution"})
+            if not isinstance(payload, dict) or payload.get("user_approved") is not True:
+                self.json_response(403, {"error": "Explicit user approval is required before sandbox execution; owner enablement is controlled server-side"})
                 return
             artifact_id = payload.get("artifact_id")
             if not isinstance(artifact_id, str) or not re.fullmatch(r"[0-9a-fA-F-]{36}", artifact_id):
