@@ -1,8 +1,9 @@
 """Collect a six-hour segment of real-market reference observations; never trades."""
 from __future__ import annotations
-import argparse, json, os, signal, time
+import argparse, json, signal, sys, time
 from datetime import datetime, timezone
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from market_data_feed import SYMBOLS, fetch_quote, MarketDataError
 
 STOP = False
