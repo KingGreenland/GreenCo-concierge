@@ -36,7 +36,7 @@ class ConciergeEvolutionCoordinatorTests(unittest.TestCase):
         result = assess_discrepancies({"items":[self.item(id="VIDEO-1", **{"class":"motion_realism_gap"})]})
         package = result["work_packages"][0]
         self.assertEqual(package["specialist"], "motion_researcher_and_renderer_engineer")
-        self.assertIn("coding_ai_proposes_and_writes_a_scoped_renderer_or_pipeline_change", package["collaboration_sequence"])
+        self.assertIn("coding_ai_proposes_a_narrow_scoped_renderer_or_pipeline_upgrade_with_expected_benefit_effort_and_regression_risks", package["collaboration_sequence"])
         self.assertIn("media_qa_compares_blinded_before_after_frames_and_motion_sequences", package["collaboration_sequence"])
         self.assertIn("renderer_creates_two_independent_recreations_from_written_observations_without_copying_source_frames_or_creator_style", package["collaboration_sequence"])
         self.assertIn("media_qa_plays_reference_and_attempts_a_and_b_in_synchronized_side_by_side_view_and_records_comparative_ratings", package["collaboration_sequence"])
