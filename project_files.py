@@ -72,7 +72,7 @@ def initialize():
                 content_type VARCHAR(128) NOT NULL,
                 size_bytes BIGINT NOT NULL CHECK (size_bytes > 0),
                 sha256 CHAR(64) NOT NULL,
-                scan_status VARCHAR(24) NOT NULL DEFAULT 'quarantined',
+                scan_status VARCHAR(24) NOT NULL DEFAULT 'quarantined' CHECK (scan_status IN ('quarantined', 'clean', 'rejected')),
                 scan_attempts INTEGER NOT NULL DEFAULT 0,
                 scan_claimed_at TIMESTAMPTZ,
                 scan_error TEXT,
