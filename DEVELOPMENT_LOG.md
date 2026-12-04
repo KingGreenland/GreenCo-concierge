@@ -444,3 +444,12 @@ At the start of future GreenCo Concierge development sessions:
 - Worker startup initializes database/member/business-matrix dependencies and requires explicit `GREENCO_FEDERATION_WORKER_ENABLED=true`; it remains disabled by default and is not deployed.
 - GitHub Actions run #47234946942 passed dependency installation, Python compilation and regression tests on commit `da4ca52a08257a62f582c6d8d27e29a80ca168b4`.
 - Peer registration, live secret configuration, separate Render worker service and two-company integration verification remain open. No credentials, purchases, payments or machine controls were activated.
+
+
+## December 4, 2026 — consolidated candidate re-verification
+
+- The current central-connector branch head before this log entry was `d1d2c259ed7010a88f3c863c659a69755fb5ad4b`.
+- This head contains 10 commits after the previously CI-verified `0a6e845822dff300918002dde9334e7ba8b2a270`, including the Creator Automation capability registry and associated application/business-operations integration changes.
+- The successful test run #697 and CodeQL run #130 apply to `0a6e845`, not automatically to the newer `d1d2c` head.
+- This log-only commit is intended to trigger fresh test and CodeQL workflows on the exact consolidated candidate. Do not merge/release until those results are confirmed.
+- The PR remains stacked on the Business Operations feature branch; all upstream requirements and feature ancestry still need a controlled merge to main.
