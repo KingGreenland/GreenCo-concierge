@@ -212,6 +212,7 @@ class SandboxRunnerTests(unittest.TestCase):
         sandbox_module.NetworkPolicy = FakeNetworkPolicy
 
         with patch.object(sandbox_runner, "status", return_value={"enabled": True}), \
+             patch.dict(os.environ, {"RENDER_SANDBOX_GROUP_ID": "sg_test"}, clear=False), \
              patch.dict(sys.modules, {"render": render_module, "render.sandbox": sandbox_module}):
             result = sandbox_runner.execute_python("print('hello')", on_created=lambda sandbox_id: calls.update(persisted=sandbox_id))
 
@@ -270,6 +271,7 @@ class SandboxRunnerTests(unittest.TestCase):
         sandbox_module.NetworkPolicy = FakeNetworkPolicy
 
         with patch.object(sandbox_runner, "status", return_value={"enabled": True}), \
+             patch.dict(os.environ, {"RENDER_SANDBOX_GROUP_ID": "sg_test"}, clear=False), \
              patch.dict(sys.modules, {"render": render_module, "render.sandbox": sandbox_module}):
             with self.assertRaises(sandbox_runner.SandboxExecutionError):
                 sandbox_runner.execute_python("raise RuntimeError('fail')")
