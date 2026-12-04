@@ -630,3 +630,8 @@ This section supersedes any older status statements elsewhere in this document t
 
 
 - Follow-up verification on commit `33587b0ee8b6fbc9e0b9315a50f305031f706aa2`: Python module compilation passed. All eight recovery unit tests and both recovery API/UI contract tests passed. The complete suite ran 497 tests and still reported four unrelated failures: three existing business-project API tests returning 503 and one model-gateway newline-formatting assertion. Browser smoke and CodeQL are running on the latest branch head; no merge until exact-head checks are reviewed.
+
+
+- Follow-up regression repair on 2026-12-04: corrected the three business-project API test setups to mock the new member-license enforcement and include the required workspace ID in the project fixture; corrected model gateway text-block joining to use actual newline characters.
+- Verification on commit `33b5672e540cde7e3aa2e712f23391c0f859247b`: Python compilation passed; all 497 regression tests passed, including all recovery unit and API/UI contract tests; browser smoke passed. CodeQL security analysis was still running at the time of this log entry.
+- PR #74 remains a draft against `feature/member-billing-licensing-ledger`. This is staging integration only; no merge to main or production deployment.
