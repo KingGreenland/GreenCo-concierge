@@ -593,7 +593,7 @@ This section supersedes any older status statements elsewhere in this document t
 
 ## 2026-12-04 — Create Anything Stage 5: isolated code validation and durable jobs
 
-- Added `sandbox_runner.py` using the current Render Python SDK (pinned 1.13.0) with owner-only gateway/provider/spend/worker flags.
+- Added `sandbox_runner.py` using the current Render Python SDK (pinned 1.13.0 in worker-only `requirements-sandbox.txt`, not installed in the public web service) with owner-only gateway/provider/spend/worker flags.
 - Requires an existing sandbox group, a pre-imported image in that same group and an explicit compute plan; no default plan, group creation or image import occurs.
 - Every sandbox is created with `NetworkPolicy(type="deny-all")`, bounded runtime and idle timeout, fixed command allowlist, no sandbox environment variables, bounded source/output, and terminate-after-job cleanup. Cleanup failure is treated as job failure.
 - Added four fixed job types: Python syntax, Python unittest, JavaScript syntax and JavaScript tests. No arbitrary user shell commands or package installation.
