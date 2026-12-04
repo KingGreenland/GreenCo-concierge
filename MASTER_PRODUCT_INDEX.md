@@ -112,6 +112,11 @@ Latest candidate workflows must complete regression, browser smoke, disposable m
 | P | Malware guard, integrity monitoring, backup, restore, rollback and incident response | Partial; ClamAV and real restore drill pending |
 | Q | Performance, concurrency, queue retries, rate limiting and resilience | Not accepted; load/soak tests pending |
 | R | Release branch parity, Render configuration, live health and production recovery | Blocked; production stays suspended |
+| S | Central Concierge orchestrator, agent registry, durable workflows and 24/7 coordination | Scaffold/specification; no verified model-backed autonomous task engine or persistent recovery |
+| T | Open Discovery Initiative, social/science feed and jobs marketplace | Separate initiative and UI foundations; shared auth/data, ingestion, moderation and full job lifecycle not integrated |
+| U | Health/wellness center, critical event detection, human connection and private voice | Partial source/specification; no clinical validation, production health monitoring or secure live voice service |
+| V | Personal device command center, piggyback connectivity, signal finder and video evolution | Staged architecture/source; no live carrier/device/video adapters or end-to-end media production |
+| W | 12,000-acre recycling/manufacturing campus, seven-plus building lines and robotics plant | Long-range feasibility/design program only; no deployed plant, production facility or physical control system |
 
 ## 4. Integration and source-line management
 
