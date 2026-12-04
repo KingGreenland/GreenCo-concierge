@@ -776,6 +776,10 @@ class Handler(BaseHTTPRequestHandler):
                 "status": "ok", "service": "greenco-concierge", "version": VERSION,
                 "uptime_seconds": int(time.time() - STARTED_AT),
                 "database_connected": db_connected,
+                "security": {
+                    "artifact_scanner": complaint_reporting.artifact_security.scanner_status(),
+                    "evidence_upload_policy": "fail_closed_scan_before_persist",
+                },
                 "capabilities": {
                     "website": True, "dashboard": True, "live_process_health": True, "business_project_intake": db_connected, "business_project_persistence": db_connected, "creator_agent_planning": True, "creator_parametric_openscad_export": True, "creator_vision_model": False, "creator_cad_adapters": False, "creator_workflow_connectors": False, "creator_industrial_read_only_connectors": False, "creator_live_plant_control": False, "business_code_generation": False, "business_sandbox_execution": False, "business_production_deployment": False, "authentication": owner_auth.configured() or bool(database.database_url()), "persistent_storage": db_connected, "ai_concierge_agent": False, "task_management": False, "responsive_navigation": True,
                     "service_details": True, "inquiry_draft": True,
