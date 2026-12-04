@@ -175,10 +175,10 @@ class ConciergeHTTPTests(unittest.TestCase):
         with patch.object(app.member_accounts, "get_member", return_value={
             "preferences": {"features": {"project_workspace_enabled": True}}
         }):
-            self.assertTrue(app.member_feature_enabled("11111111-1111-4111-8111-111111111111", "ai_assistance_enabled"))
+            self.assertTrue(app.member_feature_enabled("11111111-1111-4111-8111-111111111111", "project_workspace_enabled"))
         with patch.object(app.member_accounts, "get_member", side_effect=RuntimeError("database unavailable")):
-            self.assertFalse(app.member_feature_enabled("11111111-1111-4111-8111-111111111111", "ai_assistance_enabled"))
-        self.assertFalse(app.member_feature_enabled(None, "ai_assistance_enabled"))
+            self.assertFalse(app.member_feature_enabled("11111111-1111-4111-8111-111111111111", "project_workspace_enabled"))
+        self.assertFalse(app.member_feature_enabled(None, "project_workspace_enabled"))
 
     def test_business_project_submission_requires_member_session(self):
         payload = json.dumps({"business_name": "Example", "description": "Build inventory software"}).encode()
