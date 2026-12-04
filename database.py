@@ -333,6 +333,20 @@ SCHEMA_STATEMENTS = (
     )
     """,
     "CREATE INDEX IF NOT EXISTS agent_evolution_proposals_created_idx ON agent_evolution_proposals (created_at DESC)",
+    """
+    CREATE TABLE IF NOT EXISTS concierge_tasks (
+        task_id VARCHAR(32) PRIMARY KEY,
+        member_id VARCHAR(128) NOT NULL,
+        title VARCHAR(160) NOT NULL,
+        details VARCHAR(2000) NOT NULL DEFAULT '',
+        priority VARCHAR(12) NOT NULL DEFAULT 'normal' CHECK (priority IN ('low','normal','high')),
+        status VARCHAR(16) NOT NULL DEFAULT 'open'
+            CHECK (status IN ('open','in_progress','blocked','completed','cancelled')),
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+    """,
+    "CREATE INDEX IF NOT EXISTS concierge_tasks_member_created_idx ON concierge_tasks (member_id, created_at DESC)",
 )
 
 
@@ -1404,4 +1418,44 @@ def review_agent_evolution_proposal(proposal_id, decision):
             RETURNING *
             """,
             (status, authorized, str(proposal_id)),
+        ).fetchone()
+
+
+def create_concierge_task(task_id, member_id, title, details="", priority="normal"):
+    with connection() as conn:
+        return conn.execute(
+            """
+            INSERT INTO concierge_tasks (task_id, member_id, title, details, priority)
+            VALUES (%s, %s, %s, %s, %s)
+            RETURNING task_id, member_id, title, details, priority, status, created_at, updated_at
+            """,
+            (task_id, str(member_id), title, details, priority),
+        ).fetchone()
+
+
+def list_concierge_tasks(member_id, limit=100):
+    limit = max(1, min(int(limit), 200))
+    with connection() as conn:
+        return conn.execute(
+            """
+            SELECT task_id, member_id, title, details, priority, status, created_at, updated_at
+            FROM concierge_tasks WHERE member_id = %s
+            ORDER BY created_at DESC LIMIT %s
+            """,
+            (str(member_id), limit),
+        ).fetchall()
+
+
+def update_concierge_task(task_id, member_id, *, status):
+    allowed = {"open", "in_progress", "blocked", "completed", "cancelled"}
+    if status not in allowed:
+        raise ValueError("Unsupported task status")
+    with connection() as conn:
+        return conn.execute(
+            """
+            UPDATE concierge_tasks SET status = %s, updated_at = NOW()
+            WHERE task_id = %s AND member_id = %s
+            RETURNING task_id, member_id, title, details, priority, status, created_at, updated_at
+            """,
+            (status, str(task_id), str(member_id)),
         ).fetchone()
