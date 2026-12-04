@@ -89,6 +89,10 @@ The following areas have code and tests on the integrated feature stack. Unless 
 - [ ] Deliver versioned editable source/artifacts, run/build instructions, dependencies/licenses, test report, limitations and rollback/change log.
 - [ ] Add image/vision analysis, geometry extraction and native CAD adapters only after approved providers and test environments exist.
 - [ ] Add real workflow automation connectors and plant read-only connectors only with system-owner authorization and least privilege.
+- [x] Add a guarded browser task policy and Creator adapter contract with HTTPS host allowlists, private-IP rejection, per-step human approvals and blocked financial/destructive actions. Regression tests pass; this is not a connected browser runtime.
+- [ ] Deploy a disposable browser worker/driver with DNS/IP pinning, strict network egress, session isolation, artifact scanning and live end-to-end tests. Browser execution remains disabled.
+- [x] Add a fail-closed artifact inspection layer with filename/path checks, MIME signature validation, SHA-256 integrity and ClamAV INSTREAM integration; complaint evidence persistence requires a clean scan.
+- [ ] Configure and verify the ClamAV service, malware test fixtures, alerting and isolated quarantine/forensic workflow. No malware scanner service is active in Render.
 
 ### P3 — Finish central/business federation
 
