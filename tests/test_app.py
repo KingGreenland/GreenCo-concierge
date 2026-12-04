@@ -95,22 +95,33 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertEqual(status, 503)
         self.assertIn(b"IP clearance database is not configured", body)
 
-    def test_member_feature_switches_block_ai_and_workspace_actions(self):
+    def test_member_feature_switches_block_each_protected_action(self):
         member_id = "11111111-1111-4111-8111-111111111111"
+        project_id = "22222222-2222-4222-8222-222222222222"
+        disabled = {
+            "ai_assistance_enabled", "business_operations_enabled",
+            "code_testing_enabled", "research_enabled",
+            "file_uploads_enabled", "emergency_profile_enabled",
+        }
+        def feature_allowed(_member_id, feature):
+            return feature not in disabled
         requests = [
-            ("/api/member/ai/assist", {"project_id": "22222222-2222-4222-8222-222222222222", "task": "Summarize"}),
-            ("/api/member/projects", {"title": "Private", "description": "A private test project"}),
-            ("/api/business/projects", {"business_name": "Example", "description": "A business project"}),
+            ("POST", "/api/member/ai/assist", {"project_id": project_id, "task": "Summarize"}, "AI Assistance"),
+            ("POST", "/api/business/projects", {"business_name": "Example", "description": "A business project"}, "Business Operations"),
+            ("POST", f"/api/member/projects/{project_id}/code-tests", {}, "Isolated Code Testing"),
+            ("POST", f"/api/member/projects/{project_id}/research/search", {"query": "robotics"}, "Research Connectors"),
+            ("POST", f"/api/member/projects/{project_id}/files", {}, "file uploads"),
+            ("PUT", "/api/member/emergency-profile", {"profile": {}, "consented": True}, "Emergency Profile"),
         ]
         with patch.object(app.member_accounts, "initialize"), \
              patch.object(Handler, "member_id", return_value=member_id), \
              patch.object(Handler, "same_origin_request", return_value=True), \
-             patch("app.member_feature_enabled", return_value=False), \
+             patch("app.member_feature_enabled", side_effect=feature_allowed), \
              patch("app.rate_limited", return_value=False):
-            for path, payload_data in requests:
+            for method, path, payload_data, expected in requests:
                 payload = json.dumps(payload_data).encode()
                 connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
-                connection.request("POST", path, body=payload, headers={
+                connection.request(method, path, body=payload, headers={
                     "Content-Type": "application/json",
                     "Content-Length": str(len(payload)),
                     "Origin": self.base_url,
@@ -118,8 +129,26 @@ class ConciergeHTTPTests(unittest.TestCase):
                 response = connection.getresponse()
                 data = json.loads(response.read())
                 self.assertEqual(response.status, 403, path)
-                self.assertIn("turned off", data["error"], path)
+                self.assertIn(expected, data["error"], path)
                 connection.close()
+
+        with patch.object(app.member_accounts, "initialize"), \
+             patch.object(Handler, "member_id", return_value=member_id), \
+             patch.object(Handler, "same_origin_request", return_value=True), \
+             patch("app.member_feature_enabled", return_value=False), \
+             patch("app.rate_limited", return_value=False):
+            payload = json.dumps({"title": "Private", "description": "A private test project"}).encode()
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("POST", "/api/member/projects", body=payload, headers={
+                "Content-Type": "application/json",
+                "Content-Length": str(len(payload)),
+                "Origin": self.base_url,
+            })
+            response = connection.getresponse()
+            data = json.loads(response.read())
+            self.assertEqual(response.status, 403)
+            self.assertIn("Project Workspace", data["error"])
+            connection.close()
 
     def test_member_feature_preference_lookup_fails_closed(self):
         with patch.object(app.member_accounts, "get_member", return_value={
