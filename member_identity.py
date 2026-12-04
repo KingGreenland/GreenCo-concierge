@@ -50,7 +50,7 @@ def _member_uuid(member_id):
 def _webauthn_config():
     origin = os.environ.get("WEBAUTHN_ORIGIN", "").strip().rstrip("/")
     rp_id = os.environ.get("WEBAUTHN_RP_ID", "").strip().lower()
-    if not origin.startswith("https://") or not rp_id or any(c in origin + rp_id for c in "\\r\\n"):
+    if not origin.startswith("https://") or not rp_id or any(c in origin + rp_id for c in "\r\n"):
         raise RuntimeError("Passwordless sign-in is not configured for this HTTPS site.")
     from urllib.parse import urlparse
     parsed = urlparse(origin)
