@@ -336,3 +336,10 @@ GreenCo's intended 5% participation is per transaction on income attributable to
 ## Private project file and media intake
 
 The member workspace now accepts private project attachments across common image, video, audio, document, source/reference and CAD/3D formats. Files are tenant-scoped, validated, quota-limited and quarantined pending optional private ClamAV scanning. Downloads are owner-authorized attachments; uploads are never executed or made public. A clean malware verdict does not grant AI access. See [PROJECT_FILE_INTAKE.md](PROJECT_FILE_INTAKE.md) for supported types, limits, scanner configuration and remaining activation steps.
+
+
+## Provider-neutral AI gateway and specialist assistant
+
+The member project workspace now includes a provider-neutral model gateway foundation with OpenAI Responses and Anthropic Messages adapters, a generic GreenCo JSON adapter, owner-only provider/spend approval gates, exact HTTPS host allowlisting, token and spend limits, a PostgreSQL usage ledger, and provider/model-specific member consent. Each project includes a specialist assistant panel for requirements, research, architecture, software, QA/security, media, CAD planning, delivery and support.
+
+This remains disabled by default. No provider credentials, spend approval or live provider call is configured. The usage ledger records token/cost metadata but not prompts or outputs. Specialist roles have no external tools, cannot access attachments, and cannot execute code, send messages, publish, deploy or control equipment. See [MODEL_GATEWAY.md](MODEL_GATEWAY.md).
