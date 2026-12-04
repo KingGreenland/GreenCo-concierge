@@ -86,10 +86,10 @@ class ModelGatewayTests(unittest.TestCase):
             model_gateway.generate_source(self.payload(language="bash"))
 
     def test_generation_sends_bounded_https_request_and_cleans_code_fence(self):
-        opener = _Opener({"choices": [{"message": {"content": "```python\nprint('hello')\n```"}}]})
+        opener = _Opener({"output":[{"type":"message","content":[{"type":"output_text","text":"```python\nprint('hello')\n```"}]}]})
         result = model_gateway.generate_source(self.payload(), opener=opener)
         self.assertEqual(result["source"], "print('hello')\n")
-        self.assertEqual(opener.request.full_url, "https://api.openai.com/v1/chat/completions")
+        self.assertEqual(opener.request.full_url, "https://api.openai.com/v1/responses")
         self.assertTrue(opener.request.get_header("Authorization").startswith("Bearer "))
         self.assertEqual(opener.timeout, model_gateway.TIMEOUT_SECONDS)
         self.assertFalse(result["execution_enabled"])
