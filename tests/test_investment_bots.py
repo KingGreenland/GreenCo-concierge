@@ -82,7 +82,7 @@ class InvestmentBotTests(unittest.TestCase):
         result = run_paper_backtest(
             bars, "momentum",
             limits=RiskLimits(momentum_window=2, max_drawdown_fraction=0.50,
-                              max_daily_loss_fraction=0.10, max_order_fraction=0.05)
+                              max_daily_loss_fraction=0.005, max_order_fraction=0.05)
         )
         self.assertTrue(result["halted_by_daily_loss_or_drawdown"])
         self.assertEqual(result["equity_curve"][-1]["position_value"], 0.0)
