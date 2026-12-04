@@ -7,8 +7,14 @@ class FakeDriver:
     def __init__(self):
         self.current_url = "https://example.com/"
         self.calls = []
+        self.navigation_guard = None
+
+    def set_navigation_guard(self, callback):
+        self.navigation_guard = callback
 
     def goto(self, url):
+        if self.navigation_guard:
+            self.navigation_guard(url)
         self.current_url = url
         self.calls.append(("goto", url))
 
@@ -137,6 +143,24 @@ class BrowserAutomationTests(unittest.TestCase):
                 member_id="member-1", access_grant_id="grant-1", access_checker=checker,
             )
         self.assertEqual([x[0] for x in driver.calls], ["goto"])
+
+
+    def test_browser_driver_must_support_pre_request_authorization_guard(self):
+        plan = browser.build_browser_plan({
+            "start_url": "https://example.com",
+            "actions": [{"type": "read_text", "selector": "h1"}],
+        }, allowed_hosts={"example.com"})
+        class UnguardedDriver:
+            current_url = "https://example.com"
+            def goto(self, url):
+                raise AssertionError("Unguarded navigation must never run")
+        with self.assertRaisesRegex(browser.BrowserRuntimeUnavailable, "before every navigation"):
+            browser.execute_browser_plan(
+                plan, UnguardedDriver(), owner_approved=True, user_approved=True,
+                isolated_runtime=True, allowed_hosts={"example.com"},
+                member_id="member-1", access_grant_id="grant-1",
+                access_checker=lambda *args: True,
+            )
 
     def test_click_selectors_for_submit_or_payment_are_blocked(self):
         for selector in ("button[type=submit]", "#checkout", "#delete-account"):
