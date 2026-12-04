@@ -110,6 +110,7 @@ def generate_source(payload: dict, *, opener=None) -> dict:
         "instructions": system_prompt,
         "input": user_prompt,
         "max_output_tokens": 6000,
+        "store": False,
     }, separators=(",", ":")).encode("utf-8")
     if len(body) > 24_000:
         raise ModelGatewayError("The model request exceeds the configured size limit.")
@@ -133,6 +134,8 @@ def generate_source(payload: dict, *, opener=None) -> dict:
         raise ModelGatewayError("The model provider returned an invalid or oversized response.")
     try:
         decoded = json.loads(raw.decode("utf-8"))
+        if decoded.get("status") != "completed":
+            raise ModelGatewayError("The model provider did not complete the source-generation request.")
         output_parts = []
         for item in decoded.get("output", []):
             if not isinstance(item, dict) or item.get("type") != "message":
