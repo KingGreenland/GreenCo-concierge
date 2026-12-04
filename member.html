@@ -192,6 +192,7 @@ function renderProjects(projects){
    },true));
   }
   const fileArea=node("div",undefined,"project-files");
+  fileArea.hidden=true;
   fileArea.append(node("strong","Project files and references"));
   const fileList=node("ul");
   fileList.setAttribute("aria-live","polite");
@@ -239,7 +240,8 @@ function renderProjects(projects){
     }
    }catch(error){fileList.replaceChildren(node("li","Attachments could not be loaded: "+error.message));}
   }
-  card.append(actions,detail,fileArea);projectList.append(card);refreshFiles();
+  actions.append(projectButton("Files & attachments",async()=>{if(!fileArea.hidden){fileArea.hidden=true;return;}fileArea.hidden=false;await refreshFiles();},true));
+  card.append(actions,detail,fileArea);projectList.append(card);
  }
 }
 async function loadProjects(){
