@@ -414,3 +414,24 @@ This checkpoint supersedes older status paragraphs above when they conflict with
 - Added regression and browser coverage. The last verified exact candidate checkpoint before the final UI/consent refinements was 20a40b2ac1f14c4976a12ef7c4171e77ea21a647: 442 regression tests, browser smoke and CodeQL passed. A new exact-head run is required for subsequent commits.
 - Production remains on Render main, commit adf890145e3d02b17b464e57754a200738d15957; the candidate branch is not deployed. Health-check path is blank. Free Postgres is available but expires 2027-01-01; backup/restore remains unverified.
 - This increment does not create movies/video, interpret images, create manufacturing-ready CAD, install programs, deploy generated code or operate devices. It is source generation with optional isolated Python test only.
+
+## 2026-12-04 addendum — runtime and operations work
+
+### Added to the staged development branch
+- OpenAI Responses API source-generation adapter with fixed HTTPS endpoint, bounded request/response sizes, `store=false`, explicit per-request provider-processing consent, public/internal data classification only, and a separate `MODEL_USAGE_ENABLED=true` owner-controlled cost gate.
+- Owner-authenticated program generation endpoint and durable Postgres artifact records. Downloads are owner-scoped, expire after 30 days, use safe filenames, and verify SHA-256 before delivery. Generated source is not executed or deployed automatically.
+- Render Sandboxes SDK 1.5.0 adapter for Python tests. It creates a disposable microVM with deny-all egress, uploads only the source file, uses a fixed bounded command, caps output, and attempts termination. The feature is disabled by default and has not been run against a live sandbox.
+- Encrypted PostgreSQL backup/restore helper at `scripts/postgres_backup.py`. It uses AES-256-GCM, verifies custom-format dumps, restricts backup file permissions, and restores only to a separately named non-production target without `pg_restore --clean`. Unit tests only; no production dump or restore has been run.
+- ClamAV health now includes a short PING/PONG reachability check. The scanner remains fail-closed; no daemon is configured, so evidence uploads remain blocked.
+- `/health` now returns 503 when a configured database is unreachable. Render's health-check path is still blank and must be set to `/health` in Dashboard.
+
+### Still not complete or operational
+- The OpenAI API key/model and paid-usage flag are not configured. No provider call or API charge occurred.
+- Render Sandbox credentials and the explicit enable flag are not configured. No microVM was created and no sandbox charge occurred.
+- ClamAV daemon/private service is not provisioned.
+- Stripe checkout, signed webhook ingestion, Connect application fees, refunds, reconciliation and payouts are not activated. Existing revenue-share calculations/ledger are not a payment rail.
+- No manual encrypted backup or non-production restore has been executed. Render Postgres remains Free and expires 2027-01-01; automatic snapshot retention must be confirmed in Dashboard.
+- Production URL could not be reached from the available inspection network; no /health or /api/status request entries were present in Render request logs. Production routes remain unverified.
+- All changes remain staged on development branches. Production remains on main at commit `adf890145e3d02b17b464e57754a200738d15957`; no production configuration or deployment was changed.
+
+The latest exact-head regression/browser/CodeQL checks are being run on the release-validation branch. Do not mark this increment release-ready until those checks complete successfully and the external operational gates above are verified.
