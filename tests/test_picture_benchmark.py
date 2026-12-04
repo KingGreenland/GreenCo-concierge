@@ -105,7 +105,7 @@ class PictureBenchmarkTests(unittest.TestCase):
             for path, shift in ((reference_image, 0), (candidate_image, 8)):
                 width, height = 160, 90
                 with path.open("wb") as handle:
-                    handle.write(f"P6\\n{width} {height}\\n255\\n".encode("ascii"))
+                    handle.write(f"P6\n{width} {height}\n255\n".encode("ascii"))
                     for y in range(height):
                         for x in range(width):
                             handle.write(bytes(((x + shift) % 256, y % 256, (x + y) % 256)))
