@@ -431,6 +431,7 @@ class MemberAcceptance(unittest.TestCase):
             ) as deleted:
                 card.locator("button", has_text="Delete project").click()
             self.assertEqual(deleted.value.status, 200, deleted.value.text())
+            page.locator("#member-project-list").get_by_text("No project workspaces yet").wait_for()
             self.assertIn("No project workspaces yet", page.locator("#member-project-list").inner_text())
         finally:
             context.close()
