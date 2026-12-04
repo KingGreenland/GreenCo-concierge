@@ -719,3 +719,10 @@ This section supersedes any older status statements elsewhere in this document t
 - Documented that bounded experiments may run only in a disposable isolated test workspace; no production credentials/data, spending, shared-branch merge or deployment. Human approval remains required for shared integration and separate explicit approval for production release.
 - This change updates orchestration instructions and test coverage; it does not yet connect a live coding model, actual renderer, durable experiment store, sandbox executor or synchronized comparison player. No actual recreation or speed/quality improvement is claimed. Exact-head CI is pending.
 - Branch: `feature/concierge-evolution-coordinator`; PR #82 remains draft and unmerged. No main/development merge, production deployment, paid resource use or spending.
+
+
+### 2026-12-04 — Business manager membership and tenant-isolation correction (staged)
+- Added an explicit manager membership role to the business-matrix membership constraint, including an idempotent migration for existing PostgreSQL installations. Existing memberships are not promoted or changed.
+- Company settings writes now accept only an owner, admin, or assigned manager; the SQL update remains constrained to that exact company/member membership. Manager authority remains separate from GreenCo license entitlement: the API's business.matrix.manage license check is retained, so the free baseline license is not silently elevated.
+- Added member UUID validation before tenant list/read queries and regression coverage for manager-scoped updates, cross-tenant read denial, and invalid member IDs.
+- This is a staged source correction only. It does not yet provide a manager invitation/assignment UI or endpoint; manager memberships must be provisioned through a trusted administrative process. Database migration execution and exact-head CI remain required before calling this fixed. No merge or production deployment.
