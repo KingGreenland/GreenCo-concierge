@@ -297,3 +297,16 @@ No production merge, Render deployment, spending, paid activation, payment colle
 - Governed evolution: PR #11's evolution_governance.py and tests are now recovered and integrated with self_improvement.py in the candidate. PR #11 remains open separately; do not merge it independently.
 - The current candidate's code additions after 7e60aba7 include the governed evolution module/integration, API review gate, documentation and manual workflow-dispatch support. The authoritative exact source SHA is the current head of PR #33; no exact-head CI/CodeQL run is confirmed.
 - The main default-branch Tests and CodeQL workflows both expose workflow_dispatch. An owner can manually select feature/final-program-readiness-and-central-connector from Actions to test the exact branch without merging it.
+
+## Authoritative current status — December 4, 2026, 01:00 UTC
+
+This section supersedes any older status statements elsewhere in this document that describe PRs #11 or #13 as open, PR #33 as the current source head, or the prior candidate SHA as current.
+
+- Default branch `main`: `7a426065820a6cd5f4fe6917f014da4a7e55004b`.
+- Consolidated feature branch / PR #34 latest verified head: `ed1f7283441ffae1ea4d0fed30b494cc28b14a25` (source-file audit finding and GOV-01 register entry added).
+- PR #34 base is `main`; comparison is 396 commits ahead, 0 behind; GitHub reports mergeable=true. PR #34 remains OPEN and DRAFT. No merge to main is authorized.
+- Product-feature PRs closed as superseded: #11, #13, #14, #15, #16, #17, #18, #21, #22, #24, #25, #26 and #33. Their commits are retained in the consolidated branch ancestry; PR #11's self-evolution changes are present with extra credential/protected-area hardening. PR #19 and #28 were already closed unmerged; PR #27, #29, #30, #31 and #32 were already merged into the stacked feature ancestry. PR #12 remains closed unmerged with navigation/widget source recovered in the consolidated candidate.
+- Dependabot PRs #6, #7, #8, #9 and #23 remain open for separate dependency review; they are intentionally not mixed into the product feature integration.
+- Exact-head workflow evidence: no GitHub Actions run is currently associated with `ed1f728`; prior successful runs refer to earlier commits only. The candidate cannot be marked tested. The workflow files support branch push, pull-request and manual dispatch events, but manual dispatch is not available through the connected GitHub actions in this session. A local clone/test attempt was blocked because this execution environment could not resolve github.com.
+- Next safe action: run Tests and CodeQL from GitHub Actions against branch `feature/final-program-readiness-and-central-connector`, confirm both runs reference the exact head, resolve any failures, then continue integration/security/runtime acceptance. Keep payments, payouts, financial execution, production IP release and physical machine controls disabled.
+- No production merge, Render deployment, spending or external operational action occurred during this stacking repair.

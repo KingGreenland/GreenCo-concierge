@@ -489,3 +489,16 @@ Redundant PRs closed as superseded by PR #34, with source history preserved: #11
 Latest observed PR #34 branch head before this documentation checkpoint: `70b146856d080564c856fb1863f88d662f1a2e98`. The branch includes recent security-governance hardening. The test and CodeQL workflows are configured for feature-branch pushes and manual dispatch. Exact-current-head workflow results are not yet confirmed; historical passing runs do not verify this head. A documentation-only commit is being used to trigger fresh push workflows, then both workflow runs must be checked against the resulting exact SHA.
 
 No production merge, Render deployment, spending, paid activation, payment collection, trading, transfer, procurement, vendor commitment, or physical machine control occurred. Payment/commission collection, production IP release, external plant control, and financial execution remain disabled pending their separate acceptance gates and explicit owner approval. PR #34 remains the only product-feature integration review path.
+
+## Authoritative current status — December 4, 2026, 01:00 UTC
+
+This section supersedes any older status statements elsewhere in this document that describe PRs #11 or #13 as open, PR #33 as the current source head, or the prior candidate SHA as current.
+
+- Default branch `main`: `7a426065820a6cd5f4fe6917f014da4a7e55004b`.
+- Consolidated feature branch / PR #34 latest verified head: `ed1f7283441ffae1ea4d0fed30b494cc28b14a25` (source-file audit finding and GOV-01 register entry added).
+- PR #34 base is `main`; comparison is 396 commits ahead, 0 behind; GitHub reports mergeable=true. PR #34 remains OPEN and DRAFT. No merge to main is authorized.
+- Product-feature PRs closed as superseded: #11, #13, #14, #15, #16, #17, #18, #21, #22, #24, #25, #26 and #33. Their commits are retained in the consolidated branch ancestry; PR #11's self-evolution changes are present with extra credential/protected-area hardening. PR #19 and #28 were already closed unmerged; PR #27, #29, #30, #31 and #32 were already merged into the stacked feature ancestry. PR #12 remains closed unmerged with navigation/widget source recovered in the consolidated candidate.
+- Dependabot PRs #6, #7, #8, #9 and #23 remain open for separate dependency review; they are intentionally not mixed into the product feature integration.
+- Exact-head workflow evidence: no GitHub Actions run is currently associated with `ed1f728`; prior successful runs refer to earlier commits only. The candidate cannot be marked tested. The workflow files support branch push, pull-request and manual dispatch events, but manual dispatch is not available through the connected GitHub actions in this session. A local clone/test attempt was blocked because this execution environment could not resolve github.com.
+- Next safe action: run Tests and CodeQL from GitHub Actions against branch `feature/final-program-readiness-and-central-connector`, confirm both runs reference the exact head, resolve any failures, then continue integration/security/runtime acceptance. Keep payments, payouts, financial execution, production IP release and physical machine controls disabled.
+- No production merge, Render deployment, spending or external operational action occurred during this stacking repair.
