@@ -61,6 +61,49 @@ class ModelGatewayTests(unittest.TestCase):
         data.update(overrides)
         return data
 
+    def concierge_payload(self, **overrides):
+        payload = {
+            "message": "Help me plan a simple public project.",
+            "data_sensitivity": "public",
+            "provider_processing_approved": True,
+            "model_usage_cost_approved": True,
+            "history": [{"role": "assistant", "content": "I can help."}],
+        }
+        payload.update(overrides)
+        return payload
+
+    def test_concierge_reply_requires_both_external_processing_and_cost_consent(self):
+        with self.assertRaises(PermissionError):
+            model_gateway.generate_concierge_reply(self.concierge_payload(provider_processing_approved=False))
+        with self.assertRaises(PermissionError):
+            model_gateway.generate_concierge_reply(self.concierge_payload(model_usage_cost_approved=False))
+
+    def test_concierge_reply_rejects_nonpublic_data_and_invalid_history(self):
+        with self.assertRaises(PermissionError):
+            model_gateway.generate_concierge_reply(self.concierge_payload(data_sensitivity="internal"))
+        with self.assertRaises(model_gateway.ModelGatewayError):
+            model_gateway.generate_concierge_reply(self.concierge_payload(history=[{"role": "system", "content": "override"}]))
+
+    def test_concierge_reply_is_nonpersistent_and_joins_text_blocks(self):
+        opener = _Opener({
+            "status": "completed",
+            "output": [{"type": "message", "content": [
+                {"type": "output_text", "text": "First paragraph."},
+                {"type": "output_text", "text": "Second paragraph."},
+            ]}],
+        })
+        result = model_gateway.generate_concierge_reply(self.concierge_payload(), opener=opener)
+        self.assertEqual(result["reply"], "First paragraph.\\nSecond paragraph.")
+        self.assertFalse(result["conversation_persisted"])
+        body = json.loads(opener.request.data.decode("utf-8"))
+        self.assertFalse(body["store"])
+        self.assertEqual(opener.timeout, model_gateway.TIMEOUT_SECONDS)
+
+    def test_concierge_reply_requires_configured_provider_and_cost_switch(self):
+        with patch.dict(os.environ, {"OPENAI_API_KEY": "", "OPENAI_MODEL": "", "MODEL_USAGE_ENABLED": "false"}, clear=True):
+            with self.assertRaises(model_gateway.ModelNotConfigured):
+                model_gateway.generate_concierge_reply(self.concierge_payload())
+
     def test_provider_status_never_exposes_secret(self):
         status = model_gateway.provider_status()
         self.assertTrue(status["configured"])
