@@ -64,14 +64,15 @@ class SandboxExecutorTests(unittest.IsolatedAsyncioTestCase):
             "RENDER_WORKSPACE_ID": "tea-test",
         }
 
-    def test_disabled_by_default_and_never_falls_back_to_local_execution(self):
+    async def test_disabled_by_default_and_never_falls_back_to_local_execution(self):
         with patch.dict(os.environ, {}, clear=True):
             status = sx.capability_status()
-            result = awaitable = None
+            with patch.object(sx, "_load_sdk", side_effect=AssertionError("SDK must not load")):
+                result = await sx.execute_python("print('must not run')")
             self.assertFalse(status["available"])
             self.assertFalse(status["public_web_process_executes_code"])
             self.assertEqual(status["network_policy"], "deny-all")
-        self.assertIsNone(awaitable)
+            self.assertEqual(result["status"], "disabled")
 
     def test_source_validation_rejects_empty_oversized_and_null_bytes(self):
         for source in ("", "  ", "print('x')\x00"):
