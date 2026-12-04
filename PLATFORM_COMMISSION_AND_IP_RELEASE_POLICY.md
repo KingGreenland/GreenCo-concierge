@@ -1,18 +1,22 @@
 # GreenCo Platform Commission & Product Release Policy
-**Version:** 2.0  
-**Effective design date:** 2026-12-02  
+**Version:** 2.1  
+**Effective design date:** 2026-12-04  
 **Status:** Approved operating design; not yet an active payment mandate or signed vendor contract.
 
 ## 1. Platform-wide 5% commission
 
-GreenCo's planned platform commission is **5% of qualifying sales** made through the GreenCo marketplace/site or an approved outside-vendor sales channel that is connected to GreenCo and covered by an accepted written vendor agreement.
+**Owner-approved commercial intent:** GreenCo receives **5% of each transaction of income attributable to a program or product created, materially adapted, sourced, listed, marketed, referred, coordinated, or sold through GreenCo's Concierge, website, marketplace, or related platform services.** The rate applies per transaction, not as an upfront program-creation fee.
 
-The rule applies to:
-- products created, developed or supplied by GreenCo;
-- products offered by independent or outside vendors through GreenCo listings;
-- subscriptions, paid access, licenses or other monetization of a covered listing where the accepted agreement expressly includes that transaction type.
+The intended scope has two parts:
 
-It does not apply to unrelated income, a vendor's general business revenue, employment or consulting income, personal transfers, investment returns, loans, gifts, donations unrelated to a covered listing, or sales made outside a GreenCo channel without an agreed and verifiable referral/attribution arrangement.
+1. **GreenCo-created or GreenCo-assisted programs/products:** 5% of income the customer earns by selling, licensing, distributing, subscribing to, providing paid access to, or otherwise monetizing a program or deliverable created or materially adapted through GreenCo. The agreed share is not limited to checkout occurring on the GreenCo website; an outside sales channel is included when the revenue is attributable to the GreenCo-created program and can be verified under the accepted agreement.
+2. **GreenCo marketplace/site transactions:** 5% of sales made through or attributable to the GreenCo site, Concierge, marketplace, vendor network, or a GreenCo-arranged transaction, whether the goods/services/digital products are produced internally by GreenCo or supplied by an outside vendor using the platform. A connected outside checkout may be included when the platform referral, listing, order or other attribution is verifiable.
+
+The scope includes physical products, software/programs, digital goods, licenses, subscriptions, paid access and services when they fall within one of those two categories and the accepted agreement identifies the covered transaction types.
+
+It does **not** attach to unrelated vendor revenue, unrelated employment/consulting income, personal transfers, investment returns, loans, gifts, or transactions with no GreenCo-created-program or platform attribution. Taxes collected for a government authority, refunds and final chargebacks are handled under Section 2.
+
+Every customer/vendor agreement must clearly disclose the scope, transaction reporting duties, attribution method, audit evidence, calculation, refund/dispute handling, settlement and termination treatment. No party is bound merely by website copy or an unsigned draft. Do not activate billing until the appropriate agreement is completed, legally reviewed and accepted, and the provider supports the intended funds flow.
 
 ## 2. Calculation and adjustments
 
