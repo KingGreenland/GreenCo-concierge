@@ -799,15 +799,6 @@ class Handler(BaseHTTPRequestHandler):
             if self.command != "POST":
                 self.json_response(405, {"error": "Method not allowed"})
                 return
-        if peer_message_match and self.command != "POST":
-            self.json_response(405, {"error": "Method not allowed"})
-            return
-        if peer_revoke_match and self.command != "DELETE":
-            self.json_response(405, {"error": "Method not allowed"})
-            return
-        if peer_retry_match and self.command != "POST":
-            self.json_response(405, {"error": "Method not allowed"})
-            return
             if not self.same_origin_request():
                 self.json_response(403, {"error": "Cross-origin request rejected"})
                 return
@@ -828,6 +819,39 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(400, {"error": str(exc)})
             except Exception:
                 self.json_response(503, {"error": "Federation peer could not be registered"})
+            return
+        if peer_message_match and self.command == "POST":
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            payload = self.read_json(4000)
+            if not isinstance(payload, dict):
+                self.json_response(400, {"error": "A valid federation handoff message is required"})
+                return
+            try:
+                company_id = str(__import__("uuid").UUID(peer_message_match.group(1)))
+                central_federation_worker.initialize()
+                if company_id not in central_federation_worker.DatabasePeerConfigProvider().list_peers():
+                    self.json_response(404, {"error": "An active approved peer was not found"})
+                    return
+                queued = central_federation_worker.enqueue_delivery(company_id, payload)
+                self.json_response(202, {"queued": True, "delivery": queued})
+            except (ValueError, TypeError) as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception:
+                self.json_response(503, {"error": "Federation message could not be queued"})
+            return
+        if peer_message_match and self.command != "POST":
+            self.json_response(405, {"error": "Method not allowed"})
+            return
+        if peer_revoke_match and self.command != "DELETE":
+            self.json_response(405, {"error": "Method not allowed"})
+            return
+        if peer_retry_match and self.command != "POST":
+            self.json_response(405, {"error": "Method not allowed"})
             return
         if peer_retry_match and self.command == "POST":
             if not self.same_origin_request():
