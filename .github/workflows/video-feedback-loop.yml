@@ -1,0 +1,48 @@
+name: GreenCo iterative video feedback benchmark
+
+on:
+  workflow_dispatch:
+    inputs:
+      iterations:
+        description: Number of render/inspect/compare iterations
+        required: true
+        default: "12"
+        type: string
+  push:
+    branches: ['feature/motion-evolution-24h-randomized-training']
+    paths:
+      - 'wildlife_video.py'
+      - 'scripts/video_feedback_loop.py'
+      - '.github/workflows/video-feedback-loop.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: greenco-video-feedback-loop
+  cancel-in-progress: false
+
+jobs:
+  feedback:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Install FFmpeg and Pillow
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          python -m pip install --upgrade pip
+          python -m pip install 'Pillow>=10.4,<13'
+      - name: Run repeated render, inspect, compare loop
+        run: python scripts/video_feedback_loop.py --iterations "${{ inputs.iterations || '12' }}" --duration 8
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: greenco-video-feedback-report
+          path: artifacts/video-feedback/
+          if-no-files-found: warn
+          retention-days: 30
