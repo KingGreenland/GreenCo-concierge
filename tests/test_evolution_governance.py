@@ -45,6 +45,10 @@ class EvolutionProposalTests(unittest.TestCase):
         with self.assertRaisesRegex(EvolutionProposalError, "evidence"):
             build_proposal(valid_payload(evidence=[]))
 
+    def test_rejects_credential_values_in_evidence(self):
+        with self.assertRaisesRegex(EvolutionProposalError, "credential"):
+            build_proposal(valid_payload(evidence=["api_key=not-a-real-key"]))
+
     def test_author_cannot_approve_own_proposal(self):
         proposal = build_proposal(valid_payload())
         with self.assertRaisesRegex(EvolutionProposalError, "cannot approve"):
