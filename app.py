@@ -1040,9 +1040,12 @@ class Handler(BaseHTTPRequestHandler):
                 if job is None:
                     self.member_json_response(404, {"error": "Project source file not found"})
                     return
-                sandbox_jobs.update_job(
+                running_job = sandbox_jobs.update_job(
                     member_id, project_id, job["job_id"], status="running",
                 )
+                if running_job is None:
+                    self.member_json_response(503, {"error": "The execution job could not be recorded"})
+                    return
                 try:
                     source = source_file["content"].decode("utf-8")
                     result = asyncio.run(sandbox_executor.execute_python(source))
@@ -1065,6 +1068,12 @@ class Handler(BaseHTTPRequestHandler):
                         job_status if job_status not in {"completed"} else None
                     ),
                 )
+                if updated_job is None:
+                    self.member_json_response(503, {
+                        "error": "The execution result could not be saved to job history",
+                        "job_id": job["job_id"],
+                    })
+                    return
                 response = {
                     "job": updated_job,
                     "result": {
