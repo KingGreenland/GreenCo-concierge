@@ -325,3 +325,19 @@ PR #21 remains draft and unmerged. Render auto-deploys `main`; do not merge unti
 - [ ] Set Render health-check path to `/health` in Dashboard and verify live routes after approved deployment.
 - [ ] Implement and test Stripe Connect checkout, signed webhook ingestion, application-fee collection, refunds, reconciliation and payouts before enabling payments.
 - [ ] Reconcile the large candidate branch against `main`; do not merge/deploy without review and explicit approval.
+
+## 2026-12-04 adaptive local extension manager
+
+### Implemented on the validation branch
+- [x] Add responsive `/extensions` management screen and homepage navigation link.
+- [x] Assess browser-exposed approximate RAM class, logical processor count, storage quota and network profile without sending a device profile to the server.
+- [x] Use a conservative lightweight tier when the browser does not expose RAM (notably some iOS Safari versions); never infer missing memory.
+- [x] Add locally persisted feature toggles and resource gates: Quick Notes, SHA-256 file integrity, text/code preview, single-image preview and batch-image thumbnails.
+- [x] Bound local file sizes and preview counts; keep notes/files in the browser and avoid arbitrary downloaded extension code.
+- [x] Add Python route assertions and Playwright tests for 320px mobile layout, low-memory behavior, local note persistence and high-memory feature unlocks.
+- [ ] Run exact-head Python regression, browser smoke and CodeQL workflows.
+- [ ] Validate on physical iOS Safari, Android Chrome, low-memory phones and desktop browsers; browser-reported memory is approximate and does not represent currently free RAM.
+- [ ] Future signed extension packages require publisher signatures, permission review, isolation, rollback and revocation; do not install arbitrary code.
+- [ ] Future Master Concierge task placement requires enrolled devices, encrypted pairing, visible sessions, per-task authorization and owner revocation. Not part of this local extension screen.
+
+The extension manager is coded on the validation branch only. It is not yet merged or deployed to Render. The local feature modules are real browser-side utilities; they do not imply that the movie creator, local AI models, CAD integrations or remote device control are already operational.
