@@ -447,6 +447,20 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertIn("Europe PMC biomedical", page)
         self.assertIn("Add to research plan", page)
 
+    def test_member_project_sources_list_requires_authenticated_owner(self):
+        member_id = "11111111-1111-4111-8111-111111111111"
+        project_id = "22222222-2222-4222-8222-222222222222"
+        sources = [{"source_id": "33333333-3333-4333-8333-333333333333", "title": "Reference"}]
+        with patch.object(app.member_accounts, "initialize"), patch.object(app.member_projects, "initialize"), patch.object(app.project_research, "initialize"), patch.object(Handler, "member_id", return_value=member_id), patch.object(app.project_research, "list_project_sources", return_value=sources) as listing, patch.object(app.project_research, "capability_status", return_value={"providers": []}), patch("app.rate_limited", return_value=False):
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("GET", "/api/member/projects/" + project_id + "/sources")
+            response = connection.getresponse()
+            data = json.loads(response.read())
+            self.assertEqual(response.status, 200)
+            self.assertEqual(data["sources"], sources)
+            listing.assert_called_once_with(member_id, project_id)
+            connection.close()
+
     def test_federation_peer_registry_requires_owner_authentication(self):
         with patch.object(Handler, "authorized", return_value=False):
             connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
