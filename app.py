@@ -38,6 +38,7 @@ import plant_marketplace
 import business_concierge_federation
 import business_tenants
 import secure_concierge_transport
+import central_federation_worker
 from dataclasses import asdict
 from program_creation_ai import ProgramRequestError, ProgramSafetyBlock, create_program_plan
 
@@ -213,6 +214,15 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urlparse(self.path).path.rstrip("/") or "/"
+        if path == "/api/admin/federation/peers":
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            try:
+                self.json_response(200, {"peers": central_federation_worker.list_registered_peers()})
+            except Exception:
+                self.json_response(503, {"error": "Federation peer registry is temporarily unavailable"})
+            return
         evidence_file = re.fullmatch(r"/api/admin/complaints/(\d+)/evidence/(\d+)", path)
         evidence_list = re.fullmatch(r"/api/admin/complaints/(\d+)/evidence", path)
         if evidence_file or evidence_list:
@@ -765,6 +775,70 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlparse(self.path).path.rstrip("/")
+        peer_message_match = re.fullmatch(r"/api/admin/federation/peers/([0-9a-fA-F-]{36})/messages", path)
+        peer_revoke_match = re.fullmatch(r"/api/admin/federation/peers/([0-9a-fA-F-]{36})", path)
+        if path == "/api/admin/federation/peers":
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            payload = self.read_json(5000)
+            if not isinstance(payload, dict):
+                self.json_response(400, {"error": "A valid federation peer registration is required"})
+                return
+            try:
+                peer = central_federation_worker.register_peer(
+                    payload.get("company_id"), payload.get("base_url"),
+                    payload.get("allowed_hosts"), self.authenticated_email()
+                )
+                self.json_response(201, {"peer": peer})
+            except central_federation_worker.FederationWorkerError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception:
+                self.json_response(503, {"error": "Federation peer could not be registered"})
+            return
+        if peer_revoke_match and self.command == "DELETE":
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            try:
+                revoked = central_federation_worker.revoke_peer(
+                    peer_revoke_match.group(1), self.authenticated_email()
+                )
+                self.json_response(200 if revoked else 404, {"revoked": revoked})
+            except central_federation_worker.FederationWorkerError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception:
+                self.json_response(503, {"error": "Federation peer could not be revoked"})
+            return
+        if peer_message_match:
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            payload = self.read_json(4000)
+            if not isinstance(payload, dict):
+                self.json_response(400, {"error": "A valid federation handoff message is required"})
+                return
+            try:
+                company_id = str(__import__("uuid").UUID(peer_message_match.group(1)))
+                if company_id not in central_federation_worker.DatabasePeerConfigProvider().list_peers():
+                    self.json_response(404, {"error": "An active approved peer was not found"})
+                    return
+                queued = central_federation_worker.enqueue_delivery(company_id, payload)
+                self.json_response(202, {"queued": True, "delivery": queued})
+            except (ValueError, TypeError) as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception:
+                self.json_response(503, {"error": "Federation message could not be queued"})
+            return
         if path == "/api/agent/learning/observe":
             if not self.same_origin_request():
                 self.json_response(403, {"error": "Cross-origin request rejected"})
