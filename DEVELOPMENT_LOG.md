@@ -607,3 +607,9 @@ This section supersedes any older status statements elsewhere in this document t
 - Member and owner license listings now show an active license as expired when its expiry timestamp has passed; permission enforcement already rejected expired entitlements.
 - Updated business-matrix API tests to mock the new license entitlement checks introduced on list and update routes.
 - Latest branch head is mergeable against the identity foundation; exact-head regression, browser and CodeQL checks remain queued/pending. No production merge or deployment.
+
+
+### Step 5 open release blockers — data retention and verified sales
+- Account deletion currently performs a hard delete of the member account; foreign-key cascades can remove that member's license, identity and commercial audit history. Do not claim durable billing/audit retention across account deletion until a privacy-reviewed anonymization/retention design is implemented.
+- External vendor sale association is currently a trusted-server helper only. No signed provider webhook, verified marketplace sales feed or reconciliation process is connected. Commission preview values are not invoices, receivables or settled revenue.
+- Email ownership verification, production passkey configuration/real-device verification and production PostgreSQL migration/restore checks remain open.
