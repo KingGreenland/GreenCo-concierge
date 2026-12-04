@@ -23,6 +23,9 @@ class VideoEvolutionTests(unittest.TestCase):
         self.assertEqual(plan["project"]["duration_seconds"], 30)
         self.assertEqual(plan["project"]["aspect_ratio"], "9:16")
         self.assertFalse(plan["production"]["rendering_enabled"])
+        self.assertTrue(plan["production"]["rendering_engine"]["code_present"])
+        self.assertFalse(plan["production"]["rendering_engine"]["connected_to_concierge"])
+        self.assertFalse(plan["production"]["rendering_engine"]["export_enabled"])
         self.assertFalse(plan["production"]["external_provider_called"])
         self.assertTrue(plan["rights_and_safety"]["require_human_review_before_publication"])
 
