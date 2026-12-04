@@ -66,7 +66,8 @@ class ProjectJobsPostgresTests(unittest.TestCase):
         self.assertIsNone(project_jobs.claim_next_job("test-worker-2"))
 
         result = {"passed": True, "exit_code": 0, "stdout": "compiled"}
-        self.assertTrue(project_jobs.finish_job(created["job_id"], "succeeded", result=result, sandbox_id="sbx-test"))
+        self.assertFalse(project_jobs.finish_job(created["job_id"], "succeeded", result=result, sandbox_id="sbx-test", worker_id="stale-worker"))
+        self.assertTrue(project_jobs.finish_job(created["job_id"], "succeeded", result=result, sandbox_id="sbx-test", worker_id="test-worker-1"))
         fetched = project_jobs.get_code_job(self.member_id, self.project["project_id"], created["job_id"])
         self.assertEqual(fetched["status"], "succeeded")
         self.assertEqual(fetched["result_json"], result)
