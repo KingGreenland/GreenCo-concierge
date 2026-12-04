@@ -169,9 +169,11 @@ def create_creator_plan(payload: dict[str, Any]) -> CreatorPlan:
     if visual_reference is not None and not isinstance(visual_reference, dict):
         raise CreatorRequestError("visual_reference must contain file metadata, not raw file contents.")
     if visual_reference:
-        filename = _text(visual_reference.get("filename"), "visual_reference.filename", 180)
-        media_type = _text(visual_reference.get("media_type"), "visual_reference.media_type", 100)
-        if media_type and media_type not in {
+        filename = _text(visual_reference.get("filename"), "visual_reference.filename", 180, required=True)
+        media_type = _text(visual_reference.get("media_type"), "visual_reference.media_type", 100, required=True)
+        if "/" in filename or chr(92) in filename:
+            raise CreatorRequestError("Visual reference filename must not contain a path.")
+        if media_type not in {
             "image/jpeg", "image/png", "image/gif", "image/webp", "application/pdf"
         }:
             raise CreatorRequestError("Visual references must be JPEG, PNG, GIF, WebP or PDF technical drawings.")
