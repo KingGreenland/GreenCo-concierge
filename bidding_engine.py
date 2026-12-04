@@ -119,7 +119,7 @@ def evaluate_bids(payload):
         scores = {"price": float(price)}
         for key in ("quality", "delivery", "sustainability"):
             value = bid.get(key, 0)
-            if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value < 0 or value > 100:
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or value < 0 or value > 100 or not math.isfinite(float(value)):
                 raise BiddingRequestError("Non-price criterion scores must be from 0 to 100.")
             scores[key] = float(value)
         normalized.append({"id": bid_id, "price": float(price), "scores": scores})
