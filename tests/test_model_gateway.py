@@ -162,6 +162,59 @@ class ModelGatewayTests(unittest.TestCase):
         self.assertNotIn("authorization", headers)
         self.assertEqual(result["output_text"], "Anthropic draft")
 
+    def test_gemini_generate_content_adapter_maps_roles_and_usage(self):
+        payload = json.dumps({
+            "candidates": [{
+                "finishReason": "STOP",
+                "content": {"parts": [{"text": "Gemini draft"}]},
+            }],
+            "usageMetadata": {
+                "promptTokenCount": 100,
+                "candidatesTokenCount": 40,
+                "thoughtsTokenCount": 10,
+            },
+        }).encode()
+        opener = FakeOpener(FakeResponse(payload))
+        cfg = config(
+            provider_id="gemini",
+            api_url="https://generativelanguage.googleapis.com/v1beta/models",
+            allowed_hosts=("generativelanguage.googleapis.com",),
+        )
+        with patch.object(model_gateway, "build_opener", return_value=opener):
+            result = model_gateway.GeminiGenerateContentProvider(cfg).complete([
+                {"role": "system", "content": "System rules"},
+                {"role": "user", "content": "Hello"},
+                {"role": "assistant", "content": "Prior answer"},
+                {"role": "user", "content": "Continue"},
+            ])
+        request = json.loads(opener.request.data.decode())
+        headers = {key.lower(): value for key, value in opener.request.header_items()}
+        self.assertEqual(opener.request.full_url, "https://generativelanguage.googleapis.com/v1beta/models/approved-model:generateContent")
+        self.assertEqual(request["systemInstruction"]["parts"][0]["text"], "System rules")
+        self.assertEqual(request["contents"][1]["role"], "model")
+        self.assertEqual(request["generationConfig"]["maxOutputTokens"], 500)
+        self.assertEqual(headers["x-goog-api-key"], "test-secret")
+        self.assertNotIn("authorization", headers)
+        self.assertEqual(result["output_text"], "Gemini draft")
+        self.assertEqual(result["output_tokens"], 50)
+
+    def test_gemini_rejects_safety_blocked_response(self):
+        payload = json.dumps({
+            "candidates": [{"finishReason": "SAFETY", "content": {"parts": []}}],
+            "usageMetadata": {"promptTokenCount": 10, "candidatesTokenCount": 0},
+        }).encode()
+        opener = FakeOpener(FakeResponse(payload))
+        cfg = config(
+            provider_id="gemini",
+            api_url="https://generativelanguage.googleapis.com/v1beta/models",
+            allowed_hosts=("generativelanguage.googleapis.com",),
+        )
+        with patch.object(model_gateway, "build_opener", return_value=opener):
+            with self.assertRaises(model_gateway.ProviderResponseError):
+                model_gateway.GeminiGenerateContentProvider(cfg).complete([
+                    {"role": "user", "content": "Hello"}
+                ])
+
     def test_provider_registry_rejects_unknown_adapter(self):
         with self.assertRaises(model_gateway.GatewayDisabled):
             model_gateway.provider_for(config(provider_id="unreviewed-vendor"))
