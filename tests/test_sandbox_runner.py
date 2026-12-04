@@ -136,6 +136,39 @@ class SandboxRunnerTests(unittest.TestCase):
         self.assertEqual(calls["terminated"], "sbx-test")
         self.assertIn("python -I -m py_compile", calls["command"])
 
+    def test_cleanup_failure_marks_job_failed_and_preserves_sandbox_id(self):
+        class FakeNetworkPolicy:
+            def __init__(self, **kwargs):
+                self.__dict__.update(kwargs)
+
+        class FakeSandboxes:
+            def create(self, **kwargs):
+                return types.SimpleNamespace(id="sbx-cleanup", status="running")
+            def copy_to(self, *args, **kwargs):
+                pass
+            def exec(self, *args, **kwargs):
+                return iter([types.SimpleNamespace(exit_code=0)])
+            def terminate(self, sandbox_id, **kwargs):
+                raise RuntimeError("cleanup unavailable")
+
+        class FakeRender:
+            def __init__(self, **kwargs):
+                self.sandboxes = FakeSandboxes()
+
+        render_module = types.ModuleType("render")
+        render_module.Render = FakeRender
+        sandbox_module = types.ModuleType("render.sandbox")
+        sandbox_module.NetworkPolicy = FakeNetworkPolicy
+        with patch.object(sr, "load_config", return_value=approved_config()), \
+             patch.dict(sys.modules, {"render": render_module, "render.sandbox": sandbox_module}):
+            with self.assertRaises(sr.SandboxExecutionError) as raised:
+                sr.run_code_job({
+                    "job_type": "python_syntax",
+                    "files": [{"path": "main.py", "content": "print('hello')"}],
+                })
+        self.assertEqual(raised.exception.code, "sandbox_cleanup_failed")
+        self.assertEqual(raised.exception.sandbox_id, "sbx-cleanup")
+
     def test_output_limit_terminates_sandbox(self):
         calls = {"terminated": False}
 
