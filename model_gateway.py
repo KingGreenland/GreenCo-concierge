@@ -500,6 +500,13 @@ def complete(member_id, project_id, messages):
         raise ConsentRequired("The member must opt in to AI processing before project content is sent to a provider.")
     if not isinstance(messages, list) or not messages or len(messages) > 12:
         raise ValueError("A bounded message list is required.")
+    for message in messages:
+        if not isinstance(message, dict) or set(message) != {"role", "content"}:
+            raise ValueError("Each model message must contain only a role and text content.")
+        if message["role"] not in ("system", "user", "assistant") or not isinstance(message["content"], str):
+            raise ValueError("The model message role or content is invalid.")
+        if len(message["content"]) > MAX_PROMPT_BYTES:
+            raise ValueError("A model message exceeds the safe input limit.")
     encoded = json.dumps(messages, ensure_ascii=False).encode("utf-8")
     if len(encoded) > MAX_PROMPT_BYTES or len(encoded) > config.max_input_tokens:
         raise ValueError("The project prompt exceeds the configured safe input limit.")
