@@ -37,6 +37,8 @@ jobs:
       PAYMENTS_ENABLED: 'false'
       TRADING_ENABLED: 'false'
       PLANT_CONTROL_ENABLED: 'false'
+      GREENCO_ACCEPTANCE_TEST_MODE: '1'
+      GREENCO_TEST_AUTH_RATE_MAX_REQUESTS: '40'
     steps:
       - name: Check out source
         uses: actions/checkout@v7
