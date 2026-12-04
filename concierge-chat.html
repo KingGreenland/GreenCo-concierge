@@ -31,6 +31,10 @@ button{border:0;border-radius:99px;background:var(--lime);color:#102016;padding:
 <option value="code_review">Fix Coding AI — review source code</option>
 <option value="repair_plan">Fix Coding AI + Program Creation AI — review and prepare repair plan</option>
 </select>
+<label for="handoff-language">Source language for code review</label>
+<select id="handoff-language" style="width:100%;background:#0b1a11;color:var(--text);padding:10px;border:1px solid var(--line);border-radius:9px">
+<option value="python">Python</option><option value="javascript">JavaScript</option><option value="typescript">TypeScript</option><option value="html">HTML</option><option value="css">CSS</option>
+</select>
 <textarea id="handoff-content" maxlength="12000" placeholder="Enter a program brief, or paste source code for review." style="margin-top:10px"></textarea>
 <div class="row"><span class="muted">Local review only · no code execution</span><button id="handoff-send" type="button">Send to specialist AI</button></div>
 <pre id="handoff-result" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:340px;overflow:auto;background:#08140e;border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:12px" aria-live="polite">Specialist results will appear here.</pre>
@@ -79,7 +83,7 @@ const handoffType=document.getElementById("handoff-type"),handoffContent=documen
 handoffSend.addEventListener("click",async()=>{
 const value=handoffContent.value.trim();if(!value){handoffResult.textContent="Enter a program brief or source code first.";return;}
 const kind=handoffType.value;
-const payload=kind==="program_plan"?{handoff_type:kind,description:value,data_sensitivity:"unknown"}:{handoff_type:kind,source:value,language:"python",title:"Concierge handoff",data_sensitivity:"unknown"};
+const payload=kind==="program_plan"?{handoff_type:kind,description:value,data_sensitivity:"unknown"}:{handoff_type:kind,source:value,language:document.getElementById("handoff-language").value,title:"Concierge handoff",data_sensitivity:"unknown"};
 handoffSend.disabled=true;handoffResult.textContent="Sending to the selected specialist module…";
 try{
 const response=await fetch("/api/member/concierge/handoff",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
