@@ -91,7 +91,7 @@ class EmailServiceTests(unittest.TestCase):
 
 
     def test_smtp_delivery_requires_separate_cost_approval(self):
-        with patch.object(email_service.access_boundary, "authorize_access", return_value=True), \\
+        with patch.object(email_service.access_boundary, "authorize_access", return_value=True), \
              patch.object(email_service.smtplib, "SMTP") as smtp_cls:
             with self.assertRaises(PermissionError):
                 email_service.send_via_smtp(
