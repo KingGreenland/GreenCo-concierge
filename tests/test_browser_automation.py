@@ -38,7 +38,7 @@ class BrowserAutomationTests(unittest.TestCase):
             browser.build_browser_plan({"start_url": "http://example.com", "actions": [{"type": "read_text", "selector": "h1"}]}, allowed_hosts={"example.com"})
 
     def test_plan_blocks_unapproved_hosts_and_embedded_credentials(self):
-        for url in ("https://evil.example/", "https://user:pass@example.com/"):
+        for url in ("https://evil.example/", "https://user:pass@example.com/", "https://127.0.0.1/", "https://[::1]/"):
             with self.subTest(url=url):
                 with self.assertRaises(browser.BrowserAutomationError):
                     browser.build_browser_plan({"start_url": url, "actions": [{"type": "read_text", "selector": "h1"}]}, allowed_hosts={"example.com"})
