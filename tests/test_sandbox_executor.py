@@ -97,7 +97,8 @@ class SandboxExecutorTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(sandboxes.create_kwargs["network_policy"].type, "deny-all")
         self.assertEqual(sandboxes.create_kwargs["plan"], "1c-2g")
         self.assertEqual(sandboxes.create_kwargs["env"], {})
-        self.assertIn("timeout", sandboxes.command)
+        self.assertIn("resource.setrlimit", sandboxes.command)
+        self.assertIn("RLIMIT_AS", sandboxes.command)
         self.assertIn("python -I -S", sandboxes.command)
         self.assertEqual(sandboxes.terminated, ["sbx-test-123"])
 
