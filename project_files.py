@@ -68,14 +68,36 @@ def initialize():
                 content_type VARCHAR(128) NOT NULL,
                 size_bytes BIGINT NOT NULL CHECK (size_bytes > 0),
                 sha256 CHAR(64) NOT NULL,
-                scan_status VARCHAR(24) NOT NULL DEFAULT 'quarantined'
-                    CHECK (scan_status IN ('quarantined', 'clean', 'rejected')),
+                scan_status VARCHAR(24) NOT NULL DEFAULT 'quarantined',
+                scan_attempts INTEGER NOT NULL DEFAULT 0,
+                scan_error TEXT,
+                scanner_version VARCHAR(120),
+                scanned_at TIMESTAMPTZ,
                 content BYTEA NOT NULL,
                 created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
             )
         """)
+        conn.execute("ALTER TABLE member_project_files ADD COLUMN IF NOT EXISTS scan_attempts INTEGER NOT NULL DEFAULT 0")
+        conn.execute("ALTER TABLE member_project_files ADD COLUMN IF NOT EXISTS scan_error TEXT")
+        conn.execute("ALTER TABLE member_project_files ADD COLUMN IF NOT EXISTS scanner_version VARCHAR(120)")
+        conn.execute("ALTER TABLE member_project_files ADD COLUMN IF NOT EXISTS scanned_at TIMESTAMPTZ")
+        conn.execute("ALTER TABLE member_project_files DROP CONSTRAINT IF EXISTS member_project_files_scan_status_check")
+        conn.execute("ALTER TABLE member_project_files ADD CONSTRAINT member_project_files_scan_status_check CHECK (scan_status IN ('quarantined', 'scanning', 'clean', 'rejected'))")
         conn.execute("CREATE INDEX IF NOT EXISTS member_project_files_owner_idx ON member_project_files(member_id, project_id, created_at DESC)")
         conn.execute("CREATE INDEX IF NOT EXISTS member_project_files_project_idx ON member_project_files(project_id, created_at DESC)")
+        conn.execute("CREATE INDEX IF NOT EXISTS member_project_files_scan_queue_idx ON member_project_files(scan_status, created_at)")
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS member_project_file_scan_events (
+                event_id BIGSERIAL PRIMARY KEY,
+                file_id UUID NOT NULL REFERENCES member_project_files(file_id) ON DELETE CASCADE,
+                project_id UUID NOT NULL REFERENCES member_projects(project_id) ON DELETE CASCADE,
+                member_id UUID NOT NULL REFERENCES member_accounts(member_id) ON DELETE CASCADE,
+                result VARCHAR(24) NOT NULL,
+                scanner_version VARCHAR(120),
+                error_summary VARCHAR(500),
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            )
+        """)
 
 
 def parse_multipart_file(content_type, body):
@@ -358,6 +380,89 @@ def delete_file(member_id, project_id, file_id):
             VALUES (%s::uuid, %s::uuid, 'file_deleted', %s)
         """, (project_id, member_id, "Attachment deleted: " + row["original_filename"]))
     return True
+
+
+def claim_scan_batch(limit=10):
+    """Atomically claim a bounded batch so concurrent workers do not scan the same file."""
+    if not isinstance(limit, int) or isinstance(limit, bool):
+        limit = 10
+    limit = max(1, min(limit, 20))
+    with database.connection() as conn:
+        rows = conn.execute("""
+            WITH candidates AS (
+                SELECT file_id FROM member_project_files
+                WHERE scan_status='quarantined' AND scan_attempts < 3
+                ORDER BY created_at, file_id
+                FOR UPDATE SKIP LOCKED
+                LIMIT %s
+            )
+            UPDATE member_project_files AS files
+            SET scan_status='scanning', scan_attempts=files.scan_attempts + 1,
+                scan_error=NULL
+            FROM candidates
+            WHERE files.file_id=candidates.file_id
+            RETURNING files.file_id, files.project_id, files.member_id, files.content
+        """, (limit,)).fetchall()
+    return [{"file_id": str(row["file_id"]), "project_id": str(row["project_id"]),
+             "member_id": str(row["member_id"]), "content": bytes(row["content"])} for row in rows]
+
+
+def record_scan_result(file_id, status, scanner_version=None, error_summary=None):
+    if status not in ("clean", "rejected", "quarantined"):
+        raise ProjectFileError("Unsupported malware scan result.")
+    if scanner_version is not None:
+        scanner_version = str(scanner_version)[:120]
+    if error_summary is not None:
+        error_summary = re.sub(r"[\x00-\x1f\x7f]", " ", str(error_summary))[:500]
+    try:
+        file_id = str(uuid.UUID(str(file_id)))
+    except (ValueError, TypeError, AttributeError) as exc:
+        raise ProjectFileError("Invalid project file reference.") from exc
+    with database.connection() as conn:
+        row = conn.execute("""
+            UPDATE member_project_files
+            SET scan_status=%s, scanner_version=%s, scan_error=%s,
+                scanned_at=CASE WHEN %s IN ('clean', 'rejected') THEN NOW() ELSE NULL END
+            WHERE file_id=%s::uuid AND scan_status='scanning'
+            RETURNING file_id, project_id, member_id
+        """, (status, scanner_version, error_summary, status, file_id)).fetchone()
+        if row is None:
+            return False
+        conn.execute("""
+            INSERT INTO member_project_file_scan_events(
+                file_id, project_id, member_id, result, scanner_version, error_summary
+            ) VALUES (%s::uuid, %s::uuid, %s::uuid, %s, %s, %s)
+        """, (row["file_id"], row["project_id"], row["member_id"], status,
+              scanner_version, error_summary))
+        conn.execute("""
+            INSERT INTO member_project_events(project_id, member_id, event_type, note)
+            VALUES (%s::uuid, %s::uuid, %s, %s)
+        """, (row["project_id"], row["member_id"], "file_scan_" + status,
+              "Attachment security scan result: " + status))
+    return True
+
+
+def get_ai_eligible_file(member_id, project_id, file_id):
+    """Future agent gateway may read only files with a clean scanner verdict."""
+    try:
+        project_id = str(uuid.UUID(str(project_id)))
+        member_id = str(uuid.UUID(str(member_id)))
+        file_id = str(uuid.UUID(str(file_id)))
+    except (ValueError, TypeError, AttributeError) as exc:
+        raise ProjectFileError("The project or file reference is invalid.") from exc
+    with database.connection() as conn:
+        row = conn.execute("""
+            SELECT file_id, project_id, member_id, original_filename, extension,
+                   content_type, size_bytes, sha256, scan_status, content, created_at
+            FROM member_project_files
+            WHERE member_id=%s::uuid AND project_id=%s::uuid
+              AND file_id=%s::uuid AND scan_status='clean'
+        """, (member_id, project_id, file_id)).fetchone()
+    if row is None:
+        return None
+    result = _metadata(row)
+    result["content"] = bytes(row["content"])
+    return result
 
 
 def capability_status():
