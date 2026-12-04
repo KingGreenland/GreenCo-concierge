@@ -471,3 +471,9 @@ At the start of future GreenCo Concierge development sessions:
 - Updated the master reconciliation register, implementation backlog and final completion audit with the exact candidate/base/main comparisons and remaining operational gates.
 - Current candidate head before this log update: 7e60aba7dc1761f139fedc4dfff89e65d3fa50a9. PR #33 is clean against feature base 0391d0d0 (84 ahead, 0 behind; 29 files, 2,817 changed lines). PR #34 to main is dirty (369 ahead, 26 behind; 127 files, 15,156 changed lines).
 - No exact-head tests or CodeQL results are confirmed for 7e60aba7. Earlier passing runs apply only to 0a6e845. No merge, deployment, spend, payment activation or machine control occurred.
+
+
+### 2026-12-04 — exact-head verification trigger (documentation only)
+- This child branch is based on consolidated candidate 8d44a0545699a2dae376a8ad44a06ad7dc5e1980.
+- It changes only this development log to trigger the existing regression and CodeQL pull-request workflows against the candidate source tree.
+- This is not a release PR. Do not merge it. It does not authorize main integration, Render deployment, payment activation, spending or machine control.
