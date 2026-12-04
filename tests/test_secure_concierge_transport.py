@@ -73,7 +73,7 @@ class SecureConciergeTransportTests(unittest.TestCase):
         with self.assertRaises(transport.SecureCommunicationError):
             transport._message_payload(payload, COMPANY, transport.concierge_id_for_company(COMPANY))
         payload["message_type"] = "quote_request"
-        payload["summary"] = "Hidden\\x00control"
+        payload["summary"] = "Hidden\x00control"
         with self.assertRaises(transport.SecureCommunicationError):
             transport._message_payload(payload, COMPANY, transport.concierge_id_for_company(COMPANY))
 
