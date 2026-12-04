@@ -1,19 +1,15 @@
 """Governed self-improvement loop for the GreenCo coding agent.
 
 This module turns bounded, non-sensitive task outcomes into capability-gap signals
-and reviewable improvement proposals. Every code-change proposal is validated by
-the shared evolution-governance policy. It never deploys, publishes, changes
-permissions, spends money or executes generated code.
+and reviewable improvement proposals. It deliberately does not execute generated
+code, alter permissions, access secrets, spend money, or deploy changes.
 """
 from __future__ import annotations
 
 from collections import Counter
-from dataclasses import replace
 from datetime import datetime, timezone
 import re
 import uuid
-
-import evolution_governance
 
 MAX_TEXT = 1200
 MAX_SIGNALS = 200
@@ -34,7 +30,6 @@ PROTECTED_AREAS = {
 }
 _signals = []
 _proposals = {}
-_governance_proposals = {}
 
 
 class EvolutionRequestError(ValueError):
@@ -93,20 +88,12 @@ def capability_report():
         report.append({"domain": domain, "observations": total, "completed": completed,
                        "partial": partial, "blocked": blocked, "failed": failed,
                        "gap_score": gap_score})
-    return {
-        "status": "learning_signals_available" if _signals else "awaiting_learning_signals",
-        "signals_in_memory": len(_signals), "persistence": False,
-        "model_training": False, "domains": report,
-        "governance": "shared_evolution_policy_enforced",
-        "owner_approval_for_isolated_build": True,
-        "tests_required_before_approval": True,
-        "deployment_authorized_by_this_agent": False,
-        "automatic_canary_release": False,
-    }
+    return {"status": "learning_signals_available" if _signals else "awaiting_learning_signals",
+            "signals_in_memory": len(_signals), "persistence": False,
+            "model_training": False, "domains": report}
 
 
 def propose_improvement(payload):
-    """Create a governed proposal; evidence, tests and rollback are mandatory."""
     if not isinstance(payload, dict):
         raise EvolutionRequestError("An improvement proposal object is required")
     domain = payload.get("domain", "general")
@@ -118,27 +105,7 @@ def propose_improvement(payload):
     protected = payload.get("protected_areas", [])
     if not isinstance(protected, list) or any(not isinstance(x, str) for x in protected):
         raise EvolutionRequestError("protected_areas must be a list of labels")
-    affected = payload.get("affected_areas", [domain])
-    if not isinstance(affected, list) or any(not isinstance(x, str) for x in affected):
-        raise EvolutionRequestError("affected_areas must be a list of labels")
-    affected = list(dict.fromkeys(affected + protected))
     blocked_areas = sorted(set(protected) & PROTECTED_AREAS)
-    governance_payload = {
-        "title": title,
-        "problem": rationale,
-        "proposed_change": change,
-        "evidence": payload.get("evidence"),
-        "affected_areas": affected,
-        "risk_level": payload.get("risk_level", "medium"),
-        "author": "agent:self-improvement",
-        "reversible": payload.get("reversible", False),
-        "tests_required": payload.get("tests_required"),
-        "rollback_plan": payload.get("rollback_plan"),
-    }
-    try:
-        governed = evolution_governance.build_proposal(governance_payload)
-    except evolution_governance.EvolutionProposalError as exc:
-        raise EvolutionRequestError(str(exc)) from exc
     proposal = {
         "id": uuid.uuid4().hex,
         "title": title,
@@ -148,17 +115,13 @@ def propose_improvement(payload):
         "protected_areas": sorted(set(protected)),
         "status": "blocked_for_security_review" if blocked_areas else "awaiting_owner_review",
         "blocked_areas": blocked_areas,
-        "created_at": governed.created_at,
-        "governance": evolution_governance.proposal_dict(governed),
-        "governance_decision": None,
+        "created_at": datetime.now(timezone.utc).isoformat(),
         "execution_authorized": False,
         "deployment_authorized": False,
         "owner_approval_required": True,
         "test_plan_required": True,
-        "tests_passed": False,
     }
     _proposals[proposal["id"]] = proposal
-    _governance_proposals[proposal["id"]] = governed
     return proposal
 
 
@@ -166,8 +129,7 @@ def list_proposals():
     return {"proposals": list(reversed(list(_proposals.values()))), "count": len(_proposals)}
 
 
-def review_proposal(proposal_id, decision, *, actor, tests_passed, rationale):
-    """Record distinct human review; approval requires passing tests and never permits deploy."""
+def review_proposal(proposal_id, decision):
     proposal = _proposals.get(str(proposal_id))
     if proposal is None:
         return None
@@ -175,44 +137,16 @@ def review_proposal(proposal_id, decision, *, actor, tests_passed, rationale):
         raise EvolutionRequestError("Decision must be approve_for_isolated_build or reject")
     if proposal["blocked_areas"]:
         raise EvolutionRequestError("Protected-area changes cannot be approved through this workflow")
-    governed = _governance_proposals.get(str(proposal_id))
-    if governed is None:
-        raise EvolutionRequestError("Governance record is missing; proposal cannot be approved")
-    try:
-        decision_record = evolution_governance.approval_decision(
-            governed, actor, decision == "approve_for_isolated_build",
-            tests_passed, rationale
-        )
-    except evolution_governance.EvolutionProposalError as exc:
-        raise EvolutionRequestError(str(exc)) from exc
-    proposal["status"] = (
-        "approved_for_isolated_build" if decision == "approve_for_isolated_build" else "rejected"
-    )
-    proposal["governance_decision"] = decision_record
-    proposal["tests_passed"] = tests_passed
-    # This approval is only for an isolated build. Deployment is never authorized here.
+    if decision == "reject":
+        proposal["status"] = "rejected"
+    else:
+        proposal["status"] = "approved_for_isolated_build"
+    # Approval is permission to prepare an isolated change only, never to deploy.
     proposal["execution_authorized"] = decision == "approve_for_isolated_build"
     proposal["deployment_authorized"] = False
     return proposal
 
 
-def canary_eligibility(proposal_id, *, tests_passed, monitoring_ready,
-                       rollback_verified, owner_pre_authorized):
-    """Report eligibility only; this function cannot release or deploy anything."""
-    proposal = _proposals.get(str(proposal_id))
-    governed = _governance_proposals.get(str(proposal_id))
-    if proposal is None or governed is None:
-        return None
-    status = "approved" if proposal["status"] == "approved_for_isolated_build" else "proposed"
-    governed = replace(governed, status=status)
-    result = evolution_governance.canary_eligibility(
-        governed, tests_passed=tests_passed, monitoring_ready=monitoring_ready,
-        rollback_verified=rollback_verified, owner_pre_authorized=owner_pre_authorized
-    )
-    return {**result, "release_executed": False, "deployment_authorized": False}
-
-
 def reset_memory_for_tests():
     _signals.clear()
     _proposals.clear()
-    _governance_proposals.clear()

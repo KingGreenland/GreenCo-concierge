@@ -250,31 +250,6 @@ class ConciergeHTTPTests(unittest.TestCase):
             retry.assert_called_once_with(company_id, message_id)
             connection.close()
 
-    def test_self_improvement_review_passes_authenticated_actor_and_test_result(self):
-        payload = {
-            "proposal_id": "proposal-1",
-            "decision": "approve_for_isolated_build",
-            "tests_passed": True,
-            "rationale": "Required tests passed; isolated build only.",
-        }
-        body = json.dumps(payload).encode()
-        result = {"status": "approved_for_isolated_build", "deployment_authorized": False}
-        with patch.object(Handler, "authorized", return_value=True), patch.object(Handler, "authenticated_email", return_value="owner@greenco.example"), patch.object(app.self_improvement, "review_proposal", return_value=result) as review:
-            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
-            connection.request("POST", "/api/admin/agent/evolution/review", body=body, headers={
-                "Content-Type": "application/json", "Content-Length": str(len(body)),
-            })
-            response = connection.getresponse()
-            data = json.loads(response.read())
-            self.assertEqual(response.status, 200)
-            self.assertEqual(data["proposal"], result)
-            review.assert_called_once_with(
-                "proposal-1", "approve_for_isolated_build",
-                actor="owner@greenco.example", tests_passed=True,
-                rationale="Required tests passed; isolated build only."
-            )
-            connection.close()
-
     def test_creator_studio_page_is_served_with_capability_disclosures(self):
         status, _, body = self.get("/creator-studio")
         page = body.decode("utf-8")

@@ -119,8 +119,6 @@ A feature is not production-ready merely because its source exists or unit tests
   - Pass when: exact-head tests/CodeQL pass, managed secrets and approved peer config are set, egress/DNS controls are enforced, separate worker deployment is verified, and two-company end-to-end tests pass.
 - [ ] **P3.7 Federation identity/transport contract.** UUID company identity is aligned across Business Matrix, handoff envelope and signed connector; handoff-to-transport conversion is implemented in the candidate.
   - Pass when: exact-head tests pass and cross-tenant replay, impersonation, rotation, revocation and isolation tests succeed.
-- [ ] **P3.8 Governed self-improvement approval policy.** PR #11's evolution_governance.py is recovered and integrated into self_improvement.py. Proposals require evidence, affected areas, risk, reversibility, tests and rollback; a distinct authenticated human reviewer must approve after tests pass; protected areas are blocked and deployment authorization remains false.
-  - Pass when: exact-head tests/CodeQL pass and persistent audit records, isolated sandbox builds, monitoring and verified rollback are implemented. No model training or automatic release is active.
 
 ### P4 — Media and standalone Concierge products
 
@@ -258,9 +256,3 @@ PR #21 remains draft and unmerged. Render auto-deploys `main`; do not merge unti
 - PR #29/#30 source (business matrix/tenant, plant marketplace and federation contract modules plus UI/API/tests) is present in the candidate, but not in the #26 base branch or main.
 - The central federation worker and owner/admin APIs are source-complete foundations, not operational. The worker is disabled; no live credentials or peers are configured; no two-company test or Render worker deployment exists.
 - Exact-head tests/CodeQL are not confirmed for 7e60aba7. Prior passing runs on 0a6e845 do not verify this newer candidate. Main/live Render status and owner activation gates remain separate.
-
-
-### December 4 — governed evolution candidate update
-- PR #11 remains open as a separate direct-to-main PR; its generic governance module is now recovered into the consolidated candidate and integrated with self_improvement.py. Do not merge PR #11 independently.
-- Approval requires a distinct authenticated human, passing tests, evidence and rollback plan. Approval authorizes only an isolated build; no deployment or release action is exposed.
-- Process-memory-only signals, no persistence, no sandbox execution, no model training and no automated rollout remain open gaps. Exact-head CI/CodeQL pending.

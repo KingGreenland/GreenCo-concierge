@@ -94,14 +94,3 @@ Measure task completion and quality, time saved, reliability, accessibility, mem
 ## Current implementation boundary
 
 This is a target architecture. Existing GreenCo social/marketplace domain primitives and planning documents do not implement this evolution loop. The live Render application must not be described as self-evolving until the required data, execution, testing, review, monitoring, and release systems are implemented and verified.
-
-
-## Current code status — December 4, 2026
-
-The consolidated candidate now contains a first governed self-improvement foundation:
-
-- self_improvement.py records privacy-minimized outcome signals in process memory and produces improvement proposals; it is not persistent and does not train a model.
-- evolution_governance.py validates proposal evidence, affected areas, risk, reversibility, required tests and rollback plans; it blocks protected control areas and records a distinct human approval decision.
-- The owner-only application review route supplies the authenticated reviewer identity and requires a passing-test result before approving an isolated build.
-- Canary eligibility is report-only and requires explicit owner pre-authorization, monitoring readiness and verified rollback. The code does not execute a canary, deploy, publish or alter production.
-- Tests and exact-head CI/CodeQL verification are still pending for the current consolidated candidate. Persistence, sandbox execution, provider-backed code generation, staged deployments, monitoring and rollback automation remain unimplemented.
