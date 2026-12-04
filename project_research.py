@@ -50,9 +50,13 @@ def initialize():
         conn.execute("""
             CREATE TABLE IF NOT EXISTS research_provider_throttle (
                 provider_id VARCHAR(32) PRIMARY KEY,
-                last_requested_at TIMESTAMPTZ NOT NULL DEFAULT '1970-01-01T00:00:00Z'
+                last_requested_at TIMESTAMPTZ NOT NULL DEFAULT '1970-01-01T00:00:00Z',
+                in_flight BOOLEAN NOT NULL DEFAULT FALSE,
+                lease_expires_at TIMESTAMPTZ
             )
         """)
+        conn.execute("ALTER TABLE research_provider_throttle ADD COLUMN IF NOT EXISTS in_flight BOOLEAN NOT NULL DEFAULT FALSE")
+        conn.execute("ALTER TABLE research_provider_throttle ADD COLUMN IF NOT EXISTS lease_expires_at TIMESTAMPTZ")
 
 
 def _owned_project(conn, member_id, project_id, lock=False):
@@ -80,12 +84,25 @@ def _acquire_provider_slot(provider_id):
         """, (provider_id,)).fetchone()
         last = row["last_requested_at"]
         elapsed = (now - last).total_seconds()
+        lease = row.get("lease_expires_at")
+        if row.get("in_flight") and lease and lease > now:
+            raise ResearchRateLimit(math.ceil((lease - now).total_seconds()))
         if elapsed < minimum:
             raise ResearchRateLimit(math.ceil(minimum - elapsed))
         conn.execute("""
-            UPDATE research_provider_throttle SET last_requested_at=%s
+            UPDATE research_provider_throttle
+            SET last_requested_at=%s, in_flight=TRUE, lease_expires_at=%s
             WHERE provider_id=%s
-        """, (now, provider_id))
+        """, (now, now.replace(microsecond=0) + __import__("datetime").timedelta(seconds=30), provider_id))
+
+
+def _release_provider_slot(provider_id):
+    with database.connection() as conn:
+        conn.execute("""
+            UPDATE research_provider_throttle
+            SET in_flight=FALSE, lease_expires_at=NULL
+            WHERE provider_id=%s
+        """, (provider_id,))
 
 
 def _source_dict(row):
@@ -114,7 +131,10 @@ def search_project_sources(member_id, project_id, provider_id, query, limit=5):
         if _owned_project(conn, member_id, project_id) is None:
             return None
     _acquire_provider_slot(provider_id)
-    results = research_connectors.search(provider_id, query, limit)
+    try:
+        results = research_connectors.search(provider_id, query, limit)
+    finally:
+        _release_provider_slot(provider_id)
     stored = []
     with database.connection() as conn:
         if _owned_project(conn, member_id, project_id, lock=True) is None:
