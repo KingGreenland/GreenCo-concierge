@@ -5,6 +5,7 @@ on:
     branches: ["feature/investment-matrix-virtual-market-training"]
     paths:
       - "market_data_feed.py"
+      - "tests/test_market_data_feed.py"
       - "scripts/run_24h_market_observation.py"
       - "scripts/compile_24h_market_report.py"
       - ".github/workflows/investment-matrix-24h.yml"
