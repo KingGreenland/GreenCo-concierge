@@ -620,6 +620,13 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 self.member_json_response(503, {"error": "Business matrix settings are temporarily unavailable"})
             return
+        if path in ("/concierge-chat", "/concierge-chat.html"):
+            try:
+                page = (ROOT / "concierge-chat.html").read_text(encoding="utf-8")
+                self.respond(200, "text/html", page, no_store=True)
+            except OSError:
+                self.respond(500, "text/plain", "AI Concierge is unavailable", no_store=True)
+            return
         if path in ("/concierge-evolution", "/concierge-evolution.html"):
             try:
                 page = (ROOT / "concierge-evolution.html").read_text(encoding="utf-8")
