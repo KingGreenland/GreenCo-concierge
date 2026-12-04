@@ -244,7 +244,7 @@ class MemberAcceptance(unittest.TestCase):
                 self.assertEqual(deleted["status"], 200, deleted["body"])
                 self.assertEqual(self.api_json(page, "/api/member/me")["status"], 401)
         finally:
-            for context in (context_a, context_b, context_anon):
+            for context in (context_a, context_b):
                 if context:
                     context.close()
 
