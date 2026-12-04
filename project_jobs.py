@@ -5,10 +5,14 @@ import json
 import uuid
 
 import database
+import member_accounts
+import member_projects
 import sandbox_runner
 
 
 def initialize():
+    member_accounts.initialize()
+    member_projects.initialize()
     with database.connection() as conn:
         conn.execute("""
             CREATE TABLE IF NOT EXISTS member_project_code_jobs (
