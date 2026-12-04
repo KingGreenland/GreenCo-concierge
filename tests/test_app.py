@@ -115,6 +115,60 @@ class ConciergeHTTPTests(unittest.TestCase):
             self.assertIn("Cross-origin", data["error"])
             connection.close()
 
+    def test_federation_peer_registry_requires_owner_authentication(self):
+        with patch.object(Handler, "authorized", return_value=False):
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("GET", "/api/admin/federation/peers")
+            response = connection.getresponse()
+            data = json.loads(response.read())
+            self.assertEqual(response.status, 401)
+            self.assertIn("Administrator", data["error"])
+            connection.close()
+
+    def test_federation_peer_registration_is_owner_only_and_uses_secret_reference(self):
+        peer = {
+            "company_id": "11111111-1111-4111-8111-111111111111",
+            "base_url": "https://peer.example",
+            "allowed_hosts": ["peer.example"],
+            "concierge_id": "bizconcierge-11111111-1111-4111-8111-111111111111",
+        }
+        payload = json.dumps({
+            "company_id": peer["company_id"],
+            "base_url": peer["base_url"],
+            "allowed_hosts": peer["allowed_hosts"],
+        }).encode()
+        with patch.object(Handler, "authorized", return_value=True), \\
+             patch.object(Handler, "authenticated_email", return_value="owner@greenco.example"), \\
+             patch.object(app.central_federation_worker, "register_peer", return_value=peer) as register:
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("POST", "/api/admin/federation/peers", body=payload, headers={
+                "Content-Type": "application/json", "Content-Length": str(len(payload)),
+            })
+            response = connection.getresponse()
+            data = json.loads(response.read())
+            self.assertEqual(response.status, 201)
+            self.assertEqual(data["peer"], peer)
+            register.assert_called_once_with(
+                peer["company_id"], peer["base_url"], peer["allowed_hosts"], "owner@greenco.example"
+            )
+            connection.close()
+
+    def test_federation_peer_revocation_is_owner_only(self):
+        company_id = "11111111-1111-4111-8111-111111111111"
+        with patch.object(Handler, "authorized", return_value=True), \\
+             patch.object(Handler, "authenticated_email", return_value="owner@greenco.example"), \\
+             patch.object(app.central_federation_worker, "revoke_peer", return_value=True) as revoke:
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("DELETE", "/api/admin/federation/peers/" + company_id, headers={
+                "Origin": self.base_url,
+            })
+            response = connection.getresponse()
+            data = json.loads(response.read())
+            self.assertEqual(response.status, 200)
+            self.assertTrue(data["revoked"])
+            revoke.assert_called_once_with(company_id, "owner@greenco.example")
+            connection.close()
+
     def test_creator_studio_page_is_served_with_capability_disclosures(self):
         status, _, body = self.get("/creator-studio")
         page = body.decode("utf-8")
