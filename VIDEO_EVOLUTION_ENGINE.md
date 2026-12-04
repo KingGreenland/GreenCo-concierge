@@ -32,3 +32,14 @@ Provider adapters must not receive account credentials from the client. Secrets 
 5. Add automated continuity/accessibility/quality checks and human approval before publishing.
 6. Build native/browser clients for the standalone edition and verify cross-device project continuity.
 7. Run cost, load, security, privacy, and end-to-end rendering tests before enabling production rendering.
+## Movie casting and portrait selection patch
+
+The Media Creator now has a dedicated `/media-creator` workspace in the candidate branch. It supports cast entries using:
+- a personal photo upload,
+- a GreenCo starter stock portrait,
+- a downloaded picture selected from the device, or
+- an original generated-character placeholder.
+
+Each entry includes an actor/character name and assigned role. Rights confirmation is required for every image. If the entry represents a real person, likeness permission is required; voice use has a separate consent gate. The workspace sends only the cast metadata to the video planner; image bytes remain in the browser and are not uploaded. The planner emits a `greenco.video-cast.v1` manifest and a casting/likeness-review production stage.
+
+**Current boundary:** this is a cast-planning and local-preview patch. It does not yet upload or privately store cast images, generate or animate likenesses, clone voices, synthesize performances, or render a movie. Those capabilities require a secure member-scoped asset service, verified consent records, approved media-generation provider adapters, and end-to-end tests. Stock portrait previews are externally hosted sample imagery; production stock licensing and local caching remain to be implemented.
