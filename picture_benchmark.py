@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass
 import html
+import os
 from datetime import datetime, timezone
 import json
 from pathlib import Path
@@ -176,7 +177,7 @@ def write_comparison_html(record: dict[str, Any], output_path: str | Path,
     output.parent.mkdir(parents=True, exist_ok=True)
 
     def video_source(path: Path) -> str:
-        return quote(Path(__import__("os").path.relpath(path, output.parent)).as_posix(), safe="/._-")
+        return quote(Path(os.path.relpath(path, output.parent)).as_posix(), safe="/._-")
 
     rows = []
     ref_values = record["objective_measurements"]["reference"].get("metrics", {})
