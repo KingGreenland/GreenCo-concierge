@@ -1,0 +1,211 @@
+# GreenCo Virtual Acceptance Test 1.0
+
+**Status:** IN PROGRESS — BASELINE BROWSER PASS, FULL PROGRAM NOT YET ACCEPTED  
+**Test branch:** `feature/virtual-acceptance-test-1`  
+**Source baseline:** `f7b4b74a95e3b0d435d6690b34fe4c3800b9f662`  
+**Latest test-only head:** `2d672447d6b41699e18f2404f1ab68c6d22f9e47`  
+**Environment:** GitHub Actions disposable runner; local application; no production data or credentials  
+**Safety:** No live payments, payouts, investment trades, email delivery, paid model calls, or industrial/plant control.
+
+## 1. Acceptance rules
+
+Every visible page, navigation link, button, form, and API-backed feature receives an individual test record. Each record must include:
+- Test ID, page/feature, representative simulated job, expected behavior and actual result.
+- HTTP/API result, persistence/retrieval evidence, permissions and isolation result.
+- Timing or resource observations where measurable.
+- Failure details, repair reference, retest result, and evidence/run ID.
+
+Statuses:
+- **PASS:** behavior executed and independently asserted.
+- **FAIL:** behavior executed and did not meet acceptance criteria.
+- **BLOCKED:** cannot safely or credibly execute because a dependency, credential, service, test fixture, or implementation is missing.
+- **NOT IMPLEMENTED:** no functioning behavior exists to test.
+- **NOT RUN:** test has not yet been executed.
+
+A page returning HTTP 200 is not proof that its controls or business workflow work. A demonstration, preview, policy module, or planned capability is not counted as an operational service.
+
+## 2. Baseline results already verified
+
+### 2.1 Integrated-source automated checks
+
+Source commit: `f7b4b74a95e3b0d435d6690b34fe4c3800b9f662`
+
+| Check | Result | Evidence |
+|---|---|---|
+| Python compile and regression suite | PASS | GitHub Actions run 47375091771 |
+| Browser smoke suite | PASS | GitHub Actions run 47375091781 |
+| CodeQL security analysis | PASS | GitHub Actions run 47375091773 |
+
+The regression workflow compiled the Python modules and ran `python -m unittest discover -s tests -v`. The browser workflow started a local application and ran the Playwright suite.
+
+### 2.2 Individual browser smoke scenarios
+
+Browser job: 145187966494  
+Workflow run: 47375091781  
+Result: **11 tests passed in 8.960 seconds**.
+
+| Test ID | Scenario | Result |
+|---|---|---|
+| WEB-001 | Homepage renders and primary navigation contains expected destinations | PASS |
+| WEB-002 | Public routes: /, /products, /business-operations, /member, /game-creator, /advanced-bidding, /privacy, /terms, /greenmail, /programs, /creator-studio, /extensions | PASS |
+| WEB-003 | Low-memory phone extension experience and local note save | PASS |
+| WEB-004 | High-memory phone extension options and controls | PASS |
+| WEB-005 | Program Studio blocks external source generation until explicit processing consent | PASS |
+| WEB-006 | Homepage mobile viewport has no horizontal overflow | PASS |
+| WEB-007 | Health and status endpoints return expected JSON structure | PASS |
+| WEB-008 | Phone viewport layout at 320, 360, 375, 390 and 430 pixels | PASS |
+| WEB-009 | Concierge widget opens, fits a small phone, minimizes and responds to a sample message | PASS |
+| WEB-010 | Initial mobile page payload remains within configured resource limits | PASS |
+| WEB-011 | Concierge shows a recoverable message when the browser connection is interrupted | PASS |
+
+Performance observation: the 11 browser tests completed in 8.960 seconds in the GitHub-hosted runner. This is test-suite runtime, not a production latency or load benchmark.
+
+### 2.3 Capability status observed during isolated smoke test
+
+The app reported HTTP health status `ok` and `ready: true`; however, its status payload also reported:
+- Database disconnected.
+- Artifact scanner not configured and unreachable; upload scanning remains fail-closed.
+- Model provider and isolated sandbox not configured.
+- Authentication and persistent storage unavailable in that runner.
+- AI Concierge runtime, task management, payments, transaction billing and provider webhooks disabled.
+- Program planning and Creator planning/parametric OpenSCAD starter export available.
+- Program code generation, execution and deployment disabled.
+- CAD adapters, vision model, workflow connectors, industrial read connectors and live plant control disabled.
+- IP release gate and independent IP reviewer inactive.
+- All listed payment methods disabled.
+
+These are not automatically defects in an intentionally unconfigured test runner. They are **BLOCKED / NOT IMPLEMENTED** for the corresponding end-to-end acceptance tests until a dedicated test dependency or implementation is available. Do not enable production credentials or paid services to make a test pass.
+
+### 2.4 Member/account acceptance — first isolated database run
+
+Test-only branch head: `3a4601f93105a57513dc824b4a86e975302c51aa`  
+Workflow run: `47380027920` — **PASS**  
+Job: `145205313345`  
+Environment: disposable PostgreSQL 16 service, fresh synthetic test accounts, local application, browser requests restricted to the local app, AI/payment/trading/intake/plant-control integrations disabled.  
+Result: **1 end-to-end Playwright scenario passed.**
+
+| Test ID | Scenario | Result |
+|---|---|---|
+| MEM-001 | Register synthetic member A; obtain distinct user and concierge IDs | PASS |
+| MEM-002 | Save member A's personalization preferences and retrieve them | PASS |
+| MEM-003 | Register synthetic member B and prove user/concierge IDs differ from A | PASS |
+| MEM-004 | Prove member B profile/preferences do not inherit member A's settings | PASS |
+| MEM-005 | Verify member A remains isolated in its own browser session | PASS |
+| MEM-006 | Logout member A and verify the old session receives HTTP 401 | PASS |
+| MEM-007 | Re-login member A and verify authenticated profile access returns | PASS |
+| MEM-008 | Delete both synthetic accounts and verify sessions become unauthorized | PASS |
+
+**Defect found and repaired:** free-license creation used the database cursor returned by the INSERT statement as though it were the returned license row. Registration therefore failed with HTTP 503. The test branch now calls `.fetchone()` on the RETURNING result in `member_commercial.py`. The same disposable-database scenario passed after the repair. This fix remains isolated on the test branch pending full review and later integration.
+
+Scope limits: password-reset/recovery email, passkeys, biometric enrollment, trusted-device challenge delivery and actual external identity providers were not exercised; they remain BLOCKED or NOT RUN. The single scenario does not certify every member/account control or production authentication readiness.
+
+### 2.5 Member backup-code recovery acceptance
+
+Test-only head: `816d7d66673909b31b3bd7235df43087ffe76842`  
+Workflow run: `47380481440` · Job: `145206925192`  
+Result: **PASS — 1 end-to-end scenario in 6.334 seconds**.
+
+The isolated two-member scenario also passed:
+- Generate ten one-time recovery codes after current-password verification.
+- Recover the synthetic member account using one code.
+- Confirm the old authenticated session is invalidated.
+- Confirm reuse of the consumed recovery code is rejected (HTTP 400).
+- Sign in with the recovered password and confirm access is restored.
+
+Temporary diagnostic traceback logging was removed before this passing run.
+
+### 2.6 Member project workspace implementation
+
+The isolated acceptance branch adds a member-owned project workspace module and authenticated API routes:
+- Create, list and retrieve project briefs under the signed-in member ID.
+- Update title, description, category and tags; delete only under the owning member ID.
+- Record project lifecycle events and enforce allowed status transitions.
+- Require explicit member approval before moving to `approved` or `delivered`.
+- Require the member license to include `workspace.read` or `workspace.write`.
+- Provide a member-facing UI to create, refresh, edit, advance, inspect activity and delete projects.
+- No model execution, code execution, external connectors, payments or deployment are enabled by this project module.
+
+PostgreSQL integration tests cover schema initialization under concurrency, persistence, cross-member denial, update/delete ownership, event history, status transitions and approval gates. Browser acceptance scenarios cover two-member isolation and the project API lifecycle; a separate UI scenario covers create, edit and refresh through the member page.
+
+**Status:** project API, UI and test code are committed to the isolated branch. The current revision's acceptance runs have been created but remain queued; project tests are **NOT YET PASS**. Do not merge this branch until the project-specific tests complete successfully and all discovered failures are repaired and retested.
+
+### 2.7 File evidence safeguards — database acceptance added
+
+The evidence intake path uses a fail-closed ClamAV INSTREAM scanner. Uploads are rejected when the scanner is missing, unreachable, invalid, or reports malware. The module validates filenames, media types and content signatures, applies per-file and combined size limits, computes SHA-256 integrity metadata, and stores evidence with restricted administrator retrieval and access-audit events.
+
+New disposable PostgreSQL tests now verify:
+- A clean, synthetic evidence file is persisted byte-for-byte with matching SHA-256 and size metadata.
+- An administrator evidence-access event is recorded.
+- An unavailable scanner prevents both report and evidence persistence.
+- A malware-positive scanner result prevents both report and evidence persistence.
+
+These new database-backed tests have been added to the isolated acceptance workflow. They have not yet passed CI. The actual ClamAV daemon is not configured in the hosted app; public evidence intake remains disabled and must stay fail-closed until a scanner is deliberately provisioned and tested.
+
+### 2.8 Workflow verification and revision boundaries
+
+Previously verified head `816d7d66673909b31b3bd7235df43087ffe76842`:
+- Python compile and regression suite: **PASS — 543 tests in 3.318 seconds** (run `47380482511`).
+- Browser smoke suite: **PASS — 11 tests in 9.739 seconds** (run `47380481528`).
+- Disposable PostgreSQL member acceptance: **PASS — 1 end-to-end scenario in 6.334 seconds**, including backup-code recovery (run `47380481440`).
+- CodeQL security analysis: **PASS** (run `47380481588`).
+
+The project API, project UI and expanded project tests were added after that passing head. The first project/evidence database run on head `1c28e1defa018b9a1c9a1cfdbf3e4f0595cdb818` completed the project persistence tests (**4 PASS**) and the member acceptance workflow exposed one fixture-message mismatch in the malware-negative test. The clean evidence persistence and scanner-unavailable tests passed. The malware test fixture was corrected to use the production scanner's rejection message.
+
+The current verification candidate is head `843ecedc4372562c49ac0331c7ef0c5ac32e7953` on PR #77. Its GitHub Actions runs are queued:
+- Regression tests: run `47384087365`.
+- Browser smoke: run `47384087347`.
+- CodeQL: run `47384087393`.
+- Disposable PostgreSQL member acceptance (project DB, evidence DB and browser member scenarios): run `47384087798`.
+
+No result is claimed for these queued runs. Earlier successful checks do not validate changes made afterward. CodeQL success does not mean all security risks are eliminated.
+
+## 3. Program-wide test queue
+
+Run one group at a time. Within each group, test each route/control/action separately and attach evidence.
+
+| Group | Test scope | Status |
+|---|---|---|
+| A | Homepage, public navigation, page links, responsive layouts, legal disclosures | PARTIAL PASS — browser smoke only |
+| B | Concierge launcher, widget, message lifecycle, conversation continuity, interruption recovery | PARTIAL PASS — one simulated conversation and offline recovery |
+| C | Member registration, login/logout, backup-code recovery, passkeys, identity, devices, account deletion | PARTIAL PASS — registration, identity, backup-code recovery, session revocation, login/logout and deletion passed; passkeys and device lifecycle remain untested |
+| D | Member preferences, profile, personalization, privacy and tenant isolation | PARTIAL PASS — preference persistence and two-member isolation passed; broader privacy/profile controls not run |
+| E | Project/workspace creation, read/update/delete, job state, assignment and history | PARTIAL — project API/UI, member isolation, CRUD, approval gates and activity-history scenarios added; first DB tests passed, corrected full browser rerun pending; job assignment/scheduling not yet tested |
+| F | File intake, image/media upload, scan/quarantine, download, artifact versioning and recovery | PARTIAL — fail-closed ClamAV integration and upload validation unit tests exist; disposable PostgreSQL evidence persistence/access-audit tests added, CI pending; live scanner remains unconfigured |
+| G | Program Studio: planning, consent, generation gates, artifact creation, tests, cancellation and sandbox failure | PARTIAL — consent gate smoke only |
+| H | Creator Studio: plain-language plan, visual/spec input, OpenSCAD export, CAD/workflow adapters | NOT RUN |
+| I | Game Creator, platform catalog, estimate, quote, bidding, release and commission preview | NOT RUN |
+| J | Business Operations, vendor network, business projects and business-matrix federation | NOT RUN |
+| K | Email/Greenmail, complaint reporting, emergency profile/call workflows and notifications | NOT RUN |
+| L | IP clearance, security reviewer, product registration, agreements and release approvals | NOT RUN |
+| M | Revenue share, billing ledger, payment methods, webhook signatures, refunds and reconciliation | SIMULATION ONLY / NOT RUN |
+| N | Investment research, paper trading, risk controls, portfolio reporting and agent governance | SIMULATION ONLY / NOT RUN |
+| O | Admin authentication, authorization, audit logs, access grants and revocation | NOT RUN |
+| P | Guard/anti-malware, integrity monitoring, backup, restore, rollback and incident handling | NOT RUN |
+| Q | Performance, concurrency, queue retry, rate limiting, soak and resilience testing | NOT RUN |
+| R | Release branch parity, deployment, live health, database and backup verification | BLOCKED — no production changes authorized |
+
+## 4. Repository and release-branch discrepancy
+
+The integrated test baseline is on `feature/member-billing-licensing-ledger`. A GitHub compare against the repository default branch `main` reported a diverged history: integration branch 675 commits ahead and 7 behind, with 178 changed files in the comparison response.
+
+This is a release-management risk. Do not merge the integration branch wholesale into `main`, and do not deploy it, until the histories and feature dependencies are reconciled and a release candidate is selected. Several open feature pull requests target intermediate feature branches rather than the integration branch or `main`.
+
+## 5. Next execution gates
+
+1. Establish a reproducible isolated browser acceptance harness on the exact integration baseline, with disposable PostgreSQL and blocked outbound network.
+2. Execute Groups A and B in expanded per-control form; retain individual results rather than relying on a route-level smoke test.
+3. Execute member/account/workspace workflows using disposable users and database fixtures; prove cross-member access is denied.
+4. Execute file/security/recovery workflows using benign test files and quarantined malware test fixtures only; no live customer files.
+5. Execute creation, CAD, bidding, finance and investment features with mocked providers and simulated data.
+6. Execute admin and IP release controls with negative authorization cases.
+7. Run load, interruption, retry and restore drills in disposable environments.
+8. Re-run the complete suite after each repair and on the final release candidate.
+
+## 6. Release restrictions
+
+- No production deployment or production database mutation.
+- No real payments, payouts, investment trades, external emails, provider spend or customer data.
+- No live plant/equipment/controller writes.
+- No broad external network access for sandboxes.
+- No feature may be marked PASS solely because its page renders or its policy module exists.
+- The user's existing $300 initial capital ceiling and explicit-approval requirement remain in force.

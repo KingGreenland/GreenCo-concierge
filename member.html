@@ -29,6 +29,20 @@
 </section>
 <div id="workspace" class="hidden">
 <section><h2>Your identity</h2><p id="identity"></p><p class="muted">Your permanent GreenCo User ID and Concierge ID are private account references. Use public creator/business names separately.</p><p><strong>User ID:</strong> <code id="user-id"></code><br><strong>Concierge ID:</strong> <code id="concierge-id"></code></p><div id="passkey-panel"><h3>Trusted devices and passwordless sign-in</h3><p class="muted">Enroll a passkey on this device. Your phone may ask for Face ID, Touch ID, fingerprint or its device PIN. GreenCo receives a cryptographic proof; biometric templates remain on your device.</p><label>Device label</label><input id="passkey-label" maxlength="80" value="My phone"><button type="button" id="enroll-passkey">Enroll this device</button><div id="passkey-list" aria-live="polite"></div></div><button id="logout" class="secondary">Sign out</button><button id="delete-account" class="secondary">Delete my account</button></section><section id="commercial-account"><h2>Licenses, access and billing record</h2><p class="muted">Your private User ID is attached to license permissions, project/creation records and attributable commercial activity. Only GreenCo-authorized server workflows can assign or change paid licenses. This panel is read-only.</p><div id="member-licenses" aria-live="polite"></div><h3>Billing and transaction attribution</h3><p id="billing-status" class="muted">No payment method is charged here. Payment collection, commission collection and payouts are currently disabled.</p><div id="member-billing-events"></div></section>
+<section id="member-projects">
+<h2>My projects and workspaces</h2>
+<p class="muted">Create and track your own project briefs. Project records are private to your member account. Planning and status tracking do not execute code, contact external services, spend money or deploy work.</p>
+<form id="project-create-form" style="border:1px solid #dbe5d9;border-radius:10px;padding:14px;margin:12px 0">
+<h3>Start a project</h3>
+<label>Project title</label><input name="title" maxlength="160" required>
+<label>What should be created or accomplished?</label><textarea name="description" maxlength="12000" rows="3" required></textarea>
+<label>Category</label><input name="category" maxlength="48" value="custom" pattern="[a-z][a-z0-9_-]*" required>
+<label>Tags (comma-separated)</label><input name="tags" maxlength="800" placeholder="design, research, software">
+<button type="submit">Create project workspace</button>
+</form>
+<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><h3 style="margin-right:auto">Your saved projects</h3><button type="button" id="refresh-projects" class="secondary">Refresh projects</button></div>
+<div id="member-project-list" aria-live="polite"><p class="muted">Your projects will appear here after sign-in.</p></div>
+</section>
 <section id="external-access">
 <h2>Connected services and access permissions</h2>
 <p class="muted">Your Concierge may access external services only when you explicitly authorize a specific resource for a specific task. Review active, expired and revoked permissions below. Revoking a permission blocks future access through integrations that enforce this permission check.</p>
@@ -133,7 +147,7 @@ function values(form){return Object.fromEntries(new FormData(form).entries())}
 function lines(v){return v.split(/\r?\n/).map(x=>x.trim()).filter(Boolean)}
 function formatMinor(amount,currency){try{const fmt=new Intl.NumberFormat(undefined,{style:"currency",currency});const digits=fmt.resolvedOptions().maximumFractionDigits;return fmt.format(amount/Math.pow(10,digits));}catch{return amount+" "+(currency||"")+" minor units";}}
 function renderCommercial(commercial){const licenses=document.getElementById("member-licenses"),events=document.getElementById("member-billing-events");licenses.replaceChildren();events.replaceChildren();for(const item of (commercial?.licenses||[])){const card=document.createElement("div");card.style.cssText="border:1px solid #dbe5d9;border-radius:10px;padding:12px;margin:8px 0";const title=document.createElement("strong");title.textContent=item.license_code+" · "+item.status;card.append(title);const perms=document.createElement("p");perms.className="muted";perms.textContent="Permissions: "+(item.permissions||[]).join(", ");card.append(perms);if(item.expires_at){const expiry=document.createElement("p");expiry.className="muted";expiry.textContent="Expires: "+item.expires_at;card.append(expiry);}licenses.append(card);}if(!licenses.childNodes.length)licenses.textContent="No license records are available yet.";for(const item of (commercial?.billing_events||[])){const row=document.createElement("p");row.className="muted";const amount=item.currency?(" · "+formatMinor(item.gross_amount_minor,item.currency)):"";const commission=item.commission_amount_minor?(" · 5% preview: "+formatMinor(item.commission_amount_minor,item.currency)):"";row.textContent=item.event_type+" · "+item.source_type+(item.source_ref?" · "+item.source_ref:"")+amount+commission+" · "+item.billing_state;events.append(row);}if(!events.childNodes.length)events.textContent="No billable or attributable activity has been recorded.";document.getElementById("billing-status").textContent=(commercial?.payments_enabled?"Payment collection status requires review.":"Payment collection, commission collection and payouts are disabled. This is an attribution/preview ledger, not a charge or invoice.");}
-function showProfile(data){auth.classList.add("hidden");workspace.classList.remove("hidden");document.getElementById("identity").textContent=data.member.full_name+" · "+data.member.email;document.getElementById("user-id").textContent=data.identity?.user_id||data.member.member_id;document.getElementById("concierge-id").textContent=data.identity?.concierge_id||"Provisioning";renderCommercial(data.commercial||{});loadPasskeys();loadAccessGrants();
+function showProfile(data){auth.classList.add("hidden");workspace.classList.remove("hidden");document.getElementById("identity").textContent=data.member.full_name+" · "+data.member.email;document.getElementById("user-id").textContent=data.identity?.user_id||data.member.member_id;document.getElementById("concierge-id").textContent=data.identity?.concierge_id||"Provisioning";renderCommercial(data.commercial||{});loadPasskeys();loadAccessGrants();loadProjects();
 const p=data.member.preferences||{},f=document.getElementById("preferences"),sf=document.getElementById("personalization-settings");
 const settingDefaults={enabled:true,conversation_enabled:true,tone_enabled:true,detail_level_enabled:true,humor_enabled:true,format_enabled:true,interests_enabled:true,goals_enabled:true,work_style_enabled:true,planning_style_enabled:true,initiative_enabled:true,feedback_style_enabled:true,accessibility_enabled:true,plain_language_enabled:true,captions_enabled:true,reduced_motion_enabled:true,evolution_suggestions_enabled:false,connectivity_suggestions_enabled:false};
 const savedSettings=p.personalization||{};
@@ -149,6 +163,46 @@ async function loadPasskeys(){try{const d=await api("/api/member/devices");const
 document.getElementById("enroll-passkey").addEventListener("click",async()=>{try{if(!window.PublicKeyCredential||!navigator.credentials?.create)throw new Error("This browser does not support passkeys.");const current_password=prompt("Enter your current password to enroll this device.");if(current_password===null)return;const o=await api("/api/member/passkeys/register/options","POST",{current_password});const credential=await navigator.credentials.create({publicKey:publicKeyOptions(o.public_key)});if(!credential)throw new Error("Passkey enrollment was cancelled.");await api("/api/member/passkeys/register/verify","POST",{challenge_token:o.challenge_token,credential:credentialJSON(credential),label:document.getElementById("passkey-label").value||"This device"});await loadPasskeys();say("This device is enrolled. Use its face, fingerprint or device unlock to sign in.");}catch(e){say(e.message);}});
 document.getElementById("passkey-login").addEventListener("click",async()=>{try{if(!window.PublicKeyCredential||!navigator.credentials?.get)throw new Error("This browser does not support passkeys.");const o=await api("/api/member/passkeys/login/options","POST",{});const credential=await navigator.credentials.get({publicKey:publicKeyOptions(o.public_key)});if(!credential)throw new Error("Passkey sign-in was cancelled.");await api("/api/member/passkeys/login/verify","POST",{challenge_token:o.challenge_token,credential:credentialJSON(credential)});await refresh();}catch(e){say(e.message);}});
 async function refresh(){try{const d=await api("/api/member/me");showProfile(d);}catch(e){auth.classList.remove("hidden");workspace.classList.add("hidden");say("Sign in or create your member account to begin.");}}
+
+async function loadProjects(){
+ const box=document.getElementById("member-project-list");
+ box.replaceChildren();
+ try{
+  const data=await api("/api/member/projects");
+  const projects=data.projects||[];
+  if(!projects.length){box.textContent="No project workspaces yet. Create one above to get started.";return;}
+  for(const project of projects){
+   const card=document.createElement("article");
+   card.style.cssText="border:1px solid #dbe5d9;border-radius:10px;padding:14px;margin:10px 0";
+   const heading=document.createElement("h4");heading.textContent=project.title+" · "+project.status;card.append(heading);
+   const description=document.createElement("p");description.textContent=project.description;card.append(description);
+   const meta=document.createElement("p");meta.className="muted";meta.textContent="Category: "+project.category+" · Tags: "+(project.tags||[]).join(", ");card.append(meta);
+   const title=document.createElement("input");title.maxLength=160;title.value=project.title;title.setAttribute("aria-label","Project title");
+   const detail=document.createElement("textarea");detail.maxLength=12000;detail.rows=2;detail.value=project.description;detail.setAttribute("aria-label","Project description");
+   const save=document.createElement("button");save.type="button";save.className="secondary";save.textContent="Save project details";
+   save.addEventListener("click",async()=>{save.disabled=true;try{await api("/api/member/projects/"+encodeURIComponent(project.project_id),"PATCH",{title:title.value,description:detail.value,category:project.category,tags:project.tags||[]});await loadProjects();say("Project details saved.");}catch(error){say(error.message);save.disabled=false;}});
+   card.append(title,detail,save);
+   const statusLabel=document.createElement("label");statusLabel.textContent="Move project to";const status=document.createElement("select");status.setAttribute("aria-label","New project status");
+   const options={draft:["requirements","cancelled"],requirements:["research","blocked","cancelled"],research:["scoped","blocked","cancelled"],scoped:["awaiting_approval","blocked","cancelled"],awaiting_approval:["approved","declined","blocked","cancelled"],approved:["building","cancelled"],building:["testing","blocked"],testing:["review","building","blocked"],review:["delivered","building","blocked"],delivered:["support"],support:["blocked","cancelled"],blocked:["requirements","research","scoped","building","testing","review","cancelled"]};
+   for(const value of (options[project.status]||[])){const option=document.createElement("option");option.value=value;option.textContent=value.replaceAll("_"," ");status.append(option);}
+   const move=document.createElement("button");move.type="button";move.className="secondary";move.textContent="Update status";move.disabled=!status.options.length;
+   move.addEventListener("click",async()=>{const next=status.value;const approved=["approved","delivered"].includes(next);if(approved&&!confirm("I explicitly approve moving this project to "+next+". Continue?"))return;move.disabled=true;try{await api("/api/member/projects/"+encodeURIComponent(project.project_id),"PUT",{status:next,member_approved:approved,note:"Member approved status update in project workspace"});await loadProjects();say("Project status updated.");}catch(error){say(error.message);move.disabled=false;}});
+   card.append(statusLabel,status,move);
+   const history=document.createElement("details");const summary=document.createElement("summary");summary.textContent="Project activity — view";history.append(summary);
+   history.addEventListener("toggle",async()=>{if(!history.open||history.dataset.loaded==="true")return;summary.textContent="Loading project activity…";try{const detail=await api("/api/member/projects/"+encodeURIComponent(project.project_id));const events=detail.project.events||[];summary.textContent="Project activity ("+events.length+")";for(const event of events){const item=document.createElement("p");item.className="muted";item.textContent=event.event_type+(event.from_status?" · "+event.from_status+" → "+event.to_status:"")+(event.note?" · "+event.note:"")+" · "+new Date(event.created_at).toLocaleString();history.append(item);}history.dataset.loaded="true";}catch(error){summary.textContent="Could not load project activity — open to retry";say(error.message);}}, {once:false});
+   card.append(history);
+   const remove=document.createElement("button");remove.type="button";remove.className="secondary";remove.textContent="Delete project";remove.addEventListener("click",async()=>{if(!confirm("Permanently delete this project and its activity history?"))return;remove.disabled=true;try{await api("/api/member/projects/"+encodeURIComponent(project.project_id),"DELETE",{});await loadProjects();say("Project and its activity history deleted.");}catch(error){say(error.message);remove.disabled=false;}});
+   card.append(remove);box.append(card);
+  }
+ }catch(error){box.textContent="Projects could not be loaded. Confirm you are signed in and that project storage is configured.";say(error.message);}
+}
+document.getElementById("project-create-form").addEventListener("submit",async event=>{
+ event.preventDefault();const form=event.currentTarget;const data=values(form);
+ const payload={title:data.title,description:data.description,category:data.category,tags:(data.tags||"").split(",").map(x=>x.trim()).filter(Boolean)};
+ try{await api("/api/member/projects","POST",payload);form.reset();form.elements.category.value="custom";await loadProjects();say("Your private project workspace was created.");}
+ catch(error){say(error.message);}
+});
+document.getElementById("refresh-projects").addEventListener("click",loadProjects);
 
 async function loadAccessGrants(){
  const box=document.getElementById("access-grants-list");
