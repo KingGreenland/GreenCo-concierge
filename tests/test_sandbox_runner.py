@@ -26,7 +26,7 @@ class SandboxRunnerTests(unittest.TestCase):
             with self.assertRaises(sr.SandboxDisabled):
                 sr.validate_config(sr.load_config())
 
-    def test_requires_all_three_approval_flags_and_explicit_resources(self):
+    def test_requires_four_gates_and_explicit_resources(self):
         with self.assertRaises(sr.SandboxDisabled):
             sr.validate_config(approved_config(spend_approved=False))
         with self.assertRaises(sr.SandboxDisabled):
