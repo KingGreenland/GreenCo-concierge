@@ -70,7 +70,7 @@ jobs:
       - name: Install Chromium
         run: python -m playwright install --with-deps chromium
       - name: Run isolated browser acceptance tests
-        run: python -m unittest tests.browser.test_site_e2e -v
+        run: python -m unittest browser_e2e.test_site_e2e -v
       - name: Upload browser test report
         if: always()
         uses: actions/upload-artifact@v4
