@@ -194,14 +194,14 @@ function renderProjects(projects){
   const fileArea=node("div",undefined,"project-files");
   fileArea.hidden=true;
   fileArea.append(node("strong","Project files and references"));
-  fileArea.append(node("p","Images, PDFs, Office documents, text/code and common CAD files are supported. Maximum 10 MB per file. New uploads stay private and quarantined until malware scanning is available; they are not sent to AI or executed.","project-meta"));
+  fileArea.append(node("p","Images (including iPhone HEIC), short audio/video references, PDFs, Office documents, text/code and common CAD files are supported. Maximum 10 MB per file. New uploads stay private and quarantined until malware scanning is available; they are not sent to AI or executed.","project-meta"));
   const fileList=node("ul");
   fileList.setAttribute("aria-live","polite");
   fileArea.append(fileList);
   const uploadRow=node("div",undefined,"project-actions");
   const fileInput=document.createElement("input");
   fileInput.type="file";
-  fileInput.accept=".png,.jpg,.jpeg,.gif,.webp,.pdf,.docx,.xlsx,.pptx,.txt,.md,.csv,.json,.yaml,.yml,.py,.js,.html,.css,.xml,.dxf,.stl,.step,.stp,.obj,.mtl";
+  fileInput.accept=".png,.jpg,.jpeg,.gif,.webp,.heic,.heif,.avif,.mp4,.mov,.webm,.mp3,.wav,.m4a,.pdf,.docx,.xlsx,.pptx,.txt,.md,.csv,.json,.yaml,.yml,.py,.js,.html,.css,.xml,.dxf,.stl,.step,.stp,.obj,.mtl";
   fileInput.setAttribute("aria-label","Choose a project file");
   fileInput.style.maxWidth="100%";
   const uploadButton=projectButton("Upload selected file",async()=>{
