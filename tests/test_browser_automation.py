@@ -196,6 +196,7 @@ class BrowserAutomationTests(unittest.TestCase):
             browser.execute_browser_plan(
                 plan, FakeDriver(), owner_approved=True, user_approved=True,
                 isolated_runtime=True, allowed_hosts={"example.com", "evil.example"},
+                member_id="member-1", access_grant_id="grant-1", access_checker=lambda *args: True,
             )
 
     def test_execution_stops_if_driver_navigates_outside_allowlist(self):
