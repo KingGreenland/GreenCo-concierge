@@ -37,6 +37,7 @@ jobs:
       PAYMENTS_ENABLED: 'false'
       TRADING_ENABLED: 'false'
       PLANT_CONTROL_ENABLED: 'false'
+      GREENCO_DEBUG_ERRORS: '1'
     steps:
       - name: Check out source
         uses: actions/checkout@v7
