@@ -588,3 +588,16 @@ This section supersedes any older status statements elsewhere in this document t
 - Regression, browser smoke and CodeQL workflows have been triggered on the updated branch. They are queued and not yet verified as passing.
 - No OpenAI key/model usage was configured, no paid API call was made, and no billable Render Sandbox was created or run. Live generation, sandbox execution/cancellation, provider quality, production deployment and live browser acceptance remain unverified pending owner credentials, sandbox-group selection and explicit cost approval.
 - No changes were made to `main` or the live Render service.
+
+
+### 2026-12-04 — Unified application navigation and master product reconciliation
+- Continued from the existing consolidated source; no replacement source project was requested or created.
+- Reconciled the integration branch with the then-current main head through merge commit `98c84c66213cfd1dc8dbdd83ed5e20fae9561866`. The candidate retained its additional Business Operations regression test and synced the mainline payment research/policy documents.
+- Added `MASTER_PRODUCT_INDEX.md` as the central route/module inventory and release acceptance register; linked it from README.
+- Expanded Concierge intent routing for Creator Studio, vendor network, member account, Email Studio, emergency handoff, Extension Manager, Business Operations, Advanced Bidding and Game Creator. Added regression tests for each route.
+- Expanded the homepage sidebar with Email Studio, Products/Marketplace, Funding/Markets and Safety/Emergency links.
+- Expanded browser smoke coverage to assert all primary workspace links and load vendor, email, funding, emergency and report routes.
+- The homepage internal-link audit found no unmatched internal route paths.
+- Exact-head CI remains unverified. GitHub Actions runs on earlier commits `57d2087c` and `8d97e675` remain queued without a conclusion; subsequent commits have no confirmed workflow results. Local clone/test was blocked because this environment cannot resolve github.com.
+- Candidate branch at this checkpoint: `0de2ce38b2ac912d4580cce6dccb128799c13b72` before this log entry. Production Render remains suspended. Repository visibility remains public; no claim of private source or private staging is made.
+- No provider credentials, paid API calls, paid sandbox, purchases, payment processing, trading, machine control, production deployment or public launch were activated.
