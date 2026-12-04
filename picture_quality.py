@@ -80,7 +80,8 @@ def analyze_picture_quality(
 ) -> dict:
     """Analyze exposure, tonal detail, color balance, texture and temporal stability."""
     if scene_type not in {
-        "general", "sunlight", "dusk", "night", "rain", "ocean", "underwater", "slow_detail"
+        "general", "sunlight", "bright_sunlight", "fast_action", "slow_detail",
+        "dusk", "night", "rain", "ocean", "underwater", "mixed"
     }:
         raise ValueError("unsupported scene_type")
     frames = _sample_frames(path, ffmpeg_path=ffmpeg_path)
@@ -104,7 +105,7 @@ def analyze_picture_quality(
         warnings.append("Review clipped highlights and lost texture in bright surfaces.")
     if averages["shadow_clip_fraction"] > (0.24 if scene_type == "night" else 0.12):
         warnings.append("Review crushed blacks; retain intentional darkness while protecting visible shadow detail.")
-    if scene_type == "sunlight" and averages["luma_p99"] > 248:
+    if scene_type in {"sunlight", "bright_sunlight"} and averages["luma_p99"] > 248:
         warnings.append("Check bright skies, skin highlights, and reflective surfaces for clipping.")
     if scene_type == "night" and averages["mean_luma"] > 95:
         warnings.append("Night scene may be lifted too far; compare against the intended exposure.")
