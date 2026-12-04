@@ -376,6 +376,16 @@ class MemberAcceptance(unittest.TestCase):
             self.assertEqual(self.api_json(page_a, "/api/member/artifacts")["status"], 401)
             self.register(page_a, "artifact-owner")
             self.register(page_b, "artifact-outsider")
+            malformed = self.api_json(page_a, "/api/member/artifacts", "POST", {
+                "filename": "malformed.txt", "media_type": "text/plain", "content_base64": "%%%not-base64%%%",
+            })
+            self.assertEqual(malformed["status"], 400, malformed["body"])
+            opaque = self.api_json(page_a, "/api/member/artifacts", "POST", {
+                "filename": "opaque.bin", "media_type": "application/octet-stream",
+                "content_base64": base64.b64encode(b"opaque binary").decode("ascii"),
+            })
+            self.assertEqual(opaque["status"], 400, opaque["body"])
+            self.assertEqual(self.api_json(page_a, "/api/member/artifacts")["body"]["artifacts"], [])
             first_bytes = b"synthetic member-owned file version one"
             second_bytes = b"synthetic member-owned file version two"
             first = self.api_json(page_a, "/api/member/artifacts", "POST", {
