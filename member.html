@@ -575,7 +575,103 @@ function renderProjects(projects){
    if(!artifactArea.hidden){artifactArea.hidden=true;return;}
    artifactArea.hidden=false;await refreshArtifacts();
   },true));
-  card.append(actions,detail,fileArea,aiArea,researchArea,codeArea,artifactArea);projectList.append(card);
+  const deliveryArea=node("div",undefined,"project-artifacts");
+  deliveryArea.hidden=true;
+  deliveryArea.append(node("strong","Delivery manifest and customer acceptance"));
+  deliveryArea.append(node("p","Prepare a versioned handoff from clean-scanned project attachments. Include instructions, tests, limitations and acceptance criteria. Customer acceptance only confirms receipt; it does not clear IP, authorize publishing or permit manufacturing.","project-meta"));
+  const deliveryList=node("div",undefined,"project-artifact-list");
+  const deliveryStatus=node("p","Only clean-scanned attachments can be included.","project-meta");
+  const manifestForm=document.createElement("form");
+  manifestForm.style.display="grid";manifestForm.style.gap="8px";
+  function manifestField(labelText,name,tag="input",type="text",required=true){
+   const label=node("label",labelText);label.style.display="grid";label.style.gap="4px";
+   const control=document.createElement(tag);control.name=name;control.required=required;
+   if(tag==="input"){control.type=type;control.maxLength=tag==="input"?4000:undefined;}
+   else{control.rows=3;control.maxLength=8000;}
+   label.append(control);manifestForm.append(label);return control;
+  }
+  const deliveryTitle=manifestField("Delivery title","title");
+  const deliveryVersion=manifestField("Version","version");deliveryVersion.value="1.0.0";
+  const buildInstructions=manifestField("Build instructions","build_instructions","textarea");
+  const runInstructions=manifestField("Run instructions","run_instructions","textarea");
+  const testSummary=manifestField("Test summary","test_summary","textarea");
+  const testsPassed=manifestField("Tests passed","tests_passed","input","number");testsPassed.min="0";testsPassed.value="1";
+  const testsFailed=manifestField("Tests failed","tests_failed","input","number");testsFailed.min="0";testsFailed.value="0";
+  const testsSkipped=manifestField("Tests skipped","tests_skipped","input","number",false);testsSkipped.min="0";testsSkipped.value="0";
+  const limitations=manifestField("Limitations (one per line)","limitations","textarea");
+  const changeLog=manifestField("Change log (one per line)","change_log","textarea");
+  const acceptanceCriteria=manifestField("Acceptance criteria (one per line)","acceptance_criteria","textarea");
+  const fileChoices=node("div",undefined,"project-artifact-list");
+  fileChoices.append(node("strong","Select files and assign each a role"));
+  const refreshDeliveryFiles=async()=>{
+   const data=await api("/api/member/projects/"+encodeURIComponent(project.project_id)+"/files");
+   fileChoices.replaceChildren(node("strong","Select clean-scanned files and assign each a role"));
+   const clean=(data.files||[]).filter(file=>file.scan_status==="clean");
+   if(!clean.length){fileChoices.append(node("p","No clean-scanned project attachments are available yet.","project-meta"));return;}
+   for(const file of clean){
+    const row=node("div",undefined,"project-artifact-item");
+    const label=node("label",file.original_filename+" · "+Math.ceil(file.size_bytes/1024)+" KB");
+    const check=document.createElement("input");check.type="checkbox";check.value=file.file_id;check.dataset.sha256=file.sha256;check.setAttribute("aria-label","Include "+file.original_filename);
+    const role=document.createElement("select");role.setAttribute("aria-label","File role for "+file.original_filename);
+    for(const value of ["source","editable","design","document","test_report","build_script","data","other"]){const option=document.createElement("option");option.value=value;option.textContent=value.replaceAll("_"," ");role.append(option);}
+    label.prepend(check);row.append(label,role);role.dataset.fileId=file.file_id;fileChoices.append(row);
+   }
+  };
+  manifestForm.append(fileChoices);
+  const dependencyField=manifestField("Dependencies (one per line)","dependencies","textarea", "text",false);
+  const licenseField=manifestField("Licenses (one per line)","licenses","textarea", "text",false);
+  const submitDelivery=projectButton("Submit delivery for review",async()=>{
+   const selected=[...fileChoices.querySelectorAll('input[type="checkbox"]:checked')];
+   if(!selected.length){deliveryStatus.textContent="Select at least one clean-scanned file.";return;}
+   const files=selected.map(check=>({file_id:check.value,sha256:check.dataset.sha256,role:fileChoices.querySelector('select[data-file-id="'+check.value+'"]').value}));
+   const lines=value=>value.split(/\r?\n/).map(item=>item.trim()).filter(Boolean);
+   const payload={
+    title:deliveryTitle.value,version:deliveryVersion.value,
+    build_instructions:buildInstructions.value,run_instructions:runInstructions.value,
+    dependencies:lines(dependencyField.value),licenses:lines(licenseField.value),
+    tests:{passed:Number(testsPassed.value),failed:Number(testsFailed.value),skipped:Number(testsSkipped.value),summary:testSummary.value},
+    limitations:lines(limitations.value),change_log:lines(changeLog.value),
+    acceptance_criteria:lines(acceptanceCriteria.value),files
+   };
+   submitDelivery.disabled=true;submitDelivery.textContent="Submitting…";
+   try{await api("/api/member/projects/"+encodeURIComponent(project.project_id)+"/deliveries","POST",payload);deliveryStatus.textContent="Delivery submitted for review. The project remains private; customer acceptance does not authorize production or publication.";await refreshDeliveries();}
+   catch(error){deliveryStatus.textContent=error.message;}
+   finally{submitDelivery.disabled=false;submitDelivery.textContent="Submit delivery for review";}
+  },true);
+  manifestForm.addEventListener("submit",event=>event.preventDefault());
+  manifestForm.append(submitDelivery);deliveryArea.append(manifestForm,deliveryStatus,deliveryList);
+  async function refreshDeliveries(){
+   try{
+    await refreshDeliveryFiles();
+    const data=await api("/api/member/projects/"+encodeURIComponent(project.project_id)+"/deliveries");
+    deliveryList.replaceChildren();
+    if(!(data.deliveries||[]).length){deliveryList.append(node("p","No delivery manifests yet.","project-meta"));return;}
+    for(const delivery of data.deliveries){
+     const item=node("article",undefined,"project-artifact-item");
+     item.append(node("strong",delivery.title+" · v"+delivery.version));
+     item.append(node("p",delivery.status+" · "+(delivery.created_at?new Date(delivery.created_at).toLocaleString():"recently"),"project-meta"));
+     item.append(node("p",(delivery.manifest.files||[]).length+" verified file(s) · "+(delivery.manifest.tests?.passed||0)+" passing test(s)","project-meta"));
+     if(delivery.status==="ready_for_review"){
+      item.append(projectButton("Accept delivery",async()=>{
+       if(!window.confirm("Accept receipt of this delivery? This does not authorize IP clearance, public release or manufacturing."))return;
+       try{await api("/api/member/projects/"+encodeURIComponent(project.project_id)+"/deliveries/"+encodeURIComponent(delivery.delivery_id)+"/accept","POST",{accept_delivery:true});await refreshDeliveries();projectMessage.textContent="Delivery accepted. IP and production gates remain separate.";}
+       catch(error){deliveryStatus.textContent=error.message;}
+      },true));
+      item.append(projectButton("Reject delivery",async()=>{
+       const note=window.prompt("Optional reason for rejecting this delivery:")||"";
+       try{await api("/api/member/projects/"+encodeURIComponent(project.project_id)+"/deliveries/"+encodeURIComponent(delivery.delivery_id)+"/reject","POST",{reject_delivery:true,note});await refreshDeliveries();}
+       catch(error){deliveryStatus.textContent=error.message;}
+      },true));
+     }
+     deliveryList.append(item);
+    }
+   }catch(error){deliveryList.replaceChildren(node("p","Delivery history could not be loaded: "+error.message));}
+  }
+  actions.append(projectButton("Delivery manifests",async()=>{
+   if(!deliveryArea.hidden){deliveryArea.hidden=true;return;}
+   deliveryArea.hidden=false;await refreshDeliveries();
+  },true));
+    card.append(actions,detail,fileArea,aiArea,researchArea,codeArea,artifactArea,deliveryArea);projectList.append(card);
  }
 }
 async function loadProjects(){
