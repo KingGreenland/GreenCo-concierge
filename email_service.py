@@ -30,7 +30,7 @@ def _single_line(value, field, maximum):
     if not isinstance(value, str):
         raise EmailValidationError(f"{field} is required.")
     value = value.strip()
-    if not value or len(value) > maximum or any(c in value for c in "\r\n"):
+    if not value or len(value) > maximum or any(ord(ch) < 32 or ord(ch) == 127 for ch in value):
         raise EmailValidationError(f"{field} is invalid.")
     return value
 
@@ -47,9 +47,13 @@ def build_draft(recipient, subject, body, *, sender_name="GreenCo Concierge"):
     """Return safe text/HTML representations for Greenmail and other composers."""
     recipient = validate_recipient(recipient)
     subject = _single_line(subject, "Subject", MAX_SUBJECT_LENGTH)
-    if not isinstance(body, str) or not body.strip() or len(body) > MAX_BODY_LENGTH:
+    if not isinstance(body, str):
         raise EmailValidationError("Message must contain 1 to 12,000 characters.")
-    body = body.strip()
+    body = body.replace("\r\n", "\n").replace("\r", "\n").strip()
+    if not body or len(body) > MAX_BODY_LENGTH or any(
+        (ord(ch) < 32 and ch not in "\n\t") or ord(ch) == 127 for ch in body
+    ):
+        raise EmailValidationError("Message contains unsupported control characters or exceeds 12,000 characters.")
     sender_name = _single_line(sender_name, "Sender name", 80)
     escaped_body = html.escape(body).replace("\n", "<br>")
 
@@ -86,7 +90,21 @@ def greenmail_address(username):
 
 
 def provider_status():
-    smtp_ready = all(os.environ.get(key, "").strip() for key in ("SMTP_HOST", "SMTP_FROM"))
+    smtp_ready = False
+    try:
+        host = _single_line(os.environ.get("SMTP_HOST", ""), "SMTP host", 255)
+        sender = validate_recipient(os.environ.get("SMTP_FROM", ""))
+        port = int(os.environ.get("SMTP_PORT", "587"))
+        username = os.environ.get("SMTP_USERNAME", "").strip()
+        password = os.environ.get("SMTP_PASSWORD", "")
+        smtp_ready = (
+            bool(re.fullmatch(r"[A-Za-z0-9.-]+", host))
+            and bool(sender)
+            and 1 <= port <= 65535
+            and bool(username) == bool(password)
+        )
+    except (EmailValidationError, ValueError):
+        smtp_ready = False
     return {
         "service_name": "Greenmail",
         "address_domain": "greenmail.com",
@@ -111,11 +129,14 @@ def send_via_smtp(recipient, subject, body, *, member_id=None, access_grant_id=N
     required = ("SMTP_HOST", "SMTP_FROM")
     if any(not os.environ.get(key, "").strip() for key in required):
         raise RuntimeError("GreenCo outbound email is not configured.")
-    host = os.environ["SMTP_HOST"].strip()
-    sender = _single_line(os.environ["SMTP_FROM"], "Sender address", MAX_RECIPIENT_LENGTH)
-    if not EMAIL_RE.fullmatch(sender):
-        raise RuntimeError("SMTP_FROM is not a valid email address.")
-    port = int(os.environ.get("SMTP_PORT", "587"))
+    host = _single_line(os.environ["SMTP_HOST"], "SMTP host", 255)
+    if not re.fullmatch(r"[A-Za-z0-9.-]+", host):
+        raise RuntimeError("SMTP_HOST must be a valid DNS hostname.")
+    sender = validate_recipient(os.environ["SMTP_FROM"])
+    try:
+        port = int(os.environ.get("SMTP_PORT", "587"))
+    except ValueError:
+        raise RuntimeError("SMTP_PORT is invalid.") from None
     if not 1 <= port <= 65535:
         raise RuntimeError("SMTP_PORT is invalid.")
     message = EmailMessage()
@@ -126,6 +147,10 @@ def send_via_smtp(recipient, subject, body, *, member_id=None, access_grant_id=N
     message.add_alternative(draft["html"], subtype="html")
     username = os.environ.get("SMTP_USERNAME", "").strip()
     password = os.environ.get("SMTP_PASSWORD", "")
+    if bool(username) != bool(password):
+        raise RuntimeError("SMTP_USERNAME and SMTP_PASSWORD must be configured together.")
+    if username:
+        username = _single_line(username, "SMTP username", 255)
     with smtplib.SMTP(host, port, timeout=15) as smtp:
         smtp.ehlo()
         smtp.starttls()
