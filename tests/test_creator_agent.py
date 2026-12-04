@@ -161,10 +161,10 @@ class CreatorAgentTests(unittest.TestCase):
 
     def test_creator_rejects_control_characters_and_active_svg_references(self):
         for payload in (
-            self.base(title="bad\\x00title"),
-            self.base(description="bad\\x01description"),
-            self.base(objectives="bad\\x7fobjectives"),
-            self.base(integration_targets=["valid\\x00hidden"]),
+            self.base(title="bad\x00title"),
+            self.base(description="bad\x01description"),
+            self.base(objectives="bad\x7fobjectives"),
+            self.base(integration_targets=["valid\x00hidden"]),
         ):
             with self.subTest(payload=payload):
                 with self.assertRaises(creator_agent.CreatorRequestError):
