@@ -57,3 +57,5 @@ jobs:
         run: python -m unittest discover -s tests -p 'test_member_projects_postgres.py' -v
       - name: Run member acceptance scenarios
         run: python -m unittest discover -s browser_acceptance -v
+      - name: Run disposable PostgreSQL project integration tests
+        run: python -m unittest discover -s tests -p "test_member_projects_postgres.py" -v
