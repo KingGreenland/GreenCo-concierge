@@ -167,7 +167,7 @@ class BrowserAcceptance(unittest.TestCase):
         project_title = "Browser E2E disposable project"
         try:
             page.goto(self.base + "/member", wait_until="domcontentloaded")
-            self.assertTrue(page.locator("#register a[href='/concierge-avatar']").count(), "Signup must offer optional character creation")
+            self.assertTrue(page.locator("#auth a[href='/concierge-avatar']").count(), "Signup must offer optional character creation")
             page.locator("#register input[name='full_name']").fill("Browser Test Member")
             page.locator("#register input[name='email']").fill(email)
             page.locator("#register input[name='password']").fill(password)
