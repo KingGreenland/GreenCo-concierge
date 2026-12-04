@@ -537,7 +537,7 @@ This section supersedes any older status statements elsewhere in this document t
 - Enforced content-signature/structure checks, server-selected content types, filename normalization, office archive path/expansion checks, and per-file/project/member quotas.
 - Stored attachments as private PostgreSQL BYTEA rows tied to both member and project. Download requires the authenticated owner and uses attachment disposition, nosniff, no-store and sandbox headers.
 - Added a durable quarantine queue with bounded scan attempts, atomic worker claims, scan audit events and a clean-only future AI retrieval helper.
-- Added a ClamAV INSTREAM client and optional worker. The scanner is disabled until a local Unix socket or private-only TCP endpoint is configured. Scanner failures remain quarantined; malware detections are rejected. A clean scan does not enable AI access.
+- Added a ClamAV INSTREAM client and optional worker. The scanner is disabled until a private-only TCP endpoint is configured. Scanner failures remain quarantined; malware detections are rejected. A clean scan does not enable AI access.
 - Added tests for format validation, multipart intake, HTTP route authorization, Clamd protocol behavior, worker outcomes and real PostgreSQL tenant isolation/scan lifecycle.
 - Exact earlier PR head a57d9f8d02fc9f5745d1109a886bb0847eed850e had successful regression, PostgreSQL integration and CodeQL runs (47257049663, 47257049610). Later cleanup commits removed a duplicate scanner adapter and restored the single durable ClamAV worker path; exact checks for the latest head still need confirmation.
 - Documentation: PROJECT_FILE_INTAKE.md; README and master backlog updated. Draft PR #49 targets the Stage 1 project-workspace branch and remains unmerged.
