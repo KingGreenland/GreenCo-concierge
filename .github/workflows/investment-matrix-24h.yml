@@ -5,6 +5,10 @@ on:
     branches: ["feature/investment-matrix-virtual-market-training"]
     paths:
       - "market_data_feed.py"
+      - "trading_costs.py"
+      - "investment_bots.py"
+      - "investment_training.py"
+      - "tests/test_trading_costs.py"
       - "tests/test_market_data_feed.py"
       - "scripts/run_24h_market_observation.py"
       - "scripts/compile_24h_market_report.py"
