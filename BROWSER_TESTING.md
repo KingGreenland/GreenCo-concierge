@@ -9,7 +9,7 @@ The suite verifies primary public and gated page routes, internal link health, r
 Run locally after installing requirements.txt and requirements-browser.txt and installing Chromium with:
 
     python -m playwright install chromium
-    python -m unittest tests.browser.test_site_e2e -v
+    python -m unittest browser_e2e.test_site_e2e -v
 
 ## Safety boundaries
 
