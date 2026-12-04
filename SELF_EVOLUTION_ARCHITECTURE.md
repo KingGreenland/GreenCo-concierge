@@ -94,3 +94,9 @@ Measure task completion and quality, time saved, reliability, accessibility, mem
 ## Current implementation boundary
 
 This is a target architecture. Existing GreenCo social/marketplace domain primitives and planning documents do not implement this evolution loop. The live Render application must not be described as self-evolving until the required data, execution, testing, review, monitoring, and release systems are implemented and verified.
+
+## December 4, 2026 — implementation checkpoint
+
+The coding-agent outcome learner now supports optional PostgreSQL persistence of aggregate counts by capability domain and task outcome. Raw issue/lesson text remains process-local; only aggregate counters persist. The implementation is in draft PR #46 and has passing exact-head regression and CodeQL checks on `6be7216dd308b99d967138d6028b99a74510ca01`.
+
+This is a durable measurement foundation, not model training. It does not fine-tune GPT, independently reason over market data, rewrite its own code, approve proposals, or deploy changes. Model/provider gateway, isolated execution, persistent governed proposals, test-run orchestration, monitoring and human release approval remain separate requirements.
