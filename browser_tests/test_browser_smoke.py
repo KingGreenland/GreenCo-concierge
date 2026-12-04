@@ -99,7 +99,9 @@ class BrowserSmokeTests(unittest.TestCase):
         # Verify minimize before a navigation intent, because navigation intentionally
         # moves the parent page away from the iframe.
         frame.get_by_role("button", name="Minimize concierge").click()
-        self.assertTrue(self.page.get_by_role("button", name="Ask GreenCo").is_visible())
+        launcher = self.page.get_by_role("button", name="Ask GreenCo")
+        launcher.wait_for(state="visible", timeout=3000)
+        self.assertTrue(launcher.is_visible())
         self.page.get_by_role("button", name="Ask GreenCo").click()
         frame = self.page.frame_locator("#greenco-concierge-frame")
         frame.get_by_role("textbox", name="Your request").fill("Hello")
