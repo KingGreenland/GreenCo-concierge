@@ -150,6 +150,24 @@ class ConciergeHTTPTests(unittest.TestCase):
             self.assertIn("Project Workspace", data["error"])
             connection.close()
 
+    def test_emergency_profile_is_hidden_when_member_switch_is_off(self):
+        member_id = "11111111-1111-4111-8111-111111111111"
+        member = {"member_id": member_id, "full_name": "Test Member", "email": "member@example.test", "preferences": {}}
+        with patch.object(app.member_accounts, "initialize"), \
+             patch.object(Handler, "member_id", return_value=member_id), \
+             patch.object(Handler, "same_origin_request", return_value=True), \
+             patch.object(app.member_accounts, "get_member", return_value=member), \
+             patch.object(app.member_accounts, "get_emergency_profile") as get_profile, \
+             patch("app.member_feature_enabled", return_value=False):
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("GET", "/api/member/me", headers={"Origin": self.base_url})
+            response = connection.getresponse()
+            data = json.loads(response.read())
+            self.assertEqual(response.status, 200)
+            self.assertIsNone(data["emergency_profile"])
+            get_profile.assert_not_called()
+            connection.close()
+
     def test_member_feature_preference_lookup_fails_closed(self):
         with patch.object(app.member_accounts, "get_member", return_value={
             "preferences": {"features": {"ai_assistance_enabled": True}}
