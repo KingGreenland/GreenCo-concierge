@@ -1,3 +1,4 @@
+import asyncio
 import hmac
 import json
 import os
@@ -46,6 +47,7 @@ import business_tenants
 import secure_concierge_transport
 import central_federation_worker
 import sandbox_executor
+import sandbox_jobs
 from dataclasses import asdict
 from program_creation_ai import ProgramRequestError, ProgramSafetyBlock, create_program_plan
 
@@ -942,6 +944,106 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlparse(self.path).path.rstrip("/")
+        sandbox_execute_match = re.fullmatch(
+            r"/api/member/projects/([0-9a-fA-F-]{36})/files/([0-9a-fA-F-]{36})/execute",
+            path,
+        )
+        if sandbox_execute_match:
+            if self.command != "POST":
+                self.member_json_response(405, {"error": "Method not allowed"})
+                return
+            if not self.same_origin_request():
+                self.member_json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if rate_limited(self.client_address[0], bucket_name="member-sandbox-execution", maximum=2):
+                self.member_json_response(429, {"error": "Sandbox execution request limit reached"})
+                return
+            payload = self.read_json(4096)
+            if not isinstance(payload, dict) or payload.get("confirm_execution") is not True:
+                self.member_json_response(400, {"error": "Explicit confirmation is required for each execution"})
+                return
+            try:
+                member_accounts.initialize()
+                member_id = self.member_id()
+                if not member_id:
+                    self.member_json_response(401, {"error": "Sign in to execute project code"})
+                    return
+                member_projects.initialize()
+                project_files.initialize()
+                sandbox_jobs.initialize()
+                project_id, file_id = sandbox_execute_match.groups()
+                project = member_projects.get_project(member_id, project_id)
+                if project is None:
+                    self.member_json_response(404, {"error": "Project not found"})
+                    return
+                if project.get("status") not in {"approved", "building", "testing"}:
+                    self.member_json_response(409, {"error": "The project must be approved before code execution"})
+                    return
+                source_file = project_files.get_file(member_id, project_id, file_id)
+                if source_file is None:
+                    self.member_json_response(404, {"error": "Project source file not found"})
+                    return
+                if source_file.get("scan_status") != "clean":
+                    self.member_json_response(409, {"error": "Only clean-scanned files can be executed"})
+                    return
+                if source_file.get("extension") != ".py":
+                    self.member_json_response(415, {"error": "Only Python source files can be executed in this beta"})
+                    return
+                capability = sandbox_executor.capability_status()
+                if not capability["available"]:
+                    self.member_json_response(503, {
+                        "error": "Isolated execution is not enabled or configured",
+                        "capability": capability,
+                    })
+                    return
+                job = sandbox_jobs.create_job(member_id, project_id, file_id)
+                if job is None:
+                    self.member_json_response(404, {"error": "Project source file not found"})
+                    return
+                sandbox_jobs.update_job(
+                    member_id, project_id, job["job_id"], status="running",
+                )
+                try:
+                    source = source_file["content"].decode("utf-8")
+                    result = asyncio.run(sandbox_executor.execute_python(source))
+                except Exception as exc:
+                    result = {
+                        "status": "failed",
+                        "error": "Execution request failed (" + type(exc).__name__ + ").",
+                        "cleanup_confirmed": False,
+                    }
+                job_status = result.get("status", "failed")
+                if job_status not in sandbox_jobs.JOB_STATUSES:
+                    job_status = "failed"
+                updated_job = sandbox_jobs.update_job(
+                    member_id, project_id, job["job_id"],
+                    status=job_status,
+                    sandbox_id=result.get("sandbox_id"),
+                    exit_code=result.get("exit_code"),
+                    cleanup_confirmed=result.get("cleanup_confirmed") is True,
+                    error_code=result.get("error_code") or (
+                        job_status if job_status not in {"completed"} else None
+                    ),
+                )
+                response = {
+                    "job": updated_job,
+                    "result": {
+                        "status": result.get("status"),
+                        "stdout": result.get("stdout", ""),
+                        "stderr": result.get("stderr", ""),
+                        "exit_code": result.get("exit_code"),
+                        "output_truncated": result.get("output_truncated", False),
+                        "cleanup_confirmed": result.get("cleanup_confirmed", False),
+                        "error": result.get("error"),
+                    },
+                    "output_is_untrusted": True,
+                }
+                self.member_json_response(200, response)
+            except sandbox_jobs.SandboxJobError as exc:
+                self.member_json_response(409, {"error": str(exc)})
+            except Exception:
+                self.member_json_response(503, {"error": "Sandbox execution service is temporarily unavailable"})
+            return
         peer_message_match = re.fullmatch(r"/api/admin/federation/peers/([0-9a-fA-F-]{36})/messages", path)
         peer_revoke_match = re.fullmatch(r"/api/admin/federation/peers/([0-9a-fA-F-]{36})", path)
         peer_retry_match = re.fullmatch(r"/api/admin/federation/peers/([0-9a-fA-F-]{36})/messages/([0-9a-fA-F-]{36})/retry", path)
