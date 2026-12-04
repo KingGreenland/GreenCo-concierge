@@ -53,5 +53,7 @@ jobs:
           python -c "from cryptography.fernet import Fernet; print('MEMBER_DATA_ENCRYPTION_KEY=' + Fernet.generate_key().decode())" >> "$GITHUB_ENV"
       - name: Install Chromium
         run: python -m playwright install --with-deps chromium
+      - name: Run PostgreSQL project persistence tests
+        run: python -m unittest discover -s tests -p 'test_member_projects_postgres.py' -v
       - name: Run member acceptance scenarios
         run: python -m unittest discover -s browser_acceptance -v
