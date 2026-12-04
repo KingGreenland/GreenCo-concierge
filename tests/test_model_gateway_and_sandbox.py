@@ -341,7 +341,7 @@ class SandboxRunnerTests(unittest.TestCase):
         sandbox_module.NetworkPolicy = FakeNetworkPolicy
 
         with patch.object(sandbox_runner, "status", return_value={"enabled": True}), \
-             patch.dict(sys.modules, {"render": render_module, "render.sandbox": sandbox_module}):
+             patch.dict(os.environ, {"RENDER_SANDBOX_GROUP_ID": "sg_test"}, clear=False), patch.dict(sys.modules, {"render": render_module, "render.sandbox": sandbox_module}):
             result = sandbox_runner.execute_python("print('never run')", should_cancel=lambda: True)
 
         self.assertEqual(result["status"], "cancelled")
