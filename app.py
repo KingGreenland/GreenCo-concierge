@@ -1816,7 +1816,24 @@ class Handler(BaseHTTPRequestHandler):
                     payload = self.read_json(12000)
                     if not isinstance(payload, dict):
                         raise ValueError("Invalid preferences.")
-                    saved = member_accounts.update_preferences(member_id, payload.get("preferences"))
+                    requested_preferences = payload.get("preferences")
+                    if not isinstance(requested_preferences, dict):
+                        raise ValueError("Invalid preferences.")
+                    current_member = member_accounts.get_member(member_id)
+                    if not current_member:
+                        self.member_json_response(401, {"error": "Please sign in to your personal Concierge"})
+                        return
+                    activation_errors = concierge_evolution.feature_activation_errors(
+                        current_member.get("preferences") or {}, requested_preferences
+                    )
+                    if activation_errors:
+                        self.member_json_response(409, {
+                            "error": "One or more features cannot be activated yet.",
+                            "activation_errors": activation_errors,
+                            "feature_catalog": concierge_evolution.feature_catalog(),
+                        })
+                        return
+                    saved = member_accounts.update_preferences(member_id, requested_preferences)
                     self.member_json_response(200, {"preferences": saved})
                     return
                 if path == "/api/member/emergency-profile" and self.command == "PUT":
