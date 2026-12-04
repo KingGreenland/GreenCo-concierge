@@ -36,7 +36,7 @@ This register is the controlling inventory. It distinguishes user-approved requi
 |---|---|---|---|---|
 | FED-01 | Company Business Matrix and local Concierge | BUSINESS_MATRIX_SETTINGS.md; PR #30 branch | SPECIFIED/IMPLEMENTED in staged branch; not proven on main/live | Audit branch ancestry and integrate after candidate tests |
 | FED-02 | Signed central/local messages, inbox/outbox, replay protection, idempotency and acknowledgements | PR #31 communications; PR #32 transport hardening | TESTED in branch; not confirmed merged to main or deployed | Verify integration, key lifecycle, durable delivery and two-company tests |
-| FED-03 | Owner-managed peer registration/revocation | PR #33 owner APIs | TESTED in staged candidate; 369 tests passed at code commit cf25b735; PR #33 draft | Re-run on latest PR head; add DNS/IP egress safeguards and CodeQL |
+| FED-03 | Owner-managed peer registration/revocation | PR #33 owner APIs | DISCREPANCY: 369 tests passed at cf25b735, but later candidate 4863a912 failed 1 of 373 tests: owner peer registration returned HTTP 404 instead of 201. A follow-up test-only commit 0a6e845 added a same-origin Origin header; no CI run for that exact commit was yet visible | Diagnose route/test mismatch, rerun full suite on exact latest PR head, then CodeQL and egress safeguards |
 | FED-04 | Worker delivers across two independent tenants | central_federation_worker.py and central_concierge_connector.py | PARTIAL; no live pairing or verified two-tenant end-to-end test | Synthetic two-company tests for retries, rotation, revocation, replay and isolation |
 | FED-05 | Voice and confidential private communications | Prior user requirements; no production voice/E2E key-exchange service verified | NOT IMPLEMENTED | Design consent, encryption/key management, retention, audit and cost gates |
 
@@ -181,3 +181,9 @@ No GreenCo custody, pooled customer capital or brokerage passwords. Customer-own
 
 ## 7. Operating rule
 This register is not a declaration that listed features are complete. New instructions must receive a work-item ID or be recorded as a superseding decision and reconciled using MASTER_AUDIT_DISCREPANCY_RULE.md. Do not begin Financial Page/Investment Platform implementation until Section 6 is complete or the owner explicitly changes the sequence.
+
+
+## 8. Latest audit discrepancy discovered — December 4
+The staged central-connector candidate was previously reported as passing 369 tests on code commit cf25b735. Subsequent integration changes added central federation worker/route behavior and additional tests. The newer PR #33 head 4863a912 passed CodeQL run #124 but the full test run #691 failed: 373 tests ran, with one failure in owner peer registration (expected HTTP 201, received HTTP 404). A follow-up commit 0a6e845 added an explicit same-origin Origin header to that test, but no workflow result for that exact commit was available at the time of this update. Do not report the latest candidate as passing until CI is rerun and green.
+
+The branch's current code still advertises the federation worker as disabled by default, not separately deployed, and without live peer registration. DNS rebinding/public-IP egress validation also remains a release gate. The successful 369-test result is historical evidence for an earlier code commit, not proof of the current candidate.
