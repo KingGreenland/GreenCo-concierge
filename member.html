@@ -313,7 +313,7 @@ function renderProjects(projects){
     consentBox.checked=consentSaved;
     consentBox.disabled=!aiGatewayEnabled;
     consentButton.disabled=!aiGatewayEnabled||(consentBox.checked===consentSaved);
-    consentButton.textContent=consentSaved?"Revoke AI consent":"Save AI consent choice";
+    consentButton.textContent=consentSaved?"Update AI consent choice":"Save AI consent choice";
     roleSelect.replaceChildren();
     for(const role of data.specialists||[]){
      const option=document.createElement("option");option.value=role.id;option.textContent=role.label;roleSelect.append(option);
