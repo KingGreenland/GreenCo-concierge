@@ -93,7 +93,7 @@ class MemberApiContractTests(unittest.TestCase):
         self.assertIn('member_id = self.member_id()', route)
         self.assertIn('access_grant_id=payload.get("access_grant_id")', route)
         self.assertIn('member_confirmed=payload.get("member_confirmed") is True', route)
-        self.assertIn('authorize_access(member_id, access_grant_id, "external_api", draft["to"], "send")', email)
+        self.assertIn('authorize_access(member_id, access_grant_id, "email_account", draft["to"], "send")', email)
 
     def test_member_creation_and_communications_are_attributed_to_signed_user(self):
         app = (ROOT / "app.py").read_text(encoding="utf-8")
