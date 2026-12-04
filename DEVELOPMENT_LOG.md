@@ -613,3 +613,17 @@ This section supersedes any older status statements elsewhere in this document t
 - Account deletion currently performs a hard delete of the member account; foreign-key cascades can remove that member's license, identity and commercial audit history. Do not claim durable billing/audit retention across account deletion until a privacy-reviewed anonymization/retention design is implemented.
 - External vendor sale association is currently a trusted-server helper only. No signed provider webhook, verified marketplace sales feed or reconciliation process is connected. Commission preview values are not invoices, receivables or settled revenue.
 - Email ownership verification, production passkey configuration/real-device verification and production PostgreSQL migration/restore checks remain open.
+
+
+## 2026-12-04 — Concierge recovery and adaptive runtime add-on
+
+- Created staging branch `feature/concierge-recovery-runtime` from the Step 5 member identity/licensing branch.
+- Added encrypted recovery archive builder: ZIP payload encrypted with Fernet using a per-package salt and scrypt-derived key. The member supplies and retains the recovery secret separately; GreenCo does not store it.
+- Added recursive exclusion of password/session/token/API/private-key/payment/biometric credential fields, package integrity checks, member User ID and Concierge ID binding, 90-day snapshot due calculation, and device resource planning for local/cloud/deferred workload execution.
+- Added member-authenticated archive export and password-confirmed archive inspection APIs. Added member portal controls to download an archive and inspect a selected archive against replacement-device estimates.
+- Current export scope is profile/preferences, identity summary, license records and up to 100 recent commercial attribution events. It is not a complete system clone or full project/data backup.
+- Customer cloud storage provider integration and automatic quarterly scheduling are not active. Current user flow downloads the encrypted package for the member to save to their chosen cloud drive.
+- Restore is staged/inspection-only; no live account overwrite, license reactivation, or account recreation. Account deletion recovery and identity re-binding still require a separate verified workflow.
+- Added recovery module unit tests and API/UI contract tests. First full-suite run found one test assertion mismatch in the new sanitizer test, which was corrected. The same full-suite run exposed four unrelated existing failures in business-project API tests (three) and model gateway output formatting (one); exact-head CI is being rerun.
+- Draft PR #74: https://github.com/KingGreenland/GreenCo-concierge/pull/74, targeting `feature/member-billing-licensing-ledger`; no merge to main, no production deployment, no cloud provider authorization, no paid resources, and no money movement.
+- Backout: revert PR #74 / branch commits only; production main and Render deployment remain unchanged.
