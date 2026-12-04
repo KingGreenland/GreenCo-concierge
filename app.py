@@ -1872,13 +1872,14 @@ class Handler(BaseHTTPRequestHandler):
                     "provider_processing_approved": payload.get("provider_processing_approved") is True,
                     "constraints": list(validated.constraints),
                 }
+                # Verify durable storage before incurring any external model usage.
+                database.initialize()
                 generated = model_gateway.generate_source(provider_payload)
                 artifact_id = str(uuid.uuid4())
                 extensions = {"python": "py", "javascript": "js", "typescript": "ts", "html": "html", "css": "css"}
                 safe_title = re.sub(r"[^A-Za-z0-9_-]+", "-", generated["title"]).strip("-")[:48] or "greenco-program"
                 filename = safe_title + "." + extensions[generated["language"]]
                 source = generated["source"]
-                database.initialize()
                 record = database.create_program_artifact({
                     "artifact_id": artifact_id,
                     "owner_email": self.authenticated_email(),
