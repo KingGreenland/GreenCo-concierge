@@ -106,7 +106,7 @@ const response=await fetch("/api/member/concierge/chat",{method:"POST",headers:{
 const data=await response.json();if(!response.ok)throw new Error(data.error||"Concierge request failed.");
 add("assistant",data.reply);history.push({role:"user",content:message},{role:"assistant",content:data.reply});history.splice(0,Math.max(0,history.length-10));
 }catch(error){add("assistant",error.message);}
-finally{send.disabled=false;}
+finally{send.disabled=false;document.getElementById("provider-consent").checked=false;document.getElementById("cost-consent").checked=false;}
 });
 })();
 </script>
