@@ -1,4 +1,5 @@
 import unittest
+from contextlib import ExitStack
 from unittest.mock import patch
 
 import concierge_ai_bridge
@@ -19,23 +20,10 @@ class ConciergeAIBridgeTests(unittest.TestCase):
 
     def test_code_review_handoff_calls_fix_coding_ai(self):
         expected = {"findings": [], "repair_needed": False}
-        with patch("concierge_ai_bridge.fix_coding_ai.review_source", return_value=expected):
-            result = concierge_ai_bridge.dispatch_handoff({
-                "handoff_type": "code_review",
-                "source": "print('hello')\n",
-                "language": "python",
-                "file_manifest": ["main.py"],
-            })
-        self.assertEqual(result["handoff"], "fix_coding_ai")
-        self.assertEqual(result["result"], expected)
-        self.assertFalse(result["source_written"])
-
-    def test_repair_plan_chains_fix_coding_and_program_creation_ai(self):
-        review = {"findings": [{"code": "PYTHON_SYNTAX_ERROR", "message": "Syntax error"}]}
-        plan = type("Plan", (), {"__dataclass_fields__": {}})()
-        with patch("concierge_ai_bridge.fix_coding_ai.review_source", return_value=review), \\
-             patch("concierge_ai_bridge.create_program_plan", return_value=plan), \\
-             patch("concierge_ai_bridge.asdict", return_value={"status": "draft_for_review"}):
+        with ExitStack() as stack:
+            stack.enter_context(patch("concierge_ai_bridge.fix_coding_ai.review_source", return_value=review))
+            stack.enter_context(patch("concierge_ai_bridge.create_program_plan", return_value=plan))
+            stack.enter_context(patch("concierge_ai_bridge.asdict", return_value={"status": "draft_for_review"}))
             result = concierge_ai_bridge.dispatch_handoff({
                 "handoff_type": "repair_plan",
                 "source": "def broken(:\n",
