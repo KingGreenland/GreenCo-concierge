@@ -138,7 +138,8 @@ def create_artifact(member_id, filename, media_type, data):
     filename_key = inspected["filename"].casefold()
     artifact_id = str(uuid.uuid4())
     with database.connection() as conn:
-        # Serialize version assignment for the same owner and normalized filename.
+        # Serialize quota and version assignment for this member before checking usage.
+        conn.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (owner,))
         lock_key = owner + ":" + filename_key
         conn.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (lock_key,))
         usage = conn.execute("""
