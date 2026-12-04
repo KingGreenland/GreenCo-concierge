@@ -92,6 +92,22 @@ class ConciergeEvolutionTests(unittest.TestCase):
         }
         self.assertEqual(evolution.feature_activation_errors(current, accepted), [])
 
+    def test_accepted_feature_license_cannot_be_withdrawn_while_feature_stays_on(self):
+        current = {
+            "features": {"project_workspace_enabled": True},
+            "feature_licenses": {"project_workspace_accepted": True},
+        }
+        revoke_only = {
+            "features": {"project_workspace_enabled": True},
+            "feature_licenses": {"project_workspace_accepted": False},
+        }
+        self.assertTrue(evolution.feature_activation_errors(current, revoke_only))
+        disable_and_revoke = {
+            "features": {"project_workspace_enabled": False},
+            "feature_licenses": {"project_workspace_accepted": False},
+        }
+        self.assertEqual(evolution.feature_activation_errors(current, disable_and_revoke), [])
+
     def test_paid_feature_activation_is_blocked_until_license_and_price_are_ready(self):
         current = {}
         requested = {
