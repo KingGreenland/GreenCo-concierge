@@ -23,6 +23,19 @@ button{border:0;border-radius:99px;background:var(--lime);color:#102016;padding:
 <p class="muted">Ask for research planning, project coordination, troubleshooting, or help preparing a program specification. The concierge can coordinate the Program Creation and Fix Coding modules when those capabilities are configured.</p>
 <div id="status" role="status">Checking service configuration…</div>
 <section style="border-top:1px solid var(--line);padding-top:16px;margin-top:16px">
+<h2 style="font-size:18px">Specialist AI handoff</h2>
+<p class="muted">Send a program brief to Program Creation AI, or source code to Fix Coding AI. These local modules prepare plans and review findings; they do not execute or deploy code.</p>
+<label for="handoff-type">Specialist task</label>
+<select id="handoff-type" style="width:100%;background:#0b1a11;color:var(--text);padding:10px;border:1px solid var(--line);border-radius:9px">
+<option value="program_plan">Program Creation AI — create a program plan</option>
+<option value="code_review">Fix Coding AI — review source code</option>
+<option value="repair_plan">Fix Coding AI + Program Creation AI — review and prepare repair plan</option>
+</select>
+<textarea id="handoff-content" maxlength="12000" placeholder="Enter a program brief, or paste source code for review." style="margin-top:10px"></textarea>
+<div class="row"><span class="muted">Local review only · no code execution</span><button id="handoff-send" type="button">Send to specialist AI</button></div>
+<pre id="handoff-result" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:340px;overflow:auto;background:#08140e;border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:12px" aria-live="polite">Specialist results will appear here.</pre>
+</section>
+<section style="border-top:1px solid var(--line);padding-top:16px;margin-top:16px">
 <h2 style="font-size:18px">Your task list</h2>
 <form id="task-form"><input id="task-title" maxlength="160" placeholder="New task title" required style="width:100%;padding:11px;border:1px solid var(--line);border-radius:10px;background:#0b1a11;color:var(--text)">
 <textarea id="task-details" maxlength="2000" placeholder="Optional task details" style="margin-top:8px;min-height:60px"></textarea>
@@ -62,6 +75,19 @@ event.preventDefault();const title=document.getElementById("task-title").value.t
 try{const response=await fetch("/api/member/tasks",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({title,details:document.getElementById("task-details").value,priority:document.getElementById("task-priority").value})});const data=await response.json();if(!response.ok)throw new Error(data.error||"Task could not be saved.");event.target.reset();await loadTasks();}catch(error){taskList.textContent=error.message;}
 });
 loadTasks();
+const handoffType=document.getElementById("handoff-type"),handoffContent=document.getElementById("handoff-content"),handoffSend=document.getElementById("handoff-send"),handoffResult=document.getElementById("handoff-result");
+handoffSend.addEventListener("click",async()=>{
+const value=handoffContent.value.trim();if(!value){handoffResult.textContent="Enter a program brief or source code first.";return;}
+const kind=handoffType.value;
+const payload=kind==="program_plan"?{handoff_type:kind,description:value,data_sensitivity:"unknown"}:{handoff_type:kind,source:value,language:"python",title:"Concierge handoff",data_sensitivity:"unknown"};
+handoffSend.disabled=true;handoffResult.textContent="Sending to the selected specialist module…";
+try{
+const response=await fetch("/api/member/concierge/handoff",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+const data=await response.json();if(!response.ok)throw new Error(data.error||"Specialist handoff failed.");
+handoffResult.textContent=JSON.stringify(data,null,2);
+}catch(error){handoffResult.textContent=error.message;}
+finally{handoffSend.disabled=false;}
+});
 function add(role,text){const el=document.createElement("div");el.className="message "+role;el.textContent=text;messages.appendChild(el);messages.scrollTop=messages.scrollHeight;}
 fetch("/api/status",{cache:"no-store"}).then(r=>r.json()).then(data=>{
 const caps=data.capabilities||{},provider=caps.model_provider_configured;
