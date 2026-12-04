@@ -229,3 +229,10 @@ The PR graph is now mapped through GitHub's actual head/base refs and merge stat
 ### Release state
 
 The reconciliation inventory is materially more complete, but the audit remains OPEN. Render mainline deployment is stale, health-check path is blank, the consolidated branch is not merged, current consolidated-head CI is not confirmed, and owner/external activation gates remain. Financial Page/Investment Platform stays deferred until those gates are resolved or the owner explicitly changes the sequence.
+
+
+### December 4 follow-up — PR #34 conflict remediation attempt
+
+- Copied the main audit discrepancy rule and master register into the consolidated feature branch, and reconciled the branch README/release-status documentation so the audit controls are not lost in the feature integration.
+- This reduced documentation drift but did not clear GitHub's mergeability conflict flag. PR #34 remains draft and blocked; no merge was attempted.
+- Updated the branch's tests and CodeQL workflow push filters to include feature branches, but GitHub Actions has not reported a run for the latest branch head `819ec6c`. The exact-head verification gap remains open.
