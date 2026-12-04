@@ -166,6 +166,12 @@ def list_jobs(member_id, project_id, limit=20):
         limit = 20
     limit = max(1, min(limit, 50))
     with database.connection() as conn:
+        owner = conn.execute("""
+            SELECT project_id FROM member_projects
+            WHERE member_id=%s::uuid AND project_id=%s::uuid
+        """, (member_id, project_id)).fetchone()
+        if owner is None:
+            return None
         rows = conn.execute("""
             SELECT job_id, member_id, project_id, source_file_id, source_sha256,
                    language, status, sandbox_id, exit_code, cleanup_confirmed,
