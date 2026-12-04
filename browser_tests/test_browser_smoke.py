@@ -65,6 +65,72 @@ class BrowserSmokeTests(unittest.TestCase):
             self.assertIn("capabilities", payload)
             self.assertIn("security", payload)
 
+    def test_phone_viewports_have_no_horizontal_overflow(self):
+        # Cover compact iPhone SE-sized screens through larger modern phones.
+        for width, height in ((320, 568), (360, 800), (375, 667), (390, 844), (430, 932)):
+            with self.subTest(width=width, height=height):
+                self.page.set_viewport_size({"width": width, "height": height})
+                response = self.page.goto(BASE_URL, wait_until="networkidle")
+                self.assertEqual(response.status, 200)
+                self.assertTrue(self.page.locator('meta[name="viewport"]').count())
+                dimensions = self.page.evaluate(
+                    "() => ({client: document.documentElement.clientWidth, scroll: document.documentElement.scrollWidth})"
+                )
+                self.assertLessEqual(
+                    dimensions["scroll"], dimensions["client"] + 2,
+                    f"Horizontal overflow at {width}x{height}: {dimensions}",
+                )
+                self.assertTrue(self.page.get_by_role("button", name="Ask GreenCo").is_visible())
+
+    def test_concierge_widget_opens_and_fits_small_phone(self):
+        self.page.set_viewport_size({"width": 320, "height": 568})
+        self.page.goto(BASE_URL, wait_until="networkidle")
+        self.page.get_by_role("button", name="Ask GreenCo").click()
+        frame = self.page.frame_locator("#greenco-concierge-frame")
+        self.assertTrue(frame.get_by_role("textbox", name="Your request").is_visible())
+        self.assertTrue(frame.get_by_role("button", name="Send").is_visible())
+        geometry = self.page.locator("#greenco-concierge-frame").evaluate(
+            "(el) => { const r=el.getBoundingClientRect(); return {left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:r.width,height:r.height}; }"
+        )
+        self.assertGreaterEqual(geometry["left"], -1)
+        self.assertGreaterEqual(geometry["top"], -1)
+        self.assertLessEqual(geometry["right"], 321)
+        self.assertLessEqual(geometry["bottom"], 569)
+        frame.get_by_role("textbox", name="Your request").fill("Show me the program studio")
+        frame.get_by_role("button", name="Send").click()
+        self.assertTrue(frame.get_by_text("Navigation preview", exact=False).is_visible())
+        frame.get_by_role("button", name="Minimize concierge").click()
+        self.assertTrue(self.page.get_by_role("button", name="Ask GreenCo").is_visible())
+
+    def test_initial_mobile_page_payload_is_bounded(self):
+        self.page.set_viewport_size({"width": 390, "height": 844})
+        self.page.goto(BASE_URL, wait_until="networkidle")
+        sizes = self.page.evaluate(
+            """() => {
+                const entries = performance.getEntriesByType("resource");
+                const sameOrigin = entries.filter(e => new URL(e.name).origin === location.origin);
+                return {
+                    total: sameOrigin.reduce((n, e) => n + (e.encodedBodySize || 0), 0),
+                    largest: Math.max(0, ...sameOrigin.map(e => e.encodedBodySize || 0)),
+                    resources: sameOrigin.length
+                };
+            }"""
+        )
+        # A lightweight phone shell should not download model weights or desktop bundles.
+        self.assertLessEqual(sizes["total"], 1_500_000, f"Same-origin mobile payload too large: {sizes}")
+        self.assertLessEqual(sizes["largest"], 500_000, f"Single mobile resource too large: {sizes}")
+
+    def test_concierge_shows_recoverable_message_when_connection_drops(self):
+        self.page.set_viewport_size({"width": 390, "height": 844})
+        self.page.goto(BASE_URL, wait_until="networkidle")
+        self.page.get_by_role("button", name="Ask GreenCo").click()
+        frame = self.page.frame_locator("#greenco-concierge-frame")
+        frame.get_by_role("textbox", name="Your request").fill("Please help")
+        self.page.context.set_offline(True)
+        frame.get_by_role("button", name="Send").click()
+        self.assertTrue(frame.get_by_text("Failed to fetch", exact=False).is_visible())
+        self.page.context.set_offline(False)
+
 
 if __name__ == "__main__":
     unittest.main()
