@@ -288,6 +288,23 @@ SCHEMA_STATEMENTS = (
     """,
     "CREATE INDEX IF NOT EXISTS program_artifacts_owner_created_idx ON program_artifacts (owner_email, created_at DESC)",
     "CREATE INDEX IF NOT EXISTS program_artifacts_expiry_idx ON program_artifacts (expires_at)",
+    """
+    CREATE TABLE IF NOT EXISTS program_sandbox_runs (
+        run_id VARCHAR(36) PRIMARY KEY,
+        owner_email VARCHAR(180) NOT NULL,
+        artifact_id VARCHAR(36) NOT NULL,
+        sandbox_id VARCHAR(128),
+        status VARCHAR(32) NOT NULL DEFAULT 'requested',
+        exit_code INTEGER,
+        output_text TEXT NOT NULL DEFAULT '',
+        error_message VARCHAR(500) NOT NULL DEFAULT '',
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        completed_at TIMESTAMPTZ
+    )
+    """,
+    "CREATE INDEX IF NOT EXISTS program_sandbox_runs_owner_created_idx ON program_sandbox_runs (owner_email, created_at DESC)",
+    "CREATE INDEX IF NOT EXISTS program_sandbox_runs_status_updated_idx ON program_sandbox_runs (status, updated_at)",
 )
 
 
@@ -1187,4 +1204,58 @@ def get_program_artifact(artifact_id, owner_email):
             WHERE artifact_id = %s AND owner_email = %s AND expires_at > NOW()
             """,
             (artifact_id, owner_email),
+        ).fetchone()
+
+
+def create_program_sandbox_run(run_id, owner_email, artifact_id):
+    """Create a durable execution record before provisioning a remote sandbox."""
+    if not all(isinstance(value, str) and value.strip() for value in (run_id, owner_email, artifact_id)):
+        raise ValueError("Sandbox run identifiers are required")
+    with connection() as conn:
+        return conn.execute(
+            """
+            INSERT INTO program_sandbox_runs (run_id, owner_email, artifact_id, status)
+            VALUES (%s, %s, %s, 'requested')
+            RETURNING run_id, owner_email, artifact_id, sandbox_id, status, created_at, updated_at
+            """,
+            (run_id, owner_email, artifact_id),
+        ).fetchone()
+
+
+def update_program_sandbox_run(run_id, owner_email, *, status, sandbox_id=None,
+                               exit_code=None, output_text="", error_message=""):
+    allowed = {"requested", "running", "passed", "failed", "cleanup_unconfirmed"}
+    if status not in allowed:
+        raise ValueError("Unsupported sandbox run status")
+    if len(output_text.encode("utf-8")) > 64_000:
+        raise ValueError("Sandbox output exceeds the storage limit")
+    if len(error_message) > 500:
+        error_message = error_message[:500]
+    with connection() as conn:
+        return conn.execute(
+            """
+            UPDATE program_sandbox_runs
+            SET sandbox_id = COALESCE(%s, sandbox_id),
+                status = %s, exit_code = %s, output_text = %s,
+                error_message = %s, updated_at = NOW(),
+                completed_at = CASE WHEN %s IN ('passed', 'failed', 'cleanup_unconfirmed')
+                                    THEN NOW() ELSE completed_at END
+            WHERE run_id = %s AND owner_email = %s
+            RETURNING run_id, owner_email, artifact_id, sandbox_id, status,
+                      exit_code, output_text, error_message, created_at, updated_at, completed_at
+            """,
+            (sandbox_id, status, exit_code, output_text, error_message, status, run_id, owner_email),
+        ).fetchone()
+
+
+def get_program_sandbox_run(run_id, owner_email):
+    with connection() as conn:
+        return conn.execute(
+            """
+            SELECT run_id, owner_email, artifact_id, sandbox_id, status,
+                   exit_code, output_text, error_message, created_at, updated_at, completed_at
+            FROM program_sandbox_runs
+            WHERE run_id = %s AND owner_email = %s
+            """,
+            (run_id, owner_email),
         ).fetchone()
