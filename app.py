@@ -943,7 +943,7 @@ class Handler(BaseHTTPRequestHandler):
                 return
             try:
                 if path.endswith("/review"):
-                    result = self_improvement.review_proposal(payload.get("proposal_id"), payload.get("decision"))
+                    result = self_improvement.review_proposal(payload.get("proposal_id"), payload.get("decision"), actor=self.authenticated_email(), tests_passed=payload.get("tests_passed"), rationale=payload.get("rationale"))
                     if result is None:
                         self.json_response(404, {"error": "Improvement proposal not found"})
                     else:
