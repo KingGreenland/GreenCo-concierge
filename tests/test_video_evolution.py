@@ -1,8 +1,9 @@
 import unittest
 
 from video_evolution import (
-    FEEDBACK_VERSION, build_video_feedback, create_video_project,
-    is_video_request, propose_video_adaptation,
+    FEEDBACK_VERSION, build_cast_member, build_casting_manifest,
+    build_video_feedback, create_video_project, is_video_request,
+    propose_video_adaptation,
 )
 
 
@@ -32,6 +33,45 @@ class VideoEvolutionTests(unittest.TestCase):
         self.assertEqual(plan["project"]["duration_seconds"], 7200)
         self.assertEqual(plan["project"]["aspect_ratio"], "16:9")
         self.assertEqual(plan["project"]["resolution"], "1080p")
+
+
+    def test_movie_cast_supports_personal_stock_downloaded_and_generated_images(self):
+        cast = [
+            {"display_name": "Me", "role": "Lead", "image_source": "personal_upload", "is_real_person": True, "image_rights_confirmed": True, "likeness_consent": True, "use_voice": True, "voice_consent": True, "asset_id": "private-asset-1"},
+            {"display_name": "Friend", "role": "Pilot", "image_source": "downloaded_import", "is_real_person": True, "image_rights_confirmed": True, "likeness_consent": True},
+            {"display_name": "Stock Actor", "role": "Doctor", "image_source": "stock_library", "image_rights_confirmed": True},
+            {"display_name": "Robot", "role": "Engineer", "image_source": "generated_character", "image_rights_confirmed": True},
+        ]
+        manifest = build_casting_manifest(cast)
+        self.assertEqual(manifest["cast_count"], 4)
+        self.assertFalse(manifest["likeness_generation_enabled"])
+        self.assertFalse(manifest["voice_cloning_enabled"])
+        self.assertEqual(manifest["cast"][0]["asset_id"], "private-asset-1")
+
+    def test_real_person_requires_explicit_likeness_consent(self):
+        with self.assertRaisesRegex(ValueError, "likeness"):
+            build_cast_member({"display_name": "Friend", "role": "Lead", "image_source": "personal_upload", "is_real_person": True, "image_rights_confirmed": True})
+
+    def test_real_person_voice_requires_separate_consent(self):
+        with self.assertRaisesRegex(ValueError, "voice"):
+            build_cast_member({"display_name": "Friend", "role": "Lead", "image_source": "downloaded_import", "is_real_person": True, "image_rights_confirmed": True, "likeness_consent": True, "use_voice": True})
+
+    def test_every_cast_image_requires_usage_rights(self):
+        with self.assertRaisesRegex(ValueError, "permission"):
+            build_cast_member({"display_name": "Actor", "role": "Lead", "image_source": "stock_library"})
+
+    def test_cast_ids_must_be_unique_and_cast_is_bounded(self):
+        item = {"cast_id": "same", "display_name": "Actor", "role": "Lead", "image_source": "generated_character", "image_rights_confirmed": True}
+        with self.assertRaisesRegex(ValueError, "unique"):
+            build_casting_manifest([item, item])
+        with self.assertRaisesRegex(ValueError, "no more than"):
+            build_casting_manifest([item] * 41)
+
+    def test_video_project_includes_cast_and_casting_stage(self):
+        plan = create_video_project("Make a movie", {"cast": [{"display_name": "Me", "role": "Lead", "image_source": "personal_upload", "is_real_person": True, "image_rights_confirmed": True, "likeness_consent": True}]})
+        self.assertEqual(plan["production"]["casting"]["cast_count"], 1)
+        self.assertIn("casting_and_likeness_review", plan["production"]["stages"])
+        self.assertTrue(plan["rights_and_safety"]["require_per_person_likeness_consent"])
 
     def test_feedback_requires_explicit_opt_in_to_adapt(self):
         feedback = build_video_feedback(
