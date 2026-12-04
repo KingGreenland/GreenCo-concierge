@@ -605,3 +605,17 @@ This section supersedes any older status statements elsewhere in this document t
 - Exact-head regression, PostgreSQL integration and CodeQL checks are pending. No live sandbox execution has been tested.
 - Documentation: CODE_SANDBOX.md; README and master backlog updated. Draft Stage 5 branch is stacked on Stage 4 PR #52.
 - Remaining: CI acceptance, owner-approved staging setup, malware-scanner integration for project attachments, artifact generation/storage/download, and delivery quality gates.
+
+
+## 2026-12-04 — Create Anything Stage 6: versioned project artifacts
+
+- Added private PostgreSQL artifact storage scoped to the authenticated member and project, with 100 artifacts/project, 10 MB/file, 50 MB/project and 100 MB/member quotas.
+- Repeated filenames create retained versions with SHA-256 hashes, size, content type, source, timestamps and lifecycle status.
+- Added draft, validated-reserved, approved, delivered and rejected states. Approval, rejection and delivery require an explicit member action; draft/rejected records can be deleted.
+- Added attachment-only downloads using application/octet-stream, Content-Disposition attachment, nosniff and sandbox content policy; no inline preview or public URL.
+- Extended accepted text formats for SVG, OpenSCAD, G-code, TypeScript, C/C++, Java, Go and Rust. Existing image, PDF, Office, DXF, STEP, STL and OBJ validation is reused.
+- Added member API routes for upload/list/download/status/delete and a project workspace artifact/version panel.
+- New artifacts remain unscanned and are never executed or sent to AI. Approval is not malware scanning, code validation, patent review or production release.
+- Added PostgreSQL version/ownership/approval/quota tests and HTTP/UI route tests. Exact-head CI remains pending.
+- Documentation: PROJECT_ARTIFACTS.md; README and master backlog updated.
+- Remaining: connect AI-generated structured file manifests, retrieve sandbox build outputs, add malware scanning, artifact validation/provenance, CAD/3D/image previews and delivery packaging.
