@@ -3,6 +3,7 @@ import unittest
 import uuid
 
 import database
+import delivery_manifests
 import member_projects
 import project_files
 import sandbox_jobs
@@ -17,6 +18,7 @@ class SandboxJobsPostgresTests(unittest.TestCase):
         member_projects.initialize()
         project_files.initialize()
         sandbox_jobs.initialize()
+        delivery_manifests.initialize()
 
     def setUp(self):
         self.member_a = str(uuid.uuid4())
