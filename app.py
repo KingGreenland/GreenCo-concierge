@@ -1852,6 +1852,7 @@ class Handler(BaseHTTPRequestHandler):
                 safe_title = re.sub(r"[^A-Za-z0-9_-]+", "-", generated["title"]).strip("-")[:48] or "greenco-program"
                 filename = safe_title + "." + extensions[generated["language"]]
                 source = generated["source"]
+                database.initialize()
                 record = database.create_program_artifact({
                     "artifact_id": artifact_id,
                     "owner_email": self.authenticated_email(),
