@@ -94,7 +94,7 @@ finally{handoffSend.disabled=false;}
 });
 function add(role,text){const el=document.createElement("div");el.className="message "+role;el.textContent=text;messages.appendChild(el);messages.scrollTop=messages.scrollHeight;}
 fetch("/api/status",{cache:"no-store"}).then(r=>r.json()).then(data=>{
-const caps=data.capabilities||{},provider=caps.model_provider_configured;
+const caps=data.capabilities||{},provider=caps.ai_concierge_agent;
 status.textContent=provider?"AI provider configured. Sign-in and per-message consent are still required.":"AI provider is not configured or usage is disabled. The chat interface is ready, but AI replies cannot run until GreenCo configures provider credentials and approves usage costs.";
 }).catch(()=>{status.textContent="Service status is unavailable. Please try again later.";});
 form.addEventListener("submit",async event=>{
