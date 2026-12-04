@@ -21,6 +21,7 @@ BLOCKED_ACTIONS = {
     "send", "publish", "transfer", "execute_script", "change_permissions",
 }
 SENSITIVE_FIELD = re.compile(r"password|passwd|secret|token|api.?key|private.?key|card|cvv|cvc|bank.?account|routing", re.I)
+SENSITIVE_SELECTOR = re.compile(r"submit|checkout|payment|purchase|delete|remove|publish|send|transfer|withdraw|bank|card|billing|password|token|secret", re.I)
 SECRET_VALUE = re.compile(r"-----BEGIN .*PRIVATE KEY-----|\bsk_(?:live|test)_[A-Za-z0-9]{8,}\b", re.I)
 
 
@@ -96,12 +97,15 @@ def build_browser_plan(payload: Any, *, allowed_hosts: set[str] | None = None) -
         elif kind in {"click", "fill", "select", "read_text", "wait_for"}:
             item["selector"] = _short_text(action.get("selector"), "Selector", MAX_SELECTOR_LENGTH)
             if kind in {"click", "fill", "select"}:
+                if kind == "click" and SENSITIVE_SELECTOR.search(item["selector"]):
+                    raise BrowserAutomationError("Potentially consequential page controls are blocked.")
                 if action.get("human_approved") is not True:
                     raise BrowserAutomationError("Interactive page changes require explicit human approval for each step.")
                 item["approval_reason"] = _short_text(action.get("approval_reason"), "Approval reason", 240)
+                item["human_approved"] = True
             if kind == "fill":
                 field_name = str(action.get("field_name", ""))
-                if SENSITIVE_FIELD.search(field_name):
+                if SENSITIVE_FIELD.search(field_name + " " + item["selector"]):
                     raise BrowserAutomationError("Passwords, tokens, bank and payment fields are blocked.")
                 item["value"] = _short_text(action.get("value"), "Field value", MAX_VALUE_LENGTH)
             if kind == "select":
@@ -124,7 +128,8 @@ def build_browser_plan(payload: Any, *, allowed_hosts: set[str] | None = None) -
 
 
 def execute_browser_plan(plan: dict[str, Any], driver: Any, *, owner_approved: bool,
-                         user_approved: bool, isolated_runtime: bool) -> dict[str, Any]:
+                         user_approved: bool, isolated_runtime: bool,
+                         allowed_hosts: set[str] | None = None) -> dict[str, Any]:
     """Execute only through an injected isolated driver; never create a browser here."""
     if not isinstance(plan, dict) or plan.get("status") != "draft_for_review":
         raise BrowserAutomationError("A validated browser plan is required.")
@@ -132,13 +137,23 @@ def execute_browser_plan(plan: dict[str, Any], driver: Any, *, owner_approved: b
         raise PermissionError("Owner approval, user approval and isolated runtime are all required.")
     if driver is None:
         raise BrowserRuntimeUnavailable("No isolated browser driver is connected.")
-    hosts = set(plan.get("allowed_hosts", []))
+    hosts = {h.lower().rstrip(".") for h in (allowed_hosts if allowed_hosts is not None else configured_hosts())}
+    if not hosts or not set(plan.get("allowed_hosts", [])).issubset(hosts):
+        raise BrowserAutomationError("The execution host allow-list does not match the validated plan.")
+    rebuilt = build_browser_plan(
+        {"start_url": plan.get("start_url"), "actions": plan.get("actions")},
+        allowed_hosts=hosts,
+    )
+    if rebuilt["actions"] != plan.get("actions") or rebuilt["start_host"] != plan.get("start_host"):
+        raise BrowserAutomationError("Browser plan was modified after validation.")
     audit = []
 
     def check_current_host():
         current = getattr(driver, "current_url", "")
         return _host_for_url(current, hosts)
 
+    driver.goto(plan["start_url"])
+    audit.append({"action": "navigate", "host": check_current_host(), "completed": True, "initial": True})
     for action in plan.get("actions", []):
         kind = action["type"]
         if kind == "navigate":
