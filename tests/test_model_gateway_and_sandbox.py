@@ -96,7 +96,7 @@ class ModelGatewayTests(unittest.TestCase):
             model_gateway.generate_source(self.payload(language="bash"))
 
     def test_generation_sends_bounded_https_request_and_cleans_code_fence(self):
-        opener = _Opener({"output":[{"type":"message","content":[{"type":"output_text","text":"```python\nprint('hello')\n```"}]}]})
+        opener = _Opener({"status":"completed","output":[{"type":"message","content":[{"type":"output_text","text":"```python\nprint('hello')\n```"}]}]})
         result = model_gateway.generate_source(self.payload(), opener=opener)
         self.assertEqual(result["source"], "print('hello')\n")
         self.assertEqual(opener.request.full_url, "https://api.openai.com/v1/responses")
@@ -105,6 +105,16 @@ class ModelGatewayTests(unittest.TestCase):
         self.assertFalse(result["execution_enabled"])
         self.assertTrue(result["human_review_required"])
 
+    def test_incomplete_provider_response_is_not_saved_as_source(self):
+        opener = _Opener({"status": "incomplete", "output": [{"type": "message", "content": [{"type": "output_text", "text": "print('partial')"}]}]})
+        with self.assertRaises(model_gateway.ModelGatewayError):
+            model_gateway.generate_source(self.payload(), opener=opener)
+
+    def test_provider_request_disables_response_storage(self):
+        opener = _Opener({"status": "completed", "output": [{"type": "message", "content": [{"type": "output_text", "text": "print('ok')"}]}]})
+        model_gateway.generate_source(self.payload(), opener=opener)
+        request_body = json.loads(opener.request.data.decode("utf-8"))
+        self.assertIs(request_body["store"], False)
     def test_invalid_provider_response_fails_closed(self):
         opener = _Opener({"unexpected": "response"})
         with self.assertRaises(model_gateway.ModelGatewayError):
