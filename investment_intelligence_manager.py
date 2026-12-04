@@ -150,6 +150,27 @@ def evaluate_trial(
         }[prior_stage]
 
     failed_gates = [name for name, passed_gate in gates.items() if not passed_gate]
+    improvement_recommendations = []
+    if not gates["minimum_observations"]:
+        improvement_recommendations.append("Collect a longer history spanning multiple market regimes before judging the strategy.")
+    if not gates["minimum_trades"]:
+        improvement_recommendations.append("Expand the test window or review signal frequency; do not lower sample requirements merely to force promotion.")
+    if not gates["drawdown_within_limit"]:
+        improvement_recommendations.append("Review position sizing, stop conditions and concentration; rerun the strategy under stricter risk assumptions.")
+    if not gates["minimum_return"]:
+        improvement_recommendations.append("Re-examine signal quality and compare net results with a suitable passive benchmark after realistic costs.")
+    if not gates["volatility_within_limit"]:
+        improvement_recommendations.append("Test volatility-aware exposure limits and assess performance across high-volatility regimes.")
+    if not gates["profit_factor_above_minimum"]:
+        improvement_recommendations.append("Inspect losing-trade clusters, spread/slippage assumptions and false signals; validate any change out of sample.")
+    if not gates["data_license_verified"]:
+        improvement_recommendations.append("Document the data provider, commercial use rights, redistribution scope and source timestamps.")
+    if not gates["jurisdiction_review_complete"]:
+        improvement_recommendations.append("Complete market- and country-specific legal, sanctions, tax and provider eligibility review.")
+    if not gates["out_of_sample_review_complete"]:
+        improvement_recommendations.append("Run walk-forward and untouched out-of-sample tests before promotion.")
+    if not gates["independent_risk_review_complete"]:
+        improvement_recommendations.append("Obtain independent review of assumptions, exposure limits, tail risk and failure modes.")
     return {
         "trial_id": trial_id,
         "manager": "GreenCo Investment Intelligence Manager",
@@ -161,6 +182,7 @@ def evaluate_trial(
                     else ("RETAIN_CURRENT_STAGE" if passed else "HOLD_AND_REMEDIATE"),
         "gates": gates,
         "failed_gates": failed_gates,
+        "improvement_recommendations": improvement_recommendations,
         "metrics_reviewed": {
             "observations": observations,
             "trade_count": trade_count,
