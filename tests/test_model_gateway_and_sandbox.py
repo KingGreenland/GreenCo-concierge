@@ -146,6 +146,52 @@ class ModelGatewayTests(unittest.TestCase):
         with self.assertRaises(model_gateway.ModelGatewayError):
             model_gateway.generate_source(self.payload(), opener=opener)
 
+    def test_concierge_chat_requires_explicit_processing_and_cost_approval(self):
+        payload = {
+            "message": "Help me organize a safe test plan.",
+            "data_sensitivity": "public",
+            "provider_processing_approved": False,
+            "model_usage_cost_approved": True,
+        }
+        with self.assertRaises(PermissionError):
+            model_gateway.generate_concierge_reply(payload)
+
+    def test_concierge_chat_requires_member_cost_approval_and_public_data(self):
+        base = {
+            "message": "Help me organize a safe test plan.",
+            "data_sensitivity": "public",
+            "provider_processing_approved": True,
+            "model_usage_cost_approved": True,
+        }
+        with self.assertRaises(PermissionError):
+            model_gateway.generate_concierge_reply(dict(base, data_sensitivity="confidential"))
+        with self.assertRaises(PermissionError):
+            model_gateway.generate_concierge_reply(dict(base, model_usage_cost_approved=False))
+
+    def test_concierge_chat_uses_non_stored_bounded_provider_request(self):
+        payload = {
+            "message": "Help me organize a safe test plan.",
+            "history": [{"role": "user", "content": "I am testing."}],
+            "data_sensitivity": "public",
+            "provider_processing_approved": True,
+            "model_usage_cost_approved": True,
+        }
+        opener = _Opener({"status": "completed", "output": [{
+            "type": "message", "content": [{"type": "output_text", "text": "Here is a safe plan."}]
+        }]})
+        with patch.dict(os.environ, {
+            "OPENAI_API_KEY": "test-secret-not-real",
+            "OPENAI_MODEL": "test-model",
+            "MODEL_USAGE_ENABLED": "true",
+        }, clear=True):
+            result = model_gateway.generate_concierge_reply(payload, opener=opener)
+        body = json.loads(opener.request.data.decode("utf-8"))
+        self.assertFalse(body["store"])
+        self.assertEqual(result["reply"], "Here is a safe plan.")
+        self.assertFalse(result["conversation_persisted"])
+        self.assertEqual(opener.timeout, model_gateway.TIMEOUT_SECONDS)
+
+
 
 class SandboxRunnerTests(unittest.TestCase):
     def test_execution_is_disabled_without_explicit_configuration(self):
