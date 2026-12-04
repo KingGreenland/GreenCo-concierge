@@ -49,7 +49,7 @@ def status() -> dict:
     }
 
 
-async def _execute_async(source: str, on_created=None) -> dict:
+async def _execute_async(source: str, on_created=None, should_cancel=None) -> dict:
     from render import RenderAsync
     from render.sandbox import NetworkPolicy, SandboxExecExit, SandboxExecOutput
 
@@ -57,6 +57,15 @@ async def _execute_async(source: str, on_created=None) -> dict:
     sandbox = None
     result = None
     cleanup_error = None
+
+    async def cancellation_requested():
+        if should_cancel is None:
+            return False
+        try:
+            return bool(await asyncio.to_thread(should_cancel))
+        except Exception:
+            return True
+
     with tempfile.TemporaryDirectory(prefix="greenco-sandbox-input-") as tmp:
         local_source = Path(tmp) / "main.py"
         local_source.write_text(source, encoding="utf-8")
@@ -68,38 +77,63 @@ async def _execute_async(source: str, on_created=None) -> dict:
             )
             if on_created is not None:
                 on_created(sandbox.id)
-            await sandboxes.wait_until_running(sandbox.id, timeout_seconds=20)
-            await sandboxes.copy_to(sandbox.id, str(local_source), "/tmp/main.py")
+            if await cancellation_requested():
+                result = {"status": "cancelled", "exit_code": None, "output": "", "network_policy": "deny-all", "guest_received_render_api_key": False, "sandbox_id": sandbox.id, "deployment": "disabled"}
+            if result is None:
+                await sandboxes.wait_until_running(sandbox.id, timeout_seconds=20)
+            if result is None and await cancellation_requested():
+                result = {"status": "cancelled", "exit_code": None, "output": "", "network_policy": "deny-all", "guest_received_render_api_key": False, "sandbox_id": sandbox.id, "deployment": "disabled"}
+            if result is None:
+                await sandboxes.copy_to(sandbox.id, str(local_source), "/tmp/main.py")
+            if result is None and await cancellation_requested():
+                result = {"status": "cancelled", "exit_code": None, "output": "", "network_policy": "deny-all", "guest_received_render_api_key": False, "sandbox_id": sandbox.id, "deployment": "disabled"}
             command = (
                 "set -o pipefail; timeout -k 2 "
                 + str(GUEST_COMMAND_TIMEOUT_SECONDS)
                 + " python -I -B /tmp/main.py 2>&1 | head -c "
                 + str(MAX_OUTPUT_BYTES)
             )
-            output = []
-            output_bytes = 0
-            exit_code = None
-            async for event in sandboxes.exec(sandbox.id, command):
-                if isinstance(event, SandboxExecOutput):
-                    chunk = str(event.data).encode("utf-8", "replace")
-                    remaining = MAX_OUTPUT_BYTES - output_bytes
-                    if remaining > 0:
-                        kept = chunk[:remaining]
-                        output.append(kept)
-                        output_bytes += len(kept)
-                elif isinstance(event, SandboxExecExit):
-                    exit_code = event.exit_code
-            if exit_code is None:
-                raise SandboxExecutionError("Sandbox execution ended without a confirmed exit event.")
-            result = {
-                "status": "passed" if exit_code == 0 else "failed",
-                "exit_code": exit_code,
-                "output": b"".join(output).decode("utf-8", "replace"),
-                "network_policy": "deny-all",
-                "guest_received_render_api_key": False,
-                "sandbox_id": sandbox.id,
-                "deployment": "disabled",
-            }
+            if result is None:
+                async def collect_execution():
+                    output = []
+                    output_bytes = 0
+                    exit_code = None
+                    async for event in sandboxes.exec(sandbox.id, command):
+                        if isinstance(event, SandboxExecOutput):
+                            chunk = str(event.data).encode("utf-8", "replace")
+                            remaining = MAX_OUTPUT_BYTES - output_bytes
+                            if remaining > 0:
+                                kept = chunk[:remaining]
+                                output.append(kept)
+                                output_bytes += len(kept)
+                        elif isinstance(event, SandboxExecExit):
+                            exit_code = event.exit_code
+                    return exit_code, b"".join(output).decode("utf-8", "replace")
+
+                execution_task = asyncio.create_task(collect_execution())
+                while not execution_task.done():
+                    if await cancellation_requested():
+                        execution_task.cancel()
+                        try:
+                            await execution_task
+                        except BaseException:
+                            pass
+                        result = {"status": "cancelled", "exit_code": None, "output": "", "network_policy": "deny-all", "guest_received_render_api_key": False, "sandbox_id": sandbox.id, "deployment": "disabled"}
+                        break
+                    await asyncio.sleep(0.25)
+                if result is None:
+                    exit_code, output_text = await execution_task
+                    if exit_code is None:
+                        raise SandboxExecutionError("Sandbox execution ended without a confirmed exit event.")
+                    result = {
+                        "status": "passed" if exit_code == 0 else "failed",
+                        "exit_code": exit_code,
+                        "output": output_text,
+                        "network_policy": "deny-all",
+                        "guest_received_render_api_key": False,
+                        "sandbox_id": sandbox.id,
+                        "deployment": "disabled",
+                    }
         finally:
             if sandbox is not None:
                 try:
@@ -115,7 +149,7 @@ async def _execute_async(source: str, on_created=None) -> dict:
     return result
 
 
-def execute_python(source: str, *, on_created=None) -> dict:
+def execute_python(source: str, *, on_created=None, should_cancel=None) -> dict:
     """Run source in a disposable Render microVM with all network egress denied."""
     current = status()
     if not current["enabled"]:
@@ -125,14 +159,10 @@ def execute_python(source: str, *, on_created=None) -> dict:
         )
     if not isinstance(source, str) or not source.strip():
         raise SandboxExecutionError("Source code is required.")
-    try:
-        source_size = len(source.encode("utf-8"))
-    except UnicodeEncodeError:
-        raise SandboxExecutionError("Source code contains invalid Unicode text.") from None
-    if source_size > MAX_SOURCE_BYTES:
+    if len(source.encode("utf-8")) > MAX_SOURCE_BYTES:
         raise SandboxExecutionError("Source code exceeds the sandbox size limit.")
     try:
-        return asyncio.run(_execute_async(source, on_created=on_created))
+        return asyncio.run(_execute_async(source, on_created=on_created, should_cancel=should_cancel))
     except SandboxUnavailable:
         raise
     except SandboxExecutionError:
