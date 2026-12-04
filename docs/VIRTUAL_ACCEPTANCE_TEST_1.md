@@ -268,3 +268,17 @@ All workflows on the latest test commit were queued at inspection. No pass is cl
 Extended the disposable two-member scenario to submit a malformed preference enum (an array where a string is required). The API is expected to return HTTP 400 and leave the member's previously saved preferences unchanged. This verifies the controlled validation behavior at the HTTP boundary, not only in the validator unit test.
 
 Test commit: `987440c0a9b458c8f0a032a0d483cd751a41bacb`. Latest test revision is awaiting GitHub Actions; no execution result is claimed.
+
+### 2.16 Recovery archive parser hardening
+
+A source review found that an encrypted archive with a non-object JSON manifest could raise an unhandled attribute error. The parser now rejects this shape with a controlled recovery error. Recovery state serialization also rejects NaN and positive or negative infinity. Two regression tests cover the malformed manifest and all three non-finite numeric forms.
+
+Code commits:
+- Parser correction: `5a3070504167be9f13cfc7a8baf1bc5eb685e631`.
+- Regression tests: `784096c8782fedde352a2a628f22dae1e7553dbd`.
+
+### 2.17 General member artifact lifecycle finding
+
+The branch contains a fail-closed malware-scanning and integrity helper, plus complaint-evidence integration. It does not contain a general member artifact upload/list/download/version/delete API or persistent member-owned artifact repository. Recovery export also excludes project files and generated artifacts. Group F is therefore **NOT IMPLEMENTED** for general member files. Complaint evidence is a narrower separate capability.
+
+A future general file service requires member-scoped persistence, scan-before-store, bounded downloads, immutable hash/version records, authorization, quarantine/rejection handling and retention/recovery behavior. Scanner unavailability must continue to block file acceptance.
