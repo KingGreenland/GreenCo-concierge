@@ -182,6 +182,8 @@ class MemberAcceptance(unittest.TestCase):
             logout = self.api_json(page_a, "/api/member/logout", "POST", {})
             self.assertEqual(logout["status"], 200)
             self.assertEqual(self.api_json(page_a, "/api/member/me")["status"], 401)
+            page_a.reload(wait_until="domcontentloaded")
+            page_a.locator("#auth").wait_for(state="visible", timeout=10000)
             page_a.locator("#login input[name='email']").fill(email_a)
             page_a.locator("#login input[name='password']").fill(password_a)
             with page_a.expect_response(
