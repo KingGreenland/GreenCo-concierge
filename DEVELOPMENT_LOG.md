@@ -730,3 +730,11 @@ This section supersedes any older status statements elsewhere in this document t
 - Follow-up: added a trusted company-role assignment helper. Only an owner or admin can assign a non-owner role; only the owner can appoint another admin; non-admin roles cannot grant roles; an existing owner membership cannot be overwritten. Added unit tests for owner-to-manager assignment and operator privilege-escalation denial. This helper is not exposed as a public API and does not itself provide invitation/identity verification.
 
 - Acceptance fixture correction: the two-member browser test previously expected a free-baseline account to change company settings, despite the API correctly requiring the separate business.matrix.manage license permission. Updated the test to assert 403 and verify the setting remains unchanged. This preserves least privilege instead of weakening the API. Exact-head CI is pending.
+
+
+### 2026-12-04 — Virtual-test failure corrections
+- Corrected stale video-coordinator test expectations to match the implemented measured-upgrade sequence.
+- Repaired test fixtures that referenced missing helpers/attributes, lacked an isolated Render sandbox group, or expected the wrong exception subtype; moved the model-language validation test into the model-gateway test class.
+- Aligned email tests with the explicit cost-approval gate; aligned the license audit assertion with the generated license UUID returned by the service.
+- Corrected recovery-code reuse acceptance to expect the generic 400 rejection (one-time code is consumed; no account/code enumeration) and replaced CSP-blocked string evaluation in the browser test with Playwright locator assertion.
+- These are test corrections, not changes to loosen security or enable real email, provider, sandbox, or production actions. Exact-head CI and DB-backed tenant isolation verification remain pending.
