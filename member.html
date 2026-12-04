@@ -586,7 +586,7 @@ function renderProjects(projects){
   function manifestField(labelText,name,tag="input",type="text",required=true){
    const label=node("label",labelText);label.style.display="grid";label.style.gap="4px";
    const control=document.createElement(tag);control.name=name;control.required=required;
-   if(tag==="input"){control.type=type;control.maxLength=tag==="input"?4000:undefined;}
+   if(tag==="input"){control.type=type;if(type==="text")control.maxLength=4000;}
    else{control.rows=3;control.maxLength=8000;}
    label.append(control);manifestForm.append(label);return control;
   }
