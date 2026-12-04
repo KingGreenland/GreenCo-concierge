@@ -367,3 +367,30 @@ This section supersedes any older status statements elsewhere in this document t
 - Existing specifications/source cover planning foundations for some items; none is being promoted to deployed/live status. Greenmail domain/mailbox control, media rendering, native standalone clients, platform SDK/build certification, fully integrated social learning and page/plugin publishing remain incomplete.
 - Updated candidate head is documented by GitHub as `f19ef6695e782e523660f5f584aa14183bd155c9`. Comparison to `main` is 399 commits ahead, 0 behind; PR #34 remains open, draft and unmerged.
 - No workflow run was found for this exact head for either push or pull-request events at audit time. Prior successful test/CodeQL runs remain evidence only for their own earlier commits. No local test execution, merge, Render deployment, purchase, paid activation, payment collection or plant control occurred.
+
+## December 4, 2026 — live verification and security/browser increment
+
+This checkpoint supersedes older status paragraphs above when they conflict with the exact SHAs and run IDs below.
+
+### Default branch and live service
+- Default branch main contains test-only commission-terms assertion correction at b315d960b0ca1cae33b52a3b02298b2544a8d94b.
+- Main regression workflow #1719 (47334936818) passed. Main uptime monitor #70 (47334936807) passed: nine public routes returned HTTP 200; /health and /api/status each reported PostgreSQL connectivity; unauthenticated admin inquiry and IP-clearance endpoints returned HTTP 401. Main CodeQL run #1151 (47334937004) passed.
+- Render service greenco-concierge remains on main, auto-deploy enabled, free plan. Latest confirmed live deployment remains adf890145e3d02b17b464e57754a200738d15957; the newer test-only main commit is not a new application deployment.
+- Render health-check path remains blank and requires Dashboard configuration to /health.
+- Render PostgreSQL greenco-concierge-db is available on the Free plan and expires 2027-01-01. No backup/restore drill has been verified. Its IP allow-list remains empty; do not widen it for convenience.
+
+### Consolidated candidate
+- Candidate branch: feature/final-program-readiness-and-central-connector.
+- Latest source/documentation checkpoint: 3a9ece19a88c4873715da0227fef5199d1eadd89.
+- Candidate test workflow #1745 (47335572780) passed 424 tests on commit 25000a0731adc6ada24f8a6a4db0ec250d231f38; candidate CodeQL workflow #1177 (47335572790) was queued at that checkpoint. The final documentation commit 3a9ece1 has its own test/CodeQL runs queued; do not transfer earlier results to it.
+- Earlier candidate test failure on commit dc022924 was traced to a stale federation capability test expecting the old status values. The test was corrected to assert the actual staged-but-not-live status; subsequent run #1722 passed 407 tests before the later security/browser additions.
+- The candidate now contains fail-closed ClamAV artifact scanning integration, upload signature/name validation, SHA-256 integrity checks, health-status reporting, and a guarded browser task policy integrated into Creator capability planning/adapter catalog. These are candidate-only foundations. No ClamAV service or isolated browser worker is configured; evidence intake and browser execution remain disabled.
+- Candidate remains unmerged and undeployed. Do not merge or deploy before exact-final-head tests/CodeQL, supply-chain/secret review, release diff review, and owner approval.
+
+### Remaining P0/P1 acceptance work
+1. Verify exact-final-head CI and CodeQL.
+2. Configure Render health-check path /health.
+3. Verify owner Google OAuth credentials, redirect URI, allowlist and authorized/unauthorized login.
+4. Complete database backup, restore drill, retention and migration plan before 2027-01-01.
+5. Confirm Dependabot and secret-scanning findings, alert ownership, incident response and rollback.
+6. Complete tenant-isolation/privacy and account recovery/MFA checks before customer data intake.
