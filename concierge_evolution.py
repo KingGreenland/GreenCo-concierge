@@ -227,19 +227,23 @@ def feature_activation_errors(current_preferences, requested_preferences):
     if "features" not in requested:
         return []
     current = feature_settings(current_preferences or {})
-    next_features = dict(current)
-    next_features.update(requested["features"])
-    licenses = dict((current_preferences or {}).get("feature_licenses") or {})
-    licenses.update(requested.get("feature_licenses", {}))
+    current_licenses = dict((current_preferences or {}).get("feature_licenses") or {})
+    requested_licenses = requested.get("feature_licenses", {})
+    licenses = dict(current_licenses)
+    licenses.update(requested_licenses)
     errors = []
     for feature, enabled in requested["features"].items():
+        catalog = FEATURE_CATALOG[feature]
+        acceptance_key = catalog.get("acceptance_key")
+        if enabled and current.get(feature) is True and acceptance_key:
+            if current_licenses.get(acceptance_key) is True and requested_licenses.get(acceptance_key, True) is False:
+                errors.append("Turn off " + catalog["name"] + " before withdrawing its accepted feature license.")
+                continue
         if not enabled or current.get(feature) is True:
             continue
-        catalog = FEATURE_CATALOG[feature]
-        if not catalog["activation_available"]:
+        if catalog["activation_available"] is not True:
             errors.append(catalog["name"] + " cannot be activated: " + catalog["blocked_reason"])
             continue
-        acceptance_key = catalog.get("acceptance_key")
         if not acceptance_key or licenses.get(acceptance_key) is not True:
             errors.append("Accept the " + catalog["license"] + " before activating " + catalog["name"] + ".")
     return errors
