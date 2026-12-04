@@ -1,0 +1,38 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+from picture_studio import create_observation_picture
+
+
+class PictureStudioTests(unittest.TestCase):
+    def test_creates_original_repeatable_ppm_picture(self):
+        with tempfile.TemporaryDirectory() as folder:
+            first = Path(folder) / "first.ppm"
+            second = Path(folder) / "second.ppm"
+            result = create_observation_picture(first, width=320, height=180, seed=9)
+            create_observation_picture(second, width=320, height=180, seed=9)
+            self.assertEqual(result["status"], "picture_created")
+            self.assertTrue(result["original_asset"])
+            self.assertFalse(result["photorealistic"])
+            self.assertEqual(first.read_bytes(), second.read_bytes())
+            self.assertTrue(first.read_bytes().startswith(b"P6\n320 180\n255\n"))
+
+    def test_different_seed_changes_picture(self):
+        with tempfile.TemporaryDirectory() as folder:
+            first = Path(folder) / "first.ppm"
+            second = Path(folder) / "second.ppm"
+            create_observation_picture(first, width=320, height=180, seed=1)
+            create_observation_picture(second, width=320, height=180, seed=2)
+            self.assertNotEqual(first.read_bytes(), second.read_bytes())
+
+    def test_rejects_unsafe_dimensions_and_seed(self):
+        with tempfile.TemporaryDirectory() as folder:
+            with self.assertRaises(ValueError):
+                create_observation_picture(Path(folder) / "bad.ppm", width=100, height=100)
+            with self.assertRaises(ValueError):
+                create_observation_picture(Path(folder) / "bad-seed.ppm", seed=True)
+
+
+if __name__ == "__main__":
+    unittest.main()
