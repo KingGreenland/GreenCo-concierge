@@ -441,7 +441,7 @@ The latest exact-head regression/browser/CodeQL checks are being run on the rele
 
 - The active unified candidate is `integration/unified-product-acceptance`, head `22969c867833c6f1cec08b2d1a9f2b043f400ec6`, reviewed in draft PR #81. It includes the member identity/project/recovery feature line, unified navigation and Program Studio async cancellation.
 - Mainline reconciliation completed through a two-parent merge; GitHub reports zero commits behind main and the PR mergeable. No merge or deployment was performed.
-- CI now includes repository-root regression tests as well as the `tests/` package, browser smoke, disposable PostgreSQL member acceptance and CodeQL. Exact-head runs remained queued/pending; no pass is claimed.
+- CI runs the curated `tests/` package (including mirrored active root-level suites), browser smoke, disposable PostgreSQL member acceptance and CodeQL. Exact-head runs remained queued/pending; no pass is claimed.
 - Render production service remains suspended. Repository remains public. External connectors, passkey production configuration, ClamAV, provider runtime, payments, investment execution, independent IP reviewer, backup/restore and plant control remain blocked or disabled as detailed in `MASTER_PRODUCT_INDEX.md`.
 
 

@@ -495,7 +495,7 @@ The final source audit added the complete program inventory beyond the first web
 
 The Program Studio browser polling code had a missing `sleep` helper and uninitialized active run ID. Both were corrected. A virtual Playwright test now mocks artifact generation, asynchronous status polling and cancellation, then asserts the cancellation endpoint is called and the run reaches a cancelled terminal state. Additional browser tests cover funding-category filters, a synthetic reference-FX response, planning-only bidding, and local SHA-256 file hashing.
 
-The regression workflow now discovers root-level and `tests/` test modules; stale workflow runs are superseded through concurrency cancellation. Exact-head regression, browser smoke, disposable PostgreSQL member acceptance and CodeQL remain queued/pending. No current exact-head pass is claimed. The current release remains IN PROGRESS.
+The regression workflow uses the curated `tests/` package. Active root-level suites are mirrored under `tests/`; the obsolete root `test_app.py` is intentionally excluded in favor of `tests/test_app.py`. Stale workflow runs are superseded through concurrency cancellation. Exact-head regression, browser smoke, disposable PostgreSQL member acceptance and CodeQL remain queued/pending. No current exact-head pass is claimed. The current release remains IN PROGRESS.
 
 
 ### 2.26 IP clearance and independent preliminary review — Group L
