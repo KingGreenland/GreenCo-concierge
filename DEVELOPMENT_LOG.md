@@ -502,3 +502,13 @@ This section supersedes any older status statements elsewhere in this document t
 - Exact-head workflow evidence: no GitHub Actions run is currently associated with `ed1f728`; prior successful runs refer to earlier commits only. The candidate cannot be marked tested. The workflow files support branch push, pull-request and manual dispatch events, but manual dispatch is not available through the connected GitHub actions in this session. A local clone/test attempt was blocked because this execution environment could not resolve github.com.
 - Next safe action: run Tests and CodeQL from GitHub Actions against branch `feature/final-program-readiness-and-central-connector`, confirm both runs reference the exact head, resolve any failures, then continue integration/security/runtime acceptance. Keep payments, payouts, financial execution, production IP release and physical machine controls disabled.
 - No production merge, Render deployment, spending or external operational action occurred during this stacking repair.
+
+
+## December 4, 2026 — second-pass conversation audit
+
+- Compared earlier user requirements against the consolidated source tree, detailed feature specifications and master reconciliation register.
+- Found seven requirement groups that needed explicit stable IDs in the master register: standalone Concierge product split (PROD-01), full media suite (MEDIA-01), Greenmail identity/domain (EMAIL-01), platform-specific game creation and cost/SDK disclosure (GAME-01), advanced bidding safeguards (GAME-02), social-network adaptive learning (SOCIAL-09), and one-click page/plugin builder (WEB-01).
+- Added `CONVERSATION_TO_PROGRAM_AUDIT_ADDENDUM_2026-12-04.md` and linked these IDs in `MASTER_PROGRAM_RECONCILIATION.md`.
+- Existing specifications/source cover planning foundations for some items; none is being promoted to deployed/live status. Greenmail domain/mailbox control, media rendering, native standalone clients, platform SDK/build certification, fully integrated social learning and page/plugin publishing remain incomplete.
+- Updated candidate head is documented by GitHub as `f19ef6695e782e523660f5f584aa14183bd155c9`. Comparison to `main` is 399 commits ahead, 0 behind; PR #34 remains open, draft and unmerged.
+- No workflow run was found for this exact head for either push or pull-request events at audit time. Prior successful test/CodeQL runs remain evidence only for their own earlier commits. No local test execution, merge, Render deployment, purchase, paid activation, payment collection or plant control occurred.
