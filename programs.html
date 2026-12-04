@@ -70,7 +70,7 @@
 <a id="gc-artifact-download" class="btn" hidden>Download source file</a>
 <div id="gc-sandbox-controls" hidden>
 <label class="gc-consent"><input type="checkbox" id="gc-sandbox-consent"> I approve running this Python file once in a disposable isolated sandbox with network access denied. I understand the output is untrusted and still requires human review.</label>
-<button class="btn outline" type="button" id="gc-test-source">Run isolated test</button>
+<button class="btn outline" type="button" id="gc-test-source">Run isolated test</button><button class="btn outline" type="button" id="gc-cancel-test" hidden>Cancel test</button>
 </div>
 <pre id="gc-sandbox-output" class="gc-output" hidden></pre>
 </div>
@@ -113,16 +113,41 @@
   }catch(error){$("gc-generation-status").textContent=error.message;}
   finally{generate.disabled=false;}
  });
- $("gc-test-source").addEventListener("click",async()=>{
-  if(!artifact||!$("gc-sandbox-consent").checked){$("gc-sandbox-output").textContent="Select the isolated-test approval before running."; $("gc-sandbox-output").hidden=false;return;}
-  const button=$("gc-test-source");button.disabled=true;$("gc-sandbox-output").hidden=false;$("gc-sandbox-output").textContent="Starting disposable isolated test…";
+  const testButton=$("gc-test-source"),cancelButton=$("gc-cancel-test"),output=$("gc-sandbox-output");
+ async function watchRun(runId){
+  for(let attempt=0;attempt<180;attempt++){
+   const response=await fetch("/api/programs/sandbox-runs/"+runId,{cache:"no-store"});
+   const data=await response.json();
+   if(!response.ok||!data.run)throw new Error(data.error||"Unable to retrieve test status.");
+   const run=data.run;
+   output.textContent="Test status: "+run.status+(run.sandbox_id?"\nSandbox: "+run.sandbox_id:"")+(run.exit_code!==null&&run.exit_code!==undefined?"\nExit code: "+run.exit_code:"")+(run.output_text?"\n\n"+run.output_text:"")+(run.error_message?"\n\n"+run.error_message:"");
+   if(["passed","failed","cancelled","cleanup_unconfirmed"].includes(run.status))return;
+   await sleep(500);
+  }
+  throw new Error("Test is still running. Refresh the run status before starting another test.");
+ }
+ testButton.addEventListener("click",async()=>{
+  if(!artifact||!$("gc-sandbox-consent").checked){output.textContent="Select the isolated-test approval before running.";output.hidden=false;return;}
+  testButton.disabled=true;output.hidden=false;output.textContent="Creating isolated test run…";
   try{
    const response=await fetch("/api/programs/artifacts/test",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({artifact_id:artifact.artifact_id,user_approved:true})});
    const data=await response.json();
-   if(!response.ok)throw new Error(data.error||"Isolated test failed.");
-   $("gc-sandbox-output").textContent="Test status: "+data.test_result.status+"\nExit code: "+data.test_result.exit_code+"\nNetwork: "+data.test_result.network_policy+"\n\n"+data.test_result.output;
-  }catch(error){$("gc-sandbox-output").textContent=error.message;}
-  finally{button.disabled=false;}
+   if(!response.ok)throw new Error(data.error||"Isolated test could not be started.");
+   activeRunId=data.run_id;cancelButton.hidden=false;
+   await watchRun(activeRunId);
+  }catch(error){output.textContent=error.message;}
+  finally{testButton.disabled=false;cancelButton.hidden=true;activeRunId=null;}
+ });
+ cancelButton.addEventListener("click",async()=>{
+  if(!activeRunId)return;
+  cancelButton.disabled=true;output.textContent="Requesting cancellation; the sandbox will be terminated and cleaned up…";
+  try{
+   const response=await fetch("/api/programs/sandbox-runs/"+activeRunId+"/cancel",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});
+   const data=await response.json();
+   if(!response.ok)throw new Error(data.error||"Cancellation request failed.");
+   output.textContent="Cancellation requested. Waiting for sandbox cleanup…";
+  }catch(error){output.textContent=error.message;}
+  finally{cancelButton.disabled=false;}
  });
  language.dispatchEvent(new Event("change"));
 })();
