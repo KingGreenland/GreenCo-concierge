@@ -65,9 +65,17 @@ def create_fiat_conversion_quote(amount, source_currency, destination_currency):
 def provider_capabilities():
     return {
         "fiat_reference_conversion": "available_as_indicative_quote",
-        "cash_to_digital": "disabled_partner_due_diligence_and_licensing_required",
-        "digital_to_cash": "disabled_partner_due_diligence_and_licensing_required",
+        "digital_account_payment": "design_only_provider_integration_required",
+        "provider_settlement_verification": "disabled_signed_webhook_and_reconciliation_required",
+        "customer_funds_receipt_account": "disabled_regulated_fbo_or_custodian_required",
+        "customer_funds_ledger": "disabled_persistent_safeguarded_ledger_required",
+        "investment_funding_allocation": "disabled_broker_custodian_and_legal_approval_required",
+        "cash_to_digital": "not_supported_no_physical_cash_acceptance",
+        "digital_to_cash": "not_supported_no_physical_cash_acceptance",
         "digital_asset_to_digital_asset": "disabled_provider_and_asset_review_required",
         "cash_acceptance": False, "wallet_custody": False, "bank_transfers": False,
-        "crypto_execution": False, "greenco_fee_settlement": False
+        "provider_checkout": False, "provider_webhooks": False,
+        "customer_funds_received": False, "customer_funds_ledger": False,
+        "investment_funding": False, "crypto_execution": False,
+        "greenco_fee_settlement": False
     }
