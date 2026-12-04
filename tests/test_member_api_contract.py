@@ -97,6 +97,12 @@ class MemberApiContractTests(unittest.TestCase):
         self.assertIn("/api/admin/members/", admin)
         self.assertIn("Signed agreement document reference", admin)
 
+    def test_member_billing_panel_formats_currency_minor_units(self):
+        page = (ROOT / "member.html").read_text(encoding="utf-8")
+        self.assertIn("function formatMinor(amount,currency)", page)
+        self.assertIn("resolvedOptions().maximumFractionDigits", page)
+        self.assertIn("formatMinor(item.gross_amount_minor,item.currency)", page)
+
     def test_member_setup_documents_settings_and_limitations(self):
         docs = (ROOT / "MEMBER_ACCOUNT_SETUP.md").read_text(encoding="utf-8")
         self.assertIn("master personalization switch", docs)
