@@ -37,6 +37,18 @@ jobs:
           Path("/tmp/creator-studio.js").write_text("\n".join(scripts), encoding="utf-8")
           PY
           node --check /tmp/creator-studio.js
+      - name: Validate member Settings JavaScript syntax
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          page = Path("member.html").read_text(encoding="utf-8")
+          scripts = re.findall(r"<script>(.*?)</script>", page, flags=re.DOTALL)
+          if not scripts:
+              raise SystemExit("Member page script block was not found")
+          Path("/tmp/member-settings.js").write_text(scripts[0], encoding="utf-8")
+          PY
+          node --check /tmp/member-settings.js
       - name: Run regression tests
         run: python -m unittest discover -s tests -v
       - name: Run root-level HTTP and security regression tests
