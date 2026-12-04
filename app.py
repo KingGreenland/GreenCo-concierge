@@ -620,6 +620,21 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 self.member_json_response(503, {"error": "Business matrix settings are temporarily unavailable"})
             return
+        if path == "/api/member/tasks":
+            if not self.same_origin_request():
+                self.member_json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            try:
+                member_accounts.initialize()
+                member_id = self.member_id()
+                if not member_id:
+                    self.member_json_response(401, {"error": "Please sign in to view your Concierge tasks"})
+                    return
+                database.initialize()
+                self.member_json_response(200, {"tasks": database.list_concierge_tasks(member_id)})
+            except Exception:
+                self.member_json_response(503, {"error": "Your task list is temporarily unavailable"})
+            return
         if path in ("/concierge-chat", "/concierge-chat.html"):
             try:
                 page = (ROOT / "concierge-chat.html").read_text(encoding="utf-8")
@@ -1119,7 +1134,7 @@ class Handler(BaseHTTPRequestHandler):
                     "evidence_upload_policy": "fail_closed_scan_before_persist",
                 },
                 "capabilities": {
-                    "website": True, "dashboard": True, "live_process_health": True, "model_provider_configured": model_gateway.provider_status()["configured"], "isolated_sandbox_configured": sandbox_runner.status()["configured"], "business_project_intake": db_connected, "business_project_persistence": db_connected, "creator_agent_planning": True, "creator_parametric_openscad_export": True, "creator_vision_model": False, "creator_cad_adapters": False, "creator_workflow_connectors": False, "creator_industrial_read_only_connectors": False, "creator_live_plant_control": False, "business_code_generation": model_gateway.provider_status()["source_generation_enabled"], "business_sandbox_execution": sandbox_runner.status()["execution_enabled"], "business_production_deployment": False, "authentication": owner_auth.configured() or bool(database.database_url()), "persistent_storage": db_connected, "ai_concierge_agent": model_gateway.provider_status()["source_generation_enabled"], "task_management": False, "responsive_navigation": True,
+                    "website": True, "dashboard": True, "live_process_health": True, "model_provider_configured": model_gateway.provider_status()["configured"], "isolated_sandbox_configured": sandbox_runner.status()["configured"], "business_project_intake": db_connected, "business_project_persistence": db_connected, "creator_agent_planning": True, "creator_parametric_openscad_export": True, "creator_vision_model": False, "creator_cad_adapters": False, "creator_workflow_connectors": False, "creator_industrial_read_only_connectors": False, "creator_live_plant_control": False, "business_code_generation": model_gateway.provider_status()["source_generation_enabled"], "business_sandbox_execution": sandbox_runner.status()["execution_enabled"], "business_production_deployment": False, "authentication": owner_auth.configured() or bool(database.database_url()), "persistent_storage": db_connected, "ai_concierge_agent": model_gateway.provider_status()["source_generation_enabled"], "task_management": db_connected, "responsive_navigation": True,
                     "service_details": True, "inquiry_draft": True,
                     "inquiry_storage": storage_ready,
                     "admin_queue": storage_ready and owner_auth.configured(),
@@ -1425,6 +1440,55 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(400, {"error": str(exc)})
             except Exception:
                 self.json_response(503, {"error": "Federation message could not be queued"})
+            return
+        task_match = re.fullmatch(r"/api/member/tasks/([0-9a-f]{32})", path)
+        if path == "/api/member/tasks" or task_match:
+            if not self.same_origin_request():
+                self.member_json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            try:
+                member_accounts.initialize()
+                member_id = self.member_id()
+                if not member_id:
+                    self.member_json_response(401, {"error": "Please sign in to manage your Concierge tasks"})
+                    return
+                if rate_limited(self.client_address[0], bucket_name="member-tasks", maximum=30):
+                    self.member_json_response(429, {"error": "Task request limit reached"})
+                    return
+                payload = self.read_json(5000)
+                if not isinstance(payload, dict):
+                    self.member_json_response(400, {"error": "A valid task request is required"})
+                    return
+                database.initialize()
+                if path == "/api/member/tasks":
+                    title = payload.get("title")
+                    details = payload.get("details", "")
+                    priority = payload.get("priority", "normal")
+                    if not isinstance(title, str) or not title.strip() or len(title.strip()) > 160:
+                        self.member_json_response(400, {"error": "Task title must contain 1 to 160 characters"})
+                        return
+                    if not isinstance(details, str) or len(details) > 2000:
+                        self.member_json_response(400, {"error": "Task details must be 2000 characters or fewer"})
+                        return
+                    if priority not in {"low", "normal", "high"}:
+                        self.member_json_response(400, {"error": "Choose low, normal or high priority"})
+                        return
+                    task = database.create_concierge_task(
+                        uuid.uuid4().hex, member_id, title.strip(), details.strip(), priority
+                    )
+                    self.member_json_response(201, {"task": task})
+                else:
+                    status = payload.get("status")
+                    if status not in {"open", "in_progress", "blocked", "completed", "cancelled"}:
+                        self.member_json_response(400, {"error": "Choose a supported task status"})
+                        return
+                    task = database.update_concierge_task(task_match.group(1), member_id, status=status)
+                    if task is None:
+                        self.member_json_response(404, {"error": "Task not found"})
+                    else:
+                        self.member_json_response(200, {"task": task})
+            except Exception:
+                self.member_json_response(503, {"error": "Task storage is temporarily unavailable"})
             return
         if path == "/api/member/concierge/chat":
             if not self.same_origin_request():
