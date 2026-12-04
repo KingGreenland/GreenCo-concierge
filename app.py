@@ -387,6 +387,10 @@ class Handler(BaseHTTPRequestHandler):
                 if not member_id:
                     self.member_json_response(401, {"error": "Sign in to your personal Concierge to access your private business workspace"})
                     return
+                member_commercial.ensure_member(member_id)
+                if not member_commercial.has_permission(member_id, "workspace.read"):
+                    self.member_json_response(403, {"error": "Your current license does not include project workspace access"})
+                    return
                 business_operations.initialize()
                 if business_project_match:
                     project = business_operations.get_project(member_id, business_project_match.group(1))
@@ -433,6 +437,10 @@ class Handler(BaseHTTPRequestHandler):
                 if not member_id:
                     self.member_json_response(401, {"error": "Sign in to view company Concierge messages"})
                     return
+                member_commercial.ensure_member(member_id)
+                if not member_commercial.has_permission(member_id, "communications.read"):
+                    self.member_json_response(403, {"error": "Your current license does not include Concierge message access"})
+                    return
                 business_tenants.initialize()
                 matrix = business_tenants.get_business(member_id, business_federation_messages.group(1))
                 if not matrix:
@@ -464,6 +472,10 @@ class Handler(BaseHTTPRequestHandler):
                 member_id = self.member_id()
                 if not member_id:
                     self.member_json_response(401, {"error": "Sign in to access your business matrices"})
+                    return
+                member_commercial.ensure_member(member_id)
+                if not member_commercial.has_permission(member_id, "business.matrix.read"):
+                    self.member_json_response(403, {"error": "Your current license does not include business matrix access"})
                     return
                 business_tenants.initialize()
                 if business_matrix_match:
@@ -1486,6 +1498,10 @@ class Handler(BaseHTTPRequestHandler):
                 if not member_id:
                     self.member_json_response(401, {"error": "Sign in to manage Concierge credentials"})
                     return
+                member_commercial.ensure_member(member_id)
+                if not member_commercial.has_permission(member_id, "communications.manage"):
+                    self.member_json_response(403, {"error": "Your current license does not include Concierge credential management"})
+                    return
                 business_tenants.initialize()
                 matrix = business_tenants.get_business(member_id, matrix_credential_match.group(1))
                 if not matrix:
@@ -1513,6 +1529,10 @@ class Handler(BaseHTTPRequestHandler):
                 member_id = self.member_id()
                 if not member_id:
                     self.member_json_response(401, {"error": "Sign in to revoke the Concierge credential"})
+                    return
+                member_commercial.ensure_member(member_id)
+                if not member_commercial.has_permission(member_id, "communications.manage"):
+                    self.member_json_response(403, {"error": "Your current license does not include Concierge credential management"})
                     return
                 business_tenants.initialize()
                 matrix = business_tenants.get_business(member_id, matrix_revoke_match.group(1))
