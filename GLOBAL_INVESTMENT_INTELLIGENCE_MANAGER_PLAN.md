@@ -14,6 +14,7 @@ It is designed for an extensible global universe: equities, fixed income, funds/
 4. Require documented data licensing, jurisdiction review, out-of-sample validation and independent risk review before recommending advancement.
 5. Return a decision, recommended research stage, passed/failed gates and human-readable explanation.
 6. Keep a structured record suitable for a future persistent, immutable experiment registry.
+7. Provide explicit improvement recommendations tied to failed evaluation gates.
 
 ## Research advancement ladder
 
@@ -24,7 +25,7 @@ It is designed for an extensible global universe: equities, fixed income, funds/
 | Shadow review | Independent comparison against benchmarks and out-of-sample evidence |
 | Research approved | Eligible for owner-reviewed research release; not live trading approval |
 
-Promotion is sequential. The current manager returns recommendations based on supplied evidence. The current implementation does not persist trial history or autonomously rewrite a strategy. Human review remains required for release.
+Promotion is sequential. The current manager is a deterministic supervisory evaluation engine, not yet a generative/LLM-backed AI agent. It returns structured improvement recommendations and research-stage decisions based on supplied evidence. The current implementation does not persist trial history or autonomously rewrite a strategy. A separately permissioned AI reasoning layer, persistent experiment registry and human review workflow remain future integration work.
 
 ## Global-market controls
 
