@@ -166,9 +166,7 @@ class BrowserSmokeTests(unittest.TestCase):
         self.page.locator("#method").select_option("request_for_quote")
         self.page.locator("#currency").fill("USD")
         self.page.get_by_role("button", name="Create bidding plan").click()
-        self.page.wait_for_function(
-            "document.getElementById('result').textContent.includes('planning_only')"
-        )
+        expect(self.page.locator("#result")).to_contain_text("planning_only", timeout=5000)
         result = self.page.locator("#result").inner_text()
         self.assertIn('"live_bid_collection": false', result)
         self.assertIn('"automated_award": false', result)
