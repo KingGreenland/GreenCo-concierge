@@ -11,7 +11,7 @@ import re
 import tempfile
 import time
 from dataclasses import dataclass
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 
 
 ALLOWED_PLANS = frozenset(("1c-2g", "2c-4g", "4c-8g", "8c-16g"))
@@ -91,12 +91,12 @@ def validate_config(config):
         raise SandboxDisabled("The approved Render workspace, sandbox group, image and API key must be configured.")
     if config.plan not in ALLOWED_PLANS:
         raise SandboxDisabled("Choose an explicitly approved Render sandbox compute plan.")
-    if not re.fullmatch(r"ws-[A-Za-z0-9_-]{8,128}", config.workspace_id):
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{7,127}", config.workspace_id):
         raise SandboxDisabled("The configured Render workspace ID is invalid.")
-    if not re.fullmatch(r"sbg-[A-Za-z0-9]{20,32}", config.group_id):
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{7,127}", config.group_id):
         raise SandboxDisabled("The configured Render sandbox group ID is invalid.")
-    if not re.fullmatch(r"sbb-[A-Za-z0-9]{20,32}", config.image_id):
-        raise SandboxDisabled("The configured Render sandbox image ID is invalid.")
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{1,127}", config.image_id):
+        raise SandboxDisabled("The configured Render sandbox image ID or name is invalid.")
     return config
 
 
@@ -201,7 +201,6 @@ def run_code_job(job):
         raise SandboxExecutionError("sandbox_sdk_missing") from exc
 
     client = Render(token=config.api_key, owner_id=config.workspace_id)
-    sandbox = None
     sandbox_id = None
     started = time.monotonic()
     stdout = []
@@ -209,9 +208,9 @@ def run_code_job(job):
     output_bytes = 0
     exit_code = None
     overflow = False
+    result = None
+    execution_error = None
     with tempfile.TemporaryDirectory(prefix="greenco-sandbox-input-") as temporary:
-        root = PurePosixPath(temporary)
-        from pathlib import Path
         local_root = Path(temporary)
         for item in files:
             target = local_root.joinpath(*PurePosixPath(item["path"]).parts)
@@ -230,6 +229,8 @@ def run_code_job(job):
                 wait=True,
             )
             sandbox_id = sandbox.id
+            if getattr(sandbox, "status", "running") != "running":
+                raise SandboxExecutionError("sandbox_not_running")
             client.sandboxes.copy_to(sandbox_id, str(local_root), "/workspace", owner_id=config.workspace_id)
             for event in client.sandboxes.exec(sandbox_id, command, owner_id=config.workspace_id):
                 if hasattr(event, "exit_code"):
@@ -251,7 +252,7 @@ def run_code_job(job):
                 raise SandboxExecutionError("sandbox_output_limit", "The sandbox produced more output than the configured limit.")
             if exit_code is None:
                 raise SandboxExecutionError("sandbox_missing_exit_code")
-            return {
+            result = {
                 "sandbox_id": sandbox_id,
                 "job_type": job_type,
                 "exit_code": exit_code,
@@ -262,13 +263,23 @@ def run_code_job(job):
                 "network_policy": "deny-all",
                 "secrets_passed": False,
             }
-        except SandboxExecutionError:
-            raise
+        except SandboxExecutionError as exc:
+            execution_error = exc
         except Exception as exc:
-            raise SandboxExecutionError("sandbox_provider_error") from exc
+            sandbox_id = sandbox_id or getattr(exc, "sandbox_id", None)
+            execution_error = SandboxExecutionError("sandbox_provider_error")
         finally:
+            cleanup_failed = False
             if sandbox_id:
                 try:
                     client.sandboxes.terminate(sandbox_id, owner_id=config.workspace_id)
                 except Exception:
-                    pass
+                    cleanup_failed = True
+    if execution_error:
+        if cleanup_failed:
+            raise SandboxExecutionError("sandbox_cleanup_failed_after_error") from execution_error
+        raise execution_error
+    if cleanup_failed:
+        raise SandboxExecutionError("sandbox_cleanup_failed")
+    return result
+
