@@ -165,11 +165,38 @@ class MemberAcceptance(unittest.TestCase):
             self.assertNotEqual(user_a, user_b)
             self.assertNotEqual(concierge_a, concierge_b)
 
+            # Save a conflicting preference on member B and prove both profiles
+            # remain isolated when either account is updated.
+            save_b = self.api_json(
+                page_b, "/api/member/preferences", "PUT",
+                {"preferences": {"personalization": {"enabled": True, "tone_enabled": True},
+                                 "conversation": {"tone": "professional"}}},
+            )
+            self.assertEqual(save_b["status"], 200, save_b["body"])
             profile_b = self.api_json(page_b, "/api/member/me")
             self.assertEqual(profile_b["status"], 200)
             self.assertEqual(profile_b["body"]["member"]["email"], email_b)
             prefs_b = profile_b["body"]["member"].get("preferences") or {}
-            self.assertNotEqual(prefs_b.get("personalization", {}).get("enabled"), False)
+            self.assertTrue(prefs_b["personalization"]["enabled"])
+            self.assertEqual(prefs_b["conversation"]["tone"], "professional")
+
+            # Member A can save emergency details only with explicit consent.
+            synthetic_emergency = {
+                "full_name": "Synthetic Member A",
+                "callback_number": "+1 555 010 0101",
+                "street_address": "100 Test Avenue",
+                "unit": "Unit 2",
+            }
+            denied_emergency = self.api_json(
+                page_a, "/api/member/emergency-profile", "PUT",
+                {"profile": synthetic_emergency, "consented": False},
+            )
+            self.assertEqual(denied_emergency["status"], 403, denied_emergency["body"])
+            saved_emergency = self.api_json(
+                page_a, "/api/member/emergency-profile", "PUT",
+                {"profile": synthetic_emergency, "consented": True},
+            )
+            self.assertEqual(saved_emergency["status"], 200, saved_emergency["body"])
 
             # The first browser context must continue to resolve only member A.
             profile_a = self.api_json(page_a, "/api/member/me")
@@ -177,6 +204,28 @@ class MemberAcceptance(unittest.TestCase):
             self.assertEqual(profile_a["body"]["member"]["email"], email_a)
             self.assertFalse(
                 profile_a["body"]["member"]["preferences"]["personalization"]["enabled"]
+            )
+            self.assertEqual(
+                profile_a["body"]["emergency_profile"]["street_address"],
+                "100 Test Avenue",
+            )
+            self.assertEqual(
+                profile_b["body"].get("emergency_profile"),
+                None,
+            )
+            self.assertEqual(
+                self.api_json(page_b, "/api/member/me")["body"].get("emergency_profile"),
+                None,
+            )
+
+            # Member A can revoke and erase its emergency profile.
+            deleted_emergency = self.api_json(
+                page_a, "/api/member/emergency-profile", "DELETE", {},
+            )
+            self.assertEqual(deleted_emergency["status"], 200, deleted_emergency["body"])
+            self.assertEqual(
+                self.api_json(page_a, "/api/member/me")["body"].get("emergency_profile"),
+                None,
             )
 
             # Sign-out invalidates the server-side session; fresh sign-in restores it.
