@@ -7,22 +7,22 @@ company Concierge messages; replies are stored as untrusted data and never run.
 """
 from __future__ import annotations
 
+import ipaddress
 import json
 import os
 import time
 import uuid
 from typing import Any
+from urllib.parse import urlsplit
 
 import database
-import member_accounts
-import business_tenants
 from central_concierge_connector import (
     CentralConciergeConnector,
     ConnectorError,
     MESSAGE_TYPES,
+    validate_peer_url,
 )
 
-PEERS_ENV = "GREENCO_FEDERATION_PEERS_JSON"
 WORKER_ENABLED_ENV = "GREENCO_FEDERATION_WORKER_ENABLED"
 DEFAULT_BATCH_SIZE = 20
 DEFAULT_POLL_SECONDS = 15
@@ -54,42 +54,62 @@ class EnvironmentSecretProvider(SecretProvider):
         return value
 
 
-class EnvironmentPeerConfigProvider:
-    """Load owner-managed peer origins and host allow-lists from service config.
+def validate_peer_registration(company_id: str, base_url: str, allowed_hosts) -> dict:
+    """Normalize an owner-approved public HTTPS peer origin and exact host allow-list."""
+    try:
+        company_id = str(uuid.UUID(str(company_id)))
+    except (ValueError, TypeError, AttributeError):
+        raise FederationWorkerError("Federation peer company ID must be a UUID.") from None
+    if not isinstance(allowed_hosts, list) or not allowed_hosts or len(allowed_hosts) > 10:
+        raise FederationWorkerError("Provide between one and ten exact approved hostnames.")
+    hosts = []
+    for item in allowed_hosts:
+        if not isinstance(item, str) or not item.strip():
+            raise FederationWorkerError("Approved hostnames must be non-empty text.")
+        host = item.strip().lower().rstrip(".")
+        try:
+            ipaddress.ip_address(host)
+            raise FederationWorkerError("Peer hostnames must be DNS names, not IP literals.")
+        except ValueError:
+            pass
+        if host == "localhost" or host.endswith((".localhost", ".local", ".internal")):
+            raise FederationWorkerError("Local and internal hostnames are not allowed.")
+        if len(host) > 253 or not all(
+            part and len(part) <= 63 and part[0].isalnum() and part[-1].isalnum()
+            and all(ch.isalnum() or ch == "-" for ch in part)
+            for part in host.split(".")
+        ):
+            raise FederationWorkerError("An approved hostname is invalid.")
+        if host not in hosts:
+            hosts.append(host)
+    origin = validate_peer_url(base_url, hosts)
+    parsed = urlsplit(origin)
+    return {
+        "company_id": company_id,
+        "base_url": origin,
+        "allowed_hosts": hosts,
+        "concierge_id": "bizconcierge-" + company_id,
+        "secret_name": "GREENCO_FEDERATION_TOKEN_" + company_id.replace("-", "").upper(),
+    }
 
-    The JSON contains no credentials. Each peer token is resolved separately
-    from a platform-managed environment secret named from its company UUID.
-    """
 
-    def __init__(self, environ=None):
-        self.environ = os.environ if environ is None else environ
+class DatabasePeerConfigProvider:
+    """Resolve active peer endpoints from the owner-managed registry."""
 
     def list_peers(self) -> dict[str, dict[str, Any]]:
-        raw = self.environ.get(PEERS_ENV, "").strip()
-        if not raw:
-            return {}
-        try:
-            parsed = json.loads(raw)
-        except (TypeError, json.JSONDecodeError):
-            raise FederationWorkerError("Federation peer configuration is invalid JSON.") from None
-        if not isinstance(parsed, dict):
-            raise FederationWorkerError("Federation peer configuration must be an object.")
+        with database.connection() as conn:
+            rows = conn.execute("""
+                SELECT company_id::text AS company_id, base_url, allowed_hosts
+                FROM central_federation_peers
+                WHERE status = 'active'
+                ORDER BY created_at ASC
+            """).fetchall()
         peers = {}
-        for raw_company_id, item in parsed.items():
-            try:
-                company_id = str(uuid.UUID(str(raw_company_id)))
-            except (ValueError, TypeError, AttributeError):
-                raise FederationWorkerError("Federation peer company ID must be a UUID.") from None
-            if not isinstance(item, dict) or set(item) != {"base_url", "allowed_hosts"}:
-                raise FederationWorkerError("Each peer must contain only base_url and allowed_hosts.")
-            hosts = item.get("allowed_hosts")
-            base_url = item.get("base_url")
-            if (not isinstance(base_url, str) or not isinstance(hosts, list) or not hosts
-                    or any(not isinstance(host, str) or not host.strip() for host in hosts)):
-                raise FederationWorkerError("Peer URL and non-empty hostname allow-list are required.")
+        for row in rows:
+            company_id = str(uuid.UUID(str(row["company_id"])))
             peers[company_id] = {
-                "base_url": base_url,
-                "allowed_hosts": list(dict.fromkeys(hosts)),
+                "base_url": row["base_url"],
+                "allowed_hosts": list(row["allowed_hosts"] or []),
                 "concierge_id": "bizconcierge-" + company_id,
                 "secret_name": "GREENCO_FEDERATION_TOKEN_" + company_id.replace("-", "").upper(),
             }
@@ -97,12 +117,24 @@ class EnvironmentPeerConfigProvider:
 
 
 def initialize():
-    """Create durable delivery and reply tables; safe to call repeatedly."""
+    """Create peer registry, durable delivery and reply tables; safe to call repeatedly."""
     with database.connection() as conn:
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS central_federation_peers (
+                company_id UUID PRIMARY KEY,
+                base_url VARCHAR(512) NOT NULL,
+                allowed_hosts TEXT[] NOT NULL,
+                status VARCHAR(16) NOT NULL DEFAULT 'active'
+                    CHECK (status IN ('active','revoked')),
+                registered_by VARCHAR(254) NOT NULL,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            )
+        """)
         conn.execute("""
             CREATE TABLE IF NOT EXISTS central_federation_delivery_queue (
                 queue_id BIGSERIAL PRIMARY KEY,
-                company_id UUID NOT NULL REFERENCES business_matrices(company_id) ON DELETE CASCADE,
+                company_id UUID NOT NULL REFERENCES central_federation_peers(company_id) ON DELETE CASCADE,
                 message_id UUID NOT NULL,
                 payload JSONB NOT NULL,
                 status VARCHAR(16) NOT NULL DEFAULT 'queued'
@@ -124,7 +156,7 @@ def initialize():
         """)
         conn.execute("""
             CREATE TABLE IF NOT EXISTS central_federation_peer_replies (
-                company_id UUID NOT NULL REFERENCES business_matrices(company_id) ON DELETE CASCADE,
+                company_id UUID NOT NULL REFERENCES central_federation_peers(company_id) ON DELETE CASCADE,
                 message_id UUID NOT NULL,
                 payload JSONB NOT NULL,
                 received_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -132,6 +164,64 @@ def initialize():
                 PRIMARY KEY (company_id, message_id)
             )
         """)
+
+
+
+def register_peer(company_id: str, base_url: str, allowed_hosts, actor_email: str,
+                  *, secret_provider=None):
+    """Register/activate a peer only after its credential exists in service secrets."""
+    actor = str(actor_email or "").strip().lower()
+    if not actor or len(actor) > 254 or "@" not in actor:
+        raise FederationWorkerError("An authenticated GreenCo administrator is required.")
+    peer = validate_peer_registration(company_id, base_url, allowed_hosts)
+    provider = secret_provider or EnvironmentSecretProvider()
+    token = provider.get_secret(peer["secret_name"])
+    if not isinstance(token, str) or not token.startswith("gcf_") or len(token) < 40:
+        raise FederationWorkerError("The peer credential is not valid in the service secret store.")
+    initialize()
+    with database.connection() as conn:
+        conn.execute("""
+            INSERT INTO central_federation_peers
+                (company_id, base_url, allowed_hosts, status, registered_by)
+            VALUES (%s::uuid, %s, %s, 'active', %s)
+            ON CONFLICT (company_id) DO UPDATE SET
+                base_url = EXCLUDED.base_url,
+                allowed_hosts = EXCLUDED.allowed_hosts,
+                status = 'active',
+                registered_by = EXCLUDED.registered_by,
+                updated_at = NOW()
+        """, (peer["company_id"], peer["base_url"], peer["allowed_hosts"], actor))
+    return {key: peer[key] for key in ("company_id", "base_url", "allowed_hosts", "concierge_id")}
+
+
+def list_registered_peers():
+    initialize()
+    with database.connection() as conn:
+        rows = conn.execute("""
+            SELECT company_id::text AS company_id, base_url, allowed_hosts, status,
+                   registered_by, created_at, updated_at
+            FROM central_federation_peers ORDER BY created_at ASC
+        """).fetchall()
+    return [dict(row) for row in rows]
+
+
+def revoke_peer(company_id: str, actor_email: str):
+    try:
+        company_id = str(uuid.UUID(str(company_id)))
+    except (ValueError, TypeError, AttributeError):
+        raise FederationWorkerError("Federation peer company ID must be a UUID.") from None
+    actor = str(actor_email or "").strip().lower()
+    if not actor or len(actor) > 254 or "@" not in actor:
+        raise FederationWorkerError("An authenticated GreenCo administrator is required.")
+    initialize()
+    with database.connection() as conn:
+        row = conn.execute("""
+            UPDATE central_federation_peers
+            SET status = 'revoked', registered_by = %s, updated_at = NOW()
+            WHERE company_id = %s::uuid AND status = 'active'
+            RETURNING company_id::text AS company_id
+        """, (actor, company_id)).fetchone()
+    return bool(row)
 
 
 class PostgresQueueStore:
@@ -306,7 +396,7 @@ def _connector_for(company_id: str, peer: dict, secret_provider: SecretProvider,
 def deliver_one(*, store=None, peer_provider=None, secret_provider=None,
                 connector_factory=CentralConciergeConnector, lease_seconds=DEFAULT_LEASE_SECONDS):
     store = store or PostgresQueueStore()
-    peer_provider = peer_provider or EnvironmentPeerConfigProvider()
+    peer_provider = peer_provider or DatabasePeerConfigProvider()
     secret_provider = secret_provider or EnvironmentSecretProvider()
     item = store.claim_next(lease_seconds)
     if not item:
@@ -386,9 +476,6 @@ def run_forever(*, interval_seconds=DEFAULT_POLL_SECONDS):
         raise FederationWorkerError("Federation worker is disabled; explicit service configuration is required.")
     if not isinstance(interval_seconds, int) or not 5 <= interval_seconds <= 300:
         raise FederationWorkerError("Worker interval must be between 5 and 300 seconds.")
-    database.initialize()
-    member_accounts.initialize()
-    business_tenants.initialize()
     initialize()
     while True:
         run_once()
@@ -408,6 +495,7 @@ def capability_report():
         "environment_secret_adapter": True,
         "worker_default_enabled": False,
         "deployed_background_worker": False,
+        "owner_admin_peer_registry": True,
         "live_peer_registration": False,
         "machine_commands": False,
         "payment_execution": False,
