@@ -135,14 +135,20 @@ def _collaboration_sequence(kind):
         return ["specialist_review", "isolated_module_build", "automated_tests",
                 "security_review", "human_acceptance", "integration_proposal"]
     return [
-        "media_researcher_finds_multiple_real_world_youtube_references_excludes_ai_generated_footage_and_records_provenance_timestamps_and_rights",
-        "video_specialist_profiles_current_renderer_and_feedback_evidence_against_independent_real_world_references",
-        "renderer_creates_two_independent_recreations_from_written_observations_without_copying_source_frames_or_creator_style",
-        "media_qa_plays_reference_and_attempts_a_and_b_in_synchronized_side_by_side_view_and_records_comparative_ratings",
-        "coding_ai_proposes_and_writes_a_scoped_renderer_or_pipeline_change",
-        "isolated_build_runs_reproducible_render_and_streaming_tests",
-        "media_qa_compares_blinded_before_after_frames_and_motion_sequences_against_real_world_references_not_ai_generated_reference_clips",
-        "record_quality_performance_and_regression_results",
-        "human_accepts_or_rejects_candidate",
-        "only_accepted_candidate_is_proposed_for_shared_integration"
+        "inventory_renderer_version_dependencies_fixed_inputs_and_prior_experiment_evidence",
+        "media_researcher_finds_multiple_verified_real_world_youtube_references_excludes_ai_generated_footage_and_records_provenance_timestamps_and_rights",
+        "video_specialist_extracts_neutral_scene_and_motion_observations_without_copying_source_frames_or_creator_style",
+        "run_and_record_baseline_render_quality_time_per_frame_fps_memory_and_streaming_metrics",
+        "diagnose_quality_motion_temporal_consistency_and_processing_bottlenecks_from_measured_evidence",
+        "coding_ai_proposes_a_narrow_scoped_renderer_or_pipeline_upgrade_with_expected_benefit_effort_and_regression_risks",
+        "implement_candidate_only_in_disposable_isolated_test_workspace_with_no_production_credentials",
+        "render_same_scene_twice_with_independent_seeds_or_controlled_variations_and_preserve_both_outputs",
+        "synchronized_reference_attempt_a_attempt_b_review_with_matched_playback_and_blinded_quality_ratings",
+        "measure_candidate_quality_and_processing_time_against_previous_verified_baseline_using_repeated_fixed_input_runs",
+        "retain_candidate_as_next_test_baseline_only_if_quality_gates_pass_and_speed_improves_or_has_a_documented_justified_tradeoff",
+        "reject_and_restore_previous_test_baseline_if_quality_regresses_tests_fail_or_results_are_not_reproducible",
+        "record_exact_code_revision_inputs_seeds_metrics_ratings_failure_modes_and_retain_or_revert_decision",
+        "repeat_diagnose_upgrade_dual_recreation_and_measurement_cycle_from_new_verified_baseline_until_acceptance_criteria_or_iteration_limit",
+        "human_reviews_candidate_before_shared_branch_integration",
+        "only_accepted_candidate_is_proposed_for_shared_integration_and_production_requires_separate_explicit_approval"
     ]
