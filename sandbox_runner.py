@@ -1,24 +1,22 @@
-"""Fail-closed Docker execution adapter for disposable program tests.
+"""Disposable Render Sandbox runner for untrusted generated Python.
 
-The web application must not execute generated code in-process. This adapter runs
-only when an operator has provisioned Docker, a locally cached digest-pinned image,
-and explicitly enabled the isolated worker. The container receives no network,
-no host filesystem, no Linux capabilities, a read-only root, and strict limits.
+The caller needs RENDER_API_KEY and RENDER_WORKSPACE_ID. The API key stays in the
+caller environment and is never forwarded into the guest. Every sandbox is created
+with deny-all egress, receives only one source file, has a bounded runtime, and is
+terminated after the result is collected. Execution remains disabled by default.
 """
 from __future__ import annotations
 
-import hashlib
+import asyncio
+import importlib.util
 import os
-import re
-import shutil
-import subprocess
 import tempfile
 from pathlib import Path
 
 MAX_SOURCE_BYTES = 100_000
 MAX_OUTPUT_BYTES = 64_000
-MAX_RUNTIME_SECONDS = 20
-PINNED_IMAGE = re.compile(r"^[A-Za-z0-9._/-]+@sha256:[a-f0-9]{64}$")
+SANDBOX_RUNTIME_SECONDS = 180
+GUEST_COMMAND_TIMEOUT_SECONDS = 30
 
 
 class SandboxUnavailable(RuntimeError):
@@ -30,63 +28,106 @@ class SandboxExecutionError(RuntimeError):
 
 
 def status() -> dict:
-    image = os.environ.get("SANDBOX_DOCKER_IMAGE", "").strip()
-    docker_ready = bool(shutil.which("docker") and PINNED_IMAGE.fullmatch(image))
+    try:
+        sdk_installed = importlib.util.find_spec("render") is not None
+    except (ImportError, ValueError):
+        sdk_installed = False
+    credentials = bool(os.environ.get("RENDER_API_KEY", "").strip()
+                       and os.environ.get("RENDER_WORKSPACE_ID", "").strip())
     enabled = os.environ.get("PROGRAM_SANDBOX_ENABLED", "").strip().lower() == "true"
     return {
-        "configured": docker_ready,
-        "enabled": enabled and docker_ready,
-        "runtime": "docker",
-        "network_access": False,
-        "host_filesystem_access": False,
-        "requires_digest_pinned_image": True,
-        "execution_enabled": enabled and docker_ready,
+        "provider": "render_sandboxes",
+        "sdk_installed": sdk_installed,
+        "credentials_configured": credentials,
+        "configured": sdk_installed and credentials,
+        "enabled": enabled and sdk_installed and credentials,
+        "network_policy": "deny-all",
+        "guest_receives_render_api_key": False,
+        "execution_enabled": enabled and sdk_installed and credentials,
+        "requires_owner_and_user_approval": True,
     }
 
 
-def execute_python(source: str, *, timeout: int = MAX_RUNTIME_SECONDS) -> dict:
-    """Execute one Python file in a disposable, no-network, resource-limited container."""
+async def _execute_async(source: str) -> dict:
+    from render import RenderAsync
+    from render.sandbox import SandboxExecExit, SandboxExecOutput
+
+    sandboxes = RenderAsync().sandboxes
+    sandbox = None
+    result = None
+    cleanup_error = None
+    with tempfile.TemporaryDirectory(prefix="greenco-sandbox-input-") as tmp:
+        local_source = Path(tmp) / "main.py"
+        local_source.write_text(source, encoding="utf-8")
+        try:
+            sandbox = await sandboxes.create(
+                timeout_seconds=SANDBOX_RUNTIME_SECONDS,
+                network_policy="deny-all",
+            )
+            await sandboxes.wait_until_running(sandbox.id, timeout_seconds=60)
+            await sandboxes.copy_to(sandbox.id, str(local_source), "/workspace/main.py")
+            command = (
+                "set -o pipefail; timeout -k 2 "
+                + str(GUEST_COMMAND_TIMEOUT_SECONDS)
+                + " python -I -B /workspace/main.py 2>&1 | head -c "
+                + str(MAX_OUTPUT_BYTES)
+            )
+            output = []
+            output_bytes = 0
+            exit_code = None
+            async for event in sandboxes.exec(sandbox.id, command):
+                if isinstance(event, SandboxExecOutput):
+                    chunk = str(event.data)
+                    remaining = MAX_OUTPUT_BYTES - output_bytes
+                    if remaining > 0:
+                        kept = chunk[:remaining]
+                        output.append(kept)
+                        output_bytes += len(kept.encode("utf-8", "replace"))
+                elif isinstance(event, SandboxExecExit):
+                    exit_code = event.exit_code
+            if exit_code is None:
+                raise SandboxExecutionError("Sandbox execution ended without a confirmed exit event.")
+            result = {
+                "status": "passed" if exit_code == 0 else "failed",
+                "exit_code": exit_code,
+                "output": "".join(output),
+                "network_policy": "deny-all",
+                "guest_received_render_api_key": False,
+                "sandbox_id": sandbox.id,
+                "deployment": "disabled",
+            }
+        finally:
+            if sandbox is not None:
+                try:
+                    await asyncio.wait_for(sandboxes.terminate(sandbox.id), timeout=15)
+                except Exception:
+                    cleanup_error = sandbox.id
+    if cleanup_error:
+        raise SandboxExecutionError(
+            "Sandbox result was collected but termination could not be confirmed for resource " + cleanup_error
+        )
+    if result is None:
+        raise SandboxExecutionError("Sandbox did not return a result.")
+    return result
+
+
+def execute_python(source: str) -> dict:
+    """Run source in a disposable Render microVM with all network egress denied."""
     current = status()
     if not current["enabled"]:
-        raise SandboxUnavailable("Isolated execution is disabled or its digest-pinned Docker runtime is unavailable.")
+        raise SandboxUnavailable(
+            "Render Sandboxes are not enabled. Configure the SDK, RENDER_API_KEY, "
+            "RENDER_WORKSPACE_ID and explicit PROGRAM_SANDBOX_ENABLED=true first."
+        )
     if not isinstance(source, str) or not source.strip():
         raise SandboxExecutionError("Source code is required.")
-    encoded = source.encode("utf-8")
-    if len(encoded) > MAX_SOURCE_BYTES:
+    if len(source.encode("utf-8")) > MAX_SOURCE_BYTES:
         raise SandboxExecutionError("Source code exceeds the sandbox size limit.")
-    if not isinstance(timeout, int) or timeout < 1 or timeout > MAX_RUNTIME_SECONDS:
-        raise SandboxExecutionError("Execution timeout is outside the permitted range.")
-    image = os.environ["SANDBOX_DOCKER_IMAGE"].strip()
-    docker = shutil.which("docker")
-    with tempfile.TemporaryDirectory(prefix="greenco-sandbox-") as tmp:
-        workspace = Path(tmp)
-        (workspace / "main.py").write_bytes(encoded)
-        command = [
-            docker, "run", "--rm", "--pull=never", "--network=none",
-            "--read-only", "--user=65534:65534", "--memory=192m",
-            "--cpus=0.5", "--pids-limit=32", "--cap-drop=ALL",
-            "--security-opt=no-new-privileges", "--tmpfs", "/tmp:rw,noexec,nosuid,size=8m",
-            "--mount", f"type=bind,src={workspace},dst=/workspace,readonly",
-            "--workdir", "/workspace", image, "python", "-I", "-B", "/workspace/main.py",
-        ]
-        try:
-            completed = subprocess.run(
-                command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE, timeout=timeout, check=False, shell=False,
-            )
-        except subprocess.TimeoutExpired:
-            raise SandboxExecutionError("Program exceeded the sandbox time limit.") from None
-        except OSError:
-            raise SandboxUnavailable("The isolated Docker runtime could not be started.") from None
-        stdout = completed.stdout[:MAX_OUTPUT_BYTES].decode("utf-8", "replace")
-        stderr = completed.stderr[:MAX_OUTPUT_BYTES].decode("utf-8", "replace")
-        return {
-            "status": "passed" if completed.returncode == 0 else "failed",
-            "exit_code": completed.returncode,
-            "stdout": stdout,
-            "stderr": stderr,
-            "source_sha256": hashlib.sha256(encoded).hexdigest(),
-            "network_access": False,
-            "host_filesystem_access": False,
-            "container_removed_after_run": True,
-        }
+    try:
+        return asyncio.run(_execute_async(source))
+    except SandboxUnavailable:
+        raise
+    except SandboxExecutionError:
+        raise
+    except Exception:
+        raise SandboxExecutionError("The isolated Render Sandbox operation failed; no deployment was performed.") from None
