@@ -112,6 +112,8 @@ def validate_brief(payload):
         raise ProjectValidationError("Provide a project brief.")
     title = _text(payload.get("title"), "Title", MAX_TITLE, required=True)
     description = _text(payload.get("description"), "Description", MAX_DESCRIPTION, required=True)
+    if "category" in payload and not isinstance(payload.get("category"), str):
+        raise ProjectValidationError("Category must be text.")
     category = _text(payload.get("category", "custom"), "Category", 48) or "custom"
     if not re.fullmatch(r"[a-z][a-z0-9_-]{0,47}", category):
         raise ProjectValidationError("Category must use lowercase letters, numbers, underscores or hyphens.")
@@ -196,7 +198,7 @@ def transition_project(member_id, project_id, new_status, note="", member_approv
         project_id = str(uuid.UUID(str(project_id)))
     except (ValueError, TypeError, AttributeError):
         raise ProjectValidationError("Invalid project reference.")
-    if new_status not in STATUSES:
+    if not isinstance(new_status, str) or new_status not in STATUSES:
         raise ProjectValidationError("Unsupported project status.")
     note = _text(note, "Note", 1000)
     with database.connection() as conn:
