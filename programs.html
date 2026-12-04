@@ -114,6 +114,8 @@
   finally{generate.disabled=false;}
  });
   const testButton=$("gc-test-source"),cancelButton=$("gc-cancel-test"),output=$("gc-sandbox-output");
+ let activeRunId=null;
+ const sleep=milliseconds=>new Promise(resolve=>window.setTimeout(resolve,milliseconds));
  async function watchRun(runId){
   for(let attempt=0;attempt<180;attempt++){
    const response=await fetch("/api/programs/sandbox-runs/"+runId,{cache:"no-store"});
