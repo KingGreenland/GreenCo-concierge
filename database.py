@@ -1224,7 +1224,7 @@ def create_program_sandbox_run(run_id, owner_email, artifact_id):
 
 def update_program_sandbox_run(run_id, owner_email, *, status, sandbox_id=None,
                                exit_code=None, output_text="", error_message=""):
-    allowed = {"requested", "running", "passed", "failed", "cleanup_unconfirmed"}
+    allowed = {"requested", "running", "cancellation_requested", "passed", "failed", "cancelled", "cleanup_unconfirmed"}
     if status not in allowed:
         raise ValueError("Unsupported sandbox run status")
     if len(output_text.encode("utf-8")) > 64_000:
@@ -1238,7 +1238,7 @@ def update_program_sandbox_run(run_id, owner_email, *, status, sandbox_id=None,
             SET sandbox_id = COALESCE(%s, sandbox_id),
                 status = %s, exit_code = %s, output_text = %s,
                 error_message = %s, updated_at = NOW(),
-                completed_at = CASE WHEN %s IN ('passed', 'failed', 'cleanup_unconfirmed')
+                completed_at = CASE WHEN %s IN ('passed', 'failed', 'cancelled', 'cleanup_unconfirmed')
                                     THEN NOW() ELSE completed_at END
             WHERE run_id = %s AND owner_email = %s
             RETURNING run_id, owner_email, artifact_id, sandbox_id, status,
@@ -1247,6 +1247,21 @@ def update_program_sandbox_run(run_id, owner_email, *, status, sandbox_id=None,
             (sandbox_id, status, exit_code, output_text, error_message, status, run_id, owner_email),
         ).fetchone()
 
+
+def request_program_sandbox_cancel(run_id, owner_email):
+    """Request cancellation without allowing one member to affect another's run."""
+    with connection() as conn:
+        return conn.execute(
+            """
+            UPDATE program_sandbox_runs
+            SET status = 'cancellation_requested', updated_at = NOW()
+            WHERE run_id = %s AND owner_email = %s
+              AND status IN ('requested', 'running')
+            RETURNING run_id, owner_email, artifact_id, sandbox_id, status,
+                      exit_code, output_text, error_message, created_at, updated_at, completed_at
+            """,
+            (run_id, owner_email),
+        ).fetchone()
 
 def get_program_sandbox_run(run_id, owner_email):
     with connection() as conn:
