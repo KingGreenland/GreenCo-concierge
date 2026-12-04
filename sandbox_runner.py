@@ -204,7 +204,10 @@ def run_code_job(job):
     except ImportError as exc:
         raise SandboxExecutionError("sandbox_sdk_missing") from exc
 
-    client = Render(token=config.api_key, owner_id=config.workspace_id)
+    try:
+        client = Render(token=config.api_key, owner_id=config.workspace_id)
+    except Exception as exc:
+        raise SandboxExecutionError("sandbox_client_error") from exc
     sandbox_id = None
     started = time.monotonic()
     stdout = []
