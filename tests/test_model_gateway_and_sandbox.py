@@ -72,7 +72,7 @@ class ModelGatewayTests(unittest.TestCase):
             model_gateway.generate_source(self.payload(provider_processing_approved=False))
 
     def test_generation_rejects_sensitive_data_classes(self):
-        for sensitivity in ("confidential", "regulated", "unknown"):
+        for sensitivity in ("internal", "confidential", "regulated", "unknown"):
             with self.subTest(sensitivity=sensitivity):
                 with self.assertRaises(PermissionError):
                     model_gateway.generate_source(self.payload(data_sensitivity=sensitivity))
