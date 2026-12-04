@@ -40,3 +40,7 @@ The commercial module creates its PostgreSQL tables idempotently when a member r
 
 ## Expiry reporting
 - Member and owner license listings report an active entitlement as `expired` when its expiry timestamp has passed; permission checks already reject it at the database layer.
+
+## Owner audit visibility
+- The owner-only member commercial endpoint also returns the member's identity audit events (registration, sign-in, license changes, activity authorization/denial, passkey and communication associations).
+- The owner dashboard renders these events alongside licenses and commercial attribution. Customer sessions cannot request another member's audit records.
