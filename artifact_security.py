@@ -115,11 +115,11 @@ def scan_with_clamd(data: bytes) -> str:
                 # We deliberately use z-framing above, so clamd terminates its
                 # response with NUL (not newline). Accept either terminator for
                 # compatibility, but never wait for the socket to close.
-                if b"\\x00" in reply or b"\\n" in reply:
+                if b"\x00" in reply or b"\n" in reply:
                     break
     except OSError:
         raise ScannerUnavailable("Malware scanner is unreachable; upload remains blocked.") from None
-    result = bytes(reply).split(b"\\x00", 1)[0].split(b"\\n", 1)[0].rstrip(b"\\r").decode("ascii", "replace").strip()
+    result = bytes(reply).split(b"\x00", 1)[0].split(b"\n", 1)[0].rstrip(b"\r").decode("ascii", "replace").strip()
     if result.endswith(": OK"):
         return "clean"
     if "FOUND" in result:
