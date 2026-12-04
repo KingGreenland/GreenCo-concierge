@@ -7,6 +7,7 @@ Prompts and model outputs are never written to the usage ledger.
 from __future__ import annotations
 
 import json
+import ipaddress
 import os
 import socket
 import time
@@ -122,6 +123,8 @@ def _validate_config(config):
         raise GatewayDisabled("AI model service is not enabled and owner-approved.")
     if not all((config.provider_id, config.model_id, config.api_url, config.api_key)):
         raise GatewayDisabled("The approved model provider is not fully configured.")
+    if len(config.provider_id) > 80 or len(config.model_id) > 160 or len(config.api_url) > 2048 or len(config.api_key) > 4096:
+        raise GatewayDisabled("The approved model provider configuration exceeds safe limits.")
     if not config.allowed_hosts:
         raise GatewayDisabled("The model API host allowlist is not configured.")
     parsed = urlsplit(config.api_url)
@@ -135,6 +138,12 @@ def _validate_config(config):
         raise GatewayDisabled("The configured daily budget exceeds GreenCo's $300 approval ceiling.")
     if not config.input_rate_micros_per_million or not config.output_rate_micros_per_million:
         raise GatewayDisabled("Both input and output model prices must be configured.")
+    worst_case = int((
+        Decimal(config.max_input_tokens) * Decimal(config.input_rate_micros_per_million)
+        + Decimal(config.max_output_tokens) * Decimal(config.output_rate_micros_per_million)
+    ).to_integral_value(rounding=ROUND_CEILING) / Decimal(1_000_000))
+    if worst_case > config.max_request_micros:
+        raise GatewayDisabled("The approved per-request cap is below the maximum configured token cost.")
     return parsed
 
 
@@ -155,10 +164,11 @@ class HTTPJSONProvider:
         parsed = _validate_config(self.config)
         # Reject public-IP literals even if someone adds them to the host allowlist.
         try:
-            socket.inet_pton(socket.AF_INET, parsed.hostname)
-            raise GatewayDisabled("Model API IP literals are not accepted; use an approved HTTPS hostname.")
-        except OSError:
+            ipaddress.ip_address(parsed.hostname)
+        except ValueError:
             pass
+        else:
+            raise GatewayDisabled("Model API IP literals are not accepted; use an approved HTTPS hostname.")
         payload = {
             "provider": self.config.provider_id,
             "model": self.config.model_id,
@@ -284,7 +294,10 @@ def _cost_micros(input_tokens, output_tokens, config):
 
 
 def _reserve(member_id, project_id, config, request_id):
-    reservation = config.max_request_micros
+    reservation = int((
+        Decimal(config.max_input_tokens) * Decimal(config.input_rate_micros_per_million)
+        + Decimal(config.max_output_tokens) * Decimal(config.output_rate_micros_per_million)
+    ).to_integral_value(rounding=ROUND_CEILING) / Decimal(1_000_000))
     today = datetime.now(timezone.utc).date()
     with database.connection() as conn:
         conn.execute("""
@@ -333,8 +346,8 @@ def complete(member_id, project_id, messages):
     if not isinstance(messages, list) or not messages or len(messages) > 12:
         raise ValueError("A bounded message list is required.")
     encoded = json.dumps(messages, ensure_ascii=False).encode("utf-8")
-    if len(encoded) > MAX_PROMPT_BYTES:
-        raise ValueError("The project prompt exceeds the safe input limit.")
+    if len(encoded) > MAX_PROMPT_BYTES or len(encoded) > config.max_input_tokens:
+        raise ValueError("The project prompt exceeds the configured safe input limit.")
     request_id = uuid.uuid4()
     today, reservation = _reserve(member_id, project_id, config, request_id)
     started = time.monotonic()
