@@ -84,6 +84,13 @@ class MemberApiContractTests(unittest.TestCase):
         self.assertIn('member_identity.record_event(member_id, "activity.denied"', creator)
         self.assertIn('member_identity.record_event(member_id, "activity.authorized"', creator)
 
+    def test_owner_portal_has_member_license_and_commercial_controls(self):
+        admin = (ROOT / "admin.html").read_text(encoding="utf-8")
+        self.assertIn('id="memberPanel"', admin)
+        self.assertIn('id="memberLicenseForm"', admin)
+        self.assertIn("/api/admin/members/", admin)
+        self.assertIn("Signed agreement document reference", admin)
+
     def test_member_setup_documents_settings_and_limitations(self):
         docs = (ROOT / "MEMBER_ACCOUNT_SETUP.md").read_text(encoding="utf-8")
         self.assertIn("master personalization switch", docs)
