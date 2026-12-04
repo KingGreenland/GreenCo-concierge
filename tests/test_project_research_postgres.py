@@ -91,7 +91,7 @@ class ProjectResearchPostgresTests(unittest.TestCase):
         project_research.initialize()
         with database.connection() as conn:
             conn.execute("""
-                INSERT INTO research_provider_throttle(provider_id, last_requested_at)
+                INSERT INTO research_provider_throttle(provider_id, last_requested_at, in_flight, lease_expires_at)
                 VALUES ('arxiv', NOW(), TRUE, NOW() + INTERVAL '15 seconds')
                 ON CONFLICT(provider_id) DO UPDATE SET last_requested_at=NOW(), in_flight=TRUE, lease_expires_at=NOW() + INTERVAL '15 seconds'
             """)
