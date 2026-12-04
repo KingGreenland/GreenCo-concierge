@@ -288,8 +288,10 @@ def search_europe_pmc(query, limit=5):
             doi, url, license_url, open_access, item.get("abstractText", ""), license_name,
         )
         if result:
-            if open_access and not license_url:
-                result["rights_status"] = "open_access_license_unverified"
+            # _rights already distinguishes a known license label from an
+            # open-access flag with no license information. Do not overwrite
+            # verified CC license classifications merely because Europe PMC
+            # supplies the license as a label rather than a URL.
             results.append(result)
     return results
 
