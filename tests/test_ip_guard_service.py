@@ -91,7 +91,7 @@ class IndependentReviewerConfigurationTests(unittest.TestCase):
             "counsel_review_ref": "counsel-1",
             "implementation_verified": True,
             "owner_approval": True,
-            "jurisdictions": ["US"],
+            "jurisdictions": "US",
         }
         self.assertTrue(ip_guard_service.complete_for_model(case))
         case["owner_approval"] = "true"
