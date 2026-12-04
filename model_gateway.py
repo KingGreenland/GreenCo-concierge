@@ -74,7 +74,7 @@ def generate_source(payload: dict, *, opener=None) -> dict:
     if not isinstance(description, str) or not description.strip() or len(description) > MAX_PROMPT_CHARS:
         raise ModelGatewayError("Program description is empty or exceeds the allowed length.")
     language = payload.get("language", "python")
-    if language not in ALLOWED_LANGUAGES:
+    if not isinstance(language, str) or language not in ALLOWED_LANGUAGES:
         raise ModelGatewayError("The requested source language is not supported.")
     api_key = os.environ.get("OPENAI_API_KEY", "").strip()
     model = os.environ.get("OPENAI_MODEL", "").strip()
@@ -110,7 +110,6 @@ def generate_source(payload: dict, *, opener=None) -> dict:
         "instructions": system_prompt,
         "input": user_prompt,
         "max_output_tokens": 6000,
-        "store": False,
         "store": False,
     }, separators=(",", ":")).encode("utf-8")
     if len(body) > 24_000:
