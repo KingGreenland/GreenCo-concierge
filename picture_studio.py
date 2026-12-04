@@ -69,7 +69,8 @@ def create_observation_picture(
             row = bytearray()
             for x in range(width):
                 nx, ny = x / width, y / height
-                broad_texture = _fractal_noise(x, y, seed) - 0.5\n                grain = broad_texture * 2.2 + (_noise(x, y, seed + 101) - 0.5) * 0.8
+                broad_texture = _fractal_noise(x, y, seed) - 0.5
+                grain = broad_texture * 2.2 + (_noise(x, y, seed + 101) - 0.5) * 0.8
                 if y < horizon:
                     # Cool upper sky gradually warms near the horizon.
                     t = y / max(1, horizon)
@@ -104,7 +105,8 @@ def create_observation_picture(
                     # Lake with horizon reflection and restrained wind ripples.
                     t = (y - height * 0.69) / (height * 0.31)
                     reflection = max(0.0, 1 - abs(nx - 0.73) * 13) * max(0.0, 1 - t * 1.3)
-                    ripple_band = math.sin(y * 0.19 + x * 0.012 + _smooth_noise(x, y, 90, seed + 67) * 2.1)\n                    ripple = ripple_band * 1.6 + (_smooth_noise(x, y, 24, seed + 71) - 0.5) * 2.0
+                    ripple_band = math.sin(y * 0.19 + x * 0.012 + _smooth_noise(x, y, 90, seed + 67) * 2.1)
+                    ripple = ripple_band * 1.6 + (_smooth_noise(x, y, 24, seed + 71) - 0.5) * 2.0
                     r = 34 + 20 * t + 72 * reflection + ripple
                     g = 82 + 23 * t + 46 * reflection + ripple
                     b = 99 + 20 * t + 20 * reflection + ripple
