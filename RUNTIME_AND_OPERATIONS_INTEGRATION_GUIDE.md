@@ -33,7 +33,7 @@ Set these only after the owner reviews and approves sandbox usage costs:
 - `RENDER_SANDBOX_GROUP_ID` — the explicitly selected sandbox group
 - `PROGRAM_SANDBOX_ENABLED=true` — explicit feature flag
 
-The Render Sandboxes SDK is pinned at `render==1.5.0`. Sandboxes are billable resources; this branch does not create or run one automatically. A live run must be approved for cost first. The code is tested with mocked SDK events only until credentials and approval are supplied. Owner approval is the server-side `PROGRAM_SANDBOX_ENABLED=true` flag; each test also requires a separate user approval in the Program Studio.
+The Render Sandboxes SDK is pinned at `render==1.13.0` (Python 3.11+). Render Sandboxes is beta and has no private networking to other Render services/datastores; the guest receives no database or platform credentials. Sandboxes are billable resources; this branch does not create or run one automatically. A live run must be approved for cost first. The code is tested with mocked SDK events only until credentials and approval are supplied. Owner approval is the server-side `PROGRAM_SANDBOX_ENABLED=true` flag; each test also requires a separate user approval in the Program Studio.
 
 ### Malware scanning
 
