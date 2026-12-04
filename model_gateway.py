@@ -107,7 +107,7 @@ def load_config():
         provider_id=os.environ.get("MODEL_PROVIDER", "").strip().lower(),
         model_id=os.environ.get("MODEL_ID", "").strip(),
         api_url=os.environ.get("MODEL_API_URL", "").strip(),
-        api_key=os.environ.get("MODEL_API_KEY", ""),
+        api_key=os.environ.get("MODEL_API_KEY", "").strip(),
         allowed_hosts=allowed_hosts,
         daily_budget_micros=_money_micros("MODEL_DAILY_BUDGET_USD"),
         max_request_micros=_money_micros("MODEL_MAX_REQUEST_USD"),
@@ -131,7 +131,7 @@ def _validate_config(config):
     if not config.allowed_hosts:
         raise GatewayDisabled("The model API host allowlist is not configured.")
     parsed = urlsplit(config.api_url)
-    if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password or parsed.fragment:
+    if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password or parsed.fragment or parsed.query:
         raise GatewayDisabled("The model API URL must be a valid HTTPS endpoint.")
     if parsed.hostname.lower().rstrip(".") not in config.allowed_hosts:
         raise GatewayDisabled("The model API host is not in the owner-configured allowlist.")
@@ -405,6 +405,22 @@ def _reserve(member_id, project_id, config, request_id):
             INSERT INTO model_gateway_daily_budget(budget_date)
             VALUES (%s) ON CONFLICT (budget_date) DO NOTHING
         """, (today,))
+        if project_id is None:
+            raise ValueError("A member-owned project is required for AI assistance.")
+        owner = conn.execute("""
+            SELECT project_id FROM member_projects
+            WHERE project_id=%s::uuid AND member_id=%s::uuid FOR UPDATE
+        """, (project_id, member_id)).fetchone()
+        if owner is None:
+            raise ValueError("The project is not owned by this member.")
+        consent = conn.execute("""
+            SELECT consent_id FROM member_ai_consents
+            WHERE member_id=%s::uuid AND consent_version=%s AND scope='project_assistance'
+              AND provider_id=%s AND model_id=%s AND revoked_at IS NULL
+            ORDER BY granted_at DESC LIMIT 1 FOR UPDATE
+        """, (member_id, CONSENT_VERSION, config.provider_id, config.model_id)).fetchone()
+        if consent is None:
+            raise ConsentRequired("The member must opt in to this provider and model before project content is sent.")
         budget = conn.execute("""
             SELECT reserved_micros, spent_micros FROM model_gateway_daily_budget
             WHERE budget_date=%s FOR UPDATE
@@ -425,18 +441,22 @@ def _reserve(member_id, project_id, config, request_id):
 
 def _settle(request_id, today, reservation, status, input_tokens=0, output_tokens=0, cost_micros=0, latency_ms=None, error_code=None):
     with database.connection() as conn:
+        updated = conn.execute("""
+            UPDATE model_gateway_usage
+            SET status=%s, input_tokens=%s, output_tokens=%s, cost_micros=%s,
+                latency_ms=%s, error_code=%s
+            WHERE request_id=%s::uuid AND status='reserved'
+            RETURNING request_id
+        """, (status, input_tokens, output_tokens, cost_micros, latency_ms, error_code, request_id)).fetchone()
+        if updated is None:
+            return False
         conn.execute("""
             UPDATE model_gateway_daily_budget
             SET reserved_micros=GREATEST(0, reserved_micros-%s),
                 spent_micros=spent_micros+%s
             WHERE budget_date=%s
         """, (reservation, cost_micros, today))
-        conn.execute("""
-            UPDATE model_gateway_usage
-            SET status=%s, input_tokens=%s, output_tokens=%s, cost_micros=%s,
-                latency_ms=%s, error_code=%s
-            WHERE request_id=%s::uuid AND status='reserved'
-        """, (status, input_tokens, output_tokens, cost_micros, latency_ms, error_code, request_id))
+    return True
 
 
 def complete(member_id, project_id, messages):
