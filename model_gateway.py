@@ -473,6 +473,26 @@ def has_consent(member_id, scope="project_assistance"):
     return row is not None
 
 
+def has_active_consent(member_id, scope="project_assistance"):
+    """Return whether any current-version consent is active, even if AI is disabled.
+
+    This supports member-initiated revocation after an owner disables or changes
+    the provider. It never authorizes a model request; complete() still requires
+    provider/model-specific has_consent() and a fresh budget reservation.
+    """
+    if scope != "project_assistance":
+        return False
+    initialize()
+    with database.connection() as conn:
+        row = conn.execute("""
+            SELECT 1 FROM member_ai_consents
+            WHERE member_id=%s::uuid AND consent_version=%s AND scope=%s
+              AND revoked_at IS NULL
+            ORDER BY granted_at DESC LIMIT 1
+        """, (member_id, CONSENT_VERSION, scope)).fetchone()
+    return row is not None
+
+
 def _cost_micros(input_tokens, output_tokens, config):
     total = (
         Decimal(input_tokens) * Decimal(config.input_rate_micros_per_million) / Decimal(1_000_000)
