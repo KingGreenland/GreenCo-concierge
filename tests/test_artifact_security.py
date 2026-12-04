@@ -1,5 +1,8 @@
 import hashlib
 import os
+import socketserver
+import struct
+import threading
 import unittest
 from unittest.mock import patch
 
@@ -41,6 +44,44 @@ class ArtifactSecurityTests(unittest.TestCase):
         with patch("artifact_security.scan_with_clamd", return_value="clean"):
             with self.assertRaisesRegex(guard.ArtifactSecurityError, "does not match"):
                 guard.inspect_upload("photo.png", "image/png", b"not a png")
+
+
+    def test_clamd_instream_protocol_sends_framed_content(self):
+        received = {"command": b"", "payload": b""}
+
+        class Handler(socketserver.StreamRequestHandler):
+            def handle(self):
+                received["command"] = self.rfile.read(10)
+                chunks = []
+                while True:
+                    header = self.rfile.read(4)
+                    if len(header) != 4:
+                        break
+                    size = struct.unpack("!I", header)[0]
+                    if size == 0:
+                        break
+                    chunks.append(self.rfile.read(size))
+                received["payload"] = b"".join(chunks)
+                self.wfile.write(b"stream: OK\\n")
+
+        class Server(socketserver.TCPServer):
+            allow_reuse_address = True
+
+        server = Server(("127.0.0.1", 0), Handler)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            with patch.dict(os.environ, {
+                "CLAMD_HOST": "127.0.0.1",
+                "CLAMD_PORT": str(server.server_address[1]),
+            }):
+                self.assertEqual(guard.scan_with_clamd(b"protocol-test"), "clean")
+            self.assertEqual(received["command"], b"zINSTREAM\\0")
+            self.assertEqual(received["payload"], b"protocol-test")
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join(timeout=2)
 
     def test_scanner_status_reports_fail_closed_when_unconfigured(self):
         with patch.dict(os.environ, {"CLAMD_HOST": ""}, clear=False):
