@@ -90,8 +90,8 @@ def _recommend(kind, stage):
         "duplicate_work": "Compare branches and module contracts; consolidate only after preserving history.",
         "stale_status": "Correct UI/docs/status claims to match verified capability.",
         "operational_gap": "Add monitoring, recovery, backup/restore and operational runbooks.",
-        "video_quality_gap": "Research visual references and measurable image-quality defects; propose controlled renderer experiments.",
-        "motion_realism_gap": "Analyze motion continuity, acceleration, gait/physics cues and temporal consistency; design measurable movement tests.",
+        "video_quality_gap": "Research real-world YouTube footage (never AI-generated footage) as independent ground truth; record provenance, timestamps and rights status, then propose controlled renderer experiments.",
+        "motion_realism_gap": "Use multiple real-world YouTube references, never AI-generated clips, to analyze motion continuity, acceleration, gait/physics cues and temporal consistency; design measurable movement tests.",
         "render_performance_gap": "Profile render time, memory and frame throughput; optimize without regressing visual quality.",
         "streaming_pipeline_gap": "Measure encoding, buffering, frame pacing and delivery latency; propose streaming pipeline improvements.",
         "feedback_loop_gap": "Compare controlled render versions, capture reviewer ratings and metrics, and produce evidence-backed next experiments."
@@ -135,11 +135,11 @@ def _collaboration_sequence(kind):
         return ["specialist_review", "isolated_module_build", "automated_tests",
                 "security_review", "human_acceptance", "integration_proposal"]
     return [
-        "media_researcher_collects_references_and_defines_quality_metrics",
-        "video_specialist_profiles_current_renderer_and_feedback_evidence",
+        "media_researcher_finds_multiple_real_world_youtube_references_excludes_ai_generated_footage_and_records_provenance_timestamps_and_rights",
+        "video_specialist_profiles_current_renderer_and_feedback_evidence_against_independent_real_world_references",
         "coding_ai_proposes_and_writes_a_scoped_renderer_or_pipeline_change",
         "isolated_build_runs_reproducible_render_and_streaming_tests",
-        "media_qa_compares_blinded_before_after_frames_and_motion_sequences",
+        "media_qa_compares_blinded_before_after_frames_and_motion_sequences_against_real_world_references_not_ai_generated_reference_clips",
         "record_quality_performance_and_regression_results",
         "human_accepts_or_rejects_candidate",
         "only_accepted_candidate_is_proposed_for_shared_integration"
