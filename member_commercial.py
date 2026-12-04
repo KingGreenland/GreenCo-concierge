@@ -89,7 +89,14 @@ def ensure_member(member_id):
             ) VALUES (%s::uuid,%s::uuid,%s,'active',%s::jsonb,'system:registration','system:free-baseline')
             RETURNING license_id::text AS license_id
         """, (str(uuid.uuid4()), str(member_id), BASE_LICENSE, json.dumps(BASE_PERMISSIONS)))
-    return row["license_id"]
+    license_id = row["license_id"]
+    try:
+        import member_identity
+        member_identity.record_event(member_id, "license.assigned", "license", license_id,
+                                     {"license_code": BASE_LICENSE, "approval_ref": "system:free-baseline"})
+    except ImportError:
+        pass
+    return license_id
 
 
 def list_licenses(member_id):
@@ -234,6 +241,7 @@ def record_commercial_event(member_id, idempotency_key, event_type, source_type,
         """, (event_id, str(member_id), idempotency_key, event_type, source_type,
               str(source_ref)[:180] if source_ref else None, license_id, gross,
               base, commission, currency, encoded)).fetchone()
+        created = bool(row)
         if row:
             event_id = row["event_id"]
         else:
@@ -242,13 +250,14 @@ def record_commercial_event(member_id, idempotency_key, event_type, source_type,
                 WHERE member_id=%s::uuid AND idempotency_key=%s
             """, (str(member_id), idempotency_key)).fetchone()
             event_id = existing["event_id"]
-    try:
-        import member_identity
-        member_identity.record_event(member_id, "business.transaction.associated",
-                                     "commercial_event", event_id,
-                                     {"event_type": event_type, "source_type": source_type})
-    except ImportError:
-        pass
+    if created:
+        try:
+            import member_identity
+            member_identity.record_event(member_id, "business.transaction.associated",
+                                         "commercial_event", event_id,
+                                         {"event_type": event_type, "source_type": source_type})
+        except ImportError:
+            pass
     return event_id
 
 
