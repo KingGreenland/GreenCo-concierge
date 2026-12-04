@@ -1,7 +1,7 @@
-"""Local-only browser smoke and navigation tests.
-The server is a subprocess with no production credentials or database.
-Outbound browser requests are blocked. Tests never submit forms or activate
-payments, trading, email sending, or plant-control actions.
+"""Local-only browser smoke and authenticated acceptance tests.
+The server uses an ephemeral PostgreSQL service and a disposable test account.
+Outbound browser requests are blocked. No real payment, trading, email delivery,
+external provider, or plant-control action is invoked.
 """
 from __future__ import annotations
 import json, os, socket, subprocess, sys, time, unittest
@@ -54,7 +54,7 @@ class BrowserAcceptance(unittest.TestCase):
         cls.pw = sync_playwright().start()
         cls.browser = cls.pw.chromium.launch(headless=True)
         cls.report = {"environment":"local-isolated-test-server","outbound_network":"blocked",
-            "forms_submitted":False,"external_actions":"not invoked","pages":[],"links":[],
+            "forms_submitted":"disposable-test-only","external_actions":"not invoked","pages":[],"links":[],
             "controls":[],"javascript_errors":[]}
 
     @classmethod
