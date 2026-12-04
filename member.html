@@ -194,6 +194,7 @@ function renderProjects(projects){
   const fileArea=node("div",undefined,"project-files");
   fileArea.hidden=true;
   fileArea.append(node("strong","Project files and references"));
+  fileArea.append(node("p","Images, PDFs, Office documents, text/code and common CAD files are supported. Maximum 10 MB per file. New uploads stay private and quarantined until malware scanning is available; they are not sent to AI or executed.","project-meta"));
   const fileList=node("ul");
   fileList.setAttribute("aria-live","polite");
   fileArea.append(fileList);
