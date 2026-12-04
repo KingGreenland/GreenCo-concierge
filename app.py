@@ -1665,7 +1665,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path in ("/api/member/register", "/api/member/login", "/api/member/logout",
                     "/api/member/password/forgot", "/api/member/password/reset", "/api/member/password/recover",
-                    "/api/member/recovery-codes", "/api/member/recovery/export", "/api/member/recovery/restore/inspect", "/api/member/evolution/proposals", "/api/member/evolution/approve", "/api/member/connectivity/suggestions"):
+                    "/api/member/recovery-codes", "/api/member/recovery/export", "/api/member/recovery/restore/inspect", "/api/member/recovery/restore/apply", "/api/member/evolution/proposals", "/api/member/evolution/approve", "/api/member/connectivity/suggestions"):
             if rate_limited(self.client_address[0]):
                 self.member_json_response(429, {"error": "Please pause briefly before trying again."})
                 return
@@ -1773,7 +1773,7 @@ class Handler(BaseHTTPRequestHandler):
                 if not member_id:
                     self.member_json_response(401, {"error": "Sign in to your personal Concierge"})
                     return
-                payload = self.read_json(90 * 1024 * 1024 if path == "/api/member/recovery/restore/inspect" else 12000)
+                payload = self.read_json(90 * 1024 * 1024 if path in ("/api/member/recovery/restore/inspect", "/api/member/recovery/restore/apply") else 12000)
                 if not isinstance(payload, dict):
                     raise ValueError("Invalid request.")
                 if path == "/api/member/recovery/export":
@@ -1846,6 +1846,49 @@ class Handler(BaseHTTPRequestHandler):
                             "commercial_records": len(staged["state"].get("commercial_events", [])),
                         },
                         "warning": "This inspection does not overwrite live data. Current server-side licenses and permissions remain authoritative.",
+                    })
+                    return
+                if path == "/api/member/recovery/restore/apply":
+                    if payload.get("confirm_restore") is not True:
+                        self.member_json_response(400, {"error": "Explicit confirmation is required before applying recovered settings"})
+                        return
+                    if not member_accounts.verify_member_password(member_id, payload.get("current_password")):
+                        self.member_json_response(403, {"error": "Confirm your current password before applying recovery"})
+                        return
+                    encoded = payload.get("package_base64")
+                    if not isinstance(encoded, str) or len(encoded) > 90 * 1024 * 1024:
+                        self.member_json_response(400, {"error": "A valid recovery archive is required"})
+                        return
+                    try:
+                        package = base64.b64decode(encoded, validate=True)
+                    except Exception:
+                        self.member_json_response(400, {"error": "Recovery archive encoding is invalid"})
+                        return
+                    identity = member_identity.identity_summary(member_id)
+                    staged = concierge_recovery.restore_package(
+                        package, payload.get("recovery_secret"), member_id, True,
+                        payload.get("device_profile"), payload.get("workloads", []),
+                    )
+                    if staged["manifest"]["concierge_id"] != identity["concierge_id"]:
+                        self.member_json_response(403, {"error": "Recovery archive does not match this assigned Concierge"})
+                        return
+                    profile = staged["state"].get("profile", {})
+                    preferences = profile.get("preferences") if isinstance(profile, dict) else None
+                    if not isinstance(preferences, dict):
+                        self.member_json_response(400, {"error": "The archive contains no restorable profile preferences"})
+                        return
+                    saved = member_accounts.update_preferences(member_id, preferences)
+                    if saved is None:
+                        self.member_json_response(404, {"error": "Member account could not be found"})
+                        return
+                    member_identity.record_event(member_id, "profile.updated", "recovery_restore",
+                                                 staged["manifest"]["created_at"], {"restored_sections": ["profile.preferences"]})
+                    self.member_json_response(200, {
+                        "restored": True,
+                        "restored_sections": ["profile.preferences"],
+                        "preserved_server_authoritative": ["User ID", "Concierge ID", "licenses", "commercial attribution"],
+                        "execution_plan": staged["execution_plan"],
+                        "warning": "Only supported profile preferences were restored. Licenses, commercial records, project files, messages and hosted AI models remain managed by their authoritative services.",
                     })
                     return
                 if path == "/api/member/recovery-codes":
