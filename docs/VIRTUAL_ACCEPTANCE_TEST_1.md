@@ -149,13 +149,15 @@ Previously verified head `816d7d66673909b31b3bd7235df43087ffe76842`:
 - Disposable PostgreSQL member acceptance: **PASS — 1 end-to-end scenario in 6.334 seconds**, including backup-code recovery (run `47380481440`).
 - CodeQL security analysis: **PASS** (run `47380481588`).
 
-The project API, project UI and expanded project tests were added after that passing head. On current head `ff01a1887e3e0b18829bbe0d78d7750ac15af609`, the four GitHub Actions runs are queued:
-- Regression tests: run `47382191568`.
-- Browser smoke: run `47382191498`.
-- CodeQL: run `47382191613`.
-- Disposable PostgreSQL member acceptance: run `47382191716`.
+The project API, project UI and expanded project tests were added after that passing head. The first project/evidence database run on head `1c28e1defa018b9a1c9a1cfdbf3e4f0595cdb818` completed the project persistence tests (**4 PASS**) and the member acceptance workflow exposed one fixture-message mismatch in the malware-negative test. The clean evidence persistence and scanner-unavailable tests passed. The malware test fixture was corrected to use the production scanner's rejection message.
 
-No result is claimed for these queued runs. The earlier passing results do not validate code added afterward. CodeQL success on the earlier revision does not mean all security risks are eliminated.
+The current verification candidate is head `843ecedc4372562c49ac0331c7ef0c5ac32e7953` on PR #77. Its GitHub Actions runs are queued:
+- Regression tests: run `47384087365`.
+- Browser smoke: run `47384087347`.
+- CodeQL: run `47384087393`.
+- Disposable PostgreSQL member acceptance (project DB, evidence DB and browser member scenarios): run `47384087798`.
+
+No result is claimed for these queued runs. Earlier successful checks do not validate changes made afterward. CodeQL success does not mean all security risks are eliminated.
 
 ## 3. Program-wide test queue
 
