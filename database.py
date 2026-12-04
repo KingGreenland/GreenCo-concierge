@@ -1076,12 +1076,12 @@ def list_ip_clearance_cases(limit=200):
 
 
 def update_ip_clearance_case(product_id, data, actor_type="administrator"):
-    if actor_type not in {"administrator", "independent_guard"}:
+    if not isinstance(actor_type, str) or actor_type not in {"administrator", "independent_guard"}:
         raise ValueError("Unsupported IP clearance actor type")
     if not isinstance(product_id, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,79}", product_id):
         raise ValueError("Invalid product reference")
-    if not isinstance(data, dict):
-        raise ValueError("IP clearance update must be an object")
+    if not isinstance(data, dict) or any(not isinstance(key, str) for key in data):
+        raise ValueError("IP clearance update must be an object with text keys")
     if actor_type == "administrator" and any(key.startswith("independent_review_") for key in data):
         raise ValueError("Only the separately authenticated independent reviewer may set its review fields")
     allowed_boolean = {
