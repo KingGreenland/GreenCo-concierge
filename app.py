@@ -25,6 +25,7 @@ import health_program
 import human_connection_flow
 import owner_auth
 import member_accounts
+import member_identity
 import concierge_evolution
 import connectivity_suggestions
 import email_service
@@ -61,7 +62,7 @@ ALLOWED_STATUSES = {"new", "reviewing", "waiting", "accepted", "closed"}
 PARTICIPATION_DISCLOSURE_VERSION = "setup-disclosure-1.2"
 ALLOWED_PARTICIPATION_STATUSES = {"pending", "reviewing", "agreement_required", "approved", "declined"}
 
-PRIVACY = """<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Privacy | GreenCo Concierge</title><body style="font:16px/1.7 system-ui;max-width:760px;margin:60px auto;padding:0 22px;color:#203328"><p><a href="/">← GreenCo Concierge</a></p><h1>Privacy notice</h1><p>The member portal supports individual accounts using password authentication. Member profiles and preferences are stored in the connected GreenCo database. Optional emergency profile details are encrypted with a separately configured server key. Email address verification and MFA are not yet implemented. Password reset links are sent only when GreenCo configures the outbound email service; members may also generate one-time backup recovery codes while signed in. Members can permanently delete their own account after re-entering their current password. Payment processing is not enabled. Online inquiry storage remains disabled until GreenCo completes configuration, testing and publication of its privacy contact details.</p><h2>When online inquiry intake is enabled</h2><p>GreenCo will collect the name, email address, area of interest and project message that a visitor submits, together with the submission time and inquiry status. This information will be used only to review, respond to and manage the inquiry.</p><p>Inquiry records are retained for 365 days from submission. Records older than 365 days are automatically deleted the next time the inquiry database is accessed; if the system is idle, cleanup may occur later. Status updates do not restart that period. Records may be retained longer only where required by law or necessary to establish, exercise or defend legal claims.</p><p>Before online intake is enabled, GreenCo will publish a privacy contact address for requests to access or delete inquiry information. Until then, the website form only prepares a message in the visitor's email application; the visitor chooses the recipient and sends it. The website does not receive or store that draft. The visitor's email provider may process it under its own privacy terms.</p><h2>Product participation registration</h2><p>When product participation registration is enabled, GreenCo will collect contact details, country, GreenCo product reference and name, optional product URL, sales platform, optional non-secret merchant/account, product/catalog and price/plan references, currency, and acknowledgement records. This information is used to review product eligibility and assess whether a supported transaction integration can be configured. The product's sales/transaction currency is recorded separately from its preferred payout currency. Registration is a setup request only; it does not authorize billing or payouts. An administrator may later record the accepting customer's email, external signature method and document reference, final terms hash, acceptance/effective/expiry timestamps and review note for a separately signed product agreement. A retention schedule and privacy contact covering registration and agreement records will be published before this registration is enabled.</p><p>Do not submit passwords, API keys, bank login details, payment-card details, private keys, sensitive personal information, or confidential materials through this website.</p><p><a href="/">Return to home</a></p></body></html>"""
+PRIVACY = """<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Privacy | GreenCo Concierge</title><body style="font:16px/1.7 system-ui;max-width:760px;margin:60px auto;padding:0 22px;color:#203328"><p><a href="/">← GreenCo Concierge</a></p><h1>Privacy notice</h1><p>The member portal supports individual accounts using password authentication and optional WebAuthn passkeys when the relying-party origin and domain are configured. A device may request its built-in face, fingerprint or PIN verification; GreenCo stores public passkey credentials and authentication audit records, never facial images, fingerprint templates or other biometric samples. Member profiles and preferences are stored in the connected GreenCo database. Optional emergency profile details are encrypted with a separately configured server key. Email address verification is not yet implemented. Password reset links are sent only when GreenCo configures the outbound email service; members may also generate one-time backup recovery codes while signed in. Members can permanently delete their own account after re-entering their current password. Payment processing is not enabled. Online inquiry storage remains disabled until GreenCo completes configuration, testing and publication of its privacy contact details.</p><h2>When online inquiry intake is enabled</h2><p>GreenCo will collect the name, email address, area of interest and project message that a visitor submits, together with the submission time and inquiry status. This information will be used only to review, respond to and manage the inquiry.</p><p>Inquiry records are retained for 365 days from submission. Records older than 365 days are automatically deleted the next time the inquiry database is accessed; if the system is idle, cleanup may occur later. Status updates do not restart that period. Records may be retained longer only where required by law or necessary to establish, exercise or defend legal claims.</p><p>Before online intake is enabled, GreenCo will publish a privacy contact address for requests to access or delete inquiry information. Until then, the website form only prepares a message in the visitor's email application; the visitor chooses the recipient and sends it. The website does not receive or store that draft. The visitor's email provider may process it under its own privacy terms.</p><h2>Product participation registration</h2><p>When product participation registration is enabled, GreenCo will collect contact details, country, GreenCo product reference and name, optional product URL, sales platform, optional non-secret merchant/account, product/catalog and price/plan references, currency, and acknowledgement records. This information is used to review product eligibility and assess whether a supported transaction integration can be configured. The product's sales/transaction currency is recorded separately from its preferred payout currency. Registration is a setup request only; it does not authorize billing or payouts. An administrator may later record the accepting customer's email, external signature method and document reference, final terms hash, acceptance/effective/expiry timestamps and review note for a separately signed product agreement. A retention schedule and privacy contact covering registration and agreement records will be published before this registration is enabled.</p><p>Do not submit passwords, API keys, bank login details, payment-card details, private keys, sensitive personal information, or confidential materials through this website.</p><p><a href="/">Return to home</a></p></body></html>"""
 
 TERMS = """<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Terms | GreenCo Concierge</title><body style="font:16px/1.7 system-ui;max-width:760px;margin:60px auto;padding:0 22px;color:#203328"><p><a href="/">← GreenCo Concierge</a></p><h1>Website terms</h1><p>This website provides general information about GreenCo Concierge and potential service areas. Descriptions are informational and do not constitute an offer, contract, guarantee, or professional legal, financial, medical or engineering advice.</p><p>Specific services, scope, fees, timing and deliverables must be agreed in writing before paid work begins. Research summaries and AI-assisted outputs may contain errors and should be independently checked before consequential use.</p><p>AI systems may support research and coordination but do not independently authorize spending, contracts or consequential external actions.</p><h2>Marketplace and vendor commission</h2><p>GreenCo's intended 5% share applies per transaction to income earned from programs/products created or materially adapted through GreenCo, including verified monetization through outside sales channels, and to sales through or attributable to the GreenCo site, Concierge, marketplace or vendor network, whether produced internally or supplied by an outside vendor. Unrelated and unattributed income is excluded. The exact scope, attribution and reporting duties must be set out in an accepted written agreement. The commission is not currently being collected: checkout, transaction tracking, payment splitting and vendor payouts remain inactive.</p><h2>Product release and intellectual property</h2><p>New products requiring GreenCo production, design or integration work must pass the documented security and intellectual-property release gate before production or public release. An AI reviewer can research and recommend but cannot replace qualified patent counsel or final human approval. The separate reviewer service is not represented as active until it is deployed and tested.</p><p>Online payments are not currently enabled. Do not send payment-card information through this website.</p><p>Use of this website must be lawful. Content may be updated as the business and services develop.</p><p><a href="/">Return to home</a></p></body></html>"""
 
@@ -480,6 +481,29 @@ class Handler(BaseHTTPRequestHandler):
             report["secure_transport"] = secure_concierge_transport.capability_report()
             self.json_response(200, report)
             return
+        if path in ("/api/member/identity", "/api/member/devices", "/api/member/audit"):
+            if not self.same_origin_request():
+                self.member_json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            try:
+                member_accounts.initialize()
+                member_identity.initialize()
+                member_id = self.member_id()
+                if not member_id:
+                    self.member_json_response(401, {"error": "Please sign in to your personal Concierge"})
+                    return
+                if path == "/api/member/identity":
+                    self.member_json_response(200, {
+                        "identity": member_identity.identity_summary(member_id),
+                        "devices": member_identity.list_passkeys(member_id),
+                    })
+                elif path == "/api/member/devices":
+                    self.member_json_response(200, {"devices": member_identity.list_passkeys(member_id)})
+                else:
+                    self.member_json_response(200, {"events": member_identity.list_events(member_id)})
+            except Exception:
+                self.member_json_response(503, {"error": "Your identity records are temporarily unavailable"})
+            return
         if path == "/api/member/me":
             if not self.same_origin_request():
                 self.member_json_response(403, {"error": "Cross-origin request rejected"})
@@ -491,8 +515,10 @@ class Handler(BaseHTTPRequestHandler):
                 if not member:
                     self.member_json_response(401, {"error": "Please sign in to your personal Concierge"})
                     return
+                member_identity.initialize()
+                identity = member_identity.identity_summary(member_id)
                 emergency = member_accounts.get_emergency_profile(member_id)
-                self.member_json_response(200, {"member": member, "emergency_profile": emergency})
+                self.member_json_response(200, {"member": member, "identity": identity, "emergency_profile": emergency})
             except Exception:
                 self.member_json_response(503, {"error": "Member profile service is unavailable"})
             return
@@ -887,6 +913,78 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlparse(self.path).path.rstrip("/")
+        if path.startswith("/api/member/passkeys/") and not re.fullmatch(r"/api/member/passkeys/[0-9a-f]{64}", path):
+            if not self.same_origin_request():
+                self.member_json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if rate_limited(self.client_address[0], bucket_name="passkey-auth", maximum=8):
+                self.member_json_response(429, {"error": "Too many passkey attempts. Please wait and try again."})
+                return
+            try:
+                member_accounts.initialize()
+                member_identity.initialize()
+                if path == "/api/member/passkeys/login/options":
+                    self.member_json_response(200, member_identity.authentication_options())
+                    return
+                if path == "/api/member/passkeys/login/verify":
+                    payload = self.read_json(16000)
+                    if not isinstance(payload, dict):
+                        raise ValueError("A valid passkey response is required.")
+                    member_id = member_identity.verify_authentication(payload.get("challenge_token"), payload.get("credential"))
+                    token = member_accounts.create_session(member_id)
+                    cookie = member_accounts.SESSION_COOKIE + "=" + token + "; Max-Age=" + str(member_accounts.SESSION_TTL_SECONDS) + "; Path=/; Secure; HttpOnly; SameSite=Strict"
+                    self.member_json_response(200, {"signed_in": True, "identity": member_identity.identity_summary(member_id)}, cookie)
+                    return
+                member_id = self.member_id()
+                if not member_id:
+                    self.member_json_response(401, {"error": "Sign in before enrolling or managing a passkey"})
+                    return
+                if path == "/api/member/passkeys/register/options":
+                    payload = self.read_json(2000)
+                    if not isinstance(payload, dict) or not member_accounts.verify_member_password(member_id, payload.get("current_password")):
+                        self.member_json_response(403, {"error": "Enter your current password to enroll a new passkey"})
+                        return
+                    self.member_json_response(200, member_identity.registration_options(member_id))
+                    return
+                if path == "/api/member/passkeys/register/verify":
+                    payload = self.read_json(16000)
+                    if not isinstance(payload, dict):
+                        raise ValueError("A valid passkey response is required.")
+                    result = member_identity.verify_registration(
+                        member_id, payload.get("challenge_token"),
+                        payload.get("credential"), payload.get("label", "This device")
+                    )
+                    self.member_json_response(201, result)
+                    return
+                self.member_json_response(404, {"error": "Passkey route not found"})
+            except (ValueError, PermissionError) as exc:
+                self.member_json_response(400, {"error": str(exc)})
+            except Exception:
+                self.member_json_response(503, {"error": "Passkey authentication is unavailable. Check HTTPS and passkey configuration."})
+            return
+        passkey_revoke = re.fullmatch(r"/api/member/passkeys/([0-9a-f]{64})", path)
+        if passkey_revoke:
+            if self.command != "DELETE":
+                self.member_json_response(405, {"error": "Method not allowed"})
+                return
+            if not self.same_origin_request():
+                self.member_json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            member_id = self.member_id()
+            if not member_id:
+                self.member_json_response(401, {"error": "Sign in to manage your passkeys"})
+                return
+            try:
+                payload = self.read_json(2000)
+                if not isinstance(payload, dict) or not member_accounts.verify_member_password(member_id, payload.get("current_password")):
+                    self.member_json_response(403, {"error": "Enter your current password to revoke a passkey"})
+                    return
+                member_identity.initialize()
+                removed = member_identity.revoke_passkey(member_id, passkey_revoke.group(1))
+                self.member_json_response(200 if removed else 404, {"revoked": bool(removed)})
+            except Exception:
+                self.member_json_response(503, {"error": "Passkey could not be revoked"})
+            return
         peer_message_match = re.fullmatch(r"/api/admin/federation/peers/([0-9a-fA-F-]{36})/messages", path)
         peer_revoke_match = re.fullmatch(r"/api/admin/federation/peers/([0-9a-fA-F-]{36})", path)
         peer_retry_match = re.fullmatch(r"/api/admin/federation/peers/([0-9a-fA-F-]{36})/messages/([0-9a-fA-F-]{36})/retry", path)
@@ -1436,6 +1534,9 @@ class Handler(BaseHTTPRequestHandler):
                     if not isinstance(payload, dict):
                         raise ValueError("Invalid account details.")
                     member_id = member_accounts.register(payload.get("email"), payload.get("password"), payload.get("full_name"))
+                    member_identity.initialize()
+                    member_identity.ensure_identity(member_id)
+                    member_identity.record_event(member_id, "signup")
                     token = member_accounts.create_session(member_id)
                     cookie = member_accounts.SESSION_COOKIE + "=" + token + "; Max-Age=" + str(member_accounts.SESSION_TTL_SECONDS) + "; Path=/; Secure; HttpOnly; SameSite=Strict"
                     self.member_json_response(201, {"created": True}, cookie)
@@ -1463,6 +1564,9 @@ class Handler(BaseHTTPRequestHandler):
                             ),
                         })
                         return
+                    member_identity.initialize()
+                    member_identity.ensure_identity(member_id)
+                    member_identity.record_event(member_id, "login")
                     token = member_accounts.create_session(member_id)
                     cookie = member_accounts.SESSION_COOKIE + "=" + token + "; Max-Age=" + str(member_accounts.SESSION_TTL_SECONDS) + "; Path=/; Secure; HttpOnly; SameSite=Strict"
                     self.member_json_response(200, {"signed_in": True}, cookie)
@@ -1507,6 +1611,9 @@ class Handler(BaseHTTPRequestHandler):
                     cookies = SimpleCookie()
                     cookies.load(self.headers.get("Cookie", ""))
                     token = cookies[member_accounts.SESSION_COOKIE].value if member_accounts.SESSION_COOKIE in cookies else ""
+                    member_id = self.member_id()
+                    if member_id:
+                        member_identity.record_event(member_id, "logout")
                     member_accounts.revoke_session(token)
                     cookie = member_accounts.SESSION_COOKIE + "=; Max-Age=0; Path=/; Secure; HttpOnly; SameSite=Strict"
                     self.member_json_response(200, {"signed_out": True}, cookie)
@@ -1577,6 +1684,7 @@ class Handler(BaseHTTPRequestHandler):
                     if not isinstance(payload, dict):
                         raise ValueError("Invalid preferences.")
                     saved = member_accounts.update_preferences(member_id, payload.get("preferences"))
+                    member_identity.record_event(member_id, "profile.updated", "profile")
                     self.member_json_response(200, {"preferences": saved})
                     return
                 if path == "/api/member/emergency-profile" and self.command == "PUT":
