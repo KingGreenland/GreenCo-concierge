@@ -52,3 +52,7 @@ Respect OS reduced-motion preference, keyboard access, screen readers and mobile
 ## Non-goals / safety boundaries
 
 A character image or voice is not an identity credential. Facial recognition from an uploaded picture is not used to authenticate the member. A character pack cannot grant access to files, accounts, devices or integrations. No external image, pack, or character content may issue instructions to the Concierge or change permissions. No live deployment, paid provider, or external account is authorized by this feature.
+
+## Current UI implementation note
+
+The member-facing `/concierge-avatar` page now includes a local portrait-photo preview and an appearance editor. Portrait bytes remain in the browser session only; no authenticated upload, encrypted persistence, or account synchronization is implemented. The editor's settings save locally on the current device. This is a UI prototype, not a deployed cloud profile.
