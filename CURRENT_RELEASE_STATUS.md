@@ -304,3 +304,17 @@ Do not merge/deploy the entire feature chain as an unreviewed production change.
 - Synced commission policy version 2.1 into the consolidated candidate. It now records the 5% per-transaction scope for GreenCo-created/materially adapted program income, including verifiable outside-channel monetization, and GreenCo platform-attributed sales from internal or outside vendors.
 - Added `PLATFORM_REVENUE_PARTICIPATION_DRAFT.md` as a non-binding counsel-review template covering program and vendor transaction schedules, attribution/reporting, refunds, provider settlement, IP, termination and jurisdiction-specific terms.
 - This is documentation only. No customer/vendor agreement has been signed; no billing, collection, transfer or payout is enabled.
+
+
+## December 4, 2026 — creator and federation reconciliation update
+
+- Consolidated candidate head before this status update: 7e60aba7dc1761f139fedc4dfff89e65d3fa50a9.
+- PR #33 is a draft, clean/mergeable against feature/business-operations-custom-development at 0391d0d0 (84 commits ahead, 0 behind; 29 changed files; 2,817 changed lines).
+- PR #34 points the same candidate directly at main and is draft/dirty: 369 commits ahead, 26 behind; 127 changed files; 15,156 changed lines. Main head is 7a426065. Do not merge or auto-rebase.
+- PR #28's distinct Business Operations intake was recovered into the candidate. It selects source mode, capabilities, target systems and desired file formats and creates a deterministic plan. It does not analyze image pixels, generate CAD files, run AutoCAD, execute workflows or control equipment.
+- PR #29/#30 Business Matrix, tenant, plant marketplace and federation contract modules are present in the candidate tree but not in the #26 base or main.
+- Central federation now has source for a durable queue, owner/admin peer registry and queue-management APIs. The worker is disabled and undeployed; no live peer credentials are configured. DNS/IP egress safeguards, two-company end-to-end tests, managed secret deployment, TLS verification and alerts remain open.
+- business_concierge_federation.py now aligns company UUID identity with the Business Matrix and signed connector, and produces bounded transport messages.
+- No exact-head regression or CodeQL run is confirmed for 7e60aba7. Earlier test/CodeQL success on 0a6e845 does not verify this newer code. The owner must trigger Actions or authorize a user-authenticated verification workflow before it can be marked tested.
+- Last recorded Render deployed commit remains adf890145e3d02b17b464e57754a200738d15957. No deployment was initiated. Render workspace is not selected in the connected session, so live service status, health-check path, backups and current deployed SHA remain unverified here.
+- No main merge, Render deployment, payment activation, spending, trade execution or physical machine control occurred. Financial Page/Investment Platform remains deferred until the master audit completion checklist passes or the owner explicitly changes sequence.
