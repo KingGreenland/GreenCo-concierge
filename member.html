@@ -268,6 +268,17 @@ function renderProjects(projects){
    finally{consentButton.disabled=!aiGatewayEnabled||(consentBox.checked===consentSaved);}
   },true);
   aiArea.append(consentButton);
+  const revokeButton=projectButton("Revoke saved AI consent",async()=>{
+   revokeButton.disabled=true;
+   try{
+    await api("/api/member/ai/consent","POST",{granted:false});
+    aiStatus.textContent="Saved AI processing consent revoked. No further project tasks will be sent under that consent.";
+    await refreshAI();
+   }catch(error){aiStatus.textContent=error.message;}
+   finally{revokeButton.disabled=!consentRevocable;}
+  });
+  revokeButton.hidden=true;
+  aiArea.append(revokeButton);
   const roleSelect=document.createElement("select");
   roleSelect.setAttribute("aria-label","Choose an AI specialist");
   const taskInput=document.createElement("textarea");
