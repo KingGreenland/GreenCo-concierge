@@ -53,7 +53,7 @@ Source presence does not prove that a provider, worker, device, payment rail or 
 
 ## Mandatory release gates
 
-1. Reconcile the candidate with all newer commits on `main`; GitHub comparison before the latest candidate edits showed the integration branch was seven commits behind main.
+1. Keep the candidate reconciled with `main`; the current verified comparison is 574 commits ahead and 0 behind. Recheck this before any merge.
 2. Obtain passing regression, browser smoke and CodeQL runs on the exact final candidate SHA.
 3. Resolve any remaining failing tests, dependency alerts, secret-scanning findings and route/UI/backend capability mismatches.
 4. Verify owner and member authentication, tenant isolation, account recovery and MFA requirements.
@@ -80,21 +80,20 @@ Source presence does not prove that a provider, worker, device, payment rail or 
 
 ## Current completion verdict
 
-**Not yet a finished deliverable.** The candidate contains a substantial integrated source stack and a unified navigation improvement, but exact-head CI is queued, mainline reconciliation is outstanding, and several external/provider/operational gates cannot be completed without owner-controlled credentials, approvals or infrastructure. Continue from this register; do not restart the project or claim unavailable capabilities are live.
+**Not yet a finished deliverable.** The candidate contains a substantial integrated source stack and unified navigation, and it is reconciled with `main` (574 ahead, 0 behind). Exact-head regression, browser smoke and CodeQL runs remain queued, repository visibility is public, Render remains suspended, and external/provider/operational gates remain open. Continue from this register; do not restart the project or claim unavailable capabilities are live.
 
 
-## Latest integration checkpoint — 2026-12-04
+## Latest verified checkpoint — 2026-12-04
 
-- Reconciled the candidate with the then-current `main` head `f561b814e14e8c708c293a93f99ab0be98751500` using a two-parent merge commit `98c84c66213cfd1dc8dbdd83ed5e20fae9561866`; GitHub comparison now reports the candidate 565 commits ahead and 0 behind `main` before this documentation-only follow-up.
-- The mainline payment research and proposed agent routing policy were synced into the candidate. The extra Business Operations regression coverage already present in the candidate was preserved.
-- Exact-head tests, browser smoke and CodeQL must still complete successfully before acceptance.
+- Candidate branch: `integration/unified-private-acceptance`; latest source candidate before this documentation refresh: `69f89581cfe25a0cea197b1fff8d9b6d2a2d156b`.
+- GitHub comparison: 574 commits ahead of `main`, 0 behind; merge base is `f561b814e14e8c708c293a93f99ab0be98751500`.
+- Repository visibility is **public**. The branch name does not make the repository private.
+- Exact-SHA Actions runs are queued, with no conclusion: regression run `47396812139`, browser smoke run `47396811947`, CodeQL run `47396811823`. Jobs are likewise queued; no pass is claimed.
+- Render service `greenco-concierge` (`srv-dc83l9tg1s2s738k9cfg`) is verified suspended by the user. It remains configured for `main`, auto-deploy enabled, health-check path blank and public inbound allowlist `0.0.0.0/0`. Do not resume it or push changes to `main`.
+- Render Postgres `greenco-concierge-db` is available on the Free plan and reports expiry `2027-01-01T16:10:58Z`; backup/restore evidence has not been verified.
+- The runtime release checklist remains open for CI, auth/tenant isolation, database backup and restore, ClamAV, provider/sandbox, federation, IP review, Stripe test-mode verification, full browser acceptance, and owner-approved deployment.
+- No live payment, paid provider usage, paid sandbox, purchase, trade, machine control, production deploy or public launch has been performed.
 
+## Current completion verdict
 
-## Latest audit update — 2026-12-04
-
-- Browser acceptance now covers additional public pages (Concierge widget, avatar studio, participation registration and admin shell) and asserts that owner-only IP clearance and complaint review pages return 401 without a session.
-- Full regression discovery now includes root-level test modules as well as the `tests/` package. Browser/Playwright checks run separately.
-- CI workflows now use per-workflow/per-branch concurrency cancellation and explicit job timeouts to prevent stale queued runs from accumulating.
-- The older federation status test mismatch is no longer present in the current source: the test expectation matches the honest `signed_connector_and_worker_source_present_but_not_live_paired` capability value. It still requires an actual passing CI result.
-- Current candidate `e35c383ee107217d2a5249a051856156221b0e98` is 573 commits ahead and zero behind `main`.
-- Current release verdict remains **not accepted** until exact-SHA regression, browser and CodeQL runs finish successfully and external configuration/recovery gates are verified.
+**Not accepted / not production-ready.** Continue from this checkpoint. Source presence and route prototypes are not evidence that external services are connected or that all user journeys work.
