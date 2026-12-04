@@ -1,3 +1,4 @@
+import hashlib
 import os
 import re
 from datetime import datetime, timezone
@@ -1156,8 +1157,13 @@ def create_program_artifact(data):
     required = ("artifact_id", "owner_email", "title", "language", "filename", "source_text", "source_sha256")
     if any(not isinstance(data.get(key), str) or not data[key].strip() for key in required):
         raise ValueError("Program artifact fields are incomplete")
-    if len(data["source_text"].encode("utf-8")) > 100_000:
+    encoded = data["source_text"].encode("utf-8")
+    if len(encoded) > 100_000:
         raise ValueError("Program artifact exceeds the storage limit")
+    if not re.fullmatch(r"[a-f0-9]{64}", data["source_sha256"].lower()):
+        raise ValueError("Program artifact checksum is invalid")
+    if not hashlib.sha256(encoded).hexdigest() == data["source_sha256"].lower():
+        raise ValueError("Program artifact checksum does not match its source")
     with connection() as conn:
         return conn.execute(
             """
