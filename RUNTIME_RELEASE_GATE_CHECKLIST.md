@@ -12,6 +12,7 @@ This checklist applies to the supervised program-generation, artifact delivery, 
 - [ ] Model usage is disabled unless the owner configures credentials and sets `MODEL_USAGE_ENABLED=true`.
 - [ ] Sandbox execution is disabled unless the owner configures the Render SDK credentials and sets `PROGRAM_SANDBOX_ENABLED=true`.
 - [ ] Sandbox uses deny-all egress, sends no Render API key to the guest, bounds execution/output, and confirms termination.
+- [ ] Program Studio asynchronous run creation, owner-scoped status polling, cancellation during execution, persisted cancelled state and sandbox termination cleanup pass on the exact candidate SHA.
 - [ ] Evidence uploads remain fail-closed when ClamAV is not configured or reachable.
 
 ## External configuration and live verification
