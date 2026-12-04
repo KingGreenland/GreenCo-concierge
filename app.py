@@ -1316,12 +1316,18 @@ class Handler(BaseHTTPRequestHandler):
                 return
             try:
                 member_id = self.member_id()
-                if member_id:
-                    member_commercial.ensure_member(member_id)
-                    required_permission = "creator.artifact" if path == "/api/creator/model" else "creator.plan"
-                    if not member_commercial.has_permission(member_id, required_permission):
-                        self.json_response(403, {"error": "Your current license does not include this Creator capability"})
-                        return
+                if not member_id:
+                    self.member_json_response(401, {"error": "Sign in to your personal Concierge before using Creator services"})
+                    return
+                member_commercial.ensure_member(member_id)
+                required_permission = "creator.artifact" if path == "/api/creator/model" else "creator.plan"
+                if not member_commercial.has_permission(member_id, required_permission):
+                    member_identity.record_event(member_id, "activity.denied", "creator", path,
+                                                  {"required_permission": required_permission})
+                    self.member_json_response(403, {"error": "Your current license does not include this Creator capability"})
+                    return
+                member_identity.record_event(member_id, "activity.authorized", "creator", path,
+                                              {"required_permission": required_permission})
                 if path == "/api/creator/model":
                     result = creator_agent.generate_openscad(payload)
                     if member_id:
