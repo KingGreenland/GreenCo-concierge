@@ -9,7 +9,7 @@ import sandbox_runner as sr
 
 def approved_config(**overrides):
     values = dict(
-        enabled=True, provider_approved=True, spend_approved=True,
+        enabled=True, provider_approved=True, spend_approved=True, worker_enabled=True,
         api_key="render-secret", workspace_id="tea-dc82m7mtlv9c73c8utug",
         group_id="sandbox-group-12345678", image_id="sbb-cph1rs3idesc73a2b2mg",
         plan="1c-2g", runtime_timeout_seconds=300,
