@@ -476,3 +476,12 @@ Group J remains **IN PROGRESS** pending exact-head regression, browser, PostgreS
 - Complaint intake/evidence storage remains disabled by default; no report is automatically sent to police, regulators or any third party.
 
 Group K remains **IN PROGRESS** until exact-head regression, browser, PostgreSQL and CodeQL results pass and any configured provider is separately verified in an approved non-production environment.
+
+
+## 2.14 Unified product candidate reconciliation — 2026-12-04
+
+The unified candidate is now `integration/unified-product-acceptance`, head `22969c867833c6f1cec08b2d1a9f2b043f400ec6`, with draft review PR #81. It combines the incoming member identity/project/recovery work with the unified homepage/Concierge navigation and Program Studio asynchronous sandbox/cancellation implementation. The branch is reconciled with current `main` (zero commits behind) and GitHub reports the draft PR mergeable. It remains unmerged and undeployed.
+
+The CI regression workflow was broadened from `tests/` only to repository-root plus package discovery using `python -m unittest discover -s . -p 'test_*.py' -v`, so root-level test modules are no longer silently excluded. All CI workflows are scoped to main/integration release lines and use per-workflow concurrency cancellation to supersede older queued runs.
+
+Exact-head regression, browser smoke, disposable PostgreSQL member acceptance and CodeQL were queued/pending when this section was written. No exact-head pass is claimed. The prior baseline passes in Sections 2.1–2.5 remain valid only for their recorded commits. The current full program remains IN PROGRESS.
