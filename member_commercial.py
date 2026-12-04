@@ -18,7 +18,7 @@ CODE_RE = re.compile(r"^[a-z][a-z0-9_.:-]{2,79}$")
 BASE_LICENSE = "greenco.concierge.member"
 BASE_PERMISSIONS = [
     "account.read", "account.update", "concierge.basic",
-    "workspace.read", "workspace.write", "license.read",
+    "workspace.read", "workspace.write", "business.matrix.create",\n    "communications.send", "creator.plan", "creator.artifact", "license.read",
     "billing.read", "activity.read",
 ]
 
