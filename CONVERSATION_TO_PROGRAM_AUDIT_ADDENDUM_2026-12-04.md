@@ -40,3 +40,20 @@ The audit found six requirement groups needing explicit master-register coverage
 The previous master register was broad but not fully explicit: the standalone product split, full media suite, exact Greenmail identity, game platform cost/SDK disclosure, advanced bidding safeguards, social-learning integration and one-click page/plugin builder needed clearer stable tracking. These records are now added. They are not evidence that the corresponding product capabilities are complete or live.
 
 The conversation inventory remains open to further reconciliation if additional prior decisions are found. Do not declare the program complete until all stable IDs are reconciled and the release checklist is satisfied.
+
+## Additional December 4 requirements — program protection, browser automation and recovery
+
+| ID | Requirement and source | Current implementation evidence | Remaining acceptance work |
+|---|---|---|---|
+| SEC-02 | A GreenCo-specific protection layer for uploaded/generated files, malware screening, integrity and program health. User requested this on 2026-12-04. | `artifact_security.py` validates filenames, blocks active-content/executable extensions and path traversal, checks declared file signatures, computes SHA-256 and uses ClamAV INSTREAM scanning. Complaint evidence is rejected unless a clean scan is returned. The health/status API reports scanner configuration. | Configure and deploy a separately managed ClamAV service; verify EICAR detection and clean-file acceptance; test scanner outage and oversized/malformed files; add alerting and an isolated quarantine/forensic workflow where appropriate. No scanner is currently configured or live. Complaint intake remains disabled. |
+| CREATE-08 | An automated browser layer incorporated into the Creator Agent for approved website and web-application tasks. User requested this on 2026-12-04. | `browser_automation.py` provides a provider-neutral task validator and injected-driver contract. Creator capability planning and the adapter registry now include guarded browser automation. It enforces exact HTTPS host allowlists, rejects private/loopback/reserved IPs and embedded credentials, requires per-step human approval for interactive actions, and blocks financial, publishing and destructive actions. | Connect a disposable isolated browser worker/driver; enforce DNS resolution pinning and network egress restrictions at the worker boundary; add session isolation, audit retention, browser artifact scanning, real-browser end-to-end tests and owner/user approval UI. Browser execution remains disabled. |
+| CORE-06 | Program-specific health monitoring and recoverability, including restoration after software, file or data failure. User requested this on 2026-12-04. | Existing `/health`, `/api/status`, scheduled uptime/dependency monitor, database connectivity probe and new artifact-integrity guard provide partial health evidence. | Complete database backup and restore drill, durable artifact versioning/recovery, deployment rollback rehearsal, incident alerts, worker/job recovery and a documented recovery-point/recovery-time objective. No verified restore drill or automated application recovery is claimed. |
+
+## Controlling recovery and security boundary
+
+- A successful hash check proves byte identity, not that a file is safe.
+- A configured scanner hostname is not proof that the ClamAV service is reachable or current.
+- A clean ClamAV result reduces risk but is not a guarantee against every malicious or novel file.
+- Browser host allowlists do not replace worker-level DNS/IP egress controls.
+- No file upload, browser action, database restore, deployment rollback or external account change may bypass authorization and owner-controlled release gates.
+- Keep complaint intake, browser execution, AI model calls, customer project intake and payment functions disabled until their respective security, privacy, runtime and approval gates pass.
