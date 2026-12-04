@@ -348,3 +348,8 @@ This remains disabled by default. No provider credentials, spend approval or liv
 ## Project research and source citations
 
 Member projects include a scholarly research panel backed by Crossref, arXiv and Europe PMC. Search results are saved as private project citations with DOI/source links, publication metadata, conservative license status and short abstract excerpts. The connectors do not fetch arbitrary URLs or full text; external source text remains untrusted and is not sent to the AI gateway. See [RESEARCH_CONNECTORS.md](RESEARCH_CONNECTORS.md).
+
+
+## Isolated code testing
+
+The member project workspace now includes a gated Python/JavaScript code-testing panel, a durable PostgreSQL job queue and a separate Render Sandboxes worker. Customer code is never run in the public web process. Sandboxes use deny-all network policy, fixed validation commands, bounded input/output/runtime and no GreenCo secrets. This remains disabled until owner approval, a private Render sandbox group, imported runtime image, compute plan and separate worker are configured. See [CODE_SANDBOX.md](CODE_SANDBOX.md).
