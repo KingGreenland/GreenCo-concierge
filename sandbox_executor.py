@@ -169,10 +169,11 @@ async def execute_python(source: str) -> dict:
         "output_truncated": False,
         "cleanup_confirmed": False,
     }
-    client = render_async()
-    sandboxes = client.sandboxes
+    sandboxes = None
 
     try:
+        client = render_async()
+        sandboxes = client.sandboxes
         sandbox = await sandboxes.create(
             plan=SANDBOX_PLAN,
             timeout_seconds=SANDBOX_RUNTIME_SECONDS,
