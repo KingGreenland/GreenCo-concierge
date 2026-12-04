@@ -327,3 +327,9 @@ Current boundary: project workspaces are implemented in the draft candidate; mod
 - [ ] Live provider sandbox tests and privacy/security review before enabling customer AI processing.
 
 Next code focus after the gateway foundation: Stage 4 research/source connectors, with source citations, licensing metadata, prompt-injection-resistant retrieval and no external instructions treated as trusted policy.
+
+
+### Stage 3 follow-up — member consent controls
+- [x] Expose active saved consent separately from current provider/model authorization.
+- [x] Allow members to revoke saved project-assistance consent while the model gateway is disabled or provider configuration changes.
+- [x] Add HTTP and PostgreSQL regression coverage; exact-head CI remains pending.
