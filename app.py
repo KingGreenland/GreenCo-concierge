@@ -42,6 +42,7 @@ import central_federation_worker
 import finance_data
 import finance_monetization
 import digital_payment_flow
+import financial_funding_policy
 from dataclasses import asdict
 from program_creation_ai import ProgramRequestError, ProgramSafetyBlock, create_program_plan
 
@@ -226,6 +227,12 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path == "/api/finance/digital-payment-flow":
             self.json_response(200, digital_payment_flow.digital_payment_flow_status())
+            return
+        if path == "/api/finance/funding-policy":
+            self.json_response(200, financial_funding_policy.investment_funding_policy())
+            return
+        if path == "/api/finance/sales-checkout-policy":
+            self.json_response(200, financial_funding_policy.sales_checkout_policy())
             return
         if path == "/api/finance/monetized-quote":
             params = parse_qs(urlparse(self.path).query)
