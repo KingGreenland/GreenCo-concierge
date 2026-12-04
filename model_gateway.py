@@ -25,6 +25,7 @@ CONSENT_VERSION = "member-ai-processing-1.0"
 MAX_PROMPT_BYTES = 48_000
 MAX_OUTPUT_CHARS = 100_000
 MAX_DAILY_BUDGET_USD = Decimal("300.00")
+SUPPORTED_PROVIDERS = frozenset(("custom_json", "openai", "anthropic"))
 
 
 class GatewayError(RuntimeError):
@@ -121,6 +122,8 @@ def load_config():
 def _validate_config(config):
     if not (config.enabled and config.provider_approved and config.spend_approved):
         raise GatewayDisabled("AI model service is not enabled and owner-approved.")
+    if config.provider_id not in SUPPORTED_PROVIDERS:
+        raise GatewayDisabled("The selected model provider does not have an installed adapter.")
     if not all((config.provider_id, config.model_id, config.api_url, config.api_key)):
         raise GatewayDisabled("The approved model provider is not fully configured.")
     if len(config.provider_id) > 80 or len(config.model_id) > 160 or len(config.api_url) > 2048 or len(config.api_key) > 4096:
@@ -149,7 +152,7 @@ class _NoRedirect(HTTPRedirectHandler):
         return None
 
 
-def _post_json(config, payload, extra_headers=None):
+def _post_json(config, payload, extra_headers=None, use_bearer=True):
     parsed = _validate_config(config)
     try:
         ipaddress.ip_address(parsed.hostname)
@@ -160,8 +163,9 @@ def _post_json(config, payload, extra_headers=None):
     headers = {
         "Content-Type": "application/json",
         "Accept": "application/json",
-        "Authorization": "Bearer " + config.api_key,
     }
+    if use_bearer:
+        headers["Authorization"] = "Bearer " + config.api_key
     if extra_headers:
         headers.update(extra_headers)
     request = Request(
@@ -274,7 +278,7 @@ class AnthropicMessagesProvider:
             "max_tokens": self.config.max_output_tokens,
             "system": system,
             "messages": conversation,
-        }, headers)
+        }, headers, use_bearer=False)
         parts = [
             block["text"] for block in data.get("content", [])
             if isinstance(block, dict) and block.get("type") == "text" and isinstance(block.get("text"), str)
