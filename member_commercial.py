@@ -77,7 +77,6 @@ def ensure_member(member_id):
         row = conn.execute("""
             SELECT license_id::text AS license_id FROM member_licenses
             WHERE member_id=%s::uuid AND license_code=%s
-              AND status='active' AND (expires_at IS NULL OR expires_at > NOW())
             ORDER BY created_at LIMIT 1
         """, (str(member_id), BASE_LICENSE)).fetchone()
         if row:
