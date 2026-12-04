@@ -1,6 +1,7 @@
 """Disposable PostgreSQL integration tests for scanned complaint evidence."""
 import base64
 import hashlib
+import json
 import os
 import unittest
 from unittest.mock import patch
@@ -73,14 +74,20 @@ class ComplaintEvidencePostgresTests(unittest.TestCase):
         self.assertNotEqual(bytes(stored_evidence["content"]), raw)
         self.assertNotIn(raw, bytes(stored_evidence["content"]))
         self.assertTrue(stored_evidence["metadata_ciphertext"])
+        self.assertEqual(stored_audit["details"], {})
+        self.assertTrue(stored_audit["details_ciphertext"])
         self.assertTrue(cr.record_evidence_access(report["id"], evidence[0]["id"], "synthetic-admin@example.test"))
-        with cr._db() as conn:
-            event = conn.execute(
-                "SELECT event_type, details FROM complaint_audit_events WHERE report_id=%s ORDER BY id DESC LIMIT 1",
-                (report["id"],),
-            ).fetchone()
+        events = cr.list_audit_events(report["id"])
+        event = events[-1]
         self.assertEqual(event["event_type"], "evidence_accessed")
         self.assertEqual(event["details"]["actor"], "synthetic-admin@example.test")
+        with cr._db() as conn:
+            stored_event = conn.execute(
+                "SELECT details, details_ciphertext FROM complaint_audit_events WHERE report_id=%s ORDER BY id DESC LIMIT 1",
+                (report["id"],),
+            ).fetchone()
+        self.assertEqual(stored_event["details"], {})
+        self.assertTrue(stored_event["details_ciphertext"])
 
     def test_legacy_plaintext_records_are_migrated_before_reading(self):
         raw = b"legacy evidence bytes"
@@ -106,6 +113,10 @@ class ComplaintEvidencePostgresTests(unittest.TestCase):
             """, (
                 report["id"], len(raw), hashlib.sha256(raw).hexdigest(), raw,
             )).fetchone()
+            conn.execute("""
+                INSERT INTO complaint_audit_events (report_id, actor_type, event_type, details)
+                VALUES (%s, 'administrator', 'legacy_audit', %s)
+            """, (report["id"], json.dumps({"actor": "legacy-admin@example.test"})))
 
         cr.initialize()
 
@@ -120,6 +131,8 @@ class ComplaintEvidencePostgresTests(unittest.TestCase):
         self.assertEqual(decrypted_evidence["filename"], "legacy-receipt.txt")
         self.assertEqual(decrypted_evidence["content"], raw)
         self.assertEqual(cr.list_evidence(report["id"])[0]["filename"], "legacy-receipt.txt")
+        legacy_audit = cr.list_audit_events(report["id"])[0]
+        self.assertEqual(legacy_audit["details"]["actor"], "legacy-admin@example.test")
 
         with cr._db() as conn:
             stored_report = conn.execute(
@@ -129,6 +142,10 @@ class ComplaintEvidencePostgresTests(unittest.TestCase):
             stored_evidence = conn.execute(
                 "SELECT filename, content, metadata_ciphertext FROM complaint_evidence WHERE id=%s",
                 (evidence["id"],),
+            ).fetchone()
+            stored_audit = conn.execute(
+                "SELECT details, details_ciphertext FROM complaint_audit_events WHERE report_id=%s",
+                (report["id"],),
             ).fetchone()
         self.assertEqual(stored_report["reporter_name"], "[encrypted]")
         self.assertEqual(stored_report["reporter_email"], "[encrypted]")
