@@ -37,10 +37,9 @@ class ConciergeEvolutionCoordinatorTests(unittest.TestCase):
         package = result["work_packages"][0]
         self.assertEqual(package["specialist"], "motion_researcher_and_renderer_engineer")
         self.assertIn("coding_ai_proposes_a_narrow_scoped_renderer_or_pipeline_upgrade_with_expected_benefit_effort_and_regression_risks", package["collaboration_sequence"])
-        self.assertIn("media_qa_compares_blinded_before_after_frames_and_motion_sequences", package["collaboration_sequence"])
-        self.assertIn("renderer_creates_two_independent_recreations_from_written_observations_without_copying_source_frames_or_creator_style", package["collaboration_sequence"])
-        self.assertIn("media_qa_plays_reference_and_attempts_a_and_b_in_synchronized_side_by_side_view_and_records_comparative_ratings", package["collaboration_sequence"])
         sequence = package["collaboration_sequence"]
+        self.assertIn("media_researcher_finds_multiple_verified_real_world_youtube_references_excludes_ai_generated_footage_and_records_provenance_timestamps_and_rights", sequence)
+        self.assertIn("synchronized_reference_attempt_a_attempt_b_review_with_matched_playback_and_blinded_quality_ratings", sequence)
         self.assertIn("run_and_record_baseline_render_quality_time_per_frame_fps_memory_and_streaming_metrics", sequence)
         self.assertIn("diagnose_quality_motion_temporal_consistency_and_processing_bottlenecks_from_measured_evidence", sequence)
         self.assertIn("coding_ai_proposes_a_narrow_scoped_renderer_or_pipeline_upgrade_with_expected_benefit_effort_and_regression_risks", sequence)
