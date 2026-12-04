@@ -461,6 +461,54 @@ class ConciergeHTTPTests(unittest.TestCase):
             listing.assert_called_once_with(member_id, project_id)
             connection.close()
 
+    def test_member_workspace_page_exposes_isolated_code_testing_panel(self):
+        status, _, body = self.get("/member")
+        page = body.decode("utf-8")
+        self.assertEqual(status, 200)
+        self.assertIn("Isolated code testing", page)
+        self.assertIn("Run isolated test", page)
+        self.assertIn("Python unit tests", page)
+        self.assertIn("JavaScript syntax check", page)
+
+    def test_member_code_sandbox_status_requires_authentication(self):
+        with patch.object(app.member_accounts, "initialize"), patch.object(Handler, "member_id", return_value=None):
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("GET", "/api/member/code-sandbox/status")
+            response = connection.getresponse()
+            data = json.loads(response.read())
+            self.assertEqual(response.status, 401)
+            self.assertIn("Sign in", data["error"])
+            connection.close()
+
+    def test_member_code_job_creation_uses_authenticated_project_member(self):
+        member_id = "11111111-1111-4111-8111-111111111111"
+        project_id = "22222222-2222-4222-8222-222222222222"
+        job = {"job_id": "33333333-3333-4333-8333-333333333333", "status": "queued"}
+        payload = json.dumps({"job_type": "python_syntax", "files": [{"path": "main.py", "content": "print('hello')"}]}).encode()
+        with patch.object(app.member_accounts, "initialize"), patch.object(app.member_projects, "initialize"), patch.object(app.project_jobs, "initialize"), patch.object(Handler, "member_id", return_value=member_id), patch.object(app.project_jobs, "create_code_job", return_value=job) as create, patch("app.rate_limited", return_value=False):
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("POST", "/api/member/projects/" + project_id + "/code-tests", body=payload, headers={"Content-Type": "application/json", "Content-Length": str(len(payload)), "Origin": self.base_url})
+            response = connection.getresponse()
+            data = json.loads(response.read())
+            self.assertEqual(response.status, 202)
+            self.assertEqual(data["job"], job)
+            create.assert_called_once_with(member_id, project_id, "python_syntax", [{"path": "main.py", "content": "print('hello')"}])
+            connection.close()
+
+    def test_member_code_job_cancel_is_member_scoped(self):
+        member_id = "11111111-1111-4111-8111-111111111111"
+        project_id = "22222222-2222-4222-8222-222222222222"
+        job_id = "33333333-3333-4333-8333-333333333333"
+        with patch.object(app.member_accounts, "initialize"), patch.object(app.member_projects, "initialize"), patch.object(app.project_jobs, "initialize"), patch.object(Handler, "member_id", return_value=member_id), patch.object(app.project_jobs, "cancel_code_job", return_value=True) as cancel, patch("app.rate_limited", return_value=False):
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("DELETE", "/api/member/projects/" + project_id + "/code-tests/" + job_id, headers={"Origin": self.base_url})
+            response = connection.getresponse()
+            data = json.loads(response.read())
+            self.assertEqual(response.status, 200)
+            self.assertTrue(data["canceled"])
+            cancel.assert_called_once_with(member_id, project_id, job_id)
+            connection.close()
+
     def test_federation_peer_registry_requires_owner_authentication(self):
         with patch.object(Handler, "authorized", return_value=False):
             connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
