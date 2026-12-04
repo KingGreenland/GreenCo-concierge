@@ -158,6 +158,42 @@ def grant_license(member_id, license_code, permissions, authorized_by,
     return row["license_id"]
 
 
+def change_license_status(member_id, license_id, new_status, authorized_by, approval_ref):
+    """Trusted server/admin workflow for suspension or revocation."""
+    if new_status not in {"suspended", "revoked", "expired", "active"}:
+        raise CommercialAccessError("Invalid license status.")
+    if not isinstance(authorized_by, str) or not authorized_by.strip() or not isinstance(approval_ref, str) or not approval_ref.strip():
+        raise CommercialAccessError("An authorized actor and approval reference are required.")
+    with database.connection() as conn:
+        row = conn.execute("""
+            UPDATE member_licenses SET status=%s
+            WHERE member_id=%s::uuid AND license_id=%s::uuid
+            RETURNING license_code
+        """, (new_status, str(member_id), str(license_id))).fetchone()
+    if not row:
+        return False
+    import member_identity
+    event_type = "license.revoked" if new_status == "revoked" else "license.changed"
+    member_identity.record_event(member_id, event_type, "license", str(license_id),
+                                 {"license_code": row["license_code"], "status": new_status,
+                                  "authorized_by": authorized_by[:100], "approval_ref": approval_ref[:100]})
+    return True
+
+
+def associate_creation(member_id, creation_ref, metadata=None):
+    return record_commercial_event(
+        member_id, "creation:" + str(creation_ref), "creation.recorded",
+        "creation", str(creation_ref), metadata=metadata,
+    )
+
+
+def associate_communication(member_id, communication_ref, metadata=None):
+    return record_commercial_event(
+        member_id, "communication:" + str(communication_ref), "communication.associated",
+        "communication", str(communication_ref), metadata=metadata,
+    )
+
+
 def record_commercial_event(member_id, idempotency_key, event_type, source_type,
                             source_ref=None, license_id=None, gross_amount_minor=0,
                             commission_base_minor=0, currency=None, metadata=None):
