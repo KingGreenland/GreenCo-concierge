@@ -1,6 +1,7 @@
 """PostgreSQL acceptance tests for member AI consent and metering."""
 import unittest
 import uuid
+from unittest.mock import patch
 
 import database
 import member_projects
@@ -29,14 +30,25 @@ class ModelGatewayPostgresTests(unittest.TestCase):
         with database.connection() as conn:
             conn.execute("DELETE FROM member_accounts WHERE member_id=%s::uuid", (self.member_id,))
 
-    def test_member_consent_can_be_granted_and_revoked(self):
-        self.assertFalse(model_gateway.has_consent(self.member_id))
-        granted = model_gateway.record_consent(self.member_id, True)
-        self.assertTrue(granted["granted"])
-        self.assertTrue(model_gateway.has_consent(self.member_id))
-        revoked = model_gateway.record_consent(self.member_id, False)
-        self.assertFalse(revoked["granted"])
-        self.assertFalse(model_gateway.has_consent(self.member_id))
+    def test_member_consent_can_be_granted_and_revoked_for_approved_model(self):
+        config = model_gateway.GatewayConfig(
+            enabled=True, provider_approved=True, spend_approved=True,
+            provider_id="test-provider", model_id="test-model",
+            api_url="https://models.example.test/v1/complete", api_key="test-secret",
+            allowed_hosts=("models.example.test",),
+            daily_budget_micros=100_000_000, max_request_micros=10_000_000,
+            input_rate_micros_per_million=5_000_000,
+            output_rate_micros_per_million=15_000_000,
+            max_input_tokens=1000, max_output_tokens=500, timeout_seconds=10,
+        )
+        with patch.object(model_gateway, "load_config", return_value=config):
+            self.assertFalse(model_gateway.has_consent(self.member_id))
+            granted = model_gateway.record_consent(self.member_id, True)
+            self.assertTrue(granted["granted"])
+            self.assertTrue(model_gateway.has_consent(self.member_id))
+            revoked = model_gateway.record_consent(self.member_id, False)
+            self.assertFalse(revoked["granted"])
+            self.assertFalse(model_gateway.has_consent(self.member_id))
 
     def test_daily_budget_reservation_and_settlement_are_durable(self):
         config = model_gateway.GatewayConfig(
