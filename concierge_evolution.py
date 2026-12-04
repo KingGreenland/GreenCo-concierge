@@ -24,7 +24,12 @@ ALLOWED_FIELDS = {
         "work_style_enabled", "planning_style_enabled", "initiative_enabled",
         "feedback_style_enabled", "accessibility_enabled", "plain_language_enabled",
         "captions_enabled", "reduced_motion_enabled", "evolution_suggestions_enabled",
-                "connectivity_suggestions_enabled",
+        "connectivity_suggestions_enabled",
+    },
+    "features": {
+        "project_workspace_enabled", "business_operations_enabled", "file_uploads_enabled",
+        "ai_assistance_enabled", "research_enabled", "code_testing_enabled",
+        "emergency_profile_enabled",
     },
 }
 ENUMS = {
@@ -82,6 +87,9 @@ def validate_preferences(value):
                 "feedback_style_enabled", "accessibility_enabled", "plain_language_enabled",
                 "captions_enabled", "reduced_motion_enabled", "evolution_suggestions_enabled", "connectivity_suggestions_enabled",
                 "multi_link_enabled", "relay_discovery_enabled", "relay_upload_opt_in", "allow_metered",
+                "project_workspace_enabled", "business_operations_enabled", "file_uploads_enabled",
+                "ai_assistance_enabled", "research_enabled", "code_testing_enabled",
+                "emergency_profile_enabled",
             }:
                 if not isinstance(item, bool):
                     raise ValueError(field + " must be true or false.")
@@ -116,6 +124,34 @@ def personalization_settings(preferences):
     settings = dict(PERSONALIZATION_DEFAULTS)
     settings.update(clean.get("personalization", {}))
     return settings
+
+
+FEATURE_DEFAULTS = {
+    # Existing member workspaces remain available unless the member opts out.
+    "project_workspace_enabled": True,
+    "business_operations_enabled": True,
+    "file_uploads_enabled": True,
+    # External/model-backed features are explicit opt-ins and still require
+    # their separate provider, sandbox, or data-processing consent gates.
+    "ai_assistance_enabled": False,
+    "research_enabled": False,
+    "code_testing_enabled": False,
+    "emergency_profile_enabled": False,
+}
+
+
+def feature_settings(preferences):
+    """Return validated, member-owned feature preferences with safe defaults."""
+    clean = validate_preferences(preferences or {})
+    settings = dict(FEATURE_DEFAULTS)
+    settings.update(clean.get("features", {}))
+    return settings
+
+
+def feature_enabled(preferences, feature):
+    if feature not in FEATURE_DEFAULTS:
+        raise ValueError("Unsupported member feature setting.")
+    return feature_settings(preferences).get(feature) is True
 
 
 def effective_preferences(preferences):
