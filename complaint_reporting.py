@@ -13,6 +13,7 @@ from datetime import datetime, timezone
 
 import psycopg
 from psycopg.rows import dict_row
+from cryptography.fernet import Fernet, InvalidToken
 import artifact_security
 
 MAX_EVIDENCE_FILES = 4
@@ -34,6 +35,57 @@ class ComplaintValidationError(ValueError):
     pass
 
 
+class ComplaintEncryptionUnavailable(RuntimeError):
+    pass
+
+
+def _fernet():
+    key = os.environ.get("COMPLAINT_DATA_ENCRYPTION_KEY", "").strip()
+    if not key:
+        raise ComplaintEncryptionUnavailable(
+            "Complaint data encryption is not configured; report storage is unavailable."
+        )
+    try:
+        return Fernet(key.encode("ascii"))
+    except (ValueError, UnicodeEncodeError):
+        raise ComplaintEncryptionUnavailable(
+            "Complaint data encryption key is invalid; report storage is unavailable."
+        ) from None
+
+
+def _encrypt_json(fernet, value):
+    return fernet.encrypt(json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+
+
+def _decrypt_json(fernet, ciphertext):
+    if not ciphertext:
+        raise ComplaintEncryptionUnavailable(
+            "Encrypted complaint data is unavailable; the encryption key or stored record must be checked."
+        )
+    try:
+        return json.loads(fernet.decrypt(bytes(ciphertext)).decode("utf-8"))
+    except (InvalidToken, ValueError, UnicodeDecodeError):
+        raise ComplaintEncryptionUnavailable(
+            "Complaint data could not be decrypted; verify the configured encryption key."
+        ) from None
+
+
+def _decrypt_report(row):
+    result = dict(row)
+    payload = _decrypt_json(_fernet(), result.get("reporter_data_ciphertext"))
+    result.update(payload)
+    result.pop("reporter_data_ciphertext", None)
+    return result
+
+
+def _decrypt_evidence_metadata(row):
+    result = dict(row)
+    metadata = _decrypt_json(_fernet(), result.get("metadata_ciphertext"))
+    result.update(metadata)
+    result.pop("metadata_ciphertext", None)
+    return result
+
+
 def _db():
     url = os.environ.get("DATABASE_URL", "").strip()
     if not url:
@@ -49,6 +101,7 @@ def initialize():
                 public_ref VARCHAR(32) NOT NULL UNIQUE,
                 reporter_name VARCHAR(120) NOT NULL,
                 reporter_email VARCHAR(180) NOT NULL,
+                reporter_data_ciphertext BYTEA,
                 incident_type VARCHAR(32) NOT NULL CHECK (incident_type IN
                     ('scam','impersonation','payment_fraud','account_takeover','phishing','non_delivery','extortion','other')),
                 incident_date TEXT,
@@ -69,6 +122,7 @@ def initialize():
                 updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
             )
         """)
+        conn.execute("ALTER TABLE complaint_reports ADD COLUMN IF NOT EXISTS reporter_data_ciphertext BYTEA")
         conn.execute("CREATE INDEX IF NOT EXISTS complaint_reports_queue_idx ON complaint_reports (severity, created_at DESC)")
         conn.execute("""
             CREATE TABLE IF NOT EXISTS complaint_evidence (
@@ -79,9 +133,11 @@ def initialize():
                 byte_length BIGINT NOT NULL CHECK (byte_length BETWEEN 1 AND 2097152),
                 sha256 CHAR(64) NOT NULL,
                 content BYTEA NOT NULL,
+                metadata_ciphertext BYTEA,
                 uploaded_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
             )
         """)
+        conn.execute("ALTER TABLE complaint_evidence ADD COLUMN IF NOT EXISTS metadata_ciphertext BYTEA")
         conn.execute("CREATE INDEX IF NOT EXISTS complaint_evidence_report_idx ON complaint_evidence (report_id, uploaded_at)")
         conn.execute("""
             CREATE TABLE IF NOT EXISTS complaint_audit_events (
@@ -177,28 +233,47 @@ def create_report(data):
         raise ComplaintValidationError("Authority disclosure consent must be yes or no")
     if not isinstance(data.get("immediate_risk", False), bool):
         raise ComplaintValidationError("Immediate risk must be yes or no")
+    fernet = _fernet()
     evidence = _evidence_items(data.get("evidence"))
     immediate = data.get("immediate_risk", False)
     severity = "critical" if immediate else ("high" if loss and loss > 0 else "elevated" if incident_type != "other" else "standard")
     import secrets
     public_ref = "GC-" + secrets.token_hex(6).upper()
+    reporter_payload = {
+        "reporter_name": name,
+        "reporter_email": email,
+        "incident_type": incident_type,
+        "incident_date": incident_date,
+        "description": description,
+        "claimed_loss_minor": loss,
+        "currency": currency,
+        "payment_rail": payment_rail,
+        "transaction_reference": tx_ref,
+        "suspect_reference": suspect,
+        "relevant_urls": urls,
+        "immediate_risk": immediate,
+    }
+    encrypted_report = _encrypt_json(fernet, reporter_payload)
     with _db() as conn:
         row = conn.execute("""
             INSERT INTO complaint_reports (
-                public_ref, reporter_name, reporter_email, incident_type, incident_date,
-                description, claimed_loss_minor, currency, payment_rail,
-                transaction_reference, suspect_reference, relevant_urls, immediate_risk,
-                authority_disclosure_consent, severity
-            ) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                public_ref, reporter_name, reporter_email, reporter_data_ciphertext,
+                incident_type, incident_date, description, claimed_loss_minor, currency,
+                payment_rail, transaction_reference, suspect_reference, relevant_urls,
+                immediate_risk, authority_disclosure_consent, severity
+            ) VALUES (%s,'[encrypted]','[encrypted]',%s,'other',NULL,'[encrypted]',NULL,NULL,
+                      '', '', '', '',FALSE,%s,%s)
             RETURNING id, public_ref, severity, created_at
-        """, (public_ref, name, email, incident_type, incident_date, description,
-              loss, currency or None, payment_rail, tx_ref, suspect, urls,
-              immediate, data.get("authority_disclosure_consent", False), severity)).fetchone()
+        """, (public_ref, encrypted_report,
+              data.get("authority_disclosure_consent", False), severity)).fetchone()
         for filename, media_type, raw, digest in evidence:
+            encrypted_content = fernet.encrypt(raw)
+            encrypted_metadata = _encrypt_json(fernet, {"filename": filename})
             conn.execute("""
-                INSERT INTO complaint_evidence (report_id, filename, media_type, byte_length, sha256, content)
-                VALUES (%s,%s,%s,%s,%s,%s)
-            """, (row["id"], filename, media_type, len(raw), digest, raw))
+                INSERT INTO complaint_evidence (
+                    report_id, filename, media_type, byte_length, sha256, content, metadata_ciphertext
+                ) VALUES (%s,'[encrypted]',%s,%s,%s,%s,%s)
+            """, (row["id"], media_type, len(raw), digest, encrypted_content, encrypted_metadata))
         conn.execute("""
             INSERT INTO complaint_audit_events (report_id, actor_type, event_type, details)
             VALUES (%s, 'reporter', 'report_submitted', %s)
@@ -208,9 +283,10 @@ def create_report(data):
 
 def list_reports(limit=200):
     with _db() as conn:
-        return conn.execute("""
-            SELECT r.id, r.public_ref, r.reporter_name, r.reporter_email, r.incident_type,
-                   r.description, r.claimed_loss_minor, r.currency, r.payment_rail,
+        rows = conn.execute("""
+            SELECT r.id, r.public_ref, r.reporter_name, r.reporter_email,
+                   r.reporter_data_ciphertext, r.incident_type, r.description,
+                   r.claimed_loss_minor, r.currency, r.payment_rail,
                    r.transaction_reference, r.suspect_reference, r.relevant_urls,
                    r.immediate_risk, r.authority_disclosure_consent, r.status, r.severity,
                    r.created_at, r.updated_at,
@@ -220,27 +296,40 @@ def list_reports(limit=200):
                 WHEN 'elevated' THEN 2 ELSE 3 END, r.created_at DESC
             LIMIT %s
         """, (max(1, min(int(limit), 200)),)).fetchall()
+    return [_decrypt_report(row) for row in rows]
 
 
 def get_report(report_id):
     with _db() as conn:
-        return conn.execute("SELECT * FROM complaint_reports WHERE id=%s", (report_id,)).fetchone()
+        row = conn.execute("SELECT * FROM complaint_reports WHERE id=%s", (report_id,)).fetchone()
+    return _decrypt_report(row) if row else None
 
 
 def list_evidence(report_id):
     with _db() as conn:
-        return conn.execute("""
-            SELECT id, filename, media_type, byte_length, sha256, uploaded_at
+        rows = conn.execute("""
+            SELECT id, filename, media_type, byte_length, sha256, metadata_ciphertext, uploaded_at
             FROM complaint_evidence WHERE report_id=%s ORDER BY uploaded_at, id
         """, (report_id,)).fetchall()
+    return [_decrypt_evidence_metadata(row) for row in rows]
 
 
 def get_evidence(report_id, evidence_id):
     with _db() as conn:
-        return conn.execute("""
-            SELECT filename, media_type, byte_length, sha256, content
+        row = conn.execute("""
+            SELECT filename, media_type, byte_length, sha256, content, metadata_ciphertext
             FROM complaint_evidence WHERE report_id=%s AND id=%s
         """, (report_id, evidence_id)).fetchone()
+    if not row:
+        return None
+    result = _decrypt_evidence_metadata(row)
+    try:
+        result["content"] = _fernet().decrypt(bytes(row["content"]))
+    except (InvalidToken, ValueError):
+        raise ComplaintEncryptionUnavailable(
+            "Complaint evidence could not be decrypted; verify the configured encryption key."
+        ) from None
+    return result
 
 
 def update_report(report_id, status, note, actor="administrator"):
