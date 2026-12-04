@@ -246,13 +246,15 @@ def record_commercial_event(member_id, idempotency_key, event_type, source_type,
         raise CommercialAccessError("Invalid event type.")
     if not isinstance(source_type, str) or not CODE_RE.fullmatch(source_type):
         raise CommercialAccessError("Invalid source type.")
-    try:
-        gross = int(gross_amount_minor)
-        base = int(commission_base_minor)
-    except (TypeError, ValueError):
+    if (isinstance(gross_amount_minor, bool) or not isinstance(gross_amount_minor, int)
+            or isinstance(commission_base_minor, bool) or not isinstance(commission_base_minor, int)):
         raise CommercialAccessError("Amounts must be integer minor currency units.")
+    gross = gross_amount_minor
+    base = commission_base_minor
     if gross < 0 or base < 0 or base > gross:
         raise CommercialAccessError("Invalid amount or commission base.")
+    if gross > 0 and currency is None:
+        raise CommercialAccessError("A currency is required for monetary events.")
     if currency is not None and (not isinstance(currency, str) or not CURRENCY_RE.fullmatch(currency)):
         raise CommercialAccessError("Currency must be a three-letter uppercase ISO code.")
     commission = int((Decimal(base) * Decimal("0.05")).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
