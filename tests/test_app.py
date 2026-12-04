@@ -137,9 +137,7 @@ class ConciergeHTTPTests(unittest.TestCase):
             "base_url": peer["base_url"],
             "allowed_hosts": peer["allowed_hosts"],
         }).encode()
-        with patch.object(Handler, "authorized", return_value=True), \
-             patch.object(Handler, "authenticated_email", return_value="owner@greenco.example"), \
-             patch.object(app.central_federation_worker, "register_peer", return_value=peer) as register:
+        with patch.object(Handler, "authorized", return_value=True), patch.object(Handler, "authenticated_email", return_value="owner@greenco.example"), patch.object(app.central_federation_worker, "register_peer", return_value=peer) as register:
             connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
             connection.request("POST", "/api/admin/federation/peers", body=payload, headers={
                 "Content-Type": "application/json", "Content-Length": str(len(payload)),
@@ -155,9 +153,7 @@ class ConciergeHTTPTests(unittest.TestCase):
 
     def test_federation_peer_revocation_is_owner_only(self):
         company_id = "11111111-1111-4111-8111-111111111111"
-        with patch.object(Handler, "authorized", return_value=True), \
-             patch.object(Handler, "authenticated_email", return_value="owner@greenco.example"), \
-             patch.object(app.central_federation_worker, "revoke_peer", return_value=True) as revoke:
+        with patch.object(Handler, "authorized", return_value=True), patch.object(Handler, "authenticated_email", return_value="owner@greenco.example"), patch.object(app.central_federation_worker, "revoke_peer", return_value=True) as revoke:
             connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
             connection.request("DELETE", "/api/admin/federation/peers/" + company_id, headers={
                 "Origin": self.base_url,
