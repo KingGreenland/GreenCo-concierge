@@ -125,9 +125,6 @@ async def _collect_events(stream, output_type, exit_type):
     }
 
 
-_EVENT_OUTPUT = ()
-_EVENT_EXIT = ()
-
 
 async def execute_python(source: str) -> dict:
     """Run a bounded Python script in a disposable Render Sandbox.
