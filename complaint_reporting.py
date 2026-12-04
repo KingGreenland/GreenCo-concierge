@@ -13,6 +13,7 @@ from datetime import datetime, timezone
 
 import psycopg
 from psycopg.rows import dict_row
+import artifact_security
 
 MAX_EVIDENCE_FILES = 4
 MAX_EVIDENCE_BYTES = 2 * 1024 * 1024
@@ -132,7 +133,15 @@ def _evidence_items(items):
         total += len(raw)
         if total > MAX_TOTAL_EVIDENCE_BYTES:
             raise ComplaintValidationError("Combined evidence files exceed 5 MB")
-        parsed.append((filename, media_type, raw, hashlib.sha256(raw).hexdigest()))
+        try:
+            inspected = artifact_security.inspect_upload(filename, media_type, raw)
+        except artifact_security.ArtifactSecurityError as exc:
+            raise ComplaintValidationError(str(exc)) from None
+        except artifact_security.ScannerUnavailable:
+            raise ComplaintValidationError(
+                "Evidence upload is unavailable until malware scanning is configured."
+            ) from None
+        parsed.append((inspected["filename"], inspected["media_type"], raw, inspected["sha256"]))
     return parsed
 
 
