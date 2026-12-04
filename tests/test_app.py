@@ -25,6 +25,13 @@ class ConciergeHTTPTests(unittest.TestCase):
         cls.server.server_close()
         cls.thread.join(timeout=2)
 
+    def setUp(self):
+        # Most existing endpoint tests exercise the enabled path; feature-off
+        # tests override this patch explicitly and verify server enforcement.
+        enabled = patch("app.member_feature_enabled", return_value=True)
+        enabled.start()
+        self.addCleanup(enabled.stop)
+
     def get(self, path):
         with urlopen(self.base_url + path, timeout=3) as response:
             return response.status, response.headers, response.read()
@@ -87,6 +94,41 @@ class ConciergeHTTPTests(unittest.TestCase):
                 status, body = exc.code, exc.read()
         self.assertEqual(status, 503)
         self.assertIn(b"IP clearance database is not configured", body)
+
+    def test_member_feature_switches_block_ai_and_workspace_actions(self):
+        member_id = "11111111-1111-4111-8111-111111111111"
+        requests = [
+            ("/api/member/ai/assist", {"project_id": "22222222-2222-4222-8222-222222222222", "task": "Summarize"}),
+            ("/api/member/projects", {"title": "Private", "description": "A private test project"}),
+            ("/api/business/projects", {"business_name": "Example", "description": "A business project"}),
+        ]
+        with patch.object(app.member_accounts, "initialize"), \
+             patch.object(Handler, "member_id", return_value=member_id), \
+             patch.object(Handler, "same_origin_request", return_value=True), \
+             patch("app.member_feature_enabled", return_value=False), \
+             patch("app.rate_limited", return_value=False):
+            for path, payload_data in requests:
+                payload = json.dumps(payload_data).encode()
+                connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+                connection.request("POST", path, body=payload, headers={
+                    "Content-Type": "application/json",
+                    "Content-Length": str(len(payload)),
+                    "Origin": self.base_url,
+                })
+                response = connection.getresponse()
+                data = json.loads(response.read())
+                self.assertEqual(response.status, 403, path)
+                self.assertIn("turned off", data["error"], path)
+                connection.close()
+
+    def test_member_feature_preference_lookup_fails_closed(self):
+        with patch.object(app.member_accounts, "get_member", return_value={
+            "preferences": {"features": {"ai_assistance_enabled": True}}
+        }):
+            self.assertTrue(app.member_feature_enabled("11111111-1111-4111-8111-111111111111", "ai_assistance_enabled"))
+        with patch.object(app.member_accounts, "get_member", side_effect=RuntimeError("database unavailable")):
+            self.assertFalse(app.member_feature_enabled("11111111-1111-4111-8111-111111111111", "ai_assistance_enabled"))
+        self.assertFalse(app.member_feature_enabled(None, "ai_assistance_enabled"))
 
     def test_business_project_submission_requires_member_session(self):
         payload = json.dumps({"business_name": "Example", "description": "Build inventory software"}).encode()
