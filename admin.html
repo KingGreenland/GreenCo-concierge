@@ -37,6 +37,9 @@ input,button,select{font:inherit;border-radius:8px;padding:10px 12px}input{borde
 <div class="row"><label class="muted">Expires (optional) <input id="memberLicenseExpiry" type="datetime-local"></label><button type="submit">Assign license</button></div>
 </form>
 <h3>Attributed activity and billing preview</h3><p class="muted">Audit/attribution only. No customer charges or money movement.</p><div id="memberCommercialEvents"></div>
+<h3>Identity and access audit trail</h3>
+<p class="muted">Registration, sign-in, license and access decisions for this member. Private audit records are visible to authorized owners only.</p>
+<div id="memberIdentityEvents"></div>
 </section>
 <section class="panel hidden" id="participationPanel">
 <div class="row" style="justify-content:space-between"><div><h2>Product participation registrations</h2><p class="muted">Setup requests only; no billing is activated by registration.</p></div><button id="loadParticipation">Load registrations</button></div>
@@ -245,6 +248,9 @@ async function loadMemberCommercial(){
   for(const event of (data.billing_events||[])){const p=document.createElement("p");p.className="item";p.textContent=event.event_type+" · "+event.source_type+(event.source_ref?" · "+event.source_ref:"")+" · "+event.gross_amount_minor+" "+(event.currency||"")+" minor units · commission preview "+event.commission_amount_minor+" minor units · "+event.billing_state;events.append(p);}
   if(!licenses.childNodes.length)licenses.textContent="No license records.";
   if(!events.childNodes.length)events.textContent="No attributed activity records.";
+  const audit=el("memberIdentityEvents");audit.replaceChildren();
+  for(const event of (data.identity_events||[])){const row=document.createElement("p");row.className="item";row.textContent=event.event_type+" · "+event.resource_type+(event.resource_ref?" · "+event.resource_ref:"")+" · "+event.created_at+" · "+JSON.stringify(event.details||{});audit.append(row);}
+  if(!audit.childNodes.length)audit.textContent="No identity audit events recorded.";
  }catch(error){el("memberCommercialMessage").textContent=error.message;}
 }
 el("loadMemberCommercial").addEventListener("click",loadMemberCommercial);
