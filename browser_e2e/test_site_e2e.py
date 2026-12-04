@@ -167,7 +167,16 @@ class BrowserAcceptance(unittest.TestCase):
             page.locator("#project-description").fill(
                 "Disposable browser acceptance project. No external work is requested."
             )
-            page.locator("#project-create button[type='submit']").click()
+            with page.expect_response(
+                lambda response: response.url.endswith("/api/member/projects")
+                and response.request.method == "POST"
+            ) as project_response:
+                page.locator("#project-create button[type='submit']").click()
+            created = project_response.value
+            self.assertEqual(
+                created.status, 201,
+                f"Project create API failed: HTTP {created.status} {created.text()}",
+            )
             page.get_by_text(project_title, exact=True).wait_for(timeout=15000)
 
             enabled = page.locator(
