@@ -149,62 +149,152 @@ class _NoRedirect(HTTPRedirectHandler):
         return None
 
 
-class HTTPJSONProvider:
-    """Generic GreenCo JSON contract adapter; vendor-specific shims can implement the same interface."""
+def _post_json(config, payload, extra_headers=None):
+    parsed = _validate_config(config)
+    try:
+        ipaddress.ip_address(parsed.hostname)
+    except ValueError:
+        pass
+    else:
+        raise GatewayDisabled("Model API IP literals are not accepted; use an approved HTTPS hostname.")
+    headers = {
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+        "Authorization": "Bearer " + config.api_key,
+    }
+    if extra_headers:
+        headers.update(extra_headers)
+    request = Request(
+        config.api_url,
+        data=json.dumps(payload, separators=(",", ":")).encode("utf-8"),
+        headers=headers,
+        method="POST",
+    )
+    opener = build_opener(_NoRedirect)
+    try:
+        with opener.open(request, timeout=config.timeout_seconds) as response:
+            if response.status != 200:
+                raise ProviderUnavailable("The model provider returned an unsuccessful response.")
+            raw = response.read(1_000_001)
+    except (HTTPError, URLError, TimeoutError, OSError) as exc:
+        raise ProviderUnavailable("The approved model provider could not complete the request.") from exc
+    if len(raw) > 1_000_000:
+        raise ProviderResponseError("The model provider response exceeded the safe size limit.")
+    try:
+        return json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ProviderResponseError("The model provider returned invalid JSON.") from exc
 
-    provider_id = "http_json"
+
+def _validated_result(output, usage, config):
+    try:
+        input_tokens = int(usage["input_tokens"])
+        output_tokens = int(usage["output_tokens"])
+    except (KeyError, TypeError, ValueError) as exc:
+        raise ProviderResponseError("The model provider response did not include valid token usage.") from exc
+    if not isinstance(output, str) or not output.strip() or len(output) > MAX_OUTPUT_CHARS:
+        raise ProviderResponseError("The model provider returned empty or oversized output.")
+    if input_tokens < 0 or output_tokens < 0 or input_tokens > config.max_input_tokens or output_tokens > config.max_output_tokens:
+        raise ProviderResponseError("The model provider reported usage outside the configured token limits.")
+    return {"output_text": output.strip(), "input_tokens": input_tokens, "output_tokens": output_tokens}
+
+
+class HTTPJSONProvider:
+    """Generic GreenCo JSON contract adapter for a vetted private/provider proxy."""
 
     def __init__(self, config):
         self.config = config
 
     def complete(self, messages):
-        parsed = _validate_config(self.config)
-        # Reject public-IP literals even if someone adds them to the host allowlist.
-        try:
-            ipaddress.ip_address(parsed.hostname)
-        except ValueError:
-            pass
-        else:
-            raise GatewayDisabled("Model API IP literals are not accepted; use an approved HTTPS hostname.")
         payload = {
             "provider": self.config.provider_id,
             "model": self.config.model_id,
             "messages": messages,
             "max_output_tokens": self.config.max_output_tokens,
         }
-        request = Request(
-            self.config.api_url,
-            data=json.dumps(payload, separators=(",", ":")).encode("utf-8"),
-            headers={
-                "Content-Type": "application/json",
-                "Accept": "application/json",
-                "Authorization": "Bearer " + self.config.api_key,
-            },
-            method="POST",
-        )
-        opener = build_opener(_NoRedirect)
+        data = _post_json(self.config, payload)
         try:
-            with opener.open(request, timeout=self.config.timeout_seconds) as response:
-                if response.status != 200:
-                    raise ProviderUnavailable("The model provider returned an unsuccessful response.")
-                raw = response.read(1_000_001)
-        except (HTTPError, URLError, TimeoutError, OSError) as exc:
-            raise ProviderUnavailable("The approved model provider could not complete the request.") from exc
-        if len(raw) > 1_000_000:
-            raise ProviderResponseError("The model provider response exceeded the safe size limit.")
-        try:
-            data = json.loads(raw.decode("utf-8"))
-            output = data["output_text"]
-            usage = data["usage"]
-            input_tokens = int(usage["input_tokens"])
-            output_tokens = int(usage["output_tokens"])
-        except (UnicodeDecodeError, json.JSONDecodeError, KeyError, TypeError, ValueError) as exc:
+            return _validated_result(data["output_text"], data["usage"], self.config)
+        except KeyError as exc:
             raise ProviderResponseError("The model provider response did not match the GreenCo JSON contract.") from exc
-        if not isinstance(output, str) or not output.strip() or len(output) > MAX_OUTPUT_CHARS:
-            raise ProviderResponseError("The model provider returned empty or oversized output.")
-        if input_tokens < 0 or output_tokens < 0 or input_tokens > self.config.max_input_tokens or output_tokens > self.config.max_output_tokens:
-            raise ProviderResponseError("The model provider reported usage outside the configured token limits.")
-        return {"output_text": output.strip(), "input_tokens": input_tokens, "output_tokens": output_tokens}
+
+
+class OpenAIResponsesProvider:
+    """OpenAI Responses API adapter; stores no response state and requests no tools."""
+
+    def __init__(self, config):
+        self.config = config
+
+    def complete(self, messages):
+        data = _post_json(self.config, {
+            "model": self.config.model_id,
+            "input": messages,
+            "max_output_tokens": self.config.max_output_tokens,
+            "store": False,
+            "tools": [],
+        })
+        if data.get("status") != "completed":
+            raise ProviderResponseError("OpenAI did not return a completed response.")
+        parts = []
+        for item in data.get("output", []):
+            if not isinstance(item, dict) or item.get("type") != "message" or item.get("role") != "assistant":
+                continue
+            for content in item.get("content", []):
+                if isinstance(content, dict) and content.get("type") == "output_text" and isinstance(content.get("text"), str):
+                    parts.append(content["text"])
+        usage = data.get("usage")
+        if not isinstance(usage, dict):
+            raise ProviderResponseError("OpenAI did not return token usage.")
+        return _validated_result("".join(parts), usage, self.config)
+
+
+class AnthropicMessagesProvider:
+    """Anthropic Messages API adapter; system instructions are sent separately."""
+
+    def __init__(self, config):
+        self.config = config
+
+    def complete(self, messages):
+        system = "\n\n".join(
+            item["content"] for item in messages
+            if isinstance(item, dict) and item.get("role") == "system" and isinstance(item.get("content"), str)
+        )
+        conversation = [
+            item for item in messages
+            if isinstance(item, dict) and item.get("role") in ("user", "assistant")
+        ]
+        if not conversation:
+            raise ProviderResponseError("Anthropic requires at least one user or assistant message.")
+        headers = {
+            "x-api-key": self.config.api_key,
+            "anthropic-version": os.environ.get("ANTHROPIC_VERSION", "2026-10-21"),
+        }
+        data = _post_json(self.config, {
+            "model": self.config.model_id,
+            "max_tokens": self.config.max_output_tokens,
+            "system": system,
+            "messages": conversation,
+        }, headers)
+        parts = [
+            block["text"] for block in data.get("content", [])
+            if isinstance(block, dict) and block.get("type") == "text" and isinstance(block.get("text"), str)
+        ]
+        usage = data.get("usage")
+        if not isinstance(usage, dict):
+            raise ProviderResponseError("Anthropic did not return token usage.")
+        return _validated_result("".join(parts), usage, self.config)
+
+
+def provider_for(config):
+    providers = {
+        "custom_json": HTTPJSONProvider,
+        "openai": OpenAIResponsesProvider,
+        "anthropic": AnthropicMessagesProvider,
+    }
+    provider = providers.get(config.provider_id)
+    if provider is None:
+        raise GatewayDisabled("The selected model provider does not have an installed adapter.")
+    return provider(config)
 
 
 def initialize():
@@ -359,7 +449,7 @@ def complete(member_id, project_id, messages):
     today, reservation = _reserve(member_id, project_id, config, request_id)
     started = time.monotonic()
     try:
-        response = HTTPJSONProvider(config).complete(messages)
+        response = provider_for(config).complete(messages)
         cost = _cost_micros(response["input_tokens"], response["output_tokens"], config)
         if cost > reservation:
             _settle(request_id, today, reservation, "over_budget", response["input_tokens"], response["output_tokens"], cost, int((time.monotonic()-started)*1000), "provider_cost_exceeded_reservation")
