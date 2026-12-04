@@ -25,6 +25,8 @@ import owner_auth
 import member_accounts
 import member_projects
 import project_files
+import model_gateway
+import specialist_agents
 import concierge_evolution
 import connectivity_suggestions
 import email_service
@@ -409,6 +411,32 @@ class Handler(BaseHTTPRequestHandler):
             report = business_concierge_federation.capability_report()
             report["secure_transport"] = secure_concierge_transport.capability_report()
             self.json_response(200, report)
+            return
+        if path == "/api/member/ai/status":
+            if not self.same_origin_request():
+                self.member_json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if rate_limited(self.client_address[0], bucket_name="member-ai-status", maximum=30):
+                self.member_json_response(429, {"error": "AI status request limit reached"})
+                return
+            try:
+                member_accounts.initialize()
+                member_id = self.member_id()
+                if not member_id:
+                    self.member_json_response(401, {"error": "Sign in to view AI assistant settings"})
+                    return
+                member_projects.initialize()
+                model_gateway.initialize()
+                self.member_json_response(200, {
+                    "gateway": model_gateway.capability_status(),
+                    "consent": model_gateway.has_consent(member_id),
+                    "consent_version": model_gateway.CONSENT_VERSION,
+                    "specialists": specialist_agents.list_specialists(),
+                    "tools_enabled": False,
+                    "attachments_available_to_ai": False,
+                })
+            except Exception:
+                self.member_json_response(503, {"error": "AI assistant status is temporarily unavailable"})
             return
         project_file_match = re.fullmatch(r"/api/member/projects/([0-9a-fA-F-]{36})/files(?:/([0-9a-fA-F-]{36}))?", path)
         if project_file_match:
@@ -1861,6 +1889,67 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(400, {"error": str(exc)})
             except Exception:
                 self.json_response(503, {"error": "Disclosure record could not be saved"})
+            return
+        if path in ("/api/member/ai/consent", "/api/member/ai/assist"):
+            if not self.same_origin_request():
+                self.member_json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            bucket = "member-ai-consent" if path.endswith("/consent") else "member-ai-assist"
+            maximum = 5 if path.endswith("/consent") else 4
+            if rate_limited(self.client_address[0], bucket_name=bucket, maximum=maximum):
+                self.member_json_response(429, {"error": "AI assistant request limit reached"})
+                return
+            try:
+                member_accounts.initialize()
+                member_id = self.member_id()
+                if not member_id:
+                    self.member_json_response(401, {"error": "Sign in to use project AI assistance"})
+                    return
+                member_projects.initialize()
+                model_gateway.initialize()
+                payload = self.read_json(20000)
+                if not isinstance(payload, dict):
+                    self.member_json_response(400, {"error": "A valid AI assistant request is required"})
+                    return
+                if path.endswith("/consent"):
+                    granted = payload.get("granted")
+                    if not isinstance(granted, bool):
+                        self.member_json_response(400, {"error": "Choose whether to allow AI processing"})
+                        return
+                    result = model_gateway.record_consent(member_id, granted)
+                    self.member_json_response(200, result)
+                    return
+                project_id = str(uuid.UUID(str(payload.get("project_id", ""))))
+                project = member_projects.get_project(member_id, project_id)
+                if project is None:
+                    self.member_json_response(404, {"error": "Project not found"})
+                    return
+                result = specialist_agents.run(
+                    member_id, project_id, payload.get("specialist"),
+                    payload.get("task"), {
+                        "title": project.get("title", ""),
+                        "description": project.get("description", ""),
+                        "category": project.get("category", ""),
+                        "tags": project.get("tags", []),
+                    }
+                )
+                self.member_json_response(200, result)
+            except model_gateway.ConsentRequired as exc:
+                self.member_json_response(403, {"error": str(exc), "code": exc.code})
+            except model_gateway.GatewayDisabled as exc:
+                self.member_json_response(503, {"error": str(exc), "code": exc.code})
+            except model_gateway.BudgetExceeded as exc:
+                self.member_json_response(429, {"error": str(exc), "code": exc.code})
+            except model_gateway.ProviderUnavailable as exc:
+                self.member_json_response(502, {"error": str(exc), "code": exc.code})
+            except model_gateway.ProviderResponseError as exc:
+                self.member_json_response(502, {"error": str(exc), "code": exc.code})
+            except specialist_agents.SpecialistRequestError as exc:
+                self.member_json_response(400, {"error": str(exc)})
+            except (ValueError, TypeError):
+                self.member_json_response(400, {"error": "The AI assistant request is invalid"})
+            except Exception:
+                self.member_json_response(503, {"error": "AI assistant could not complete the request"})
             return
         project_file_upload_match = re.fullmatch(r"/api/member/projects/([0-9a-fA-F-]{36})/files", path)
         project_file_delete_match = re.fullmatch(r"/api/member/projects/([0-9a-fA-F-]{36})/files/([0-9a-fA-F-]{36})", path)
