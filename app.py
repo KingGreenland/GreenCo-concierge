@@ -223,6 +223,23 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 self.json_response(503, {"error": "Federation peer registry is temporarily unavailable"})
             return
+        if path == "/api/admin/federation/queue":
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            query = parse_qs(urlparse(self.path).query)
+            status = query.get("status", [None])[0]
+            try:
+                limit = int(query.get("limit", ["100"])[0])
+                deliveries = central_federation_worker.list_deliveries(status, limit)
+                self.json_response(200, {"deliveries": deliveries})
+            except central_federation_worker.FederationWorkerError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except (TypeError, ValueError):
+                self.json_response(400, {"error": "Queue limit must be a valid integer"})
+            except Exception:
+                self.json_response(503, {"error": "Federation delivery queue is temporarily unavailable"})
+            return
         evidence_file = re.fullmatch(r"/api/admin/complaints/(\d+)/evidence/(\d+)", path)
         evidence_list = re.fullmatch(r"/api/admin/complaints/(\d+)/evidence", path)
         if evidence_file or evidence_list:
@@ -777,6 +794,7 @@ class Handler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path.rstrip("/")
         peer_message_match = re.fullmatch(r"/api/admin/federation/peers/([0-9a-fA-F-]{36})/messages", path)
         peer_revoke_match = re.fullmatch(r"/api/admin/federation/peers/([0-9a-fA-F-]{36})", path)
+        peer_retry_match = re.fullmatch(r"/api/admin/federation/peers/([0-9a-fA-F-]{36})/messages/([0-9a-fA-F-]{36})/retry", path)
         if path == "/api/admin/federation/peers":
             if self.command != "POST":
                 self.json_response(405, {"error": "Method not allowed"})
@@ -801,6 +819,23 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(400, {"error": str(exc)})
             except Exception:
                 self.json_response(503, {"error": "Federation peer could not be registered"})
+            return
+        if peer_retry_match and self.command == "POST":
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            try:
+                result = central_federation_worker.retry_dead_letter(
+                    peer_retry_match.group(1), peer_retry_match.group(2)
+                )
+                self.json_response(200 if result else 404, {"delivery": result})
+            except central_federation_worker.FederationWorkerError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception:
+                self.json_response(503, {"error": "Federation delivery could not be retried"})
             return
         if peer_revoke_match and self.command == "DELETE":
             if not self.same_origin_request():
