@@ -213,3 +213,9 @@ GitHub Actions runs associated with this exact head were created but remained qu
 - CodeQL: `47383704129` (pull request) / `47383697340` (push).
 
 These queued runs provide no pass/fail evidence. Do not treat the workspace UI/API acceptance as passed on this head until the disposable member acceptance run completes successfully. The separate verification branch's older smoke/regression results do not substitute for this exact revision.
+
+### 2.9 Member identity test fixture review
+
+A source review of the member identity/preferences/recovery acceptance test found a cleanup reference to an undefined `context_anon` variable. That test creates only member contexts A and B, so the test's `finally` block could raise an unrelated `UnboundLocalError` after its assertions. The cleanup now closes only the contexts actually created by that scenario.
+
+This is a test-harness repair, not a product behavior change. It was committed at head `79196958b28cfdf5ef3d0da33c76d430517e0772`. The regression, disposable member acceptance and CodeQL runs for this head were queued when inspected; no new pass is claimed. The browser smoke workflow did not appear in the push run list for this commit, so the previous browser result remains the only smoke evidence until a run is triggered on a later applicable event.
