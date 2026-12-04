@@ -278,5 +278,14 @@ class SandboxRunnerTests(unittest.TestCase):
         self.assertEqual(calls["terminated"], "sbx-failure")
 
 
+    def test_generation_rejects_unhashable_language_value(self):
+        with self.assertRaises(model_gateway.ModelGatewayError):
+            model_gateway.generate_source(self.payload(language=["python"]))
+
+    def test_sandbox_rejects_invalid_unicode_before_provisioning(self):
+        with patch.object(sandbox_runner, "status", return_value={"enabled": True}):
+            with self.assertRaises(sandbox_runner.SandboxExecutionError):
+                sandbox_runner.execute_python("print('\\ud800')")
+
 if __name__ == "__main__":
     unittest.main()
