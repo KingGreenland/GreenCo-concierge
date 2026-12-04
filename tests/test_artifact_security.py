@@ -62,7 +62,7 @@ class ArtifactSecurityTests(unittest.TestCase):
                         break
                     chunks.append(self.rfile.read(size))
                 received["payload"] = b"".join(chunks)
-                self.wfile.write(b"stream: OK\n")
+                self.wfile.write(b"stream: OK\x00")
 
         class Server(socketserver.TCPServer):
             allow_reuse_address = True
@@ -82,6 +82,27 @@ class ArtifactSecurityTests(unittest.TestCase):
             server.shutdown()
             server.server_close()
             thread.join(timeout=2)
+
+    def test_clamd_nul_terminated_malware_reply_is_detected(self):
+        class FakeConnection:
+            def __enter__(self):
+                return self
+            def __exit__(self, *args):
+                return False
+            def settimeout(self, value):
+                self.timeout = value
+            def sendall(self, data):
+                pass
+            def recv(self, size):
+                return b"stream: Eicar-Signature FOUND\x00"
+
+        fake = FakeConnection()
+        with (
+            patch.dict(os.environ, {"CLAMD_HOST": "scanner.internal", "CLAMD_PORT": "3310"}),
+            patch.object(guard.socket, "create_connection", return_value=fake),
+        ):
+            with self.assertRaises(guard.MalwareDetected):
+                guard.scan_with_clamd(b"synthetic-test")
 
     def test_scanner_status_reports_fail_closed_when_unconfigured(self):
         with patch.dict(os.environ, {"CLAMD_HOST": ""}, clear=False):
