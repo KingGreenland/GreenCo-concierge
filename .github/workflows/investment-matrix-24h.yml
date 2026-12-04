@@ -1,4 +1,5 @@
 name: GreenCo 24-hour Real-Market Reference Test
+# Cost-model revision: itemized fees, transfer deductions and fee-aware order sizing
 
 on:
   push:
