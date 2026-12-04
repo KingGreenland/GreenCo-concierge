@@ -203,6 +203,7 @@ class ConciergeHTTPTests(unittest.TestCase):
              patch.object(app.member_projects, "get_project", return_value={"status": "approved"}), \
              patch.object(app.project_files, "get_file", return_value={
                  "extension": ".py", "scan_status": "clean", "content": b"print('ok')",
+                 "sha256": "e651ef002de96727cf3b1f8533ebb5c1036d12d795ec486c4cbd4ed2872fde31",
              }), \
              patch.object(app.sandbox_executor, "capability_status", return_value={"available": True}), \
              patch.object(app.sandbox_executor, "execute_python", side_effect=fake_execute), \
