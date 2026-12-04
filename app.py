@@ -5,6 +5,7 @@ import re
 import ssl
 import threading
 import time
+import uuid
 from collections import defaultdict, deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -957,10 +958,37 @@ class Handler(BaseHTTPRequestHandler):
                 result = investment_bots.run_paper_backtest(
                     bars, strategy, payload.get("starting_cash", 10000), limits
                 )
+                manager_review = {"status": "metadata_required", "promotion_recommended": False}
+                market_id = payload.get("market_id")
+                base_currency = payload.get("base_currency")
+                quote_currency = payload.get("quote_currency")
+                jurisdiction = payload.get("jurisdiction")
+                if all(isinstance(value, str) and value.strip() for value in
+                       (market_id, base_currency, quote_currency, jurisdiction)):
+                    trial = {
+                        "trial_id": "paper-" + str(uuid.uuid4()),
+                        "market_id": market_id,
+                        "asset_class": asset_class,
+                        "base_currency": base_currency,
+                        "quote_currency": quote_currency,
+                        "jurisdiction": jurisdiction,
+                        "backtest_report": result,
+                        "observations": len(bars),
+                        "current_stage": "sandbox",
+                        "data_license_verified": False,
+                        "jurisdiction_review_complete": False,
+                        "out_of_sample_review_complete": False,
+                        "independent_risk_review_complete": False,
+                    }
+                    manager_review = investment_intelligence_manager.evaluate_trial(trial)
                 saved = autonomous_investing_store.save_paper_run(
-                    member_id, strategy, asset_class, bars, result
+                    member_id, strategy, asset_class, bars, result, manager_review
                 )
-                self.member_json_response(201, {"saved": True, "paper_run": saved})
+                self.member_json_response(201, {
+                    "saved": True, "paper_run": saved,
+                    "manager_review": manager_review,
+                    "note": "Manager output is a research-stage assessment only, not an investment recommendation or live authorization."
+                })
             except (autonomous_investing_store.AutonomousStoreError,
                     investment_bots.InvestmentBotInputError) as exc:
                 self.member_json_response(400, {"error": str(exc)})
