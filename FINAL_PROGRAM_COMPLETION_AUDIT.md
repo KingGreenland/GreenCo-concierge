@@ -95,7 +95,7 @@ The following areas have code and tests on the integrated feature stack. Unless 
 - [x] Build company-side secure message endpoint and admin inbox/reply controls.
 - [x] Harden signed endpoints with HTTPS enforcement and credential revocation.
 - [x] Add central-side signed HTTPS client adapter with exact host allow-list, bounded timeouts, no redirects, UUID validation and allow-listed message payloads.
-- [ ] Integrate the client into a durable central delivery/polling worker with retry/backoff, idempotency and dead-letter handling.
+- [x] Implemented and CI-tested `central_federation_worker.py` with a PostgreSQL durable queue, per-company/message idempotent enqueue, `FOR UPDATE SKIP LOCKED` claims, stale-lease recovery, bounded exponential retry, dead-letter state, allow-listed reply persistence before acknowledgement, and a runtime secret-provider interface. Focused tests cover delivery, retry, dead-letter, idempotency, invalid peer data and acknowledgement order. **Source/test complete only; no background worker is deployed or enabled.**
 - [ ] Resolve each company credential through a managed secret provider; never store raw tokens in the application database, repository, browser or logs.
 - [ ] Add owner/admin peer registration and approved-host verification.
 - [ ] Test two synthetic company tenants end-to-end, including rotation, revocation, replay, retry, acknowledgement and tenant-isolation failures.
@@ -152,6 +152,18 @@ The live GitHub PR metadata and changed-file lists were inspected before further
 The changed-file inventory confirms that `app.py`, `index.html`, `README.md`, `DEVELOPMENT_LOG.md`, and shared tests are touched repeatedly across the staged chain. These are expected stacked changes in several cases, not proof of duplicate runtime implementations. The canonical path must be reviewed as a cumulative diff against its declared base, with the full regression suite rerun after integration. No source conflict or duplicate runtime module was inferred solely from matching filenames.
 
 **Review result:** the two redundant PR paths (#12 and #19) were closed as superseded/alternate review paths. No feature code was deleted. The remaining staged PRs remain open for sequential review. Exact production/main/Render reconciliation and release-candidate consolidation remain open P0 work.
+
+## December 4 — Central federation worker increment
+
+Added:
+- `central_federation_worker.py`
+- `tests/test_central_federation_worker.py`
+
+The worker provides a durable PostgreSQL delivery queue, idempotent company/message enqueue, concurrent-safe queue claiming, recovery of abandoned processing leases, bounded exponential retries, dead-letter status, allow-listed peer reply persistence before acknowledgement, and an environment-backed secret-provider adapter. Peer origins and exact hostname allow-lists are loaded separately from credentials. Credentials are resolved at runtime by a namespaced secret reference and are not stored in the queue or peer configuration.
+
+The worker is disabled by default and is not deployed as a Render background worker. No peer configuration or live credential has been added. Owner/admin peer registration, live secret configuration, two-company integration testing, and Render worker deployment remain open. It does not execute machine commands, approve orders, or move money.
+
+GitHub Actions run #47234946942 passed dependency installation, Python compilation and the complete regression test workflow on commit `da4ca52a08257a62f582c6d8d27e29a80ca168b4`: https://github.com/KingGreenland/GreenCo-concierge/actions/runs/47234946942.
 
 ## Work completed in this audit increment
 
