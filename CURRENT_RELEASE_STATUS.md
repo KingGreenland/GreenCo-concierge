@@ -227,3 +227,11 @@ All standing constraints remain: $300 initial capital ceiling; no spending, paid
 - PR #34 now includes the main audit rule/register and reconciled README/release-status content in its feature branch. The current branch head is `819ec6c697b0929ebe9036234dd89aee0fd6b249`.
 - GitHub still reports PR #34 as `mergeable=false`. Documentation synchronization alone did not clear the conflict state. A proper branch rebase/merge or an explicit conflict-resolution commit is still required.
 - Feature-branch push triggers for the regression and CodeQL workflows have been broadened to all branches. No workflow run is yet recorded for the current head; do not treat it as tested.
+
+
+## December 4, 2026 — 5% commercial scope clarified
+
+- Updated `PLATFORM_COMMISSION_AND_IP_RELEASE_POLICY.md` to version 2.1 to match the owner's explicit commercial intent.
+- The 5% is intended per transaction on income attributable to GreenCo-created/materially adapted programs, including verifiable monetization through outside sales channels, and on sales through/attributable to the GreenCo site, Concierge, marketplace or vendor network, whether the product is produced internally or supplied by an outside vendor.
+- Unrelated and unattributed income remains outside the scope. The agreement must specify covered transaction types, attribution/reporting, evidence, refunds/disputes and settlement.
+- This resolves the specification-scope discrepancy; it does **not** activate collection. Customer/vendor contracts, legal/tax/accounting and payment-provider review, transaction mapping, signed webhooks, split settlement and explicit owner activation approval remain outstanding. No money movement is enabled.
