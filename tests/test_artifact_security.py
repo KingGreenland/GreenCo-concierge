@@ -62,7 +62,7 @@ class ArtifactSecurityTests(unittest.TestCase):
                         break
                     chunks.append(self.rfile.read(size))
                 received["payload"] = b"".join(chunks)
-                self.wfile.write(b"stream: OK\\n")
+                self.wfile.write(b"stream: OK\n")
 
         class Server(socketserver.TCPServer):
             allow_reuse_address = True
@@ -76,7 +76,7 @@ class ArtifactSecurityTests(unittest.TestCase):
                 "CLAMD_PORT": str(server.server_address[1]),
             }):
                 self.assertEqual(guard.scan_with_clamd(b"protocol-test"), "clean")
-            self.assertEqual(received["command"], b"zINSTREAM\\0")
+            self.assertEqual(received["command"], b"zINSTREAM\0")
             self.assertEqual(received["payload"], b"protocol-test")
         finally:
             server.shutdown()
