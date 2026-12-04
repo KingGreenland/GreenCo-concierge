@@ -222,16 +222,27 @@ def registration_options(member_id):
     origin, rp_id = _webauthn_config()
     from webauthn import generate_registration_options
     from webauthn.helpers import options_to_json
-    from webauthn.helpers.structs import AuthenticatorSelectionCriteria, ResidentKeyRequirement, UserVerificationRequirement
+    from webauthn.helpers.structs import (
+        AuthenticatorSelectionCriteria, ResidentKeyRequirement,
+        UserVerificationRequirement, PublicKeyCredentialDescriptor,
+    )
     member = __import__("member_accounts").get_member(member_id)
     if not member:
         raise IdentityError("Member account not found.")
+    with database.connection() as conn:
+        existing = conn.execute(
+            "SELECT credential_id FROM member_passkeys WHERE member_id=%s::uuid AND revoked_at IS NULL",
+            (member_id,),
+        ).fetchall()
     options = generate_registration_options(
         rp_id=rp_id,
         rp_name="GreenCo Concierge",
         user_id=uuid.UUID(member_id).bytes,
         user_name=member["email"],
         user_display_name=member["full_name"],
+        exclude_credentials=[
+            PublicKeyCredentialDescriptor(id=bytes(row["credential_id"])) for row in existing
+        ],
         authenticator_selection=AuthenticatorSelectionCriteria(
             resident_key=ResidentKeyRequirement.PREFERRED,
             user_verification=UserVerificationRequirement.REQUIRED,
