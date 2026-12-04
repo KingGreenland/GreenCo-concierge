@@ -315,9 +315,10 @@ Current boundary: project workspaces are implemented in the draft candidate; mod
 - [x] Provider-neutral gateway contract and provider registry.
 - [x] OpenAI Responses API adapter with `store=false` and no requested tools.
 - [x] Anthropic Messages API adapter using the Messages request/usage contract.
+- [x] Google Gemini generateContent adapter with thought-token-aware usage metering.
 - [x] Generic GreenCo JSON adapter for a reviewed proxy or future provider.
 - [x] Owner-only approval flags, exact HTTPS host allowlist, API secrets from environment only, response/time/token bounds and redirect rejection.
-- [x] Per-request worst-case cost reservation, UTC-day PostgreSQL budget ledger and metered settlement; hard daily ceiling cannot exceed $300.
+- [x] Per-request worst-case cost reservation, UTC-day PostgreSQL global and per-member budget ledgers and metered settlement; hard global daily ceiling cannot exceed $300.
 - [x] No prompts or outputs stored in the usage ledger.
 - [x] Versioned member consent bound to the current provider/model, with revocation.
 - [x] Nine typed specialist roles, no external tool permissions, and project-scoped member API/UI.
