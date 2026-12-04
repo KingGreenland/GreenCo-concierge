@@ -122,7 +122,7 @@ class Handler(BaseHTTPRequestHandler):
                 '<iframe id="greenco-concierge-frame" title="GreenCo conversational concierge" src="/concierge-widget" '
                 'style="display:none;position:fixed;right:16px;bottom:16px;width:360px;height:520px;max-width:calc(100vw - 24px);max-height:calc(100vh - 24px);border:0;z-index:9999;background:transparent" '
                 'allow="clipboard-read; clipboard-write"></iframe>'
-                '<script>window.addEventListener("message",function(e){if(e.data&&e.data.type==="greenco-concierge-minimize"){document.getElementById("greenco-concierge-frame").style.display="none";document.getElementById("greenco-concierge-launcher").style.display="block";}});</script>'
+                '<script>window.addEventListener("message",function(e){if(e.data&&e.data.type==="greenco-concierge-minimize"){document.getElementById("greenco-concierge-frame").style.display="none";document.getElementById("greenco-concierge-launcher").style.display="block";document.getElementById("greenco-concierge-launcher").querySelector("button").style.display="block";}});</script>'
                 "</body>"
             )
         data = body.encode("utf-8")
