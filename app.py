@@ -1036,6 +1036,9 @@ class Handler(BaseHTTPRequestHandler):
             path,
         )
         if delivery_create_match or delivery_review_match:
+            if self.command != "POST":
+                self.member_json_response(405, {"error": "Method not allowed"})
+                return
             if not self.same_origin_request():
                 self.member_json_response(403, {"error": "Cross-origin request rejected"})
                 return
