@@ -33,7 +33,8 @@ def status() -> dict:
     except (ImportError, ValueError):
         sdk_installed = False
     credentials = bool(os.environ.get("RENDER_API_KEY", "").strip()
-                       and os.environ.get("RENDER_WORKSPACE_ID", "").strip())
+                       and os.environ.get("RENDER_WORKSPACE_ID", "").strip()
+                       and os.environ.get("RENDER_SANDBOX_GROUP_ID", "").strip())
     enabled = os.environ.get("PROGRAM_SANDBOX_ENABLED", "").strip().lower() == "true"
     return {
         "provider": "render_sandboxes",
@@ -50,7 +51,7 @@ def status() -> dict:
 
 async def _execute_async(source: str) -> dict:
     from render import RenderAsync
-    from render.sandbox import SandboxExecExit, SandboxExecOutput
+    from render.sandbox import NetworkPolicy, SandboxExecExit, SandboxExecOutput
 
     sandboxes = RenderAsync().sandboxes
     sandbox = None
@@ -61,8 +62,9 @@ async def _execute_async(source: str) -> dict:
         local_source.write_text(source, encoding="utf-8")
         try:
             sandbox = await sandboxes.create(
+                sandbox_group_id=os.environ["RENDER_SANDBOX_GROUP_ID"].strip(),
                 timeout_seconds=SANDBOX_RUNTIME_SECONDS,
-                network_policy="deny-all",
+                network_policy=NetworkPolicy(type="deny-all"),
             )
             await sandboxes.wait_until_running(sandbox.id, timeout_seconds=60)
             await sandboxes.copy_to(sandbox.id, str(local_source), "/tmp/main.py")
