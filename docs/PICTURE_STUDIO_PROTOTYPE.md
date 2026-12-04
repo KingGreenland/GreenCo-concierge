@@ -6,6 +6,10 @@
 
 No network imagery, third-party footage, paid API, or model-training data is used. The generated picture is an owned procedural test asset.
 
+## Still-image inspection before rendering
+
+`picture_quality.analyze_still_picture()` now screens the generated still directly before it enters the video renderer. It reports the same 320×180 tone, color, edge and fine-detail proxies used by the video QA layer. This catches obvious decode, exposure, clipping and texture-signal issues earlier, but it cannot certify realism or distinguish real texture from procedural detail.
+
 ## Honest quality boundary
 
 This is a **pipeline prototype**, not a photorealistic image generator. Its purpose is to prove that GreenCo can create its own picture asset, carry it through the render path, inspect the encoded clip, and compare measurable properties. The landscape is visibly procedural and should not be accepted as a natural photograph. Genuine photorealistic generation, natural moving subjects, physically convincing water and depth-aware camera motion still require a suitable image/video generation or 3D engine.
