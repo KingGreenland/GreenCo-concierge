@@ -594,6 +594,12 @@ class Handler(BaseHTTPRequestHandler):
                 "GreenCo Business Development is closed until dedicated Tier 2 authentication, phishing-resistant MFA, step-up authorization, role separation and audit controls are implemented.",
                 no_store=True,
             )
+        elif path in ("/extensions", "/extension-manager", "/extension-manager.html"):
+            try:
+                page = (ROOT / "extension-manager.html").read_text(encoding="utf-8")
+                self.respond(200, "text/html", page, no_store=True)
+            except OSError:
+                self.respond(500, "text/plain", "Extension manager unavailable", no_store=True)
         elif path in ("/", "/index.html"):
             try:
                 page = (ROOT / "index.html").read_text(encoding="utf-8")
