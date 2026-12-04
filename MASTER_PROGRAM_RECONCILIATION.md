@@ -341,3 +341,29 @@ A focused source-tree inspection was performed after the owner asked whether the
 The financial investment platform remains incomplete. The candidate branch now contains an informational FX reference converter and API, plus provider research and a fail-closed market-feed status boundary. It does not contain live market streaming, adjustable market charts, investment-specific onboarding, brokerage, FX execution or money movement. Payment and transaction-billing remain disabled. Exact-head CI and production runtime are not yet verified.
 
 These findings are source-tree findings only; exact-head automated tests and production runtime remain separately unverified.
+
+## Currency monetization and cash-to-digital addendum — 2026-12-03
+
+- **FIN-13 — Currency converter / monetization:** upgraded in this candidate branch with a 5% GreenCo service-fee quote, separate fee display, Decimal rounding and a net indicative FX output. The fee is expressly a service fee, not a government tax. The code records only a notional GreenCo fee receivable; no funds are collected or settled. Exact-head CI and deployed runtime remain unverified.
+- **FIN-18 — Physical cash to digital currency / digital-to-cash:** NOT OPERATIONAL. Provider research identified Coinme Crypto-as-a-Service as a possible partner candidate with documented cash on/off-ramp APIs, customer KYC, informative/transactional quotes and webhook flows. Pennsylvania coverage, GreenCo eligibility, pricing, agent status and contractual fee-split authority must be confirmed in writing. No cash intake, crypto purchase/sale, custody or transfer is enabled.
+- **FIN-19 — GreenCo fee settlement:** NOT OPERATIONAL. The current implementation creates a quote only. There is no customer debit, provider fee split, bank payout, wallet credit or persistent settled-fee ledger. A signed provider completion webhook, idempotent accounting, reconciliation, refund handling and verified GreenCo business destination are required.
+- **Provider cost gate:** Onramper's published Essentials plan is $199/month. No subscription or provider account was created. Coinme and other partner pricing remains unconfirmed; no purchase or paid activation is authorized.
+- **Legal gate:** Pennsylvania Act 7 of 2025 expressly covers paid virtual-currency transmission under the state money-transmission licensing framework. Federal FinCEN guidance may classify exchanging/transmitting convertible virtual currency for others as money transmission. Qualified legal review and written provider confirmation are mandatory before live customer value is handled.
+
+
+## 9. Digital payment receipt and investment funding addendum (2026-12-04)
+
+| ID | Requirement | Evidence added | Status / discrepancy | Next action |
+|---|---|---|---|---|
+| FIN-20 | Customers fund through their own digital payment account; GreenCo verifies settled receipt before conversion and investment funding | `DIGITAL_ACCOUNT_PAYMENT_AND_INVESTMENT_FUNDING_PLAN.md`, `digital_payment_flow.py`, `GET /api/finance/digital-payment-flow`, tests | DESIGN + FAIL-CLOSED STATUS ONLY. No PayPal/provider checkout, signed webhook, safeguarded/FBO account, persistent customer-funds ledger, conversion execution, brokerage/custody or allocation exists. Physical cash is excluded. | Obtain written PA/federal legal analysis and bank/provider/custodian approval; then build provider-specific checkout, signed settlement webhook, double-entry ledger, reconciliation, refund/chargeback flow and separately consented conversion/allocation. Never use GreenCo operating account for customer principal unless counsel and bank expressly approve the structure. |
+
+**Owner clarification:** Payment must originate from a customer-authorized digital account. A payment authorization, checkout redirect or pending provider event is not receipt. Funds become available for conversion only after verified provider settlement to the approved customer-funds destination and reconciliation. Conversion and investment allocation require separate customer authorization. The proposed 5% remains a disclosed GreenCo service fee, not a tax, and is not collected by current code.
+
+
+## 10. Separate sales checkout and pre-funded investment account policy (2026-12-04)
+
+| ID | Requirement | Evidence added | Status / discrepancy | Next action |
+|---|---|---|---|---|
+| FIN-21 | Sales checkout may support customer-authorized bank payments, debit/credit cards and digital wallets; investment funding is a separate higher-risk pre-funded account that rejects direct bank pulls, cards, credit and borrowed funds | `FINANCIAL_AREA_SEPARATION_AND_PREFUNDED_ACCOUNT_POLICY.md`, `financial_funding_policy.py`, `GET /api/finance/funding-policy`, `GET /api/finance/sales-checkout-policy`, tests | POLICY + FAIL-CLOSED GATES ONLY. Sales processor capability is not certified live by this module. Investment account, approved funds destination, provider settlement verification, customer ledger, conversion and investment execution are not implemented. | Integrate with provider-approved sales checkout separately; select and contract a permitted investment-funding provider/custodian; establish legally approved customer-funds structure; implement signed settlement, reconciliation, ledger, refunds, customer consent and separately authorized conversion/allocation. |
+
+**Owner clarification:** Investment/funding area is funded-account-first. A customer may not access investment operations until actual funds are settled to an approved customer-funds destination, reconciled and attributed to that customer. The customer must separately authorize conversion and investment allocation. Sales checkout methods must never leak into the investment funding flow.
