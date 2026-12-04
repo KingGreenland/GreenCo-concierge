@@ -114,10 +114,10 @@ def _safe_query(query):
 
 def _rights(license_url="", open_access=False, license_name=""):
     value = ((license_url or "") + " " + (license_name or "")).lower()
-    if any(marker in value for marker in ("creativecommons.org/publicdomain/zero", "creativecommons.org/licenses/by/")):
-        return "open_license"
-    if "creativecommons.org/licenses/by-sa/" in value or "creativecommons.org/licenses/by-nc/" in value:
+    if any(marker in value for marker in ("creativecommons.org/licenses/by-sa/", "creativecommons.org/licenses/by-nc/", "cc by-sa", "cc by-nc")):
         return "open_license_restrictions_apply"
+    if any(marker in value for marker in ("creativecommons.org/publicdomain/zero", "creativecommons.org/licenses/by/", "cc0", "cc by ", "creative commons attribution")):
+        return "open_license"
     if license_url:
         return "license_known_review_terms"
     if open_access:
