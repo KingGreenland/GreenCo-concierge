@@ -155,7 +155,7 @@
 </section></div>
 <script>
 const statusBox=document.getElementById("status"),auth=document.getElementById("auth"),workspace=document.getElementById("workspace");
-async function api(path,method="GET",body){const r=await fetch(path,{method,credentials:"same-origin",headers:body?{"Content-Type":"application/json"}:{},body:body?JSON.stringify(body):undefined});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||"Request failed ("+r.status+")");return d}
+async function api(path,method="GET",body){const r=await fetch(path,{method,credentials:"same-origin",headers:body?{"Content-Type":"application/json"}:{},body:body?JSON.stringify(body):undefined});const d=await r.json().catch(()=>({}));if(!r.ok){const error=new Error(d.error||"Request failed ("+r.status+")");error.activation_errors=d.activation_errors||null;throw error;}return d}
 function say(s){statusBox.textContent=s}
 function values(form){return Object.fromEntries(new FormData(form).entries())}
 function lines(v){return v.split(/\r?\n/).map(x=>x.trim()).filter(Boolean)}
