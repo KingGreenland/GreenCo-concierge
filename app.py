@@ -147,7 +147,10 @@ class Handler(BaseHTTPRequestHandler):
         if no_store or content_type == "application/json":
             self.send_header("Cache-Control", "no-store")
         self.end_headers()
-        self.wfile.write(data)
+        try:
+            self.wfile.write(data)
+        except (BrokenPipeError, ConnectionResetError):
+            return
 
     def json_response(self, status, payload):
         self.respond(status, "application/json", json.dumps(payload, default=str), no_store=True)
@@ -195,7 +198,10 @@ class Handler(BaseHTTPRequestHandler):
         if set_cookie:
             self.send_header("Set-Cookie", set_cookie)
         self.end_headers()
-        self.wfile.write(data)
+        try:
+            self.wfile.write(data)
+        except (BrokenPipeError, ConnectionResetError):
+            return
 
     def same_origin_request(self):
         origin = self.headers.get("Origin")
@@ -243,7 +249,10 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_header("Cache-Control", "no-store")
                 self.send_header("X-Artifact-SHA256", item["source_sha256"])
                 self.end_headers()
-                self.wfile.write(data)
+                try:
+                    self.wfile.write(data)
+                except (BrokenPipeError, ConnectionResetError):
+                    return
             except Exception:
                 self.json_response(503, {"error": "Program artifact could not be retrieved"})
             return
@@ -806,8 +815,11 @@ class Handler(BaseHTTPRequestHandler):
             storage_ready = intake_enabled()
             # Minimal read-only query; only a boolean is exposed, never connection details.
             db_connected = database.ping()
+            db_configured = bool(database.database_url())
+            ready = not db_configured or db_connected
             body = {
-                "status": "ok", "service": "greenco-concierge", "version": VERSION,
+                "status": "ok" if ready else "degraded", "ready": ready,
+                "service": "greenco-concierge", "version": VERSION,
                 "uptime_seconds": int(time.time() - STARTED_AT),
                 "database_connected": db_connected,
                 "security": {
@@ -836,7 +848,7 @@ class Handler(BaseHTTPRequestHandler):
                     "investment_transfers": False
                 }
             }
-            self.json_response(200, body)
+            self.json_response(503 if path == "/health" and not ready else 200, body)
         else:
             self.respond(404, "text/plain", "Page not found")
 
