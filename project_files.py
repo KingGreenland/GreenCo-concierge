@@ -8,6 +8,8 @@ is explicitly integrated.
 from __future__ import annotations
 
 import hashlib
+from email import policy
+from email.parser import BytesParser
 import io
 import json
 import re
@@ -76,6 +78,35 @@ def initialize():
         conn.execute("CREATE INDEX IF NOT EXISTS member_project_files_project_idx ON member_project_files(project_id, created_at DESC)")
 
 
+def parse_multipart_file(content_type, body):
+    """Parse one bounded multipart/form-data upload containing only a file field."""
+    if not isinstance(content_type, str) or len(content_type) > 512:
+        raise ProjectFileError("The upload content type is invalid.")
+    if not isinstance(body, (bytes, bytearray)) or not body or len(body) > MAX_FILE_BYTES + 65536:
+        raise ProjectFileError("The upload request is empty or exceeds the request size limit.")
+    try:
+        header = ("Content-Type: " + content_type + "\r\nMIME-Version: 1.0\r\n\r\n").encode("ascii")
+        message = BytesParser(policy=policy.default).parsebytes(header + bytes(body))
+    except Exception as exc:
+        raise ProjectFileError("The multipart upload could not be parsed.") from exc
+    if not message.is_multipart() or message.get_content_type().lower() != "multipart/form-data":
+        raise ProjectFileError("Send the file as multipart form data.")
+    file_parts = []
+    for part in message.iter_parts():
+        if part.get_content_disposition() != "form-data":
+            raise ProjectFileError("The multipart upload contains an unsupported part.")
+        field_name = part.get_param("name", header="content-disposition")
+        if field_name != "file":
+            raise ProjectFileError("Only one file field is accepted in a project upload.")
+        filename = part.get_filename()
+        if not filename:
+            raise ProjectFileError("Choose a file to upload.")
+        file_parts.append((filename, part.get_payload(decode=True), part.get_content_type()))
+    if len(file_parts) != 1:
+        raise ProjectFileError("Upload exactly one file at a time.")
+    return file_parts[0]
+
+
 def sanitize_filename(filename):
     if not isinstance(filename, str) or not filename.strip():
         raise ProjectFileError("Choose a file with a name.")
@@ -100,7 +131,8 @@ def _validate_office_archive(data, extension):
             names = set()
             for entry in entries:
                 name = entry.filename.replace("\\", "/")
-                if name.startswith("/") or any(part in ("", ".", "..") for part in name.split("/")):
+                normalized = name.rstrip("/")
+                if not normalized or normalized.startswith("/") or any(part in (".", "..") for part in normalized.split("/")):
                     raise ProjectFileError("The office document contains an unsafe internal path.")
                 if (entry.external_attr >> 16) & 0o170000 == 0o120000:
                     raise ProjectFileError("The office document contains an unsupported symbolic link.")
