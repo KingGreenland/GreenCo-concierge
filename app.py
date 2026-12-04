@@ -48,6 +48,7 @@ import secure_concierge_transport
 import central_federation_worker
 import sandbox_executor
 import sandbox_jobs
+import delivery_manifests
 from dataclasses import asdict
 from program_creation_ai import ProgramRequestError, ProgramSafetyBlock, create_program_plan
 
@@ -445,6 +446,45 @@ class Handler(BaseHTTPRequestHandler):
                 })
             except Exception:
                 self.member_json_response(503, {"error": "AI assistant status is temporarily unavailable"})
+            return
+        delivery_match = re.fullmatch(
+            r"/api/member/projects/([0-9a-fA-F-]{36})/deliveries(?:/([0-9a-fA-F-]{36}))?",
+            path,
+        )
+        if delivery_match:
+            if not self.same_origin_request():
+                self.member_json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if rate_limited(self.client_address[0], bucket_name="member-deliveries-read", maximum=30):
+                self.member_json_response(429, {"error": "Delivery history request limit reached"})
+                return
+            try:
+                member_accounts.initialize()
+                member_id = self.member_id()
+                if not member_id:
+                    self.member_json_response(401, {"error": "Sign in to access project deliveries"})
+                    return
+                member_projects.initialize()
+                project_files.initialize()
+                delivery_manifests.initialize()
+                project_id, delivery_id = delivery_match.groups()
+                project = member_projects.get_project(member_id, project_id)
+                if project is None:
+                    self.member_json_response(404, {"error": "Project not found"})
+                    return
+                if delivery_id:
+                    delivery = delivery_manifests.get_delivery(member_id, project_id, delivery_id)
+                    if delivery is None:
+                        self.member_json_response(404, {"error": "Delivery not found"})
+                    else:
+                        self.member_json_response(200, {"delivery": delivery})
+                else:
+                    self.member_json_response(200, {
+                        "deliveries": delivery_manifests.list_deliveries(member_id, project_id),
+                        "capabilities": delivery_manifests.capability_status(),
+                    })
+            except Exception:
+                self.member_json_response(503, {"error": "Project delivery history is temporarily unavailable"})
             return
         sandbox_jobs_match = re.fullmatch(
             r"/api/member/projects/([0-9a-fA-F-]{36})/sandbox-jobs(?:/([0-9a-fA-F-]{36}))?",
