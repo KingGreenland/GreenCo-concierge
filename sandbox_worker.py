@@ -46,11 +46,14 @@ def process_job(job, worker_id):
         })
         status = "succeeded" if result["passed"] else "failed"
         error_code = "" if result["passed"] else "validation_failed"
-        project_jobs.finish_job(
+        completed = project_jobs.finish_job(
             job_id, status, result=result, error_code=error_code,
             sandbox_id=result.get("sandbox_id", ""), worker_id=worker_id,
         )
-        logger.info("Completed code validation job %s with status %s", job_id, status)
+        if completed:
+            logger.info("Completed code validation job %s with status %s", job_id, status)
+        else:
+            logger.warning("Worker no longer owns code validation job %s", job_id)
     except sandbox_runner.SandboxExecutionError as exc:
         project_jobs.finish_job(
             job_id, "failed", result={"message": str(exc)},
