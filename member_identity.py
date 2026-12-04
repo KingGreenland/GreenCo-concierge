@@ -96,6 +96,7 @@ def initialize():
             )
         """)
         conn.execute("ALTER TABLE member_passkeys ADD COLUMN IF NOT EXISTS credential_fingerprint CHAR(64)")
+        conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS member_passkeys_fingerprint_idx ON member_passkeys(credential_fingerprint) WHERE credential_fingerprint IS NOT NULL")
         conn.execute("CREATE INDEX IF NOT EXISTS member_passkeys_member_idx ON member_passkeys(member_id, created_at DESC)")
         conn.execute("""
             CREATE TABLE IF NOT EXISTS member_webauthn_challenges (
