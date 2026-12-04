@@ -290,7 +290,7 @@ Implementation review: draft PR #48, targeting the consolidated candidate branch
 - [ ] Add OCR, image/document extraction, CAD parsing, previews and explicit consent-governed AI ingestion in later stages.
 - [ ] Move large media to private object storage when usage requires it; no paid storage has been approved.
 
-Implementation: draft PR #49, stacked on Stage 1 PR #48. Exact-head CI for the latest PR commit remains to be confirmed. Do not merge or deploy without explicit owner review.
+Implementation: draft PR #49, stacked on Stage 1 PR #48. Exact-head PR regression and PostgreSQL integration passed on 95fff5e92d8e57085b49d414492ec7021a46c55a (run 47257755595); CodeQL passed (run 47257755600). The private scanner service and signed-in staging browser acceptance remain pending. Do not merge or deploy without explicit owner review.
 
 ### Next stage
 Stage 3 — Provider-neutral AI model gateway and specialist reasoning: model selection/routing, provider credentials stored only in secrets, per-task context and token/cost limits, structured tool permissions, tenant-scoped prompts, audit trails, human approval gates and a safe fallback when no model provider is configured. No provider purchase or credential activation without owner approval.
