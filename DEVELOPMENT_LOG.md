@@ -695,3 +695,6 @@ This section supersedes any older status statements elsewhere in this document t
 - Updated the evolution workflow to run on `development` and `system/**` branches and include the matrix test suite.
 - Branch: `system/evolution-matrix-readiness`, based on the shared `development` branch. This is an isolated candidate; no merge to `development`, change to `main`, production deployment, external account access, or spending was authorized.
 - Verification status at log entry: workflow result pending. Matrix readiness remains unproven until the workflow passes on this exact branch head and the remaining subsystem adapters/rollback drill are validated. No claim of production readiness.
+
+
+- CI troubleshooting: the first valid workflow execution found that media-renderer tests require FFmpeg on the runner. The workflow now installs FFmpeg before running the adapter tests. This is an environment dependency correction, not a change to production infrastructure. The next exact-head run is pending.
