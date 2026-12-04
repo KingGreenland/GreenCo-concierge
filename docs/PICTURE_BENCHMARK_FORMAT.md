@@ -11,6 +11,7 @@ Every record requires:
 - Same scene class.
 - Lighting, framing and action match confirmations.
 - Stable benchmark ID and shot ID.
+- Renderer version, iteration number, and optional previous-candidate SHA-256 to track progress across revisions.
 - SHA-256 fingerprints for both files.
 - Objective measurements shown side by side.
 - Optional human rubric scores with reviewer ID and notes.
@@ -43,7 +44,7 @@ For every iteration:
 1. Render the same shot specification with a versioned renderer configuration.
 2. Analyze reference and candidate with the same tool version and sampling settings.
 3. Validate match conditions.
-4. Store hashes, metrics, renderer version, configuration, reviewer scores and notes.
+4. Store hashes, per-metric deltas, renderer version, iteration, reviewer scores and notes. Compare each new render with the same reference and the previous candidate.
 5. Compare against the prior candidate for the same benchmark ID.
 6. Accept a change only when it improves the intended defect without materially degrading other scene dimensions.
 
