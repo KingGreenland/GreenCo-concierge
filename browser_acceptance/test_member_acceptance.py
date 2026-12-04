@@ -437,5 +437,41 @@ class MemberAcceptance(unittest.TestCase):
             context.close()
 
 
+    def test_complaint_evidence_intake_stays_disabled_and_admin_routes_are_private(self):
+        context, page = self.new_member_page()
+        try:
+            response = page.goto(self.base + "/report", wait_until="domcontentloaded")
+            self.assertEqual(response.status, 200)
+            self.assertIn("Intake is not yet activated", page.locator("body").inner_text())
+            page.locator("#name").fill("Synthetic Reporter")
+            page.locator("#email").fill("synthetic-reporter@example.test")
+            page.locator("#description").fill("Synthetic evidence-intake acceptance test.")
+            page.locator("#files").set_input_files({
+                "name": "synthetic-evidence.txt",
+                "mimeType": "text/plain",
+                "buffer": b"synthetic evidence only",
+            })
+            with page.expect_response(
+                lambda item: item.url.endswith("/api/complaints")
+                and item.request.method == "POST"
+            ) as submission:
+                page.locator("#submit").click()
+            self.assertEqual(submission.value.status, 503)
+            self.assertIn("not enabled yet", page.locator("#result").inner_text())
+
+            admin_page = context.new_page()
+            admin_response = admin_page.goto(self.base + "/admin/complaints", wait_until="domcontentloaded")
+            self.assertEqual(admin_response.status, 401)
+            self.assertIn("Administrator authentication required", admin_page.locator("body").inner_text())
+            self.assertEqual(
+                self.api_json(page, "/api/admin/complaints/1/evidence")["status"], 401
+            )
+            self.assertEqual(
+                self.api_json(page, "/api/admin/complaints/1/evidence/1")["status"], 401
+            )
+        finally:
+            context.close()
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
