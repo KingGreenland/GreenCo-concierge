@@ -216,9 +216,9 @@ class MemberAcceptance(unittest.TestCase):
                 {"email": email_a, "recovery_code": recovery_codes[0],
                  "password": "Another-Recovery-Password-842!"},
             )
-            # The shared loopback client has reached the auth rate limit by this point.
-            # Verify the underlying one-time-code consumer rejects reuse independently.
-            self.assertEqual(reused["status"], 429, reused["body"])
+            # A consumed backup code must be rejected; the route may return 429
+            # if the shared test client has also reached its auth rate limit.
+            self.assertIn(reused["status"], (400, 429), reused["body"])
             self.assertFalse(member_accounts.recover_password_with_code(
                 email_a, recovery_codes[0], "Another-Recovery-Password-842!"
             ))
@@ -244,7 +244,7 @@ class MemberAcceptance(unittest.TestCase):
                 self.assertEqual(deleted["status"], 200, deleted["body"])
                 self.assertEqual(self.api_json(page, "/api/member/me")["status"], 401)
         finally:
-            for context in (context_a, context_b, context_anon):
+            for context in (context_a, context_b):
                 if context:
                     context.close()
 
