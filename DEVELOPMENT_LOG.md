@@ -659,3 +659,11 @@ This section supersedes any older status statements elsewhere in this document t
 - Incoming access-boundary documentation explicitly states external connectors are not yet all wired to the grant helper. This remains a release blocker; no system-wide enforcement claim is made.
 - Draft PR #80 (incoming branch to the previous integration branch) is conflict-bearing and remains unmerged. The new consolidated candidate is the active review line; no merge to main or production deployment is authorized.
 - Production Render service remains suspended. No paid model usage, sandbox provisioning, email delivery, payments, payouts, trades, customer data or physical machine control were activated.
+
+
+### 2026-12-04 — Mainline parity and final CI scope checkpoint
+- Reconciled the unified product candidate with current `main` using two-parent merge commit `22969c867833c6f1cec08b2d1a9f2b043f400ec6`; GitHub now reports 889 commits ahead and 0 behind main. The candidate's latest payment research, routing policy, product-creation document and root test assertions were verified against main before ancestry reconciliation.
+- Opened draft PR #81 as the single unified release review candidate; GitHub reports mergeable. Closed conflict-bearing PR #80 without merging. PR #81 remains draft, unmerged and undeployed because exact-head acceptance and external release gates remain incomplete.
+- Expanded CI regression discovery to include repository-root `test_*.py` modules plus the `tests/` package. Scoped push/PR triggers to main and integration branches, and added per-workflow concurrency cancellation so newer candidate runs supersede stale queued runs.
+- Exact candidate workflows for regression, browser smoke, disposable PostgreSQL member acceptance and CodeQL were queued/pending. No pass is claimed until all four complete on the exact final head.
+- Render remains suspended; no paid service, customer data, payment, trade, email delivery, plant action or production deployment was activated.
