@@ -232,7 +232,7 @@ def run_code_job(job):
                 wait=True,
             )
             sandbox_id = sandbox.id
-            if getattr(sandbox, "status", "running") != "running":
+            if getattr(sandbox, "status", None) != "running":
                 raise SandboxExecutionError("sandbox_not_running")
             client.sandboxes.copy_to(sandbox_id, str(local_root), "/workspace", owner_id=config.workspace_id)
             for event in client.sandboxes.exec(sandbox_id, command, owner_id=config.workspace_id):
