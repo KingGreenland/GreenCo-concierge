@@ -574,3 +574,5 @@ This section supersedes any older status statements elsewhere in this document t
 - Production route verification remains incomplete: inspection network could not reach the public URL and Render request logs had no /health or /api/status traffic.
 - Latest validation branch PR #71 runs are pending. Prior exact candidate runs on earlier commits passed regression and browser checks, but they do not certify the latest source.
 - No Stripe settlement, ClamAV daemon, provider secret, paid sandbox, production deploy, purchase, trading or machine control was activated.
+
+- Follow-up hardening: the Render Sandbox adapter now requires an explicitly selected `RENDER_SANDBOX_GROUP_ID`, uses typed `NetworkPolicy(type="deny-all")` per current Render SDK guidance, and limits the synchronous smoke test to a 60-second sandbox/15-second guest command. A Postgres run record is created before sandbox provisioning; the sandbox ID is persisted immediately after creation and before readiness polling, with status/output/exit-code and cleanup-unconfirmed states recorded for owner-only retrieval. No sandbox was created or billed.
