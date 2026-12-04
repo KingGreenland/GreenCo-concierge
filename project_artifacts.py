@@ -11,6 +11,7 @@ import database
 import member_accounts
 import member_projects
 import project_files
+import file_scanner
 
 
 MAX_ARTIFACTS_PER_PROJECT = 100
@@ -342,7 +343,7 @@ def capability_status():
         "max_artifacts_per_project": MAX_ARTIFACTS_PER_PROJECT,
         "version_history": True,
         "member_approval_required_for_approval_or_delivery": True,
-        "security_scan_configured": project_files.file_scanner.capability_status()["configured"],\n        "security_scan_engine": "ClamAV" if project_files.file_scanner.capability_status()["configured"] else None,\n        "security_scan_fail_closed": True,
+        "security_scan_configured": file_scanner.capability_status()["configured"],\n        "security_scan_engine": "ClamAV" if project_files.file_scanner.capability_status()["configured"] else None,\n        "security_scan_fail_closed": True,
         "ai_access": False,
         "inline_preview": False,
         "file_execution": False,
