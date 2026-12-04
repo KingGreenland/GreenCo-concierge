@@ -394,3 +394,13 @@ This checkpoint supersedes older status paragraphs above when they conflict with
 4. Complete database backup, restore drill, retention and migration plan before 2027-01-01.
 5. Confirm Dependabot and secret-scanning findings, alert ownership, incident response and rollback.
 6. Complete tenant-isolation/privacy and account recovery/MFA checks before customer data intake.
+
+
+## December 4, 2026 — browser policy hardening checkpoint
+
+- Latest code candidate at this checkpoint: a700c8c8e5f6617dc88144e8c6e3577bb0ad3df6.
+- Regression workflow #1767 (47336022866) passed **427 tests** on that exact SHA, including Python compilation.
+- CodeQL workflow #1199 (47336022967) is still running; do not claim security-analysis completion until its conclusion is success.
+- Browser execution was hardened to navigate to the approved start URL, revalidate the plan before execution, bind execution to the exact owner-approved host set, reject attempts to widen the allow-list, and block selectors that indicate submit/checkout/payment/delete/publish/transfer actions. Added regression tests for tampered plans and allow-list widening.
+- The branch remains 431 commits ahead and 1 commit behind main by GitHub compare metadata. The only observed main-side divergence is the test-only commission wording correction; equivalent assertions were applied on the feature branch, but ancestry has not been reconciled. Do not describe PR #34 as mergeable based only on source-tree similarity.
+- Candidate remains unmerged and undeployed. The Render service still runs the earlier main deployment. No production activation occurred.
