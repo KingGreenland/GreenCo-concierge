@@ -18,6 +18,7 @@ import uuid
 import zipfile
 
 import database
+import file_scanner
 
 MAX_FILE_BYTES = 10 * 1024 * 1024
 MAX_PROJECT_BYTES = 30 * 1024 * 1024
@@ -509,8 +510,8 @@ def capability_status():
         "ai_access": False,
         "public_file_urls": False,
         "file_execution": False,
-        "external_scanner_configured": clamd_scanner.is_configured(),
-        "scanner": clamd_scanner.capability_status(),
+        "external_scanner_configured": file_scanner.capability_status()["configured"],
+        "scanner": file_scanner.capability_status(),
         "scan_queue": "durable_quarantined_queue",
         "ai_access_after_clean_scan": "gateway_not_yet_connected",
     }
