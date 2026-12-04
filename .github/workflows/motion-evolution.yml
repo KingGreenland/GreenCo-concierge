@@ -1,0 +1,32 @@
+name: GreenCo motion evolution lab
+
+on:
+  push:
+    branches: ['feature/motion-evolution-lab']
+    paths:
+      - 'motion_evolution.py'
+      - 'tests/test_motion_evolution.py'
+      - '.github/workflows/motion-evolution.yml'
+  pull_request:
+    branches: ['integration/**']
+    paths:
+      - 'motion_evolution.py'
+      - 'tests/test_motion_evolution.py'
+      - '.github/workflows/motion-evolution.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  motion-evolution-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Compile motion evolution module
+        run: python -m py_compile motion_evolution.py tests/test_motion_evolution.py
+      - name: Run motion evolution tests
+        run: python -m unittest discover -s tests -p 'test_motion_evolution.py' -v
