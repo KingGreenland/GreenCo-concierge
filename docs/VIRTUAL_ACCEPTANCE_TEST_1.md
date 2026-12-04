@@ -240,3 +240,25 @@ These changes have not yet been verified by an executing CI run.
 ### 2.12 Latest CI state
 
 Latest code head: `724956168ae17365afdd857fb6289fcadf447f23`. Regression, browser smoke, disposable member acceptance and CodeQL workflows were created for this head and were queued at the time of inspection. No results are claimed until those jobs complete.
+
+### 2.13 Member profile and preference isolation acceptance expansion
+
+Expanded the disposable PostgreSQL + browser acceptance scenario to:
+- Save different personalization and conversation preferences for two synthetic member accounts.
+- Confirm each account continues to read its own preference values after both accounts have been updated.
+- Reject emergency-profile storage when explicit consent is false.
+- Save synthetic emergency information with explicit consent, verify it appears only in the owning member's profile, and delete it.
+- Confirm the other member cannot see the first member's emergency information.
+
+The workflow creates a disposable Fernet encryption key and disposable PostgreSQL database for these scenarios. No real member information, emergency services, external identity providers or production database are used. These scenarios are added to the test suite but are **not accepted until the current workflow run passes**.
+
+### 2.14 Malformed preference enum handling
+
+A malformed preference value such as a list or object previously could raise an uncaught `TypeError` during enum membership checking. At the API boundary this could be reported as a generic service failure rather than a controlled invalid-input response. Validation now requires enum values to be strings before checking the allowed set. A regression test covers null, integer, boolean, list and object values.
+
+Code commits:
+- Member isolation and emergency consent acceptance expansion: `20b5915f5afbcf9353344d36a923b636db580195`.
+- Enum validation correction: `06e8c43d9e0448671d6bedc0f678f9e30e6cccef`.
+- Enum malformed-value regression test: `2e9afd291c3e3a50678f65074a6d8c3f05fe4e08`.
+
+All workflows on the latest test commit were queued at inspection. No pass is claimed yet.
