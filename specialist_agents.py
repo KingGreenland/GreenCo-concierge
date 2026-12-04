@@ -4,8 +4,6 @@ Specialists can reason over the project brief only. They cannot browse, read
 quarantined attachments, execute code, operate CAD/plant systems, send messages,
 spend money or deploy. Those permissions require later connector-specific gates.
 """
-import re
-
 import model_gateway
 
 SPECIALISTS = {
