@@ -467,6 +467,11 @@ function renderProjects(projects){
       try{await api("/api/member/projects/"+encodeURIComponent(project.project_id)+"/code-tests/"+encodeURIComponent(job.job_id),"DELETE");await refreshCodeJobs();}
       catch(error){codeStatus.textContent=error.message;}
      },true));
+     else if(["succeeded","failed","canceled"].includes(job.status))item.append(projectButton("Delete private test record",async()=>{
+      if(!window.confirm("Delete this code test record and its stored source bundle?"))return;
+      try{await api("/api/member/projects/"+encodeURIComponent(project.project_id)+"/code-tests/"+encodeURIComponent(job.job_id),"DELETE");await refreshCodeJobs();}
+      catch(error){codeStatus.textContent=error.message;}
+     },true));
      jobList.append(item);
     }
    }catch(error){jobList.replaceChildren(node("p","Code test history could not be loaded: "+error.message));}
