@@ -13,6 +13,8 @@ class FixCodingAITests(unittest.TestCase):
         self.assertTrue(result["repair_required"])
         self.assertEqual(result["findings"][0]["code"], "PYTHON_SYNTAX_ERROR")
         self.assertEqual(result["program_generation_handoff"]["recipient"], "program_creation_ai")
+        self.assertFalse(result["program_generation_handoff"]["requires_human_review"])
+        self.assertTrue(result["program_generation_handoff"]["machine_validation_required"])
         self.assertEqual(result["concierge_handoff"]["payload"]["items"][0]["class"], "verification_gap")
 
     def test_valid_python_with_stub_flags_incomplete_implementation(self):
