@@ -5,6 +5,7 @@ import re
 import ssl
 import threading
 import time
+import uuid
 from collections import defaultdict, deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -1891,6 +1892,9 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(503, {"error": "Disclosure record could not be saved"})
             return
         if path in ("/api/member/ai/consent", "/api/member/ai/assist"):
+            if self.command != "POST":
+                self.member_json_response(405, {"error": "Method not allowed"})
+                return
             if not self.same_origin_request():
                 self.member_json_response(403, {"error": "Cross-origin request rejected"})
                 return
