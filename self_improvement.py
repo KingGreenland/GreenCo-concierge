@@ -87,9 +87,9 @@ def record_outcome(payload):
         raise EvolutionRequestError("A learning event object is required")
     outcome = payload.get("outcome")
     domain = payload.get("domain", "general")
-    if outcome not in ALLOWED_OUTCOMES:
+    if not isinstance(outcome, str) or outcome not in ALLOWED_OUTCOMES:
         raise EvolutionRequestError("Unsupported task outcome")
-    if domain not in ALLOWED_DOMAINS:
+    if not isinstance(domain, str) or domain not in ALLOWED_DOMAINS:
         raise EvolutionRequestError("Unsupported capability domain")
     signal = {
         "id": uuid.uuid4().hex,
@@ -207,7 +207,7 @@ def list_proposals():
 
 
 def review_proposal(proposal_id, decision):
-    if decision not in {"approve_for_isolated_build", "reject"}:
+    if not isinstance(decision, str) or decision not in {"approve_for_isolated_build", "reject"}:
         raise EvolutionRequestError("Decision must be approve_for_isolated_build or reject")
     if _ensure_database():
         try:
