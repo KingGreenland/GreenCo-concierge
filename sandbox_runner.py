@@ -119,7 +119,7 @@ def execute_python(source: str) -> dict:
     if not current["enabled"]:
         raise SandboxUnavailable(
             "Render Sandboxes are not enabled. Configure the SDK, RENDER_API_KEY, "
-            "RENDER_WORKSPACE_ID and explicit PROGRAM_SANDBOX_ENABLED=true first."
+            "RENDER_WORKSPACE_ID, RENDER_SANDBOX_GROUP_ID and explicit PROGRAM_SANDBOX_ENABLED=true first."
         )
     if not isinstance(source, str) or not source.strip():
         raise SandboxExecutionError("Source code is required.")
