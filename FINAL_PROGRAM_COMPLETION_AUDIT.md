@@ -252,3 +252,14 @@ This section supersedes earlier descriptions of PR #28, PR #29/#30 and the centr
 - Against main head 7a426065, the candidate is 369 commits ahead and 26 behind, with 127 changed files and 15,156 changed lines; PR #34 is dirty/unmergeable and draft.
 - No exact-head test or CodeQL result is confirmed for 7e60aba7. Older passing runs do not transfer to this head.
 - No main merge or Render deployment occurred. The last recorded Render deployment remains adf890145e3d02b17b464e57754a200738d15957; the live environment has not been re-verified in this session.
+
+
+## December 4 — malware guard and automated browser layer
+
+- Added artifact_security.py, a fail-closed artifact validation and ClamAV INSTREAM client. It rejects unsafe filenames and active-content extensions, validates declared file signatures for supported binary types, enforces a 10 MiB cap, fingerprints accepted files with SHA-256 and requires a clean scanner response before evidence persistence.
+- Wired complaint evidence ingestion through the guard. If ClamAV is missing, unreachable, times out or returns an invalid response, the upload is rejected. This protects the evidence-ingestion path; it is not a general-purpose endpoint antivirus or host intrusion-detection system.
+- Added tests/test_artifact_security.py and complaint evidence regression cases for clean scan, malware result, scanner outage, path traversal, active-content names and MIME/signature mismatch.
+- Exposed scanner configuration/fail-closed state from /health and /api/status without disclosing host or connection details.
+- Added Playwright/Chromium browser smoke coverage under browser_tests/ and .github/workflows/browser-smoke.yml. It checks public route loading, navigation presence, JavaScript page errors, health/status payloads and mobile horizontal overflow. Browser workflow run #1 (47336321770) passed all steps. Standard regression run #1775 (47336321268) passed. CodeQL run #1207 (47336321176) was still in progress when this entry was written.
+- The scanner remains intentionally unconfigured in Render. Evidence uploads are blocked until a ClamAV service is provisioned and tested. The browser suite is a smoke layer, not exhaustive verification of every button, authenticated journey, payment, external integration or live deployment.
+- These changes are on the consolidated feature branch only. They have not been merged to main or deployed to Render.
