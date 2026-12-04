@@ -543,3 +543,19 @@ This section supersedes any older status statements elsewhere in this document t
 - Documentation: PROJECT_FILE_INTAKE.md; README and master backlog updated. Draft PR #49 targets the Stage 1 project-workspace branch and remains unmerged.
 - Not activated: no private ClamAV service/worker deployed, no staging browser acceptance, no OCR/CAD extraction/preview pipeline, no AI file ingestion, no paid storage provider, no production merge or deployment.
 - Next planned stage: Stage 3 provider-neutral AI model gateway and specialist reasoning, with provider spending/credentials disabled pending explicit approval.
+
+
+## 2026-12-04 — Create Anything Stage 3: provider-neutral model gateway and specialist roles
+
+- Added a provider-neutral gateway with OpenAI Responses, Anthropic Messages and Google Gemini generateContent adapters plus a generic GreenCo JSON adapter for a reviewed proxy.
+- OpenAI requests set store=false and request no tools; Anthropic and Gemini adapters map the same typed GreenCo messages to their vendor request formats. Vendor adapters are mock-tested only; no live provider request has been made.
+- Added hard default-disabled gates requiring gateway enablement, provider approval, spend approval, owner-held credentials, exact HTTPS host allowlist, verified input/output rate card and positive per-request/global/per-member caps.
+- Added worst-case token-cost reservation, UTC-day global and per-member PostgreSQL budgets, idempotent settlement and usage audit records. Global daily cap cannot exceed $300. This is a ceiling, not spending authorization.
+- Usage records retain provider/model, member/project, token counts, cost, status and latency, but do not retain prompts or outputs.
+- Added provider/model-specific versioned member consent and revocation. Consent is checked again during transactional budget reservation.
+- Added nine specialist roles and a project-level member assistant panel. Roles receive only bounded project title/description/category/tags and the task; attachments are excluded. Roles have no external tools and cannot browse, execute code, send messages, spend, publish, deploy or control machinery.
+- Added authenticated project-scoped status, consent and assist APIs, unit tests for provider adapters/security/cost gates, HTTP route tests and PostgreSQL tests for consent, global/per-member budgets and idempotent settlement.
+- Documentation: MODEL_GATEWAY.md; README and master backlog updated. Draft PR #50 stacks on Stage 2 PR #49.
+- Exact-head CI is pending; no provider credentials, provider approval, spend approval or live model calls are configured.
+- Remaining external activation dependencies: owner chooses provider/model, verifies current price and data-handling terms, supplies credentials and explicitly approves spending. Live provider tests and privacy/security review are required before activation.
+- Next code stage: research/source connectors with citations, licensing metadata and prompt-injection-resistant retrieval. Research agents remain unable to browse until that stage is implemented.
