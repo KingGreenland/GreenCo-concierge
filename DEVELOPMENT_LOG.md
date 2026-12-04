@@ -638,3 +638,12 @@ This section supersedes any older status statements elsewhere in this document t
 
 
 - Additional recovery step: added an explicit apply endpoint and member portal confirmation control. After archive integrity, User ID/Concierge ID, current-password and device-resource checks, the member may restore supported profile preferences. Server-side User ID, Concierge ID, licenses and commercial records remain authoritative and are not overwritten. This is not yet a full program/project restore or deleted-account rebinding.
+
+
+## 2026-12-04 — Recovery add-on integrated into Step 5 staging branch
+
+- Completed and merged PR #74 into `feature/member-billing-licensing-ledger` by squash commit `137e6ebf22a0678f7e9067c0f598e915619d3260`.
+- Integrated encrypted recovery package export, integrity checks, member-bound archive inspection, explicit supported-profile preference restore, quarterly due calculation, and adaptive local/cloud/deferred workload planning.
+- Exact-head verification before integration: Python compilation passed; all 497 regression tests passed; CodeQL passed; browser smoke passed on the same commit. No production deployment and no merge to `main`.
+- Remaining blockers: automatic quarterly execution and direct customer-cloud upload require the member's chosen cloud provider and explicit OAuth authorization; device-bound passkey confirmation, full project/artifact/message recovery, deleted-account identity rebinding and live cloud task dispatch remain incomplete.
+- Backout: revert squash commit `137e6ebf22a0678f7e9067c0f598e915619d3260` from this staging branch; production main and Render remain unchanged.
