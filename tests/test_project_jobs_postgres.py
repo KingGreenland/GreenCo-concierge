@@ -75,6 +75,17 @@ class ProjectJobsPostgresTests(unittest.TestCase):
         self.assertTrue(project_jobs.delete_code_job(self.member_id, self.project["project_id"], created["job_id"]))
         self.assertIsNone(project_jobs.get_code_job(self.member_id, self.project["project_id"], created["job_id"]))
 
+    def test_jobs_are_not_queued_when_worker_heartbeat_is_stale(self):
+        with patch.object(sandbox_runner, "load_config", return_value=sandbox_config()), \
+             patch.object(sandbox_runner, "validate_config", side_effect=lambda cfg, **kwargs: cfg), \
+             patch.object(project_jobs, "worker_status", return_value={"ready": False}):
+            with self.assertRaises(sandbox_runner.SandboxDisabled):
+                project_jobs.create_code_job(
+                    self.member_id, self.project["project_id"], "python_syntax",
+                    [{"path": "main.py", "content": "print('hello')"}],
+                )
+        self.assertEqual(project_jobs.list_code_jobs(self.member_id, self.project["project_id"]), [])
+
     def test_queued_job_can_be_canceled_by_its_owner_only(self):
         created = self._create()
         self.assertFalse(project_jobs.cancel_code_job(self.other_member, self.project["project_id"], created["job_id"]))
