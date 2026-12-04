@@ -98,3 +98,8 @@ Not yet active:
 - No paid usage, customer billing or production activation
 
 The gateway is a secure integration foundation. It is not yet a fully functioning live AI agent until an owner-approved provider adapter, credentials, pricing, budget and privacy/legal review are configured.
+
+
+## Consent revocation
+
+Members can revoke any active project-assistance consent even while the owner has disabled the model gateway or changed provider configuration. The authenticated status endpoint reports whether a saved consent remains revocable, and the member UI exposes a separate revoke action. Revocation does not require provider availability and prevents future requests under the revoked consent.
