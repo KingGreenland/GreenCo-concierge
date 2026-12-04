@@ -122,6 +122,13 @@ def build_capability_plan(payload):
         "Independent security and quality review before production use",
         "Separate human approval before production deployment or irreversible changes",
     ]
+    browser_related = "browser_automation" in selected
+    if browser_related:
+        phases.insert(3, "Execute approved browser steps only through an isolated worker with an exact HTTPS host allow-list, per-step human approval and no credential/payment automation.")
+        approvals.extend([
+            "Owner-approved browser host allow-list and isolated worker configuration",
+            "User confirmation for each interactive browser action",
+        ])
     plant_related = "industrial_automation" in selected or "plant_program_retrieval" in selected
     if plant_related:
         phases.insert(3, "Review plant architecture, hazards, interlocks, safe states, backups and change-control procedures with a qualified controls engineer.")
@@ -147,6 +154,8 @@ def build_capability_plan(payload):
             "model_backed_image_analysis": False,
             "cad_application_adapter": False,
             "desktop_automation_adapter": False,
+            "browser_automation_runtime": False,
+            "isolated_browser_worker": False,
             "plant_program_read_access": False,
             "plant_write_access": False,
             "isolated_build_worker": False,
