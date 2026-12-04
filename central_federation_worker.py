@@ -15,6 +15,7 @@ import uuid
 from typing import Any
 
 import database
+import business_concierge_federation
 from central_concierge_connector import (
     CentralConciergeConnector,
     ConnectorError,
@@ -23,6 +24,10 @@ from central_concierge_connector import (
 )
 
 WORKER_ENABLED_ENV = "GREENCO_FEDERATION_WORKER_ENABLED"
+SUPPORTED_MESSAGE_TYPES = business_concierge_federation.ALLOWED_HANDOFFS | {
+    "capability_response", "quote_response", "production_response"
+}
+
 DEFAULT_BATCH_SIZE = 20
 DEFAULT_POLL_SECONDS = 15
 DEFAULT_MAX_ATTEMPTS = 8
@@ -390,7 +395,7 @@ def validate_delivery(company_id: str, payload: dict) -> dict:
         raise FederationWorkerError("Company and message IDs must be UUIDs.") from None
     allowed = {"message_id", "message_type", "reference_id", "summary",
                "requested_action", "created_at"}
-    if set(payload) - allowed or payload.get("message_type") not in MESSAGE_TYPES:
+    if set(payload) - allowed or payload.get("message_type") not in SUPPORTED_MESSAGE_TYPES:
         raise FederationWorkerError("Delivery payload contains unsupported fields or message type.")
     limits = {"reference_id": 160, "summary": 1200, "requested_action": 300}
     normalized = {"message_id": message_id, "message_type": payload["message_type"]}
@@ -425,7 +430,7 @@ def _normalize_reply(company_id: str, reply: dict) -> tuple[str, dict]:
     except (ValueError, TypeError, AttributeError):
         raise FederationWorkerError("Peer reply ID must be a UUID.") from None
     kind = reply.get("message_type")
-    if kind not in MESSAGE_TYPES:
+    if kind not in SUPPORTED_MESSAGE_TYPES:
         raise FederationWorkerError("Peer reply type is not supported.")
     normalized = {"message_id": message_id, "message_type": kind}
     for field, limit in (("reference_id", 160), ("summary", 1200), ("requested_action", 300)):
