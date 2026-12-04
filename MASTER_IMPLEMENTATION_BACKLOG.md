@@ -88,12 +88,13 @@ A feature is not production-ready merely because its source exists or unit tests
 
 ### P2 — Concierge runtime and Create All Needs pipeline
 
-- [ ] **P2.1 Model gateway.** Provider abstraction, strict schemas, timeouts, bounded retries, usage metering, model allowlist, tenant quotas and hard default-disabled spend ceiling.
-  - Pass when: no provider call occurs without credentials and owner-approved budget; test provider can be swapped without business-logic changes.
+- [x] **P2.1 Model gateway foundation.** Provider abstraction, strict JSON contracts, timeouts, bounded response sizes, exact HTTPS host allowlist, OpenAI Responses and Anthropic Messages adapters, token metering, PostgreSQL usage ledger, UTC-day budget reservation, per-request cap and default-disabled owner/provider/spend gates.
+  - Foundation pass: provider calls are impossible until all approval flags, credentials, model, host allowlist, rate card and positive caps are configured; mock adapter tests exercise provider switching without changing specialist business logic.
+  - [ ] Runtime activation: owner selects provider/model, verifies current pricing and terms, supplies credentials, approves a budget and completes privacy/security review. No live provider calls or charges have occurred.
 - [ ] **P2.2 Durable project orchestrator.** Intake → clarification → research → scope/estimate → customer approval → build → test → independent review → delivery → support.
   - Pass when: state, task dependencies, progress, retries, resumability and human escalation persist.
-- [ ] **P2.3 Specialist agents.** Typed contracts for requirements, research, architecture, coding, QA/security, media, delivery and support agents.
-  - Pass when: agents exchange validated artifacts and cannot grant permissions, approve their own work, spend, publish or deploy.
+- [~] **P2.3 Specialist role foundation.** Typed, tool-disabled roles exist for requirements, research, architecture, software, QA/security, media, CAD/engineering planning, delivery and support. The member project panel requires provider/model-specific consent and returns drafts for customer review.
+  - Remaining: connect real approved model runtime; add typed artifact exchange, coordinator/dependency graph, handoffs and bounded retries. Roles cannot grant permissions, approve their own work, spend, publish or deploy.
 - [ ] **P2.4 Research/source handling.** Dated citations, licensing checks and prompt-injection-resistant retrieval; external content remains untrusted data.
   - Pass when: source URLs/timestamps are retained and external instructions cannot override system policy.
 - [ ] **P2.5 Isolated code execution.** Disposable per-project sandboxes, resource limits, egress policy, no production credentials, artifact scanning and cleanup.
@@ -289,7 +290,7 @@ Implementation review: draft PR #48, targeting the consolidated candidate branch
 - [ ] Add OCR, image/document extraction, CAD parsing, previews and explicit consent-governed AI ingestion in later stages.
 - [ ] Move large media to private object storage when usage requires it; no paid storage has been approved.
 
-Implementation: draft PR #49, stacked on Stage 1 PR #48. Exact-head CI for the latest PR commit remains to be confirmed. Do not merge or deploy without explicit owner review.
+Implementation: draft PR #49, stacked on Stage 1 PR #48. Exact-head PR regression and PostgreSQL integration passed on 95fff5e92d8e57085b49d414492ec7021a46c55a (run 47257755595); CodeQL passed (run 47257755600). The private scanner service and signed-in staging browser acceptance remain pending. Do not merge or deploy without explicit owner review.
 
 ### Next stage
 Stage 3 — Provider-neutral AI model gateway and specialist reasoning: model selection/routing, provider credentials stored only in secrets, per-task context and token/cost limits, structured tool permissions, tenant-scoped prompts, audit trails, human approval gates and a safe fallback when no model provider is configured. No provider purchase or credential activation without owner approval.
@@ -307,3 +308,28 @@ Stage 3 — Provider-neutral AI model gateway and specialist reasoning: model se
 10. Consent-governed continuous improvement.
 
 Current boundary: project workspaces are implemented in the draft candidate; model execution, file uploads, code execution, external connectors, payments, deployment and autonomous agent execution remain disabled or incomplete.
+
+
+
+### Stage 3 — Provider-neutral AI gateway and specialist reasoning (source foundation in progress)
+- [x] Provider-neutral gateway contract and provider registry.
+- [x] OpenAI Responses API adapter with `store=false` and no requested tools.
+- [x] Anthropic Messages API adapter using the Messages request/usage contract.
+- [x] Google Gemini generateContent adapter with thought-token-aware usage metering.
+- [x] Generic GreenCo JSON adapter for a reviewed proxy or future provider.
+- [x] Owner-only approval flags, exact HTTPS host allowlist, API secrets from environment only, response/time/token bounds and redirect rejection.
+- [x] Per-request worst-case cost reservation, UTC-day PostgreSQL global and per-member budget ledgers and metered settlement; hard global daily ceiling cannot exceed $300.
+- [x] No prompts or outputs stored in the usage ledger.
+- [x] Versioned member consent bound to the current provider/model, with revocation.
+- [x] Nine typed specialist roles, no external tool permissions, and project-scoped member API/UI.
+- [ ] Exact-head regression, PostgreSQL integration and CodeQL acceptance.
+- [ ] Owner provider selection, verified price schedule, credential setup and explicit spend approval. Until then, no provider calls or charges can occur.
+- [ ] Live provider sandbox tests and privacy/security review before enabling customer AI processing.
+
+Next code focus after the gateway foundation: Stage 4 research/source connectors, with source citations, licensing metadata, prompt-injection-resistant retrieval and no external instructions treated as trusted policy.
+
+
+### Stage 3 follow-up — member consent controls
+- [x] Expose active saved consent separately from current provider/model authorization.
+- [x] Allow members to revoke saved project-assistance consent while the model gateway is disabled or provider configuration changes.
+- [x] Add HTTP and PostgreSQL regression coverage; exact-head CI remains pending.

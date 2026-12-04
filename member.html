@@ -21,6 +21,8 @@
 .project-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px;margin-top:14px}.project-card{border:1px solid #dbe5d9;border-radius:12px;padding:14px;background:#fbfdfb;min-width:0}.project-card h3{margin:0 0 6px;overflow-wrap:anywhere}.project-card p{margin:7px 0;overflow-wrap:anywhere}.project-meta{font-size:.85rem;color:#5a695e}.project-status{display:inline-block;border-radius:999px;padding:3px 9px;background:#e8f0e5;color:#244b30;font-size:.8rem;font-weight:700}.project-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}.project-actions button{margin:0}.project-detail{border-top:1px solid #dbe5d9;margin-top:12px;padding-top:10px}.project-detail ol{padding-left:20px}.project-detail li{margin:6px 0}.project-empty{padding:18px;border:1px dashed #b7c7b5;border-radius:12px;color:#5a695e}.project-form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}.project-card button:focus-visible,#project-create button:focus-visible{outline:3px solid #6aa5db;outline-offset:2px}
 
 .project-files{border-top:1px solid #dbe5d9;margin-top:12px;padding-top:10px}.project-files ul{padding-left:20px;margin:8px 0}.project-files li{margin:7px 0;overflow-wrap:anywhere}.project-files a{color:#214d31;text-decoration:underline;font-weight:650}.project-files input[type=file]{max-width:100%;font:inherit;font-size:.9rem}.project-files button{font-size:.85rem;padding:7px 10px}
+
+.project-ai{border-top:1px solid #dbe5d9;margin-top:12px;padding-top:12px}.project-ai p{margin:8px 0}.project-ai-consent{display:flex;align-items:flex-start;gap:9px;margin:10px 0;font-size:.9rem}.project-ai-consent input{margin-top:4px}.project-ai select,.project-ai textarea{display:block;width:100%;max-width:100%;box-sizing:border-box;margin:9px 0;padding:10px;border:1px solid #aab9ad;border-radius:8px;font:inherit;background:#fff;color:#203328}.project-ai-result{white-space:pre-wrap;overflow-wrap:anywhere;background:#f4f7f3;border-radius:8px;padding:12px;max-height:420px;overflow:auto;font:inherit}.project-ai-status{font-size:.9rem;font-weight:600}
 </style></head><body>
 <header><a href="/">GreenCo Global</a> · <a href="#settings">Settings</a><h1>My Personal Concierge</h1><p>Build a private Concierge that adapts to your communication style, interests, goals and needs.</p></header>
 <div id="status" role="status" aria-live="polite">Checking account service…</div>
@@ -243,7 +245,95 @@ function renderProjects(projects){
    }catch(error){fileList.replaceChildren(node("li","Attachments could not be loaded: "+error.message));}
   }
   actions.append(projectButton("Files & attachments",async()=>{if(!fileArea.hidden){fileArea.hidden=true;return;}fileArea.hidden=false;await refreshFiles();},true));
-  card.append(actions,detail,fileArea);projectList.append(card);
+
+  const aiArea=node("div",undefined,"project-ai");
+  aiArea.hidden=true;
+  aiArea.append(node("strong","AI project assistant"));
+  aiArea.append(node("p","Ask a specialist to help with this project's brief. AI assistance is disabled until GreenCo approves and configures a provider. Your project attachments are never sent to the model by this feature.","project-meta"));
+  const aiStatus=node("p","Checking AI availability…","project-ai-status");
+  aiArea.append(aiStatus);
+  const consentRow=node("label",undefined,"project-ai-consent");
+  const consentBox=document.createElement("input");consentBox.type="checkbox";consentBox.disabled=true;
+  const consentCopy=node("span","I agree to send this project's title, description and the task I submit to the displayed AI provider/model, which will process it under its API data-handling terms. Attachments are not included. I can revoke this consent at any time.");
+  consentRow.append(consentBox,consentCopy);aiArea.append(consentRow);
+  let aiGatewayEnabled=false,consentSaved=false,consentRevocable=false;
+  const consentButton=projectButton("Save AI consent choice",async()=>{
+   consentButton.disabled=true;
+   try{
+    const result=await api("/api/member/ai/consent","POST",{granted:consentBox.checked});
+    consentSaved=result.granted;
+    aiStatus.textContent=result.granted?"Consent saved for the currently approved provider and model.":"AI processing consent revoked.";
+    await refreshAI();
+   }catch(error){aiStatus.textContent=error.message;}
+   finally{consentButton.disabled=!aiGatewayEnabled||(consentBox.checked===consentSaved);}
+  },true);
+  aiArea.append(consentButton);
+  const revokeButton=projectButton("Revoke saved AI consent",async()=>{
+   revokeButton.disabled=true;
+   try{
+    await api("/api/member/ai/consent","POST",{granted:false});
+    aiStatus.textContent="Saved AI processing consent revoked. No further project tasks will be sent under that consent.";
+    await refreshAI();
+   }catch(error){aiStatus.textContent=error.message;}
+   finally{revokeButton.disabled=!consentRevocable;}
+  });
+  revokeButton.hidden=true;
+  aiArea.append(revokeButton);
+  const roleSelect=document.createElement("select");
+  roleSelect.setAttribute("aria-label","Choose an AI specialist");
+  const taskInput=document.createElement("textarea");
+  taskInput.rows=4;taskInput.maxLength=12000;
+  taskInput.placeholder="Describe what you want the specialist to help create, investigate or review…";
+  taskInput.setAttribute("aria-label","Describe your AI task");
+  const askButton=projectButton("Ask specialist",async()=>{
+   if(!consentSaved||!consentBox.checked){aiStatus.textContent="Save your AI processing consent before sending a task.";return;}
+   if(!taskInput.value.trim()){aiStatus.textContent="Describe what you want help with first.";return;}
+   askButton.disabled=true;askButton.textContent="Working…";aiResult.textContent="";
+   try{
+    const response=await api("/api/member/ai/assist","POST",{project_id:project.project_id,specialist:roleSelect.value,task:taskInput.value});
+    aiResult.textContent=response.result&&response.result.output_text?response.result.output_text:"The specialist returned no text.";
+    aiStatus.textContent="Draft response received. Review it before using; no external action was taken.";
+   }catch(error){aiStatus.textContent=error.message;}
+   finally{askButton.disabled=!aiGatewayEnabled||!consentSaved||!consentBox.checked;askButton.textContent="Ask specialist";}
+  });
+  const aiResult=node("pre","","project-ai-result");
+  aiArea.append(roleSelect,taskInput,askButton,aiResult);
+  consentBox.addEventListener("change",()=>{
+   consentButton.disabled=!aiGatewayEnabled||(consentBox.checked===consentSaved);
+   askButton.disabled=!aiGatewayEnabled||!consentSaved||!consentBox.checked;
+  });
+  async function refreshAI(){
+   try{
+    const data=await api("/api/member/ai/status");
+    aiGatewayEnabled=!!(data.gateway&&data.gateway.enabled);
+    consentSaved=!!data.consent;
+    consentRevocable=!!data.consent_revocable;
+    revokeButton.hidden=!consentRevocable;
+    revokeButton.disabled=!consentRevocable;
+    consentBox.checked=consentSaved;
+    consentBox.disabled=!aiGatewayEnabled;
+    consentButton.disabled=!aiGatewayEnabled||(consentBox.checked===consentSaved);
+    consentButton.textContent=consentSaved?"Update AI consent choice":"Save AI consent choice";
+    roleSelect.replaceChildren();
+    for(const role of data.specialists||[]){
+     const option=document.createElement("option");option.value=role.id;option.textContent=role.label;roleSelect.append(option);
+    }
+    if(aiGatewayEnabled){
+     aiStatus.textContent="Available provider: "+data.gateway.provider+" / "+data.gateway.model+". Your task and project brief will be sent only after you consent.";
+    }else{
+     aiStatus.textContent="Not connected: "+(data.gateway&&data.gateway.reason||"provider_not_approved")+". No provider calls or charges can occur.";
+    }
+    askButton.disabled=!aiGatewayEnabled||!consentSaved;
+   }catch(error){
+    aiGatewayEnabled=false;consentSaved=false;consentBox.disabled=true;consentButton.disabled=true;askButton.disabled=true;
+    aiStatus.textContent="AI availability could not be checked: "+error.message;
+   }
+  }
+  actions.append(projectButton("AI assistant",async()=>{
+   if(!aiArea.hidden){aiArea.hidden=true;return;}
+   aiArea.hidden=false;await refreshAI();
+  },true));
+  card.append(actions,detail,fileArea,aiArea);projectList.append(card);
  }
 }
 async function loadProjects(){

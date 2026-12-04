@@ -539,7 +539,30 @@ This section supersedes any older status statements elsewhere in this document t
 - Added a durable quarantine queue with bounded scan attempts, atomic worker claims, scan audit events and a clean-only future AI retrieval helper.
 - Added a ClamAV INSTREAM client and optional worker. The scanner is disabled until a private-only TCP endpoint is configured. Scanner failures remain quarantined; malware detections are rejected. A clean scan does not enable AI access.
 - Added tests for format validation, multipart intake, HTTP route authorization, Clamd protocol behavior, worker outcomes and real PostgreSQL tenant isolation/scan lifecycle.
-- Exact earlier PR head a57d9f8d02fc9f5745d1109a886bb0847eed850e had successful regression, PostgreSQL integration and CodeQL runs (47257049663, 47257049610). Later cleanup commits removed a duplicate scanner adapter and restored the single durable ClamAV worker path; exact checks for the latest head still need confirmation.
+- Stage 2 PR #49 head 95fff5e92d8e57085b49d414492ec7021a46c55a passed pull-request regression and PostgreSQL integration (47257755595) and CodeQL (47257755600).
 - Documentation: PROJECT_FILE_INTAKE.md; README and master backlog updated. Draft PR #49 targets the Stage 1 project-workspace branch and remains unmerged.
 - Not activated: no private ClamAV service/worker deployed, no staging browser acceptance, no OCR/CAD extraction/preview pipeline, no AI file ingestion, no paid storage provider, no production merge or deployment.
 - Next planned stage: Stage 3 provider-neutral AI model gateway and specialist reasoning, with provider spending/credentials disabled pending explicit approval.
+
+
+## 2026-12-04 — Create Anything Stage 3: provider-neutral model gateway and specialist roles
+
+- Added a provider-neutral gateway with OpenAI Responses, Anthropic Messages and Google Gemini generateContent adapters plus a generic GreenCo JSON adapter for a reviewed proxy.
+- OpenAI requests set store=false and request no tools; Anthropic and Gemini adapters map the same typed GreenCo messages to their vendor request formats. Vendor adapters are mock-tested only; no live provider request has been made.
+- Added hard default-disabled gates requiring gateway enablement, provider approval, spend approval, owner-held credentials, exact HTTPS host allowlist, verified input/output rate card and positive per-request/global/per-member caps.
+- Added worst-case token-cost reservation, UTC-day global and per-member PostgreSQL budgets, idempotent settlement and usage audit records. Global daily cap cannot exceed $300. This is a ceiling, not spending authorization.
+- Usage records retain provider/model, member/project, token counts, cost, status and latency, but do not retain prompts or outputs.
+- Added provider/model-specific versioned member consent and revocation. Consent is checked again during transactional budget reservation.
+- Added nine specialist roles and a project-level member assistant panel. Roles receive only bounded project title/description/category/tags and the task; attachments are excluded. Roles have no external tools and cannot browse, execute code, send messages, spend, publish, deploy or control machinery.
+- Added authenticated project-scoped status, consent and assist APIs, unit tests for provider adapters/security/cost gates, HTTP route tests and PostgreSQL tests for consent, global/per-member budgets and idempotent settlement.
+- Documentation: MODEL_GATEWAY.md; README and master backlog updated. Draft PR #50 stacks on Stage 2 PR #49.
+- Exact-head CI is pending; no provider credentials, provider approval, spend approval or live model calls are configured.
+- Remaining external activation dependencies: owner chooses provider/model, verifies current price and data-handling terms, supplies credentials and explicitly approves spending. Live provider tests and privacy/security review are required before activation.
+- Next code stage: research/source connectors with citations, licensing metadata and prompt-injection-resistant retrieval. Research agents remain unable to browse until that stage is implemented.
+
+
+### Stage 3 follow-up — consent revocation availability
+- Added a member-visible revocation path that remains available when the AI provider is disabled or changed.
+- Added an authenticated status flag for any active consent, separate from current provider/model authorization; only the provider/model-specific consent check can authorize model requests.
+- Added PostgreSQL coverage for revoking consent while the gateway is disabled and HTTP coverage for the revocation status field.
+- Initial regression run found two assertion mismatches (disabled-status reason and specialist no-execution wording); both were corrected. Latest-head regression, PostgreSQL integration and CodeQL checks are queued on PR #50; no latest-head result is claimed. No provider credentials or paid calls are enabled.
