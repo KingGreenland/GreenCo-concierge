@@ -40,6 +40,15 @@ class ConciergeEvolutionCoordinatorTests(unittest.TestCase):
         self.assertIn("media_qa_compares_blinded_before_after_frames_and_motion_sequences", package["collaboration_sequence"])
         self.assertIn("renderer_creates_two_independent_recreations_from_written_observations_without_copying_source_frames_or_creator_style", package["collaboration_sequence"])
         self.assertIn("media_qa_plays_reference_and_attempts_a_and_b_in_synchronized_side_by_side_view_and_records_comparative_ratings", package["collaboration_sequence"])
+        sequence = package["collaboration_sequence"]
+        self.assertIn("run_and_record_baseline_render_quality_time_per_frame_fps_memory_and_streaming_metrics", sequence)
+        self.assertIn("diagnose_quality_motion_temporal_consistency_and_processing_bottlenecks_from_measured_evidence", sequence)
+        self.assertIn("coding_ai_proposes_a_narrow_scoped_renderer_or_pipeline_upgrade_with_expected_benefit_effort_and_regression_risks", sequence)
+        self.assertIn("render_same_scene_twice_with_independent_seeds_or_controlled_variations_and_preserve_both_outputs", sequence)
+        self.assertIn("measure_candidate_quality_and_processing_time_against_previous_verified_baseline_using_repeated_fixed_input_runs", sequence)
+        self.assertIn("retain_candidate_as_next_test_baseline_only_if_quality_gates_pass_and_speed_improves_or_has_a_documented_justified_tradeoff", sequence)
+        self.assertIn("reject_and_restore_previous_test_baseline_if_quality_regresses_tests_fail_or_results_are_not_reproducible", sequence)
+        self.assertIn("repeat_diagnose_upgrade_dual_recreation_and_measurement_cycle_from_new_verified_baseline_until_acceptance_criteria_or_iteration_limit", sequence)
         self.assertTrue(package["depends_on_human_approval"])
 
     def test_unbounded_or_boolean_scores_rejected(self):
