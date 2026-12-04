@@ -8,6 +8,7 @@ import json
 import re
 import uuid
 from decimal import Decimal, ROUND_HALF_UP
+from datetime import datetime
 
 import database
 
@@ -149,6 +150,17 @@ def grant_license(member_id, license_code, permissions, authorized_by,
         raise CommercialAccessError("A versioned license agreement is required.")
     if not isinstance(agreement_ref, str) or not agreement_ref.strip():
         raise CommercialAccessError("A signed agreement reference is required before granting this license.")
+    if len(approval_ref) > 180 or len(authorized_by) > 180 or len(terms_version) > 64 or len(agreement_ref) > 180:
+        raise CommercialAccessError("License authorization references are too long.")
+    if product_ref is not None and (not isinstance(product_ref, str) or len(product_ref) > 120):
+        raise CommercialAccessError("Invalid product reference.")
+    if expires_at is not None:
+        try:
+            expires_at = expires_at if isinstance(expires_at, datetime) else datetime.fromisoformat(str(expires_at).replace("Z", "+00:00"))
+            if expires_at.tzinfo is None:
+                raise ValueError()
+        except (TypeError, ValueError):
+            raise CommercialAccessError("License expiry must be an ISO timestamp with a timezone.")
     license_id = str(uuid.uuid4())
     with database.connection() as conn:
         row = conn.execute("""
@@ -171,8 +183,12 @@ def grant_license(member_id, license_code, permissions, authorized_by,
 
 def change_license_status(member_id, license_id, new_status, authorized_by, approval_ref):
     """Trusted server/admin workflow for suspension or revocation."""
-    if new_status not in {"suspended", "revoked", "expired", "active"}:
+    if not isinstance(new_status, str) or new_status not in {"suspended", "revoked", "expired", "active"}:
         raise CommercialAccessError("Invalid license status.")
+    try:
+        license_id = str(uuid.UUID(str(license_id)))
+    except (ValueError, TypeError, AttributeError):
+        raise CommercialAccessError("Invalid license identifier.")
     if not isinstance(authorized_by, str) or not authorized_by.strip() or not isinstance(approval_ref, str) or not approval_ref.strip():
         raise CommercialAccessError("An authorized actor and approval reference are required.")
     with database.connection() as conn:
