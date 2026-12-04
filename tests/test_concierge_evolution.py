@@ -48,6 +48,29 @@ class ConciergeEvolutionTests(unittest.TestCase):
         self.assertFalse(settings["evolution_suggestions_enabled"])
         self.assertTrue(settings["enabled"])
 
+    def test_optional_features_are_disabled_by_default_and_core_workspaces_remain_on(self):
+        settings = evolution.feature_settings({})
+        self.assertTrue(settings["project_workspace_enabled"])
+        self.assertTrue(settings["business_operations_enabled"])
+        self.assertTrue(settings["file_uploads_enabled"])
+        self.assertFalse(settings["ai_assistance_enabled"])
+        self.assertFalse(settings["research_enabled"])
+        self.assertFalse(settings["code_testing_enabled"])
+        self.assertFalse(settings["emergency_profile_enabled"])
+
+    def test_feature_switches_validate_and_preserve_unrelated_preferences(self):
+        saved = evolution.validate_preferences({
+            "features": {"project_workspace_enabled": False, "ai_assistance_enabled": True},
+            "conversation": {"tone": "warm"},
+        })
+        self.assertFalse(evolution.feature_enabled(saved, "project_workspace_enabled"))
+        self.assertTrue(evolution.feature_enabled(saved, "ai_assistance_enabled"))
+        self.assertEqual(saved["conversation"]["tone"], "warm")
+        with self.assertRaises(ValueError):
+            evolution.validate_preferences({"features": {"research_enabled": "yes"}})
+        with self.assertRaises(ValueError):
+            evolution.feature_enabled({}, "payments_enabled")
+
     def test_personalization_switches_must_be_boolean(self):
         with self.assertRaises(ValueError):
             evolution.validate_preferences({"personalization": {"enabled": "yes"}})
