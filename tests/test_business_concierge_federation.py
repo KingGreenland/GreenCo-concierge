@@ -102,9 +102,11 @@ class BusinessConciergeFederationTests(unittest.TestCase):
 
     def test_capability_report_does_not_claim_connected_federation(self):
         report = federation.capability_report()
-        self.assertEqual(report["secure_remote_transport"], "not_connected")
+        self.assertEqual(report["secure_remote_transport"], "signed_connector_and_worker_source_present_but_not_live_paired")
         self.assertFalse(report["automatic_payment"])
-        self.assertEqual(report["tenant_isolation"], "contract_defined_not_yet_persisted")
+        self.assertEqual(report["billing_ledger_and_settlement"], "not_connected")
+        self.assertEqual(report["tenant_isolation"], "persisted_business_matrix_foundation_in_staged_candidate")
+        self.assertEqual(report["status"], "staged_contract_tenant_and_transport_foundation_not_live")
 
 
 if __name__ == "__main__":
