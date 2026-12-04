@@ -46,7 +46,7 @@ jobs:
           scripts = re.findall(r"<script>(.*?)</script>", page, flags=re.DOTALL)
           if not scripts:
               raise SystemExit("Concierge Character Studio script block was not found")
-          Path("/tmp/concierge-avatar.js").write_text("\\n".join(scripts), encoding="utf-8")
+          Path("/tmp/concierge-avatar.js").write_text("\n".join(scripts), encoding="utf-8")
           PY
           node --check /tmp/concierge-avatar.js
       - name: Validate member Settings JavaScript syntax
