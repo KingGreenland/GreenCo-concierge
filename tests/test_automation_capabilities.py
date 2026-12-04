@@ -11,11 +11,18 @@ class CapabilityPlanningTests(unittest.TestCase):
 
     def test_catalog_exposes_requested_creation_and_automation_options(self):
         self.assertIn("workflow_automation", capabilities.CAPABILITY_CATALOG)
+        self.assertIn("browser_automation", capabilities.CAPABILITY_CATALOG)
         self.assertIn("desktop_system_automation", capabilities.CAPABILITY_CATALOG)
         self.assertIn("cad_design_adaptation", capabilities.CAPABILITY_CATALOG)
         self.assertIn("plant_program_retrieval", capabilities.CAPABILITY_CATALOG)
         self.assertIn("from_scratch_creator", capabilities.CAPABILITY_CATALOG)
         self.assertIn("visual_reverse_engineering", capabilities.CAPABILITY_CATALOG)
+
+    def test_browser_requests_are_classified_but_not_executable(self):
+        plan = capabilities.build_capability_plan({"description": "Automate a browser portal and web application."})
+        self.assertIn("browser_automation", plan["requested_capabilities"])
+        self.assertFalse(plan["execution_enabled"])
+        self.assertFalse(plan["deployment_enabled"])
 
     def test_image_reference_enables_visual_creator_plan_but_not_live_vision(self):
         plan = self.plan(source_mode="image_reference")
