@@ -82,7 +82,7 @@ def _validated_bars(bars: Iterable[dict]) -> list[dict]:
             raise InvestmentBotInputError(f"bar {index} contains non-finite or non-positive prices")
         if high < max(open_price, close, low) or low > min(open_price, close, high):
             raise InvestmentBotInputError(f"bar {index} has inconsistent high/low values")
-        timestamp = str(bar.get("timestamp", index))
+        timestamp = str(bar.get("timestamp", f"{index:08d}"))
         if previous_time is not None and timestamp <= previous_time:
             raise InvestmentBotInputError("bar timestamps must be strictly increasing")
         previous_time = timestamp
