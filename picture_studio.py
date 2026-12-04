@@ -56,6 +56,8 @@ def create_observation_picture(
     if isinstance(seed, bool) or not isinstance(seed, int):
         raise ValueError("seed must be an integer.")
     target = Path(output_path).resolve()
+    if target.exists():
+        raise FileExistsError("Choose a new filename; observation pictures are never overwritten.")
     target.parent.mkdir(parents=True, exist_ok=True)
     horizon = int(height * 0.56)
     sun_x, sun_y = width * 0.73, height * 0.34
@@ -134,7 +136,8 @@ def create_observation_picture(
         "seed": seed,
         "original_asset": True,
         "photorealistic": False,
-        "visual_note": "Procedural landscape study for checking tonal depth, color transitions, texture and render continuity; not a photorealistic image model.",
+        "texture_model": "multi_scale_smooth_value_noise",
+        "visual_note": "Procedural landscape study with layered low-frequency forms and restrained fine texture; not a photorealistic image model.",
     }
 
 
