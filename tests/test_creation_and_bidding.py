@@ -193,7 +193,7 @@ class BiddingPlanTests(unittest.TestCase):
     def test_bidding_plan_rejects_hidden_control_characters(self):
         with self.assertRaises(BiddingRequestError):
             create_bidding_plan({
-                "title": "Tender\\x00hidden",
+                "title": "Tender\x00hidden",
                 "description": "Supply equipment to the project",
             })
 
