@@ -96,7 +96,7 @@ class InvestmentBotTests(unittest.TestCase):
             {"timestamp": "5", "close": 80},
         ]
         result = run_paper_backtest(
-            bars, "momentum", limits=RiskLimits(momentum_window=2, max_drawdown_fraction=0.05)
+            bars, "momentum", limits=RiskLimits(momentum_window=2, max_drawdown_fraction=0.05, max_order_fraction=0.20)
         )
         self.assertTrue(result["halted_by_drawdown_limit"])
 
