@@ -226,7 +226,7 @@ def claim_next_job(worker_id):
     return result
 
 
-def finish_job(job_id, status, result=None, error_code="", sandbox_id=""):
+def finish_job(job_id, status, result=None, error_code="", sandbox_id="", worker_id=None):
     if status not in ("succeeded", "failed"):
         raise ValueError("A code job can only finish as succeeded or failed.")
     try:
@@ -240,8 +240,9 @@ def finish_job(job_id, status, result=None, error_code="", sandbox_id=""):
             SET status=%s, result_json=%s::jsonb, error_code=%s,
                 sandbox_id=%s, finished_at=NOW(), lease_expires_at=NULL
             WHERE job_id=%s::uuid AND status='running'
+              AND (%s IS NULL OR worker_id=%s)
             RETURNING member_id, project_id, job_type
-        """, (status, json.dumps(result), str(error_code)[:80], str(sandbox_id)[:80], job_id)).fetchone()
+        """, (status, json.dumps(result), str(error_code)[:80], str(sandbox_id)[:80], job_id, worker_id, worker_id)).fetchone()
         if row is None:
             return False
         conn.execute("""
