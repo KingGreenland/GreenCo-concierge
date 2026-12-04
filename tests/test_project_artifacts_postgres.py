@@ -53,7 +53,8 @@ class ProjectArtifactsPostgresTests(unittest.TestCase):
         fetched = project_artifacts.get_artifact(self.member_a, self.project["project_id"], second["artifact_id"])
         self.assertEqual(fetched["content"], b"print('version two')\n")
         self.assertFalse(fetched["executable"])
-        self.assertFalse(fetched["inline_preview"])\n        self.assertEqual(fetched["security_status"], "unscanned")
+        self.assertFalse(fetched["inline_preview"])
+        self.assertEqual(fetched["security_status"], "unscanned")
         self.assertEqual(len(project_artifacts.list_artifacts(self.member_a, self.project["project_id"])), 2)
 
     def test_artifact_scan_queue_is_tenant_scoped_and_fail_closed(self):
