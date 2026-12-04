@@ -65,7 +65,7 @@ class GameCreationTests(unittest.TestCase):
 
     def test_game_brief_rejects_control_characters(self):
         with self.assertRaises(GameRequestError):
-            create_game_plan({"concept": "A valid game idea with hidden\\x00control"})
+            create_game_plan({"concept": "A valid game idea with hidden\x00control"})
     def test_rejects_short_brief_and_invalid_platform(self):
         with self.assertRaises(GameRequestError):
             create_game_plan({"concept": "tiny"})
