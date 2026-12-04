@@ -1,3 +1,4 @@
+import base64
 import hmac
 import hashlib
 import json
@@ -1772,7 +1773,7 @@ class Handler(BaseHTTPRequestHandler):
                 if not member_id:
                     self.member_json_response(401, {"error": "Sign in to your personal Concierge"})
                     return
-                payload = self.read_json(12000)
+                payload = self.read_json(90 * 1024 * 1024 if path == "/api/member/recovery/restore/inspect" else 12000)
                 if not isinstance(payload, dict):
                     raise ValueError("Invalid request.")
                 if path == "/api/member/recovery/export":
