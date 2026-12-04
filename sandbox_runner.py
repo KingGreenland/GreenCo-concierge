@@ -87,11 +87,13 @@ def load_config():
     )
 
 
-def validate_config(config):
+def validate_config(config, require_api_key=True):
     if not (config.enabled and config.provider_approved and config.spend_approved and config.worker_enabled):
         raise SandboxDisabled("Isolated code execution is disabled until GreenCo approves spending and enables the dedicated worker.")
-    if not all((config.api_key, config.workspace_id, config.group_id, config.image_id)):
-        raise SandboxDisabled("The approved Render workspace, sandbox group, image and API key must be configured.")
+    if not all((config.workspace_id, config.group_id, config.image_id)):
+        raise SandboxDisabled("The approved Render workspace, sandbox group and image must be configured.")
+    if require_api_key and not config.api_key:
+        raise SandboxDisabled("The Render API key must be configured on the private worker.")
     if config.plan not in ALLOWED_PLANS:
         raise SandboxDisabled("Choose an explicitly approved Render sandbox compute plan.")
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{7,127}", config.workspace_id):
@@ -106,7 +108,7 @@ def validate_config(config):
 def capability_status():
     try:
         config = load_config()
-        validate_config(config)
+        validate_config(config, require_api_key=False)
         enabled = True
         reason = "owner_approved_and_configured"
     except SandboxDisabled:
@@ -191,7 +193,7 @@ def _command(job_type, timeout_seconds):
 
 
 def run_code_job(job):
-    config = validate_config(load_config())
+    config = validate_config(load_config(), require_api_key=True)
     if not isinstance(job, dict):
         raise SandboxInputError("A valid code validation job is required.")
     job_type = job.get("job_type")
