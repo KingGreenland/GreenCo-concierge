@@ -9,8 +9,8 @@ from pathlib import Path
 from video_renderer import RendererUnavailable
 from cinematic_controls import cinematic_shot_report
 
-SAMPLE_WIDTH = 160
-SAMPLE_HEIGHT = 90
+SAMPLE_WIDTH = 320
+SAMPLE_HEIGHT = 180
 BYTES_PER_FRAME = SAMPLE_WIDTH * SAMPLE_HEIGHT * 3
 SAMPLE_FPS = 8
 
@@ -116,7 +116,7 @@ def measure_visual_quality(
         "mean_inter_sample_change": round(mean_change, 2) if motion_differences else None,
         "cadence_irregularity": round(cadence_irregularity, 4),
         "cinematic_report": cinematic_shot_report(metrics, scene_style) if scene_style is not None else None,
-        "scope": "Coarse sampled-frame diagnostics; not a perceptual or cinematic-quality score.",
+        "scope": "320x180 sampled-frame diagnostics; not a perceptual or cinematic-quality score.",
     }
 
 
