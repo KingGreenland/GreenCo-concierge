@@ -156,8 +156,15 @@ The product is accepted only when:
 
 ## 7. Latest unified candidate checkpoint — 2026-12-04
 
-- Candidate head: `22969c867833c6f1cec08b2d1a9f2b043f400ec6`.
-- Draft release review: [PR #81](https://github.com/KingGreenland/GreenCo-concierge/pull/81). GitHub reports mergeable; it remains draft and unmerged. PR #80 was closed without merging because its branch history conflicted with the former integration target.
-- Candidate is reconciled with current `main`: 889 commits ahead, 0 behind at this checkpoint. No deployment is implied.
-- CI now runs regression discovery across repository-root and `tests/` modules, browser smoke, disposable PostgreSQL member acceptance and CodeQL. Workflows are scoped to `main` and `integration/**` and use concurrency cancellation to supersede stale queued runs.
-- Exact-head workflows were created but remained pending/queued when checked. No exact-head pass is claimed.
+- Active candidate branch: `integration/unified-product-acceptance`; exact head SHA is always shown on [draft PR #81](https://github.com/KingGreenland/GreenCo-concierge/pull/81).
+- PR #81 is a draft, unmerged and undeployed. GitHub reports it mergeable; candidate ancestry is reconciled with current `main` (zero commits behind at the last comparison).
+- PR #80 (conflict-bearing feature reconciliation) and PR #79 (Program Studio-only changes) were closed without merging because their changes were reapplied to the unified candidate.
+- This candidate includes the incoming member identity/project/recovery foundations, unified Concierge/homepage navigation, asynchronous Program Studio sandbox execution/cancellation, a cancellation-aware runner, browser tests for funding, bidding, file hashing and sandbox cancellation, and the complete additional-program catalogue.
+- A browser test exposed a missing polling delay helper in Program Studio. The helper and explicit run-ID initialization were added; the browser test now mocks generation/status/cancellation and verifies the cancel endpoint is actually called before the terminal cancelled state.
+- Regression CI now discovers repository-root and `tests/` modules with `python -m unittest discover -s . -p 'test_*.py' -v`. Browser smoke, disposable PostgreSQL member acceptance and CodeQL are also enabled. Workflows are scoped to `main` and `integration/**` and use concurrency cancellation to supersede stale queued runs.
+- Exact-head regression, browser smoke, disposable member/PostgreSQL acceptance and CodeQL remain pending/queued. Previous runs were cancelled when newer commits superseded them; no exact-head pass is claimed.
+- Repository visibility remains public; Render production remains suspended. No production deployment, paid provider use, sandbox provisioning, customer data, payment, payout, trade, email delivery or physical machine control was activated.
+
+## 8. Final completion decision
+
+**Not yet accepted as a finished deliverable.** The source is consolidated into one candidate application and the remaining program catalogue is recorded in this register. Completion still requires exact-head CI to finish, any failures to be repaired, the remaining live infrastructure/security/provider gates to be completed or explicitly kept disabled, and owner authorization before any production launch.

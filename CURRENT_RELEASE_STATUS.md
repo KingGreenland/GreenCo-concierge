@@ -443,3 +443,13 @@ The latest exact-head regression/browser/CodeQL checks are being run on the rele
 - Mainline reconciliation completed through a two-parent merge; GitHub reports zero commits behind main and the PR mergeable. No merge or deployment was performed.
 - CI now includes repository-root regression tests as well as the `tests/` package, browser smoke, disposable PostgreSQL member acceptance and CodeQL. Exact-head runs remained queued/pending; no pass is claimed.
 - Render production service remains suspended. Repository remains public. External connectors, passkey production configuration, ClamAV, provider runtime, payments, investment execution, independent IP reviewer, backup/restore and plant control remain blocked or disabled as detailed in `MASTER_PRODUCT_INDEX.md`.
+
+
+## 2026-12-04 — Final unified candidate audit
+
+- Active source line: `integration/unified-product-acceptance`; exact SHA is tracked by draft PR #81. The branch is reconciled with current main and GitHub reports the PR mergeable.
+- PR #79 and PR #80 were closed without merging; their Program Studio and member-platform work was reapplied into the single unified candidate.
+- The master product index now includes the additional central orchestrator, Open Discovery, social/jobs, health/critical-event, device/connectivity, voice/video and long-range manufacturing programs with explicit incomplete/live boundaries.
+- Program Studio polling helper bug fixed; virtual browser cancellation test and synthetic funding/bidding/hash tests added.
+- Exact-head regression, browser smoke, disposable PostgreSQL member acceptance and CodeQL are pending/queued. Earlier runs were cancelled by newer commits; no exact-head pass is claimed.
+- Repository remains public; Render production service remains suspended. External credentials, ClamAV, backup/restore, Stripe settlement, brokerage, independent IP reviewer, live federation, email, device and plant integrations remain disabled or blocked.

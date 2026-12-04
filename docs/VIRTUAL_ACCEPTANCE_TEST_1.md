@@ -485,3 +485,14 @@ The unified candidate is now `integration/unified-product-acceptance`, head `229
 The CI regression workflow was broadened from `tests/` only to repository-root plus package discovery using `python -m unittest discover -s . -p 'test_*.py' -v`, so root-level test modules are no longer silently excluded. All CI workflows are scoped to main/integration release lines and use per-workflow concurrency cancellation to supersede older queued runs.
 
 Exact-head regression, browser smoke, disposable PostgreSQL member acceptance and CodeQL were queued/pending when this section was written. No exact-head pass is claimed. The prior baseline passes in Sections 2.1–2.5 remain valid only for their recorded commits. The current full program remains IN PROGRESS.
+
+
+## 2.15 Final unified source audit — 2026-12-04
+
+The active candidate is `integration/unified-product-acceptance`, tracked by draft PR #81. The current branch is reconciled with `main`; PR #81 is mergeable but remains draft, unmerged and undeployed.
+
+The final source audit added the complete program inventory beyond the first website workspaces: central orchestrator, Business Matrix/federation, Open Discovery Initiative, social/science/news/jobs marketplace, health/wellness and critical-event detection, human connection, device command center, piggyback connectivity, signal finder, video evolution, avatar/voice, the long-range 12,000-acre recycling/manufacturing campus, and future funding/investment strategy systems. Their implementation/live boundaries are explicitly recorded in `MASTER_PRODUCT_INDEX.md`; source/specification presence is not acceptance.
+
+The Program Studio browser polling code had a missing `sleep` helper and uninitialized active run ID. Both were corrected. A virtual Playwright test now mocks artifact generation, asynchronous status polling and cancellation, then asserts the cancellation endpoint is called and the run reaches a cancelled terminal state. Additional browser tests cover funding-category filters, a synthetic reference-FX response, planning-only bidding, and local SHA-256 file hashing.
+
+The regression workflow now discovers root-level and `tests/` test modules; stale workflow runs are superseded through concurrency cancellation. Exact-head regression, browser smoke, disposable PostgreSQL member acceptance and CodeQL remain queued/pending. No current exact-head pass is claimed. The current release remains IN PROGRESS.

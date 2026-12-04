@@ -667,3 +667,12 @@ This section supersedes any older status statements elsewhere in this document t
 - Expanded CI regression discovery to include repository-root `test_*.py` modules plus the `tests/` package. Scoped push/PR triggers to main and integration branches, and added per-workflow concurrency cancellation so newer candidate runs supersede stale queued runs.
 - Exact candidate workflows for regression, browser smoke, disposable PostgreSQL member acceptance and CodeQL were queued/pending. No pass is claimed until all four complete on the exact final head.
 - Render remains suspended; no paid service, customer data, payment, trade, email delivery, plant action or production deployment was activated.
+
+
+### 2026-12-04 — Final unified program catalogue and virtual-test hardening
+- Expanded `MASTER_PRODUCT_INDEX.md` to include all remaining GreenCo initiatives: central orchestrator, Business Matrix/federation, Open Discovery, social/science/news/jobs, health/critical-event, human connection, device/connectivity, video/voice/avatar, long-range recycling/manufacturing campus, and future investment/strategy systems. Each is classified honestly as prototype, staged, partial, or not live.
+- Added acceptance queue groups S–W for the additional initiatives.
+- Reviewed the existing master reconciliation, implementation backlog and final completion audit; linked them to the current controlling product index while retaining their historical evidence.
+- Fixed a Program Studio UI defect: `sleep` was referenced but not defined during async status polling, and the active run ID was not initialized. Added the delay helper and explicit null state.
+- Added virtual browser acceptance for Program Studio async cancellation (including assertion that the cancel endpoint is called), funding filters/reference-FX using a synthetic fixture, planning-only advanced bidding, and local file SHA-256.
+- Final active candidate remains `integration/unified-product-acceptance`, tracked by draft PR #81. Exact-head regression, browser smoke, disposable PostgreSQL member acceptance and CodeQL are pending/queued; no pass is claimed. Production remains suspended and no paid or external operation was activated.
