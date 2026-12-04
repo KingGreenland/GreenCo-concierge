@@ -35,7 +35,7 @@
 <form id="access-grant-request" style="border:1px solid #dbe5d9;border-radius:10px;padding:14px;margin:12px 0">
 <h3>Authorize a specific task</h3>
 <p class="muted">Only authorize a resource you selected or identified. This permission does not extend to unrelated files, accounts or activity.</p>
-<label>Resource type</label><select name="resource_type" required><option value="cloud_folder">Selected cloud folder</option><option value="cloud_file">Selected cloud file</option><option value="email_account">Email account</option><option value="calendar">Calendar</option><option value="cad_workspace">CAD workspace</option><option value="automation_endpoint">Automation endpoint</option><option value="external_api">Website or external API</option></select>
+<label>Resource type</label><select name="resource_type" required><option value="cloud_folder">Selected cloud folder</option><option value="cloud_file">Selected cloud file</option><option value="email_account">Email account or recipient</option><option value="calendar">Calendar</option><option value="cad_workspace">CAD workspace</option><option value="automation_endpoint">Automation endpoint</option><option value="external_api">Website or external API</option></select>
 <label>Exact resource reference (for example, selected folder ID, website host or email recipient)</label><input name="resource_ref" maxlength="512" required>
 <label>What task is this for?</label><input name="purpose" maxlength="240" required>
 <fieldset><legend>Allowed actions</legend>
