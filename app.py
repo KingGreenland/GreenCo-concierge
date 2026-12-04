@@ -1914,6 +1914,9 @@ class Handler(BaseHTTPRequestHandler):
             if not self.authorized():
                 self.json_response(401, {"error": "Administrator authentication required"})
                 return
+            if rate_limited(self.client_address[0], bucket_name="program-sandbox", maximum=2):
+                self.json_response(429, {"error": "Sandbox test limit reached"})
+                return
             payload = self.read_json(2000)
             if not isinstance(payload, dict) or payload.get("owner_approved") is not True or payload.get("user_approved") is not True:
                 self.json_response(403, {"error": "Separate owner and user approval are required before sandbox execution"})
