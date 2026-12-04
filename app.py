@@ -953,11 +953,12 @@ class Handler(BaseHTTPRequestHandler):
                 limits = investment_bots.RiskLimits(**limits_data)
                 bars = payload.get("bars")
                 strategy = payload.get("strategy", "sma_crossover")
+                asset_class = payload.get("asset_class", "equities")
                 result = investment_bots.run_paper_backtest(
                     bars, strategy, payload.get("starting_cash", 10000), limits
                 )
                 saved = autonomous_investing_store.save_paper_run(
-                    member_id, strategy, bars, result
+                    member_id, strategy, asset_class, bars, result
                 )
                 self.member_json_response(201, {"saved": True, "paper_run": saved})
             except (autonomous_investing_store.AutonomousStoreError,
