@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#08160f">
+<title>Creator Agent | GreenCo</title>
+<style>
+:root{color-scheme:dark;--bg:#08140e;--panel:#102219;--line:#294735;--text:#edf6ef;--muted:#a2b5a7;--lime:#baf477;--gold:#e6c36d}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 80% 0,#23452c 0,transparent 34%),var(--bg);color:var(--text);font:15px/1.65 Inter,system-ui,sans-serif}a{color:var(--lime)}header{padding:18px max(20px,calc((100% - 1100px)/2));border-bottom:1px solid var(--line)}main{max-width:1100px;margin:auto;padding:34px 20px 70px}.eyebrow{color:var(--lime);text-transform:uppercase;letter-spacing:.16em;font-size:11px;font-weight:800}h1{font-size:clamp(34px,6vw,56px);line-height:1.05;margin:12px 0}h2{font-size:22px;margin:28px 0 12px}.lead{font-size:17px;color:#c6d8ca;max-width:850px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin:20px 0}.card{background:#102219;border:1px solid var(--line);border-radius:15px;padding:17px}.card h3{font-size:15px;margin:4px 0 7px}.card p,.muted{font-size:12px;color:var(--muted)}.tag{display:inline-block;color:var(--lime);font-size:10px;border:1px solid #baf47755;border-radius:99px;padding:3px 8px}.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}label{display:block;font-size:12px;color:#c6d8ca;margin:10px 0 5px}input,select,textarea{width:100%;padding:11px;border:1px solid #52705c;border-radius:9px;background:#0b1b13;color:white;font:inherit}textarea{min-height:95px;resize:vertical}button{border:0;border-radius:99px;padding:12px 18px;background:var(--lime);color:#102015;font-weight:850;cursor:pointer;margin:10px 8px 0 0}button:disabled{opacity:.5}.secondary{background:#294b37;color:#eff7ef}.notice{border:1px solid #8a7540;background:#30281966;border-radius:12px;padding:14px;color:#e8d9ad;font-size:12px;margin:18px 0}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#07120b;border:1px solid var(--line);padding:14px;border-radius:10px;max-height:420px;overflow:auto}.preview{max-width:100%;max-height:260px;display:none;border:1px solid var(--line);border-radius:10px;margin-top:10px}.download{display:none}ul{padding-left:20px}.status{font-size:12px;color:var(--lime)}@media(max-width:650px){.formgrid{grid-template-columns:1fr}}
+</style></head>
+<body>
+<header><a href="/">← GreenCo Concierge</a> <span style="float:right"><a href="/business-operations">Business Operations</a></span></header>
+<main>
+<div class="eyebrow">GreenCo Creator Agent · Global Automation Beta Foundation</div>
+<h1>Imagine it. Design it. Build the system around it.</h1>
+<p class="lead">A unified creator workspace for original software, business workflows, CAD and technical models, application automation and future industrial integration. Choose a starting point; the Creator Agent coordinates specialist capabilities.</p><section class="card"><span class="tag">New · Casting planner</span><h2 style="margin:8px 0">Media Creator — Cast Yourself</h2><p>Build a movie cast using personal photos, GreenCo starter portraits, downloaded pictures or original characters. Assign roles and prepare a consent-checked production plan.</p><a href="/media-creator"><button type="button">Open Media Creator</button></a></section>
+<section class="grid" id="capability-cards">
+<article class="card"><span class="tag">Available · Planning</span><h3>Create from scratch</h3><p>Start with a need, concept or problem. Build requirements, architecture, development phases and acceptance criteria.</p></article>
+<article class="card"><span class="tag">Preview · Vision provider pending</span><h3>Picture or drawing to model</h3><p>Attach a reference locally, add scale and dimensions, then prepare a model workflow. Automatic image interpretation is not connected yet.</p></article>
+<article class="card"><span class="tag">Beta · Parametric starter</span><h3>Technical specs to CAD</h3><p>Convert explicit dimensions into a parameterized OpenSCAD starter model. STEP/STL and native CAD adapters remain future work.</p></article>
+<article class="card"><span class="tag">Planning</span><h3>Workflow automation</h3><p>Design triggers, approvals, handoffs, integrations and repeatable tasks across business applications.</p></article>
+<article class="card"><span class="tag">Planning</span><h3>CAD and design automation</h3><p>Prepare workflows for AutoCAD, FreeCAD, OpenSCAD, Fusion, SOLIDWORKS and neutral exchange formats.</p></article>
+<article class="card"><span class="tag">Read-only design</span><h3>Plant and equipment integration</h3><p>Plan authorized asset discovery, program/configuration retrieval, read-only telemetry and offline simulation.</p></article>
+</section>
+<div class="notice"><strong>Beta truth:</strong> this version prepares plans and can generate a basic parametric OpenSCAD file from explicit dimensions. It does not yet understand image pixels, connect to AutoCAD/other CAD applications, connect to plant networks, retrieve controller programs, or operate machinery. Supervised source generation and optional isolated Python tests are separate Program Studio features; they remain inactive until the provider and sandbox are explicitly configured. Never upload confidential plant drawings, controller backups, credentials or safety-system information to this public preview.</div>
+<section class="card">
+<h2 style="margin-top:0">Start a creation job</h2>
+<form id="creator-form">
+<div class="formgrid">
+<div><label for="mode">Creation path</label><select id="mode">
+<option value="from_scratch">Create from scratch</option>
+<option value="visual_to_model">Picture / sketch / technical drawing to model</option>
+<option value="technical_specs">Technical specifications to CAD model</option>
+<option value="workflow_automation">Business workflow automation</option>
+<option value="cad_automation">CAD and design-system automation</option>
+<option value="plant_integration">Plant / industrial-system integration</option>
+</select></div>
+<div><label for="title">Project or item name</label><input id="title" required maxlength="160" placeholder="Name your creation"></div>
+</div>
+<label for="description">Describe what you want created or automated</label><textarea id="description" required maxlength="12000" placeholder="Describe the item, application, workflow, equipment, intended use and result…"></textarea>
+<label for="objectives">Objectives, operating conditions and acceptance criteria</label><textarea id="objectives" maxlength="3000" placeholder="What must it do? How will it be checked?"></textarea>
+<div id="visual-fields" hidden>
+<label for="visual-file">Reference image or technical drawing (local preview only)</label><input id="visual-file" type="file" accept="image/*,application/pdf">
+<img id="visual-preview" class="preview" alt="Local reference preview">
+<p class="muted" id="visual-file-note">The file stays in this browser. Its name and type are sent as reference metadata only; no image recognition is performed in this beta.</p>
+</div>
+<div id="model-fields">
+<h3>Parametric model starter</h3>
+<div class="formgrid">
+<div><label for="geometry">Basic geometry</label><select id="geometry"><option value="box">Rectangular block / enclosure blank</option><option value="cylinder">Cylinder</option></select></div>
+<div><label for="material">Intended material</label><input id="material" maxlength="120" placeholder="e.g. aluminum, steel, polymer"></div>
+<div><label for="length">Length (mm)</label><input id="length" type="number" min="0.01" max="10000" step="0.01" placeholder="100"></div>
+<div><label for="width">Width (mm)</label><input id="width" type="number" min="0.01" max="10000" step="0.01" placeholder="50"></div>
+<div><label for="height">Height (mm)</label><input id="height" type="number" min="0.01" max="10000" step="0.01" placeholder="25"></div>
+<div><label for="diameter">Cylinder diameter (mm)</label><input id="diameter" type="number" min="0.01" max="10000" step="0.01" placeholder="40"></div>
+<div><label for="tolerance">Target tolerance (mm, optional)</label><input id="tolerance" type="number" min="0.001" max="100" step="0.001" placeholder="0.1"></div>
+</div>
+<p class="muted">All dimensions are millimetres. The initial export supports simple boxes and cylinders only. It is not a manufacturing-ready engineering drawing.</p>
+</div>
+<label for="targets">Systems, applications or equipment to connect (comma separated)</label><input id="targets" maxlength="1200" placeholder="AutoCAD, ERP, OPC UA gateway, inventory database">
+<label for="outputs">Desired output formats (comma separated)</label><input id="outputs" maxlength="600" placeholder="OpenSCAD, STEP, DXF, JSON, PDF">
+<div id="plant-fields" hidden>
+<label for="access">Industrial access requested</label><select id="access"><option value="read_only">Read-only discovery and telemetry</option><option value="offline_simulation">Offline simulation only</option><option value="proposed_write">Live write (blocked in beta)</option></select>
+</div>
+<button id="plan-button" type="submit">Create agent plan</button>
+<button id="model-button" type="button" class="secondary">Generate OpenSCAD starter</button>
+</form>
+<div id="feedback" class="status" role="status" aria-live="polite"></div>
+<h2>Agent plan and deliverables</h2><div id="plan-output" class="muted">Your plan will appear here.</div>
+<pre id="artifact-output" hidden></pre>
+<button id="download-button" class="download" type="button">Download .scad starter file</button>
+</section>
+<h2>Specialist agent family</h2>
+<section class="grid">
+<article class="card"><h3>Requirements Architect</h3><p>Turns the idea into testable requirements, assumptions, constraints and milestones.</p></article>
+<article class="card"><h3>Visual & Geometry Agent</h3><p>Intended to interpret pictures, drawings, dimensions and reference objects once a vision provider is configured.</p></article>
+<article class="card"><h3>CAD & Production Agent</h3><p>Plans geometry, format conversion, manufacturability checks and machine-ready deliverables.</p></article>
+<article class="card"><h3>Workflow & Integration Agent</h3><p>Maps system interfaces, events, approvals, data movement and error recovery.</p></article>
+<article class="card"><h3>Industrial Systems Agent</h3><p>Plans asset inventory, read-only telemetry, controller program backups and offline validation under OT security controls.</p></article>
+<article class="card"><h3>Test & Learning Agent</h3><p>Captures approved outcomes, test failures and lessons for reusable patterns while keeping each customer's private data isolated.</p></article>
+</section>
+<h2>Connected system families planned</h2>
+<section class="grid">
+<article class="card"><h3>CAD and technical design</h3><p>AutoCAD · FreeCAD · OpenSCAD · Fusion · SOLIDWORKS · STEP · IGES · DXF · SVG · STL · OBJ</p></article>
+<article class="card"><h3>Workflow and enterprise</h3><p>REST APIs · Webhooks · ERP · MES · WMS · Document systems · Email · Calendar · Scheduling</p></article>
+<article class="card"><h3>Industrial OT / plant systems</h3><p>OPC UA · MQTT · Modbus TCP · EtherNet/IP · Vendor-approved controller interfaces</p></article>
+</section>
+<div class="notice">Plant safety boundary: controller retrieval and live control require owner authorization, OT network segmentation, read-only credentials, backups, change control, offline simulation, qualified controls-engineer review and formal commissioning. Emergency stops and safety PLCs must remain independent of the Concierge. No autonomous live write or machine actuation is enabled.</div>
+</main>
+<script>
+(()=>{
+const form=document.getElementById("creator-form"),mode=document.getElementById("mode"),visualFields=document.getElementById("visual-fields"),plantFields=document.getElementById("plant-fields"),geometry=document.getElementById("geometry"),modelFields=document.getElementById("model-fields"),file=document.getElementById("visual-file"),preview=document.getElementById("visual-preview"),feedback=document.getElementById("feedback"),planOut=document.getElementById("plan-output"),artifactOut=document.getElementById("artifact-output"),download=document.getElementById("download-button");
+let artifact=null;
+function updateMode(){visualFields.hidden=mode.value!=="visual_to_model";plantFields.hidden=mode.value!=="plant_integration";modelFields.hidden=!["visual_to_model","technical_specs"].includes(mode.value);}
+mode.addEventListener("change",updateMode);updateMode();
+geometry.addEventListener("change",()=>{document.getElementById("diameter").disabled=geometry.value!=="cylinder";document.getElementById("length").disabled=geometry.value!=="box";document.getElementById("width").disabled=geometry.value!=="box";});
+geometry.dispatchEvent(new Event("change"));
+file.addEventListener("change",()=>{
+ const selected=file.files&&file.files[0];preview.style.display="none";preview.removeAttribute("src");
+ if(!selected)return;
+ if(selected.type.startsWith("image/")){const reader=new FileReader();reader.onload=()=>{preview.src=reader.result;preview.style.display="block";};reader.readAsDataURL(selected);}
+ document.getElementById("visual-file-note").textContent=selected.name+" selected locally. Only filename and media type are sent; the file itself is not uploaded or analyzed.";
+});
+function payload(){
+ const dimensions={};for(const key of ["length","width","height","diameter"]){const value=document.getElementById(key).value;if(value!=="")dimensions[key]=Number(value);}
+ const selected=file.files&&file.files[0];
+ return {mode:mode.value,title:document.getElementById("title").value.trim(),description:document.getElementById("description").value.trim(),objectives:document.getElementById("objectives").value.trim(),geometry:geometry.value,material:document.getElementById("material").value.trim(),dimensions_mm:dimensions,tolerance_mm:document.getElementById("tolerance").value?Number(document.getElementById("tolerance").value):null,visual_reference:selected?{filename:selected.name,media_type:selected.type}:null,integration_targets:document.getElementById("targets").value.split(",").map(x=>x.trim()).filter(Boolean),output_formats:document.getElementById("outputs").value.split(",").map(x=>x.trim()).filter(Boolean),requested_access:document.getElementById("access").value};
+}
+form.addEventListener("submit",async event=>{
+ event.preventDefault();feedback.textContent="Preparing Creator Agent plan…";artifact=null;download.style.display="none";artifactOut.hidden=true;
+ try{const response=await fetch("/api/creator/plan",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload())});const data=await response.json();if(!response.ok)throw new Error(data.error||"Plan request failed");
+ const p=data.plan;planOut.innerHTML="<p><strong>"+escapeHtml(p.title)+"</strong> · "+escapeHtml(p.status)+" · "+escapeHtml(p.job_id)+"</p><h3>Specialist agents</h3><ul>"+p.recommended_agents.map(x=>"<li>"+escapeHtml(x)+"</li>").join("")+"</ul><h3>Work phases</h3><ol>"+p.phases.map(x=>"<li>"+escapeHtml(x)+"</li>").join("")+"</ol><h3>Required approvals</h3><ul>"+p.required_approvals.map(x=>"<li>"+escapeHtml(x)+"</li>").join("")+"</ul><h3>Capability status</h3><pre>"+escapeHtml(JSON.stringify(p.capability_status,null,2))+"</pre>";
+ feedback.textContent=p.status==="awaiting_vision_provider"?"Plan created. Visual AI analysis is pending provider integration.":"Plan created. This is a planning artifact, not a connected or deployed system.";
+ }catch(error){feedback.textContent=error.message;}
+});
+document.getElementById("model-button").addEventListener("click",async()=>{
+ feedback.textContent="Generating parametric starter…";artifact=null;download.style.display="none";
+ try{const response=await fetch("/api/creator/model",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload())});const data=await response.json();if(!response.ok)throw new Error(data.error||"Model generation failed");
+ artifact=data.artifact;artifactOut.textContent=artifact.source+"\n\n"+artifact.notice;artifactOut.hidden=false;download.style.display="inline-block";feedback.textContent="OpenSCAD starter generated. Engineering verification is still required.";
+ }catch(error){feedback.textContent=error.message;}
+});
+download.addEventListener("click",()=>{if(!artifact)return;const blob=new Blob([artifact.source],{type:artifact.media_type});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=artifact.filename;a.click();URL.revokeObjectURL(url);});
+function escapeHtml(value){return String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));}
+})();
+</script>
+</body></html>

@@ -1,0 +1,59 @@
+# Conversation-to-Program Audit Addendum — December 4, 2026
+
+## Purpose and finding
+
+This is a second-pass reconciliation of prior user conversations against the consolidated master register, the current candidate source tree, and existing feature specifications. It records requirements that were present in detailed specifications or prior conversations but were not sufficiently explicit as stable items in the master register. This is an audit correction, not a claim that the features are operational.
+
+The audit found six requirement groups needing explicit master-register coverage. Some have planning documents, deterministic foundations, or UI prototypes; none should be promoted to operational status without exact-commit tests, integration, deployment, and live verification.
+
+## Newly explicit requirement records
+
+| ID | User requirement and authority | Evidence / current state | Remaining acceptance work |
+|---|---|---|---|
+| PROD-01 | Two products: (1) website Concierge and (2) a separately installable and separately sellable standalone Concierge for phones, computers, tablets and authorized connected devices. Both may share governed intelligence, intent, safety and learning foundations, but must have separate application shells, packages, identity boundaries, permissions and release controls. | RELEASE_READINESS_AND_STANDALONE_CONCIERGE_PRODUCT.md documents this architecture. No signed iOS, Android, Windows or macOS packages or native reference client are verified. | Build platform-neutral core API and one reference client; secure native storage, authentication, permissions, offline behavior, signed updates, upgrade/revocation, accessibility and deletion tests; keep customer identities and data isolated. |
+| MEDIA-01 | Full description-to-media creation suite for both Concierge editions: movies, commercials and other media, including animation, VFX, documentaries, explainers, social clips, audio and presentations, plus editing and export. User requested this on 2026-12-03. | VIDEO_EVOLUTION_ENGINE.md, video_evolution.py and tests provide request recognition, production planning and project-local feedback/revision proposals. They do not generate, edit, render, store or publish media. | Tenant-isolated durable projects/assets; approved provider adapters and cost controls; timeline/editing, audio, captions, render queue/recovery, exports, rights/provenance, safety review, cross-device continuity and human publishing approval. Provider use/spend still requires owner approval. |
+| EMAIL-01 | The Concierge email identity/product brand is Greenmail, with intended addresses using @greenmail.com. User specified this branding on 2026-12-03. | Email composition/provider-neutral send foundations exist. Domain control, mailbox ownership, inbound provisioning and verified delivery are unresolved. The exact Greenmail branding/address requirement was not a distinct master-register item. | Verify domain ownership and availability, acquire/configure only with explicit owner approval and within the $300 ceiling, establish mail hosting/DNS/security, inbound/outbound delivery, abuse controls, recovery and privacy. Until then do not promise live Greenmail addresses or delivery. |
+| GAME-01 | Game Creator must support creation from scratch and export/release preparation for named/known gaming platforms. Platform-specific branding, licensing/SDK constraints, platform fees, development costs and expected customer costs must be disclosed before creation/commitment. | GAME_RELEASE_AND_MARKETPLACE.md, game_creation.py, game_platforms.py and game_release.py provide planning/release-check foundations and a PS5-specific authorization/certification gate. No model-backed game source generation, native console build, partner approval, certification or live marketplace delivery is verified. | Maintain a versioned platform capability/SDK/license matrix; identify unavailable/proprietary SDKs; estimate and disclose costs and restrictions before customer approval; generate/test in an isolated workspace; enforce IP/asset-rights and human/platform release gates. Never represent a generic build as a certified console build. |
+| GAME-02 | Advanced bidding was specifically requested as part of the game/platform feature. Bidding must not silently place bids or make financial commitments. | advanced-bidding.html and bidding_engine.py exist; current detailed audit describes this as advisory comparison only. | Verify bid comparison inputs, transparent fees/terms, expiry and audit trail; require explicit human confirmation for every binding bid, purchase or payment. No autonomous financial commitment. |
+| SOCIAL-09 | Apply consent-based adaptive learning to social-networking interactions and member experience, while preserving individual privacy and not pooling private customer content. | Social network is still a UI/foundation; adaptive-learning and individual preference components exist in the staged stack, but a durable social feed, integrated per-user learning and live model-driven recommendations are not verified. | Connect only consented, tenant-scoped preferences to social presentation/recommendations; implement durable retention/deletion and audit; prohibit cross-tenant private-data training by default; test opt-out and reset. |
+| WEB-01 | A one-click GreenCo page-creation application should create website pages using the user's designed parameters and fit applicable plug-ins to the site. User requested this on 2026-12-02. | Current Creator/Program Studio planning foundations do not prove a complete one-click page builder, safe plugin compatibility resolver or published page workflow. | Add page templates/parameter schema, preview, accessibility/security checks, plugin compatibility/permissions/license review, versioning and rollback; require approval before publishing or adding external plugins. |
+
+## Reconciled items already represented elsewhere
+
+- Individual Concierge personalization and consent-bound evolution are represented by CORE-02 and INDIVIDUAL_CONCIERGE_ARCHITECTURE.md; durable model-backed learning remains incomplete.
+- Secure business-to-business signed communications are represented by FED-02/FED-03 and SECURE_CONCIERGE_COMMUNICATIONS.md; central peer pairing, managed secrets, worker deployment and two-tenant acceptance remain open.
+- Creator-from-scratch, visual-reference, technical-spec, CAD, workflow and plant planning are represented by CREATE-01 through CREATE-06 and CREATOR_AGENT_GLOBAL_AUTOMATION_BETA.md; image interpretation, native CAD, code execution and live plant integrations remain disconnected.
+- The 5% commercial participation policy, Stripe-first direction, future Bitcoin/currency exploration, customer-funded creation and IP release gate are already in the financial/business register. Collection, payout and production release remain disabled.
+- The 12,000-acre recycling/robotics campus and planetary-settlement vision remain long-range R&D, not present operating capacity.
+
+## Controlling release and authority boundaries
+
+- The initial $300 capital ceiling remains binding. No domain, mailbox, provider, SDK, hosting, plugin, paid model, account or subscription purchase without explicit owner approval.
+- No production merge, Render deployment, public customer launch, paid provider activation or live payment/payout is authorized by this addendum.
+- No game bid, vendor bid, purchase, contract or other binding financial action may be executed autonomously.
+- No native device or plant action may bypass owner authorization, local operator authority, safety interlocks or platform-holder requirements.
+- Private prompts, images, drawings, recordings, source code, credentials and tenant content are not shared for cross-customer learning by default.
+- A requirement is not complete because a spec, page, planner, API or test exists. Apply the five-layer rule in MASTER_AUDIT_DISCREPANCY_RULE.md: conversation, specification, implementation, exact-commit verification, and runtime/deployment evidence.
+
+## Audit conclusion
+
+The previous master register was broad but not fully explicit: the standalone product split, full media suite, exact Greenmail identity, game platform cost/SDK disclosure, advanced bidding safeguards, social-learning integration and one-click page/plugin builder needed clearer stable tracking. These records are now added. They are not evidence that the corresponding product capabilities are complete or live.
+
+The conversation inventory remains open to further reconciliation if additional prior decisions are found. Do not declare the program complete until all stable IDs are reconciled and the release checklist is satisfied.
+
+## Additional December 4 requirements — program protection, browser automation and recovery
+
+| ID | Requirement and source | Current implementation evidence | Remaining acceptance work |
+|---|---|---|---|
+| SEC-02 | A GreenCo-specific protection layer for uploaded/generated files, malware screening, integrity and program health. User requested this on 2026-12-04. | `artifact_security.py` validates filenames, blocks active-content/executable extensions and path traversal, checks declared file signatures, computes SHA-256 and uses ClamAV INSTREAM scanning. Complaint evidence is rejected unless a clean scan is returned. The health/status API reports scanner configuration. | Configure and deploy a separately managed ClamAV service; verify EICAR detection and clean-file acceptance; test scanner outage and oversized/malformed files; add alerting and an isolated quarantine/forensic workflow where appropriate. No scanner is currently configured or live. Complaint intake remains disabled. |
+| CREATE-08 | An automated browser layer incorporated into the Creator Agent for approved website and web-application tasks. User requested this on 2026-12-04. | `browser_automation.py` provides a provider-neutral task validator and injected-driver contract. Creator capability planning and the adapter registry now include guarded browser automation. It enforces exact HTTPS host allowlists, rejects private/loopback/reserved IPs and embedded credentials, requires per-step human approval for interactive actions, and blocks financial, publishing and destructive actions. | Connect a disposable isolated browser worker/driver; enforce DNS resolution pinning and network egress restrictions at the worker boundary; add session isolation, audit retention, browser artifact scanning, real-browser end-to-end tests and owner/user approval UI. Browser execution remains disabled. |
+| CORE-06 | Program-specific health monitoring and recoverability, including restoration after software, file or data failure. User requested this on 2026-12-04. | Existing `/health`, `/api/status`, scheduled uptime/dependency monitor, database connectivity probe and new artifact-integrity guard provide partial health evidence. | Complete database backup and restore drill, durable artifact versioning/recovery, deployment rollback rehearsal, incident alerts, worker/job recovery and a documented recovery-point/recovery-time objective. No verified restore drill or automated application recovery is claimed. |
+
+## Controlling recovery and security boundary
+
+- A successful hash check proves byte identity, not that a file is safe.
+- A configured scanner hostname is not proof that the ClamAV service is reachable or current.
+- A clean ClamAV result reduces risk but is not a guarantee against every malicious or novel file.
+- Browser host allowlists do not replace worker-level DNS/IP egress controls.
+- No file upload, browser action, database restore, deployment rollback or external account change may bypass authorization and owner-controlled release gates.
+- Keep complaint intake, browser execution, AI model calls, customer project intake and payment functions disabled until their respective security, privacy, runtime and approval gates pass.

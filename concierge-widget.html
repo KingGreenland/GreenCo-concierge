@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GreenCo Concierge</title>
+<style>
+:root{color-scheme:dark;font:14px/1.45 system-ui,sans-serif;color:#edf6ef}
+*{box-sizing:border-box}body{margin:0;background:transparent}
+#panel{position:fixed;right:0;bottom:0;width:100%;height:100%;display:flex;flex-direction:column;background:#0d1d13;border:1px solid #456447;border-radius:18px;box-shadow:0 12px 38px #0009;overflow:hidden}
+header{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;background:#142b1e;border-bottom:1px solid #294735}
+header strong{color:#baf477;letter-spacing:.08em}header small{display:block;color:#a2b5a7;font-size:10px}
+#messages{flex:1;overflow:auto;padding:13px;display:flex;flex-direction:column;gap:9px}
+.msg{max-width:92%;padding:10px 12px;border-radius:13px;background:#183223;color:#edf6ef;white-space:pre-wrap}
+.msg.user{align-self:flex-end;background:#294735}.msg a{color:#baf477;text-decoration:underline}
+form{display:flex;gap:8px;padding:11px;border-top:1px solid #294735;background:#102219}
+input{min-width:0;flex:1;border:1px solid #456447;border-radius:20px;background:#08140e;color:#fff;padding:11px}
+button{border:0;border-radius:20px;background:#baf477;color:#102016;font-weight:800;padding:9px 14px;cursor:pointer}
+#close{background:transparent;color:#edf6ef;padding:4px 8px}
+#hint{font-size:10px;color:#a2b5a7;padding:0 13px 9px}
+@media(max-width:440px){#panel{border-radius:16px}}
+</style></head><body>
+<section id="panel" aria-label="GreenCo conversational concierge">
+<header><div><strong>GREENCO CONCIERGE</strong><small>Tell me what you want to do</small></div><button id="close" type="button" aria-label="Minimize concierge">−</button></header>
+<div id="messages" aria-live="polite"><div class="msg">Hi. Tell me what you need in your own words. I'll use the conversation to find the right place and avoid unnecessary questions.</div></div>
+<div id="hint">Navigation preview · account permissions and live AI connections are not yet active</div>
+<form id="send"><input id="message" maxlength="1200" autocomplete="off" placeholder="What would you like to do?" aria-label="Your request"><button>Send</button></form>
+</section>
+<script>
+const messages=document.getElementById("messages"),form=document.getElementById("send"),input=document.getElementById("message");
+const history=[];
+function add(text,role="assistant",path){const node=document.createElement("div");node.className="msg "+(role==="user"?"user":"");node.textContent=text;if(path){const link=document.createElement("a");link.href=path;link.textContent="Open "+path;node.append(document.createElement("br"),link);}messages.append(node);messages.scrollTop=messages.scrollHeight;}
+form.addEventListener("submit",async e=>{e.preventDefault();const message=input.value.trim();if(!message)return;input.value="";add(message,"user");history.push({role:"user",content:message});try{const response=await fetch("/api/concierge/command",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({message,current_path:location.pathname,conversation:history.slice(-6)})});const data=await response.json();if(!response.ok)throw new Error(data.error||"Please try again.");add(data.message||"I couldn't complete that request.");history.push({role:"assistant",content:data.message||""});if(data.status==="navigate"&&data.actions?.[0]?.path){const target=data.actions[0].path;const note=document.createElement("div");note.className="msg";const link=document.createElement("a");link.href=target;link.textContent="Open "+(data.actions[0].label||"requested area");note.append(link);messages.append(note);if(target!==location.pathname){window.parent.location.href=target;}}}catch(err){add(err.message||"The concierge is temporarily unavailable.");}});
+document.getElementById("close").addEventListener("click",()=>{window.parent.postMessage({type:"greenco-concierge-minimize"},"*");});
+</script></body></html>

@@ -69,6 +69,14 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertIn("outside-vendor product", body)
         self.assertIn("No charge or payout is active today", body)
 
+    def test_business_operations_service_page_is_public_and_honest(self):
+        status, _, body = self.request("/business-operations")
+        self.assertEqual(status, 200)
+        self.assertIn("Your business gets its own AI development department", body)
+        self.assertIn("without a separate development fee for each program", body)
+        self.assertIn("Internal use and selling are different paths", body)
+        self.assertIn("not a claim that live AI development", body)
+
     def test_admin_page_is_served_without_caching(self):
         status, headers, body = self.request("/admin")
         self.assertEqual(status, 200)

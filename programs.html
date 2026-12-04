@@ -17,7 +17,7 @@
 <article class="card"><h3>1. Choose and scope</h3><p>Customer selects a program, intended outcome, deliverable and usage allowance. Price and terms are shown before purchase.</p></article><article class="card"><h3>2. Secure AI delivery</h3><p>GreenCo server routes authorized requests to an approved AI API. Credentials stay server-side; customer projects remain isolated.</p></article><article class="card"><h3>3. Review and deliver</h3><p>Outputs pass appropriate checks, then appear in the customer's workspace with usage records and version history.</p></article>
 </div><div class="notice"><strong>Not active yet:</strong> GreenCo has no connected AI API key or live paid-program account system. ChatGPT subscriptions do not provide GreenCo API credits. The Stripe merchant account is already being created and is pending website completion/address verification; checkout remains disabled until verification, pricing, terms, privacy, tax and security readiness are complete.</div></div></section>
 <section class="band"><div class="wrap"><div class="heading"><div class="eyebrow">Cross-platform growth</div><h2>Build once. Demonstrate responsibly across channels.</h2><p>GreenCo will research current platform rules and publish approved demos and reusable examples where commercial use is permitted.</p></div><div class="links"><a href="https://huggingface.co/">Hugging Face</a><a href="https://github.com/KingGreenland/GreenCo-concierge">GitHub project</a><a href="https://www.linkedin.com/">Business outreach</a></div><div class="grid" style="margin-top:22px"><article class="card"><div class="tag">Monetization candidate</div><h3>Poe Creator Monetization</h3><p>Poe documents per-message creator earnings for eligible bots; the United States is currently listed as eligible. Payout setup uses Stripe and requires tax information. Participation and payout remain subject to Poe terms.</p><p><a href="https://poe.com/creators">Poe Creators ↗</a> · <a href="https://help.poe.com/hc/en-us/articles/21921312368020-Poe-Creator-Monetization-FAQs">Official monetization details ↗</a></p></article><article class="card"><div class="tag">Demo & developer community</div><h3>Hugging Face + GitHub</h3><p>Use Hugging Face for low-cost demos and technical community, and GitHub for versioned program definitions and examples. Hugging Face inference usage can incur pay-as-you-go charges; keep paid compute off until approved.</p><p><a href="https://huggingface.co/">Hugging Face ↗</a> · <a href="https://github.com/KingGreenland/GreenCo-concierge">GreenCo on GitHub ↗</a></p></article></div><p class="notice">OpenAI's current Help Center says personal ChatGPT accounts cannot create or publish new GPTs and describes a custom-GPT transition/retirement plan. GreenCo will not make GPT Store publishing its launch dependency. Direct GreenCo checkout and AI execution remain disabled until Stripe verification, API, pricing, privacy, tax and security readiness. Paid advertising and other expenses require explicit approval; the initial capital ceiling remains $300.</p></div></section>
-<section id="program-creation-ai" class="band"><div class="wrap"><div class="heading"><div class="eyebrow">Program Creation AI · first connected backend capability</div><h2>Describe the software you need.</h2><p>Submit a short brief to generate a structured development plan. This first stage does not generate or execute code, connect to outside accounts, or save your brief.</p></div><div class="card"><label for="gc-program-title">Program name (optional)</label><input id="gc-program-title" type="text" maxlength="160" placeholder="e.g. GreenCo Inventory Manager"><label for="gc-program-brief">What should the program do?</label><textarea id="gc-program-brief" rows="6" maxlength="12000" placeholder="Describe the task, users, desired result, existing systems, and constraints. Do not include passwords, API keys, personal data, or confidential records."></textarea><label for="gc-program-languages">Programming languages or platforms (optional)</label><input id="gc-program-languages" type="text" placeholder="e.g. Python, JavaScript, Windows, web"><button class="btn" type="button" id="gc-program-plan">Create development plan</button><pre class="gc-output" id="gc-program-result" aria-live="polite">Your development plan will appear here.</pre><p class="muted">The current backend creates a reviewable plan only. AI code generation, sandbox execution, customer accounts, project storage and deployment are not active.</p></div></div></section>
+<section id="program-creation-ai" class="band"><div class="wrap"><div class="heading"><div class="eyebrow">Program Creation AI · first connected backend capability</div><h2>Describe the software you need.</h2><p>Submit a short brief to generate a structured development plan. This first stage does not generate or execute code, connect to outside accounts, or save your brief.</p></div><div class="card"><label for="gc-program-title">Program name (optional)</label><input id="gc-program-title" type="text" maxlength="160" placeholder="e.g. GreenCo Inventory Manager"><label for="gc-program-brief">What should the program do?</label><textarea id="gc-program-brief" rows="6" maxlength="12000" placeholder="Describe the task, users, desired result, existing systems, and constraints. Do not include passwords, API keys, personal data, or confidential records."></textarea><label for="gc-program-languages">Programming languages or platforms (optional)</label><input id="gc-program-languages" type="text" placeholder="e.g. Python, JavaScript, Windows, web"><button class="btn" type="button" id="gc-program-plan">Create development plan</button><pre class="gc-output" id="gc-program-result" aria-live="polite">Your development plan will appear here.</pre><p class="muted">The current backend creates a reviewable plan only. This plan endpoint remains planning-only. A separate source-code creator below is available only after the owner configures the external provider and enables usage; isolated Python tests require separate server-side enablement and user approval. Customer accounts and deployment are not active.</p></div></div></section>
 <script>
 (()=> {
  const button=document.getElementById("gc-program-plan");
@@ -53,6 +53,105 @@
   }catch(error){output.textContent=error.message;}
   finally{button.disabled=false;}
  });
+})();
+</script>
+<section id="software-artifact-creator" class="band"><div class="wrap">
+<div class="heading"><div class="eyebrow">Supervised software generation</div><h2>Generate a real source-code artifact.</h2><p>Turn a public, non-sensitive brief into a downloadable source file. This uses an external model provider only after your explicit approval and only when GreenCo's owner has enabled provider usage.</p></div>
+<div class="card">
+<label for="gc-artifact-title">Program name</label><input id="gc-artifact-title" maxlength="160" placeholder="e.g. Inventory Manager">
+<label for="gc-artifact-language">Source language</label><select id="gc-artifact-language"><option value="python">Python</option><option value="javascript">JavaScript</option><option value="typescript">TypeScript</option><option value="html">HTML</option><option value="css">CSS</option></select>
+<label for="gc-artifact-brief">What should the program do?</label><textarea id="gc-artifact-brief" rows="6" maxlength="12000" placeholder="Describe the purpose, users, required features, inputs, outputs and acceptance criteria. Use only public, non-sensitive information."></textarea>
+<label class="gc-consent"><input type="checkbox" id="gc-provider-consent"> I approve sending this public, non-sensitive brief to GreenCo's configured external model provider to generate source code. I will not include passwords, personal data, customer records, confidential business information, medical or financial information, or proprietary designs. Provider usage may incur charges.</label>
+<button class="btn" type="button" id="gc-generate-source">Generate source file</button>
+<p id="gc-generation-status" class="muted" role="status" aria-live="polite">Generation is disabled until the owner configures the model provider and explicitly enables usage.</p>
+<div id="gc-artifact-result" hidden>
+<p><strong id="gc-artifact-name"></strong> · <span id="gc-artifact-meta"></span></p>
+<p>SHA-256: <code id="gc-artifact-hash"></code></p>
+<a id="gc-artifact-download" class="btn" hidden>Download source file</a>
+<div id="gc-sandbox-controls" hidden>
+<label class="gc-consent"><input type="checkbox" id="gc-sandbox-consent"> I approve running this Python file once in a disposable isolated sandbox with network access denied. I understand the output is untrusted and still requires human review.</label>
+<button class="btn outline" type="button" id="gc-test-source">Run isolated test</button><button class="btn outline" type="button" id="gc-cancel-test" hidden>Cancel test</button>
+</div>
+<pre id="gc-sandbox-output" class="gc-output" hidden></pre>
+</div>
+<p class="notice"><strong>Safety:</strong> generated code is not automatically executed, installed, published or deployed. Python testing is a separate opt-in action and remains disabled until the owner enables the isolated sandbox on the server. The current live service does not have these candidate-branch changes deployed.</p>
+</div></div></section>
+<style>
+#software-artifact-creator input:not([type=checkbox]),#software-artifact-creator select,#software-artifact-creator textarea{width:100%;padding:11px;border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--ink);font:inherit;margin:4px 0 12px}
+#software-artifact-creator .gc-consent{display:flex;align-items:flex-start;gap:9px;font-size:13px;color:var(--muted);margin:14px 0}
+#software-artifact-creator .gc-consent input{width:auto;margin-top:5px;flex:0 0 auto}
+#software-artifact-creator .btn{border:0;cursor:pointer}
+#software-artifact-creator .btn:disabled{opacity:.5;cursor:not-allowed}
+#software-artifact-creator .outline{background:#fff;color:var(--forest);border:1px solid var(--forest)}
+</style>
+<script>
+(()=> {
+ const $=id=>document.getElementById(id);
+ const generate=$("gc-generate-source"),language=$("gc-artifact-language");
+ if(!generate)return;
+ let artifact=null;
+ language.addEventListener("change",()=>{$("gc-sandbox-controls").hidden=language.value!=="python";$("gc-sandbox-output").hidden=true;});
+ generate.addEventListener("click",async()=>{
+  const brief=$("gc-artifact-brief").value.trim();
+  if(!brief){$("gc-generation-status").textContent="Describe the program before generating it.";return;}
+  if(!$("gc-provider-consent").checked){$("gc-generation-status").textContent="Please approve external processing of this public, non-sensitive brief first.";return;}
+  generate.disabled=true;$("gc-generation-status").textContent="Generating source. No code will be executed or deployed.";
+  $("gc-artifact-result").hidden=true;artifact=null;
+  try{
+   const response=await fetch("/api/programs/generate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({title:$("gc-artifact-title").value.trim(),description:brief,language:language.value,data_sensitivity:"public",provider_processing_approved:true})});
+   const data=await response.json();
+   if(!response.ok)throw new Error(data.error||"Source generation failed.");
+   artifact=data.artifact;
+   $("gc-artifact-name").textContent=artifact.title;
+   $("gc-artifact-meta").textContent=artifact.language+" · "+artifact.filename+" · expires "+artifact.expires_at;
+   $("gc-artifact-hash").textContent=artifact.sha256;
+   $("gc-artifact-download").href=artifact.download_url;
+   $("gc-artifact-download").hidden=false;
+   $("gc-sandbox-controls").hidden=artifact.language!=="python";
+   $("gc-artifact-result").hidden=false;
+   $("gc-generation-status").textContent="Source file created and saved to your authenticated account. It has not been run or deployed.";
+  }catch(error){$("gc-generation-status").textContent=error.message;}
+  finally{generate.disabled=false;}
+ });
+  const testButton=$("gc-test-source"),cancelButton=$("gc-cancel-test"),output=$("gc-sandbox-output");
+ let activeRunId=null;
+ const sleep=milliseconds=>new Promise(resolve=>window.setTimeout(resolve,milliseconds));
+ async function watchRun(runId){
+  for(let attempt=0;attempt<180;attempt++){
+   const response=await fetch("/api/programs/sandbox-runs/"+runId,{cache:"no-store"});
+   const data=await response.json();
+   if(!response.ok||!data.run)throw new Error(data.error||"Unable to retrieve test status.");
+   const run=data.run;
+   output.textContent="Test status: "+run.status+(run.sandbox_id?"\nSandbox: "+run.sandbox_id:"")+(run.exit_code!==null&&run.exit_code!==undefined?"\nExit code: "+run.exit_code:"")+(run.output_text?"\n\n"+run.output_text:"")+(run.error_message?"\n\n"+run.error_message:"");
+   if(["passed","failed","cancelled","cleanup_unconfirmed"].includes(run.status))return;
+   await sleep(500);
+  }
+  throw new Error("Test is still running. Refresh the run status before starting another test.");
+ }
+ testButton.addEventListener("click",async()=>{
+  if(!artifact||!$("gc-sandbox-consent").checked){output.textContent="Select the isolated-test approval before running.";output.hidden=false;return;}
+  testButton.disabled=true;output.hidden=false;output.textContent="Creating isolated test run…";
+  try{
+   const response=await fetch("/api/programs/artifacts/test",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({artifact_id:artifact.artifact_id,user_approved:true})});
+   const data=await response.json();
+   if(!response.ok)throw new Error(data.error||"Isolated test could not be started.");
+   activeRunId=data.run_id;cancelButton.hidden=false;
+   await watchRun(activeRunId);
+  }catch(error){output.textContent=error.message;}
+  finally{testButton.disabled=false;cancelButton.hidden=true;activeRunId=null;}
+ });
+ cancelButton.addEventListener("click",async()=>{
+  if(!activeRunId)return;
+  cancelButton.disabled=true;output.textContent="Requesting cancellation; the sandbox will be terminated and cleaned up…";
+  try{
+   const response=await fetch("/api/programs/sandbox-runs/"+activeRunId+"/cancel",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});
+   const data=await response.json();
+   if(!response.ok)throw new Error(data.error||"Cancellation request failed.");
+   output.textContent="Cancellation requested. Waiting for sandbox cleanup…";
+  }catch(error){output.textContent=error.message;}
+  finally{cancelButton.disabled=false;}
+ });
+ language.dispatchEvent(new Event("change"));
 })();
 </script>
 <section id="interactive-demos" class="band"><div class="wrap">

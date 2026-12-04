@@ -1,0 +1,51 @@
+name: GreenCo browser smoke tests
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['main']
+  pull_request:
+    branches: ['main', 'integration/**']
+    types: [opened, synchronize, reopened]
+
+concurrency:
+  group: greenco-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  browser-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install application dependencies
+        run: pip install -r requirements.txt
+      - name: Install browser automation
+        run: pip install -r requirements-browser.txt
+      - name: Install Chromium
+        run: python -m playwright install --with-deps chromium
+      - name: Start local application
+        run: |
+          PORT=10000 INTAKE_ENABLED=false python app.py > /tmp/greenco-app.log 2>&1 &
+          for attempt in $(seq 1 30); do
+            if curl --fail http://127.0.0.1:10000/health; then
+              exit 0
+            fi
+            sleep 2
+          done
+          cat /tmp/greenco-app.log
+          exit 1
+      - name: Run browser smoke tests
+        env:
+          GREENCO_BASE_URL: http://127.0.0.1:10000
+        run: python -m unittest discover -s browser_tests -v
+      - name: Show app log on failure
+        if: failure()
+        run: cat /tmp/greenco-app.log

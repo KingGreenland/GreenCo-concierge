@@ -1,0 +1,163 @@
+"""Bounded OpenAI model gateway for GreenCo program creation.
+
+Secrets are read only from environment variables. Requests are explicit, size-limited,
+HTTPS-only, and never logged. This module generates reviewable source; it never runs,
+publishes, or deploys model output.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import ssl
+from urllib.error import HTTPError, URLError
+from urllib.request import HTTPSHandler, HTTPRedirectHandler, Request, build_opener
+
+MAX_PROMPT_CHARS = 12_000
+MAX_OUTPUT_CHARS = 100_000
+MAX_RESPONSE_BYTES = 160_000
+TIMEOUT_SECONDS = 45
+ALLOWED_LANGUAGES = {"python", "javascript", "typescript", "html", "css"}
+_API_URL = "https://api.openai.com/v1/responses"
+
+
+class ModelGatewayError(RuntimeError):
+    """Provider configuration, transport, or response failure."""
+
+
+class ModelNotConfigured(ModelGatewayError):
+    """The required provider credentials or model are absent."""
+
+
+class _RejectRedirects(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def provider_status() -> dict:
+    usage_enabled = os.environ.get("MODEL_USAGE_ENABLED", "").strip().lower() == "true"
+    credentials_configured = bool(os.environ.get("OPENAI_API_KEY", "").strip()
+                                  and os.environ.get("OPENAI_MODEL", "").strip())
+    return {
+        "provider": "openai",
+        "configured": credentials_configured and usage_enabled,
+        "model_configured": bool(os.environ.get("OPENAI_MODEL", "").strip()),
+        "api_key_configured": bool(os.environ.get("OPENAI_API_KEY", "").strip()),
+        "usage_enabled_by_owner": usage_enabled,
+        "source_generation_enabled": credentials_configured and usage_enabled,
+        "external_provider_calls_require_explicit_request": True,
+        "execution_enabled": False,
+        "deployment_enabled": False,
+    }
+
+
+def _clean_code(text: str) -> str:
+    value = text.strip()
+    match = re.fullmatch(r"```(?:[a-zA-Z0-9_+-]+)?\s*\n?(.*?)\n?```", value, re.S)
+    if match:
+        value = match.group(1).strip()
+    if not value or len(value) > MAX_OUTPUT_CHARS:
+        raise ModelGatewayError("The model returned an empty or oversized source artifact.")
+    return value + "\n"
+
+
+def generate_source(payload: dict, *, opener=None) -> dict:
+    """Generate source code only after explicit data-processing consent."""
+    if not isinstance(payload, dict):
+        raise ModelGatewayError("A program-generation request is required.")
+    if payload.get("provider_processing_approved") is not True:
+        raise PermissionError("Explicit approval for external model processing is required.")
+    if payload.get("model_usage_cost_approved") is not True:
+        raise PermissionError("Explicit approval for any model usage cost is required.")
+    sensitivity = payload.get("data_sensitivity", "unknown")
+    if sensitivity != "public":
+        raise PermissionError("Only public, non-sensitive briefs may be sent to the external model provider.")
+    description = payload.get("description")
+    if not isinstance(description, str) or not description.strip() or len(description) > MAX_PROMPT_CHARS:
+        raise ModelGatewayError("Program description is empty or exceeds the allowed length.")
+    language = payload.get("language", "python")
+    if not isinstance(language, str) or language not in ALLOWED_LANGUAGES:
+        raise ModelGatewayError("The requested source language is not supported.")
+    api_key = os.environ.get("OPENAI_API_KEY", "").strip()
+    model = os.environ.get("OPENAI_MODEL", "").strip()
+    if not api_key or not model or os.environ.get("MODEL_USAGE_ENABLED", "").strip().lower() != "true":
+        raise ModelNotConfigured(
+            "Model generation is disabled. Configure the protected provider credentials and explicitly enable MODEL_USAGE_ENABLED only after approving usage costs."
+        )
+
+    title = payload.get("title", "GreenCo program")
+    if not isinstance(title, str):
+        title = "GreenCo program"
+    title = title.strip()[:160] or "GreenCo program"
+    constraints = payload.get("constraints", [])
+    if not isinstance(constraints, list) or any(not isinstance(x, str) for x in constraints):
+        raise ModelGatewayError("Constraints must be a list of text values.")
+    constraints = [x.strip()[:300] for x in constraints[:12] if x.strip()]
+
+    system_prompt = (
+        "You are GreenCo's supervised software creation engine. Produce one reviewable "
+        "source file only. Do not include secrets, destructive behavior, credential collection, "
+        "stealth, persistence, unauthorized access, network scanning, or code that disables "
+        "security controls. Do not claim the code has been executed or tested. Prefer safe "
+        "defaults, comments, input validation, and standard-library dependencies. If the brief "
+        "is unsafe or materially ambiguous, return a short explanation instead of code."
+    )
+    user_prompt = (
+        f"Project: {title}\nLanguage: {language}\nRequirements:\n{description.strip()}\n"
+        f"Constraints:\n" + ("\n".join("- " + item for item in constraints) if constraints else "- None supplied")
+        + "\nReturn source code only. Do not include markdown fences."
+    )
+    body = json.dumps({
+        "model": model,
+        "instructions": system_prompt,
+        "input": user_prompt,
+        "max_output_tokens": 6000,
+        "store": False,
+    }, separators=(",", ":")).encode("utf-8")
+    if len(body) > 24_000:
+        raise ModelGatewayError("The model request exceeds the configured size limit.")
+    request = Request(_API_URL, data=body, method="POST", headers={
+        "Authorization": "Bearer " + api_key,
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+        "User-Agent": "GreenCo-Concierge/1.0",
+    })
+    client = opener or build_opener(HTTPSHandler(context=ssl.create_default_context()), _RejectRedirects())
+    try:
+        response = client.open(request, timeout=TIMEOUT_SECONDS)
+        with response:
+            raw = response.read(MAX_RESPONSE_BYTES + 1)
+            status = getattr(response, "status", 200)
+    except HTTPError as exc:
+        raise ModelGatewayError("The model provider rejected the request (HTTP " + str(exc.code) + ").") from None
+    except (URLError, TimeoutError, OSError):
+        raise ModelGatewayError("The model provider could not be reached; no artifact was created.") from None
+    if status < 200 or status >= 300 or len(raw) > MAX_RESPONSE_BYTES:
+        raise ModelGatewayError("The model provider returned an invalid or oversized response.")
+    try:
+        decoded = json.loads(raw.decode("utf-8"))
+        if decoded.get("status") != "completed":
+            raise ModelGatewayError("The model provider did not complete the source-generation request.")
+        output_parts = []
+        for item in decoded.get("output", []):
+            if not isinstance(item, dict) or item.get("type") != "message":
+                continue
+            for part in item.get("content", []):
+                if isinstance(part, dict) and part.get("type") == "output_text" and isinstance(part.get("text"), str):
+                    output_parts.append(part["text"])
+        content = "\n".join(output_parts)
+    except (UnicodeDecodeError, json.JSONDecodeError, AttributeError, TypeError):
+        raise ModelGatewayError("The model provider response was not in the expected format.") from None
+    if not content:
+        raise ModelGatewayError("The model provider returned no source text.")
+    source = _clean_code(content)
+    return {
+        "title": title,
+        "language": language,
+        "model": model,
+        "source": source,
+        "provider": "openai",
+        "execution_enabled": False,
+        "deployment_enabled": False,
+        "human_review_required": True,
+    }

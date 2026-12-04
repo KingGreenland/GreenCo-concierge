@@ -147,41 +147,118 @@
 **Status: source module and tests added; runtime integration, deployment verification and live autoscaling remain open.** The current Free Render service cannot use Render built-in autoscaling; this requires a Pro workspace or higher. No upgrade is authorized.
 
 
-## December 3 2026 — resumed release audit
+## December 3 comprehensive cross-conversation audit
 
-- Audited current GitHub main head: `de0f2a2217ebc0ed73309e2409b34669480ac850` (merge commit: “Deploy validated GreenCo platform foundation”).
-- Compared the current head with the deployed Render commit `adf890145e3d02b17b464e57754a200738d15957`: main is 16 commits ahead, with no commits behind. The difference includes application code and new modules, not documentation alone; therefore the current Render deployment does **not** contain the complete latest source.
-- GitHub Actions on current head passed: regression tests run #402, public uptime/dependency monitor run #40, and CodeQL run #90. The monitor's successful result verifies the then-live service and its listed route/database/access checks; it does not prove the current GitHub head is deployed.
-- Render still reports auto-deploy enabled for `main`, but deployment history has no deployment for the current head. Last observed live deployment remains `dep-dc8om6s0916s738t9mqg` on `adf890145e3d02b17b464e57754a200738d15957`.
-- Render service health-check path remains blank. The available connected Render controls do not expose a health-check-path update action; owner Dashboard action remains required to set it to `/health`.
-- External inspection of the public app endpoints was not available in this session. Do not infer current route responses from GitHub test success.
-- **Release decision:** current source passes the recorded CI, but deployment synchronization remains open. Do not manually trigger a deployment while Render auto-deploy is enabled. Check the Render GitHub connection/webhook and confirm a deployment of the latest main commit; then re-run live route, database and authentication checks.
+The current ordered work queue is now [MASTER_IMPLEMENTATION_BACKLOG.md](MASTER_IMPLEMENTATION_BACKLOG.md). It consolidates the user's requirements for the individualized Concierge, independent AI coordination, Create All Needs/program creation, social collaboration, media suite, standalone clients, Piggyback connectivity, payments and 5% participation, independent IP/security review, funding, vendors, manufacturing and future R&D.
 
-### Newly confirmed source changes not yet confirmed live
+### Verified repository and deployment state
+- Main branch head observed during the audit: `de0f2a2217ebc0ed73309e2409b34669480ac850`.
+- Feature branch `feature/emergency-dispatch-script` is 90 commits ahead of main. It contains the member Concierge, adaptive learning, Signal Finder, human-connection, health/emergency, video planning and Piggyback implementation/test work.
+- The latest observed Actions run for feature commit `4b4bd62469798e25edbfd0bca279e66c27289da9` passed. Documentation-only backlog commits were pushed after that run; their CI result must be checked separately.
+- Render remains configured for automatic deployment from `main`. Latest confirmed live deployment observed: `adf890145e3d02b17b464e57754a200738d15957`.
+- Render service health-check path is blank although `/health` exists.
+- A direct GitHub commit comparison confirms current `main` is 16 commits ahead of the latest confirmed Render deployment. Those commits include application-code changes (complaint reporting, infrastructure management, program planning, social marketplace and associated tests), so the deployed service does not yet match current `main`.
+- Render PostgreSQL remains on the Free plan and is listed to expire on 2027-01-01. A successful backup restore drill and migration plan remain outstanding.
+- The connected web inspection could not retrieve live `/health` or `/api/status`; prior scheduled monitor evidence exists, but no new direct HTTP response is claimed in this audit.
 
-- Complaint/reporting intake and administration foundation.
-- Program creation planning scaffold and additional program routes.
-- Social marketplace data module and expanded social/business-development interface.
-- Infrastructure growth policy module (advisory only; no provider executor or spending authority).
-- Updated independent IP reviewer readiness handling and security documentation.
-- Tier 2, complaint intake, payments, financial actions and public customer registration remain disabled pending the specified security, legal and owner approval gates.
+### Not operationally verified
+The live site is not confirmed to include the feature-branch Concierge, customer/member account portal, adaptive-learning changes, Signal Finder, health/emergency features, media planning or Piggyback command support. A native device client, real encrypted relay transport, connected model runtime, production code sandbox, standalone apps, full media generation, live payment processing/5% settlement, independent IP reviewer deployment and end-to-end IP release gate remain incomplete or blocked.
 
-### Secure communications and voice work
+### Release decision
+Do not merge/deploy the entire feature chain as an unreviewed production change. Use the master backlog's P0–P8 sequence and finished-product test gates. Keep customer intake, model spending, payment collection/payouts and production release disabled until the relevant security, legal, provider and owner approvals are complete. No paid services or financial commitments were made during this audit.
 
-- Current source defines cross-program communication through versioned APIs, event/message schemas, scoped connector credentials, validation, retries, idempotency and audit events.
-- Authentication/data-security blueprints specify Tier 1/Tier 2 separation, encrypted restricted data, key handling and least-privilege access.
-- No production private messaging service, end-to-end encryption/key exchange, voice calling/transcription pipeline, or AI-to-AI message broker was verified in the repository/runtime during this audit. Treat these as implementation work, not active features.
 
-### Next ordered work
+## December 3 full-site integration review — PR #21
 
-1. Resolve Render auto-deploy synchronization and confirm the latest main commit is live.
-2. Set the Render health-check path to `/health` in the Dashboard.
-3. Verify both approved owner sign-ins; Google OAuth credentials are still a documented activation dependency.
-4. Complete the security/data checklist: GitHub history secret scan and push protection review, Dependabot alert review, backup/restore drill, database role permissions, privacy contact and retention schedule.
-5. Implement secure private communications and voice as a separate tenant-isolated capability, with encryption/key management, explicit consent, access logging and safe retention before accepting confidential content.
-6. Continue customer account/workspace, orchestrator, isolated coding sandbox, independent IP reviewer integration, manufacturing connectors and Stripe work only after their documented gates.
+- Opened draft integration PR [#21](https://github.com/KingGreenland/GreenCo-concierge/pull/21) from `feature/emergency-dispatch-script` to `main` so the member Concierge, navigation/widget, consent-bound adaptive learning, health/safety, Signal Finder, video planning and Piggyback work can be reviewed as one release candidate.
+- PR head: `1ca33a491861511f719a494bc3ba5f89b87dd5ca`; base: `de0f2a2217ebc0ed73309e2409b34669480ac850`.
+- GitHub reports 97 commits, 76 changed files, 5,986 additions and 17 deletions in the draft PR. It is not merged and is not deployed.
+- GitHub Actions test run #481 (`47204421821`) completed successfully on the exact PR head. Python dependency installation, module compilation and the regression-test step all succeeded. No PR reviews or inline review threads were present at the time of this check.
+- Render service is still configured to auto-deploy `main`; latest confirmed live deployment remains `adf890145e3d02b17b464e57754a200738d15957`. GitHub `main` is 16 commits ahead at `de0f2a2217ebc0ed73309e2409b34669480ac850`. The 16-commit delta includes application code, not only documentation.
+- Direct web inspection of live `/health` and `/api/status` remains unavailable in the inspection environment. Earlier scheduled monitor runs passed on their tested versions; no fresh direct HTTP success is claimed here.
+- Render health-check path remains blank. The available Render management interface does not expose a service health-check-path update operation; set it to `/health` in the Render Dashboard and verify.
+- The full-site feature set is not yet complete: PR source adds substantial member, navigation, personalization and safety foundations, but does not create a live model-backed GPT, customer-ready payment settlement, full social persistence, media generation, native device connectivity, encrypted peer relay, or deployed independent IP reviewer. The API status flags and documented launch gates must remain authoritative.
+- **Release decision:** keep PR #21 in draft pending full code/security/route review and live integration tests. Do not merge: a merge would auto-deploy to Render. No production deployment, payment activation, spending, database change or paid provider configuration was performed.
 
-All standing constraints remain: $300 initial capital ceiling; no spending, paid API usage, upgrades, provider commitments, payments or payouts without explicit owner approval; no public confidential intake; no product production/release before the independent IP/security and human approval gates.
+
+## December 3 remediation update — PR #21 head e7cbb3e
+
+- Fixed global Concierge iframe visibility: it now starts hidden and is shown only when the visitor presses Ask GreenCo.
+- Fixed shared API throttling: requests are now partitioned by client IP and purpose. General API allowance is 60 requests per 10 minutes; member registration/login have a separate 10-request allowance; complaint intake retains a separate 5-request allowance.
+- Fixed route fall-through after owner OAuth login, callback and logout responses, and the Hugging Face redirect. These handlers now return immediately rather than entering the next route-selection chain.
+- Added regression tests for initial widget visibility/open action, rate-limit isolation, owner login unconfigured response and redirect body.
+- Latest candidate commit: `e7cbb3ea838e9e32f2b97d660c69e48365f442a2`.
+- GitHub regression workflow #494 completed successfully on this exact head. Dependency installation, module compilation and the regression test step passed. CodeQL workflow #101 was still running when checked.
+- PR #21 remains draft and unmerged. Render continues to deploy `main`; no production release was attempted.
+- External/owner-side blockers remain: OAuth client credentials, Render health-check setting, DB backup/restore drill and expiry migration, model provider/runtime credentials, Stripe merchant verification and payment rails, native device integrations, independent IP reviewer deployment and qualified legal review.
+
+
+### Verification correction
+- The previously running security scan completed successfully: CodeQL workflow #101 passed on code candidate `e7cbb3ea838e9e32f2b97d660c69e48365f442a2`.
+- Regression workflow #494 also passed on that exact code candidate.
+- Latest branch head is `ea9c968150d3bf6fd00c67b21b8ba2981420013b`; subsequent commits only updated release/backlog documentation, not program code.
+
+
+## December 3 member login lockout update
+
+- Added persistent per-member-account failed-password tracking in PostgreSQL.
+- Three consecutive incorrect passwords activate a five-minute account cooldown. Login attempts during the cooldown return HTTP 429 and the remaining cooldown seconds.
+- After the cooldown expires, the failed-attempt counter resets for a new three-attempt window. A successful login also clears the counter.
+- The account row is locked during the check/update so concurrent requests for the same account cannot race the failure counter.
+- Added API regression tests for the 3-attempt/300-second policy, cooldown response and remaining-attempt response.
+- Feature branch commit containing the tests: `8492266bbae637d2fe1276c9c045590bbb50944a`. GitHub regression workflow #508 (`47210127588`) passed on this commit.
+- The change is staged on `feature/emergency-dispatch-script`; it is not merged to `main` and is not live on Render. Render continues to auto-deploy `main`. Production activation awaits the normal PR review and explicit release approval.
+
+
+## December 3 formal member account recovery addition
+
+- Added member-facing **Forgot password** and **Recover with a backup code** forms to the member portal.
+- Email reset tokens are cryptographically random, stored only as SHA-256 hashes, single-use, expire after 30 minutes, and invalidate prior reset links. A successful reset clears failed-login lockout state and revokes all member sessions. The reset page uses a no-referrer policy.
+- Added ten one-time backup recovery codes per member. Each code has 128 bits of random entropy; only hashes are stored. Members generate/replace codes while signed in after re-entering their current password. Codes are displayed once. Using one code resets the password, invalidates the remaining codes and reset links, and revokes all sessions.
+- Forgot-password responses are neutral for known/unknown addresses and email configuration failures. Reset requests are rate-limited with the existing member-auth bucket.
+- Added additive PostgreSQL tables for reset tokens and recovery-code hashes.
+- **Not live-ready until email delivery is configured:** Render environment variables required: `PUBLIC_BASE_URL` (trusted HTTPS site origin), `SMTP_HOST`, `SMTP_FROM`; optional `SMTP_PORT` (default 587), `SMTP_USERNAME`, and `SMTP_PASSWORD`. Store credentials only in Render environment settings, never in chat or source control.
+- Account email verification is still not implemented. Email reset proves access to the registered mailbox at the time of reset; do not represent existing email addresses as pre-verified.
+- Code is staged on `feature/emergency-dispatch-script`, not merged to `main` and not deployed. Production recovery requires email-provider setup, end-to-end delivery/reset/recovery tests, and release approval.
+
+- Additional safeguard: best-effort security notification emails are sent after password reset, backup-code generation, and backup-code account recovery when SMTP is configured. Delivery is asynchronous and does not block recovery.
+
+
+## 2026-12-03 — Email Studio feature branch (not deployed)
+
+- Working branch: `feature/universal-email-service`.
+- Added `email_service.py`: shared message validation, plain-text/HTML formatting, Gmail compose URL generation, provider status, and STARTTLS SMTP delivery adapter.
+- Added `email.html` and the `/email` route. A site-wide Email Studio link is injected into public pages. The composer offers Gmail draft, default mail application draft, copy, and a reusable formal GreenCo correspondence template.
+- Added `GET /api/email/status` with truthful connector status. It reports Gmail compose support but does not claim Gmail API mailbox access or Microsoft 365 connection.
+- Added owner-authenticated, same-origin, rate-limited `POST /api/email/send`. Public visitors cannot use GreenCo as an open SMTP relay.
+- Account password-recovery messages and security notices now use the shared email transport.
+- Added unit tests for formatting, recipient/header validation, Gmail compose URL, SMTP STARTTLS dispatch and fail-closed configuration, plus HTTP tests for the composer and status endpoint.
+- Provider status: Gmail compose is a draft handoff only. Gmail API, Microsoft 365/Outlook and other provider OAuth connections are not configured. The Code Creator's future integration work can add reviewed provider adapters behind the shared contract; no autonomous code-creator integration runtime is represented as active.
+- No SMTP provider credentials were added, no mailbox was connected, no email was sent, no spending occurred, and no production deployment was triggered.
+- GitHub Actions run `47213037362` (run #538) completed successfully on code/test commit `e2ac27013de16e9d7bc1b8523a2ac1adb2a3ec7e`: Python module compilation and the full `python -m unittest discover -s tests -v` regression suite passed, including the owner-only send authorization test. Earlier run #534 caught a malformed test-source newline; the defect was corrected, and run #535 passed before the final owner-send UI tests were added.
+- Live email delivery, Gmail API authorization, Microsoft 365 authorization and external provider connections remain untested.
+
+
+## 2026-12-03 — Greenmail product naming and address identity
+- Replaced the Gmail-branded handoff concept with Greenmail as the GreenCo email product.
+- Intended member address format: `username@greenmail.com`; added username validation/address formatting and UI preview.
+- Added canonical `/greenmail` route while retaining `/email` as a compatibility alias. Site-wide navigation uses Greenmail.
+- Provider status explicitly reports mailbox provisioning and inbound mail as inactive. The code does not claim domain ownership, DNS configuration, mailbox reservation or hosting.
+- Domain ownership/registrar control, DNS MX/SPF/DKIM/DMARC, mail host selection, per-user mailbox creation/authentication, inbound/outbound transport, storage, spam/abuse controls and live tests remain prerequisites.
+- Changes remain on `feature/universal-email-service`, draft PR #22; no merge, deploy, mailbox creation, provider connection or spending performed.
+
+
+### Domain and brand risk discovered during Greenmail naming review
+- Public lookup search results indicate `greenmail.com` is already registered and has existing DNS/mail records; the available secondary registration snapshot lists a third-party registrant and an expiry date in 2029. This must be rechecked with ICANN RDAP because secondary snapshots can be stale.
+- Historical USPTO records show Greenmail, Inc. previously registered a mark for electronic transmission of mail pieces; the registration record reports cancellation/expiration in 2022. This does not settle current rights or likelihood of confusion.
+- GreenCo domain control and trademark clearance are unverified. Greenmail is therefore a development label only; do not issue or market `@greenmail.com` addresses pending domain-control confirmation and qualified trademark review.
+- Provider status now reports `domain_control_verified: false` and mailbox provisioning/inbound mail inactive.
+
+
+### Greenmail regression verification — December 3
+- GitHub Actions run #552 (`47213966324`) completed successfully on branch head `94109eaa5ad9d5b47a031c2fe28cc702b8e8bc76`.
+- Python module compilation and full unittest regression discovery passed, including Greenmail address formatting, invalid-username rejection, `/greenmail` route, service status and explicit unverified-domain status.
+- This validates source behavior only; no domain control, mailbox, SMTP provider, inbound mail or live email send has been verified.
 
 
 ## December 4, 2026 — master audit controls established
@@ -222,35 +299,157 @@ All standing constraints remain: $300 initial capital ceiling; no spending, paid
 - No production merge, deploy, payment activation or spending occurred in this checkpoint.
 
 
-## December 4, 2026 — consolidated PR conflict status
+## December 4, 2026 — synchronized commercial policy update
 
-- PR #34 now includes the main audit rule/register and reconciled README/release-status content in its feature branch. The current branch head is `819ec6c697b0929ebe9036234dd89aee0fd6b249`.
-- GitHub still reports PR #34 as `mergeable=false`. Documentation synchronization alone did not clear the conflict state. A proper branch rebase/merge or an explicit conflict-resolution commit is still required.
-- Feature-branch push triggers for the regression and CodeQL workflows have been broadened to all branches. No workflow run is yet recorded for the current head; do not treat it as tested.
-
-
-## December 4, 2026 — 5% commercial scope clarified
-
-- Updated `PLATFORM_COMMISSION_AND_IP_RELEASE_POLICY.md` to version 2.1 to match the owner's explicit commercial intent.
-- The 5% is intended per transaction on income attributable to GreenCo-created/materially adapted programs, including verifiable monetization through outside sales channels, and on sales through/attributable to the GreenCo site, Concierge, marketplace or vendor network, whether the product is produced internally or supplied by an outside vendor.
-- Unrelated and unattributed income remains outside the scope. The agreement must specify covered transaction types, attribution/reporting, evidence, refunds/disputes and settlement.
-- This resolves the specification-scope discrepancy; it does **not** activate collection. Customer/vendor contracts, legal/tax/accounting and payment-provider review, transaction mapping, signed webhooks, split settlement and explicit owner activation approval remain outstanding. No money movement is enabled.
+- Synced commission policy version 2.1 into the consolidated candidate. It now records the 5% per-transaction scope for GreenCo-created/materially adapted program income, including verifiable outside-channel monetization, and GreenCo platform-attributed sales from internal or outside vendors.
+- Added `PLATFORM_REVENUE_PARTICIPATION_DRAFT.md` as a non-binding counsel-review template covering program and vendor transaction schedules, attribution/reporting, refunds, provider settlement, IP, termination and jurisdiction-specific terms.
+- This is documentation only. No customer/vendor agreement has been signed; no billing, collection, transfer or payout is enabled.
 
 
-## December 4, 2026 — commission calculation defect corrected in staged code
+## December 4, 2026 — creator and federation reconciliation update
 
-- A source review found that the Game Creator commission preview incorrectly deducted platform-store and payment-processing fees before calculating GreenCo's 5%, contrary to the approved policy.
-- Updated the staged `game_release.py` calculation to deduct only sales tax, refunds and final chargebacks; store and processing fees are separately disclosed and do not reduce the commission base.
-- Added provider currency-exponent support (0–18 decimal places) to the preview and added tests for fee treatment plus JPY/KWD precision. Updated the API test expectation from $4.15 to $4.75 for a $100 sale with $5 tax and $12 fees.
-- Updated the game release accounting documentation and public terms/policy copy to match.
-- These code and test changes are on the consolidated feature branch; they have **not** yet passed exact-head CI. Live billing/collection remains disabled.
+- Consolidated candidate head before this status update: 7e60aba7dc1761f139fedc4dfff89e65d3fa50a9.
+- PR #33 is a draft, clean/mergeable against feature/business-operations-custom-development at 0391d0d0 (84 commits ahead, 0 behind; 29 changed files; 2,817 changed lines).
+- PR #34 points the same candidate directly at main and is draft/dirty: 369 commits ahead, 26 behind; 127 changed files; 15,156 changed lines. Main head is 7a426065. Do not merge or auto-rebase.
+- PR #28's distinct Business Operations intake was recovered into the candidate. It selects source mode, capabilities, target systems and desired file formats and creates a deterministic plan. It does not analyze image pixels, generate CAD files, run AutoCAD, execute workflows or control equipment.
+- PR #29/#30 Business Matrix, tenant, plant marketplace and federation contract modules are present in the candidate tree but not in the #26 base or main.
+- Central federation now has source for a durable queue, owner/admin peer registry and queue-management APIs. The worker is disabled and undeployed; no live peer credentials are configured. DNS/IP egress safeguards, two-company end-to-end tests, managed secret deployment, TLS verification and alerts remain open.
+- business_concierge_federation.py now aligns company UUID identity with the Business Matrix and signed connector, and produces bounded transport messages.
+- No exact-head regression or CodeQL run is confirmed for 7e60aba7. Earlier test/CodeQL success on 0a6e845 does not verify this newer code. The owner must trigger Actions or authorize a user-authenticated verification workflow before it can be marked tested.
+- Last recorded Render deployed commit remains adf890145e3d02b17b464e57754a200738d15957. No deployment was initiated. Render workspace is not selected in the connected session, so live service status, health-check path, backups and current deployed SHA remain unverified here.
+- No main merge, Render deployment, payment activation, spending, trade execution or physical machine control occurred. Financial Page/Investment Platform remains deferred until the master audit completion checklist passes or the owner explicitly changes sequence.
+
+## Integration reconciliation — December 4, 2026
+
+The latest mainline commercial-scope clarification is carried forward into this consolidated candidate: GreenCo's intended 5% participation applies per transaction to income attributable to programs/products created or materially adapted through GreenCo, including verifiable monetization through outside sales channels, and to sales through or attributable to the GreenCo site, Concierge, marketplace or vendor network, whether produced internally or supplied by an outside vendor. Unrelated and unattributed income is excluded. Covered transaction types, attribution, reporting, evidence, refunds/disputes and settlement must be defined in accepted written agreements. This is a policy direction only; collection, payment splitting, transfers and payouts remain inactive pending signed terms, legal/tax/accounting and provider review, technical verification and explicit owner activation approval.
+
+Mainline source checkpoint incorporated as merge parent: 7a426065820a6cd5f4fe6917f014da4a7e55004b. Consolidated feature head preserved as second parent: 5108e451864214644e97ffe3cd00d082592b74c3. This reconciliation does not authorize deployment or release. Exact-head CI and runtime acceptance remain required.
 
 
-## December 4, 2026 — latest consolidated branch checkpoint
+## December 4, 2026 — governed evolution and manual verification
 
-- Consolidated PR #34 latest head: `7e60aba7dc1761f139fedc4dfff89e65d3fa50a9`; GitHub still reports `mergeable=false`.
-- PR #34 remains draft. It was closed/reopened to request fresh pull-request workflows after CI trigger configuration changes, but GitHub has not reported test or CodeQL runs for the exact latest head.
-- The feature branch contains the commission preview correction, fee-neutral 5% calculation, final-chargeback handling, currency exponent support and added regression tests. These remain IMPLEMENTED but not exact-head TESTED.
-- Workflow definitions now explicitly list opened/synchronize/reopened pull-request events and all-branch push triggers on the feature branch. The available GitHub Actions connection still reports no exact-head workflow run. A manual Actions run or a user-authenticated push is required to obtain current verification.
-- Main's own previous test/CodeQL/uptime checks remain successful on commit `295a6e1`; subsequent main changes include documentation and workflow/public-terms updates and have no newer recorded checks.
-- Render is still live on `adf890145e3d02b17b464e57754a200738d15957`; main has moved further ahead. Auto-deploy is enabled but no new deployment events have appeared since December 3. The webhook/repository connection and health-check path remain owner-Dashboard tasks.
+- The consolidated candidate now also recovers PR #11's governed evolution policy and integrates it into self_improvement.py. Proposals require evidence, risk, affected areas, reversibility, tests and rollback; an authenticated human distinct from the agent author must approve after tests pass. Approval is only for an isolated build, never deployment.
+- Current candidate also includes PR #28's Business Operations CAD/visual/workflow intake planner, PR #29/#30's company matrix and plant marketplace foundations, and the central signed federation client/worker source. These are staged candidate features, not live operational services.
+- Exact-head regression and CodeQL evidence is still not confirmed for the current candidate after these code changes. Prior successful runs on 0a6e845 do not verify the newer branch.
+- Manual workflow dispatch is enabled in the default-branch Tests and CodeQL workflows. To verify the current candidate, open the repository's Actions tab, run the Tests workflow on branch feature/final-program-readiness-and-central-connector, then run CodeQL on the same branch. Do not merge the verification-only PRs.
+- The current Render workspace is still not selected in the connected session. The last recorded deployed SHA remains adf890145e3d02b17b464e57754a200738d15957; current service SHA, health check, TLS, backups and logs are not re-verified. No deployment was initiated.
+- No main merge, spending, payment activation, trading, vendor settlement or physical plant control occurred. Financial Page/Investment Platform work remains deferred until the master audit completion checklist passes or the owner explicitly changes sequence.
+
+## 2026-12-04 — stacked PR consolidation and continuity checkpoint
+
+The consolidated feature branch is the sole review path for the staged Concierge feature stack. A two-parent merge commit incorporates mainline history while retaining the prior feature-stack ancestry. The branch comparison is 0 commits behind main, and GitHub reports PR #34 as mergeable. PR #34 remains OPEN and DRAFT; do not merge it before exact-head CI and release acceptance.
+
+Redundant PRs closed as superseded by PR #34, with source history preserved: #11, #13, #14, #15, #16, #17, #18, #21, #22, #24, #25, #26, and #33. PRs #19 and #28 were already closed unmerged; #27, #29, #30, #31 and #32 were already merged into the stacked feature ancestry. The governed self-evolution work from #11 is present in the consolidated branch; its proposal documentation is identical, while the consolidated module/tests add credential redaction and additional protected-control coverage. PR #12 remains closed unmerged; its navigation/widget implementation was already recovered in the consolidated source. Dependabot PRs #6, #7, #8, #9 and #23 remain open for separate dependency review and are not part of the product feature stack.
+
+Latest observed PR #34 branch head before this documentation checkpoint: `70b146856d080564c856fb1863f88d662f1a2e98`. The branch includes recent security-governance hardening. The test and CodeQL workflows are configured for feature-branch pushes and manual dispatch. Exact-current-head workflow results are not yet confirmed; historical passing runs do not verify this head. A documentation-only commit is being used to trigger fresh push workflows, then both workflow runs must be checked against the resulting exact SHA.
+
+No production merge, Render deployment, spending, paid activation, payment collection, trading, transfer, procurement, vendor commitment, or physical machine control occurred. Payment/commission collection, production IP release, external plant control, and financial execution remain disabled pending their separate acceptance gates and explicit owner approval. PR #34 remains the only product-feature integration review path.
+
+## Authoritative current status — December 4, 2026, 01:00 UTC
+
+This section supersedes any older status statements elsewhere in this document that describe PRs #11 or #13 as open, PR #33 as the current source head, or the prior candidate SHA as current.
+
+- Default branch `main`: `7a426065820a6cd5f4fe6917f014da4a7e55004b`.
+- Consolidated feature branch / PR #34 latest verified head: `ed1f7283441ffae1ea4d0fed30b494cc28b14a25` (source-file audit finding and GOV-01 register entry added).
+- PR #34 base is `main`; comparison is 396 commits ahead, 0 behind; GitHub reports mergeable=true. PR #34 remains OPEN and DRAFT. No merge to main is authorized.
+- Product-feature PRs closed as superseded: #11, #13, #14, #15, #16, #17, #18, #21, #22, #24, #25, #26 and #33. Their commits are retained in the consolidated branch ancestry; PR #11's self-evolution changes are present with extra credential/protected-area hardening. PR #19 and #28 were already closed unmerged; PR #27, #29, #30, #31 and #32 were already merged into the stacked feature ancestry. PR #12 remains closed unmerged with navigation/widget source recovered in the consolidated candidate.
+- Dependabot PRs #6, #7, #8, #9 and #23 remain open for separate dependency review; they are intentionally not mixed into the product feature integration.
+- Exact-head workflow evidence: no GitHub Actions run is currently associated with `ed1f728`; prior successful runs refer to earlier commits only. The candidate cannot be marked tested. The workflow files support branch push, pull-request and manual dispatch events, but manual dispatch is not available through the connected GitHub actions in this session. A local clone/test attempt was blocked because this execution environment could not resolve github.com.
+- Next safe action: run Tests and CodeQL from GitHub Actions against branch `feature/final-program-readiness-and-central-connector`, confirm both runs reference the exact head, resolve any failures, then continue integration/security/runtime acceptance. Keep payments, payouts, financial execution, production IP release and physical machine controls disabled.
+- No production merge, Render deployment, spending or external operational action occurred during this stacking repair.
+
+
+## December 4, 2026 — second-pass conversation audit
+
+- Compared earlier user requirements against the consolidated source tree, detailed feature specifications and master reconciliation register.
+- Found seven requirement groups that needed explicit stable IDs in the master register: standalone Concierge product split (PROD-01), full media suite (MEDIA-01), Greenmail identity/domain (EMAIL-01), platform-specific game creation and cost/SDK disclosure (GAME-01), advanced bidding safeguards (GAME-02), social-network adaptive learning (SOCIAL-09), and one-click page/plugin builder (WEB-01).
+- Added `CONVERSATION_TO_PROGRAM_AUDIT_ADDENDUM_2026-12-04.md` and linked these IDs in `MASTER_PROGRAM_RECONCILIATION.md`.
+- Existing specifications/source cover planning foundations for some items; none is being promoted to deployed/live status. Greenmail domain/mailbox control, media rendering, native standalone clients, platform SDK/build certification, fully integrated social learning and page/plugin publishing remain incomplete.
+- Updated candidate head is documented by GitHub as `f19ef6695e782e523660f5f584aa14183bd155c9`. Comparison to `main` is 399 commits ahead, 0 behind; PR #34 remains open, draft and unmerged.
+- No workflow run was found for this exact head for either push or pull-request events at audit time. Prior successful test/CodeQL runs remain evidence only for their own earlier commits. No local test execution, merge, Render deployment, purchase, paid activation, payment collection or plant control occurred.
+
+## December 4, 2026 — live verification and security/browser increment
+
+This checkpoint supersedes older status paragraphs above when they conflict with the exact SHAs and run IDs below.
+
+### Default branch and live service
+- Default branch main contains test-only commission-terms assertion correction at b315d960b0ca1cae33b52a3b02298b2544a8d94b.
+- Main regression workflow #1719 (47334936818) passed. Main uptime monitor #70 (47334936807) passed: nine public routes returned HTTP 200; /health and /api/status each reported PostgreSQL connectivity; unauthenticated admin inquiry and IP-clearance endpoints returned HTTP 401. Main CodeQL run #1151 (47334937004) passed.
+- Render service greenco-concierge remains on main, auto-deploy enabled, free plan. Latest confirmed live deployment remains adf890145e3d02b17b464e57754a200738d15957; the newer test-only main commit is not a new application deployment.
+- Render health-check path remains blank and requires Dashboard configuration to /health.
+- Render PostgreSQL greenco-concierge-db is available on the Free plan and expires 2027-01-01. No backup/restore drill has been verified. Its IP allow-list remains empty; do not widen it for convenience.
+
+### Consolidated candidate
+- Candidate branch: feature/final-program-readiness-and-central-connector.
+- Latest source/documentation checkpoint: 3a9ece19a88c4873715da0227fef5199d1eadd89.
+- Candidate test workflow #1745 (47335572780) passed 424 tests on commit 25000a0731adc6ada24f8a6a4db0ec250d231f38; candidate CodeQL workflow #1177 (47335572790) was queued at that checkpoint. The final documentation commit 3a9ece1 has its own test/CodeQL runs queued; do not transfer earlier results to it.
+- Earlier candidate test failure on commit dc022924 was traced to a stale federation capability test expecting the old status values. The test was corrected to assert the actual staged-but-not-live status; subsequent run #1722 passed 407 tests before the later security/browser additions.
+- The candidate now contains fail-closed ClamAV artifact scanning integration, upload signature/name validation, SHA-256 integrity checks, health-status reporting, and a guarded browser task policy integrated into Creator capability planning/adapter catalog. These are candidate-only foundations. No ClamAV service or isolated browser worker is configured; evidence intake and browser execution remain disabled.
+- Candidate remains unmerged and undeployed. Do not merge or deploy before exact-final-head tests/CodeQL, supply-chain/secret review, release diff review, and owner approval.
+
+### Remaining P0/P1 acceptance work
+1. Verify exact-final-head CI and CodeQL.
+2. Configure Render health-check path /health.
+3. Verify owner Google OAuth credentials, redirect URI, allowlist and authorized/unauthorized login.
+4. Complete database backup, restore drill, retention and migration plan before 2027-01-01.
+5. Confirm Dependabot and secret-scanning findings, alert ownership, incident response and rollback.
+6. Complete tenant-isolation/privacy and account recovery/MFA checks before customer data intake.
+
+
+## December 4, 2026 — browser policy hardening checkpoint
+
+- Latest code candidate at this checkpoint: a700c8c8e5f6617dc88144e8c6e3577bb0ad3df6.
+- Regression workflow #1767 (47336022866) passed **427 tests** on that exact SHA, including Python compilation.
+- CodeQL workflow #1199 (47336022967) is still running; do not claim security-analysis completion until its conclusion is success.
+- Browser execution was hardened to navigate to the approved start URL, revalidate the plan before execution, bind execution to the exact owner-approved host set, reject attempts to widen the allow-list, and block selectors that indicate submit/checkout/payment/delete/publish/transfer actions. Added regression tests for tampered plans and allow-list widening.
+- The branch remains 431 commits ahead and 1 commit behind main by GitHub compare metadata. The only observed main-side divergence is the test-only commission wording correction; equivalent assertions were applied on the feature branch, but ancestry has not been reconciled. Do not describe PR #34 as mergeable based only on source-tree similarity.
+- Candidate remains unmerged and undeployed. The Render service still runs the earlier main deployment. No production activation occurred.
+
+
+## December 4, 2026 — Program Studio source-generation increment
+
+- Added an owner-gated OpenAI Responses API source generator and Program Studio UI. External processing requires a per-request consent and is limited to public, non-sensitive briefs; the server owner must separately enable model usage. No API credentials were added and no paid model call was made.
+- Generated source is stored under the authenticated owner's identity, hashed, expires after 30 days and can be downloaded only by that owner.
+- Added a separately gated Python test action backed by disposable Render Sandboxes with deny-all network egress. Owner-side environment enablement and explicit user approval are required. No real sandbox was provisioned or run.
+- Added regression and browser coverage. The last verified exact candidate checkpoint before the final UI/consent refinements was 20a40b2ac1f14c4976a12ef7c4171e77ea21a647: 442 regression tests, browser smoke and CodeQL passed. A new exact-head run is required for subsequent commits.
+- Production remains on Render main, commit adf890145e3d02b17b464e57754a200738d15957; the candidate branch is not deployed. Health-check path is blank. Free Postgres is available but expires 2027-01-01; backup/restore remains unverified.
+- This increment does not create movies/video, interpret images, create manufacturing-ready CAD, install programs, deploy generated code or operate devices. It is source generation with optional isolated Python test only.
+
+## 2026-12-04 addendum — runtime and operations work
+
+### Added to the staged development branch
+- OpenAI Responses API source-generation adapter with fixed HTTPS endpoint, bounded request/response sizes, `store=false`, explicit per-request provider-processing consent, public/internal data classification only, and a separate `MODEL_USAGE_ENABLED=true` owner-controlled cost gate.
+- Owner-authenticated program generation endpoint and durable Postgres artifact records. Downloads are owner-scoped, expire after 30 days, use safe filenames, and verify SHA-256 before delivery. Generated source is not executed or deployed automatically.
+- Render Sandboxes SDK 1.13.0 adapter for Python tests. It creates a disposable microVM with deny-all egress, uploads only the source file, uses a fixed bounded command, caps output, and attempts termination. The feature is disabled by default and has not been run against a live sandbox.
+- Encrypted PostgreSQL backup/restore helper at `scripts/postgres_backup.py`. It uses AES-256-GCM, verifies custom-format dumps, restricts backup file permissions, and restores only to a separately named non-production target without `pg_restore --clean`. Unit tests only; no production dump or restore has been run.
+- ClamAV health now includes a short PING/PONG reachability check. The scanner remains fail-closed; no daemon is configured, so evidence uploads remain blocked.
+- `/health` now returns 503 when a configured database is unreachable. Render's health-check path is still blank and must be set to `/health` in Dashboard.
+
+### Still not complete or operational
+- The OpenAI API key/model and paid-usage flag are not configured. No provider call or API charge occurred.
+- Render Sandbox credentials and the explicit enable flag are not configured. No microVM was created and no sandbox charge occurred.
+- ClamAV daemon/private service is not provisioned.
+- Stripe checkout, signed webhook ingestion, Connect application fees, refunds, reconciliation and payouts are not activated. Existing revenue-share calculations/ledger are not a payment rail.
+- No manual encrypted backup or non-production restore has been executed. Render Postgres remains Free and expires 2027-01-01; automatic snapshot retention must be confirmed in Dashboard.
+- Production URL could not be reached from the available inspection network; no /health or /api/status request entries were present in Render request logs. Production routes remain unverified.
+- All changes remain staged on development branches. Production remains on main at commit `adf890145e3d02b17b464e57754a200738d15957`; no production configuration or deployment was changed.
+
+The latest exact-head regression/browser/CodeQL checks are being run on the release-validation branch. Do not mark this increment release-ready until those checks complete successfully and the external operational gates above are verified.
+
+
+## 2026-12-04 — Unified product candidate checkpoint
+
+- The active unified candidate is `integration/unified-product-acceptance`, head `22969c867833c6f1cec08b2d1a9f2b043f400ec6`, reviewed in draft PR #81. It includes the member identity/project/recovery feature line, unified navigation and Program Studio async cancellation.
+- Mainline reconciliation completed through a two-parent merge; GitHub reports zero commits behind main and the PR mergeable. No merge or deployment was performed.
+- CI runs the curated `tests/` package (including mirrored active root-level suites), browser smoke, disposable PostgreSQL member acceptance and CodeQL. Exact-head runs remained queued/pending; no pass is claimed.
+- Render production service remains suspended. Repository remains public. External connectors, passkey production configuration, ClamAV, provider runtime, payments, investment execution, independent IP reviewer, backup/restore and plant control remain blocked or disabled as detailed in `MASTER_PRODUCT_INDEX.md`.
+
+
+## 2026-12-04 — Final unified candidate audit
+
+- Active source line: `integration/unified-product-acceptance`; exact SHA is tracked by draft PR #81. The branch is reconciled with current main and GitHub reports the PR mergeable.
+- PR #79 and PR #80 were closed without merging; their Program Studio and member-platform work was reapplied into the single unified candidate.
+- The master product index now includes the additional central orchestrator, Open Discovery, social/jobs, health/critical-event, device/connectivity, voice/video and long-range manufacturing programs with explicit incomplete/live boundaries.
+- Program Studio polling helper bug fixed; virtual browser cancellation test and synthetic funding/bidding/hash tests added.
+- Exact-head regression, browser smoke, disposable PostgreSQL member acceptance and CodeQL are pending/queued. Earlier runs were cancelled by newer commits; no exact-head pass is claimed.
+- Repository remains public; Render production service remains suspended. External credentials, ClamAV, backup/restore, Stripe settlement, brokerage, independent IP reviewer, live federation, email, device and plant integrations remain disabled or blocked.
