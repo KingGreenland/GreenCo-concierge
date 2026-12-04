@@ -143,6 +143,34 @@ class ConciergeHTTPTests(unittest.TestCase):
             self.assertIn("Sign in", data["error"])
             connection.close()
 
+    def test_delivery_history_requires_member_session(self):
+        project_id = "22222222-2222-4222-8222-222222222222"
+        with patch.object(app.member_accounts, "initialize"), patch.object(Handler, "member_id", return_value=None), patch("app.rate_limited", return_value=False):
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("GET", f"/api/member/projects/{project_id}/deliveries")
+            response = connection.getresponse()
+            data = json.loads(response.read())
+            self.assertEqual(response.status, 401)
+            self.assertIn("Sign in", data["error"])
+            connection.close()
+
+    def test_delivery_submission_requires_member_session(self):
+        project_id = "22222222-2222-4222-8222-222222222222"
+        payload = json.dumps({"title": "Draft", "version": "1.0"}).encode()
+        with patch.object(app.member_accounts, "initialize"), patch.object(Handler, "member_id", return_value=None), patch("app.rate_limited", return_value=False):
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request(
+                "POST", f"/api/member/projects/{project_id}/deliveries",
+                body=payload,
+                headers={"Content-Type": "application/json", "Content-Length": str(len(payload)),
+                         "Origin": self.base_url},
+            )
+            response = connection.getresponse()
+            data = json.loads(response.read())
+            self.assertEqual(response.status, 401)
+            self.assertIn("Sign in", data["error"])
+            connection.close()
+
     def test_sandbox_job_history_requires_member_session(self):
         project_id = "22222222-2222-4222-8222-222222222222"
         with patch.object(app.member_accounts, "initialize"), patch.object(Handler, "member_id", return_value=None), patch("app.rate_limited", return_value=False):
