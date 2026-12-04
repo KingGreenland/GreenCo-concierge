@@ -676,3 +676,12 @@ This section supersedes any older status statements elsewhere in this document t
 - Fixed a Program Studio UI defect: `sleep` was referenced but not defined during async status polling, and the active run ID was not initialized. Added the delay helper and explicit null state.
 - Added virtual browser acceptance for Program Studio async cancellation (including assertion that the cancel endpoint is called), funding filters/reference-FX using a synthetic fixture, planning-only advanced bidding, and local file SHA-256.
 - Final active candidate remains `integration/unified-product-acceptance`, tracked by draft PR #81. Exact-head regression, browser smoke, disposable PostgreSQL member acceptance and CodeQL are pending/queued; no pass is claimed. Production remains suspended and no paid or external operation was activated.
+
+
+### 2026-12-04 — Concierge Evolution & Conflict Resolution foundation
+- Created `concierge_evolution_coordinator.py`: validates up to 50 discrepancy records, classifies known discrepancy types, ranks review priority from explicit impact/urgency/evidence-confidence/effort scores, and proposes a specialist work package for each item.
+- Added `POST /api/concierge/evolution/assess`, requiring same-origin requests and a signed-in member; bounded rate limit and request size apply. Added `/concierge-evolution` page and linked it from the active site's left navigation.
+- Added five unit tests for work-package generation, ranking order, blocked work, invalid classes/duplicate IDs and invalid scores.
+- This is an advisory planning foundation only. It does not yet scan all repository branches or conversations, persist discrepancy records, automatically bid/award contracts, create isolated module branches, generate code, execute programs, resolve conflicts by modifying source, or merge/deploy. Work packages remain proposed and require human approval.
+- Changes are isolated on `feature/concierge-evolution-coordinator`, based on unified acceptance candidate commit `7760183e0d3856c12cb04a603a0c2ac987076f34`. No merge to `development` or `main`, no production deployment, no paid resource, and no spending.
+- Verification: source files and route wiring were committed to the feature branch; automated tests and runtime integration are pending GitHub Actions. Do not mark TESTED, INTEGRATED or LIVE-VERIFIED until exact-run and deployed-site evidence exists.
