@@ -3,9 +3,9 @@ name: GreenCo evolution framework verification
 on:
   workflow_dispatch:
   push:
-    branches: ['feature/motion-evolution-24h-randomized-training']
+    branches: ['development', 'system/**', 'feature/motion-evolution-24h-randomized-training']
     paths:
-      - 'greenco_evolution.py'
+      - 'greenco_evolution.py'\n      - 'evolution_matrix.py'\n      - 'tests/test_evolution_matrix.py'
       - 'tests/test_greenco_evolution.py'
       - '.github/workflows/evolution-framework.yml'
       - 'evolution-evidence/**'
@@ -27,7 +27,7 @@ jobs:
       - name: Compile framework
         run: python -m py_compile greenco_evolution.py tests/test_greenco_evolution.py
       - name: Run framework safety and audit tests
-        run: python -m unittest tests.test_greenco_evolution -v
+        run: python -m unittest tests.test_greenco_evolution tests.test_evolution_matrix -v
       - name: Run core foundation regression tests
         run: |
           python -m unittest tests.test_evolution_governance tests.test_concierge_evolution tests.test_central_federation_worker tests.test_postgres_backup -v
