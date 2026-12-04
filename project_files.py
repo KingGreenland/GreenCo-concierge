@@ -70,6 +70,7 @@ def initialize():
                 sha256 CHAR(64) NOT NULL,
                 scan_status VARCHAR(24) NOT NULL DEFAULT 'quarantined',
                 scan_attempts INTEGER NOT NULL DEFAULT 0,
+                scan_claimed_at TIMESTAMPTZ,
                 scan_error TEXT,
                 scanner_version VARCHAR(120),
                 scanned_at TIMESTAMPTZ,
@@ -78,14 +79,13 @@ def initialize():
             )
         """)
         conn.execute("ALTER TABLE member_project_files ADD COLUMN IF NOT EXISTS scan_attempts INTEGER NOT NULL DEFAULT 0")
+        conn.execute("ALTER TABLE member_project_files ADD COLUMN IF NOT EXISTS scan_claimed_at TIMESTAMPTZ")
         conn.execute("ALTER TABLE member_project_files ADD COLUMN IF NOT EXISTS scan_error TEXT")
         conn.execute("ALTER TABLE member_project_files ADD COLUMN IF NOT EXISTS scanner_version VARCHAR(120)")
         conn.execute("ALTER TABLE member_project_files ADD COLUMN IF NOT EXISTS scanned_at TIMESTAMPTZ")
-        conn.execute("ALTER TABLE member_project_files DROP CONSTRAINT IF EXISTS member_project_files_scan_status_check")
-        conn.execute("ALTER TABLE member_project_files ADD CONSTRAINT member_project_files_scan_status_check CHECK (scan_status IN ('quarantined', 'scanning', 'clean', 'rejected'))")
         conn.execute("CREATE INDEX IF NOT EXISTS member_project_files_owner_idx ON member_project_files(member_id, project_id, created_at DESC)")
         conn.execute("CREATE INDEX IF NOT EXISTS member_project_files_project_idx ON member_project_files(project_id, created_at DESC)")
-        conn.execute("CREATE INDEX IF NOT EXISTS member_project_files_scan_queue_idx ON member_project_files(scan_status, created_at)")
+        conn.execute("CREATE INDEX IF NOT EXISTS member_project_files_scan_queue_idx ON member_project_files(scan_status, scan_claimed_at, created_at)")
         conn.execute("""
             CREATE TABLE IF NOT EXISTS member_project_file_scan_events (
                 event_id BIGSERIAL PRIMARY KEY,
@@ -392,12 +392,13 @@ def claim_scan_batch(limit=10):
             WITH candidates AS (
                 SELECT file_id FROM member_project_files
                 WHERE scan_status='quarantined' AND scan_attempts < 3
+                  AND (scan_claimed_at IS NULL OR scan_claimed_at < NOW() - INTERVAL '10 minutes')
                 ORDER BY created_at, file_id
                 FOR UPDATE SKIP LOCKED
                 LIMIT %s
             )
             UPDATE member_project_files AS files
-            SET scan_status='scanning', scan_attempts=files.scan_attempts + 1,
+            SET scan_claimed_at=NOW(), scan_attempts=files.scan_attempts + 1,
                 scan_error=NULL
             FROM candidates
             WHERE files.file_id=candidates.file_id
@@ -421,9 +422,9 @@ def record_scan_result(file_id, status, scanner_version=None, error_summary=None
     with database.connection() as conn:
         row = conn.execute("""
             UPDATE member_project_files
-            SET scan_status=%s, scanner_version=%s, scan_error=%s,
+            SET scan_status=%s, scan_claimed_at=NULL, scanner_version=%s, scan_error=%s,
                 scanned_at=CASE WHEN %s IN ('clean', 'rejected') THEN NOW() ELSE NULL END
-            WHERE file_id=%s::uuid AND scan_status='scanning'
+            WHERE file_id=%s::uuid AND scan_status='quarantined' AND scan_claimed_at IS NOT NULL
             RETURNING file_id, project_id, member_id
         """, (status, scanner_version, error_summary, status, file_id)).fetchone()
         if row is None:
