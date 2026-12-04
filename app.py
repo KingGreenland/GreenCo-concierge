@@ -247,6 +247,9 @@ class Handler(BaseHTTPRequestHandler):
             return
         admin_member_commercial_match = re.fullmatch(r"/api/admin/members/([0-9a-fA-F-]{36})/commercial", path)
         if admin_member_commercial_match:
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
             try:
                 target_member = admin_member_commercial_match.group(1)
                 member_accounts.initialize()
@@ -1396,9 +1399,6 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/email/send":
             if not self.same_origin_request():
                 self.json_response(403, {"error": "Cross-origin request rejected"})
-                return
-            if not self.authorized():
-                self.json_response(401, {"error": "Administrator authentication required"})
                 return
             if rate_limited(self.client_address[0], bucket_name="email-send", maximum=8):
                 self.json_response(429, {"error": "Email sending limit reached. Please wait before sending again."})
