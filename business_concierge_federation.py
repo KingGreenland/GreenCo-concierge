@@ -30,7 +30,10 @@ class FederationPermissionError(PermissionError):
 def _clean(value: Any, field: str, limit: int = MAX_REF) -> str:
     if not isinstance(value, str) or not value.strip() or len(value.strip()) > limit:
         raise FederationError(f"{field} must be non-empty text within the allowed length.")
-    return value.strip()
+    value = value.strip()
+    if any(ord(ch) < 32 or ord(ch) == 127 for ch in value):
+        raise FederationError(f"{field} contains unsupported control characters.")
+    return value
 
 
 def _company_id(value: Any) -> str:
@@ -46,7 +49,7 @@ def concierge_id_for_company(company_id: str) -> str:
 
 def register_business_concierge(payload: dict[str, Any], *, company_admin_approved: bool) -> dict[str, Any]:
     """Create a normalized registration proposal for a company's own named concierge."""
-    if not company_admin_approved:
+    if company_admin_approved is not True:
         raise FederationPermissionError("A company administrator must approve its concierge registration.")
     if not isinstance(payload, dict):
         raise FederationError("Registration must be an object.")
@@ -54,7 +57,7 @@ def register_business_concierge(payload: dict[str, Any], *, company_admin_approv
     display_name = _clean(payload.get("display_name"), "display_name", MAX_NAME)
     endpoint_id = _clean(payload.get("endpoint_id"), "endpoint_id")
     roles = payload.get("roles", ["company_concierge"])
-    if not isinstance(roles, list) or not roles or any(role not in ALLOWED_ROLES for role in roles):
+    if not isinstance(roles, list) or not roles or any(not isinstance(role, str) or role not in ALLOWED_ROLES for role in roles):
         raise FederationError("Concierge roles must be selected from the supported role list.")
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:-]{2,159}", endpoint_id):
         raise FederationError("endpoint_id must be a safe logical connector identifier.")
@@ -82,8 +85,10 @@ def build_handoff(*, company_id: str, concierge_id: str, handoff_type: str,
     reference_id = _clean(reference_id, "reference_id")
     payload_summary = _clean(payload_summary, "payload_summary", 1200)
     requested_action = _clean(requested_action, "requested_action", 300)
-    if handoff_type not in ALLOWED_HANDOFFS:
+    if not isinstance(handoff_type, str) or handoff_type not in ALLOWED_HANDOFFS:
         raise FederationError("Unsupported handoff type.")
+    if type(requires_company_approval) is not bool:
+        raise FederationError("Company approval requirement must be a boolean.")
     return {
         "handoff_id": "handoff-" + uuid.uuid4().hex,
         "message_id": str(uuid.uuid4()),
@@ -94,7 +99,7 @@ def build_handoff(*, company_id: str, concierge_id: str, handoff_type: str,
         "summary": payload_summary,
         "requested_action": requested_action,
         "status": "awaiting_business_concierge",
-        "company_approval_required": bool(requires_company_approval),
+        "company_approval_required": requires_company_approval,
         "approval_status": "pending" if requires_company_approval else "not_required",
         "created_at": datetime.now(timezone.utc).isoformat(),
         "audit": {"origin": "central_matrix", "machine_commands_included": False,
@@ -111,7 +116,7 @@ def to_transport_message(handoff: dict[str, Any]) -> dict[str, Any]:
     if handoff.get("recipient_concierge_id") != concierge_id:
         raise FederationPermissionError("Handoff recipient does not match the company identity.")
     handoff_type = handoff.get("handoff_type")
-    if handoff_type not in ALLOWED_HANDOFFS:
+    if not isinstance(handoff_type, str) or handoff_type not in ALLOWED_HANDOFFS:
         raise FederationError("Unsupported handoff type.")
     try:
         message_id = str(uuid.UUID(str(handoff.get("message_id"))))
@@ -142,7 +147,7 @@ def validate_handoff_response(handoff: dict[str, Any], response: dict[str, Any],
     if handoff.get("recipient_concierge_id") != concierge_id_for_company(company_id):
         raise FederationPermissionError("Handoff recipient does not match the company identity.")
     state = response.get("status")
-    if state not in ALLOWED_STATES:
+    if not isinstance(state, str) or state not in ALLOWED_STATES:
         raise FederationError("Unsupported handoff response status.")
     note = response.get("note", "")
     if not isinstance(note, str) or len(note) > 1200:
