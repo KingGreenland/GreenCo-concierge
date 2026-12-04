@@ -53,5 +53,13 @@ The software checklist returns only a readiness assessment. It never issues an e
 ## Governance and model evolution
 Bots and matrices may evolve through evidence, paper trials, reproducible validation and reviewed strategy releases. They may not self-authorize live capital, relax risk limits, change user mandates, or infer consent. Performance degradation, drift, missing data, provider outages, breached limits or model uncertainty should trigger safe pause and human review.
 
-## Current implementation
-autonomous_investing_governance.py provides fail-closed readiness evaluation for off, autonomous paper and future live modes. It has no broker or money-movement integration. tests/test_autonomous_investing_governance.py covers default-off behavior, paper/live separation, disclosure and risk gates. The module is not yet wired into app.py or the customer interface.
+## Current implementation (staged branch)
+- `autonomous_investing_governance.py` provides fail-closed mode and live-readiness evaluation. Live readiness never returns an execution authorization.
+- `autonomous_investing_store.py` persists member-scoped mode, risk mandate, disclosure version/acceptance, paper run history, dataset hashes and audit events in PostgreSQL.
+- `app.py` exposes member-authenticated endpoints: GET `/api/member/autonomous-investing`; POST `/api/member/autonomous-investing/mode`, `/disable`, and `/paper-run`; public capability status at `/api/autonomous-investing/status`.
+- `funding.html` has a member control panel, explicit paper disclosures, risk-limit inputs, market-category allowlist, caller-supplied historical bars, run results and saved history.
+- Paper engine supports long-only, single-instrument historical simulations with per-order, daily-loss and total-drawdown guards, estimated fees/slippage and simulated fills only.
+- Paper results can be sent to the deterministic Investment Intelligence Manager for research-stage evaluation when market metadata is supplied. Data-license, jurisdiction, out-of-sample and independent-review gates remain false unless separately evidenced.
+- Tests cover governance, member-store validation, paper limits and market-intelligence validation.
+
+Not implemented: generative AI portfolio manager, licensed market feeds, continuous monitoring scheduler, portfolio allocation across instruments, asset-specific derivatives/futures mechanics, broker integration, live order execution, custody, customer-funds access, identity/KYC or legal/provider activation. This branch is not merged or deployed.
