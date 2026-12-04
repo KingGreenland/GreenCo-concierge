@@ -1,4 +1,3 @@
-import json
 import unittest
 import uuid
 
@@ -137,23 +136,25 @@ class CentralFederationWorkerTests(unittest.TestCase):
         self.assertEqual(first, second)
         self.assertEqual(first["status"], "queued")
 
-    def test_environment_peer_config_has_no_token_field_and_derives_secret_name(self):
-        env = {
-            worker.PEERS_ENV: json.dumps({
-                self.company_id: {"base_url": "https://peer.example",
-                                  "allowed_hosts": ["peer.example"]}
-            })
-        }
-        peer = worker.EnvironmentPeerConfigProvider(env).list_peers()[self.company_id]
-        self.assertNotIn("token", peer)
-        self.assertTrue(peer["secret_name"].startswith("GREENCO_FEDERATION_TOKEN_"))
+    def test_peer_registration_normalizes_exact_allowlisted_host(self):
+        peer = worker.validate_peer_registration(
+            self.company_id, "https://PEER.EXAMPLE/", ["peer.example."]
+        )
+        self.assertEqual(peer["base_url"], "https://peer.example")
+        self.assertEqual(peer["allowed_hosts"], ["peer.example"])
         self.assertEqual(peer["concierge_id"], "bizconcierge-" + self.company_id)
+        self.assertTrue(peer["secret_name"].startswith("GREENCO_FEDERATION_TOKEN_"))
 
-    def test_environment_peer_config_rejects_bad_host_configuration(self):
-        env = {worker.PEERS_ENV: json.dumps({self.company_id: {"base_url": "https://peer.example",
-                                                                "allowed_hosts": []}})}
+    def test_peer_registration_rejects_unapproved_or_internal_hosts(self):
         with self.assertRaises(worker.FederationWorkerError):
-            worker.EnvironmentPeerConfigProvider(env).list_peers()
+            worker.validate_peer_registration(self.company_id, "https://peer.example",
+                                               ["other.example"])
+        with self.assertRaises(worker.FederationWorkerError):
+            worker.validate_peer_registration(self.company_id, "https://127.0.0.1",
+                                               ["127.0.0.1"])
+        with self.assertRaises(worker.FederationWorkerError):
+            worker.validate_peer_registration(self.company_id, "https://localhost",
+                                               ["localhost"])
 
     def test_secret_provider_only_resolves_namespaced_environment_secrets(self):
         provider = worker.EnvironmentSecretProvider()
