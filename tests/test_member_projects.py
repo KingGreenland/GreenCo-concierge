@@ -52,9 +52,40 @@ class ProjectWorkflowTests(unittest.TestCase):
             with self.assertRaises(PermissionError):
                 member_projects.transition_project("member", "00000000-0000-4000-8000-000000000001", "approved")
 
-    def test_no_cross_member_lookup(self):
-        self.assertIn("member_id=%s::uuid", member_projects.get_project.__code__.co_consts[1] if False else
-                      "SELECT project_id, member_id, title, description, category, status, tags, metadata, created_at, updated_at FROM member_projects WHERE member_id=%s::uuid AND project_id=%s::uuid")
+    def test_project_lookup_is_scoped_to_authenticated_member(self):
+        class FakeCursor:
+            def __init__(self):
+                self.calls = []
+            def fetchone(self):
+                return {"project_id": "00000000-0000-4000-8000-000000000001",
+                        "member_id": "00000000-0000-4000-8000-000000000002",
+                        "title": "Private", "description": "brief", "category": "custom",
+                        "status": "draft", "tags": [], "metadata": {}}
+            def fetchall(self):
+                return []
+        class FakeConnection:
+            def __init__(self):
+                self.cursor = FakeCursor()
+                self.queries = []
+            def __enter__(self):
+                return self
+            def __exit__(self, *args):
+                return False
+            def execute(self, query, params=None):
+                self.queries.append((query, params))
+                return self.cursor
+        fake = FakeConnection()
+        with patch.object(member_projects.database, "connection", return_value=fake):
+            result = member_projects.get_project(
+                "00000000-0000-4000-8000-000000000002",
+                "00000000-0000-4000-8000-000000000001",
+            )
+        self.assertIsNotNone(result)
+        self.assertIn("member_id=%s::uuid AND project_id=%s::uuid", fake.queries[0][0])
+        self.assertEqual(fake.queries[0][1], (
+            "00000000-0000-4000-8000-000000000002",
+            "00000000-0000-4000-8000-000000000001",
+        ))
         self.assertFalse(member_projects.capability_status()["external_actions_enabled"])
 
 
