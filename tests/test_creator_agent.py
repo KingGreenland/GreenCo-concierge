@@ -159,6 +159,30 @@ class CreatorAgentTests(unittest.TestCase):
                 "learning_tags": ["customer-secret-123"],
             })
 
+    def test_creator_rejects_control_characters_and_active_svg_references(self):
+        for payload in (
+            self.base(title="bad\\x00title"),
+            self.base(description="bad\\x01description"),
+            self.base(objectives="bad\\x7fobjectives"),
+            self.base(integration_targets=["valid\\x00hidden"]),
+        ):
+            with self.subTest(payload=payload):
+                with self.assertRaises(creator_agent.CreatorRequestError):
+                    creator_agent.create_creator_plan(payload)
+        with self.assertRaises(creator_agent.CreatorRequestError):
+            creator_agent.create_creator_plan(self.base(
+                mode="visual_to_model",
+                visual_reference={"filename": "reference.svg", "media_type": "image/svg+xml"},
+            ))
+
+    def test_non_ascii_title_gets_safe_openscad_filename(self):
+        artifact = creator_agent.generate_openscad(self.base(
+            title="零件",
+            mode="technical_specs",
+            dimensions_mm={"length": 10, "width": 20, "height": 30},
+        ))
+        self.assertEqual(artifact["filename"], "greenco-model.scad")
+
     def test_capability_report_does_not_overstate_live_integrations(self):
         report = creator_agent.capability_report()
         self.assertFalse(report["connected_runtime"]["vision_model"])
