@@ -194,14 +194,10 @@ def render_video(
             zoom = f"max(1.06-0.06*on/{duration_frames},1.0)"
         elif camera in {"pan_left", "pan_right", "tracking"}:
             zoom = "1.04"
-            direction = "1" if camera == "pan_left" else "0"
-            if camera == "tracking":
-                direction = "1"
-            x_expr = f"(iw-iw/zoom)*({direction}+({1.0 if camera == 'pan_left' else 0.0}-{direction})*on/{duration_frames})"
+            x_expr = f"(iw-iw/zoom)*(1-on/{duration_frames})" if camera == "pan_left" else f"(iw-iw/zoom)*(on/{duration_frames})"
         elif camera in {"crane_up", "crane_down"}:
             zoom = "1.04"
-            direction = "1" if camera == "crane_up" else "0"
-            y_expr = f"(ih-ih/zoom)*({direction}+({1.0 if camera == 'crane_up' else 0.0}-{direction})*on/{duration_frames})"
+            y_expr = f"(ih-ih/zoom)*(1-on/{duration_frames})" if camera == "crane_up" else f"(ih-ih/zoom)*(on/{duration_frames})"
         elif camera == "handheld_subtle":
             zoom = "1.025"
             x_expr = f"(iw-iw/zoom)/2+2*sin(on*0.18*{pace_scale})"
