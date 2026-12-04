@@ -154,6 +154,78 @@ class ConciergeHTTPTests(unittest.TestCase):
             self.assertIn("Sign in", data["error"])
             connection.close()
 
+    def test_sandbox_execution_requires_clean_scanned_python_and_approved_project(self):
+        member_id = "11111111-1111-4111-8111-111111111111"
+        project_id = "22222222-2222-4222-8222-222222222222"
+        file_id = "33333333-3333-4333-8333-333333333333"
+        job = {"job_id": "44444444-4444-4444-8444-444444444444", "status": "queued"}
+        completed = {"job_id": job["job_id"], "status": "completed"}
+        payload = json.dumps({"confirm_execution": True}).encode()
+
+        async def fake_execute(source):
+            self.assertEqual(source, "print('ok')")
+            return {"status": "completed", "stdout": "ok\n", "stderr": "",
+                    "exit_code": 0, "cleanup_confirmed": True}
+
+        with patch.object(app.member_accounts, "initialize"), \
+             patch.object(app.member_projects, "initialize"), \
+             patch.object(app.project_files, "initialize"), \
+             patch.object(app.sandbox_jobs, "initialize"), \
+             patch.object(Handler, "member_id", return_value=member_id), \
+             patch.object(app.member_projects, "get_project", return_value={"status": "approved"}), \
+             patch.object(app.project_files, "get_file", return_value={
+                 "extension": ".py", "scan_status": "clean", "content": b"print('ok')",
+             }), \
+             patch.object(app.sandbox_executor, "capability_status", return_value={"available": True}), \
+             patch.object(app.sandbox_executor, "execute_python", side_effect=fake_execute), \
+             patch.object(app.sandbox_jobs, "create_job", return_value=job), \
+             patch.object(app.sandbox_jobs, "update_job", side_effect=[job, completed]), \
+             patch("app.rate_limited", return_value=False):
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request(
+                "POST", f"/api/member/projects/{project_id}/files/{file_id}/execute",
+                body=payload,
+                headers={"Content-Type": "application/json", "Content-Length": str(len(payload)),
+                         "Origin": self.base_url},
+            )
+            response = connection.getresponse()
+            data = json.loads(response.read())
+            self.assertEqual(response.status, 200)
+            self.assertEqual(data["job"]["status"], "completed")
+            self.assertEqual(data["result"]["stdout"], "ok\n")
+            self.assertTrue(data["output_is_untrusted"])
+            connection.close()
+
+    def test_sandbox_execution_rejects_quarantined_source(self):
+        member_id = "11111111-1111-4111-8111-111111111111"
+        project_id = "22222222-2222-4222-8222-222222222222"
+        file_id = "33333333-3333-4333-8333-333333333333"
+        payload = json.dumps({"confirm_execution": True}).encode()
+        with patch.object(app.member_accounts, "initialize"), \
+             patch.object(app.member_projects, "initialize"), \
+             patch.object(app.project_files, "initialize"), \
+             patch.object(app.sandbox_jobs, "initialize"), \
+             patch.object(Handler, "member_id", return_value=member_id), \
+             patch.object(app.member_projects, "get_project", return_value={"status": "approved"}), \
+             patch.object(app.project_files, "get_file", return_value={
+                 "extension": ".py", "scan_status": "quarantined", "content": b"print('unsafe')",
+             }), \
+             patch.object(app.sandbox_executor, "execute_python") as execute, \
+             patch("app.rate_limited", return_value=False):
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request(
+                "POST", f"/api/member/projects/{project_id}/files/{file_id}/execute",
+                body=payload,
+                headers={"Content-Type": "application/json", "Content-Length": str(len(payload)),
+                         "Origin": self.base_url},
+            )
+            response = connection.getresponse()
+            data = json.loads(response.read())
+            self.assertEqual(response.status, 409)
+            self.assertIn("clean-scanned", data["error"])
+            execute.assert_not_called()
+            connection.close()
+
     def test_member_project_workspace_page_exposes_create_form(self):
         status, _, body = self.get("/member")
         page = body.decode("utf-8")
