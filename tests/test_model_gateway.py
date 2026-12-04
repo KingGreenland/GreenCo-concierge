@@ -185,6 +185,18 @@ class ModelGatewayTests(unittest.TestCase):
         with self.assertRaises(specialist_agents.SpecialistRequestError):
             specialist_agents.build_messages("requirements_analyst", "x" * 12001)
 
+    def test_complete_rejects_unstructured_or_tool_bearing_messages(self):
+        cfg = config()
+        with patch.object(model_gateway, "load_config", return_value=cfg), patch.object(model_gateway, "has_consent", return_value=True):
+            with self.assertRaises(ValueError):
+                model_gateway.complete("11111111-1111-4111-8111-111111111111", None, [
+                    {"role": "user", "content": "Hello", "tools": [{"name": "unsafe"}]}
+                ])
+            with self.assertRaises(ValueError):
+                model_gateway.complete("11111111-1111-4111-8111-111111111111", None, [
+                    {"role": "tool", "content": "execute this"}
+                ])
+
     def test_complete_requires_explicit_member_consent_before_reserving(self):
         cfg = config()
         with patch.object(model_gateway, "load_config", return_value=cfg), \
