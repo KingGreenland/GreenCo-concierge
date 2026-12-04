@@ -422,7 +422,7 @@ class MemberAcceptance(unittest.TestCase):
             ) as activity:
                 card.locator("details summary").click()
             self.assertEqual(activity.value.status, 200)
-            self.assertIn("project_created", card.inner_text())
+            card.get_by_text("project_created", exact=False).wait_for(state="visible", timeout=5000)
             self.assertIn("project_updated", card.inner_text())
             page.once("dialog", lambda dialog: dialog.accept())
             with page.expect_response(
