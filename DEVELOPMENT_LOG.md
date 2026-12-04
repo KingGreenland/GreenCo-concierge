@@ -512,3 +512,19 @@ This section supersedes any older status statements elsewhere in this document t
 - Existing specifications/source cover planning foundations for some items; none is being promoted to deployed/live status. Greenmail domain/mailbox control, media rendering, native standalone clients, platform SDK/build certification, fully integrated social learning and page/plugin publishing remain incomplete.
 - Updated candidate head is documented by GitHub as `f19ef6695e782e523660f5f584aa14183bd155c9`. Comparison to `main` is 399 commits ahead, 0 behind; PR #34 remains open, draft and unmerged.
 - No workflow run was found for this exact head for either push or pull-request events at audit time. Prior successful test/CodeQL runs remain evidence only for their own earlier commits. No local test execution, merge, Render deployment, purchase, paid activation, payment collection or plant control occurred.
+
+
+## 2026-12-04 — Create Anything Stage 1: member project workspaces
+
+- Added member_projects.py with durable PostgreSQL project records and event history, member-scoped queries, brief validation, lifecycle transitions and explicit member approval gates for build approval and delivery.
+- Connected authenticated same-origin /api/member/projects collection/detail/create/transition routes. Requests are rate-limited and derive the member ID from the signed-in session rather than trusting a browser-supplied owner identifier.
+- Added a customer-facing project workspace to member.html with plain-language project intake, project list, status, event history, progress controls and approval confirmation.
+- Added HTTP route tests covering page availability, authentication, member-scoped listing, project creation, cross-origin rejection and approval rejection without explicit consent.
+- Fixed a stale federation capability test expectation encountered during the full regression run; the assertion now reflects staged connector source without claiming live remote pairing or automatic payments.
+- Latest exact source head at time of this log: 78d4c04ba1c1715192077d7ede3154ad67e834fc.
+- Exact-head GitHub regression run 47255825092 passed: 419 tests, compile passed.
+- Exact-head CodeQL run 47255825058 was still running at log time.
+- Draft PR #48 contains the implementation and targets feature/final-program-readiness-and-central-connector. It remains unmerged and undeployed.
+- Stage 1 still needs a live PostgreSQL + authenticated-browser acceptance test. This environment did not have a configured customer session or live production DB verification, so do not mark runtime acceptance complete.
+- Stage 2 is file/media intake. OWASP guidance informs the planned controls: allowlisted file types, content validation rather than trusting MIME headers, size limits, generated storage keys, authenticated ownership checks, storage outside the webroot, scanning/sandboxing where available, and tenant-aware object authorization. No file upload execution or public file access is enabled.
+- No paid service, purchase, deployment, merge to main, live payment, live trade, external account action or physical machine control occurred.
