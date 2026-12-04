@@ -1317,9 +1317,22 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 if path == "/api/creator/model":
                     result = creator_agent.generate_openscad(payload)
+                    member_id = self.member_id()
+                    if member_id:
+                        member_commercial.ensure_member(member_id)
+                        member_commercial.associate_creation(
+                            member_id, result.get("artifact_id") or result.get("id") or str(uuid.uuid4()),
+                            {"kind": "openscad_artifact"}
+                        )
                     self.json_response(200, {"created": True, "artifact": result})
                 else:
                     plan = creator_agent.create_creator_plan(payload)
+                    member_id = self.member_id()
+                    if member_id:
+                        member_commercial.ensure_member(member_id)
+                        member_commercial.associate_creation(
+                            member_id, str(uuid.uuid4()), {"kind": "creator_plan"}
+                        )
                     self.json_response(200, {"plan": asdict(plan)})
             except creator_agent.CreatorSafetyBlock as exc:
                 self.json_response(403, {"error": str(exc)})
@@ -1467,6 +1480,11 @@ class Handler(BaseHTTPRequestHandler):
                     member_id, matrix["company_id"], matrix["role"],
                     matrix_reply_match.group(2), payload
                 )
+                member_commercial.ensure_member(member_id)
+                member_commercial.associate_communication(
+                    member_id, result["message_id"],
+                    {"company_id": matrix["company_id"], "reply_to": result["reply_to_message_id"]}
+                )
                 self.member_json_response(201, result)
             except secure_concierge_transport.SecureCommunicationUnauthorized as exc:
                 self.member_json_response(403, {"error": str(exc)})
@@ -1494,6 +1512,10 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 business_tenants.initialize()
                 matrix = business_tenants.create_business(member_id, payload)
+                member_commercial.ensure_member(member_id)
+                member_commercial.associate_creation(
+                    member_id, matrix["company_id"], {"kind": "business_matrix"}
+                )
                 self.member_json_response(201, {"created": True, "business_matrix": matrix})
             except business_tenants.BusinessMatrixError as exc:
                 self.member_json_response(400, {"error": str(exc)})
@@ -1519,6 +1541,10 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 business_operations.initialize()
                 project = business_operations.create_project(member_id, payload)
+                member_commercial.ensure_member(member_id)
+                member_commercial.associate_creation(
+                    member_id, str(project["project_id"]), {"kind": "business_project", "workspace_id": str(project["workspace_id"])}
+                )
                 self.member_json_response(201, {"created": True, "project": project})
             except business_operations.BusinessProjectError as exc:
                 self.member_json_response(400, {"error": str(exc)})
