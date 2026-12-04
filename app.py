@@ -247,9 +247,6 @@ class Handler(BaseHTTPRequestHandler):
             return
         admin_member_commercial_match = re.fullmatch(r"/api/admin/members/([0-9a-fA-F-]{36})/commercial", path)
         if admin_member_commercial_match:
-            if not self.authorized():
-                self.json_response(401, {"error": "Administrator authentication required"})
-                return
             try:
                 target_member = admin_member_commercial_match.group(1)
                 member_accounts.initialize()
