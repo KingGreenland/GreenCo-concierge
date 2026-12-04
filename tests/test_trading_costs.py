@@ -1,6 +1,7 @@
 import unittest
 from investment_bots import RiskLimits, run_paper_backtest
 from trading_costs import COST_PROFILES, TRANSFER_SCENARIOS, TradingCostModel
+from investment_training import _buy_and_hold
 
 class TradingCostTests(unittest.TestCase):
     def test_equity_sell_includes_section31_and_finra_taf(self):
@@ -34,6 +35,19 @@ class TradingCostTests(unittest.TestCase):
         self.assertEqual(result["estimated_transfer_costs"],7.5)
         self.assertEqual(result["ending_equity_simulation_units"],992.5)
         self.assertEqual(result["gross_ending_equity_before_transfer"],1000.0)
+
+    def test_buy_and_hold_benchmark_uses_same_cost_model(self):
+        bars=[{"timestamp":"2026-01-01","close":100.0},
+              {"timestamp":"2026-01-02","close":110.0},
+              {"timestamp":"2026-01-03","close":120.0}]
+        model=TradingCostModel(name="benchmark cost",asset_class="test",
+            commission_bps=10,spread_bps=4,slippage_bps=5,
+            transfer_fee_per_withdrawal=2)
+        result=_buy_and_hold(bars,1000,model)
+        self.assertTrue(result["cost_adjusted"])
+        self.assertEqual(result["estimated_transfer_cost"],2)
+        self.assertLess(result["ending_equity_simulation_units"],1200)
+        self.assertGreater(result["gross_ending_equity_before_costs"],result["ending_equity_simulation_units"])
 
     def test_cost_model_rejects_negative_assumptions(self):
         model=TradingCostModel(name="invalid",asset_class="test",commission_bps=-1)
