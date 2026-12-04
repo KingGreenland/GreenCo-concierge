@@ -1532,7 +1532,7 @@ class Handler(BaseHTTPRequestHandler):
                 if rate_limited(self.client_address[0], bucket_name="member-concierge-handoff", maximum=8):
                     self.member_json_response(429, {"error": "Concierge handoff limit reached; please wait before trying again"})
                     return
-                payload = self.read_json(12000)
+                payload = self.read_json(24000)
                 if not isinstance(payload, dict):
                     self.member_json_response(400, {"error": "A valid handoff request is required"})
                     return
