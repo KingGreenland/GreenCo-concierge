@@ -242,5 +242,107 @@ class MemberAcceptance(unittest.TestCase):
                     context.close()
 
 
+    def test_member_project_crud_isolation_and_approval_lifecycle(self):
+        context_a, page_a = self.new_member_page()
+        context_b = page_b = None
+        try:
+            email_a, password_a = self.register(page_a, "project-owner")
+            context_b, page_b = self.new_member_page()
+            email_b, password_b = self.register(page_b, "project-outsider")
+
+            created = self.api_json(page_a, "/api/member/projects", "POST", {
+                "title": "Synthetic project lifecycle",
+                "description": "Exercise member-owned project CRUD and approval gates.",
+                "category": "acceptance_test",
+                "tags": ["synthetic", "isolated"],
+            })
+            self.assertEqual(created["status"], 201, created["body"])
+            project_id = created["body"]["project"]["project_id"]
+
+            owner_list = self.api_json(page_a, "/api/member/projects")
+            outsider_list = self.api_json(page_b, "/api/member/projects")
+            self.assertEqual(owner_list["status"], 200)
+            self.assertEqual(len(owner_list["body"]["projects"]), 1)
+            self.assertEqual(outsider_list["status"], 200)
+            self.assertEqual(outsider_list["body"]["projects"], [])
+
+            outsider_read = self.api_json(page_b, f"/api/member/projects/{project_id}")
+            self.assertEqual(outsider_read["status"], 404)
+            outsider_update = self.api_json(
+                page_b, f"/api/member/projects/{project_id}", "PUT",
+                {"title": "Unauthorized overwrite"},
+            )
+            self.assertEqual(outsider_update["status"], 404)
+            outsider_delete = self.api_json(
+                page_b, f"/api/member/projects/{project_id}", "DELETE"
+            )
+            self.assertEqual(outsider_delete["status"], 404)
+
+            updated = self.api_json(
+                page_a, f"/api/member/projects/{project_id}", "PUT",
+                {"title": "Revised synthetic project", "tags": ["revised"]},
+            )
+            self.assertEqual(updated["status"], 200, updated["body"])
+            self.assertEqual(updated["body"]["project"]["description"],
+                             "Exercise member-owned project CRUD and approval gates.")
+
+            for status in ("requirements", "research", "scoped", "awaiting_approval"):
+                moved = self.api_json(
+                    page_a, f"/api/member/projects/{project_id}", "PUT", {"status": status}
+                )
+                self.assertEqual(moved["status"], 200, moved["body"])
+
+            denied = self.api_json(
+                page_a, f"/api/member/projects/{project_id}", "PUT", {"status": "approved"}
+            )
+            self.assertEqual(denied["status"], 403)
+            approved = self.api_json(
+                page_a, f"/api/member/projects/{project_id}", "PUT",
+                {"status": "approved", "member_approved": True, "note": "Synthetic owner approval"},
+            )
+            self.assertEqual(approved["status"], 200, approved["body"])
+
+            for status in ("building", "testing", "review"):
+                moved = self.api_json(
+                    page_a, f"/api/member/projects/{project_id}", "PUT", {"status": status}
+                )
+                self.assertEqual(moved["status"], 200, moved["body"])
+            delivery_denied = self.api_json(
+                page_a, f"/api/member/projects/{project_id}", "PUT", {"status": "delivered"}
+            )
+            self.assertEqual(delivery_denied["status"], 403)
+            delivered = self.api_json(
+                page_a, f"/api/member/projects/{project_id}", "PUT",
+                {"status": "delivered", "member_approved": True, "note": "Synthetic delivery approval"},
+            )
+            self.assertEqual(delivered["status"], 200, delivered["body"])
+
+            detail = self.api_json(page_a, f"/api/member/projects/{project_id}")
+            self.assertEqual(detail["status"], 200)
+            self.assertEqual(detail["body"]["project"]["status"], "delivered")
+            self.assertGreaterEqual(len(detail["body"]["project"]["events"]), 10)
+
+            deleted = self.api_json(
+                page_a, f"/api/member/projects/{project_id}", "DELETE"
+            )
+            self.assertEqual(deleted["status"], 200, deleted["body"])
+            self.assertEqual(
+                self.api_json(page_a, f"/api/member/projects/{project_id}")["status"], 404
+            )
+
+            for page, password in ((page_a, password_a), (page_b, password_b)):
+                result = self.api_json(
+                    page, "/api/member/account", "DELETE", {"password": password}
+                )
+                self.assertEqual(result["status"], 200, result["body"])
+            self.assertEqual(self.api_json(page_a, "/api/member/me")["status"], 401)
+            self.assertEqual(self.api_json(page_b, "/api/member/me")["status"], 401)
+        finally:
+            for context in (context_a, context_b):
+                if context:
+                    context.close()
+
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
