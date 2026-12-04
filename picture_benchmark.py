@@ -40,6 +40,9 @@ class ShotBenchmark:
     reviewer_id: str = ""
     review_scores: dict[str, int] | None = None
     notes: str = ""
+    renderer_version: str = "unknown"
+    iteration: int = 1
+    previous_candidate_sha256: str = ""
 
     def validate(self) -> None:
         for name in ("benchmark_id", "shot_id"):
@@ -54,6 +57,12 @@ class ShotBenchmark:
                 raise ValueError(f"{name} is required")
         if self.reference_path == self.candidate_path:
             raise ValueError("reference and candidate must be distinct files")
+        if not isinstance(self.renderer_version, str) or not self.renderer_version.strip() or len(self.renderer_version) > 120:
+            raise ValueError("renderer_version must be a non-empty string up to 120 characters")
+        if isinstance(self.iteration, bool) or not isinstance(self.iteration, int) or self.iteration < 1:
+            raise ValueError("iteration must be a positive integer")
+        if self.previous_candidate_sha256 and (len(self.previous_candidate_sha256) != 64 or any(ch not in "0123456789abcdef" for ch in self.previous_candidate_sha256.lower())):
+            raise ValueError("previous_candidate_sha256 must be a 64-character SHA-256 hex digest")
         if not all((self.reference_rights_confirmed, self.candidate_rights_confirmed)):
             raise ValueError("both comparison assets require documented usage rights")
         if not all((self.lighting_match, self.framing_match, self.action_match)):
@@ -75,6 +84,9 @@ def build_benchmark_record(benchmark: ShotBenchmark, reference_metrics: dict[str
     candidate_path = Path(benchmark.candidate_path)
     if not reference_path.is_file() or not candidate_path.is_file():
         raise FileNotFoundError("reference and candidate files must both exist")
+    reference_values = reference_metrics.get("metrics", reference_metrics)
+    candidate_values = candidate_metrics.get("metrics", candidate_metrics)
+    metric_comparison = compare_metric_deltas(reference_values, candidate_values)
     return {
         "schema_version": "greenco.picture-benchmark.v1",
         "benchmark": asdict(benchmark),
@@ -85,6 +97,12 @@ def build_benchmark_record(benchmark: ShotBenchmark, reference_metrics: dict[str
         "objective_measurements": {
             "reference": reference_metrics,
             "candidate": candidate_metrics,
+            "comparison": metric_comparison,
+        },
+        "progress_tracking": {
+            "renderer_version": benchmark.renderer_version,
+            "iteration": benchmark.iteration,
+            "previous_candidate_sha256": benchmark.previous_candidate_sha256 or None,
         },
         "review_rubric": {
             "fields": list(REVIEW_FIELDS),
