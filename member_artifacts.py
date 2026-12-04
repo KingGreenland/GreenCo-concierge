@@ -17,6 +17,8 @@ import artifact_security
 
 MAX_ARTIFACT_BYTES = artifact_security.MAX_ARTIFACT_BYTES
 MAX_VERSIONS_PER_FILE = 100
+MAX_ARTIFACTS_PER_MEMBER = 100
+MAX_MEMBER_ARTIFACT_BYTES = 100 * 1024 * 1024
 SUPPORTED_MEMBER_TYPES = {
     "application/pdf", "image/jpeg", "image/png", "image/gif",
     "image/webp", "text/plain", "message/rfc822",
@@ -139,6 +141,14 @@ def create_artifact(member_id, filename, media_type, data):
         # Serialize version assignment for the same owner and normalized filename.
         lock_key = owner + ":" + filename_key
         conn.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (lock_key,))
+        usage = conn.execute("""
+            SELECT COUNT(*) AS artifact_count, COALESCE(SUM(byte_length), 0) AS total_bytes
+            FROM member_artifacts WHERE member_id=%s
+        """, (owner,)).fetchone()
+        if int(usage["artifact_count"]) >= MAX_ARTIFACTS_PER_MEMBER:
+            raise MemberArtifactError("This member account has reached its file version limit.")
+        if int(usage["total_bytes"]) + inspected["byte_length"] > MAX_MEMBER_ARTIFACT_BYTES:
+            raise MemberArtifactError("This member account has reached its 100 MiB file storage limit.")
         row = conn.execute("""
             SELECT COALESCE(MAX(version_number), 0) AS latest
             FROM member_artifacts
