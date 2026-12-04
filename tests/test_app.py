@@ -256,7 +256,7 @@ class ConciergeHTTPTests(unittest.TestCase):
             "requested_capabilities": ["Inventory", "Reporting"],
         }
         payload = json.dumps(payload_data).encode()
-        with patch.object(app.member_accounts, "initialize"), patch.object(app.business_operations, "initialize"), patch.object(Handler, "member_id", return_value=member_id), patch.object(app.business_operations, "create_project", return_value=project) as create, patch("app.rate_limited", return_value=False):
+        with patch.object(app.member_accounts, "initialize"), patch.object(app.business_operations, "initialize"), patch.object(Handler, "member_id", return_value=member_id), patch.object(app.business_operations, "create_project", return_value=project) as create, patch.object(app.member_commercial, "ensure_member"), patch.object(app.member_commercial, "has_permission", return_value=True), patch.object(app.member_commercial, "associate_creation"), patch("app.rate_limited", return_value=False):
             connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
             connection.request("POST", "/api/business/projects", body=payload, headers={
                 "Content-Type": "application/json", "Content-Length": str(len(payload)),
@@ -468,7 +468,8 @@ class ConciergeHTTPTests(unittest.TestCase):
             "title": "Factory scheduling",
             "description": "Create a factory workflow scheduling system.",
         }).encode()
-        with patch("app.rate_limited", return_value=False):
+        member_id = "11111111-1111-4111-8111-111111111111"
+        with patch.object(Handler, "member_id", return_value=member_id), patch.object(app.member_commercial, "ensure_member"), patch.object(app.member_commercial, "has_permission", return_value=True), patch.object(app.member_commercial, "associate_creation"), patch.object(app.member_identity, "record_event"), patch("app.rate_limited", return_value=False):
             connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
             connection.request("POST", "/api/creator/plan", body=payload, headers={
                 "Content-Type": "application/json", "Content-Length": str(len(payload)),
@@ -506,7 +507,8 @@ class ConciergeHTTPTests(unittest.TestCase):
             "geometry": "box",
             "dimensions_mm": {"length": 100, "width": 60, "height": 30},
         }).encode()
-        with patch("app.rate_limited", return_value=False):
+        member_id = "11111111-1111-4111-8111-111111111111"
+        with patch.object(Handler, "member_id", return_value=member_id), patch.object(app.member_commercial, "ensure_member"), patch.object(app.member_commercial, "has_permission", return_value=True), patch.object(app.member_commercial, "associate_creation"), patch.object(app.member_identity, "record_event"), patch("app.rate_limited", return_value=False):
             connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
             connection.request("POST", "/api/creator/model", body=payload, headers={
                 "Content-Type": "application/json", "Content-Length": str(len(payload)),
@@ -526,7 +528,8 @@ class ConciergeHTTPTests(unittest.TestCase):
             "description": "Plan a plant controller update.",
             "requested_access": "proposed_write",
         }).encode()
-        with patch("app.rate_limited", return_value=False):
+        member_id = "11111111-1111-4111-8111-111111111111"
+        with patch.object(Handler, "member_id", return_value=member_id), patch.object(app.member_commercial, "ensure_member"), patch.object(app.member_commercial, "has_permission", return_value=True), patch.object(app.member_identity, "record_event"), patch("app.rate_limited", return_value=False):
             connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
             connection.request("POST", "/api/creator/plan", body=payload, headers={
                 "Content-Type": "application/json", "Content-Length": str(len(payload)),
