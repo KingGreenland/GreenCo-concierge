@@ -145,6 +145,17 @@ class SandboxRunnerTests(unittest.TestCase):
             with self.assertRaises(sandbox_runner.SandboxUnavailable):
                 sandbox_runner.execute_python("print('hello')")
 
+    def test_sandbox_group_must_be_explicitly_selected(self):
+        env = {
+            "RENDER_API_KEY": "test-token",
+            "RENDER_WORKSPACE_ID": "tea-test",
+            "PROGRAM_SANDBOX_ENABLED": "true",
+        }
+        with patch.dict(os.environ, env, clear=True), patch.object(sandbox_runner.importlib.util, "find_spec", return_value=object()):
+            status = sandbox_runner.status()
+        self.assertFalse(status["configured"])
+        self.assertFalse(status["enabled"])
+
     def test_source_size_is_checked_before_sandbox_creation(self):
         with patch.object(sandbox_runner, "status", return_value={"enabled": True}):
             with self.assertRaises(sandbox_runner.SandboxExecutionError):
