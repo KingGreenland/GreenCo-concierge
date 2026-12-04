@@ -18,7 +18,6 @@ import uuid
 import zipfile
 
 import database
-import file_scanner
 import clamd_scanner
 
 MAX_FILE_BYTES = 10 * 1024 * 1024
@@ -303,10 +302,6 @@ def store_file(member_id, project_id, filename, data, declared_content_type=None
     except (ValueError, TypeError, AttributeError) as exc:
         raise ProjectFileError("The project or member reference is invalid.") from exc
     metadata, data = validate_upload(filename, data, declared_content_type)
-    scan = file_scanner.scan_bytes(data)
-    metadata["scan_status"] = scan["status"]
-    metadata["scan_engine"] = scan["engine"]
-    metadata["scan_detail"] = scan["detail"]
     file_id = uuid.uuid4()
     with database.connection() as conn:
         member = conn.execute("""
@@ -337,14 +332,13 @@ def store_file(member_id, project_id, filename, data, declared_content_type=None
         row = conn.execute("""
             INSERT INTO member_project_files(
                 file_id, project_id, member_id, original_filename, extension,
-                content_type, size_bytes, sha256, scan_status, scan_engine, scan_detail, content
-            ) VALUES (%s::uuid, %s::uuid, %s::uuid, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                content_type, size_bytes, sha256, scan_status, content
+            ) VALUES (%s::uuid, %s::uuid, %s::uuid, %s, %s, %s, %s, %s, 'quarantined', %s)
             RETURNING file_id, project_id, member_id, original_filename, extension,
-                      content_type, size_bytes, sha256, scan_status, scan_engine, scan_detail, created_at
+                      content_type, size_bytes, sha256, scan_status, created_at
         """, (file_id, project_id, member_id, metadata["original_filename"],
               metadata["extension"], metadata["content_type"], metadata["size_bytes"],
-              metadata["sha256"], metadata["scan_status"], metadata["scan_engine"],
-              metadata["scan_detail"], data)).fetchone()
+              metadata["sha256"], data)).fetchone()
         conn.execute("""
             INSERT INTO member_project_events(project_id, member_id, event_type, note)
             VALUES (%s::uuid, %s::uuid, 'file_uploaded', %s)
@@ -369,7 +363,7 @@ def list_files(member_id, project_id):
             return None
         rows = conn.execute("""
             SELECT file_id, project_id, member_id, original_filename, extension,
-                   content_type, size_bytes, sha256, scan_status, scan_engine, scan_detail, created_at
+                   content_type, size_bytes, sha256, scan_status, created_at
             FROM member_project_files
             WHERE member_id=%s::uuid AND project_id=%s::uuid
             ORDER BY created_at DESC
@@ -387,7 +381,7 @@ def get_file(member_id, project_id, file_id):
     with database.connection() as conn:
         row = conn.execute("""
             SELECT file_id, project_id, member_id, original_filename, extension,
-                   content_type, size_bytes, sha256, scan_status, scan_engine, scan_detail, content, created_at
+                   content_type, size_bytes, sha256, scan_status, content, created_at
             FROM member_project_files
             WHERE member_id=%s::uuid AND project_id=%s::uuid AND file_id=%s::uuid
         """, (member_id, project_id, file_id)).fetchone()
