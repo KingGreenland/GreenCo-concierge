@@ -3,6 +3,7 @@ from __future__ import annotations
 from investment_bots import run_paper_backtest, RiskLimits
 from investment_matrix import AGENTS, MARKET_PROFILES, get_investment_matrix
 from virtual_market import build_virtual_market
+from trading_costs import COST_PROFILES
 
 def _buy_and_hold(bars, starting_cash=10000.0):
     first=float(bars[0]["close"]); last=float(bars[-1]["close"])
@@ -20,14 +21,17 @@ def run_investment_matrix_training(*, reference_history=None, periods=252, start
             starting_price=100.0,volatility_multiplier=profile["volatility_multiplier"],
             drift_multiplier=profile["drift_multiplier"],seed=seed+index)
         # Keep the matrix's risk mandate conservative and consistent across agents.
+        asset_class=profile["asset_class"]
+        cost_model=COST_PROFILES.get(asset_class,COST_PROFILES["cross_asset"])
         simulation=run_paper_backtest(market["bars"],strategy=agent["strategy"],
-            starting_cash=starting_virtual_cash,limits=RiskLimits())
+            starting_cash=starting_virtual_cash,limits=RiskLimits(),cost_model=cost_model)
         results.append({"agent_id":agent["agent_id"],"agent_name":agent["name"],
             "role":agent["role"],"mandate":agent["mandate"],"market_choice":agent["market_choice"],
             "market_profile":profile,"market_provenance":market["provenance"],
             "market_reference_symbol":market["reference_symbol"],"market_seed":market["seed"],
             "market_observations":len(market["bars"]),"strategy":agent["strategy"],
-            "simulation":simulation,"benchmark":_buy_and_hold(market["bars"],starting_virtual_cash)})
+            "simulation":simulation,"benchmark":_buy_and_hold(market["bars"],starting_virtual_cash),
+            "cost_assumptions":cost_model.as_dict()})
     return {"matrix":get_investment_matrix(),"training_run_id":f"virtual-matrix-{seed}",
         "mode":"virtual_training_only","starting_virtual_cash":float(starting_virtual_cash),
         "agent_count":len(results),"results":results,"live_market_data_connected":False,
