@@ -236,7 +236,7 @@ class Handler(BaseHTTPRequestHandler):
                 if item is None:
                     self.json_response(404, {"error": "Program artifact not found or expired"})
                     return
-                if not re.fullmatch(r"[A-Za-z0-9_-]{1,48}\\.(?:py|js|ts|html|css)", item["filename"]):
+                if not re.fullmatch(r"[A-Za-z0-9_-]{1,48}\.(?:py|js|ts|html|css)", item["filename"]):
                     self.json_response(500, {"error": "Stored artifact filename failed validation"})
                     return
                 mime = {
