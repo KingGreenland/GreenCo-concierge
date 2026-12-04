@@ -33,9 +33,10 @@ class SandboxInputError(ValueError):
 
 
 class SandboxExecutionError(RuntimeError):
-    def __init__(self, code, message="The isolated code test could not be completed."):
+    def __init__(self, code, message="The isolated code test could not be completed.", sandbox_id=""):
         super().__init__(message)
         self.code = code
+        self.sandbox_id = sandbox_id
 
 
 @dataclass(frozen=True)
@@ -267,10 +268,12 @@ def run_code_job(job):
                 "secrets_passed": False,
             }
         except SandboxExecutionError as exc:
+            if not exc.sandbox_id:
+                exc.sandbox_id = sandbox_id or ""
             execution_error = exc
         except Exception as exc:
             sandbox_id = sandbox_id or getattr(exc, "sandbox_id", None)
-            execution_error = SandboxExecutionError("sandbox_provider_error")
+            execution_error = SandboxExecutionError("sandbox_provider_error", sandbox_id=sandbox_id or "")
         finally:
             cleanup_failed = False
             if sandbox_id:
@@ -280,9 +283,9 @@ def run_code_job(job):
                     cleanup_failed = True
     if execution_error:
         if cleanup_failed:
-            raise SandboxExecutionError("sandbox_cleanup_failed_after_error") from execution_error
+            raise SandboxExecutionError("sandbox_cleanup_failed_after_error", sandbox_id=sandbox_id or "") from execution_error
         raise execution_error
     if cleanup_failed:
-        raise SandboxExecutionError("sandbox_cleanup_failed")
+        raise SandboxExecutionError("sandbox_cleanup_failed", sandbox_id=sandbox_id or "")
     return result
 
