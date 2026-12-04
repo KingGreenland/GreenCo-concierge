@@ -69,6 +69,32 @@ class MemberApiContractTests(unittest.TestCase):
         self.assertIn("member_commercial.grant_license(", app)
         self.assertIn("member_commercial.change_license_status(", app)
 
+
+    def test_external_access_grants_are_member_scoped_and_revocable(self):
+        app = (ROOT / "app.py").read_text(encoding="utf-8")
+        boundary = (ROOT / "access_boundary.py").read_text(encoding="utf-8")
+        page = (ROOT / "member.html").read_text(encoding="utf-8")
+        self.assertIn('if path == "/api/member/access-grants":', app)
+        self.assertIn('access_boundary.list_grants(member_id)', app)
+        self.assertIn('access_boundary.create_grant(member_id, payload)', app)
+        self.assertIn('access_boundary.revoke_grant(member_id, access_revoke_match.group(1))', app)
+        self.assertIn('WHERE member_id=%s::uuid AND grant_id=%s::uuid', boundary)
+        self.assertIn('expires_at>NOW()', boundary)
+        self.assertIn('id="external-access"', page)
+        self.assertIn('id="access-grant-request"', page)
+        self.assertIn('id="access-grants-list"', page)
+        self.assertIn('Revoke access', page)
+        self.assertIn('confirmed:data.get("confirmed")==="on"', page)
+
+    def test_external_email_requires_member_scoped_recipient_grant(self):
+        app = (ROOT / "app.py").read_text(encoding="utf-8")
+        email = (ROOT / "email_service.py").read_text(encoding="utf-8")
+        route = app.split('if path == "/api/email/send":', 1)[1].split('if path == "/api/creator/learning/observe":', 1)[0]
+        self.assertIn('member_id = self.member_id()', route)
+        self.assertIn('access_grant_id=payload.get("access_grant_id")', route)
+        self.assertIn('member_confirmed=payload.get("member_confirmed") is True', route)
+        self.assertIn('authorize_access(member_id, access_grant_id, "external_api", draft["to"], "send")', email)
+
     def test_member_creation_and_communications_are_attributed_to_signed_user(self):
         app = (ROOT / "app.py").read_text(encoding="utf-8")
         self.assertIn("member_commercial.associate_creation(", app)
