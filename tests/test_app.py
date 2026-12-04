@@ -134,6 +134,26 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertEqual(headers.get("X-Artifact-SHA256"), item["source_sha256"])
         self.assertEqual(headers.get("Cache-Control"), "no-store")
 
+    def test_program_artifact_download_rejects_integrity_mismatch(self):
+        original = "print('inventory')\\n"
+        item = {
+            "artifact_id": "11111111-1111-4111-8111-111111111111",
+            "owner_email": "owner@example.com", "title": "Inventory Tool",
+            "language": "python", "filename": "Inventory-Tool.py",
+            "source_text": "tampered source\\n",
+            "source_sha256": app.hashlib.sha256(original.encode()).hexdigest(),
+        }
+        with (
+            patch.object(Handler, "authorized", return_value=True),
+            patch.object(Handler, "authenticated_email", return_value="owner@example.com"),
+            patch.object(app.database, "initialize"),
+            patch.object(app.database, "get_program_artifact", return_value=item),
+        ):
+            status, headers, body = self.get("/api/programs/artifacts/" + item["artifact_id"])
+        self.assertEqual(status, 500)
+        self.assertNotIn("attachment", headers.get("Content-Disposition", ""))
+        self.assertIn("integrity check failed", json.loads(body)["error"])
+
     def test_business_operations_page_exposes_private_project_workspace(self):
         status, _, body = self.get("/business-operations")
         page = body.decode("utf-8")
