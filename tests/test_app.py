@@ -28,9 +28,9 @@ class ConciergeHTTPTests(unittest.TestCase):
     def setUp(self):
         # Most existing endpoint tests exercise the enabled path; feature-off
         # tests override this patch explicitly and verify server enforcement.
-        enabled = patch("app.member_feature_enabled", return_value=True)
-        enabled.start()
-        self.addCleanup(enabled.stop)
+        self._default_feature_patch = patch("app.member_feature_enabled", return_value=True)
+        self._default_feature_patch.start()
+        self.addCleanup(self._default_feature_patch.stop)
 
     def get(self, path):
         with urlopen(self.base_url + path, timeout=3) as response:
@@ -169,6 +169,9 @@ class ConciergeHTTPTests(unittest.TestCase):
             connection.close()
 
     def test_member_feature_preference_lookup_fails_closed(self):
+        # Remove the default enabled-feature patch so the real fail-closed
+        # preference resolver is exercised below.
+        self._default_feature_patch.stop()
         with patch.object(app.member_accounts, "get_member", return_value={
             "preferences": {"features": {"ai_assistance_enabled": True}}
         }):
