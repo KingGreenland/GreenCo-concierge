@@ -46,7 +46,8 @@ class ProjectJobsPostgresTests(unittest.TestCase):
 
     def _create(self):
         with patch.object(sandbox_runner, "load_config", return_value=sandbox_config()), \
-             patch.object(sandbox_runner, "validate_config", side_effect=lambda cfg: cfg):
+             patch.object(sandbox_runner, "validate_config", side_effect=lambda cfg, **kwargs: cfg), \
+             patch.object(project_jobs, "worker_status", return_value={"ready": True}):
             return project_jobs.create_code_job(
                 self.member_id, self.project["project_id"], "python_syntax",
                 [{"path": "main.py", "content": "print('hello')"}],
