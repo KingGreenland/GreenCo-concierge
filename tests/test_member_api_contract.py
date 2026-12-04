@@ -53,6 +53,20 @@ class MemberApiContractTests(unittest.TestCase):
         self.assertIn("concierge_evolution.effective_preferences(", app)
         self.assertIn("member_profile_accessed = True", app)
 
+    def test_member_registration_and_profile_are_linked_to_commercial_identity(self):
+        app = (ROOT / "app.py").read_text(encoding="utf-8")
+        self.assertIn("member_commercial.ensure_member(member_id)", app)
+        self.assertIn('"commercial": commercial', app)
+        self.assertIn('"licenses": member_commercial.list_licenses(member_id)', app)
+        self.assertIn('"billing_events": member_commercial.list_commercial_events(member_id)', app)
+
+    def test_member_creation_and_communications_are_attributed_to_signed_user(self):
+        app = (ROOT / "app.py").read_text(encoding="utf-8")
+        self.assertIn("member_commercial.associate_creation(", app)
+        self.assertIn("member_commercial.associate_communication(", app)
+        self.assertIn('has_permission(member_id, "workspace.write")', app)
+        self.assertIn('has_permission(member_id, "communications.send")', app)
+
     def test_member_setup_documents_settings_and_limitations(self):
         docs = (ROOT / "MEMBER_ACCOUNT_SETUP.md").read_text(encoding="utf-8")
         self.assertIn("master personalization switch", docs)
