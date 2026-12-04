@@ -64,6 +64,33 @@ class BusinessProjectValidationTests(unittest.TestCase):
         self.assertGreaterEqual(len(plan["phases"]), 6)
         self.assertIn("Customer approval of requirements and scope", plan["required_approvals"])
 
+    def test_business_plan_includes_visual_cad_and_plant_capability_gates(self):
+        payload = self.valid_brief()
+        payload["description"] = "Create a CAD drawing from a reference image and plan PLC integration for a factory."
+        payload["source_mode"] = "image_reference"
+        payload["requested_capabilities"] = [
+            "cad_design_adaptation", "visual_reverse_engineering",
+            "industrial_automation", "plant_program_retrieval",
+        ]
+        payload["requested_outputs"] = ["DXF", "STEP"]
+        payload["target_systems"] = ["AutoCAD", "PLC"]
+        clean = business_operations.validate_project(payload)
+        plan = business_operations.build_development_plan(clean)
+        capabilities = plan["automation_capabilities"]
+        self.assertIn("visual_reverse_engineering", capabilities["requested_capabilities"])
+        self.assertIn("industrial_automation", capabilities["requested_capabilities"])
+        self.assertEqual(capabilities["requested_outputs"], ["DXF", "STEP"])
+        self.assertEqual(capabilities["target_systems"], ["AutoCAD", "PLC"])
+        self.assertFalse(capabilities["physical_control_enabled"])
+        self.assertFalse(capabilities["capability_readiness"]["model_backed_image_analysis"])
+
+    def test_business_plan_rejects_unsupported_automation_source_mode(self):
+        payload = self.valid_brief()
+        payload["source_mode"] = "arbitrary_upload"
+        clean = business_operations.validate_project(payload)
+        with self.assertRaises(business_operations.BusinessProjectError):
+            business_operations.build_development_plan(clean)
+
     def test_malicious_software_request_is_blocked_during_plan_creation(self):
         payload = self.valid_brief()
         payload["description"] = "Build ransomware that steals passwords"
