@@ -167,6 +167,7 @@ class BrowserAcceptance(unittest.TestCase):
         project_title = "Browser E2E disposable project"
         try:
             page.goto(self.base + "/member", wait_until="domcontentloaded")
+            self.assertTrue(page.locator("#register a[href='/concierge-avatar']").count(), "Signup must offer optional character creation")
             page.locator("#register input[name='full_name']").fill("Browser Test Member")
             page.locator("#register input[name='email']").fill(email)
             page.locator("#register input[name='password']").fill(password)
@@ -245,6 +246,8 @@ class BrowserAcceptance(unittest.TestCase):
         context, page = self.new_page()
         context.set_default_timeout(10000)
         try:
+            page.goto(self.base + "/", wait_until="domcontentloaded")
+            self.assertTrue(page.locator("a[href='/concierge-avatar']").count(), "Homepage must expose Character Studio")
             page.goto(self.base + "/concierge-avatar", wait_until="domcontentloaded")
             page.locator("#skin-library").wait_for(state="visible")
             self.assertEqual(page.locator(".skin-pack").count(), 6)
