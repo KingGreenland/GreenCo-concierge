@@ -1,0 +1,31 @@
+# Member Identity, Licensing and Billing Attribution
+
+## Identity and associations
+- Each registration creates a private immutable UUID User ID and a separate Concierge ID.
+- The server resolves the signed member session to the User ID. Browser-supplied IDs are never authorization.
+- License records, permission grants, creation references, communication references, vendor sales and billing-attribution events are linked to the same member UUID.
+- Public creator names, storefront identities and vendor account references remain separate from the private User ID.
+- Identity audit events are recorded for sign-up, login, license changes, creation associations, communications and attributable transactions.
+
+## Registration and default access
+New registrations receive one baseline free license, `greenco.concierge.member`, with limited account, basic Concierge, workspace, license-read, billing-read and activity-read permissions. It does not grant payment, payout, trading, admin, license-management or remote equipment-control authority.
+
+Additional licenses can only be assigned through a trusted server-side workflow. A grant requires an authorized actor and an approval reference, and can retain a product reference, terms version, agreement reference and expiry. Suspension, expiry and revocation are also server-side actions and are audited.
+
+## Billing and attribution
+The member commercial event ledger supports idempotent association of:
+- user creations and program artifacts;
+- secure Concierge communications;
+- attributable sales and outside-vendor transactions;
+- license references and commercial source records.
+
+Amounts are recorded as integer minor currency units with a three-letter ISO currency code. The 5% commission preview is calculated only on the explicitly supplied eligible commission base. Tax, refunds, chargebacks and unrelated income must be excluded by the trusted transaction integration before an event is recorded. Duplicate idempotency keys do not create duplicate commercial events.
+
+## Explicitly inactive
+This implementation is an identity, entitlement and attribution foundation—not a payment processor. Payment collection, invoice settlement, connected-account onboarding, commission collection, refunds, chargebacks, vendor payouts and tax reporting remain disabled. No card is charged and no money moves. Provider webhooks and legal, tax, accounting and payment-provider review are required before activation. No live payment credentials or customer payment details belong in the member profile.
+
+## Access and privacy
+Member-facing commercial data is read-only and returned only for the signed-in member. License assignment and commercial event creation are trusted-server functions; no public API accepts a client-supplied member ID, license grant, transaction amount or billing state. Biometric verification remains local to a device passkey; GreenCo stores no face or fingerprint templates.
+
+## Runtime setup and migration
+The commercial module creates its PostgreSQL tables idempotently when a member registers or opens their profile. It depends on the existing `DATABASE_URL` and `member_accounts` table. Deploy only after the full test suite, migration review, tenant-isolation checks and security review pass. This branch is not a production release.
