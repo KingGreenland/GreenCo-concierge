@@ -829,6 +829,7 @@ class Handler(BaseHTTPRequestHandler):
                 return
             try:
                 company_id = str(__import__("uuid").UUID(peer_message_match.group(1)))
+                central_federation_worker.initialize()
                 if company_id not in central_federation_worker.DatabasePeerConfigProvider().list_peers():
                     self.json_response(404, {"error": "An active approved peer was not found"})
                     return
