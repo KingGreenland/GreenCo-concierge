@@ -329,7 +329,7 @@ class ConciergeHTTPTests(unittest.TestCase):
         member_id = "11111111-1111-4111-8111-111111111111"
         status = {"enabled": False, "reason": "gateway_disabled", "api_key_configured": False}
         specialists = [{"id": "requirements_analyst", "label": "Requirements analyst", "tools": []}]
-        with patch.object(app.member_accounts, "initialize"), patch.object(app.member_projects, "initialize"), patch.object(app.model_gateway, "initialize"), patch.object(Handler, "member_id", return_value=member_id), patch.object(app.model_gateway, "capability_status", return_value=status), patch.object(app.model_gateway, "has_consent", return_value=False), patch.object(app.specialist_agents, "list_specialists", return_value=specialists), patch("app.rate_limited", return_value=False):
+        with patch.object(app.member_accounts, "initialize"), patch.object(app.member_projects, "initialize"), patch.object(app.model_gateway, "initialize"), patch.object(Handler, "member_id", return_value=member_id), patch.object(app.model_gateway, "capability_status", return_value=status), patch.object(app.model_gateway, "has_consent", return_value=False), patch.object(app.model_gateway, "has_active_consent", return_value=True), patch.object(app.specialist_agents, "list_specialists", return_value=specialists), patch("app.rate_limited", return_value=False):
             connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
             connection.request("GET", "/api/member/ai/status")
             response = connection.getresponse()
