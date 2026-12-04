@@ -245,6 +245,8 @@ class PostgresQueueStore:
                 FROM central_federation_delivery_queue
                 WHERE company_id = %s::uuid AND message_id = %s::uuid
             """, (company_id, payload["message_id"])).fetchone()
+        if not existing:
+            raise FederationWorkerError("The delivery queue item could not be found after enqueue.")
         return dict(existing)
 
     def claim_next(self, lease_seconds: int):
@@ -319,13 +321,13 @@ class PostgresQueueStore:
 
 
 def validate_delivery(company_id: str, payload: dict) -> dict:
+    if not isinstance(payload, dict):
+        raise FederationWorkerError("Delivery payload must be an object.")
     try:
         company_id = str(uuid.UUID(str(company_id)))
         message_id = str(uuid.UUID(str(payload.get("message_id"))))
     except (ValueError, TypeError, AttributeError):
         raise FederationWorkerError("Company and message IDs must be UUIDs.") from None
-    if not isinstance(payload, dict):
-        raise FederationWorkerError("Delivery payload must be an object.")
     allowed = {"message_id", "message_type", "reference_id", "summary",
                "requested_action", "created_at"}
     if set(payload) - allowed or payload.get("message_type") not in MESSAGE_TYPES:
