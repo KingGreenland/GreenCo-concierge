@@ -1,0 +1,231 @@
+# GreenCo Global Master Program Reconciliation Register
+Version 1.0 — 2026-12-04
+Status: INITIAL CONSOLIDATED AUDIT — NOT YET COMPLETE
+Controlling rule: MASTER_AUDIT_DISCREPANCY_RULE.md
+
+## 1. Executive finding
+GreenCo has substantial specifications, UI foundations, source modules, tests and feature branches. These are not equivalent to one integrated, deployed and operational Concierge. The default branch and live Render deployment have previously been observed at different commits. Many requested capabilities are present only in stacked feature branches or design documents.
+
+This register is the controlling inventory. It distinguishes user-approved requirements from assistant proposals and source/test evidence from live operation. Continue reconciling historical conversations and branches before calling the audit complete.
+
+## 2. Controlling owner requirements
+- GreenCo Global is the product identity; the Concierge coordinates specialized agents and individual workspaces.
+- Individual Concierges adapt to each user's needs, interests, conversation style and authorized workflows over time, with consent and privacy boundaries.
+- GreenCo central coordination exchanges authenticated messages with each company's Business Matrix and local Concierge; the company retains local operational authority.
+- The platform evolves toward Create All Needs: research, program creation, software adaptation, image/specification-to-design, CAD/workflow automation, engineering, production handoff and finished deliverables.
+- The human owner retains final authority. No other human receives privileged access without explicit approval.
+- Initial capital ceiling: $300. No spending, purchases, paid providers/APIs, upgrades, external commitments, live trades, payments, payouts or account changes without explicit owner approval.
+- The $1 million working-bot baseline is a reference target, not a spending budget or authorized deposit.
+- Physical product manufacturing and customer-specific costs are customer-funded; GreenCo provides development, research, planning and vendor coordination.
+- Preserve independent IP/security review before product production or public release.
+- Financial and investment platform is the next major product stage, only after the master audit passes.
+
+## 3. Audit discrepancy register
+
+### A. Core Concierge, identity and continuity
+| ID | Requirement | Evidence found | Status / discrepancy | Next action |
+|---|---|---|---|---|
+| CORE-01 | Central Concierge coordinates agents, conflicts, projects and owner access | AGENT_PLATFORM_PLAN.md; main dashboard/admin foundations | SPECIFIED/SCAFFOLDED; no model-backed autonomous orchestrator verified | Implement task graph, agent registry, approvals, persistent state and model adapters |
+| CORE-02 | Individual Concierge adapts to personality, needs and interests | INDIVIDUAL_CONCIERGE_ARCHITECTURE.md and feature branch | SPECIFIED; main/live integration unverified | Audit personal Concierge branch; connect consent-bound profile and learning |
+| CORE-03 | Persistent chat/history/workflow state, recovery and continuous operation | Architecture/database foundations | PARTIAL; durable workflow and automatic recovery not live-verified | Verify persistence, restore, queue recovery, monitoring and owner controls |
+| CORE-04 | Owner-only admin; other human access requires explicit approval | Google OIDC owner-auth source and setup docs | IMPLEMENTED/TESTED in source; OAuth activation/live sign-in must be rechecked | Verify both approved owner accounts and deny unlisted users |
+| CORE-05 | UI status reflects actual capability | /api/status and release docs | PARTIAL; all cards/routes need parity review | Audit UI claims against backend behavior and flags |
+
+### B. Secure communications and business federation
+| ID | Requirement | Evidence found | Status / discrepancy | Next action |
+|---|---|---|---|---|
+| FED-01 | Company Business Matrix and local Concierge | BUSINESS_MATRIX_SETTINGS.md; PR #30 branch | SPECIFIED/IMPLEMENTED in staged branch; not proven on main/live | Audit branch ancestry and integrate after candidate tests |
+| FED-02 | Signed central/local messages, inbox/outbox, replay protection, idempotency and acknowledgements | PR #31 communications; PR #32 transport hardening | TESTED in branch; not confirmed merged to main or deployed | Verify integration, key lifecycle, durable delivery and two-company tests |
+| FED-03 | Owner-managed peer registration/revocation | PR #33 owner APIs | DISCREPANCY: 369 tests passed at cf25b735, but later candidate 4863a912 failed 1 of 373 tests: owner peer registration returned HTTP 404 instead of 201. A follow-up test-only commit 0a6e845 added a same-origin Origin header; no CI run for that exact commit was yet visible | Diagnose route/test mismatch, rerun full suite on exact latest PR head, then CodeQL and egress safeguards |
+| FED-04 | Worker delivers across two independent tenants | central_federation_worker.py and central_concierge_connector.py | PARTIAL; no live pairing or verified two-tenant end-to-end test | Synthetic two-company tests for retries, rotation, revocation, replay and isolation |
+| FED-05 | Voice and confidential private communications | Prior user requirements; no production voice/E2E key-exchange service verified | NOT IMPLEMENTED | Design consent, encryption/key management, retention, audit and cost gates |
+
+### C. Creator, CAD, software and automation
+| ID | Requirement | Evidence found | Status / discrepancy | Next action |
+|---|---|---|---|---|
+| CREATE-01 | Create programs/apps from scratch from plain language | PROGRAM_CREATION_AND_INTEGRATION_AI.md; program_creation_ai.py | SPECIFIED/SCAFFOLDED; no connected model-backed coding runtime | Add approved model adapter, isolated sandbox, tests, artifact storage and review |
+| CREATE-02 | Repair/adapt existing programs and connect systems | Program creation specification | SPECIFIED; customer repo/account integrations unverified | Add authorized connectors, diff review, tests and rollback |
+| CREATE-03 | Create from pictures/specs and visualize designs | PR #28 CAD/visual creator branch | STAGED; not in main/live | Audit files, formats, licensing and acceptance tests |
+| CREATE-04 | AutoCAD/other CAD and engineering software automation | PR #28 and user request | STAGED/PLANNED; no live CAD connector verified | Build adapter registry and sandboxed file import/export; human review |
+| CREATE-05 | Workflow automation and plant/equipment control | CAD/automation and plant marketplace branches | PARTIAL; no live plant connector/control verified | Read-only discovery, simulated control, safety interlocks, authorized commissioning |
+| CREATE-06 | Creator Agent global automation beta | PR #27 branch | STAGED; not confirmed on main/live | Reconcile with PR #28 and #26; test consolidated candidate |
+| CREATE-07 | Governed self-improvement | PR #25 and evolution modules | SPECIFIED/SCAFFOLDED; production self-evolution disabled | Proposal -> isolated branch -> tests/security -> owner approval -> rollback |
+
+### D. Business, product, vendor and manufacturing
+| ID | Requirement | Evidence found | Status / discrepancy | Next action |
+|---|---|---|---|---|
+| BIZ-01 | Global business/product incubation service | GLOBAL_BUSINESS_AND_PRODUCT_INCUBATION.md and related specs | SPECIFIED; workflows incomplete | Convert stages into tasks, owners, artifacts and milestones |
+| BIZ-02 | Vendor/supplier discovery and management | GLOBAL_VENDOR_AND_SUPPLY_NETWORK.md; vendor-network.html | SPECIFIED/SCAFFOLDED; live verification and transactions unverified | Vendor onboarding, RFQ, comparisons and audit |
+| BIZ-03 | Product listings, sales, shipping and orders | products.html and sales specs | UI/scaffold; no complete order/inventory/shipping/payment flow | Implement after payment/legal/security gates |
+| BIZ-04 | Global sales/distribution | GLOBAL_SALES_AND_DISTRIBUTION_NETWORK.md | SPECIFIED; live channel integrations absent | Define verified channel, attribution, order and fulfillment adapters |
+| BIZ-05 | Customer-funded physical product creation | CUSTOMER_FUNDED_CREATION_AND_INCOME_INCUBATION.md | SPECIFIED; no GreenCo manufacturing finance authority | Keep project ledger separate from trading accounts; require approved budget |
+| BIZ-06 | Robotics/manufacturing campus: seven-plus building lines, 12,000-acre planning concept, recycling and robotic production | Prior project conversations | DISCOVERED/PLANNED; no deployed plant program | Preserve as long-range project workspace and staged feasibility/design packages |
+| BIZ-07 | Manufacturing handoff and IP release gate | GLOBAL_MANUFACTURING_NETWORK_AND_PRODUCTION_HANDOFF.md; PLATFORM_COMMISSION_AND_IP_RELEASE_POLICY.md | IP workflow scaffold; automatic production/publication enforcement not integrated | Integrate fail-closed gate into creator, listings, vendors and manufacturing |
+
+### E. Customer platform, social discovery and communications
+| ID | Requirement | Evidence found | Status / discrepancy | Next action |
+|---|---|---|---|---|
+| SOCIAL-01 | Tier 1 member/social/science/news/business network | TIER1_SOCIAL_NETWORK_AND_TIER2_BUSINESS_DEVELOPMENT.md; social_marketplace.py | UI prototype; sample cards/browser interactions only | Member identity, persistent feed, moderation, source ingestion and privacy |
+| SOCIAL-02 | Tier 2 protected business development | Tier 2 specification; protected route fails closed | SPECIFIED/BLOCKED | Separate Tier 2 identity, MFA, step-up, roles and audit |
+| SOCIAL-03 | Jobs/tasks marketplace | SOCIAL_MARKETPLACE_JOBS_IMPLEMENTATION.md | Foundation/staged; live job lifecycle unverified | Listing, applications, contracts, milestones, disputes and payments |
+| SOCIAL-04 | Open Discovery Initiative | Prior conversations and Hugging Face Space | Separate project; shared auth/data integration unverified | Preserve as linked initiative; explicit APIs after consent/security |
+| SOCIAL-05 | Email Studio/formal communications | PR #22 universal email branch | STAGED; provider-backed delivery unverified | Provider, domain verification, suppression, consent and send approval |
+| SOCIAL-06 | Human connection, device intent and continuous navigation | PRs #12-16 and related branches | Staged/partially merged in branch chain; main integration unproven | Reconcile PR chain and test real adapters with consent |
+| SOCIAL-07 | Game creator and advanced bidding | PR #24 | STAGED/PROPOSED; no operational marketplace/payment | Keep in catalogue; IP, age/safety, auction and payment review |
+| SOCIAL-08 | Avatar/personality/voice studio | PR #5 closed; branch exists | Merge/live state must be verified; voice not assumed active | Compare merge state and deployed assets |
+
+### F. Health and emergency
+| ID | Requirement | Evidence found | Status / discrepancy | Next action |
+|---|---|---|---|---|
+| SAFE-01 | Personal health/wellness center | PRs #17-18; HEALTH_CENTER_PROGRAM.md | STAGED; not live-verified | Opt-in privacy-first implementation and safety review |
+| SAFE-02 | Critical health-event warning signs | PR #17 | STAGED; not diagnostic | Review false positives/negatives and emergency escalation |
+| SAFE-03 | Emergency call handoff/dispatcher statement | PRs #16/#19 | STAGED; live calling/dispatch not verified | Location consent, explicit confirmation and fail-safe testing |
+| SAFE-04 | Health/emergency profile | PR #20 branch | Closed PR; merge and runtime must be verified | Check merge commit, ancestry and actual deployed route |
+
+### G. Financial/revenue/investment readiness — FUTURE STAGE
+Do not begin this stage until the master audit completion checklist passes.
+
+| ID | Requirement | Evidence found | Status / discrepancy | Next action |
+|---|---|---|---|---|
+| FIN-01 | Funding & Markets page | FUNDING_AND_MARKETS_SPEC.md; funding.html | Non-transactional prototype; no live market data/broker | After audit, build market data, watchlists, research and risk dashboard |
+| FIN-02 | AI Strategy Lab | Funding spec and conversations | SPECIFIED; no model-backed strategy runtime/bots verified | Research agents, reproducible backtests, paper trading, independent review |
+| FIN-03 | Trading bot levels 0-5 | Prior design: candidate, backtest, paper trader, proven, trusted, specialist | SPECIFIED in discussion; no functioning fleet verified | Registry, immutable versions, evidence-based promotion/demotion and kill switch |
+| FIN-04 | Investor training and bot learning | Prior conversations and agent plan | PARTIAL spec; no training/evaluation pipeline | Research curriculum, dataset provenance, simulation and drift monitoring |
+| FIN-05 | Company-first allocations, reserves, exposure/loss limits, emergency shutdown | Prior bot architecture discussions | Concept only; numerical limits unapproved | Define owner-configurable policy; do not assume proposed 2%/5% limits are approved |
+| FIN-06 | Customer-owned income incubation | CUSTOMER_FUNDED_CREATION_AND_INCOME_INCUBATION.md | SPECIFIED; no brokerage connection/execution | Keep accounts external; project funding only after customer withdrawal and explicit authorization |
+| FIN-07 | Stock trading/brokerage | FUNDING_AND_MARKETS_SPEC.md | NOT ENABLED; legal/provider gates open | Research eligible providers and legal classification after prototype and paper tests |
+| FIN-08 | Financial ledger/deposits/withdrawals/payment controls | PAYMENT_SECURITY_AND_FUNDS_FLOW.md | SPECIFIED; complete funds flow not implemented | Accounting-grade ledger and Tier 2 financial operations |
+| FIN-09 | Stripe/vendor/customer settlement | Payment specs and merchant discussions | NOT LIVE; merchant verification, Connect, legal/funds-flow gates remain | Sandbox after approval; no live collection/payout until gates pass |
+| FIN-10 | GreenCo 5% transaction share | PRODUCT_REVENUE_PARTICIPATION.md; revenue_share.py; commission policy | Calculation/test foundation; collection/split settlement not live | SCOPE DISCREPANCY: earlier user wording sought 5% across site transactions and outside-vendor sales using the site; current policy narrows to qualifying covered listings and excludes unrelated income. Resolve agreement scope before activation |
+| FIN-11 | $1M working-bot reference baseline | User clarification in prior conversation | DESIGN REFERENCE ONLY | Never treat as spending budget, funded balance or deposit |
+| FIN-12 | Broad currencies/payment methods; possible future Bitcoin | Prior request | Desired direction; provider capability unverified | Assess rails after Stripe/legal design; crypto separately reviewed |
+
+### H. Security, IP, privacy and operations
+| ID | Requirement | Evidence found | Status / discrepancy | Next action |
+|---|---|---|---|---|
+| SEC-01 | Two-tier permissions and tenant isolation | Authentication/data security specs | SPECIFIED/PARTIAL; Tier 2/customer auth incomplete | Cross-tenant and role-enforcement tests on all APIs |
+| SEC-02 | Independent IP/security reviewer | INDEPENDENT_SECURITY_AND_IP_CLEARANCE.md; ip_guard_service.py; ip-clearance.html | Workflow scaffold; separate reviewer service not live | Deploy separately, least privilege, connect fail-closed release gate |
+| SEC-03 | Retention/deletion/privacy/audit/backups | Security audit docs | PARTIAL; retention and restore evidence open | Policy, restore drill, export/deletion and incident runbooks |
+| SEC-04 | Complaint reporting/evidence | complaint_reporting.py and UI | Implemented behind disabled flag; malware scan/rate limit/privacy gates open | Keep intake disabled until controls pass |
+| SEC-05 | CodeQL/Dependabot/secret scanning | Workflow/config docs | Some automation configured; candidate-specific results/history scanning open | Run on consolidated candidate |
+| SEC-06 | Monitoring/recovery/backups | Render monitor and infrastructure spec | Some monitoring tests; full recovery/restore not proven | Verify health, queue recovery, DB restore and alerts |
+| SEC-07 | Render deployment/database durability | Release/development logs | Main/live commit discrepancy previously recorded; health path blank; Free DB expiry previously reported as 2027-01-01 | Refresh current deployment, health path, DB expiry and live routes |
+
+## 4. Branch and pull-request reconciliation
+Default branch main is now at commit 7494f501ce2e87e6c1a1edf83b70697203ddd441 (the master audit rule/register and README links). Render's latest observed live deployment remains commit adf890145e3d02b17b464e57754a200738d15957. Auto-deploy is configured for commits to main, but the documentation-only commits had not appeared in Render deploy history at the time of this check. This reinforces the deployment-sync discrepancy.
+
+The GitHub PR API confirms these exact merge states:
+- #33 central connector/completion audit — open draft; head feature/final-program-readiness-and-central-connector; base feature/business-operations-custom-development. Not merged to main.
+- #32 secure transport hardening — merged into feature/business-operations-custom-development, not main.
+- #31 secure federation communications — merged into feature/business-operations-custom-development, not main.
+- #30 Business Matrix settings — merged into feature/plant-marketplace-automation, not main.
+- #29 plant marketplace automation — merged into feature/creator-agent-global-automation, not main.
+- #28 CAD/visual creator and plant automation — closed WITHOUT merge. Its feature branch remains and must be reconciled manually into the intended stack; do not treat the PR as integrated.
+- #27 Creator Agent global automation — merged into feature/business-operations-custom-development, not main.
+- #26 business operations/custom development — open draft; base feature/governed-code-agent-evolution. Not merged to main.
+- #25 governed code-agent evolution — open draft; base feature/game-creator-advanced-bidding.
+- #24 game creator/advanced bidding — open draft; base feature/universal-email-service.
+- #22 universal email service — open draft; base feature/emergency-dispatch-script.
+- #21 emergency-dispatch integration — open draft; base main.
+- #20 personal Concierge/emergency profile — merged into feature/emergency-dispatch-script, not main.
+- #19 emergency dispatcher statement — closed WITHOUT merge.
+- #18 health center, #17 critical health detection and #16 emergency call handoff — open draft chain, not main.
+- #15 adaptive learning — open draft; #14 device intent bridge — open non-draft; #13 human-connection conversation — open non-draft. All are stacked and not merged to main.
+- #12 continuous Concierge navigation — closed WITHOUT merge.
+- #11 governed self-evolution scaffold — open, not merged to main.
+- #10 security/auth design correction — merged to main as commit de0f2a2217ebc0ed73309e2409b34669480ac850.
+- #5 avatar studio — merged to main as part of commit ae7d3293c63d9dc4d9b3b6ae918e8fe237e4fb1e.
+- #4 visual overhaul — merged to main.
+- #3 growth AI integration — merged to main, but its browser-local demos do not equal a live autonomous AI platform.
+- #2 growth AI collaboration/revenue — closed WITHOUT merge.
+- Dependabot PRs #6-9 and #23 are open and require routine dependency review.
+
+Important: a PR merged into another feature branch is not merged into main. A closed PR without merged_at is not integrated. Branches are heavily stacked; do not merge all into main or close them blindly. Reconstruct the intended ancestry, reconcile the unmerged #28/#19/#12/#2 work, resolve duplicates/conflicts and run one consolidated regression/security candidate.
+ 
+## 5. Financial platform target architecture after audit
+1. Financial Home: owner/customer separation, authorized balances only, activity, realized/unrealized P&L labels, cash flow, fees, reserves and risk.
+2. Markets: stock/ETF research, market data, watchlists, charts, news/events and timestamps.
+3. AI Strategy Lab: hypotheses, data provenance, backtests, benchmarks, walk-forward validation, paper trading, risk scorecards and independent review.
+4. Bot Operations: registry, strategy versions, Level 0-5 progression, permissions, paper/live status, limits, kill switch and audit history.
+5. Investor/Owner Training: market mechanics, simulation, strategy evaluation and risk education.
+6. Product Funding: customer-owned project budgets/milestones, separate from investment accounts and GreenCo operating funds.
+7. Financial Administration (Tier 2): merchant configuration, ledger, reconciliation, refunds/disputes, approved payouts, commission reports and audit.
+
+### Bot progression
+- Level 0 — candidate idea; no orders.
+- Level 1 — reproducible historical backtest only.
+- Level 2 — forward paper trading; simulated only.
+- Level 3 — evidence-backed, independently reviewed paper strategy; still no live orders.
+- Level 4 — eligible for separately approved limited live pilot only after legal/provider/security gates.
+- Level 5 — specialist strategy with ongoing monitoring and explicit per-bot/per-account permissions; never unrestricted autonomy.
+
+Promotion requires pre-defined metrics, adequate sample size, out-of-sample/walk-forward results, realistic costs/slippage, drawdown/tail-risk, liquidity/exposure checks, independent review and explicit human approval. Failed strategies remain recorded.
+
+### Financial safeguards
+No GreenCo custody, pooled customer capital or brokerage passwords. Customer-owned accounts remain under customer control. No trading or transfers without explicit authorization and lawful/provider-supported access. No guaranteed returns/income. Live securities activity and compensated personalized advice require legal/regulatory classification and appropriate providers. Bot outages, gaps, drift and rejected orders need monitoring and safe behavior. The $300 cap and no-spending-without-approval rule remain controlling; $1M is a reference target only.
+
+## 6. Master audit completion checklist
+- [ ] Reconcile all available prior conversations, corrections and superseded decisions.
+- [ ] Give every requirement a stable ID and authoritative source.
+- [ ] Review every relevant branch/PR, ancestry, merge state and duplicate/conflicting implementation.
+- [ ] Reconcile each feature with source files, API integration and feature flags.
+- [ ] Run full regression suite on one consolidated candidate commit.
+- [ ] Run CodeQL, dependency review, secret scanning and security checks on that exact candidate.
+- [ ] Test tenant isolation, owner authentication and secure federation with two synthetic companies.
+- [ ] Verify database durability, backup/restore, retention and operational monitoring.
+- [ ] Verify Render deployment commit, health path and live routes.
+- [ ] Resolve the 5% commission scope discrepancy and record final owner-approved agreement policy.
+- [ ] Verify independent IP reviewer and fail-closed release gate integration.
+- [ ] Mark each feature implemented/tested/integrated/deployed/live-verified or explicitly blocked.
+- [ ] Obtain owner review of the completed discrepancy register before Financial Page implementation.
+
+## 7. Operating rule
+This register is not a declaration that listed features are complete. New instructions must receive a work-item ID or be recorded as a superseding decision and reconciled using MASTER_AUDIT_DISCREPANCY_RULE.md. Do not begin Financial Page/Investment Platform implementation until Section 6 is complete or the owner explicitly changes the sequence.
+
+
+## 8. Latest audit discrepancy discovered — December 4
+The staged central-connector candidate was previously reported as passing 369 tests on code commit cf25b735. Subsequent integration changes added central federation worker/route behavior and additional tests. The newer PR #33 head 4863a912 passed CodeQL run #124 but the full test run #691 failed: 373 tests ran, with one failure in owner peer registration (expected HTTP 201, received HTTP 404). A follow-up commit 0a6e845 added an explicit same-origin Origin header to that test, but no workflow result for that exact commit was available at the time of this update. Do not report the latest candidate as passing until CI is rerun and green.
+
+The branch's current code still advertises the federation worker as disabled by default, not separately deployed, and without live peer registration. DNS rebinding/public-IP egress validation also remains a release gate. The successful 369-test result is historical evidence for an earlier code commit, not proof of the current candidate.
+
+
+## 9. December 4, 2026 — corrected CI and current release evidence
+
+- PR #33 corrected candidate `0a6e845822dff300918002dde9334e7ba8b2a270`: full GitHub Actions test run #697 (`47236930924`) **passed**; CodeQL run #130 (`47236930914`) **passed**. This resolves the prior verification-gap note for that exact candidate. The earlier failing run #691 on `4863a912` remains historical and must not be confused with the corrected candidate.
+- PR #33 remains a staged feature PR, not a main-branch or production release. Its passing CI does not activate the federation worker or prove real remote company-to-company communication.
+- Current GitHub main head: `295a6e1417baf9631ba18062e5906b2631618826`. Latest observed Render live commit: `adf890145e3d02b17b464e57754a200738d15957`. Main is ahead of the deployed service; the service is not confirmed to contain the latest main source.
+- Render auto-deploy is enabled, but the deployment history has not caught up to main. Do not trigger a duplicate manual deploy while auto-deploy is enabled. Diagnose the repository webhook/connection in the Render Dashboard and verify the exact deployed commit after synchronization.
+- Direct public inspection of `/health` and `/api/status` was unavailable in the current inspection environment. Do not infer live route, OAuth, database, or worker health from CI.
+- The Render health-check path remains blank and needs owner-side Dashboard configuration to `/health`.
+- Feature branch reconciliation remains incomplete. The Creator Agent/plant/business-matrix/secure-communications stack is distributed across PRs #26/#27/#29/#30/#31/#32 and related branches; PR #33 is stacked on the business-operations branch. Do not merge a child or parent alone without reviewing the combined ancestry and latest CI.
+- PR #28 was explicitly superseded by PR #27 (duplicate CAD/visual-creator form options intentionally not separately retained). PR #12 and #19 were closed without merge; their navigation and emergency dispatcher-statement requirements must be recovered only from a later integrated candidate or reimplemented in a safe branch, not presumed present.
+- Outstanding owner/external gates remain: configure and verify OAuth credentials, confirm database backup/restore and durability, set health check, perform two-tenant federation integration and egress security tests, configure and deploy the independent IP reviewer/release gate, finish customer authentication/workspaces, resolve the platform-wide 5% commercial agreement scope, and complete vendor/payment/legal reviews.
+- Financial Page/Investment Platform remains deferred until the master checklist is genuinely complete. No trading, customer funds custody, payment capture, transfers, or spending authority is enabled.
+
+
+## 10. December 4, 2026 — verified PR ancestry and integration disposition
+
+The PR graph is now mapped through GitHub's actual head/base refs and merge states. The consolidated branch is a descendant chain, not a collection of independent PRs:
+
+- PR #13 (human-connection conversation) and PR #11 (governed self-evolution proposal controls) are open direct-to-main branches. Their modules are also present in the consolidated feature branch; do not merge them independently until the consolidated candidate is resolved.
+- PR #14 → #15 → #16 → #17 → #18 → #19 form the staged device/adaptive-learning/emergency/health chain. PR #19 was closed unmerged, but its branch is the base of PR #21; its emergency dispatcher statement must be evaluated in the consolidated tree, not assumed absent.
+- PR #20 was merged into the PR #19 emergency-dispatch branch and is therefore included in the PR #21 / consolidated ancestry.
+- PR #21 is a 131-commit, 76-file consolidated member-platform PR to main, but GitHub reports mergeable=false. Its latest head is `46ec14c38fcb5c614c7dd6fe563dca14c3fcf9ff`; tests and CodeQL runs associated with that candidate passed. PR #21 is not merged.
+- PR #22 → #24 → #25 → #26 continue the stacked sequence for Greenmail, Game Creator/Advanced Bidding, governed code-agent evolution and Business Operations.
+- PR #27 (Creator Agent) was merged into PR #26's Business Operations branch. PR #29 and #30 were merged into their own stacked feature branches, but the Creator Agent/Business Matrix/Plant Automation source is present in the consolidated PR #33/#34 tree; PR #27's body records those integrated capabilities. PR #28 was explicitly superseded by PR #27.
+- PR #31 and #32 (secure federated communications and HTTPS hardening) were merged into the PR #26 Business Operations branch, not main.
+- PR #33 (central connector and final audit) is stacked on PR #26. Its candidate `0a6e845` passed tests #697 and CodeQL #130, but its later head `d1d2c259` plus log commit `b05f043` has no confirmed exact-head CI. PR #33 remains open/draft.
+- PR #34 is a separate consolidated-review PR from the same latest branch directly to main. It currently has 344 commits, 123 changed files, and GitHub reports mergeable=false. The main-vs-feature comparison identifies overlapping edits in `README.md` and `CURRENT_RELEASE_STATUS.md`, plus the two main-only audit documents. Those conflicts must be deliberately reconciled; do not merge blindly.
+- PR #12 was closed unmerged, but the navigation/widget requirement is represented in the consolidated branch through `concierge_navigation.py` and `concierge-widget.html`. PR #19 was closed unmerged, but its emergency statement work is carried through the PR #21 branch ancestry. PR #2 was closed unmerged; PR #3's merged growth/demo integration is the retained mainline demonstration path.
+- Dependabot PRs #6–#9 and #23 remain open and require individual compatibility/security review; no automatic dependency merge is authorized.
+
+### Current exact-head verification
+
+- Main head `295a6e1`: tests #699, CodeQL #132 and monitor #47 passed. These runs are associated with that main commit; they do not test the unmerged consolidated branch.
+- PR #33 corrected head `0a6e845`: tests #697 and CodeQL #130 passed.
+- PR #33/34 current head `b05f043`: no workflow runs found for the exact commit. Its source includes ten commits beyond `0a6e845`, including `automation_capabilities.py` and related app/business-operations changes.
+- PR #34 is blocked on mergeability and current-head verification. Resolve conflicts, run tests/CodeQL on the exact merged candidate, then conduct tenant isolation, federation, release-gate and live environment acceptance tests.
+
+### Release state
+
+The reconciliation inventory is materially more complete, but the audit remains OPEN. Render mainline deployment is stale, health-check path is blank, the consolidated branch is not merged, current consolidated-head CI is not confirmed, and owner/external activation gates remain. Financial Page/Investment Platform stays deferred until those gates are resolved or the owner explicitly changes the sequence.
