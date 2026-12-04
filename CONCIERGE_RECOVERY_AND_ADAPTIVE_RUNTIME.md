@@ -11,8 +11,8 @@ Portable recovery archives for a member's assigned Concierge, plus resource-awar
 - Restore is bound to the expected member User ID and requires an affirmative device-confirmation result from the caller.
 - Passwords, sessions, tokens, API keys, private keys, payment details, passkey credentials and biometric templates are excluded recursively.
 - Device assessment uses available RAM, free storage, logical CPU cores and network availability. Workloads are assigned local, cloud or deferred execution.
-- Restore is staged only. It does not overwrite a live profile, reactivate licenses, restore payment credentials, or activate a device.
-- The member portal provides a button to generate and download the encrypted archive, plus a separate archive inspection workflow.
+- Restore inspection is staged first. After a second explicit confirmation and password check, the apply endpoint can restore supported profile preferences only. It does not overwrite identity, reactivate licenses, restore commercial/payment records, or activate a device.
+- The member portal provides a button to generate and download the encrypted archive, plus archive inspection and explicit profile-preference restore controls.
 - A cloud storage adapter contract is provided, but no provider is connected; the member downloads the archive and then saves it to their chosen cloud drive manually.
 
 ## Integration functions
@@ -21,6 +21,7 @@ Portable recovery archives for a member's assigned Concierge, plus resource-awar
 - assess_device(device_profile)
 - plan_execution(device_profile, workloads)
 - restore_package(package, recovery_secret, expected_user_id, device_confirmed, device_profile, workloads)
+- POST /api/member/recovery/restore/apply — applies only supported profile preferences after explicit confirmation and password re-check
 
 ## Release limitations
 - The current member export includes profile/preferences, identity summary, license records and the latest 100 commercial attribution events. It does not include every project file, generated artifact, secure message history, database dump or hosted AI model.
