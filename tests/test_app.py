@@ -218,6 +218,32 @@ class ConciergeHTTPTests(unittest.TestCase):
             enqueue.assert_called_once_with(company_id, message)
             connection.close()
 
+    def test_federation_queue_status_is_owner_only_and_metadata_only(self):
+        rows = [{"queue_id": 1, "message_id": "22222222-2222-4222-8222-222222222222", "status": "queued", "attempts": 0}]
+        with patch.object(Handler, "authorized", return_value=True), patch.object(app.central_federation_worker, "list_deliveries", return_value=rows) as listing:
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("GET", "/api/admin/federation/queue?status=queued&limit=25")
+            response = connection.getresponse()
+            data = json.loads(response.read())
+            self.assertEqual(response.status, 200)
+            self.assertEqual(data["deliveries"], rows)
+            listing.assert_called_once_with("queued", 25)
+            connection.close()
+
+    def test_federation_dead_letter_retry_requires_owner_and_active_peer(self):
+        company_id = "11111111-1111-4111-8111-111111111111"
+        message_id = "22222222-2222-4222-8222-222222222222"
+        delivery = {"message_id": message_id, "status": "queued"}
+        with patch.object(Handler, "authorized", return_value=True), patch.object(app.central_federation_worker, "retry_dead_letter", return_value=delivery) as retry:
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("POST", "/api/admin/federation/peers/" + company_id + "/messages/" + message_id + "/retry")
+            response = connection.getresponse()
+            data = json.loads(response.read())
+            self.assertEqual(response.status, 200)
+            self.assertEqual(data["delivery"], delivery)
+            retry.assert_called_once_with(company_id, message_id)
+            connection.close()
+
     def test_creator_studio_page_is_served_with_capability_disclosures(self):
         status, _, body = self.get("/creator-studio")
         page = body.decode("utf-8")
