@@ -165,6 +165,10 @@ class SandboxRunnerTests(unittest.TestCase):
             def __init__(self, exit_code):
                 self.exit_code = exit_code
 
+        class FakeNetworkPolicy:
+            def __init__(self, type):
+                self.type = type
+
         class FakeSandboxes:
             async def create(self, **kwargs):
                 calls["create"] = kwargs
@@ -193,6 +197,7 @@ class SandboxRunnerTests(unittest.TestCase):
         sandbox_module = types.ModuleType("render.sandbox")
         sandbox_module.SandboxExecOutput = FakeOutput
         sandbox_module.SandboxExecExit = FakeExit
+        sandbox_module.NetworkPolicy = FakeNetworkPolicy
 
         with patch.object(sandbox_runner, "status", return_value={"enabled": True}), \
              patch.dict(sys.modules, {"render": render_module, "render.sandbox": sandbox_module}):
@@ -200,7 +205,7 @@ class SandboxRunnerTests(unittest.TestCase):
 
         self.assertEqual(result["status"], "passed")
         self.assertEqual(result["output"], "hello from isolated execution\n")
-        self.assertEqual(calls["create"]["network_policy"], "deny-all")
+        self.assertEqual(calls["create"]["network_policy"].type, "deny-all")
         self.assertEqual(calls["copy"][2], "/tmp/main.py")
         self.assertIn("timeout -k 2", calls["command"])
         self.assertEqual(calls["terminated"], "sbx-test")
