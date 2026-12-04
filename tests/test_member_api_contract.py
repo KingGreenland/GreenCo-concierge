@@ -61,6 +61,13 @@ class MemberApiContractTests(unittest.TestCase):
         self.assertIn("Physical plant and machine control", page)
         self.assertIn("Automatic production deployment", page)
         self.assertIn("Plant Automation is OFF by default", page)
+        for field in ("multi_link_enabled", "relay_discovery_enabled",
+                      "relay_upload_opt_in", "allow_metered",
+                      "boost_duration_seconds", "relay_upload_limit_mbps"):
+            self.assertIn('name="' + field + '"', page)
+        self.assertIn('id="connectivity-feature-settings"', page)
+        self.assertIn("No native GreenCo voice runtime is connected", page)
+        self.assertIn("Continuous/background learning", page)
 
     def test_server_enforces_member_feature_settings(self):
         app = (ROOT / "app.py").read_text(encoding="utf-8")
