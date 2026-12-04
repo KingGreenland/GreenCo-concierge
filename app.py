@@ -949,6 +949,9 @@ class Handler(BaseHTTPRequestHandler):
         admin_license_grant_match = re.fullmatch(r"/api/admin/members/([0-9a-fA-F-]{36})/licenses", path)
         admin_license_status_match = re.fullmatch(r"/api/admin/members/([0-9a-fA-F-]{36})/licenses/([0-9a-fA-F-]{36})", path)
         if admin_license_grant_match or admin_license_status_match:
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
             if not self.authorized():
                 self.json_response(401, {"error": "Administrator authentication required"})
                 return
