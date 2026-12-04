@@ -238,10 +238,12 @@ class Handler(BaseHTTPRequestHandler):
                 if not member_accounts.get_member(target_member):
                     self.json_response(404, {"error": "Member account not found"})
                     return
+                member_identity.initialize()
                 member_commercial.initialize()
                 self.json_response(200, {
                     "licenses": member_commercial.list_licenses(target_member),
                     "billing_events": member_commercial.list_commercial_events(target_member),
+                    "identity_events": member_identity.list_events(target_member),
                     "payments_enabled": False,
                     "payouts_enabled": False,
                 })
