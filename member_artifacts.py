@@ -1,0 +1,195 @@
+"""Encrypted, tenant-isolated member artifact storage.
+
+Uploads are scanned before encryption or persistence. The scanner and encryption
+key are mandatory; failure is closed. Artifacts are immutable versions identified
+by UUID and are never executed or served inline.
+"""
+from __future__ import annotations
+
+import base64
+import hashlib
+import os
+import uuid
+from cryptography.fernet import Fernet, InvalidToken
+
+import database
+import artifact_security
+
+MAX_ARTIFACT_BYTES = artifact_security.MAX_ARTIFACT_BYTES
+MAX_VERSIONS_PER_FILE = 100
+
+
+class MemberArtifactError(ValueError):
+    """Invalid member artifact request."""
+
+
+class ArtifactEncryptionUnavailable(RuntimeError):
+    """The dedicated member artifact encryption key is unavailable."""
+
+
+class ArtifactIntegrityError(RuntimeError):
+    """Stored ciphertext or metadata failed integrity verification."""
+
+
+def _member_id(value):
+    try:
+        return str(uuid.UUID(str(value)))
+    except (ValueError, TypeError, AttributeError):
+        raise MemberArtifactError("A valid signed-in member is required.") from None
+
+
+def _fernet():
+    key = os.environ.get("MEMBER_ARTIFACT_ENCRYPTION_KEY", "").strip()
+    if not key:
+        raise ArtifactEncryptionUnavailable(
+            "Member artifact encryption is not configured; uploads remain blocked."
+        )
+    try:
+        return Fernet(key.encode("ascii"))
+    except (ValueError, UnicodeEncodeError):
+        raise ArtifactEncryptionUnavailable(
+            "Member artifact encryption key is invalid; uploads remain blocked."
+        ) from None
+
+
+def decode_content(value):
+    if not isinstance(value, str) or not value:
+        raise MemberArtifactError("Artifact content must be base64 text.")
+    if len(value) > ((MAX_ARTIFACT_BYTES + 2) // 3) * 4:
+        raise MemberArtifactError("Artifact exceeds the upload size limit.")
+    try:
+        raw = base64.b64decode(value, validate=True)
+    except (ValueError, base64.binascii.Error):
+        raise MemberArtifactError("Artifact content is not valid base64.") from None
+    if not raw or len(raw) > MAX_ARTIFACT_BYTES:
+        raise MemberArtifactError("Artifact is empty or exceeds the upload size limit.")
+    return raw
+
+
+def initialize():
+    with database.connection() as conn:
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS member_artifacts (
+                artifact_id UUID PRIMARY KEY,
+                member_id UUID NOT NULL REFERENCES member_accounts(member_id) ON DELETE CASCADE,
+                filename VARCHAR(180) NOT NULL,
+                filename_key VARCHAR(180) NOT NULL,
+                version_number INTEGER NOT NULL CHECK (version_number > 0),
+                media_type VARCHAR(120) NOT NULL,
+                byte_length BIGINT NOT NULL CHECK (byte_length > 0),
+                sha256 CHAR(64) NOT NULL,
+                scan_status VARCHAR(16) NOT NULL CHECK (scan_status = 'clean'),
+                encrypted_content BYTEA NOT NULL,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                UNIQUE(member_id, filename_key, version_number)
+            )
+        """)
+        conn.execute("""
+            CREATE INDEX IF NOT EXISTS member_artifacts_owner_created_idx
+            ON member_artifacts(member_id, created_at DESC)
+        """)
+        conn.execute("""
+            CREATE INDEX IF NOT EXISTS member_artifacts_version_idx
+            ON member_artifacts(member_id, filename_key, version_number DESC)
+        """)
+
+
+def _metadata(row):
+    return {
+        "artifact_id": str(row["artifact_id"]),
+        "filename": row["filename"],
+        "version_number": int(row["version_number"]),
+        "media_type": row["media_type"],
+        "byte_length": int(row["byte_length"]),
+        "sha256": row["sha256"].strip(),
+        "scan_status": row["scan_status"],
+        "created_at": row["created_at"],
+    }
+
+
+def create_artifact(member_id, filename, media_type, data):
+    owner = _member_id(member_id)
+    encryptor = _fernet()
+    inspected = artifact_security.inspect_upload(filename, media_type, data)
+    if inspected["media_type"] == "application/octet-stream":
+        raise MemberArtifactError("Unclassified binary files are not accepted.")
+    encrypted = encryptor.encrypt(data)
+    filename_key = inspected["filename"].casefold()
+    artifact_id = str(uuid.uuid4())
+    with database.connection() as conn:
+        # Serialize version assignment for the same owner and normalized filename.
+        lock_key = owner + ":" + filename_key
+        conn.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (lock_key,))
+        row = conn.execute("""
+            SELECT COALESCE(MAX(version_number), 0) AS latest
+            FROM member_artifacts
+            WHERE member_id=%s AND filename_key=%s
+        """, (owner, filename_key)).fetchone()
+        version = int(row["latest"]) + 1
+        if version > MAX_VERSIONS_PER_FILE:
+            raise MemberArtifactError("This file has reached its retained version limit.")
+        stored = conn.execute("""
+            INSERT INTO member_artifacts(
+                artifact_id, member_id, filename, filename_key, version_number,
+                media_type, byte_length, sha256, scan_status, encrypted_content
+            ) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,'clean',%s)
+            RETURNING artifact_id, filename, version_number, media_type,
+                      byte_length, sha256, scan_status, created_at
+        """, (
+            artifact_id, owner, inspected["filename"], filename_key, version,
+            inspected["media_type"], inspected["byte_length"], inspected["sha256"], encrypted,
+        )).fetchone()
+    return _metadata(stored)
+
+
+def list_artifacts(member_id):
+    owner = _member_id(member_id)
+    with database.connection() as conn:
+        rows = conn.execute("""
+            SELECT artifact_id, filename, version_number, media_type, byte_length,
+                   sha256, scan_status, created_at
+            FROM member_artifacts
+            WHERE member_id=%s
+            ORDER BY created_at DESC, filename_key, version_number DESC
+            LIMIT 500
+        """, (owner,)).fetchall()
+    return [_metadata(row) for row in rows]
+
+
+def get_artifact(member_id, artifact_id):
+    owner = _member_id(member_id)
+    try:
+        identifier = str(uuid.UUID(str(artifact_id)))
+    except (ValueError, TypeError, AttributeError):
+        raise MemberArtifactError("Artifact identifier is invalid.") from None
+    with database.connection() as conn:
+        row = conn.execute("""
+            SELECT artifact_id, filename, version_number, media_type, byte_length,
+                   sha256, scan_status, created_at, encrypted_content
+            FROM member_artifacts WHERE member_id=%s AND artifact_id=%s
+        """, (owner, identifier)).fetchone()
+    if row is None:
+        return None
+    try:
+        raw = _fernet().decrypt(bytes(row["encrypted_content"]))
+    except (InvalidToken, TypeError, ValueError):
+        raise ArtifactIntegrityError("Stored artifact could not be decrypted.") from None
+    digest = hashlib.sha256(raw).hexdigest()
+    if len(raw) != int(row["byte_length"]) or digest != row["sha256"].strip():
+        raise ArtifactIntegrityError("Stored artifact failed its integrity check.")
+    return {"metadata": _metadata(row), "content": raw}
+
+
+def delete_artifact(member_id, artifact_id):
+    owner = _member_id(member_id)
+    try:
+        identifier = str(uuid.UUID(str(artifact_id)))
+    except (ValueError, TypeError, AttributeError):
+        raise MemberArtifactError("Artifact identifier is invalid.") from None
+    with database.connection() as conn:
+        row = conn.execute("""
+            DELETE FROM member_artifacts
+            WHERE member_id=%s AND artifact_id=%s
+            RETURNING artifact_id
+        """, (owner, identifier)).fetchone()
+    return str(row["artifact_id"]) if row else None
