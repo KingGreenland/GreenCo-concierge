@@ -72,6 +72,8 @@ def _measure_frame(frame: bytes) -> dict:
         "mean_blue": mean_rgb[2],
         "mean_saturation": sum(saturation) / pixels,
         "edge_contrast": (sum(horizontal) + sum(vertical)) / (len(horizontal) + len(vertical)),
+        "edge_contrast_p90": _percentile(horizontal + vertical, 0.90),
+        "edge_contrast_p99": _percentile(horizontal + vertical, 0.99),
         "fine_detail_residual": sum(detail_residual) / len(detail_residual),
     }
 
