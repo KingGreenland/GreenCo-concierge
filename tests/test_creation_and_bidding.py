@@ -77,11 +77,31 @@ class GameReleaseAndRevenueTests(unittest.TestCase):
 
     def test_greenmail_commission_preview_uses_five_percent_of_settled_net(self):
         result = calculate_greenmail_commission({'settlement_confirmed':True, 'gross_sales':'10000', 'sales_tax':'700', 'refunds':'200', 'platform_store_fees':'300', 'payment_processing_fees':'100', 'currency':'USD'})
-        self.assertEqual(result['settled_net_receipts'], '8700.00')
-        self.assertEqual(result['greenco_commission'], '435.00')
-        self.assertEqual(result['creator_net_before_other_contractual_adjustments'], '8265.00')
+        self.assertEqual(result['settled_net_receipts'], '9100.00')
+        self.assertEqual(result['greenco_commission'], '455.00')
+        self.assertEqual(result['creator_net_before_other_contractual_adjustments'], '8645.00')
         self.assertFalse(result['automatic_collection'])
         self.assertFalse(result['automatic_payout'])
+
+    def test_commission_preview_does_not_deduct_processor_fees_and_uses_currency_precision(self):
+        usd = calculate_greenmail_commission({
+            "settlement_confirmed": True, "gross_sales": "100", "sales_tax": "5",
+            "refunds": "0", "platform_store_fees": "10",
+            "payment_processing_fees": "2", "currency": "USD",
+        })
+        self.assertEqual(usd["commissionable_settled_receipts"], "95.00")
+        self.assertEqual(usd["greenco_commission"], "4.75")
+        self.assertEqual(usd["fees_disclosed_separately"]["payment_processing_fees"], "2.00")
+        jpy = calculate_greenmail_commission({
+            "settlement_confirmed": True, "gross_sales": "1000", "sales_tax": "0",
+            "refunds": "0", "currency": "JPY", "currency_exponent": 0,
+        })
+        self.assertEqual(jpy["greenco_commission"], "50")
+        kwd = calculate_greenmail_commission({
+            "settlement_confirmed": True, "gross_sales": "10.000", "sales_tax": "0",
+            "refunds": "0", "currency": "KWD", "currency_exponent": 3,
+        })
+        self.assertEqual(kwd["greenco_commission"], "0.500")
 
     def test_commission_preview_requires_settlement_and_rejects_invalid_deductions(self):
         with self.assertRaises(GameReleaseError):
