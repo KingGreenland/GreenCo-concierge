@@ -46,3 +46,15 @@ Tests do not deploy, connect cloud storage, start paid resources or restore live
 - If no authorized provider is exposed, offer a local download/export fallback and let the member connect a provider later. Never silently upload or assume that a signed-in phone account grants GreenCo permission.
 - Platform support must be implemented separately for iOS, Android and desktop/web. Browser-only code cannot reliably enumerate every signed-in phone account; the operating system picker is the portable permission boundary.
 - Quarterly archive delivery remains inactive until provider authorization, refresh-token handling (where applicable), scheduler configuration, retry/notification behavior and end-to-end tests are complete.
+
+
+## First-time cloud authorization and rolling archive retention (approved requirements)
+- When the first recovery ZIP is ready for delivery, prompt the member to sign in to the selected cloud provider through its official authorization flow (OAuth/system provider picker as supported). Do not ask the member to give GreenCo their cloud password.
+- Request only the minimum permissions needed to create, list and delete GreenCo recovery archives in the selected app folder. Prefer provider app-folder scopes or a dedicated GreenCo Recovery folder; do not request broad drive access when a narrower scope is available.
+- After the member grants access, retain the provider's revocable authorization securely (encrypt refresh tokens at rest; never place tokens in ZIP archives, browser storage, logs or client-visible responses). Reuse the authorization for subsequent scheduled uploads until it expires, is revoked, or the provider requires re-consent.
+- If authorization expires, is revoked, or upload permission fails, pause automatic delivery and ask the member to reconnect. Never fall back to silently uploading elsewhere.
+- Retain the two newest successfully uploaded and verified GreenCo recovery ZIP archives per member/device recovery stream. Upload the new archive, verify provider confirmation and file integrity/metadata, then delete only older GreenCo-generated recovery archives beyond the newest two.
+- Never delete an older valid archive before the new upload has been confirmed successful. If upload or verification fails, preserve existing archives and report the failure.
+- Deletion must be limited to files created and tracked by this Concierge in its dedicated recovery folder (using provider file IDs and ownership metadata); never delete user photos, documents, folders or unrelated cloud files. Where provider APIs offer trash rather than permanent deletion, use the provider's documented safe deletion behavior and disclose it in the UI.
+- Show the member the destination, last successful upload, retained archive count, and any deletion/authorization failure. Provide a disconnect/revoke control and a manual download fallback.
+- These are requirements only until provider adapters, encrypted token storage, scheduler, upload verification, retention cleanup and cross-provider tests are implemented. No automatic cloud access or deletion is active yet.
