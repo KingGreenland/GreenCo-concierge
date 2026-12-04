@@ -69,5 +69,14 @@ class ConciergeEvolutionTests(unittest.TestCase):
             evolution.validate_preferences({"conversation": {"political_affiliation": "x"}})
 
 
+
+    def test_enum_preferences_reject_non_string_and_unhashable_values(self):
+        for invalid in (None, 1, True, [], {}, ["warm"]):
+            with self.subTest(invalid=invalid):
+                with self.assertRaises(ValueError):
+                    evolution.validate_preferences({
+                        "conversation": {"tone": invalid},
+                    })
+
 if __name__ == "__main__":
     unittest.main()
