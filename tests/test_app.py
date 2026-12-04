@@ -48,6 +48,7 @@ class ConciergeHTTPTests(unittest.TestCase):
         with (
             patch.object(Handler, "same_origin_request", return_value=True),
             patch.object(Handler, "member_id", return_value=None),
+            patch.object(app.member_accounts, "initialize"),
         ):
             status, _, body = self.post("/api/member/concierge/handoff", {
                 "handoff_type": "program_plan",
