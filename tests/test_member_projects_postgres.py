@@ -28,8 +28,13 @@ class MemberProjectPostgresIntegrationTests(unittest.TestCase):
         with database.connection() as conn:
             conn.execute("DELETE FROM member_projects")
             conn.execute("DELETE FROM member_accounts")
-            conn.execute("INSERT INTO member_accounts(member_id) VALUES (%s), (%s)",
-                         (self.member_a, self.member_b))
+            conn.execute("""
+                INSERT INTO member_accounts(member_id, email, password_hash, full_name)
+                VALUES (%s, %s, %s, %s), (%s, %s, %s, %s)
+            """, (
+                self.member_a, f"{self.member_a}@example.test", "test-hash", "Synthetic A",
+                self.member_b, f"{self.member_b}@example.test", "test-hash", "Synthetic B",
+            ))
 
     def test_concurrent_schema_initialization_is_serialized(self):
         schema = "greenco_init_" + uuid.uuid4().hex
