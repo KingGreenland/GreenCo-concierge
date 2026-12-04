@@ -83,6 +83,18 @@ class MemberArtifactPostgresTests(unittest.TestCase):
                 )
         self.assertEqual(member_artifacts.list_artifacts(self.member_a), [])
 
+    def test_per_member_file_count_quota_is_enforced(self):
+        with patch("artifact_security.scan_with_clamd", return_value="clean"):
+            with patch.object(member_artifacts, "MAX_ARTIFACTS_PER_MEMBER", 1):
+                member_artifacts.create_artifact(
+                    self.member_a, "first.txt", "text/plain", b"first"
+                )
+                with self.assertRaises(member_artifacts.MemberArtifactError):
+                    member_artifacts.create_artifact(
+                        self.member_a, "second.txt", "text/plain", b"second"
+                    )
+        self.assertEqual(len(member_artifacts.list_artifacts(self.member_a)), 1)
+
     def test_unclassified_binary_type_is_rejected_before_scanning(self):
         with patch("artifact_security.scan_with_clamd") as scanner:
             with self.assertRaises(member_artifacts.MemberArtifactError):
