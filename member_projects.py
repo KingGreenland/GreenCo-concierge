@@ -38,6 +38,7 @@ TRANSITIONS = {
 }
 CUSTOMER_APPROVAL_REQUIRED = {"approved", "delivered"}
 EXTERNAL_ACTIONS_ENABLED = False
+INITIALIZE_ADVISORY_LOCK_KEY = 731947201
 
 
 class ProjectValidationError(ValueError):
@@ -46,6 +47,8 @@ class ProjectValidationError(ValueError):
 
 def initialize():
     with database.connection() as conn:
+        # Serialize first-time DDL across concurrent requests and app workers.
+        conn.execute("SELECT pg_advisory_xact_lock(%s)", (INITIALIZE_ADVISORY_LOCK_KEY,))
         conn.execute("""
             CREATE TABLE IF NOT EXISTS member_projects (
                 project_id UUID PRIMARY KEY,
