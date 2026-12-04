@@ -67,6 +67,8 @@ def generate_source(payload: dict, *, opener=None) -> dict:
         raise ModelGatewayError("A program-generation request is required.")
     if payload.get("provider_processing_approved") is not True:
         raise PermissionError("Explicit approval for external model processing is required.")
+    if payload.get("model_usage_cost_approved") is not True:
+        raise PermissionError("Explicit approval for any model usage cost is required.")
     sensitivity = payload.get("data_sensitivity", "unknown")
     if sensitivity != "public":
         raise PermissionError("Only public, non-sensitive briefs may be sent to the external model provider.")
