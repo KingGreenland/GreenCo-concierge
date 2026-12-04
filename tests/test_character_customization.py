@@ -25,6 +25,10 @@ class CharacterCustomizationTests(unittest.TestCase):
         self.assertFalse(appearance_behavior(profile, "greeting")["visible"])
         self.assertTrue(appearance_behavior(profile, "thinking")["visible"])
 
+    def test_boolean_settings_reject_string_coercion(self):
+        with self.assertRaises(CharacterProfileError):
+            CharacterProfile.build({"popups_enabled": "false"})
+
     def test_invalid_profile_rejected(self):
         with self.assertRaises(CharacterProfileError):
             CharacterProfile.build({"appearance_timing": "always_watch"})
@@ -71,6 +75,15 @@ class CharacterCustomizationTests(unittest.TestCase):
         with self.assertRaises(CharacterProfileError):
             validate_character_pack_manifest(manifest, signature_verified=True,
                                              publisher_trusted=True)
+
+    def test_pack_path_rejects_windows_traversal_and_invalid_types(self):
+        for path in ("..\\\\escape.png", "/root.png", "", None, 123):
+            manifest = {"pack_id": "sample.avatar", "version": "1.0.0",
+                        "assets": [{"path": path, "media_type": "image/png"}],
+                        "contains_executable_code": False, "permissions": []}
+            with self.assertRaises(CharacterProfileError):
+                validate_character_pack_manifest(manifest, signature_verified=True,
+                                                 publisher_trusted=True)
 
     def test_pack_path_traversal_rejected(self):
         manifest = {"pack_id": "sample.avatar", "version": "1.0.0",
