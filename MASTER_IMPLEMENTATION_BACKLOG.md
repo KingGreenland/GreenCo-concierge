@@ -284,3 +284,24 @@ PR #21 remains draft and unmerged. Render auto-deploys `main`; do not merge unti
 - Current implementation remains design-only for this feature. Existing browser automation, company federation and device-intent contracts are not a native personal device fleet. No mobile app, device pairing, remote desktop session or live device control is active.
 - Next engineering step: implement and test device/capability/pairing/task/revocation contracts with execution disabled; then build native shells and secure enrollment. Physical iOS/Android and Windows/macOS/Linux testing remains mandatory.
 - No paid service provisioned, no credentials requested, no production deployment, and no change to the $300 spending ceiling.
+
+
+## December 4 — source generation/runtime completion checkpoint
+
+### Completed on the integration branch
+- [x] Added a bounded OpenAI Responses API source-generation gateway with secret-only environment configuration, fixed HTTPS destination, redirect rejection and request/response limits.
+- [x] Restricted external processing to explicitly approved public, non-sensitive briefs; require the server-side owner usage flag.
+- [x] Added owner-authenticated generation, owner-scoped database artifacts, integrity hashes, expiry cleanup and authenticated downloads.
+- [x] Added Program Studio UI for explicit external-processing consent, generated-source download and separate Python sandbox approval.
+- [x] Added a disposable Render Sandbox adapter with deny-all egress, bounded command/output, no guest API credentials and cleanup attempt.
+- [x] Added regression and browser coverage for consent, auth, artifact ownership, sandbox gates, and UI behavior.
+- [x] Regression, browser-smoke and CodeQL all passed on earlier exact candidate commit 20a40b2ac1f14c4976a12ef7c4171e77ea21a647 (442 tests); later UI/consent changes require their own exact-head rerun.
+
+### Still blocked / not live
+- [ ] Owner must configure OPENAI_API_KEY, OPENAI_MODEL and approve MODEL_USAGE_ENABLED=true; no external model calls or API spend occurred.
+- [ ] Owner must configure RENDER_API_KEY, RENDER_WORKSPACE_ID and approve PROGRAM_SANDBOX_ENABLED=true; no real sandbox was created or run.
+- [ ] Run a real, owner-approved sandbox smoke test and verify billing/cleanup; no sandbox cost has been incurred by this work.
+- [ ] Verify database backup retention and perform a non-production restore before the free database expiry on 2027-01-01.
+- [ ] Set Render health-check path to /health; connected service tools do not expose this setting.
+- [ ] Reconcile the large candidate branch against main and perform final release/security review. Do not merge or deploy without owner approval.
+- [ ] Complete media/movie generation, image-to-CAD, native phone app, personal device pairing, laptop remote control and other platform adapters in their own staged projects.
