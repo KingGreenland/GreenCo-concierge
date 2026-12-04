@@ -65,3 +65,10 @@ FFmpeg and ffprobe must be installed on the host. The current Render Python buil
 ## Safety and evolution controls
 
 Feedback can propose project-local revisions only when the user opts in. Raw private footage, voice samples, and conversations are not shared training data. Code and model updates require separate tests and owner-approved release; customer projects never automatically rewrite the renderer.
+
+
+## Sampled-frame visual diagnostics (v1)
+
+The candidate also includes `video_quality.py`. It samples one frame per second at a fixed 160×90 analysis size and reports average luma, contrast spread, edge detail, clipped-pixel fraction, and near-identical adjacent samples (a coarse freeze indicator). Its reference comparison reports metric deltas and a clearly labeled metric-alignment percentage.
+
+This is a screening aid, not a cinematic quality score. The comparison is meaningful only for comparable shots, similar framing, and similar scene selection. A high alignment score cannot establish matching realism, acting, composition, motion, continuity, or professional finishing. The next benchmark stage needs a licensed local studio reference clip with matched shot categories and human review.
