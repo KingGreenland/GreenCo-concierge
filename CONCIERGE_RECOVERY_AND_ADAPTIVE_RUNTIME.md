@@ -71,3 +71,17 @@ Tests do not deploy, connect cloud storage, start paid resources or restore live
 - The member must have a clear way to review and revoke connected permissions. Revocation must prevent future access and trigger secure deletion of stored authorization credentials when no longer needed, subject to documented security/audit retention requirements.
 - This policy applies across mobile, desktop, browser, cloud-storage, communications, creator, CAD/workflow and future integrations. Each integration must enforce its own least-privilege scopes; a general Concierge login is not authorization to access every connected service.
 - This section records approved product requirements. It is not evidence that every integration or enforcement control is implemented or active; implementation and negative-permission tests are required before release.
+
+## Member-directed external access control (code foundation added; connector enforcement pending)
+- `access_boundary.py` provides a default-deny grant registry bound to the signed-in member's server-resolved User ID, one resource type, one selected resource reference, a stated task purpose, an explicit action allowlist and an expiry.
+- Supported resource categories are intentionally bounded: selected cloud folder/file, email account, calendar, CAD workspace, automation endpoint or external API. There is no whole-phone, general-device-activity or unrestricted-drive permission.
+- Creating a grant requires an explicit `confirmed: true` member action. Ordinary task grants default to one hour and cannot exceed one hour. Persistent authorization requires the member to separately set `persistent: true` and is capped at 30 days, after which renewal is required.
+- Signed-in member endpoints:
+  - `GET /api/member/access-grants` lists that member's grants only.
+  - `POST /api/member/access-grants` creates a specific, confirmed grant.
+  - `POST /api/member/access-grants/{grant_id}/revoke` revokes only that member's grant.
+- The registry stores the selected resource reference for matching, but the audit trail stores only a SHA-256 hash of that reference rather than copying it into the audit record. Grant and access events are attributed to the member ID.
+- `access_boundary.authorize_access(member_id, grant_id, resource_type, resource_ref, action)` must be called immediately before every external connector operation. A missing, mismatched, expired, revoked or insufficient grant returns deny. The function records allowed and denied attempts.
+- Important release boundary: this is a grant registry, member API and enforcement helper. Existing/future external connectors have not yet all been wired through the helper, and there is no customer-facing permissions-management screen yet. Do not claim system-wide enforcement until every connector path is integrated and negative tests prove that unapproved access is blocked.
+- No external provider is connected or accessed by this change. No phone scanning, background monitoring, data collection from unrelated apps, purchases, payments, or production deployment is enabled.
+- Tests: `python -m unittest tests.test_access_boundary -v`, followed by the full `python -m unittest discover -s tests -v` suite and browser/security checks.
