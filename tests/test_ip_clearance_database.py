@@ -25,6 +25,8 @@ class IPClearanceValidationTests(unittest.TestCase):
             database.update_ip_clearance_case("GC-1", {"rights_status": []})
         with self.assertRaises(ValueError):
             database.update_ip_clearance_case("GC-1", {"jurisdictions": ["US"]})
+        with self.assertRaises(ValueError):
+            database.update_ip_clearance_case("GC-1", {"unknown_field": "ignored"})
 
     def test_independent_reviewer_sources_are_strictly_typed(self):
         with self.assertRaises(ValueError):
