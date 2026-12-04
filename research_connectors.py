@@ -222,7 +222,7 @@ def search_arxiv(query, limit=5):
         "sortOrder": "descending",
     })
     raw = _fetch("https://export.arxiv.org/api/query?" + params, "export.arxiv.org", "application/atom+xml")
-    if b"<!DOCTYPE" in raw[:4096].upper() or b"<!ENTITY" in raw[:4096].upper():
+    if b"<!DOCTYPE" in raw.upper() or b"<!ENTITY" in raw.upper():
         raise ResearchProviderError("arXiv returned an unsupported XML document type.")
     try:
         root = ET.fromstring(raw)
