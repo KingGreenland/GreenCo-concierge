@@ -55,6 +55,7 @@ class ModelGatewayTests(unittest.TestCase):
             "language": "python",
             "data_sensitivity": "public",
             "provider_processing_approved": True,
+            "model_usage_cost_approved": True,
             "constraints": ["Use standard library"],
         }
         data.update(overrides)
@@ -70,6 +71,10 @@ class ModelGatewayTests(unittest.TestCase):
     def test_generation_requires_explicit_external_processing_approval(self):
         with self.assertRaises(PermissionError):
             model_gateway.generate_source(self.payload(provider_processing_approved=False))
+
+    def test_generation_requires_separate_explicit_cost_approval(self):
+        with self.assertRaises(PermissionError):
+            model_gateway.generate_source(self.payload(model_usage_cost_approved=False))
 
     def test_generation_rejects_sensitive_data_classes(self):
         for sensitivity in ("internal", "confidential", "regulated", "unknown"):
