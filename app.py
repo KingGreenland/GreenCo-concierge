@@ -59,7 +59,10 @@ ROOT = Path(__file__).resolve().parent
 RATE_WINDOW_SECONDS = 600
 # Keep unrelated site APIs from exhausting one shared five-request allowance.
 RATE_MAX_REQUESTS = 60
-AUTH_RATE_MAX_REQUESTS = 10
+AUTH_RATE_MAX_REQUESTS = (
+    max(10, min(100, int(os.environ.get("GREENCO_TEST_AUTH_RATE_MAX_REQUESTS", "40"))))
+    if os.environ.get("GREENCO_ACCEPTANCE_TEST_MODE") == "1" else 10
+)
 COMPLAINT_RATE_MAX_REQUESTS = 5
 RATE_LOCK = threading.Lock()
 RATE_BUCKETS = defaultdict(deque)
