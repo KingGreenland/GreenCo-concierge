@@ -201,13 +201,15 @@ def grant_license(member_id, license_code, permissions, authorized_by,
         """, (license_id, str(member_id), license_code, product_ref,
               json.dumps(sorted(set(permissions))), terms_version, agreement_ref,
               authorized_by[:180], approval_ref[:180], expires_at)).fetchone()
+    # Audit the identifier actually persisted by the database RETURNING clause.
+    license_id = row["license_id"]
     try:
         import member_identity
         member_identity.record_event(member_id, "license.assigned", "license", license_id,
                                       {"license_code": license_code, "approval_ref": approval_ref[:100]})
     except ImportError:
         pass
-    return row["license_id"]
+    return license_id
 
 
 def change_license_status(member_id, license_id, new_status, authorized_by, approval_ref):
