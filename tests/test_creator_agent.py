@@ -175,6 +175,18 @@ class CreatorAgentTests(unittest.TestCase):
                 visual_reference={"filename": "reference.svg", "media_type": "image/svg+xml"},
             ))
 
+    def test_visual_reference_requires_safe_filename_and_supported_mime(self):
+        for reference in (
+            {"filename": "../drawing.png", "media_type": "image/png"},
+            {"filename": "drawing.png", "media_type": ""},
+            {"filename": "drawing.png"},
+        ):
+            with self.subTest(reference=reference):
+                with self.assertRaises(creator_agent.CreatorRequestError):
+                    creator_agent.create_creator_plan(self.base(
+                        mode="visual_to_model", visual_reference=reference,
+                    ))
+
     def test_non_ascii_title_gets_safe_openscad_filename(self):
         artifact = creator_agent.generate_openscad(self.base(
             title="零件",
