@@ -1,0 +1,34 @@
+# Proposed AI-Agent Payment Routing Policy — 2026-12-04
+
+**Status: Proposed for human approval only.** No methods enabled, live routing changed, accounts accessed, funds moved, payouts approved, keys accessed or trades placed. Stripe merchant onboarding remains pending; Stripe is intended primary processor but is not assumed active.
+
+## Classify by purpose and beneficial owner
+SERVICE_PAYMENT; COMPANY_TREASURY; CUSTOMER_PROJECT_BUDGET; CUSTOMER_BROKERAGE_FUNDING; CRYPTO_MERCHANT_PAYMENT; CRYPTO_INVESTMENT_TRANSFER. Unknown owner, unclear purpose, unsupported jurisdiction or mismatch fails closed.
+
+## Proposed routing hierarchy
+- **Service payments:** Stripe after merchant approval. Lowest published eligible domestic fee: ACH Direct Debit 0.8%, $5 cap, only with mandate, verification, return monitoring and settlement-aware fulfillment. Stripe domestic card and card-backed Apple Pay/Google Pay/Link: 2.9% + $0.30. Instant Bank Payments: 2.6% + $0.30, instant confirmation and two-business-day settlement. PayPal Expanded Checkout card 2.89% + $0.29 or PayPal/Venmo 3.49% + $0.49 is an optional unapproved alternative.
+- **Stripe stablecoin:** public pricing conflict on 2026-12-04: one page says 0.8% promotional through 2027-01-01 then +0.2%; another current page shows 1.5%. Do not quote, code or route until Stripe confirms product-specific GreenCo account terms.
+- **PayPal Pay with Crypto:** current published 1.5% since 2026-08-01; US merchant/global buyer support and PYUSD refunds documented. Still disabled pending owner, provider and legal approval.
+- **Company treasury:** only verified GreenCo-owned accounts. Routine bank ACH credit push; urgent RTP/FedNow only if both banks support and actual bank fee is known; Fedwire for urgent/high-value after dual approval and independent beneficiary verification. Network participant pricing is not the business customer's bank tariff.
+- **Customer project budget:** customer pays GreenCo's approved invoice or contracted vendor directly. No pooled balances, stored value, escrow or automatic sweep. Customer investment/incubation capital stays with customer and their broker.
+- **Brokerage funding:** customer initiates directly to own eligible broker from same-name bank account. Fidelity EFT is published no-fee/1–3 business days; IBKR ACH/direct ACH/RFP is published free with initial holds; IBKR stablecoin deposit is a separate broker-specific path with 0.3%/$1 minimum, $10 minimum and 30-business-day withdrawal hold. Concierge does not debit brokerage accounts, route deposits or place trades.
+- **Crypto separation:** merchant checkout only through a separately approved processor with screening, refund, fiat-settlement and accounting procedures. Investment transfers remain customer-to-own provider. No GreenCo self-custody, private keys, pooled wallets or automatic conversion.
+
+## Risk and reconciliation
+Cards/wallets can be disputed/charged back. ACH debit can return; retain mandate and bank-verification evidence; authorization/initiation is not settled funds. ACH credit/RTP/FedNow/wire require verified beneficiaries; misdirected push payments may be unrecoverable. Crypto may be irreversible at chain level. Reconcile invoice/order → provider event → fees/refunds/chargebacks → payout → bank statement with immutable entries, idempotent provider IDs and human exception queue.
+
+## 5% participation boundary
+5% applies only to eligible completed product sales facilitated through GreenCo under signed terms. Not brokerage deposits, customer capital, investment gains, loans, grants, or unrelated service revenue. Contract must define fee base and treatment of tax, shipping, discounts, provider fees, FX, refunds and chargebacks.
+
+## Regulatory controls
+FinCEN payment-processor exemption is conditional and fact-specific. It does not automatically cover stored balances, escrow, marketplace split settlement, crypto transmission or third-party fund handling. State money-transmitter, BSA/AML, sanctions, consumer, privacy, tax and securities/investment adviser analysis requires qualified review before activation.
+
+## Human approvals
+Provider activation; bank changes; beneficiary changes; crypto checkout; connected brokerage; custody/stored value/escrow; split settlement; automatic payouts/billing; investment services/trading; material fee/contract changes; financial commitments. Dual control and out-of-band callback for beneficiary changes. Any reconciliation variance, sanctions alert, identity mismatch or suspicious activity fails closed.
+
+## Revalidation
+Recheck official pricing, eligibility, settlement and return rules before release and after provider notices. Public rates are indicative until confirmed in GreenCo's approved account and signed terms. See PAYMENT_RAIL_RESEARCH_2026-12-04.md.
+
+
+## 2027 FedNow notice (researched 2026-12-04)
+The FedNow 2027 fee schedule is published and effective 2027-01-01. Core origination/RFP charges remain $0.045/$0.01 at the participant level; the general $25 monthly participation fee is discounted to $0 in 2027. New statement-credit discounts are conditional on bank participant enablement, subscribed fraud/exception services and volume qualifications. These do not establish GreenCo's bank tariff or customer price. Source: https://www.frbservices.org/resources/service-fees/fednow-2027/.
