@@ -48,6 +48,29 @@ class VideoEvolutionTests(unittest.TestCase):
         self.assertFalse(manifest["voice_cloning_enabled"])
         self.assertEqual(manifest["cast"][0]["asset_id"], "private-asset-1")
 
+    def test_character_design_fields_are_preserved_and_bounded(self):
+        member = build_cast_member({
+            "display_name": "Blonde Lead", "role": "Lead protagonist",
+            "image_source": "generated_character", "image_rights_confirmed": True,
+            "character_design": {
+                "presentation": "Feminine", "body_build": "Petite",
+                "hair": "Long flowing hair", "hair_color": "Blonde",
+                "wardrobe": "Customizable glamorous wardrobe",
+                "visual_style": "Photorealistic fictional character",
+            },
+        })
+        self.assertEqual(member["character_design"]["body_build"], "Petite")
+        self.assertEqual(member["character_design"]["hair_color"], "Blonde")
+        self.assertFalse(member["is_real_person"])
+
+    def test_character_design_rejects_non_text_values(self):
+        with self.assertRaisesRegex(ValueError, "must be text"):
+            build_cast_member({
+                "display_name": "Lead", "role": "Lead",
+                "image_source": "generated_character", "image_rights_confirmed": True,
+                "character_design": {"body_build": ["Muscular"]},
+            })
+
     def test_real_person_requires_explicit_likeness_consent(self):
         with self.assertRaisesRegex(ValueError, "likeness"):
             build_cast_member({"display_name": "Friend", "role": "Lead", "image_source": "personal_upload", "is_real_person": True, "image_rights_confirmed": True})
