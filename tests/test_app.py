@@ -437,6 +437,16 @@ class ConciergeHTTPTests(unittest.TestCase):
             delete.assert_called_once_with(member_id, project_id, source_id)
             connection.close()
 
+    def test_member_workspace_page_exposes_research_source_panel(self):
+        status, _, body = self.get("/member")
+        page = body.decode("utf-8")
+        self.assertEqual(status, 200)
+        self.assertIn("Research sources", page)
+        self.assertIn("Crossref scholarly works", page)
+        self.assertIn("arXiv preprints", page)
+        self.assertIn("Europe PMC biomedical", page)
+        self.assertIn("Add to research plan", page)
+
     def test_federation_peer_registry_requires_owner_authentication(self):
         with patch.object(Handler, "authorized", return_value=False):
             connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
