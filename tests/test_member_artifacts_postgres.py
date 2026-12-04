@@ -83,6 +83,15 @@ class MemberArtifactPostgresTests(unittest.TestCase):
                 )
         self.assertEqual(member_artifacts.list_artifacts(self.member_a), [])
 
+    def test_unclassified_binary_type_is_rejected_before_scanning(self):
+        with patch("artifact_security.scan_with_clamd") as scanner:
+            with self.assertRaises(member_artifacts.MemberArtifactError):
+                member_artifacts.create_artifact(
+                    self.member_a, "opaque.bin", "application/octet-stream", b"opaque"
+                )
+            scanner.assert_not_called()
+        self.assertEqual(member_artifacts.list_artifacts(self.member_a), [])
+
     def test_missing_encryption_key_blocks_upload(self):
         with patch.dict(os.environ, {"MEMBER_ARTIFACT_ENCRYPTION_KEY": ""}):
             with self.assertRaises(member_artifacts.ArtifactEncryptionUnavailable):
