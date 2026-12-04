@@ -53,8 +53,11 @@ def build_cast_member(payload: dict, *, index: int = 0) -> dict:
     if not isinstance(design, dict):
         raise ValueError("Character design must be an object.")
     design_fields = {
-        "presentation": 40, "body_build": 60, "hair": 80,
-        "hair_color": 50, "wardrobe": 100, "visual_style": 80,
+        "age_range": 30, "stature": 40, "presentation": 40, "body_build": 60,
+        "hair": 80, "hair_color": 50, "complexion": 60, "eye_color": 40,
+        "facial_details": 100, "personality": 100, "movement_style": 100,
+        "voice_style": 80, "wardrobe": 100, "accessories": 100,
+        "visual_style": 80,
     }
     character_design = {}
     for field, limit in design_fields.items():
