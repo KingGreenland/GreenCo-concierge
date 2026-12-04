@@ -105,7 +105,9 @@ def list_licenses(member_id):
     with database.connection() as conn:
         rows = conn.execute("""
             SELECT license_id::text AS license_id, license_code, product_ref,
-                   status, permissions, terms_version, agreement_ref,
+                   CASE WHEN status='active' AND expires_at IS NOT NULL AND expires_at <= NOW()
+                        THEN 'expired' ELSE status END AS status,
+                   permissions, terms_version, agreement_ref,
                    effective_at, expires_at
             FROM member_licenses WHERE member_id=%s::uuid
             ORDER BY created_at DESC
