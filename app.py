@@ -30,6 +30,8 @@ import access_boundary
 import member_identity
 import member_commercial
 import member_projects
+import member_artifacts
+import artifact_security
 import concierge_recovery
 import concierge_evolution
 import connectivity_suggestions
@@ -240,6 +242,38 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urlparse(self.path).path.rstrip("/") or "/"
+        artifact_match = re.fullmatch(r"/api/member/artifacts/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})", path)
+        if path == "/api/member/artifacts" or artifact_match:
+            if not self.same_origin_request():
+                self.member_json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            try:
+                member_accounts.initialize()
+                member_id = self.member_id()
+                if not member_id:
+                    self.member_json_response(401, {"error": "Please sign in to your personal Concierge"})
+                    return
+                member_commercial.ensure_member(member_id)
+                if not member_commercial.has_permission(member_id, "workspace.read"):
+                    self.member_json_response(403, {"error": "Member file access is not included in your license"})
+                    return
+                member_artifacts.initialize()
+                if artifact_match:
+                    item = member_artifacts.get_artifact(member_id, artifact_match.group(1))
+                    if item is None:
+                        self.member_json_response(404, {"error": "Artifact not found"})
+                    else:
+                        self.member_json_response(200, {
+                            "artifact": item["metadata"],
+                            "content_base64": base64.b64encode(item["content"]).decode("ascii"),
+                        })
+                else:
+                    self.member_json_response(200, {"artifacts": member_artifacts.list_artifacts(member_id)})
+            except member_artifacts.ArtifactIntegrityError:
+                self.member_json_response(503, {"error": "Stored artifact failed integrity verification"})
+            except Exception:
+                self.member_json_response(503, {"error": "Member file storage is temporarily unavailable"})
+            return
         if path == "/api/member/access-grants":
             if not self.same_origin_request():
                 self.member_json_response(403, {"error": "Cross-origin request rejected"})
@@ -2032,6 +2066,52 @@ class Handler(BaseHTTPRequestHandler):
                 self.member_json_response(400, {"error": str(exc)})
             except Exception:
                 self.member_json_response(503, {"error": "Member account service is temporarily unavailable"})
+            return
+        member_artifact_match = re.fullmatch(r"/api/member/artifacts/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})", path)
+        if path == "/api/member/artifacts" or member_artifact_match:
+            if not self.same_origin_request():
+                self.member_json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            try:
+                member_accounts.initialize()
+                member_id = self.member_id()
+                if not member_id:
+                    self.member_json_response(401, {"error": "Please sign in to your personal Concierge"})
+                    return
+                member_commercial.ensure_member(member_id)
+                required = "workspace.write" if self.command in ("POST", "DELETE") else "workspace.read"
+                if not member_commercial.has_permission(member_id, required):
+                    self.member_json_response(403, {"error": "Member file changes are not included in your license"})
+                    return
+                member_artifacts.initialize()
+                if path == "/api/member/artifacts" and self.command == "POST":
+                    payload = self.read_json(14100000)
+                    if not isinstance(payload, dict):
+                        raise member_artifacts.MemberArtifactError("Provide a valid artifact upload.")
+                    raw = member_artifacts.decode_content(payload.get("content_base64"))
+                    artifact = member_artifacts.create_artifact(
+                        member_id, payload.get("filename"), payload.get("media_type"), raw
+                    )
+                    self.member_json_response(201, {"artifact": artifact})
+                    return
+                if member_artifact_match and self.command == "DELETE":
+                    deleted = member_artifacts.delete_artifact(member_id, member_artifact_match.group(1))
+                    if deleted is None:
+                        self.member_json_response(404, {"error": "Artifact not found"})
+                    else:
+                        self.member_json_response(200, {"deleted": True, "artifact_id": deleted})
+                    return
+                self.member_json_response(405, {"error": "Method not allowed"})
+            except member_artifacts.MemberArtifactError as exc:
+                self.member_json_response(400, {"error": str(exc)})
+            except artifact_security.ArtifactSecurityError as exc:
+                self.member_json_response(400, {"error": str(exc)})
+            except artifact_security.ScannerUnavailable:
+                self.member_json_response(503, {"error": "Malware scanner is unavailable; upload remains blocked"})
+            except member_artifacts.ArtifactEncryptionUnavailable:
+                self.member_json_response(503, {"error": "Member file encryption is unavailable; upload remains blocked"})
+            except Exception:
+                self.member_json_response(503, {"error": "Member file storage is temporarily unavailable"})
             return
         member_project_match = re.fullmatch(r"/api/member/projects/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})", path)
         if path == "/api/member/projects" or member_project_match:
