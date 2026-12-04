@@ -47,7 +47,6 @@ class MemberAcceptance(unittest.TestCase):
             "PAYMENTS_ENABLED": "false",
             "TRADING_ENABLED": "false",
             "PLANT_CONTROL_ENABLED": "false",
-            "GREENCO_DEBUG_ERRORS": "1",
         })
         cls.log_path = Path("member-acceptance-server.log")
         cls.log = cls.log_path.open("w+", encoding="utf-8")
@@ -194,6 +193,41 @@ class MemberAcceptance(unittest.TestCase):
             self.assertEqual(login.value.status, 200, login.value.text())
             page_a.locator("#workspace").wait_for(state="visible", timeout=10000)
             self.assertEqual(self.api_json(page_a, "/api/member/me")["status"], 200)
+
+            # Verify backup-code generation, one-time consumption and session revocation.
+            generated = self.api_json(
+                page_a, "/api/member/recovery-codes", "POST",
+                {"current_password": password_a},
+            )
+            self.assertEqual(generated["status"], 200, generated["body"])
+            recovery_codes = generated["body"].get("recovery_codes") or []
+            self.assertEqual(len(recovery_codes), 10)
+            recovered_password = "Recovered-Test-Password-842!"
+            recovered = self.api_json(
+                page_a, "/api/member/password/recover", "POST",
+                {"email": email_a, "recovery_code": recovery_codes[0], "password": recovered_password},
+            )
+            self.assertEqual(recovered["status"], 200, recovered["body"])
+            self.assertEqual(self.api_json(page_a, "/api/member/me")["status"], 401)
+            reused = self.api_json(
+                page_a, "/api/member/password/recover", "POST",
+                {"email": email_a, "recovery_code": recovery_codes[0],
+                 "password": "Another-Recovery-Password-842!"},
+            )
+            self.assertEqual(reused["status"], 400, reused["body"])
+
+            page_a.reload(wait_until="domcontentloaded")
+            page_a.locator("#auth").wait_for(state="visible", timeout=10000)
+            page_a.locator("#login input[name='email']").fill(email_a)
+            page_a.locator("#login input[name='password']").fill(recovered_password)
+            with page_a.expect_response(
+                lambda response: response.url.endswith("/api/member/login")
+                and response.request.method == "POST"
+            ) as recovered_login:
+                page_a.locator("#login button").click()
+            self.assertEqual(recovered_login.value.status, 200, recovered_login.value.text())
+            self.assertEqual(self.api_json(page_a, "/api/member/me")["status"], 200)
+            password_a = recovered_password
 
             # Delete both synthetic accounts using their authenticated sessions.
             for page, password in ((page_a, password_a), (page_b, password_b)):
