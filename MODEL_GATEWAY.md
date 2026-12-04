@@ -1,0 +1,97 @@
+# Provider-Neutral Model Gateway and Specialist Roles
+
+## Purpose
+
+The model gateway is the controlled boundary between GreenCo project workflows and an approved AI model provider. Business logic calls the GreenCo contract; provider-specific shims can be added without making project modules depend on one vendor.
+
+The current HTTP adapter uses a small GreenCo JSON contract. A provider proxy or vendor adapter must translate that contract to the selected vendor's API. No provider is configured by default.
+
+## Owner-only environment configuration
+
+All values are server environment variables/secrets, never browser inputs:
+
+- \`MODEL_GATEWAY_ENABLED=true\`
+- \`MODEL_PROVIDER_APPROVED=true\`
+- \`MODEL_SPEND_APPROVED=true\`
+- \`MODEL_PROVIDER\` — owner-selected provider identifier
+- \`MODEL_ID\` — owner-selected model identifier
+- \`MODEL_API_URL\` — HTTPS endpoint implementing the GreenCo JSON contract
+- \`MODEL_API_KEY\` — secret bearer credential
+- \`MODEL_ALLOWED_HOSTS\` — comma-separated exact host allowlist
+- \`MODEL_DAILY_BUDGET_USD\` — owner-approved daily cap; hard maximum $300
+- \`MODEL_MAX_REQUEST_USD\` — owner-approved per-request cap
+- \`MODEL_INPUT_USD_PER_1M\` and \`MODEL_OUTPUT_USD_PER_1M\` — verified provider pricing in USD per one million tokens
+- \`MODEL_MAX_INPUT_TOKENS\`, \`MODEL_MAX_OUTPUT_TOKENS\` and \`MODEL_TIMEOUT_SECONDS\` — bounded request limits
+
+The gateway remains disabled unless all three approval flags are true, the provider/model/URL/key are configured, the URL is HTTPS, its exact host is allowlisted, pricing is supplied and positive budget caps are configured. IP-literal API endpoints and redirects are rejected. The $300 ceiling is a technical maximum, not spending authorization. GreenCo's standing rule remains no purchases or paid API use without explicit owner approval.
+
+## Provider JSON contract
+
+The gateway sends:
+
+\`\`\`json
+{
+  "provider": "owner-configured-provider-id",
+  "model": "owner-configured-model-id",
+  "messages": [
+    {"role": "system", "content": "GreenCo specialist instructions"},
+    {"role": "user", "content": "Customer task and bounded project brief"}
+  ],
+  "max_output_tokens": 2000
+}
+\`\`\`
+
+The endpoint must return:
+
+\`\`\`json
+{
+  "output_text": "Model response",
+  "usage": {
+    "input_tokens": 120,
+    "output_tokens": 240
+  }
+}
+\`\`\`
+
+Missing, malformed or out-of-range usage is rejected. Provider adapters for specific commercial APIs should be implemented as separate shims and verified against the selected provider's current official API documentation before activation.
+
+## Cost and usage controls
+
+- Before a provider call, the gateway reserves the worst-case configured input/output token cost against a UTC-day global budget row locked in PostgreSQL.
+- The worst-case cost must fit within the per-request cap; the per-request cap must fit within the daily cap.
+- Provider-reported usage is priced using the owner-configured rate card and settled into an append-only-per-request usage record.
+- Reservation is released on failure; actual reported cost is recorded even if it exceeds the reservation, and the response is withheld in that case.
+- The usage ledger stores member/project IDs, provider/model IDs, token counts, cost, latency and status. It does not store prompts or model outputs.
+- This is a technical metering control, not a guarantee against provider-side billing errors. Verify provider invoices and configure alerts/limits at the provider account too.
+
+## Member consent and specialist agents
+
+A member must be signed in, own the project and grant versioned consent for the currently configured provider/model before a specialist request is sent. Consent is provider/model-specific; changing the provider or model requires fresh consent. Members can revoke consent.
+
+The first specialist catalog contains requirements, research, architecture, software engineering, QA/security, media design, CAD/engineering planning, delivery and support roles. Their tool list is empty. They receive only the bounded project title/description/category/tags and the member's task. Attachments are not included.
+
+Specialist output is a draft requiring customer review. It does not browse, execute code, read attachments, send messages, spend money, publish, deploy, operate CAD/plant systems or control machinery. Those capabilities require later tool-specific permissions and isolated environments.
+
+## Current completion boundary
+
+Implemented in draft Stage 3 branch:
+
+- Provider-neutral configuration and HTTP contract adapter
+- Default-disabled owner/provider/spend approval gates
+- Exact HTTPS host allowlist and redirect rejection
+- Per-request and UTC-day budget reservation/settlement with PostgreSQL usage ledger
+- No prompt/output retention in the usage ledger
+- Provider/model-specific member consent and revocation
+- Nine typed specialist roles with empty tool permissions
+- Authenticated project-scoped status, consent and assist routes
+- Customer-facing AI assistant panel on each project card
+
+Not yet active:
+
+- No provider credentials, provider approval or spend approval configured
+- No live provider API adapter certification or external model calls
+- No OCR, vision, CAD, web-search, code-execution or file-reading tools
+- No sandbox, build pipeline, deployment, email sending or machine-control permission
+- No paid usage, customer billing or production activation
+
+The gateway is a secure integration foundation. It is not yet a fully functioning live AI agent until an owner-approved provider adapter, credentials, pricing, budget and privacy/legal review are configured.
