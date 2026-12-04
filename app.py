@@ -254,6 +254,37 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 self.member_json_response(503, {"error": "Your investing settings are temporarily unavailable"})
             return
+        if path == "/api/internal/market-intelligence/sources/pending":
+            if not self.independent_guard_authorized():
+                self.json_response(401, {"error": "Independent source reviewer authentication required"})
+                return
+            try:
+                self.json_response(200, {"sources": market_intelligence_store.list_pending_sources()})
+            except Exception:
+                self.json_response(503, {"error": "Independent source review queue is temporarily unavailable"})
+            return
+        if path == "/api/internal/market-intelligence/sources/review":
+            if not self.independent_guard_authorized():
+                self.json_response(401, {"error": "Independent source reviewer authentication required"})
+                return
+            if not self.secure_transport_request():
+                self.json_response(403, {"error": "Independent reviewer requests require HTTPS"})
+                return
+            payload = self.read_json(6000)
+            if not isinstance(payload, dict):
+                self.json_response(400, {"error": "A valid independent source review is required"})
+                return
+            try:
+                result = market_intelligence_store.review_source(
+                    payload.get("source_id"), payload.get("decision"),
+                    payload.get("reviewer_reference"), payload.get("note")
+                )
+                self.json_response(200, result)
+            except market_intelligence_store.MarketIntelligenceStoreError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception:
+                self.json_response(503, {"error": "Independent source review could not be recorded"})
+            return
         if path.startswith("/api/admin/market-intelligence/"):
             if not self.authorized():
                 self.json_response(401, {"error": "Administrator authentication required"})
