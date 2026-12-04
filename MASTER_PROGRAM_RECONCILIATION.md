@@ -236,3 +236,8 @@ The reconciliation inventory is materially more complete, but the audit remains 
 - Copied the main audit discrepancy rule and master register into the consolidated feature branch, and reconciled the branch README/release-status documentation so the audit controls are not lost in the feature integration.
 - This reduced documentation drift but did not clear GitHub's mergeability conflict flag. PR #34 remains draft and blocked; no merge was attempted.
 - Updated the branch's tests and CodeQL workflow push filters to include feature branches, but GitHub Actions has not reported a run for the latest branch head `819ec6c`. The exact-head verification gap remains open.
+
+
+### FIN-10 follow-up — commission preview calculation
+
+A concrete implementation discrepancy was found in the staged Game Creator commission preview: it had subtracted platform-store and payment-processing fees before calculating 5%, while the approved policy calculates 5% after sales tax, refunds and final chargebacks and discloses store/payment fees separately. The staged `game_release.py` and regression tests have been updated accordingly, including explicit currency-exponent handling. Status: IMPLEMENTED in staged branch; exact-head TESTED status remains unverified pending CI.
