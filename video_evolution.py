@@ -17,6 +17,77 @@ FEEDBACK_DIMENSIONS = {"story", "pacing", "visual_style", "audio", "continuity",
 MAX_DURATION_SECONDS = 7200
 
 
+
+CAST_SOURCE_TYPES = {"personal_upload", "stock_library", "downloaded_import", "generated_character"}
+MAX_CAST_MEMBERS = 40
+MAX_CAST_NAME = 80
+MAX_CAST_ROLE = 120
+
+
+def build_cast_member(payload: dict, *, index: int = 0) -> dict:
+    """Validate a movie cast entry; never treats an uploaded image as consent."""
+    if not isinstance(payload, dict):
+        raise ValueError("Each cast member must be an object.")
+    source = payload.get("image_source", "generated_character")
+    if source not in CAST_SOURCE_TYPES:
+        raise ValueError("Choose a personal upload, GreenCo stock image, downloaded image, or generated character.")
+    name = _bounded_text(payload.get("display_name"), MAX_CAST_NAME)
+    role = _bounded_text(payload.get("role"), MAX_CAST_ROLE)
+    if not name:
+        raise ValueError("Every cast member needs a display name.")
+    if not role:
+        raise ValueError("Every cast member needs an assigned movie role.")
+    is_real_person = payload.get("is_real_person", False)
+    if not isinstance(is_real_person, bool):
+        raise ValueError("is_real_person must be true or false.")
+    rights_confirmed = payload.get("image_rights_confirmed") is True
+    if not rights_confirmed:
+        raise ValueError("Confirm you own or have permission to use each cast image.")
+    likeness_consent = payload.get("likeness_consent") is True
+    voice_consent = payload.get("voice_consent") is True
+    if is_real_person and not likeness_consent:
+        raise ValueError("Explicit permission from the person is required to use their likeness.")
+    if payload.get("use_voice", False) is True and is_real_person and not voice_consent:
+        raise ValueError("Explicit permission from the speaker is required to use their voice.")
+    asset_id = payload.get("asset_id", "")
+    if asset_id and (not isinstance(asset_id, str) or len(asset_id) > 128 or any(ord(ch) < 32 for ch in asset_id)):
+        raise ValueError("Cast image asset reference is invalid.")
+    return {
+        "cast_id": _bounded_text(payload.get("cast_id"), 80) or f"cast-{index + 1}",
+        "display_name": name,
+        "role": role,
+        "image_source": source,
+        "asset_id": asset_id,
+        "is_real_person": is_real_person,
+        "image_rights_confirmed": True,
+        "likeness_consent": likeness_consent if is_real_person else False,
+        "use_voice": payload.get("use_voice", False) is True,
+        "voice_consent": voice_consent if is_real_person else False,
+        "status": "cast_profile_validated",
+    }
+
+
+def build_casting_manifest(cast_payload) -> dict:
+    """Create a bounded cast manifest from explicit, per-person permissions."""
+    if cast_payload is None:
+        cast_payload = []
+    if not isinstance(cast_payload, list) or len(cast_payload) > MAX_CAST_MEMBERS:
+        raise ValueError(f"Cast must contain no more than {MAX_CAST_MEMBERS} members.")
+    cast = [build_cast_member(item, index=index) for index, item in enumerate(cast_payload)]
+    ids = [member["cast_id"] for member in cast]
+    if len(ids) != len(set(ids)):
+        raise ValueError("Each cast member must have a unique cast ID.")
+    return {
+        "version": "greenco.video-cast.v1",
+        "cast": cast,
+        "cast_count": len(cast),
+        "likeness_generation_enabled": False,
+        "voice_cloning_enabled": False,
+        "media_upload_enabled": False,
+        "rendering_enabled": False,
+        "requires_provider_and_private_asset_storage": bool(cast),
+    }
+
 def is_video_request(message: Any) -> bool:
     if not isinstance(message, str):
         return False
@@ -82,6 +153,7 @@ def create_video_project(message: str, preferences: dict | None = None) -> dict:
     duration = _duration(requested_duration, default_duration)
     title = _bounded_text(preferences.get("working_title"), 120, "Untitled GreenCo production")
     style = _bounded_text(preferences.get("visual_style"), 240, "To be determined from the creative brief")
+    casting = build_casting_manifest(preferences.get("cast", []))
 
     scene_count = max(3, min(12, (duration + 19) // 20))
     scenes = [
@@ -111,9 +183,10 @@ def create_video_project(message: str, preferences: dict | None = None) -> dict:
             "visual_style": style,
         },
         "production": {
-            "stages": ["script", "storyboard", "asset_creation", "voice_and_audio",
+            "stages": ["script", "casting_and_likeness_review", "storyboard", "asset_creation", "voice_and_audio",
                        "edit_and_composite", "quality_review", "export"],
             "scenes": scenes,
+            "casting": casting,
             "provider_adapter_required": True,
             "rendering_enabled": False,
             "external_provider_called": False,
@@ -121,6 +194,9 @@ def create_video_project(message: str, preferences: dict | None = None) -> dict:
         },
         "rights_and_safety": {
             "require_rights_for_uploaded_or_generated_assets": True,
+            "require_per_person_likeness_consent": True,
+            "require_per_person_voice_consent": True,
+            "allow_personal_stock_downloaded_or_generated_images": True,
             "require_consent_for_real_person_likeness_or_voice": True,
             "block_deceptive_impersonation": True,
             "require_human_review_before_publication": True,
