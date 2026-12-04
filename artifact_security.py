@@ -1,15 +1,13 @@
 """Fail-closed malware scanning and artifact integrity checks for GreenCo.
 
-This module does not claim to be an antivirus engine itself. It validates upload
-metadata and streams bytes to a separately managed ClamAV daemon. If the scanner
-is missing, unreachable, or returns an error, the upload is rejected. Keep scanner
-credentials/configuration outside source control and do not expose raw file bytes
-in logs.
+This module is not an antivirus engine itself. It validates upload metadata and
+streams bytes to a separately managed ClamAV daemon. If the scanner is missing,
+unreachable, or returns an error, the upload is rejected. Scanner configuration
+must remain outside source control; raw file bytes are never logged.
 """
 from __future__ import annotations
 
 import hashlib
-import ipaddress
 import os
 import re
 import socket
@@ -26,6 +24,12 @@ ALLOWED_UPLOAD_TYPES = {
     "application/pdf", "image/jpeg", "image/png", "image/gif",
     "image/webp", "text/plain", "message/rfc822",
     "application/octet-stream",
+}
+DANGEROUS_EXTENSIONS = {
+    ".apk", ".app", ".bat", ".cmd", ".com", ".dmg", ".dll", ".exe",
+    ".hta", ".html", ".htm", ".iso", ".jar", ".js", ".lnk", ".mjs",
+    ".msi", ".py", ".ps1", ".scr", ".sh", ".svg", ".url", ".vbs",
+    ".wasm", ".xml",
 }
 
 
@@ -49,10 +53,11 @@ def safe_filename(value: Any) -> str:
         raise ArtifactSecurityError("Filename is invalid.")
     if any(ord(ch) < 32 or ord(ch) == 127 for ch in name):
         raise ArtifactSecurityError("Filename contains control characters.")
-    if "/" in name or "\\\\" in name or name.startswith("~"):
+    if "/" in name or chr(92) in name or name.startswith("~"):
         raise ArtifactSecurityError("Filename must not contain a path.")
-    if re.search(r"(^|\\.)\\.(?:exe|dll|com|bat|cmd|ps1|sh|js|vbs|jar|msi|scr)$", name, re.I):
-        raise ArtifactSecurityError("Executable evidence files are not accepted.")
+    suffix = os.path.splitext(name)[1].lower()
+    if suffix in DANGEROUS_EXTENSIONS:
+        raise ArtifactSecurityError("Executable or active-content files are not accepted.")
     return name
 
 
@@ -61,8 +66,8 @@ def _validate_declared_type(data: bytes, media_type: str) -> None:
         raise ArtifactSecurityError("Evidence file type is not supported.")
     signatures = {
         "application/pdf": data.startswith(b"%PDF-"),
-        "image/jpeg": data.startswith(b"\\xff\\xd8\\xff"),
-        "image/png": data.startswith(b"\\x89PNG\\r\\n\\x1a\\n"),
+        "image/jpeg": data.startswith(bytes.fromhex("ffd8ff")),
+        "image/png": data.startswith(bytes.fromhex("89504e470d0a1a0a")),
         "image/gif": data.startswith((b"GIF87a", b"GIF89a")),
         "image/webp": len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP",
     }
@@ -73,11 +78,11 @@ def _validate_declared_type(data: bytes, media_type: str) -> None:
             decoded = data.decode("utf-8")
         except UnicodeDecodeError:
             raise ArtifactSecurityError("Text evidence must be valid UTF-8.") from None
-        if "\\x00" in decoded:
+        if chr(0) in decoded:
             raise ArtifactSecurityError("Text evidence contains binary control data.")
     if media_type == "message/rfc822":
         head = data[:8192]
-        if b"\n\n" not in head and b"\r\n\r\n" not in head:
+        if bytes([10, 10]) not in head and bytes([13, 10, 13, 10]) not in head:
             raise ArtifactSecurityError("Email evidence must contain message headers.")
 
 
@@ -96,7 +101,7 @@ def scan_with_clamd(data: bytes) -> str:
     try:
         with socket.create_connection((host, port), timeout=CLAMD_TIMEOUT_SECONDS) as conn:
             conn.settimeout(CLAMD_TIMEOUT_SECONDS)
-            conn.sendall(b"zINSTREAM\\0")
+            conn.sendall(b"zINSTREAM" + bytes([0]))
             for offset in range(0, len(data), CHUNK_BYTES):
                 chunk = data[offset:offset + CHUNK_BYTES]
                 conn.sendall(struct.pack("!I", len(chunk)) + chunk)
@@ -107,7 +112,7 @@ def scan_with_clamd(data: bytes) -> str:
                 if not part:
                     break
                 reply.extend(part)
-                if b"\\n" in reply:
+                if bytes([10]) in reply:
                     break
     except OSError:
         raise ScannerUnavailable("Malware scanner is unreachable; upload remains blocked.") from None
