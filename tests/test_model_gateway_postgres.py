@@ -132,5 +132,28 @@ class ModelGatewayPostgresTests(unittest.TestCase):
             )
 
 
+    def test_active_consent_remains_revocable_when_gateway_is_disabled(self):
+        config = model_gateway.GatewayConfig(
+            enabled=True, provider_approved=True, spend_approved=True,
+            provider_id="custom_json", model_id="test-model",
+            api_url="https://models.example.test/v1/complete", api_key="test-secret",
+            allowed_hosts=("models.example.test",),
+            daily_budget_micros=100_000_000, member_daily_budget_micros=20_000_000,
+            max_request_micros=10_000_000,
+            input_rate_micros_per_million=5_000_000,
+            output_rate_micros_per_million=15_000_000,
+            max_input_tokens=1000, max_output_tokens=500, timeout_seconds=10,
+        )
+        with patch.object(model_gateway, "load_config", return_value=config):
+            model_gateway.record_consent(self.member_id, True)
+            self.assertTrue(model_gateway.has_consent(self.member_id))
+        disabled = model_gateway.GatewayConfig(**{**config.__dict__, "enabled": False})
+        with patch.object(model_gateway, "load_config", return_value=disabled):
+            self.assertFalse(model_gateway.has_consent(self.member_id))
+            self.assertTrue(model_gateway.has_active_consent(self.member_id))
+            model_gateway.record_consent(self.member_id, False)
+            self.assertFalse(model_gateway.has_active_consent(self.member_id))
+
+
 if __name__ == "__main__":
     unittest.main()
