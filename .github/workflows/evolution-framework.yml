@@ -8,6 +8,7 @@ on:
       - 'greenco_evolution.py'
       - 'tests/test_greenco_evolution.py'
       - '.github/workflows/evolution-framework.yml'
+      - 'evolution-evidence/**'
 
 permissions:
   contents: read
@@ -15,12 +16,14 @@ permissions:
 jobs:
   evolution-framework:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
+      - name: Install project dependencies
+        run: python -m pip install --upgrade pip && pip install -r requirements.txt
       - name: Compile framework
         run: python -m py_compile greenco_evolution.py tests/test_greenco_evolution.py
       - name: Run framework safety and audit tests
@@ -28,7 +31,7 @@ jobs:
       - name: Run core foundation regression tests
         run: |
           python -m unittest tests.test_evolution_governance tests.test_concierge_evolution tests.test_central_federation_worker tests.test_postgres_backup -v
-      - name: Record framework verification summary
+      - name: Record verification boundaries
         if: always()
         run: |
           mkdir -p evolution-evidence
@@ -42,7 +45,7 @@ jobs:
             "human_approval_required": True,
             "note": "Workflow logs are the test evidence; this report is not a production readiness attestation."
           }
-          Path("evolution-evidence/verification-boundaries.json").write_text(json.dumps(report, indent=2) + "\n")
+          Path("evolution-evidence/verification-boundaries.json").write_text(json.dumps(report, indent=2) + "\\n")
           PY
       - name: Upload verification boundary report
         if: always()
