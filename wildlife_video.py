@@ -218,7 +218,7 @@ def render_moose_stream_video(
         "output_file": str(target),
         "duration_seconds": frames/FPS,
         "fps": FPS,
-        "resolution": f"{WIDTH}x{HEIGHT}",
+        "resolution": f"{width}x{height}",
         "codec": "h264",
         "animation": ["moose_upstream_walk","wet_rock_slip","balance_recovery","bank_climb_attempt"],
         "water_motion": "animated_current_and_surface_ripples",
