@@ -566,3 +566,17 @@ This section supersedes any older status statements elsewhere in this document t
 - Added an authenticated status flag for any active consent, separate from current provider/model authorization; only the provider/model-specific consent check can authorize model requests.
 - Added PostgreSQL coverage for revoking consent while the gateway is disabled and HTTP coverage for the revocation status field.
 - Initial regression run found two assertion mismatches (disabled-status reason and specialist no-execution wording); both were corrected. Latest-head regression, PostgreSQL integration and CodeQL checks are queued on PR #50; no latest-head result is claimed. No provider credentials or paid calls are enabled.
+
+
+## 2026-12-04 — Create Anything Stage 4: scholarly research/source connectors
+
+- Added no-key public scholarly search connectors for Crossref, arXiv and Europe PMC, using fixed HTTPS endpoints rather than arbitrary user-supplied URLs.
+- Crossref retrieves DOI, title, authors, publisher, date, license and short abstract metadata; arXiv uses Atom search with DTD/entity rejection; Europe PMC returns biomedical metadata and license/open-access indicators.
+- Normalized citation labels, stable external IDs, source URLs, publication dates, license labels, conservative rights status and 600-character maximum abstract excerpts.
+- Added a tenant-scoped PostgreSQL project source registry with candidate/selected workflow, source hashes, audit events and shared provider request throttles.
+- Added authenticated project API routes for search, list, select/unselect and delete, plus a customer-facing Research Sources panel on each project card.
+- No full-text downloads, arbitrary URL fetches, API keys, paid search services or AI ingestion. Selected source context is marked untrusted and is not yet connected to specialist prompts.
+- Added unit tests for source parsing/rights, route tests and PostgreSQL tenant/throttle tests. Exact-head CI remains pending.
+- Documentation: RESEARCH_CONNECTORS.md; README and master backlog updated. Draft branch feature/research-source-connectors is stacked on Stage 3 PR #50.
+- Remaining research tasks: general web/news/patent/regulation/market connectors, safe URL import, PDF/OCR, citation verification and explicit consent-gated source context for the research specialist.
+- Next planned code stage: isolated code execution and artifact generation; no customer code may execute in the web process.
