@@ -471,3 +471,11 @@ At the start of future GreenCo Concierge development sessions:
 - Updated the master reconciliation register, implementation backlog and final completion audit with the exact candidate/base/main comparisons and remaining operational gates.
 - Current candidate head before this log update: 7e60aba7dc1761f139fedc4dfff89e65d3fa50a9. PR #33 is clean against feature base 0391d0d0 (84 ahead, 0 behind; 29 files, 2,817 changed lines). PR #34 to main is dirty (369 ahead, 26 behind; 127 files, 15,156 changed lines).
 - No exact-head tests or CodeQL results are confirmed for 7e60aba7. Earlier passing runs apply only to 0a6e845. No merge, deployment, spend, payment activation or machine control occurred.
+
+
+### 2026-12-04 — governed self-improvement integration
+- Recovered PR #11's evolution_governance.py, test suite and GOVERNED_SELF_EVOLUTION.md into the consolidated candidate.
+- Integrated the governance policy into self_improvement.py. Improvement proposals now require evidence, affected areas, risk level, reversibility, required tests and rollback plan; the proposal author cannot approve their own change; approval requires a distinct authenticated human and a passing-test result.
+- Sensitive security, payment, finance, privacy, legal and production areas are blocked from this workflow. Approval only authorizes an isolated build; deployment_authorized remains false. Canary eligibility is report-only and requires explicit owner pre-authorization, monitoring and verified rollback.
+- Updated the owner review API to pass authenticated reviewer identity, tests_passed and rationale. Added focused governance and API tests.
+- Remaining: persistent signals/proposals, model-backed gap analysis, isolated sandbox execution, model/provider gateway, automated build/test runners, staging, monitoring and rollback automation. Exact-head CI/CodeQL remains pending.
