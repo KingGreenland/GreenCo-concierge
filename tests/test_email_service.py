@@ -66,7 +66,7 @@ class EmailServiceTests(unittest.TestCase):
                     "client@example.com", "Unapproved", "Do not send",
                     member_id="member-1", access_grant_id="grant-1", member_confirmed=True
                 )
-            authorize.assert_called_once_with("member-1", "grant-1", "external_api", "client@example.com", "send")
+            authorize.assert_called_once_with("member-1", "grant-1", "email_account", "client@example.com", "send)
             smtp_cls.assert_not_called()
 
     def test_smtp_delivery_fails_closed_without_configuration(self):
