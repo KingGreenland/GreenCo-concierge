@@ -107,3 +107,12 @@ Required environment variables on the separate worker:
 The worker health endpoint reports whether configuration is present. It does not start making successful reviews without the required secrets. Model/API calls can incur charges; the worker must not be deployed or activated until API spending limits, model choice, data processing terms, privacy review and explicit owner approval are in place. No API key or IP_GUARD_TOKEN has been configured in the current deployment, and the separate worker is not running.
 
 The main service resets the independent review to pending whenever an administrator changes case evidence, forcing a fresh review. Only the separate reviewer credential can write the independent status, summary, source list and response reference. If the model is unavailable, the result is incomplete, or a public source cannot be verified, the case remains blocked.
+
+
+## December 4 delivery and release integration checkpoint
+
+- The authenticated owner endpoint `GET /api/admin/production-release-check/{product_id}` returns the database-backed fail-closed IP decision. It returns 401 without owner authentication and 503 when the IP registry database is not configured.
+- This endpoint is a readiness/decision API, not a manufacturing-order or public-publishing endpoint. The repository currently has no live factory-order, public product publishing or vendor release action wired to it; those connectors must call the same database decision before any such action is introduced.
+- Customer delivery-manifest acceptance and artifact delivery remain separate from production/public-release authorization. A customer accepting their files does not clear IP, safety, legal, manufacturing or publication gates.
+- The independent reviewer worker remains inactive until separately deployed with owner-approved model/API usage, separate credentials, health monitoring and end-to-end tests. Do not treat the source file or pending queue as a running reviewer.
+- No patent search, filing, purchase, license, legal opinion or IP clearance is performed by this code. Qualified counsel and the creator/rights holder retain authority.

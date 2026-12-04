@@ -42,6 +42,52 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertIn('id="bo-outputs"', page)
         self.assertIn("image analysis not yet active", page)
 
+    def test_member_portal_exposes_delivery_manifest_review_panel(self):
+        status, _, body = self.get("/member")
+        page = body.decode("utf-8")
+        self.assertEqual(status, 200)
+        self.assertIn("Delivery manifest and customer acceptance", page)
+        self.assertIn("Customer acceptance only confirms receipt", page)
+
+    def test_production_release_check_requires_owner_auth_and_fails_closed(self):
+        path = "/api/admin/production-release-check/GC-IP-1"
+        def get_any_response(target):
+            try:
+                return self.get(target)
+            except HTTPError as exc:
+                return exc.code, exc.headers, exc.read()
+        with patch.object(Handler, "authorized", return_value=False):
+            status, _, body = get_any_response(path)
+            self.assertEqual(status, 401)
+            self.assertIn(b"authentication required", body)
+
+        blocked = {
+            "allowed": False,
+            "decision_status": "blocked",
+            "reasons": ["Independent security/IP review is incomplete"],
+        }
+        with patch.object(Handler, "authorized", return_value=True), \
+             patch("app.database.database_url", return_value="postgresql://test"), \
+             patch("app.database.initialize"), \
+             patch("app.database.production_release_decision", return_value=blocked):
+            status, _, body = self.get(path)
+        self.assertEqual(status, 200)
+        result = json.loads(body)["production_release"]
+        self.assertFalse(result["allowed"])
+        self.assertEqual(result["decision_status"], "blocked")
+        self.assertIn("Independent security/IP review is incomplete", result["reasons"])
+
+    def test_production_release_check_fails_closed_without_database(self):
+        path = "/api/admin/production-release-check/GC-IP-1"
+        with patch.object(Handler, "authorized", return_value=True), \
+             patch("app.database.database_url", return_value=""):
+            try:
+                status, _, body = self.get(path)
+            except HTTPError as exc:
+                status, body = exc.code, exc.read()
+        self.assertEqual(status, 503)
+        self.assertIn(b"IP clearance database is not configured", body)
+
     def test_business_project_submission_requires_member_session(self):
         payload = json.dumps({"business_name": "Example", "description": "Build inventory software"}).encode()
         with patch.object(app.member_accounts, "initialize"), patch.object(Handler, "member_id", return_value=None), patch("app.rate_limited", return_value=False):

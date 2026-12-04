@@ -45,9 +45,9 @@ Approval is a workflow decision only. It is not malware scanning, code validatio
 - Downloads use \`application/octet-stream\`, \`Content-Disposition: attachment\`, \`X-Content-Type-Options: nosniff\` and a sandbox content policy.
 - No inline previews, public file URLs, AI indexing, code execution or sandbox transfer are enabled.
 - Newly uploaded artifacts remain \`unscanned\`; AI access remains off.
-- Artifact storage is separate from project attachments and the code-testing queue.
+- Artifact storage is separate from project attachments and the code-testing queue. The existing isolated file-scanner worker can process both queues when a private ClamAV endpoint is configured.
 - Project deletion cascades to stored artifacts.
 
 ## Current limitation
 
-This stage establishes storage, versioning and human workflow. It does not yet connect the model gateway to produce files automatically, generate images/CAD, retrieve build outputs from Render Sandboxes, scan uploaded files, preview 3D/CAD models, or deliver files to customers. Those are subsequent integration stages.
+This stage establishes storage, versioning and human workflow. It does not yet connect the model gateway to produce files automatically, generate images/CAD, retrieve build outputs from Render Sandboxes, preview 3D/CAD models, or deliver files to customers. Malware scanning is implemented as an opt-in worker integration but remains inactive until a private ClamAV endpoint and worker are configured.

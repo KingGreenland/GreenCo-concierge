@@ -619,3 +619,12 @@ This section supersedes any older status statements elsewhere in this document t
 - Added PostgreSQL version/ownership/approval/quota tests and HTTP/UI route tests. Exact-head CI remains pending.
 - Documentation: PROJECT_ARTIFACTS.md; README and master backlog updated.
 - Remaining: connect AI-generated structured file manifests, retrieve sandbox build outputs, add malware scanning, artifact validation/provenance, CAD/3D/image previews and delivery packaging.
+
+
+## 2026-12-04 — Task 5/6 work resumed
+
+- Inspected PR #54, #55, #56 and #57. PR #54 is a divergent isolated-execution/delivery-manifest branch; PR #55 is the newer durable sandbox job branch; PR #56 layers versioned project artifacts on #55; PR #57 layers fail-closed malware scanning on #56.
+- Confirmed PR #57 CodeQL passes, regression tests pass, but PostgreSQL integration initially exposed an expected test fixture that attempted approval before a clean scan. Updated the test to claim and record a clean scan before member approval. A fresh exact-head CI run remains to be confirmed.
+- Added tests for owner-only production-release decision endpoint and fail-closed database-unavailable behavior.
+- Documented that delivery acceptance is not IP clearance and that no actual factory/publication action exists yet to enforce the gate.
+- No production merge/deploy or paid/secret configuration changes were made.

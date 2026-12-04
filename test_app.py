@@ -516,6 +516,36 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertIn("noindex,nofollow", body)
         self.assertIn("Production gate", body)
 
+    def test_production_release_check_is_owner_only_and_fails_closed(self):
+        status, _, body = self.request("/api/admin/production-release-check/GC-IP-1")
+        self.assertEqual(status, 401)
+        self.assertIn("authentication required", body)
+
+        with patch("database.database_url", return_value="postgresql://test"):
+            with patch("database.initialize"):
+                with patch("database.production_release_decision", return_value={
+                    "allowed": False, "decision_status": "blocked",
+                    "reasons": ["Independent security/IP review is incomplete"],
+                }):
+                    status, _, body = self.request(
+                        "/api/admin/production-release-check/GC-IP-1",
+                        headers={"Authorization": "Bearer test-secret"},
+                    )
+        self.assertEqual(status, 200)
+        result = json.loads(body)["production_release"]
+        self.assertFalse(result["allowed"])
+        self.assertEqual(result["decision_status"], "blocked")
+        self.assertIn("Independent security/IP review is incomplete", result["reasons"])
+
+    def test_production_release_check_fails_closed_when_database_is_unavailable(self):
+        with patch("database.database_url", return_value=""):
+            status, _, body = self.request(
+                "/api/admin/production-release-check/GC-IP-1",
+                headers={"Authorization": "Bearer test-secret"},
+            )
+        self.assertEqual(status, 503)
+        self.assertIn("IP clearance database is not configured", body)
+
     def test_ip_clearance_admin_api_requires_authentication(self):
         status, _, body = self.request("/api/admin/ip-clearance")
         self.assertEqual(status, 401)

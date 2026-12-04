@@ -381,3 +381,12 @@ Next stage after code-test acceptance: Stage 6 artifact generation and versioned
 - [ ] Add CAD/3D/image previewers and customer delivery packaging; keep production release behind IP/patent and safety gates.
 
 Next stage: connect the model gateway to structured multi-file generation, then transfer generated outputs through isolated validation into the artifact registry. No automatic production or customer release.
+
+
+## December 4 — Task 5/6 release-integration and branch-reconciliation checkpoint
+
+- Added a fail-closed regression target for the authenticated owner production-release decision API, including missing-database behavior.
+- Delivery acceptance is explicitly distinct from IP clearance and from factory/public release.
+- Stacked development branches remain draft and unmerged. PR #54 and PR #55 are divergent Stage 5 implementations; PR #56/#57 build on the #55/#56 chain. They must be reconciled by file-level review and exact-head CI before any merge.
+- Production `main` and the live Render deployment remain unchanged. No deployment, external model/API activation, sandbox creation, purchase or payment enablement is authorized by this checkpoint.
+- Next integration gates: reconcile duplicate sandbox implementations; merge the selected Stage 5 foundation into the Stage 4 branch only after review; then layer artifact storage/scanning and delivery manifests; wire every future public/manufacturing release action to the same IP decision; complete independent worker activation only after explicit model/cost/privacy approval.

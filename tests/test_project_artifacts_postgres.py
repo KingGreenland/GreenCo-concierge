@@ -54,7 +54,43 @@ class ProjectArtifactsPostgresTests(unittest.TestCase):
         self.assertEqual(fetched["content"], b"print('version two')\n")
         self.assertFalse(fetched["executable"])
         self.assertFalse(fetched["inline_preview"])
+        self.assertEqual(fetched["security_status"], "unscanned")
         self.assertEqual(len(project_artifacts.list_artifacts(self.member_a, self.project["project_id"])), 2)
+
+    def test_artifact_scan_queue_is_tenant_scoped_and_fail_closed(self):
+        artifact = project_artifacts.create_artifact(
+            self.member_a, self.project["project_id"], "scan-me.txt", b"safe test text"
+        )
+        claimed = project_artifacts.claim_scan_batch()
+        self.assertEqual(len(claimed), 1)
+        self.assertEqual(claimed[0]["artifact_id"], artifact["artifact_id"])
+        self.assertEqual(claimed[0]["content"], b"safe test text")
+        self.assertEqual(project_artifacts.claim_scan_batch(), [])
+        self.assertTrue(project_artifacts.record_scan_result(
+            artifact["artifact_id"], "clean", scanner_version="test-engine"
+        ))
+        clean = project_artifacts.get_artifact(
+            self.member_a, self.project["project_id"], artifact["artifact_id"]
+        )
+        self.assertEqual(clean["security_status"], "clean")
+        self.assertFalse(clean["ai_access"])
+        self.assertFalse(clean["executable"])
+
+    def test_rejected_artifact_is_not_downloadable(self):
+        artifact = project_artifacts.create_artifact(
+            self.member_a, self.project["project_id"], "bad.txt", b"test malware marker"
+        )
+        claimed = project_artifacts.claim_scan_batch()
+        self.assertEqual(len(claimed), 1)
+        self.assertTrue(project_artifacts.record_scan_result(
+            artifact["artifact_id"], "rejected", scanner_version="test-engine",
+            error_summary="Malware signature detected"
+        ))
+        self.assertIsNone(project_artifacts.get_artifact(
+            self.member_a, self.project["project_id"], artifact["artifact_id"]
+        ))
+        listed = project_artifacts.list_artifacts(self.member_a, self.project["project_id"])
+        self.assertEqual(listed[0]["security_status"], "rejected")
 
     def test_member_approval_and_delivery_are_explicit_and_ordered(self):
         artifact = project_artifacts.create_artifact(
@@ -65,6 +101,11 @@ class ProjectArtifactsPostgresTests(unittest.TestCase):
             project_artifacts.set_artifact_status(
                 self.member_a, self.project["project_id"], artifact_id, "approved"
             )
+        # Approval requires a successful malware scan as well as explicit member consent.
+        project_artifacts.claim_scan_batch()
+        self.assertTrue(project_artifacts.record_scan_result(
+            artifact_id, "clean", scanner_version="test-engine"
+        ))
         self.assertTrue(project_artifacts.set_artifact_status(
             self.member_a, self.project["project_id"], artifact_id, "approved", member_approved=True
         ))
