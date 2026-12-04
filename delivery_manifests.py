@@ -303,6 +303,25 @@ def accept_delivery(member_id, project_id, delivery_id, *, member_approved):
             return None
         if project["status"] != "review":
             raise DeliveryManifestError("The project is no longer awaiting delivery acceptance.")
+        delivery_record = conn.execute("""
+            SELECT version, manifest FROM member_project_deliveries
+            WHERE member_id=%s::uuid AND project_id=%s::uuid
+              AND delivery_id=%s::uuid AND status='ready_for_review'
+            FOR UPDATE
+        """, (member_id, project_id, delivery_id)).fetchone()
+        if delivery_record is None:
+            return None
+        manifest = delivery_record["manifest"]
+        if isinstance(manifest, str):
+            manifest = json.loads(manifest)
+        for item in manifest.get("files", []):
+            stored = conn.execute("""
+                SELECT scan_status, sha256 FROM member_project_files
+                WHERE member_id=%s::uuid AND project_id=%s::uuid AND file_id=%s::uuid
+                FOR UPDATE
+            """, (member_id, project_id, item["file_id"])).fetchone()
+            if stored is None or stored["scan_status"] != "clean" or stored["sha256"] != item["sha256"]:
+                raise DeliveryManifestError("A deliverable file is no longer clean-scanned or its hash changed.")
         delivery = conn.execute("""
             UPDATE member_project_deliveries
             SET status='accepted', updated_at=NOW(), reviewed_at=NOW()
