@@ -705,6 +705,11 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertIn('id="generate-recovery-codes"', page)
         self.assertIn('content="no-referrer"', page)
         self.assertIn("/api/member/password/recover", page)
+        self.assertIn("passkey-login", page)
+        self.assertIn("enroll-passkey", page)
+        self.assertIn("user-id", page)
+        self.assertIn("concierge-id", page)
+        self.assertIn("biometric templates remain on your device", page)
 
     def test_owner_login_unconfigured_returns_one_clean_response(self):
         with patch.object(app.owner_auth, "configured", return_value=False):
