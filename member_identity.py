@@ -27,10 +27,15 @@ def _b64e(value):
 
 
 def _b64d(value):
-    if not isinstance(value, str) or len(value) > 4096:
+    if not isinstance(value, str) or len(value) > 4096 or any(
+        ch not in "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_" for ch in value
+    ):
         raise IdentityError("Invalid credential encoding.")
     try:
-        return base64.urlsafe_b64decode(value + "=" * (-len(value) % 4))
+        decoded = base64.urlsafe_b64decode(value + "=" * (-len(value) % 4))
+        if not decoded:
+            raise ValueError("empty credential")
+        return decoded
     except Exception as exc:
         raise IdentityError("Invalid credential encoding.") from exc
 
