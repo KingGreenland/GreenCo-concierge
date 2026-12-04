@@ -1089,6 +1089,9 @@ def update_ip_clearance_case(product_id, data, actor_type="administrator"):
         "public_disclosure_reviewed", "implementation_verified", "owner_approval",
     }
     allowed_text = {"rights_evidence_ref", "jurisdictions", "counsel_review_ref", "independent_review_ref", "independent_review_summary"}
+    allowed_keys = set(IP_CLEARANCE_FIELDS) | allowed_boolean | allowed_text | {"independent_review_sources"}
+    if set(data) - allowed_keys:
+        raise ValueError("Unsupported IP clearance update field")
     updates = {}
     for key, allowed in IP_CLEARANCE_FIELDS.items():
         if key in data:
