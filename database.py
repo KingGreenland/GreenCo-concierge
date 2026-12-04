@@ -323,6 +323,7 @@ def initialize():
             "DELETE FROM inquiries WHERE created_at < NOW() - (%s * INTERVAL '1 day')",
             (INQUIRY_RETENTION_DAYS,),
         )
+        conn.execute("DELETE FROM program_artifacts WHERE expires_at <= NOW()")
 
 
 def create_inquiry(name, email, interest, message):
