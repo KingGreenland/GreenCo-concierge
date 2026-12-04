@@ -37,6 +37,18 @@ jobs:
           Path("/tmp/creator-studio.js").write_text("\n".join(scripts), encoding="utf-8")
           PY
           node --check /tmp/creator-studio.js
+      - name: Validate Concierge Character Studio JavaScript syntax
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          page = Path("concierge-avatar.html").read_text(encoding="utf-8")
+          scripts = re.findall(r"<script>(.*?)</script>", page, flags=re.DOTALL)
+          if not scripts:
+              raise SystemExit("Concierge Character Studio script block was not found")
+          Path("/tmp/concierge-avatar.js").write_text("\\n".join(scripts), encoding="utf-8")
+          PY
+          node --check /tmp/concierge-avatar.js
       - name: Validate member Settings JavaScript syntax
         run: |
           python - <<'PY'
