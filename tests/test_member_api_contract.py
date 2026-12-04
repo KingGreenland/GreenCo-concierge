@@ -48,6 +48,30 @@ class MemberApiContractTests(unittest.TestCase):
         self.assertIn('id="personalization-settings"', page)
         self.assertIn('role="switch"', page)
 
+    def test_feature_settings_menu_exposes_member_controls_and_locked_platform_gates(self):
+        page = (ROOT / "member.html").read_text(encoding="utf-8")
+        for field in ("project_workspace_enabled", "business_operations_enabled",
+                      "file_uploads_enabled", "ai_assistance_enabled",
+                      "research_enabled", "code_testing_enabled",
+                      "emergency_profile_enabled"):
+            self.assertIn('name="' + field + '"', page)
+        self.assertIn('id="feature-settings"', page)
+        self.assertIn("Payment processing and automatic payouts", page)
+        self.assertIn("Autonomous live investing and trading", page)
+        self.assertIn("Physical plant and machine control", page)
+        self.assertIn("Automatic production deployment", page)
+        self.assertIn("Plant Automation is OFF by default", page)
+
+    def test_server_enforces_member_feature_settings(self):
+        app = (ROOT / "app.py").read_text(encoding="utf-8")
+        for feature in ("project_workspace_enabled", "business_operations_enabled",
+                        "file_uploads_enabled", "ai_assistance_enabled",
+                        "research_enabled", "code_testing_enabled",
+                        "emergency_profile_enabled"):
+            self.assertIn('"' + feature + '"', app)
+        self.assertIn("def member_feature_enabled(", app)
+        self.assertIn("Fail closed when the member record", app)
+
     def test_concierge_navigation_applies_only_effective_member_preferences(self):
         app = (ROOT / "app.py").read_text(encoding="utf-8")
         self.assertIn("concierge_evolution.effective_preferences(", app)
