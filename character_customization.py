@@ -26,6 +26,14 @@ class CharacterProfileError(ValueError):
     pass
 
 
+def _boolean(value, field, default):
+    if value is None:
+        return default
+    if not isinstance(value, bool):
+        raise CharacterProfileError(f"{field} must be true or false.")
+    return value
+
+
 def _text(value, field, maximum=MAX_LABEL):
     if not isinstance(value, str):
         raise CharacterProfileError(f"{field} must be text.")
@@ -83,10 +91,10 @@ class CharacterProfile:
             visual_reference_asset_id=_text(payload.get("visual_reference_asset_id", ""), "visual_reference_asset_id", 128),
             animation_style=animation,
             appearance_timing=timing,
-            popups_enabled=bool(payload.get("popups_enabled", True)),
-            reduced_motion=bool(payload.get("reduced_motion", False)),
+            popups_enabled=_boolean(payload.get("popups_enabled"), "popups_enabled", True),
+            reduced_motion=_boolean(payload.get("reduced_motion"), "reduced_motion", False),
             reactions=tuple(dict.fromkeys(reactions)),
-            user_prompted_only=bool(payload.get("user_prompted_only", False)),
+            user_prompted_only=_boolean(payload.get("user_prompted_only"), "user_prompted_only", False),
         )
 
 
@@ -168,7 +176,11 @@ def validate_character_pack_manifest(manifest, *, signature_verified=False, publ
     for asset in assets:
         if not isinstance(asset, dict) or asset.get("media_type") not in ALLOWED_IMAGE_TYPES | {"application/json"}:
             raise CharacterProfileError("Character pack contains an unsupported asset.")
-        if asset.get("path", "").startswith(("/", "\\\\")) or ".." in asset.get("path", "").split("/"):
+        path = asset.get("path")
+        if not isinstance(path, str) or not path.strip() or len(path) > 240:
+            raise CharacterProfileError("Character pack contains an invalid asset path.")
+        normalized_path = path.replace("\\\\", "/")
+        if normalized_path.startswith("/") or ":" in normalized_path or any(part in {"", ".", ".."} for part in normalized_path.split("/")):
             raise CharacterProfileError("Character pack contains an unsafe asset path.")
     return {"pack_id": pack_id, "version": version, "asset_count": len(assets), "executable": False}
 
