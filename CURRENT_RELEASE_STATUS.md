@@ -244,3 +244,13 @@ All standing constraints remain: $300 initial capital ceiling; no spending, paid
 - Added provider currency-exponent support (0–18 decimal places) to the preview and added tests for fee treatment plus JPY/KWD precision. Updated the API test expectation from $4.15 to $4.75 for a $100 sale with $5 tax and $12 fees.
 - Updated the game release accounting documentation and public terms/policy copy to match.
 - These code and test changes are on the consolidated feature branch; they have **not** yet passed exact-head CI. Live billing/collection remains disabled.
+
+
+## December 4, 2026 — latest consolidated branch checkpoint
+
+- Consolidated PR #34 latest head: `7e60aba7dc1761f139fedc4dfff89e65d3fa50a9`; GitHub still reports `mergeable=false`.
+- PR #34 remains draft. It was closed/reopened to request fresh pull-request workflows after CI trigger configuration changes, but GitHub has not reported test or CodeQL runs for the exact latest head.
+- The feature branch contains the commission preview correction, fee-neutral 5% calculation, final-chargeback handling, currency exponent support and added regression tests. These remain IMPLEMENTED but not exact-head TESTED.
+- Workflow definitions now explicitly list opened/synchronize/reopened pull-request events and all-branch push triggers on the feature branch. The available GitHub Actions connection still reports no exact-head workflow run. A manual Actions run or a user-authenticated push is required to obtain current verification.
+- Main's own previous test/CodeQL/uptime checks remain successful on commit `295a6e1`; subsequent main changes include documentation and workflow/public-terms updates and have no newer recorded checks.
+- Render is still live on `adf890145e3d02b17b464e57754a200738d15957`; main has moved further ahead. Auto-deploy is enabled but no new deployment events have appeared since December 3. The webhook/repository connection and health-check path remain owner-Dashboard tasks.
