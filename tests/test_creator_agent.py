@@ -1,9 +1,20 @@
 import unittest
+from pathlib import Path
 
 import creator_agent
 
 
 class CreatorAgentTests(unittest.TestCase):
+    def test_creator_studio_exposes_local_rotatable_geometry_preview(self):
+        page = (Path(__file__).resolve().parents[1] / "creator-studio.html").read_text(encoding="utf-8")
+        self.assertIn('id="schematic-preview"', page)
+        self.assertIn('id="preview-azimuth"', page)
+        self.assertIn("function updatePreview()", page)
+        self.assertIn('addEventListener("input",updatePreview)', page)
+        self.assertIn('<svg viewBox="0 0 440 270"', page)
+        self.assertIn("This is a visual aid only", page)
+        self.assertIn("not a CAD solid", page)
+
     def base(self, **overrides):
         payload = {
             "mode": "from_scratch",

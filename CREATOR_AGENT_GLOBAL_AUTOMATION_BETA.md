@@ -71,3 +71,11 @@ Not implemented:
 - persistent/tenant-specific/collective learning storage or model-weight updates.
 
 No paid service, external account, SDK or equipment purchase was initiated. This branch is not merged or deployed.
+
+
+## December 4 update — local geometric preview
+
+- Creator Studio now displays a browser-rendered, rotatable schematic for the existing box and cylinder parameter inputs.
+- The preview updates as dimensions or view angle change and shows the entered dimensions. It runs locally in the browser without uploading the reference image or calling an external service.
+- This is a projected geometric schematic, not a native CAD solid, mesh, STEP/STL export, engineering drawing, tolerance analysis or manufacturing validation. The existing OpenSCAD source export remains the only generated CAD source format in this beta.
+- No image understanding, arbitrary 3D reconstruction, native CAD automation or production-ready output is claimed.

@@ -36,3 +36,8 @@ Plant control is a high-impact capability. Initial implementation must be read-o
 7. Add signed, versioned artifact delivery and customer download history.
 
 The capability readiness flags in `automation_capabilities.py` remain false until each integration is implemented and tested. This document does not claim those services are operational.
+
+
+## December 4 update — preview capability boundary
+
+Creator Studio now includes a local rotatable schematic preview for the simple parametric box/cylinder inputs. It is a browser-side visual aid, not a 3D CAD kernel, mesh, certified drawing or manufacturing validation. Image pixels remain uninterpreted; native CAD adapters and STEP/STL generation remain disconnected.
