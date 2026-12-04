@@ -105,8 +105,9 @@ def _decrypt_package(package, recovery_secret):
         raise RecoveryError("Recovery secret is incorrect or the archive was altered.") from exc
     try:
         with zipfile.ZipFile(io.BytesIO(zip_bytes), "r") as archive:
-            if set(archive.namelist()) != {"manifest.json", "state.json"}:
-                raise RecoveryError("Recovery archive contains unexpected files.")
+            names = archive.namelist()
+            if len(names) != 2 or set(names) != {"manifest.json", "state.json"}:
+                raise RecoveryError("Recovery archive contains unexpected or duplicate files.")
             if any(item.file_size > MAX_STATE_BYTES for item in archive.infolist()):
                 raise RecoveryError("Recovery archive contains an oversized file.")
             manifest = json.loads(archive.read("manifest.json").decode("utf-8"))
