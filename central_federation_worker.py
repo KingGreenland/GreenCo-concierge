@@ -487,7 +487,7 @@ def deliver_one(*, store=None, peer_provider=None, secret_provider=None,
 def poll_peer_replies(*, store=None, peer_provider=None, secret_provider=None,
                       connector_factory=CentralConciergeConnector, limit=50):
     store = store or PostgresQueueStore()
-    peer_provider = peer_provider or EnvironmentPeerConfigProvider()
+    peer_provider = peer_provider or DatabasePeerConfigProvider()
     secret_provider = secret_provider or EnvironmentSecretProvider()
     stats = {"peers": 0, "received": 0, "acknowledged": 0, "errors": 0}
     for company_id, peer in peer_provider.list_peers().items():
