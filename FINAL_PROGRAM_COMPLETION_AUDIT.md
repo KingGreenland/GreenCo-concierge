@@ -206,3 +206,11 @@ This audit does not authorize merging into main, deploying to Render, enabling p
 
 
 **Additional transport security review:** the connector currently enforces HTTPS, exact hostname allow-listing, no redirects, bounded timeouts/responses and restricted API paths. Its current source does not pin DNS resolution or independently prove that an allow-listed hostname resolves only to public addresses. Keep the worker disabled until outbound egress policy and DNS-rebinding protections are verified.
+
+
+### Latest regression checkpoint — December 4
+
+- Hardened the owner-only federation administration routes so peer registration and message enqueue accept only HTTP POST; unsupported PUT/DELETE requests now return HTTP 405. Added regression coverage proving unsupported methods cannot register peers or enqueue messages.
+- Also initialized the durable federation queue before the admin enqueue path and tightened queue payload validation/idempotent enqueue behavior in the same integration sequence.
+- Latest PR #33 code head `cf25b735ba7f36fdc3b67243d55f45b47c82d46a` passed GitHub Actions run #684 (`47235912166`): dependency installation, Python compilation and all **369 tests** passed.
+- The subsequent audit-only documentation commits do not change runtime code. PR #33 remains draft and stacked on PR #26; this passing test run is not a CodeQL result, live peer test, deployment or release approval.
