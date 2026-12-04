@@ -32,6 +32,7 @@ class InvestmentBotTests(unittest.TestCase):
         self.assertEqual(first, second)
         self.assertEqual(first["mode"], "paper_only")
         self.assertGreater(first["trade_count"], 0)
+        self.assertGreaterEqual(first["profit_factor"], 0)
         self.assertTrue(all(t["simulated_only"] for t in first["trades"]))
         self.assertEqual(len(first["equity_curve"]), 45)
 

@@ -44,6 +44,7 @@ import finance_monetization
 import digital_payment_flow
 import financial_funding_policy
 import investment_bots
+import investment_intelligence_manager
 from dataclasses import asdict
 from program_creation_ai import ProgramRequestError, ProgramSafetyBlock, create_program_plan
 
@@ -219,6 +220,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urlparse(self.path).path.rstrip("/") or "/"
+        if path == "/api/investment-intelligence-manager/status":
+            self.json_response(200, investment_intelligence_manager.manager_status())
+            return
         if path == "/api/investment-bots/status":
             self.json_response(200, investment_bots.investment_bot_status())
             return
@@ -842,6 +846,31 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlparse(self.path).path.rstrip("/")
+        if path == "/api/investment-intelligence-manager/evaluate":
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            payload = self.read_json(1000000)
+            if not isinstance(payload, dict):
+                self.json_response(400, {"error": "A valid trial evaluation request is required"})
+                return
+            try:
+                policy_payload = payload.get("promotion_policy") or {}
+                if not isinstance(policy_payload, dict):
+                    raise investment_intelligence_manager.InvestmentManagerInputError("promotion_policy must be an object")
+                policy = investment_intelligence_manager.PromotionPolicy(**policy_payload)
+                result = investment_intelligence_manager.evaluate_trial(payload.get("trial"), policy)
+                self.json_response(200, result)
+            except investment_intelligence_manager.InvestmentManagerInputError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except TypeError:
+                self.json_response(400, {"error": "One or more promotion-policy fields are unsupported"})
+            except Exception:
+                self.json_response(503, {"error": "Investment manager evaluation is temporarily unavailable"})
+            return
         if path == "/api/investment-bots/backtest":
             if not self.same_origin_request():
                 self.json_response(403, {"error": "Cross-origin request rejected"})
