@@ -103,6 +103,24 @@ class GameReleaseAndRevenueTests(unittest.TestCase):
         })
         self.assertEqual(kwd["greenco_commission"], "0.500")
 
+    def test_commission_preview_deducts_final_chargebacks_but_not_platform_fees(self):
+        result = calculate_greenmail_commission({
+            "settlement_confirmed": True, "gross_sales": "100.00",
+            "sales_tax": "5.00", "refunds": "0.00", "final_chargebacks": "10.00",
+            "platform_store_fees": "25.00", "payment_processing_fees": "4.00",
+            "currency": "USD", "currency_exponent": 2,
+        })
+        self.assertEqual(result["commissionable_settled_receipts"], "85.00")
+        self.assertEqual(result["greenco_commission"], "4.25")
+        self.assertEqual(result["fees_disclosed_separately"]["platform_store_fees"], "25.00")
+
+    def test_commission_preview_rejects_invalid_currency_exponent(self):
+        with self.assertRaises(GameReleaseError):
+            calculate_greenmail_commission({
+                "settlement_confirmed": True, "gross_sales": "100",
+                "currency_exponent": 19,
+            })
+
     def test_commission_preview_requires_settlement_and_rejects_invalid_deductions(self):
         with self.assertRaises(GameReleaseError):
             calculate_greenmail_commission({'gross_sales':'100', 'settlement_confirmed':False})
