@@ -56,4 +56,4 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
       - name: Run real PostgreSQL project acceptance tests
-        run: python -m unittest discover -s tests -p "test_member_projects_postgres.py" -v
+        run: python -m unittest discover -s tests -p "test_*_postgres.py" -v
