@@ -119,7 +119,7 @@ class ModelGatewayPostgresTests(unittest.TestCase):
             provider_id="custom_json", model_id="test-model",
             api_url="https://models.example.test/v1/complete", api_key="test-secret",
             allowed_hosts=("models.example.test",),
-            daily_budget_micros=1000, member_daily_budget_micros=500, max_request_micros=1000,
+            daily_budget_micros=1000, member_daily_budget_micros=500, max_request_micros=20000,
             input_rate_micros_per_million=5_000_000,
             output_rate_micros_per_million=15_000_000,
             max_input_tokens=1000, max_output_tokens=500, timeout_seconds=10,
