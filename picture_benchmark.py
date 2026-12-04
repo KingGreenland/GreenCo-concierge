@@ -124,3 +124,17 @@ def compare_metric_deltas(reference: dict[str, Any], candidate: dict[str, Any]) 
         "single_quality_score": None,
         "interpretation": "Review each metric in scene context; closeness is not the same as realism.",
     }
+
+
+def benchmark_video_pair(benchmark: ShotBenchmark, *, ffmpeg_path: str | None = None) -> dict[str, Any]:
+    """Analyze both clips with identical settings, then build a matched-shot record."""
+    from picture_quality import analyze_picture_quality
+
+    benchmark.validate()
+    reference = analyze_picture_quality(
+        benchmark.reference_path, ffmpeg_path=ffmpeg_path, scene_type=benchmark.scene_type
+    )
+    candidate = analyze_picture_quality(
+        benchmark.candidate_path, ffmpeg_path=ffmpeg_path, scene_type=benchmark.scene_type
+    )
+    return build_benchmark_record(benchmark, reference, candidate)
