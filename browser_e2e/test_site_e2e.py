@@ -175,10 +175,21 @@ class BrowserAcceptance(unittest.TestCase):
             )
             if enabled.is_checked():
                 page.locator("#personalization-settings label.switch").first.click()
-            page.locator("#personalization-settings button").click()
-            page.get_by_text(
-                "Personalization settings saved.", exact=False
-            ).wait_for(timeout=10000)
+            self.assertFalse(enabled.is_checked(), "Preference switch did not toggle off")
+            with page.expect_response(
+                lambda response: response.url.endswith("/api/member/preferences")
+                and response.request.method == "PUT"
+            ) as preference_response:
+                page.locator("#personalization-settings button").click()
+            saved = preference_response.value
+            self.assertEqual(
+                saved.status, 200,
+                f"Preference save API failed: HTTP {saved.status} {saved.text()}",
+            )
+            self.assertIn(
+                "Personalization settings saved.",
+                page.locator("#status").inner_text(),
+            )
 
             page.reload(wait_until="domcontentloaded")
             page.locator("#auth").wait_for(state="hidden", timeout=15000)
