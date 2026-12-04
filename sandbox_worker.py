@@ -1,0 +1,97 @@
+"""Polling worker for the durable isolated-code validation queue.
+
+Run as a separate Render Background Worker only after the owner explicitly
+approves sandbox spending and configures the private sandbox group and image.
+"""
+from __future__ import annotations
+
+import logging
+import os
+import signal
+import socket
+import time
+import uuid
+
+import project_jobs
+import sandbox_runner
+
+
+logging.basicConfig(
+    level=os.environ.get("LOG_LEVEL", "INFO").upper(),
+    format="%(asctime)s %(levelname)s %(name)s %(message)s",
+)
+logger = logging.getLogger("greenco.sandbox_worker")
+_STOP = False
+
+
+def _stop(signum, frame):
+    global _STOP
+    _STOP = True
+
+
+def _worker_id():
+    host = socket.gethostname().replace(" ", "-")[:60]
+    return "greenco-" + host + "-" + uuid.uuid4().hex[:16]
+
+
+def process_job(job):
+    job_id = job["job_id"]
+    request = job["request_json"]
+    try:
+        result = sandbox_runner.run_code_job({
+            "job_id": job_id,
+            "job_type": request["job_type"],
+            "files": request["files"],
+        })
+        status = "succeeded" if result["passed"] else "failed"
+        error_code = "" if result["passed"] else "validation_failed"
+        project_jobs.finish_job(
+            job_id, status, result=result, error_code=error_code,
+            sandbox_id=result.get("sandbox_id", ""),
+        )
+        logger.info("Completed code validation job %s with status %s", job_id, status)
+    except sandbox_runner.SandboxExecutionError as exc:
+        project_jobs.finish_job(
+            job_id, "failed", result={"message": str(exc)},
+            error_code=exc.code,
+        )
+        logger.warning("Sandbox job %s failed with code %s", job_id, exc.code)
+    except sandbox_runner.SandboxInputError as exc:
+        project_jobs.finish_job(
+            job_id, "failed", result={"message": str(exc)},
+            error_code=exc.code,
+        )
+        logger.warning("Sandbox job %s failed input validation", job_id)
+    except Exception:
+        project_jobs.finish_job(
+            job_id, "failed", result={"message": "The isolated validation worker encountered an unexpected error."},
+            error_code="worker_unexpected_error",
+        )
+        logger.exception("Unexpected error while processing code validation job %s", job_id)
+
+
+def run_worker():
+    if os.environ.get("CODE_SANDBOX_WORKER_ENABLED", "").strip().lower() not in ("1", "true", "yes", "on"):
+        raise SystemExit("CODE_SANDBOX_WORKER_ENABLED must be explicitly enabled.")
+    status = sandbox_runner.capability_status()
+    if not status["enabled"]:
+        raise SystemExit("Sandbox worker cannot start: owner approval or Render sandbox configuration is incomplete.")
+    signal.signal(signal.SIGTERM, _stop)
+    signal.signal(signal.SIGINT, _stop)
+    worker_id = _worker_id()
+    logger.info("GreenCo isolated-code worker started")
+    while not _STOP:
+        try:
+            job = project_jobs.claim_next_job(worker_id)
+            if job is None:
+                time.sleep(2)
+                continue
+            process_job(job)
+        except Exception:
+            logger.exception("Sandbox worker queue operation failed")
+            time.sleep(5)
+    logger.info("GreenCo isolated-code worker stopped")
+
+
+if __name__ == "__main__":
+    run_worker()
