@@ -82,7 +82,10 @@ def validate_peer_registration(company_id: str, base_url: str, allowed_hosts) ->
             raise FederationWorkerError("An approved hostname is invalid.")
         if host not in hosts:
             hosts.append(host)
-    origin = validate_peer_url(base_url, hosts)
+    try:
+        origin = validate_peer_url(base_url, hosts)
+    except ConnectorError as exc:
+        raise FederationWorkerError(str(exc)) from None
     return {
         "company_id": company_id,
         "base_url": origin,
