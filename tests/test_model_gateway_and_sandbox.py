@@ -108,6 +108,20 @@ class ModelGatewayTests(unittest.TestCase):
         self.assertFalse(result["execution_enabled"])
         self.assertTrue(result["human_review_required"])
 
+    def test_multiple_output_text_blocks_are_joined_with_newlines(self):
+        opener = _Opener({
+            "status": "completed",
+            "output": [{
+                "type": "message",
+                "content": [
+                    {"type": "output_text", "text": "first line"},
+                    {"type": "output_text", "text": "second line"},
+                ],
+            }],
+        })
+        result = model_gateway.generate_source(self.payload(), opener=opener)
+        self.assertEqual(result["source"], "first line\\nsecond line\\n")
+
     def test_incomplete_provider_response_is_not_saved_as_source(self):
         opener = _Opener({"status": "incomplete", "output": [{"type": "message", "content": [{"type": "output_text", "text": "print('partial')"}]}]})
         with self.assertRaises(model_gateway.ModelGatewayError):
