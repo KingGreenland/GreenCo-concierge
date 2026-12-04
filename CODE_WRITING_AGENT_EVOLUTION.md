@@ -1,25 +1,34 @@
 # Governed Code-Writing Agent Evolution
 
 ## Purpose
-The GreenCo Code-Writing Agent should improve as the site gains capabilities and receives task outcomes. The loop is: capture a minimal learning signal, measure capability gaps, propose a scoped improvement, review it, build and test it in isolation, then stage a versioned change for human review.
+The GreenCo Code-Writing Agent should improve as the site gains capabilities and receives verified task outcomes. The loop is: capture a minimized learning signal, measure capability gaps, propose a scoped improvement, review it, prepare a build in isolation, test it, and stage a versioned change for review.
 
 ## Implemented in this stage
-- `self_improvement.py` validates and records bounded task outcome signals in process memory.
-- It calculates per-domain gap scores from completed, partial, blocked and failed outcomes.
-- It creates reviewable improvement proposals and blocks proposals that declare protected security, identity, payment, privacy, legal-release or production-deployment controls.
-- Owner approval can authorize only an isolated build stage. It never authorizes production deployment.
-- Raw prompts, source code, personal information and secrets are not accepted as learning data by this initial signal API.
+- `self_improvement.py` validates bounded task outcome signals and improvement proposals.
+- `database.py` persists minimized learning signals and reviewable proposals in PostgreSQL when `DATABASE_URL` is configured.
+- The status report distinguishes durable PostgreSQL storage, process-memory-only operation, and configured-but-unavailable storage.
+- Capability gap scores are calculated by domain from completed, partial, blocked and failed outcomes.
+- Proposals that declare protected security, identity, payment, privacy, legal-release or production-deployment controls are blocked from isolated-build approval.
+- Owner approval can authorize only an isolated-build stage. It never authorizes production deployment.
+- Learning writes require same-origin administrator authentication and rate limiting.
+- Raw prompts, source code, personal information and secrets are not accepted as learning data.
 
-## Current limitations
-This is the governed learning/proposal foundation, not an autonomous model-backed coding agent. Signals and proposals are currently process-memory only and disappear on restart. It does not train model weights, persist user-specific learning, generate source code, run code, create sandboxes, install dependencies, open pull requests, or deploy. No model provider or sandbox is configured by this code.
+## Connected components and current limits
+- `model_gateway.py` provides a bounded HTTPS adapter for source generation and Concierge replies. External calls require explicit per-request processing consent, cost consent, public-data classification, server-side credentials and the owner-controlled `MODEL_USAGE_ENABLED` switch.
+- `sandbox_runner.py` provides disposable Render Sandbox execution with deny-all network egress, bounded source/output/runtime, cancellation and cleanup. It remains disabled unless the owner configures the Render API credential and explicitly enables it.
+- `fix_coding_ai.py` provides deterministic source review and repair findings.
+- `program_creation_ai.py` prepares staged program specifications and repair plans.
+- `concierge_ai_bridge.py` connects Concierge to Program Creation AI and Fix Coding AI for local planning and review handoffs.
+
+This is not model-weight training or autonomous production maintenance. It does not store tenant-specific memory, grant itself permissions, merge pull requests, spend money, collect payments, or deploy to production. Provider-backed generation and sandbox execution remain unavailable until their owner-managed credentials and settings are configured.
 
 ## Required next stages
-1. Add tenant-scoped durable storage, consent, retention and deletion controls.
-2. Connect an approved model provider through a narrow adapter; keep provider keys in server-side secrets.
-3. Use ephemeral isolated sandboxes with no production credentials, restricted network egress, resource/time limits, dependency pinning and artifact scanning.
-4. Add unit/integration/security tests, secret and dependency scanning, reproducible build artifacts and signed provenance.
-5. Create a draft branch/PR only after tests pass; require owner approval for merge and separate deployment approval.
-6. Feed verified outcomes and explicit user feedback into per-user preference memory only with consent; never train a shared model on private tenant data by default.
+1. Add tenant-scoped memory only with explicit consent, retention and deletion controls.
+2. Configure an approved model provider through Render secrets; keep keys out of source, logs and user-facing output.
+3. Configure Render Sandbox credentials and verify deny-all egress, resource/time limits, cancellation and cleanup before enabling execution.
+4. Add integration tests, secret/dependency scanning, reproducible artifacts and signed provenance for each supported program type.
+5. Stage changes on disposable clone branches, run tests, and keep production merge/deploy gates separate.
+6. Feed verified outcomes and explicit user feedback into learning signals; never train a shared model on private tenant data by default.
 
 ## Non-negotiable boundaries
-The agent may discover alternatives, write adapters, repair code, and improve GreenCo-owned workflows. It must not bypass platform-holder SDK/certification requirements, licensing, access controls, privacy/consent, security controls, financial permissions, legal review, or human release approval. It cannot grant itself permissions, alter its own guardrails, spend money, collect payments, publish products, or deploy itself.
+The agent may discover alternatives, write adapters, repair code, and improve GreenCo-owned workflows. It must not bypass platform-holder SDK/certification requirements, licensing, access controls, privacy/consent, security controls, financial permissions, legal review, or release approval. It cannot grant itself permissions, alter its own guardrails, spend money, collect payments, publish products, or deploy itself.
