@@ -315,6 +315,74 @@ class ConciergeHTTPTests(unittest.TestCase):
             delete.assert_called_once_with(member_id, project_id, file_id)
             connection.close()
 
+    def test_member_ai_status_requires_authentication(self):
+        with patch.object(app.member_accounts, "initialize"), patch.object(Handler, "member_id", return_value=None), patch("app.rate_limited", return_value=False):
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("GET", "/api/member/ai/status")
+            response = connection.getresponse()
+            data = json.loads(response.read())
+            self.assertEqual(response.status, 401)
+            self.assertIn("Sign in", data["error"])
+            connection.close()
+
+    def test_member_ai_status_returns_safe_gateway_and_specialist_catalog(self):
+        member_id = "11111111-1111-4111-8111-111111111111"
+        status = {"enabled": False, "reason": "gateway_disabled", "api_key_configured": False}
+        specialists = [{"id": "requirements_analyst", "label": "Requirements analyst", "tools": []}]
+        with patch.object(app.member_accounts, "initialize"), patch.object(app.member_projects, "initialize"), patch.object(app.model_gateway, "initialize"), patch.object(Handler, "member_id", return_value=member_id), patch.object(app.model_gateway, "capability_status", return_value=status), patch.object(app.model_gateway, "has_consent", return_value=False), patch.object(app.specialist_agents, "list_specialists", return_value=specialists), patch("app.rate_limited", return_value=False):
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("GET", "/api/member/ai/status")
+            response = connection.getresponse()
+            data = json.loads(response.read())
+            self.assertEqual(response.status, 200)
+            self.assertEqual(data["gateway"], status)
+            self.assertFalse(data["consent"])
+            self.assertEqual(data["specialists"], specialists)
+            self.assertFalse(data["attachments_available_to_ai"])
+            connection.close()
+
+    def test_member_ai_consent_records_authenticated_member_choice(self):
+        member_id = "11111111-1111-4111-8111-111111111111"
+        payload = json.dumps({"granted": True}).encode()
+        with patch.object(app.member_accounts, "initialize"), patch.object(app.member_projects, "initialize"), patch.object(app.model_gateway, "initialize"), patch.object(Handler, "member_id", return_value=member_id), patch.object(app.model_gateway, "record_consent", return_value={"granted": True, "consent_version": app.model_gateway.CONSENT_VERSION, "scope": "project_assistance"}) as record, patch("app.rate_limited", return_value=False):
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("POST", "/api/member/ai/consent", body=payload, headers={"Content-Type": "application/json", "Content-Length": str(len(payload)), "Origin": self.base_url})
+            response = connection.getresponse()
+            data = json.loads(response.read())
+            self.assertEqual(response.status, 200)
+            self.assertTrue(data["granted"])
+            record.assert_called_once_with(member_id, True)
+            connection.close()
+
+    def test_member_ai_assist_requires_member_owned_project(self):
+        member_id = "11111111-1111-4111-8111-111111111111"
+        project_id = "22222222-2222-4222-8222-222222222222"
+        payload = json.dumps({"project_id": project_id, "specialist": "requirements_analyst", "task": "Plan this project"}).encode()
+        with patch.object(app.member_accounts, "initialize"), patch.object(app.member_projects, "initialize"), patch.object(app.model_gateway, "initialize"), patch.object(Handler, "member_id", return_value=member_id), patch.object(app.member_projects, "get_project", return_value=None) as get_project, patch.object(app.specialist_agents, "run") as run, patch("app.rate_limited", return_value=False):
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("POST", "/api/member/ai/assist", body=payload, headers={"Content-Type": "application/json", "Content-Length": str(len(payload)), "Origin": self.base_url})
+            response = connection.getresponse()
+            data = json.loads(response.read())
+            self.assertEqual(response.status, 404)
+            self.assertIn("Project not found", data["error"])
+            get_project.assert_called_once_with(member_id, project_id)
+            run.assert_not_called()
+            connection.close()
+
+    def test_member_ai_assist_returns_disabled_without_provider_approval(self):
+        member_id = "11111111-1111-4111-8111-111111111111"
+        project_id = "22222222-2222-4222-8222-222222222222"
+        project = {"project_id": project_id, "title": "Example", "description": "Test", "category": "software", "tags": []}
+        payload = json.dumps({"project_id": project_id, "specialist": "requirements_analyst", "task": "Plan this project"}).encode()
+        with patch.object(app.member_accounts, "initialize"), patch.object(app.member_projects, "initialize"), patch.object(app.model_gateway, "initialize"), patch.object(Handler, "member_id", return_value=member_id), patch.object(app.member_projects, "get_project", return_value=project), patch.object(app.specialist_agents, "run", side_effect=app.model_gateway.GatewayDisabled("AI model service is not enabled and owner-approved.")), patch("app.rate_limited", return_value=False):
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("POST", "/api/member/ai/assist", body=payload, headers={"Content-Type": "application/json", "Content-Length": str(len(payload)), "Origin": self.base_url})
+            response = connection.getresponse()
+            data = json.loads(response.read())
+            self.assertEqual(response.status, 503)
+            self.assertEqual(data["code"], "gateway_disabled")
+            connection.close()
+
     def test_federation_peer_registry_requires_owner_authentication(self):
         with patch.object(Handler, "authorized", return_value=False):
             connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
