@@ -262,8 +262,20 @@ def record_commercial_event(member_id, idempotency_key, event_type, source_type,
     encoded = json.dumps(safe_metadata, separators=(",", ":"), ensure_ascii=True)
     if len(encoded) > 2000:
         raise CommercialAccessError("Event metadata is too large.")
+    if license_id is not None:
+        try:
+            license_id = str(uuid.UUID(str(license_id)))
+        except (ValueError, TypeError, AttributeError):
+            raise CommercialAccessError("Invalid license reference.")
     event_id = str(uuid.uuid4())
     with database.connection() as conn:
+        if license_id is not None:
+            owned_license = conn.execute("""
+                SELECT 1 FROM member_licenses
+                WHERE member_id=%s::uuid AND license_id=%s::uuid
+            """, (str(member_id), license_id)).fetchone()
+            if not owned_license:
+                raise CommercialAccessError("The license does not belong to this member.")
         row = conn.execute("""
             INSERT INTO member_commercial_events(
                 event_id,member_id,idempotency_key,event_type,source_type,source_ref,
