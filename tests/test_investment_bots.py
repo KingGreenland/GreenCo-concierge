@@ -63,9 +63,10 @@ class InvestmentBotTests(unittest.TestCase):
     def test_drawdown_guard_halts_simulated_new_positions(self):
         bars = [
             {"timestamp": "1", "close": 100},
-            {"timestamp": "2", "close": 100},
-            {"timestamp": "3", "close": 70},
-            {"timestamp": "4", "close": 60},
+            {"timestamp": "2", "close": 110},
+            {"timestamp": "3", "close": 120},
+            {"timestamp": "4", "close": 130},
+            {"timestamp": "5", "close": 80},
         ]
         result = run_paper_backtest(
             bars, "momentum", limits=RiskLimits(momentum_window=2, max_drawdown_fraction=0.05)
