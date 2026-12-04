@@ -57,6 +57,7 @@ def initialize() -> None:
                 run_id UUID PRIMARY KEY,
                 member_id UUID NOT NULL REFERENCES member_accounts(member_id) ON DELETE CASCADE,
                 strategy VARCHAR(40) NOT NULL,
+                asset_class VARCHAR(32) NOT NULL DEFAULT 'equities',
                 dataset_sha256 CHAR(64) NOT NULL,
                 observation_count INTEGER NOT NULL,
                 result JSONB NOT NULL,
@@ -64,6 +65,7 @@ def initialize() -> None:
             )
         """)
         conn.execute("CREATE INDEX IF NOT EXISTS autonomous_events_member_idx ON autonomous_investing_events(member_id, created_at DESC)")
+        conn.execute("ALTER TABLE autonomous_paper_runs ADD COLUMN IF NOT EXISTS asset_class VARCHAR(32) NOT NULL DEFAULT 'equities'")
         conn.execute("CREATE INDEX IF NOT EXISTS autonomous_runs_member_idx ON autonomous_paper_runs(member_id, created_at DESC)")
 
 
@@ -157,11 +159,13 @@ def set_mode(member_id, mode: str, risk_policy: dict | None = None,
     return get_preferences(member_id)
 
 
-def save_paper_run(member_id, strategy: str, bars: list, result: dict) -> dict:
+def save_paper_run(member_id, strategy: str, asset_class: str, bars: list, result: dict) -> dict:
     initialize()
     prefs = get_preferences(member_id)
     if prefs.get("mode") != "paper_autonomous":
         raise AutonomousStoreError("Enable paper autonomous mode and accept its disclosures before running simulations.")
+    if asset_class not in (prefs.get("risk_policy") or {}).get("allowed_asset_classes", []):
+        raise AutonomousStoreError("This market category is not included in your approved paper-trading mandate.")
     serialized = json.dumps(bars, sort_keys=True, separators=(",", ":"), default=str).encode("utf-8")
     digest = hashlib.sha256(serialized).hexdigest()
     run_id = str(uuid.uuid4())
@@ -176,9 +180,9 @@ def save_paper_run(member_id, strategy: str, bars: list, result: dict) -> dict:
     with database.connection() as conn:
         conn.execute("""
             INSERT INTO autonomous_paper_runs
-                (run_id, member_id, strategy, dataset_sha256, observation_count, result)
-            VALUES (%s::uuid, %s::uuid, %s, %s, %s, %s::jsonb)
-        """, (run_id, str(member_id), strategy, digest, len(bars), json.dumps(summary, default=str)))
+                (run_id, member_id, strategy, asset_class, dataset_sha256, observation_count, result)
+            VALUES (%s::uuid, %s::uuid, %s, %s, %s, %s, %s::jsonb)
+        """, (run_id, str(member_id), strategy, asset_class, digest, len(bars), json.dumps(summary, default=str)))
         _event(conn, member_id, "paper_run_completed", "paper_autonomous",
                {"run_id": run_id, "strategy": strategy, "dataset_sha256": digest,
                 "observation_count": len(bars), "trade_count": summary.get("trade_count")})
@@ -190,7 +194,7 @@ def list_paper_runs(member_id, limit: int = 20) -> list:
     bounded = max(1, min(int(limit), 50))
     with database.connection() as conn:
         rows = conn.execute("""
-            SELECT run_id, strategy, dataset_sha256, observation_count, result, created_at
+            SELECT run_id, strategy, asset_class, dataset_sha256, observation_count, result, created_at
             FROM autonomous_paper_runs WHERE member_id=%s::uuid
             ORDER BY created_at DESC LIMIT %s
         """, (str(member_id), bounded)).fetchall()
