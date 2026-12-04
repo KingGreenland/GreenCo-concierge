@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Project code is never executed inside the GreenCo web process. Members can submit bounded Python or JavaScript source bundles for syntax checks or unit tests. A separate background worker sends the source to a short-lived Render Sandbox microVM, runs one fixed validation command, captures bounded output, and terminates the sandbox.
+Project code is never executed inside the GreenCo web process. Members can submit bounded Python or JavaScript source bundles for syntax checks or unit tests. A separate background worker sends the source to a short-lived Render Sandbox, runs one fixed validation command, captures bounded output, and terminates the sandbox.
 
 The sandbox is not a general shell or a remote terminal. Members cannot supply shell commands, environment variables, package-install commands, or network destinations.
 
