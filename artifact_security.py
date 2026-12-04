@@ -163,7 +163,7 @@ def scanner_status() -> dict[str, Any]:
         with socket.create_connection((host, port), timeout=1) as conn:
             conn.settimeout(1)
             conn.sendall(b"zPING" + bytes([0]))
-            reply = conn.recv(128).decode("ascii", "replace").strip("\\x00\\r\\n ")
+            reply = conn.recv(128).decode("ascii", "replace").strip("\x00\r\n ")
         reachable = reply.endswith("PONG")
     except (OSError, ValueError):
         reachable = False
