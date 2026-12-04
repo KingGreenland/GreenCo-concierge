@@ -90,7 +90,7 @@ def ensure_member(member_id):
                 assigned_by, approval_ref
             ) VALUES (%s::uuid,%s::uuid,%s,'active',%s::jsonb,'system:registration','system:free-baseline')
             RETURNING license_id::text AS license_id
-        """, (str(uuid.uuid4()), str(member_id), BASE_LICENSE, json.dumps(BASE_PERMISSIONS)))
+        """, (str(uuid.uuid4()), str(member_id), BASE_LICENSE, json.dumps(BASE_PERMISSIONS))).fetchone()
     license_id = row["license_id"]
     try:
         import member_identity
