@@ -152,7 +152,8 @@ class CentralConciergeConnector:
             raise ConnectorError("Message must be an object.")
         allowed = {"message_id", "message_type", "reference_id", "summary",
                    "requested_action", "created_at"}
-        if set(message) - allowed or message.get("message_type") not in MESSAGE_TYPES:
+        message_type = message.get("message_type")
+        if set(message) - allowed or not isinstance(message_type, str) or message_type not in MESSAGE_TYPES:
             raise ConnectorError("Message contains unsupported fields or message type.")
         payload = {
             "message_id": message_id,
