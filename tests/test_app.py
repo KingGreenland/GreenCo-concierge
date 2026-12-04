@@ -79,10 +79,12 @@ class ConciergeHTTPTests(unittest.TestCase):
 
     def test_production_release_check_fails_closed_without_database(self):
         path = "/api/admin/production-release-check/GC-IP-1"
-        try:
-            status, _, body = self.get(path)
-        except HTTPError as exc:
-            status, body = exc.code, exc.read()
+        with patch.object(Handler, "authorized", return_value=True), \
+             patch("app.database.database_url", return_value=""):
+            try:
+                status, _, body = self.get(path)
+            except HTTPError as exc:
+                status, body = exc.code, exc.read()
         self.assertEqual(status, 503)
         self.assertIn(b"IP clearance database is not configured", body)
 
