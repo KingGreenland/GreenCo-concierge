@@ -26,18 +26,18 @@ A successful GreenCo internal QA result is not Sony certification. Sony certific
 
 ## Marketplace model and 5% GreenCo share
 
-The initial code preview calculates GreenCo's 5.00% share on confirmed settled receipts after sales tax, refunds, platform store fees and payment-processing fees. Example:
+The code preview calculates GreenCo's 5.00% share on confirmed settled receipts after sales tax, refunds and final chargebacks. Platform/store and payment-processing fees are disclosed separately and are **not deducted** from the commission base. Example:
 
 - Gross sales: $10,000.00
 - Sales tax: $700.00
 - Refunds: $200.00
-- Platform store fees: $300.00
-- Payment processing fees: $100.00
-- Net settled receipts: $8,700.00
-- GreenCo share (5%): $435.00
-- Creator net before other agreed contractual adjustments: $8,265.00
+- Commissionable settled receipts: $9,100.00
+- GreenCo share (5%): $455.00
+- Creator amount before separately allocated platform/payment fees and other agreed contractual adjustments: $8,645.00
+- Platform store fees (disclosed separately): $300.00
+- Payment processing fees (disclosed separately): $100.00
 
-This is a proposed accounting basis for transparent reporting; the creator agreement must state the exact definition, reporting periods, refund/chargeback handling, tax treatment, reserves if any, and payment timing before any live sale.
+The creator/vendor agreement must state who bears platform/payment fees, the reporting periods, attribution, refund/final-chargeback handling, tax treatment, reserves if any, currency precision and payment timing before any live sale. The calculation preview does not collect or transfer money.
 
 ### Critical external-store distinction
 
