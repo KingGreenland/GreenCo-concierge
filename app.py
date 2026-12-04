@@ -932,6 +932,16 @@ class Handler(BaseHTTPRequestHandler):
                 limits_data = {
                     "max_position_fraction": min(float(risk_payload.get("max_position_fraction", max_pos)), max_pos),
                     "max_drawdown_fraction": min(float(risk_payload.get("max_drawdown_fraction", max_dd)), max_dd),
+                    "max_daily_loss_fraction": min(
+                        float(risk_payload.get("max_daily_loss_fraction", risk_policy["max_daily_loss_fraction"])),
+                        float(risk_policy["max_daily_loss_fraction"]),
+                        max_dd
+                    ),
+                    "max_order_fraction": min(
+                        float(risk_payload.get("max_order_fraction", risk_policy["max_order_fraction"])),
+                        float(risk_policy["max_order_fraction"]),
+                        max_pos
+                    ),
                     "fee_bps": risk_payload.get("fee_bps", 5.0),
                     "slippage_bps": risk_payload.get("slippage_bps", 5.0),
                     "fast_window": risk_payload.get("fast_window", 5),
