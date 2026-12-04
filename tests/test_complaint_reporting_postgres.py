@@ -82,6 +82,63 @@ class ComplaintEvidencePostgresTests(unittest.TestCase):
         self.assertEqual(event["event_type"], "evidence_accessed")
         self.assertEqual(event["details"]["actor"], "synthetic-admin@example.test")
 
+    def test_legacy_plaintext_records_are_migrated_before_reading(self):
+        raw = b"legacy evidence bytes"
+        with cr._db() as conn:
+            report = conn.execute("""
+                INSERT INTO complaint_reports (
+                    public_ref, reporter_name, reporter_email, incident_type, incident_date,
+                    description, claimed_loss_minor, currency, payment_rail,
+                    transaction_reference, suspect_reference, relevant_urls,
+                    immediate_risk, authority_disclosure_consent, severity
+                ) VALUES (
+                    'GC-LEGACY-0001', 'Legacy Reporter', 'legacy@example.test', 'phishing',
+                    '2026-12-01', 'Legacy private report text.', 2500, 'USD', 'card',
+                    'legacy-tx-1', 'legacy-suspect', 'https://example.test',
+                    FALSE, FALSE, 'elevated'
+                ) RETURNING id
+            """).fetchone()
+            evidence = conn.execute("""
+                INSERT INTO complaint_evidence (
+                    report_id, filename, media_type, byte_length, sha256, content
+                ) VALUES (%s, 'legacy-receipt.txt', 'text/plain', %s, %s, %s)
+                RETURNING id
+            """, (
+                report["id"], len(raw), hashlib.sha256(raw).hexdigest(), raw,
+            )).fetchone()
+
+        cr.initialize()
+
+        decrypted_report = cr.get_report(report["id"])
+        self.assertEqual(decrypted_report["reporter_name"], "Legacy Reporter")
+        self.assertEqual(decrypted_report["reporter_email"], "legacy@example.test")
+        self.assertEqual(decrypted_report["description"], "Legacy private report text.")
+        self.assertEqual(decrypted_report["claimed_loss_minor"], 2500)
+        self.assertEqual(cr.list_reports()[0]["reporter_email"], "legacy@example.test")
+
+        decrypted_evidence = cr.get_evidence(report["id"], evidence["id"])
+        self.assertEqual(decrypted_evidence["filename"], "legacy-receipt.txt")
+        self.assertEqual(decrypted_evidence["content"], raw)
+        self.assertEqual(cr.list_evidence(report["id"])[0]["filename"], "legacy-receipt.txt")
+
+        with cr._db() as conn:
+            stored_report = conn.execute(
+                "SELECT reporter_name, reporter_email, description, reporter_data_ciphertext FROM complaint_reports WHERE id=%s",
+                (report["id"],),
+            ).fetchone()
+            stored_evidence = conn.execute(
+                "SELECT filename, content, metadata_ciphertext FROM complaint_evidence WHERE id=%s",
+                (evidence["id"],),
+            ).fetchone()
+        self.assertEqual(stored_report["reporter_name"], "[encrypted]")
+        self.assertEqual(stored_report["reporter_email"], "[encrypted]")
+        self.assertEqual(stored_report["description"], "[encrypted]")
+        self.assertTrue(stored_report["reporter_data_ciphertext"])
+        self.assertNotIn(b"legacy@example.test", bytes(stored_report["reporter_data_ciphertext"]))
+        self.assertEqual(stored_evidence["filename"], "[encrypted]")
+        self.assertNotEqual(bytes(stored_evidence["content"]), raw)
+        self.assertTrue(stored_evidence["metadata_ciphertext"])
+
     def test_unavailable_scanner_prevents_report_and_evidence_persistence(self):
         raw = b"scanner must fail closed"
         with patch(
