@@ -190,6 +190,13 @@ class BiddingPlanTests(unittest.TestCase):
         with self.assertRaises(BiddingRequestError):
             evaluate_bids({"bids": [{"id": "huge-score", "price": 10, "quality": huge}]})
 
+    def test_bid_evaluation_rejects_extreme_integer_weights_without_overflow(self):
+        with self.assertRaises(BiddingRequestError):
+            evaluate_bids({
+                "bids": [{"id": "bid-a", "price": 10}],
+                "weights": {"price": 10 ** 1000},
+            })
+
     def test_rejects_timezone_free_deadline(self):
         with self.assertRaises(BiddingRequestError):
             create_bidding_plan({"title": "Tender", "description": "Supply equipment to the project", "close_at": "2030-01-01T12:00:00"})
