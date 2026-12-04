@@ -209,3 +209,14 @@ All standing constraints remain: $300 initial capital ceiling; no spending, paid
 - The live HTTP inspection environment could not retrieve `/health` or `/api/status`; route and database status are therefore not newly live-verified.
 - The Render service's configured health-check path is still blank. Set it to `/health` in the Render Dashboard when owner-side service settings are available; no paid plan or service change is required by this audit.
 - No production merge or manual deploy was performed. Auto-deploy is enabled; pushing/merging to `main` would publish code. Continue staging and validating before release.
+
+
+## December 4, 2026 — consolidated branch reconciliation checkpoint
+
+- Latest observed main-head CI evidence at `295a6e1417baf9631ba18062e5906b2631618826`: test run #699, CodeQL run #132 and public health/dependency monitor run #47 all completed successfully. The two later main commits that update these audit documents are documentation-only; the application source did not change in those commits.
+- Render remains on `adf890145e3d02b17b464e57754a200738d15957`. The current main head is `7144307366dc86905bc8d700c18b0daadaa2ff05`; deployment history still has no newer deploy. Auto-deploy is enabled but not acting on these commits. The live service is therefore behind current main.
+- The latest service configuration still has an empty health-check path. The connected Render controls expose no service-update action for this field; owner Dashboard configuration is required.
+- The live HTTP inspection tool could not retrieve `/health` or `/api/status`; use the successful scheduled monitor as evidence for its own configured checks only, not as proof that the newest main code is deployed.
+- Consolidated review PR #34 is open as a draft from `feature/final-program-readiness-and-central-connector` to `main`, head `b05f043f7164edf8eb8bab1d53fa747058d2d3ec`, 344 commits / 123 changed files. GitHub currently reports it as not mergeable; it is not ready for release.
+- The corrected PR #33 candidate `0a6e845` passed tests #697 and CodeQL #130. Its current branch head advanced through ten further commits to `d1d2c259` and the audit-log commit `b05f043`; no CI runs are currently recorded for that newer head. Do not call the current consolidated head tested until exact-head workflows pass.
+- No production merge, deploy, payment activation or spending occurred in this checkpoint.
