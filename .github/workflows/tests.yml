@@ -54,6 +54,31 @@ jobs:
       - name: Run root-level HTTP and security regression tests
         run: python -m unittest discover -s . -p "test_*.py" -v
 
+  browser-e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install application and browser test dependencies
+        run: |
+          pip install -r requirements.txt
+          pip install -r requirements-browser.txt
+      - name: Install Chromium
+        run: python -m playwright install --with-deps chromium
+      - name: Run isolated browser acceptance tests
+        run: python -m unittest tests.browser.test_site_e2e -v
+      - name: Upload browser test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: greenco-browser-e2e-report
+          path: artifacts/browser-e2e-report.json
+          if-no-files-found: warn
+
   project-postgres-integration:
     runs-on: ubuntu-latest
     services:
