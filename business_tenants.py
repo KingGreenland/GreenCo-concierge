@@ -1,6 +1,6 @@
 """Tenant-scoped business matrix settings and local Concierge identity.
 
-A member who creates a matrix becomes its initial owner. Only company owners/admins
+A member who creates a matrix becomes its initial owner. Owners, admins, and assigned managers
 may change the Concierge display name or Plant Automation opt-in. The setting only
 enables demand matching/planning; it never authorizes procurement or machine control.
 """
@@ -142,6 +142,35 @@ def get_business(member_id, company_id):
         """, (member_id, company_id)).fetchone()
     return _public_record(row)
 
+def assign_member_role(actor_member_id, company_id, target_member_id, role):
+    """Trusted administrative helper; callers must authenticate the actor before use."""
+    try:
+        actor_member_id = str(uuid.UUID(str(actor_member_id)))
+        target_member_id = str(uuid.UUID(str(target_member_id)))
+    except (ValueError, TypeError, AttributeError):
+        raise BusinessMatrixError("Valid actor and target member IDs are required.") from None
+    company_id = _company_uuid(company_id)
+    if role not in {"admin", "manager", "operator", "billing"}:
+        raise BusinessMatrixError("A supported non-owner company role is required.")
+    with database.connection() as conn:
+        actor = conn.execute("""
+            SELECT role FROM business_matrix_memberships
+            WHERE company_id = %s::uuid AND member_id = %s::uuid
+            FOR UPDATE
+        """, (company_id, actor_member_id)).fetchone()
+        if not actor or actor["role"] not in {"owner", "admin"}:
+            raise PermissionError("Only a company owner or administrator may assign company roles.")
+        if actor["role"] == "admin" and role == "admin":
+            raise PermissionError("Only the company owner may appoint another administrator.")
+        conn.execute("""
+            INSERT INTO business_matrix_memberships (company_id, member_id, role)
+            VALUES (%s::uuid, %s::uuid, %s)
+            ON CONFLICT (company_id, member_id) DO UPDATE SET role = EXCLUDED.role
+            WHERE business_matrix_memberships.role <> 'owner'
+        """, (company_id, target_member_id, role))
+    return get_business(target_member_id, company_id)
+
+
 def update_settings(member_id, company_id, payload):
     company_id = _company_uuid(company_id)
     if not isinstance(payload, dict) or not payload:
@@ -169,7 +198,7 @@ def update_settings(member_id, company_id, payload):
         if not membership:
             raise BusinessMatrixNotFound("Business matrix not found.")
         if membership["role"] not in {"owner", "admin", "manager"}:
-            raise PermissionError("Only a business owner or administrator can change these settings.")
+            raise PermissionError("Only an assigned company owner, administrator, or manager can change these settings.")
         assignments = ", ".join(key + " = %s" for key in values)
         params = list(values.values()) + [company_id, company_id, member_id]
         conn.execute(
