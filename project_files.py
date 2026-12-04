@@ -480,7 +480,7 @@ def capability_status():
         "public_file_urls": False,
         "file_execution": False,
         "external_scanner_configured": clamd_scanner.is_configured(),
-        "scanner": "ClamAV private INSTREAM" if __import__("clamd_scanner").is_configured() else "not_configured",
+        "scanner": "ClamAV private INSTREAM" if clamd_scanner.is_configured() else "not_configured",
         "scan_queue": "durable_quarantined_queue",
         "ai_access_after_clean_scan": "gateway_not_yet_connected",
     }
