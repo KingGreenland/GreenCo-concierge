@@ -219,6 +219,8 @@ def _text(data, key, maximum, required=False):
     if not isinstance(value, str):
         raise ComplaintValidationError(key + " must be text")
     value = value.strip()
+    if any(ord(ch) < 32 or ord(ch) == 127 for ch in value):
+        raise ComplaintValidationError(key + " contains unsupported control characters")
     if required and not value:
         raise ComplaintValidationError(key + " is required")
     if len(value) > maximum:
@@ -242,6 +244,8 @@ def _evidence_items(items):
         encoded = item.get("content_base64")
         if not isinstance(encoded, str) or not encoded:
             raise ComplaintValidationError("Evidence file content is required")
+        if len(encoded) > ((MAX_EVIDENCE_BYTES + 2) // 3) * 4:
+            raise ComplaintValidationError("Evidence file exceeds the encoded size limit")
         try:
             raw = base64.b64decode(encoded, validate=True)
         except (ValueError, base64.binascii.Error):
@@ -275,11 +279,13 @@ def create_report(data):
     if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
         raise ComplaintValidationError("Enter a valid contact email")
     incident_type = data.get("incident_type")
-    if incident_type not in ALLOWED_TYPES:
+    if not isinstance(incident_type, str) or incident_type not in ALLOWED_TYPES:
         raise ComplaintValidationError("Choose a valid incident type")
     description = _text(data, "description", 8000, True)
     incident_date = _text(data, "incident_date", 80)
     currency = _text(data, "currency", 12).upper()
+    if currency and not re.fullmatch(r"[A-Z]{3}", currency):
+        raise ComplaintValidationError("Currency must be a three-letter currency code")
     payment_rail = _text(data, "payment_rail", 80)
     tx_ref = _text(data, "transaction_reference", 220)
     suspect = _text(data, "suspect_reference", 2000)
@@ -399,9 +405,13 @@ def get_evidence(report_id, evidence_id):
 
 
 def update_report(report_id, status, note, actor="administrator"):
-    if status not in ALLOWED_STATUSES:
+    if not isinstance(status, str) or status not in ALLOWED_STATUSES:
         raise ComplaintValidationError("Invalid complaint status")
-    note = str(note or "").strip()[:1000]
+    if not isinstance(note, str) or not isinstance(actor, str):
+        raise ComplaintValidationError("Complaint status note and actor must be text")
+    note = note.strip()[:1000]
+    if any(ord(ch) < 32 or ord(ch) == 127 for ch in note + actor):
+        raise ComplaintValidationError("Complaint status note contains unsupported control characters")
     with _db() as conn:
         row = conn.execute("""
             UPDATE complaint_reports SET status=%s, updated_at=NOW()
