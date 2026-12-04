@@ -27,7 +27,7 @@ class BrowserAcceptance(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.port = reserve_port()
-        cls.base = f"http://127.0.0.1:{cls.port}"
+        cls.base = f"http://localhost:{cls.port}"
         env = os.environ.copy()
         env.update({"PORT": str(cls.port), "PYTHONUNBUFFERED": "1",
             "DATABASE_URL": os.environ.get("DATABASE_URL", ""), "INTAKE_ENABLED": "false", "COMPLAINT_INTAKE_ENABLED": "false",
@@ -159,7 +159,7 @@ class BrowserAcceptance(unittest.TestCase):
             page.locator("#register input[name='full_name']").fill("Browser Test Member")
             page.locator("#register input[name='email']").fill(email)
             page.locator("#register input[name='password']").fill(password)
-            page.locator("#register button[type='submit']").click()
+            page.locator("#register button").click()
             page.wait_for_function(
                 "document.getElementById('auth').classList.contains('hidden')",
                 timeout=15000,
@@ -200,7 +200,7 @@ class BrowserAcceptance(unittest.TestCase):
             )
             page.locator("#login input[name='email']").fill(email)
             page.locator("#login input[name='password']").fill(password)
-            page.locator("#login button[type='submit']").click()
+            page.locator("#login button").click()
             page.wait_for_function(
                 "document.getElementById('auth').classList.contains('hidden')",
                 timeout=15000,
