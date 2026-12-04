@@ -24,6 +24,20 @@ input,button,select{font:inherit;border-radius:8px;padding:10px 12px}input{borde
 <div class="row" style="justify-content:space-between"><div><h2>Inquiry queue</h2><p class="muted">Review new requests and update their workflow status.</p></div><button id="refresh">Refresh</button></div>
 <div id="message" class="muted" role="status"></div><div id="items"></div>
 </section>
+<section class="panel hidden" id="memberPanel">
+<h2>Member identity, licenses and access</h2>
+<p class="muted">Owner-only tools. License changes require an approval reference; new paid licenses also require a completed signed agreement reference.</p>
+<div class="row"><input id="memberUserId" maxlength="36" placeholder="Private member User ID (UUID)" autocomplete="off"><button type="button" id="loadMemberCommercial">Load member records</button></div>
+<p id="memberCommercialMessage" class="muted" role="status"></p><div id="memberLicenseItems"></div>
+<h3>Assign a license</h3>
+<form id="memberLicenseForm">
+<div class="row"><input id="memberLicenseCode" required maxlength="80" placeholder="License code"><input id="memberProductRef" maxlength="120" placeholder="Product reference (optional)"></div>
+<div class="row"><input id="memberPermissions" required maxlength="1200" placeholder="Permission codes, comma separated"><input id="memberTermsVersion" required maxlength="64" placeholder="Final terms version"></div>
+<div class="row"><input id="memberAgreementRef" required maxlength="180" placeholder="Signed agreement document reference"><input id="memberApprovalRef" required maxlength="180" placeholder="Internal approval reference"></div>
+<div class="row"><label class="muted">Expires (optional) <input id="memberLicenseExpiry" type="datetime-local"></label><button type="submit">Assign license</button></div>
+</form>
+<h3>Attributed activity and billing preview</h3><p class="muted">Audit/attribution only. No customer charges or money movement.</p><div id="memberCommercialEvents"></div>
+</section>
 <section class="panel hidden" id="participationPanel">
 <div class="row" style="justify-content:space-between"><div><h2>Product participation registrations</h2><p class="muted">Setup requests only; no billing is activated by registration.</p></div><button id="loadParticipation">Load registrations</button></div>
 <div id="participationMessage" class="muted" role="status"></div><div id="participationItems"></div>
@@ -73,6 +87,7 @@ async function load(){
   el("productPanel").classList.remove("hidden");
   el("agreementPanel").classList.remove("hidden");
   el("ledgerPanel").classList.remove("hidden");
+  el("memberPanel").classList.remove("hidden");
   el("login").classList.add("hidden");
   try{
    const data=await api("/api/admin/inquiries");
@@ -207,5 +222,39 @@ el("refresh").addEventListener("click",load);
 el("loadParticipation").addEventListener("click",loadParticipation);
 el("loadProducts").addEventListener("click",loadProducts);
 el("loadLedger").addEventListener("click",loadLedger);
+async function loadMemberCommercial(){
+ const userId=el("memberUserId").value.trim();
+ if(!/^[0-9a-fA-F-]{36}$/.test(userId)){el("memberCommercialMessage").textContent="Enter the member's private UUID User ID.";return}
+ try{
+  const data=await api("/api/admin/members/"+encodeURIComponent(userId)+"/commercial");
+  el("memberCommercialMessage").textContent="Member records loaded. Payment collection and payouts remain disabled.";
+  const licenses=el("memberLicenseItems");licenses.replaceChildren();
+  for(const license of (data.licenses||[])){
+   const card=document.createElement("article");card.className="item";
+   const title=document.createElement("h3");title.textContent=license.license_code+" · "+license.status;card.append(title);
+   const meta=document.createElement("p");meta.className="meta";meta.textContent="License ID: "+license.license_id+" · Terms: "+(license.terms_version||"baseline")+(license.expires_at?" · Expires: "+license.expires_at:"");card.append(meta);
+   const perms=document.createElement("p");perms.textContent="Permissions: "+(license.permissions||[]).join(", ");card.append(perms);
+   const controls=document.createElement("div");controls.className="row";
+   const status=document.createElement("select");for(const value of ["active","suspended","revoked","expired"]){const option=document.createElement("option");option.value=value;option.textContent=value;option.selected=value===license.status;status.append(option);}
+   const approval=document.createElement("input");approval.maxLength=180;approval.placeholder="Approval reference";
+   const save=document.createElement("button");save.type="button";save.textContent="Update status";
+   save.addEventListener("click",async()=>{try{if(!approval.value.trim())throw new Error("Approval reference is required.");await api("/api/admin/members/"+encodeURIComponent(userId)+"/licenses/"+encodeURIComponent(license.license_id),{method:"PUT",body:JSON.stringify({status:status.value,approval_ref:approval.value.trim()})});await loadMemberCommercial();}catch(error){el("memberCommercialMessage").textContent=error.message;}});
+   controls.append(status,approval,save);card.append(controls);licenses.append(card);
+  }
+  const events=el("memberCommercialEvents");events.replaceChildren();
+  for(const event of (data.billing_events||[])){const p=document.createElement("p");p.className="item";p.textContent=event.event_type+" · "+event.source_type+(event.source_ref?" · "+event.source_ref:"")+" · "+event.gross_amount_minor+" "+(event.currency||"")+" · commission preview "+event.commission_amount_minor+" · "+event.billing_state;events.append(p);}
+  if(!licenses.childNodes.length)licenses.textContent="No license records.";
+  if(!events.childNodes.length)events.textContent="No attributed activity records.";
+ }catch(error){el("memberCommercialMessage").textContent=error.message;}
+}
+el("loadMemberCommercial").addEventListener("click",loadMemberCommercial);
+el("memberLicenseForm").addEventListener("submit",async event=>{
+ event.preventDefault();const userId=el("memberUserId").value.trim();
+ if(!/^[0-9a-fA-F-]{36}$/.test(userId)){el("memberCommercialMessage").textContent="Enter the member's private UUID User ID first.";return}
+ const permissions=el("memberPermissions").value.split(",").map(x=>x.trim()).filter(Boolean);
+ const expiry=el("memberLicenseExpiry").value;
+ const payload={license_code:el("memberLicenseCode").value.trim(),permissions,product_ref:el("memberProductRef").value.trim()||null,terms_version:el("memberTermsVersion").value.trim(),agreement_ref:el("memberAgreementRef").value.trim(),approval_ref:el("memberApprovalRef").value.trim(),expires_at:expiry?new Date(expiry).toISOString():null};
+ try{await api("/api/admin/members/"+encodeURIComponent(userId)+"/licenses",{method:"POST",body:JSON.stringify(payload)});el("memberLicenseForm").reset();el("memberCommercialMessage").textContent="License assigned and audit event recorded.";await loadMemberCommercial();}catch(error){el("memberCommercialMessage").textContent=error.message;}
+});
 load()
 </script></body></html>
