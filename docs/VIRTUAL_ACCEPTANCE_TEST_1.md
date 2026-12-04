@@ -151,13 +151,15 @@ Previously verified head `816d7d66673909b31b3bd7235df43087ffe76842`:
 
 The project API, project UI and expanded project tests were added after that passing head. The first project/evidence database run on head `1c28e1defa018b9a1c9a1cfdbf3e4f0595cdb818` completed the project persistence tests (**4 PASS**) and the member acceptance workflow exposed one fixture-message mismatch in the malware-negative test. The clean evidence persistence and scanner-unavailable tests passed. The malware test fixture was corrected to use the production scanner's rejection message.
 
-The current verification candidate is head `843ecedc4372562c49ac0331c7ef0c5ac32e7953` on PR #77. Its GitHub Actions runs are queued:
-- Regression tests: run `47384087365`.
-- Browser smoke: run `47384087347`.
-- CodeQL: run `47384087393`.
-- Disposable PostgreSQL member acceptance (project DB, evidence DB and browser member scenarios): run `47384087798`.
+On head `843ecedc4372562c49ac0331c7ef0c5ac32e7953`, the isolated database workflow passed all four project persistence tests and all three complaint evidence persistence tests. The browser acceptance suite then passed the project CRUD/lifecycle test, project workspace UI test and complaint intake/admin authorization test. One member recovery test exposed two test-harness issues: the consumed-code endpoint correctly returned HTTP 400 (rather than the test's assumed 429), and cleanup referenced a browser context that test had not created. Both assertions/cleanup have been corrected.
 
-No result is claimed for these queued runs. Earlier successful checks do not validate changes made afterward. CodeQL success does not mean all security risks are eliminated.
+The final verification candidate is head `6982e47acb7234a88eaee5878bbd1fc10bbda625` on PR #78. Its GitHub Actions runs are queued:
+- Regression tests: run `47384725687`.
+- Browser smoke: run `47384725717`.
+- CodeQL: run `47384725722`.
+- Disposable PostgreSQL member acceptance (project DB, evidence DB and browser member scenarios): run `47384725702`.
+
+No result is claimed for these queued runs. The previous browser acceptance run is still a failure until this corrected revision completes. Earlier successful checks do not validate changes made afterward. CodeQL success does not mean all security risks are eliminated.
 
 ## 3. Program-wide test queue
 
