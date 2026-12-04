@@ -266,6 +266,48 @@ class BrowserSmokeTests(unittest.TestCase):
         self.assertTrue(self.page.locator("#handoff-type").is_visible())
         self.assertTrue(self.page.locator("#handoff-send").is_visible())
 
+    def test_member_concierge_handoff_calls_fix_coding_ai_route(self):
+        captured = {}
+        def handoff(route):
+            captured["payload"] = route.request.post_data_json
+            route.fulfill(status=200, content_type="application/json", body=json.dumps({
+                "handoff": "fix_coding_ai",
+                "result": {"findings": [], "repair_needed": False},
+                "source_written": False, "execution_enabled": False, "deployment_enabled": False,
+            }))
+        self.page.route("**/api/member/concierge/handoff", handoff)
+        response = self.page.goto(BASE_URL + "/concierge-chat", wait_until="networkidle")
+        self.assertEqual(response.status, 200)
+        self.page.locator("#handoff-type").select_option("code_review")
+        self.page.locator("#handoff-language").select_option("python")
+        self.page.locator("#handoff-content").fill("print('hello')\\n")
+        self.page.locator("#handoff-send").click()
+        expect(self.page.locator("#handoff-result")).to_contain_text("fix_coding_ai", timeout=5000)
+        self.assertEqual(captured["payload"]["handoff_type"], "code_review")
+        self.assertEqual(captured["payload"]["language"], "python")
+        self.assertEqual(captured["payload"]["source"], "print('hello')\\n")
+
+    def test_member_concierge_requires_fresh_consent_for_each_message(self):
+        calls = {"count": 0}
+        def chat(route):
+            calls["count"] += 1
+            route.fulfill(status=200, content_type="application/json", body=json.dumps({
+                "reply": "I can help with that.", "conversation_persisted": False,
+            }))
+        self.page.route("**/api/member/concierge/chat", chat)
+        response = self.page.goto(BASE_URL + "/concierge-chat", wait_until="networkidle")
+        self.assertEqual(response.status, 200)
+        self.page.locator("#message").fill("First request")
+        self.page.get_by_role("button", name="Send message").click()
+        self.assertEqual(calls["count"], 0)
+        self.page.locator("#provider-consent").check()
+        self.page.locator("#cost-consent").check()
+        self.page.get_by_role("button", name="Send message").click()
+        expect(self.page.locator("#messages")).to_contain_text("I can help with that.", timeout=5000)
+        self.assertEqual(calls["count"], 1)
+        self.assertFalse(self.page.locator("#provider-consent").is_checked())
+        self.assertFalse(self.page.locator("#cost-consent").is_checked())
+
     def test_health_and_status_endpoints_are_available(self):
         for path in ("/health", "/api/status"):
             response = self.page.request.get(BASE_URL + path)
