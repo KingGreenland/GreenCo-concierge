@@ -35,12 +35,15 @@ class _RejectRedirects(HTTPRedirectHandler):
 
 
 def provider_status() -> dict:
+    usage_enabled = os.environ.get("MODEL_USAGE_ENABLED", "").strip().lower() == "true"
+    credentials_configured = bool(os.environ.get("OPENAI_API_KEY", "").strip()
+                                  and os.environ.get("OPENAI_MODEL", "").strip())
     return {
         "provider": "openai",
-        "configured": bool(os.environ.get("OPENAI_API_KEY", "").strip()
-                           and os.environ.get("OPENAI_MODEL", "").strip()),
+        "configured": credentials_configured and usage_enabled,
         "model_configured": bool(os.environ.get("OPENAI_MODEL", "").strip()),
         "api_key_configured": bool(os.environ.get("OPENAI_API_KEY", "").strip()),
+        "usage_enabled_by_owner": usage_enabled,
         "source_generation_enabled": False,
         "external_provider_calls_require_explicit_request": True,
         "execution_enabled": False,
@@ -75,8 +78,10 @@ def generate_source(payload: dict, *, opener=None) -> dict:
         raise ModelGatewayError("The requested source language is not supported.")
     api_key = os.environ.get("OPENAI_API_KEY", "").strip()
     model = os.environ.get("OPENAI_MODEL", "").strip()
-    if not api_key or not model:
-        raise ModelNotConfigured("Model provider is not configured. Add OPENAI_API_KEY and OPENAI_MODEL in the protected service environment.")
+    if not api_key or not model or os.environ.get("MODEL_USAGE_ENABLED", "").strip().lower() != "true":
+        raise ModelNotConfigured(
+            "Model generation is disabled. Configure the protected provider credentials and explicitly enable MODEL_USAGE_ENABLED only after approving usage costs."
+        )
 
     title = payload.get("title", "GreenCo program")
     if not isinstance(title, str):
