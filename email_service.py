@@ -119,11 +119,14 @@ def provider_status():
     }
 
 
-def send_via_smtp(recipient, subject, body, *, member_id=None, access_grant_id=None, member_confirmed=False):
-    """Send only after explicit member confirmation and a matching recipient grant."""
+def send_via_smtp(recipient, subject, body, *, member_id=None, access_grant_id=None,
+                  member_confirmed=False, usage_cost_approved=False):
+    """Send only after member confirmation, a matching recipient grant and cost approval."""
     draft = build_draft(recipient, subject, body)
     if not member_id or not access_grant_id or member_confirmed is not True:
         raise PermissionError("A signed-in member, recipient-specific access grant and explicit send confirmation are required.")
+    if usage_cost_approved is not True:
+        raise PermissionError("Explicit approval of any possible email delivery cost is required.")
     if not access_boundary.authorize_access(member_id, access_grant_id, "email_account", draft["to"], "send"):
         raise PermissionError("The member has not authorized sending to this recipient.")
     required = ("SMTP_HOST", "SMTP_FROM")
