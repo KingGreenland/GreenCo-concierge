@@ -135,12 +135,16 @@ def _evidence_items(items):
             raise ComplaintValidationError("Combined evidence files exceed 5 MB")
         try:
             inspected = artifact_security.inspect_upload(filename, media_type, raw)
-        except artifact_security.ArtifactSecurityError as exc:
-            raise ComplaintValidationError(str(exc)) from None
+        except artifact_security.MalwareDetected:
+            raise ComplaintValidationError(
+                "Malware was detected. Evidence was rejected and was not stored."
+            ) from None
         except artifact_security.ScannerUnavailable:
             raise ComplaintValidationError(
                 "Evidence upload is unavailable until malware scanning is configured."
             ) from None
+        except artifact_security.ArtifactSecurityError as exc:
+            raise ComplaintValidationError(str(exc)) from None
         parsed.append((inspected["filename"], inspected["media_type"], raw, inspected["sha256"]))
     return parsed
 
