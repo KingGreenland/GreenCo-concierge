@@ -97,8 +97,8 @@ A feature is not production-ready merely because its source exists or unit tests
   - Remaining: connect real approved model runtime; add typed artifact exchange, coordinator/dependency graph, handoffs and bounded retries. Roles cannot grant permissions, approve their own work, spend, publish or deploy.
 - [~] **P2.4 Research/source foundation.** Crossref, arXiv and Europe PMC scholarly search; dated citation metadata, DOI/source URLs, conservative license classification, bounded abstract excerpts, private tenant-scoped source registry and untrusted-source markers.
   - Remaining: general web/news/patent/regulation/market connectors, safe URL import/extraction, citation verification/conflict resolution, and consent-governed research-agent context. External instructions remain untrusted data.
-- [ ] **P2.5 Isolated code execution.** Disposable per-project sandboxes, resource limits, egress policy, no production credentials, artifact scanning and cleanup.
-  - Pass when: generated/customer code never executes in the public web process; isolation and cleanup tests pass.
+- [~] **P2.5 Isolated code sandbox foundation.** A separate Render Sandbox worker, durable tenant-scoped job queue, fixed Python/Node validation tasks, bounded source/output/runtime, deny-all egress, no credentials passed to the sandbox and terminate-after-job cleanup. Runtime remains disabled until explicit owner approval and a private imported image/group are configured.
+  - Remaining: exact-head CI, actual staging sandbox acceptance after spend approval, attachment malware-scan integration, artifact transfer/storage, additional language runtimes and cleanup/timeout drills.
 - [ ] **P2.6 Delivery/quality gates.** Source/editable files, build/run instructions, dependencies/licenses, test report, limitations and change log.
   - Pass when: every promised deliverable opens/runs and satisfies approved acceptance tests or is marked incomplete.
 - [ ] **P2.7 Business Operations automation intake.** Candidate now captures creation source mode, selected automation/CAD/visual/plant capabilities, target systems and desired export formats, then creates a deterministic capability plan.
@@ -349,3 +349,20 @@ Next code focus after the gateway foundation: Stage 4 research/source connectors
 - [ ] Add explicit consent-gated selected-source context to research specialist; keep source content untrusted.
 
 Next stage after scholarly connector acceptance: Stage 5 isolated code execution and artifact generation, subject to disposable sandbox, resource limits, egress policy and artifact scanning.
+
+
+
+### Stage 5 — Isolated code execution and durable validation jobs
+- [x] Add Render SDK adapter pinned to current documented version 1.13.0; lazy import keeps the web service independent when disabled.
+- [x] Add owner-only provider/spend/worker gates; require API key, workspace, existing sandbox group, pre-imported image and explicit compute plan.
+- [x] Use `NetworkPolicy(type="deny-all")`, no sandbox environment variables, bounded timeouts, fixed command allowlist and terminate-after-job cleanup.
+- [x] Add Python syntax/unit-test and JavaScript syntax/unit-test job types; no arbitrary shell commands.
+- [x] Add bounded source manifests, safe relative paths, private PostgreSQL job queue, member isolation, lease recovery and owner cancellation.
+- [x] Add separate worker entry point and minimal Python/Node runtime Dockerfile; no Render worker/group/image was created.
+- [x] Add member code-testing UI, job history and status API.
+- [x] Document current Render public-beta pricing and owner activation steps in CODE_SANDBOX.md.
+- [ ] Exact-head regression, PostgreSQL integration and CodeQL acceptance.
+- [ ] After owner approval only: build/publish/import the sandbox image, configure the existing sandbox group and explicit plan, create a separate background worker, then run controlled staging tests.
+- [ ] Add generated artifact manifests, output retrieval/size scanning, artifact registry, downloadable files and delivery/quality gates.
+
+Next stage after code-test acceptance: Stage 6 artifact generation and versioned artifact storage, then CAD/visual/automation adapters. Keep all execution and deployment approval-gated.
