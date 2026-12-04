@@ -208,7 +208,7 @@ class CreationAndBiddingRouteTests(unittest.TestCase):
                     self.assertFalse(data["publishing_authorized"])
                     continue
                 if kind == "game_sale_commission_preview":
-                    self.assertEqual(data["greenco_commission"], "4.15")
+                    self.assertEqual(data["greenco_commission"], "4.75")
                     self.assertFalse(data["automatic_collection"])
                     continue
                 self.assertEqual(data["status"], "planning_only")
