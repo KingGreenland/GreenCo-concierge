@@ -103,3 +103,7 @@ Keep outside GreenCo. Fidelity publishes no-fee EFT, typically 1–3 business da
 
 ## Scope and limitations
 Public headline pricing is not an offer or confirmation of GreenCo account eligibility. Some network fees are institutional rather than customer fees. No bank account details, GreenCo-specific negotiated fees, Stripe dashboard status, PayPal account eligibility or brokerage account were accessed. No keys, funds, routing, payouts, payment methods or trades were changed.
+
+
+## Additional 2027 network change confirmed on 2026-12-04
+The Federal Reserve has published the FedNow 2027 fee schedule, effective January 1, 2027. Core participant charges remain $0.045 per customer credit transfer origination and $0.01 per Request for Payment; the general $25 monthly participation fee is discounted to $0 in 2027. A new participant discount program offers conditional statement credits for send/receive enablement and qualifying volume, subject to service subscriptions, fraud-mitigation requirements, six-month conditions and other criteria. These are financial-institution participant discounts, not a direct GreenCo business-customer rebate or guaranteed bank pricing. Source: https://www.frbservices.org/resources/service-fees/fednow-2027/ (retrieved 2026-12-04; effective 2027-01-01).
