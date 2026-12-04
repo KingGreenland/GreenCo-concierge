@@ -15,6 +15,19 @@ Evolve GreenCo's video creator through a measurable collaboration between the Co
 9. **Learn:** record the result, exact code revision, benchmark inputs, metrics, reviewer assessment and failure modes. Propose the next experiment only from verified evidence.
 10. **Integrate:** accepted changes return through the normal branch/PR, security, regression and human approval gates.
 
+## Iterative renderer optimization loop
+The Concierge must treat each recreation pass as both a quality evaluation and a controlled engineering experiment. It must:
+1. Capture a baseline using fixed inputs and repeated runs: render duration, time per frame, frames per second, memory/resource use, streaming latency/buffering, and separate visual/motion quality ratings.
+2. Diagnose the measured bottleneck or visual defect before proposing a change. Each coding-AI proposal must identify the target, expected benefit, implementation scope, effort, dependencies and regression risks.
+3. Apply the candidate only in a disposable isolated test workspace. Never write to the shared or production renderer during the experiment.
+4. Render the same scene at least twice using independent seeds or documented controlled variations; preserve both outputs and all parameters.
+5. Compare the reference and both attempts, then compare the candidate against the previous verified renderer baseline using repeated fixed-input runs. Keep speed and quality as separate dimensions.
+6. Promote a candidate to the next *test baseline* only when acceptance thresholds are met: no material regression in visual quality, motion realism, temporal stability, correctness or security, and a measurable processing improvement. A quality/speed trade-off must be explicitly documented and accepted by a human reviewer.
+7. Reject the candidate and restore the previous test baseline if quality regresses, tests fail, or results are not reproducible. Preserve the failed result and reason; do not erase negative evidence.
+8. Record exact code revision, environment/dependency versions, input description, seeds, raw measurements, reviewer ratings, decision and rollback reference. Repeat from the newly verified test baseline until the iteration limit or acceptance criteria are reached.
+
+A faster render is not automatically an improvement. The Concierge may autonomously run bounded, pre-authorized experiments inside the isolated test workspace, but may not merge shared code, change permissions, spend money, access production credentials/data, or deploy. Human approval remains required before shared integration; production release requires separate explicit approval. If no safe isolated execution environment is connected, the Concierge must report the experiment as blocked rather than pretend to have run it.
+
 ## Quality scorecard
 - Frame quality: detail, texture, edges, lighting, composition, aliasing and compression artifacts.
 - Natural appearance: coherent materials, proportions, environmental interaction and absence of obvious synthetic defects.
