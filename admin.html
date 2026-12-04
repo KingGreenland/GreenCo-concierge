@@ -242,7 +242,7 @@ async function loadMemberCommercial(){
    controls.append(status,approval,save);card.append(controls);licenses.append(card);
   }
   const events=el("memberCommercialEvents");events.replaceChildren();
-  for(const event of (data.billing_events||[])){const p=document.createElement("p");p.className="item";p.textContent=event.event_type+" · "+event.source_type+(event.source_ref?" · "+event.source_ref:"")+" · "+event.gross_amount_minor+" "+(event.currency||"")+" · commission preview "+event.commission_amount_minor+" · "+event.billing_state;events.append(p);}
+  for(const event of (data.billing_events||[])){const p=document.createElement("p");p.className="item";p.textContent=event.event_type+" · "+event.source_type+(event.source_ref?" · "+event.source_ref:"")+" · "+event.gross_amount_minor+" "+(event.currency||"")+" minor units · commission preview "+event.commission_amount_minor+" minor units · "+event.billing_state;events.append(p);}
   if(!licenses.childNodes.length)licenses.textContent="No license records.";
   if(!events.childNodes.length)events.textContent="No attributed activity records.";
  }catch(error){el("memberCommercialMessage").textContent=error.message;}
