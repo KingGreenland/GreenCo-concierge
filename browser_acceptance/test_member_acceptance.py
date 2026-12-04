@@ -373,6 +373,7 @@ class MemberAcceptance(unittest.TestCase):
         context_a, page_a = self.new_member_page()
         context_b, page_b = self.new_member_page()
         try:
+            self.assertEqual(self.api_json(page_a, "/api/member/artifacts")["status"], 401)
             self.register(page_a, "artifact-owner")
             self.register(page_b, "artifact-outsider")
             first_bytes = b"synthetic member-owned file version one"
