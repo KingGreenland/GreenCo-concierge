@@ -72,3 +72,62 @@ Feedback can propose project-local revisions only when the user opts in. Raw pri
 The candidate also includes `video_quality.py`. It samples one frame per second at a fixed 160×90 analysis size and reports average luma, contrast spread, edge detail, clipped-pixel fraction, and near-identical adjacent samples (a coarse freeze indicator). Its reference comparison reports metric deltas and a clearly labeled metric-alignment percentage.
 
 This is a screening aid, not a cinematic quality score. The comparison is meaningful only for comparable shots, similar framing, and similar scene selection. A high alignment score cannot establish matching realism, acting, composition, motion, continuity, or professional finishing. The next benchmark stage needs a licensed local studio reference clip with matched shot categories and human review.
+
+
+## Scene-aware cinematography controls (v1)
+
+Every storyboard shot can now carry a \`cinematic_style\` object. Defaults preserve the source image without forced day-for-night or orange tinting:
+
+\`\`\`python
+{
+    "lighting": "night",
+    "environment": "ocean",
+    "action_pace": "fast",
+    "camera_move": "tracking",
+    "water_motion": "breaching_surf",
+    "preserve_natural_color": True,
+    "preserve_shadow_detail": True,
+    "preserve_highlight_detail": True
+}
+\`\`\`
+
+### Lighting and environment targets
+
+- **Bright sunlight:** protect highlight detail, avoid washed-out skies and blown reflections, retain fine texture.
+- **Night / dark scenes:** preserve intentional black levels while retaining useful shadow detail; never brighten every night scene to daylight.
+- **Dusk / orange glow:** preserve warm practical light and sunset color without turning the entire frame orange or clipping the glow.
+- **Rain / wet surfaces:** retain reflections and fine rain detail without excessive sharpening or artificial shimmer.
+- **Ocean / water:** identify calm surface, rain ripples, rolling surf, breaking wave, breaching surf, or underwater current as distinct shot intents.
+
+The exposure limits are shot-specific screening ranges, not rigid creative rules. A deliberately silhouetted night shot or bright sun flare can require a human-approved exception.
+
+### Camera and movement intent
+
+Each shot can specify locked, slow push-in, slow pull-out, pan left/right, tracking, subtle handheld, crane up/down, or orbit. Slow, natural, fast, and extreme action pace are recorded independently. The renderer currently applies a digital crop/zoom/pan to still images; it does **not** create actual actor movement, handheld parallax, a moving vehicle camera, or real tracking footage. True camera motion requires video footage or a future generative/3D scene adapter.
+
+### Water realism requirement
+
+Water is treated as its own motion problem, not a color filter. The pipeline must preserve wave direction, crest shape, foam breakup, spray, droplets, reflections, surface tension cues, and consistent motion between frames. A still-image Ken Burns effect cannot synthesize these physical properties. Water scenes therefore carry a mandatory full-resolution human review flag in the cinematic QA report. The future video-generation/3D adapter must be benchmarked on rain, rolling waves, breaking surf, and breaching water separately.
+
+### Motion QA
+
+Visual analysis now samples at 8 frames per second and reports exposure, highlight/shadow clipping, contrast, edge detail, saturation, duplicate-frame ratio, and cadence irregularity. This is a screening signal only: it cannot establish natural water physics or prove smooth 24/48/60 fps motion. Fast action needs full-rate playback and subject-framing review. Slow motion needs suitable high-frame-rate source footage or a real temporal generation process; duplicating frames is not acceptable slow motion.
+
+### Example per-shot render request
+
+\`\`\`python
+scene = {
+    "image_path": "assets/night-ocean-shot.jpg",
+    "duration_seconds": 5,
+    "usage_rights_confirmed": True,
+    "cinematic_style": {
+        "lighting": "night",
+        "environment": "ocean",
+        "action_pace": "fast",
+        "camera_move": "tracking",
+        "water_motion": "breaking_wave",
+    },
+}
+\`\`\`
+
+The current renderer can apply the digital tracking crop to the still. It cannot make the wave break or breach realistically. That requires actual moving source footage or the next animation/generative stage.
