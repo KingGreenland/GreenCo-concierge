@@ -160,9 +160,21 @@ def execute_browser_plan(plan: dict[str, Any], driver: Any, *, owner_approved: b
         raise BrowserAutomationError("Browser plan was modified after validation.")
     audit = []
 
+    def navigation_guard(url):
+        host = _host_for_url(url, hosts)
+        require_member_grant(host, "read")
+        return True
+
+    install_guard = getattr(driver, "set_navigation_guard", None)
+    if not callable(install_guard):
+        raise BrowserRuntimeUnavailable("Browser driver must enforce member authorization before every navigation and network request.")
+    install_guard(navigation_guard)
+
     def check_current_host():
         current = getattr(driver, "current_url", "")
-        return _host_for_url(current, hosts)
+        host = _host_for_url(current, hosts)
+        require_member_grant(host, "read")
+        return host
 
     initial_host = _host_for_url(plan["start_url"], hosts)
     require_member_grant(initial_host, "read")
