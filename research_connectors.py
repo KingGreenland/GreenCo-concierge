@@ -78,10 +78,8 @@ def _strip_markup(value):
 
 def _fetch(url, expected_host, accept):
     parsed = urllib.parse.urlsplit(url)
-    if parsed.scheme != "https" or parsed.hostname != expected_host or parsed.query == "":
-        # Search URLs must contain an encoded query, but may not change host or scheme.
-        if parsed.scheme != "https" or parsed.hostname != expected_host:
-            raise ResearchProviderError("Research connector attempted an unapproved endpoint.")
+    if parsed.scheme != "https" or parsed.hostname != expected_host or parsed.username or parsed.password or parsed.fragment:
+        raise ResearchProviderError("Research connector attempted an unapproved endpoint.")
     request = Request(url, headers={
         "Accept": accept,
         "User-Agent": "GreenCoGlobal-Research/1.0 (scholarly metadata search)",
@@ -114,8 +112,8 @@ def _safe_query(query):
     return query
 
 
-def _rights(license_url="", open_access=False):
-    value = (license_url or "").lower()
+def _rights(license_url="", open_access=False, license_name=""):
+    value = ((license_url or "") + " " + (license_name or "")).lower()
     if any(marker in value for marker in ("creativecommons.org/publicdomain/zero", "creativecommons.org/licenses/by/")):
         return "open_license"
     if "creativecommons.org/licenses/by-sa/" in value or "creativecommons.org/licenses/by-nc/" in value:
@@ -127,7 +125,7 @@ def _rights(license_url="", open_access=False):
     return "unknown_rights"
 
 
-def _result(provider, external_id, title, authors=None, publisher="", published_at="", doi="", source_url="", license_url="", open_access=False, excerpt=""):
+def _result(provider, external_id, title, authors=None, publisher="", published_at="", doi="", source_url="", license_url="", open_access=False, excerpt="", license_name=""):
     title = _strip_markup(title)[:500]
     authors = authors if isinstance(authors, list) else []
     authors = [_strip_markup(name)[:120] for name in authors[:20] if isinstance(name, str) and name.strip()]
@@ -149,7 +147,8 @@ def _result(provider, external_id, title, authors=None, publisher="", published_
         "doi": doi,
         "source_url": source_url,
         "license_url": license_url,
-        "rights_status": _rights(license_url, open_access),
+        "license_name": str(license_name or "")[:120],
+        "rights_status": _rights(license_url, open_access, license_name),
         "abstract_excerpt": excerpt,
     }
     canonical = json.dumps(metadata, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
@@ -243,7 +242,7 @@ def search_arxiv(query, limit=5):
         result = _result(
             "arxiv", "arxiv:" + external_id, entry.findtext(atom + "title", default=""),
             authors, "arXiv", entry.findtext(atom + "published", default=""),
-            "", entry_id, license_url, False, entry.findtext(atom + "summary", default=""),
+            "", entry_id.replace("http://", "https://", 1), license_url, False, entry.findtext(atom + "summary", default=""),
         )
         if result:
             results.append(result)
@@ -284,7 +283,7 @@ def search_europe_pmc(query, limit=5):
             "europe_pmc", external, item.get("title", ""),
             [item.get("authorString", "")] if item.get("authorString") else [],
             item.get("journalTitle", ""), item.get("firstPublicationDate") or item.get("pubYear", ""),
-            doi, url, license_url, open_access, item.get("abstractText", ""),
+            doi, url, license_url, open_access, item.get("abstractText", ""), license_name,
         )
         if result:
             if open_access and not license_url:
