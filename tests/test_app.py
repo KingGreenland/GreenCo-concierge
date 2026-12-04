@@ -65,6 +65,7 @@ class ConciergeHTTPTests(unittest.TestCase):
             connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
             connection.request("POST", "/api/business/projects", body=payload, headers={
                 "Content-Type": "application/json", "Content-Length": str(len(payload)),
+                "Origin": self.base_url,
             })
             response = connection.getresponse()
             data = json.loads(response.read())
