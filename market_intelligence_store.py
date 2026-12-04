@@ -177,6 +177,17 @@ def review_source(source_id: str, decision: str, reviewer_reference: str, note: 
     return {**dict(row), "usable_for_commercial_research": decision == "approved"}
 
 
+def list_pending_sources(limit=100):
+    initialize()
+    with database.connection() as conn:
+        return conn.execute("""
+            SELECT source_id, source_class, access_method, url_or_provider, jurisdiction,
+                   license_reference, terms_reviewed, commercial_use_approved, status, created_at
+            FROM market_intelligence_sources WHERE status='pending_independent_review'
+            ORDER BY created_at ASC LIMIT %s
+        """, (max(1, min(int(limit), 250)),)).fetchall()
+
+
 def list_sources(limit=100):
     initialize()
     with database.connection() as conn:
