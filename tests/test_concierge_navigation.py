@@ -25,6 +25,25 @@ class ConciergeNavigationTests(unittest.TestCase):
         self.assertEqual(result["status"], "restricted")
         self.assertEqual(result["actions"], [])
 
+
+    def test_all_integrated_workspaces_have_direct_navigation(self):
+        cases = {
+            "open Creator Studio": "/creator-studio",
+            "find a supplier": "/vendor-network",
+            "open my account": "/member",
+            "open email studio": "/email",
+            "open emergency help": "/emergency-call",
+            "manage extensions": "/extensions",
+            "open business operations": "/business-operations",
+            "review a bid": "/advanced-bidding",
+            "create a game": "/game-creator",
+        }
+        for message, expected_path in cases.items():
+            with self.subTest(message=message):
+                result = resolve_command(message)
+                self.assertEqual(result["status"], "navigate")
+                self.assertEqual(result["actions"][0]["path"], expected_path)
+
     def test_context_is_bounded_and_used_for_followup(self):
         result = resolve_command("and make an app", conversation=[
             {"role": "user", "content": "I need software for inventory"},
