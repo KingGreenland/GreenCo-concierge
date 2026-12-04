@@ -1499,6 +1499,7 @@ class Handler(BaseHTTPRequestHandler):
                     member_id=member_id,
                     access_grant_id=payload.get("access_grant_id"),
                     member_confirmed=payload.get("member_confirmed") is True,
+                    usage_cost_approved=payload.get("usage_cost_approved") is True,
                 )
                 self.json_response(200, result)
             except email_service.EmailValidationError as exc:
