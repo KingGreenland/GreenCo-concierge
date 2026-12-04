@@ -37,3 +37,17 @@ A controlled beta test may begin only after the browser workflow suite and authe
 ## Known limitations
 
 CI browser automation checks page rendering, route/link health, responsive breakpoints and uncaught runtime errors. It does not click every control because some controls are destructive, account-changing, externally connected or require authenticated fixtures. Email verification, MFA, production password-reset delivery, live AI providers, durable backup recovery, payment processing, 5% settlement and production external integrations require separate verification. No production deployment or infrastructure changes are included.
+
+
+## Concierge character creator acceptance
+
+The browser suite also verifies the Concierge Avatar Studio skin library and character creation/export path:
+
+- Six selectable skin/style packs (Forest Guardian, Royal Classic, Cosmic Explorer, Cyber Future, Sunrise Spirit and Ocean Dream).
+- Custom skin/base, hair/accent, eye/light and outfit/shell colors.
+- Supported companion forms, accessories, preview environments, idle animation styles and animation speed.
+- Downloadable portable `.greenco-character.json` settings file and re-import round-trip.
+- Downloadable self-contained animated `.svg` character artwork.
+- Local browser save remains available; cloud profile sync and production 3D/rigged character exports are not represented as active.
+
+The downloadable SVG is a vector animation asset, not a full 3D model or a recorded voice. The settings file preserves the editable design configuration so it can be re-imported and modified.
