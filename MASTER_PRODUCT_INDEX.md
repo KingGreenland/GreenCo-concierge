@@ -81,3 +81,10 @@ Source presence does not prove that a provider, worker, device, payment rail or 
 ## Current completion verdict
 
 **Not yet a finished deliverable.** The candidate contains a substantial integrated source stack and a unified navigation improvement, but exact-head CI is queued, mainline reconciliation is outstanding, and several external/provider/operational gates cannot be completed without owner-controlled credentials, approvals or infrastructure. Continue from this register; do not restart the project or claim unavailable capabilities are live.
+
+
+## Latest integration checkpoint — 2026-12-04
+
+- Reconciled the candidate with the then-current `main` head `f561b814e14e8c708c293a93f99ab0be98751500` using a two-parent merge commit `98c84c66213cfd1dc8dbdd83ed5e20fae9561866`; GitHub comparison now reports the candidate 565 commits ahead and 0 behind `main` before this documentation-only follow-up.
+- The mainline payment research and proposed agent routing policy were synced into the candidate. The extra Business Operations regression coverage already present in the candidate was preserved.
+- Exact-head tests, browser smoke and CodeQL must still complete successfully before acceptance.
