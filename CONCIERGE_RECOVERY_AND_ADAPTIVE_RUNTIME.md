@@ -94,3 +94,8 @@ Tests do not deploy, connect cloud storage, start paid resources or restore live
 - Integration scope checked: CAD adapter catalog and industrial connectors are descriptors/planning only; cloud storage providers, native phone APIs, and isolated browser worker are not connected. They remain unavailable rather than bypassing authorization. Plant controller writes remain blocked.
 - Regression coverage added for browser access-grant requirement, per-action scope checks, denial before an unapproved browser action, and SMTP recipient-specific permission checks.
 - These changes remain staging-only. Do not claim all future or disconnected integrations are enforced by runtime tests until each new connector is wired to the common helper and tested.
+
+### Browser network guard contract
+- The isolated browser driver must implement `set_navigation_guard(callback)`. The callback must run before every outbound navigation, redirect and network request (including subresource requests), and must block the request unless the destination host is owner-allow-listed and the member has an active `external_api` grant for that exact host with `read` permission.
+- A driver that cannot guarantee pre-request interception is rejected before browser navigation. Post-navigation host validation remains an additional defense, not a substitute for the pre-request guard.
+- Interactive browser actions additionally require the member's `update` permission for the current host and the existing per-step human approval. This beta still has no connected isolated browser driver.
