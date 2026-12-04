@@ -424,6 +424,31 @@ class MemberAcceptance(unittest.TestCase):
             context_a.close()
             context_b.close()
 
+    def test_member_artifact_upload_download_delete_controls(self):
+        context, page = self.new_member_page()
+        try:
+            self.register(page, "artifact-ui")
+            page.locator("#member-artifact-file").set_input_files({
+                "name": "browser-ui-notes.txt",
+                "mimeType": "text/plain",
+                "buffer": b"synthetic file uploaded through the member page",
+            })
+            with page.expect_response(
+                lambda response: response.url.endswith("/api/member/artifacts")
+                and response.request.method == "POST"
+            ) as upload_response:
+                page.locator("#artifact-upload-form button[type=submit]").click()
+            self.assertEqual(upload_response.value.status, 201)
+            page.locator("#member-artifact-list").get_by_text("browser-ui-notes.txt").wait_for()
+            with page.expect_download() as download_info:
+                page.get_by_role("button", name="Download").click()
+            self.assertEqual(download_info.value.suggested_filename, "browser-ui-notes.txt")
+            page.on("dialog", lambda dialog: dialog.accept())
+            page.get_by_role("button", name="Delete version").click()
+            page.get_by_text("No files saved yet. Choose a supported file above.").wait_for()
+        finally:
+            context.close()
+
     def test_member_project_crud_isolation_and_approval_lifecycle(self):
         context_a, page_a = self.new_member_page()
         context_b = page_b = context_anon = page_anon = None
