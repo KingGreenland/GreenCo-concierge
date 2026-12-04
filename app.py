@@ -431,6 +431,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.member_json_response(200, {
                     "gateway": model_gateway.capability_status(),
                     "consent": model_gateway.has_consent(member_id),
+                    "consent_revocable": model_gateway.has_active_consent(member_id),
                     "consent_version": model_gateway.CONSENT_VERSION,
                     "specialists": specialist_agents.list_specialists(),
                     "tools_enabled": False,
