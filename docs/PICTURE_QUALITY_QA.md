@@ -10,7 +10,7 @@ Picture quality is evaluated after scene motion and action have been judged natu
 - Luma percentiles (1st, 10th, 50th, 90th, 99th) and a robust tonal-range estimate.
 - Highlight and shadow clipping fractions.
 - Average RGB balance and saturation.
-- Edge contrast and a simple high-frequency detail residual.
+- Mean edge contrast plus 90th/99th percentile edge-strength proxies and a simple high-frequency detail residual. These help flag unusually soft or aggressively sharpened images, but they are not optical MTF or perceptual sharpness measurements.
 - Frame-to-frame luma and RGB changes as flicker screening.
 - Scene-aware advisory warnings for sunlight, dusk, night, rain, ocean, underwater, and slow-detail scenes.
 - Matched-reference comparison with per-metric candidate-minus-reference deltas.
