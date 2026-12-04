@@ -428,3 +428,11 @@ At the start of future GreenCo Concierge development sessions:
 - Added tests/test_central_concierge_connector.py. Full GitHub Actions run 47233161951 passed on commit fe02f4672f0f960be3202f99c1a5b0ad156abc72.
 - Opened draft PR #33 stacked on feature/business-operations-custom-development. No merge to main, Render deployment, background worker, secret-manager pairing, payment activation or machine control was performed.
 - Remaining blockers are documented in the audit. In particular, the central connector is a tested client library, not a continuously running delivery worker; production pairing still requires peer registration, managed secret resolution, worker scheduling, TLS/proxy verification and a two-tenant integration test.
+
+
+### 2026-12-04 — PR dependency-chain audit
+- Inspected current GitHub PR state, head/base SHAs and changed-file inventories across the staged Concierge feature chain.
+- Identified PR #12 as superseded by broader PR #13 and PR #19 as an alternate-base review path using the same head SHA as PR #21. Closed those two redundant review paths; no code or feature branches were deleted.
+- Confirmed PR #27/#29 and #31/#32 are already merged into the Business Operations development branch; PR #33 remains a draft stacked on PR #26.
+- Documented canonical review paths and repeated shared-file touchpoints in FINAL_PROGRAM_COMPLETION_AUDIT.md and MASTER_IMPLEMENTATION_BACKLOG.md.
+- This completes the source-control inventory portion of P0.1 only. Production/main/Render SHA reconciliation, live routes, backups, monitoring and final release-candidate consolidation remain open. No main merge, deployment, paid activation or spending occurred.
