@@ -1862,7 +1862,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         project_file_upload_match = re.fullmatch(r"/api/member/projects/([0-9a-fA-F-]{36})/files", path)
         project_file_delete_match = re.fullmatch(r"/api/member/projects/([0-9a-fA-F-]{36})/files/([0-9a-fA-F-]{36})", path)
-        if project_file_upload_match or (self.command == "DELETE" and project_file_delete_match):
+        if (self.command == "POST" and project_file_upload_match) or (self.command == "DELETE" and project_file_delete_match):
             if not self.same_origin_request():
                 self.member_json_response(403, {"error": "Cross-origin request rejected"})
                 return
