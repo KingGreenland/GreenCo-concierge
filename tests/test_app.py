@@ -250,7 +250,7 @@ class ConciergeHTTPTests(unittest.TestCase):
 
     def test_business_project_submission_persists_for_authenticated_member(self):
         member_id = "11111111-1111-4111-8111-111111111111"
-        project = {"project_id": "22222222-2222-4222-8222-222222222222", "status": "submitted", "title": "Inventory"}
+        project = {"project_id": "22222222-2222-4222-8222-222222222222", "workspace_id": "33333333-3333-4333-8333-333333333333", "status": "submitted", "title": "Inventory"}
         payload_data = {
             "business_name": "Example Manufacturing",
             "title": "Inventory",
@@ -276,7 +276,7 @@ class ConciergeHTTPTests(unittest.TestCase):
     def test_business_project_list_is_member_scoped(self):
         member_id = "11111111-1111-4111-8111-111111111111"
         projects = [{"project_id": "22222222-2222-4222-8222-222222222222", "title": "Private"}]
-        with patch.object(app.member_accounts, "initialize"), patch.object(app.business_operations, "initialize"), patch.object(Handler, "member_id", return_value=member_id), patch.object(app.business_operations, "list_projects", return_value=projects) as listing, patch("app.rate_limited", return_value=False):
+        with patch.object(app.member_accounts, "initialize"), patch.object(app.business_operations, "initialize"), patch.object(Handler, "member_id", return_value=member_id), patch.object(app.business_operations, "list_projects", return_value=projects) as listing, patch.object(app.member_commercial, "ensure_member"), patch.object(app.member_commercial, "has_permission", return_value=True), patch("app.rate_limited", return_value=False):
             connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
             connection.request("GET", "/api/business/projects")
             response = connection.getresponse()
@@ -290,7 +290,7 @@ class ConciergeHTTPTests(unittest.TestCase):
         member_id = "11111111-1111-4111-8111-111111111111"
         project_id = "22222222-2222-4222-8222-222222222222"
         project = {"project_id": project_id, "title": "Private", "status": "submitted"}
-        with patch.object(app.member_accounts, "initialize"), patch.object(app.business_operations, "initialize"), patch.object(Handler, "member_id", return_value=member_id), patch.object(app.business_operations, "get_project", return_value=project) as get_project, patch("app.rate_limited", return_value=False):
+        with patch.object(app.member_accounts, "initialize"), patch.object(app.business_operations, "initialize"), patch.object(Handler, "member_id", return_value=member_id), patch.object(app.business_operations, "get_project", return_value=project) as get_project, patch.object(app.member_commercial, "ensure_member"), patch.object(app.member_commercial, "has_permission", return_value=True), patch("app.rate_limited", return_value=False):
             connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
             connection.request("GET", "/api/business/projects/" + project_id)
             response = connection.getresponse()
