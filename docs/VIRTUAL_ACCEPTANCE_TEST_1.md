@@ -99,13 +99,30 @@ Result: **1 end-to-end Playwright scenario passed.**
 
 Scope limits: password-reset/recovery email, passkeys, biometric enrollment, trusted-device challenge delivery and actual external identity providers were not exercised; they remain BLOCKED or NOT RUN. The single scenario does not certify every member/account control or production authentication readiness.
 
+### 2.6 Final member acceptance rerun with backup-code recovery
+
+Test-only head: `816d7d66673909b31b3bd7235df43087ffe76842`  
+Workflow run: `47380481440`  
+Job: `145206925192`  
+Result: **PASS — 1 end-to-end scenario in 6.334 seconds**.
+
+This final run was executed after the licensing cursor fix and after removing temporary diagnostic traceback logging. It also added and passed:
+- Generate ten one-time recovery codes after current-password verification.
+- Recover the synthetic member account using one code.
+- Confirm the old authenticated session is invalidated.
+- Confirm reuse of the consumed recovery code is rejected (HTTP 400).
+- Sign in with the recovered password and confirm access is restored.
+
+The acceptance branch contains the `member_commercial.py` one-line repair, the isolated test workflow and test code, and this register. It remains unmerged pending broader program acceptance.
 ### 2.5 Latest workflow verification
 
-On test-only head `3a4601f93105a57513dc824b4a86e975302c51aa`:
-- Python regression suite: **PASS — 543 tests in 2.581 seconds** (run `47380027856`).
-- Browser smoke suite: **PASS — 11 tests in 9.589 seconds** (run `47380027945`).
-- Disposable PostgreSQL member acceptance: **PASS — 1 end-to-end scenario** (run `47380027920`).
-- CodeQL security analysis: **PASS** (run `47380028841`; scanned 131 Python files and 5 GitHub Actions files).
+On final test-only head `816d7d66673909b31b3bd7235df43087ffe76842`:
+- Python compile and regression suite: **PASS — 543 tests in 3.318 seconds** (run `47380482511`).
+- Browser smoke suite: **PASS — 11 tests in 9.739 seconds** (run `47380481528`).
+- Disposable PostgreSQL member acceptance: **PASS — 1 end-to-end scenario in 6.334 seconds**, including backup-code recovery (run `47380481440`).
+- CodeQL security analysis: **PASS** (run `47380481588`).
+
+The Python, browser, member-acceptance and CodeQL jobs all completed successfully on this test head. These checks validate the tested code paths only. CodeQL success means the analysis completed without failing the workflow; it does not mean all security risks are eliminated.
 
 These checks validate the tested code paths only. CodeQL success means the analysis completed without failing the workflow; it does not mean all security risks are eliminated.
 
@@ -117,8 +134,8 @@ Run one group at a time. Within each group, test each route/control/action separ
 |---|---|---|
 | A | Homepage, public navigation, page links, responsive layouts, legal disclosures | PARTIAL PASS — browser smoke only |
 | B | Concierge launcher, widget, message lifecycle, conversation continuity, interruption recovery | PARTIAL PASS — one simulated conversation and offline recovery |
-| C | Member registration, login/logout, recovery, passkeys, identity, devices, account deletion | PARTIAL PASS — disposable registration, identity, preferences, isolation, logout/login and deletion; recovery/passkeys/devices not run |
-| D | Member preferences, profile, personalization, privacy and tenant isolation | PARTIAL PASS — preferences persistence and two-member isolation tested; broader privacy/profile controls not run |
+| C | Member registration, login/logout, backup-code recovery, passkeys, identity, devices, account deletion | PARTIAL PASS — registration, identity, backup-code recovery, session revocation, login/logout and deletion passed; passkeys and device lifecycle remain untested |
+| D | Member preferences, profile, personalization, privacy and tenant isolation | PARTIAL PASS — preference persistence and two-member isolation passed; broader privacy/profile controls not run |
 | E | Project/workspace creation, read/update/delete, job state, assignment and history | NOT RUN |
 | F | File intake, image/media upload, scan/quarantine, download, artifact versioning and recovery | NOT RUN |
 | G | Program Studio: planning, consent, generation gates, artifact creation, tests, cancellation and sandbox failure | PARTIAL — consent gate smoke only |
