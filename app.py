@@ -49,6 +49,7 @@ import investment_intelligence_manager
 import global_market_intelligence_agent
 import autonomous_investing_governance
 import autonomous_investing_store
+import market_intelligence_store
 from dataclasses import asdict
 from program_creation_ai import ProgramRequestError, ProgramSafetyBlock, create_program_plan
 
@@ -252,6 +253,28 @@ class Handler(BaseHTTPRequestHandler):
                 })
             except Exception:
                 self.member_json_response(503, {"error": "Your investing settings are temporarily unavailable"})
+            return
+        if path.startswith("/api/admin/market-intelligence/"):
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            try:
+                if path == "/api/admin/market-intelligence/status":
+                    self.json_response(200, market_intelligence_store.status())
+                elif path == "/api/admin/market-intelligence/sources":
+                    self.json_response(200, {"sources": market_intelligence_store.list_sources()})
+                elif path == "/api/admin/market-intelligence/invitations":
+                    self.json_response(200, {"invitations": market_intelligence_store.list_invitations()})
+                elif path == "/api/admin/market-intelligence/strategies":
+                    self.json_response(200, {"submissions": market_intelligence_store.list_strategy_submissions()})
+                elif path == "/api/admin/market-intelligence/forecasts":
+                    self.json_response(200, {"forecasts": market_intelligence_store.list_forecasts()})
+                elif path == "/api/admin/market-intelligence/matrix":
+                    self.json_response(200, {"matrix": market_intelligence_store.matrix_summary()})
+                else:
+                    self.json_response(404, {"error": "Market intelligence resource not found"})
+            except Exception:
+                self.json_response(503, {"error": "Market intelligence registry is temporarily unavailable"})
             return
         if path == "/api/investment-intelligence-manager/status":
             self.json_response(200, investment_intelligence_manager.manager_status())
@@ -997,6 +1020,63 @@ class Handler(BaseHTTPRequestHandler):
                 self.member_json_response(400, {"error": "One or more investing parameters are invalid"})
             except Exception:
                 self.member_json_response(503, {"error": "The investing request could not be completed"})
+            return
+        if path.startswith("/api/admin/market-intelligence/"):
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            if rate_limited(self.client_address[0], bucket_name="market-intelligence-admin", maximum=30):
+                self.json_response(429, {"error": "Market intelligence request limit reached"})
+                return
+            payload = self.read_json(1000000)
+            if not isinstance(payload, dict):
+                self.json_response(400, {"error": "A valid market intelligence request is required"})
+                return
+            approval_match = re.fullmatch(
+                r"/api/admin/market-intelligence/invitations/([0-9a-fA-F-]{36})/approve", path
+            )
+            score_match = re.fullmatch(
+                r"/api/admin/market-intelligence/forecasts/([0-9a-fA-F-]{36})/score", path
+            )
+            try:
+                if path == "/api/admin/market-intelligence/sources":
+                    result = market_intelligence_store.register_source(payload)
+                    self.json_response(201, result)
+                elif path == "/api/admin/market-intelligence/invitations":
+                    result = market_intelligence_store.draft_invitation(payload)
+                    self.json_response(201, result)
+                elif approval_match:
+                    result = market_intelligence_store.approve_invitation(
+                        approval_match.group(1), self.authenticated_email()
+                    )
+                    self.json_response(200, result)
+                elif path == "/api/admin/market-intelligence/strategies":
+                    result = market_intelligence_store.submit_strategy(payload)
+                    self.json_response(201, result)
+                elif path == "/api/admin/market-intelligence/observations":
+                    result = market_intelligence_store.record_observations(
+                        payload.get("source_id"), payload.get("scope") or {}, payload.get("observations")
+                    )
+                    self.json_response(201, result)
+                elif path == "/api/admin/market-intelligence/forecasts":
+                    result = market_intelligence_store.record_forecast(payload)
+                    self.json_response(201, result)
+                elif score_match:
+                    result = market_intelligence_store.score_forecast(
+                        score_match.group(1), payload.get("realized_return")
+                    )
+                    self.json_response(200, result)
+                else:
+                    self.json_response(404, {"error": "Market intelligence action not found"})
+            except market_intelligence_store.MarketIntelligenceStoreError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except (TypeError, ValueError):
+                self.json_response(400, {"error": "One or more market intelligence fields are invalid"})
+            except Exception:
+                self.json_response(503, {"error": "Market intelligence action could not be completed"})
             return
         if path == "/api/investment-intelligence-manager/evaluate":
             if not self.same_origin_request():
