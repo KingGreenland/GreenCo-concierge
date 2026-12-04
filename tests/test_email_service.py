@@ -70,9 +70,11 @@ class EmailServiceTests(unittest.TestCase):
             smtp_cls.assert_not_called()
 
     def test_smtp_delivery_fails_closed_without_configuration(self):
-        with patch.dict(os.environ, {"SMTP_HOST": "", "SMTP_FROM": ""}, clear=False):
+        with patch.dict(os.environ, {"SMTP_HOST": "", "SMTP_FROM": ""}, clear=False), \
+             patch.object(email_service.access_boundary, "authorize_access", return_value=True):
             with self.assertRaises(RuntimeError):
-                email_service.send_via_smtp("client@example.com", "Subject", "Body")
+                email_service.send_via_smtp("client@example.com", "Subject", "Body",
+                    member_id="member-1", access_grant_id="grant-1", member_confirmed=True)
 
 
 if __name__ == "__main__":
