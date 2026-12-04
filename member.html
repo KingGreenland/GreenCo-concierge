@@ -232,7 +232,7 @@ function renderProjects(projects){
      item.append(link,node("span"," · "+Math.ceil(file.size_bytes/1024)+" KB · Quarantined; AI access is off.","project-meta"));
      item.append(projectButton("Delete",async()=>{
       if(!window.confirm("Delete "+file.original_filename+" from this project?"))return;
-      try{await api("/api/member/projects/"+encodeURIComponent(project.project_id)+"/files/"+encodeURIComponent(file.file_id),"DELETE",{});await refreshFiles();projectMessage.textContent="Attachment deleted.";}
+      try{await api("/api/member/projects/"+encodeURIComponent(project.project_id)+"/files/"+encodeURIComponent(file.file_id),"DELETE");await refreshFiles();projectMessage.textContent="Attachment deleted.";}
       catch(error){projectMessage.textContent=error.message;}
      },true));
      fileList.append(item);
