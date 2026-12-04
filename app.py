@@ -477,6 +477,9 @@ class Handler(BaseHTTPRequestHandler):
                 if not member_id:
                     self.member_json_response(401, {"error": "Sign in to access project artifacts"})
                     return
+                if not member_feature_enabled(member_id, "project_workspace_enabled"):
+                    self.member_json_response(403, {"error": "Project Workspace is turned off in your Settings"})
+                    return
                 member_projects.initialize()
                 project_artifacts.initialize()
                 project_id, artifact_id = project_artifacts_match.groups()
@@ -542,6 +545,9 @@ class Handler(BaseHTTPRequestHandler):
                 if not member_id:
                     self.member_json_response(401, {"error": "Sign in to access project code tests"})
                     return
+                if not member_feature_enabled(member_id, "project_workspace_enabled"):
+                    self.member_json_response(403, {"error": "Project Workspace is turned off in your Settings"})
+                    return
                 member_projects.initialize()
                 project_jobs.initialize()
                 project_id, job_id = code_jobs_match.groups()
@@ -574,6 +580,9 @@ class Handler(BaseHTTPRequestHandler):
                 if not member_id:
                     self.member_json_response(401, {"error": "Sign in to access project research sources"})
                     return
+                if not member_feature_enabled(member_id, "project_workspace_enabled"):
+                    self.member_json_response(403, {"error": "Project Workspace is turned off in your Settings"})
+                    return
                 member_projects.initialize()
                 project_research.initialize()
                 project_id = project_sources_match.group(1)
@@ -601,6 +610,9 @@ class Handler(BaseHTTPRequestHandler):
                 member_id = self.member_id()
                 if not member_id:
                     self.member_json_response(401, {"error": "Sign in to access private project files"})
+                    return
+                if not member_feature_enabled(member_id, "project_workspace_enabled"):
+                    self.member_json_response(403, {"error": "Project Workspace is turned off in your Settings"})
                     return
                 member_projects.initialize()
                 project_files.initialize()
@@ -649,6 +661,9 @@ class Handler(BaseHTTPRequestHandler):
                 member_id = self.member_id()
                 if not member_id:
                     self.member_json_response(401, {"error": "Sign in to access project deliveries"})
+                    return
+                if not member_feature_enabled(member_id, "project_workspace_enabled"):
+                    self.member_json_response(403, {"error": "Project Workspace is turned off in your Settings"})
                     return
                 member_projects.initialize()
                 project_files.initialize()
@@ -2115,6 +2130,9 @@ class Handler(BaseHTTPRequestHandler):
                 if not member_id:
                     self.member_json_response(401, {"error": "Sign in to use project AI assistance"})
                     return
+                if not member_feature_enabled(member_id, "project_workspace_enabled"):
+                    self.member_json_response(403, {"error": "Project Workspace is turned off in your Settings"})
+                    return
                 if path.endswith("/assist") and not member_feature_enabled(member_id, "ai_assistance_enabled"):
                     self.member_json_response(403, {"error": "AI Assistance is turned off in your Settings"})
                     return
@@ -2181,6 +2199,9 @@ class Handler(BaseHTTPRequestHandler):
                 member_id = self.member_id()
                 if not member_id:
                     self.member_json_response(401, {"error": "Sign in to manage project artifacts"})
+                    return
+                if not member_feature_enabled(member_id, "project_workspace_enabled"):
+                    self.member_json_response(403, {"error": "Project Workspace is turned off in your Settings"})
                     return
                 if project_artifact_upload_match and not member_feature_enabled(member_id, "file_uploads_enabled"):
                     self.member_json_response(403, {"error": "Project file uploads are turned off in your Settings"})
@@ -2254,6 +2275,9 @@ class Handler(BaseHTTPRequestHandler):
                 if not member_id:
                     self.member_json_response(401, {"error": "Sign in to submit project code for isolated testing"})
                     return
+                if not member_feature_enabled(member_id, "project_workspace_enabled"):
+                    self.member_json_response(403, {"error": "Project Workspace is turned off in your Settings"})
+                    return
                 if code_job_create_match and not member_feature_enabled(member_id, "code_testing_enabled"):
                     self.member_json_response(403, {"error": "Isolated Code Testing is turned off in your Settings"})
                     return
@@ -2311,6 +2335,9 @@ class Handler(BaseHTTPRequestHandler):
                 member_id = self.member_id()
                 if not member_id:
                     self.member_json_response(401, {"error": "Sign in to manage project research"})
+                    return
+                if not member_feature_enabled(member_id, "project_workspace_enabled"):
+                    self.member_json_response(403, {"error": "Project Workspace is turned off in your Settings"})
                     return
                 if project_research_search_match and not member_feature_enabled(member_id, "research_enabled"):
                     self.member_json_response(403, {"error": "Research Connectors are turned off in your Settings"})
@@ -2373,6 +2400,9 @@ class Handler(BaseHTTPRequestHandler):
                 member_id = self.member_id()
                 if not member_id:
                     self.member_json_response(401, {"error": "Sign in to manage private project files"})
+                    return
+                if not member_feature_enabled(member_id, "project_workspace_enabled"):
+                    self.member_json_response(403, {"error": "Project Workspace is turned off in your Settings"})
                     return
                 if project_file_upload_match and not member_feature_enabled(member_id, "file_uploads_enabled"):
                     self.member_json_response(403, {"error": "Project file uploads are turned off in your Settings"})
