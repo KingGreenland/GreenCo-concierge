@@ -21,7 +21,7 @@ from pathlib import Path
 from urllib.error import URLError
 from urllib.request import urlopen
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 from cryptography.fernet import Fernet
 
 import member_accounts
@@ -336,9 +336,9 @@ class MemberAcceptance(unittest.TestCase):
                 {"email": email_a, "recovery_code": recovery_codes[0],
                  "password": "Another-Recovery-Password-842!"},
             )
-            # The shared loopback client has reached the auth rate limit by this point.
-            # Verify the underlying one-time-code consumer rejects reuse independently.
-            self.assertEqual(reused["status"], 429, reused["body"])
+            # Consumed backup codes use the same generic rejection as unknown codes.
+            self.assertEqual(reused["status"], 400, reused["body"])
+            self.assertEqual(reused["body"]["error"], "The email or backup code was not accepted.")
             self.assertFalse(member_accounts.recover_password_with_code(
                 email_a, recovery_codes[0], "Another-Recovery-Password-842!"
             ))
@@ -506,7 +506,7 @@ class MemberAcceptance(unittest.TestCase):
             self.assertEqual(page.locator('a.call').get_attribute("href"), "tel:911")
             self.assertEqual(page.locator("#person").input_value(), "Synthetic Emergency Member")
             page.locator("#locate").click()
-            page.wait_for_function("document.getElementById('coords').value.length > 0")
+            expect(page.locator("#coords")).not_to_have_value("", timeout=10000)
             page.locator("#prepare").click()
             statement = page.locator("#statement").input_value()
             self.assertIn("40.500000, -78.400000", statement)
