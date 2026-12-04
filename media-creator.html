@@ -5,7 +5,11 @@
 </style></head><body><header><a href="/">← GreenCo Concierge</a></header><main>
 <div class="muted">GREENCO · CREATIVE PRODUCTION</div><h1>Make a movie. Cast your people.</h1><p class="muted">Build a cast using personal photos, GreenCo starter portraits, downloaded pictures, or original generated characters. Assign each person a role and prepare a production plan.</p>
 <div class="panel"><h2>1. Your production</h2><div class="grid"><div class="field"><label for="title">Movie title</label><input id="title" maxlength="120" placeholder="The Adventure Begins"></div><div class="field"><label for="format">Production type</label><select id="format"><option>movie</option><option>short film</option><option>documentary</option><option>animation</option><option>commercial</option><option>social video</option></select></div></div><div class="field"><label for="brief">Story / script idea</label><textarea id="brief" maxlength="4000" placeholder="Describe the story, setting, action and ending…"></textarea></div><div class="grid"><div class="field"><label for="duration">Target duration (seconds)</label><input id="duration" type="number" min="5" max="7200" value="180"></div><div class="field"><label for="style">Visual style</label><select id="style"><option>Cinematic realism</option><option>Adventure blockbuster</option><option>Comedy</option><option>Documentary realism</option><option>Fantasy</option><option>Science fiction</option><option>Animation</option></select></div></div></div>
-<div class="panel"><h2>2. Cast your movie</h2><p class="help">Add yourself, a friend, family member, a stock portrait, or a fictional character. You can add up to 40 roles.</p><div id="cast-list"></div><button id="add-cast" type="button">＋ Add cast member</button></div>
+<div class="panel"><h2>2. Cast your movie</h2><p class="help">Add yourself, a friend, family member, a stock portrait, or a fictional character. You can add up to 40 roles.</p><div class="grid">
+<div class="cast"><strong>Featured fictional character · Blonde lead</strong><p class="help">Adult woman · petite, glamorous, Barbie-inspired silhouette · long blonde hair · customizable wardrobe</p><button type="button" class="primary preset" data-preset="blonde">Add blonde lead</button></div>
+<div class="cast"><strong>Featured fictional character · Muscular lead</strong><p class="help">Adult man · large muscular build · broad shoulders · customizable hair, facial hair and wardrobe</p><button type="button" class="primary preset" data-preset="muscular">Add muscular lead</button></div>
+</div><div class="field"><label for="catalog-category">Character catalog category</label><select id="catalog-category"><option>Featured leads</option><option>Supporting cast</option><option>Everyday people</option><option>Fantasy and mythical</option><option>Science fiction and robots</option><option>Historical characters</option><option>Action and adventure</option><option>Professional roles</option><option>Animated characters</option><option>Background extras</option></select><p class="help">Catalog categories organize original fictional character presets. Real-person photographs must come from a source that grants the rights needed for your intended production.</p></div>
+<div id="cast-list"></div><button id="add-cast" type="button">＋ Add custom cast member</button></div>
 <div class="notice">Privacy and consent: only use pictures you own or have permission to use. A real person's likeness requires that person's explicit permission. Voice use requires separate permission. This prototype previews images in your browser only; it does not upload images, clone voices, generate performances, or render a movie.</div>
 <div class="panel"><h2>3. Prepare production plan</h2><button class="primary" id="create-plan">Create my movie plan</button><p class="status" id="status" role="status" aria-live="polite"></p><h3>Production result</h3><pre class="result" id="result">Your movie plan will appear here.</pre></div>
 </main><script>
@@ -17,11 +21,25 @@ const stock=[
 "https://images.unsplash.com/photo-1524504388940-b1c1722653e1?w=420&h=560&fit=crop&crop=faces",
 "https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=420&h=560&fit=crop&crop=faces"
 ];
-function addCast(){
+function addCast(preset){
  if(castList.children.length>=40){$("status").textContent="Maximum of 40 cast members reached.";return}
  const id=++counter,el=document.createElement("section");el.className="cast";el.dataset.castId="cast-"+id;
- el.innerHTML='<div class="casthead"><strong>Cast member '+id+'</strong><button type="button" class="remove">Remove</button></div><div class="grid"><div class="field"><label>Character / actor name</label><input class="actor-name" maxlength="80" placeholder="Your name or character name"></div><div class="field"><label>Movie role</label><input class="actor-role" maxlength="120" placeholder="Lead hero, pilot, narrator…"></div></div><div class="field"><label>Image source</label><select class="source"><option value="personal_upload">Personal picture / phone upload</option><option value="stock_library">GreenCo stock portrait</option><option value="downloaded_import">Downloaded picture</option><option value="generated_character">Original generated character</option></select></div><div class="field"><label>Upload personal or downloaded picture</label><input class="photo" type="file" accept="image/png,image/jpeg,image/webp,image/avif"><img class="preview" alt="Local cast portrait preview"></div><div class="field stock-field"><label>Choose a GreenCo starter portrait</label><div class="stock"></div></div><div class="checks"><label><input class="real-person" type="checkbox"> This character represents a real person</label><label><input class="rights" type="checkbox"> I own this image or have permission to use it</label><label><input class="likeness" type="checkbox"> The person explicitly agreed to use of their likeness</label><label><input class="use-voice" type="checkbox"> Use a voice performance for this role</label><label><input class="voice-consent" type="checkbox"> The speaker explicitly agreed to voice use</label></div><p class="help local-note">Image preview stays on this device. No image file is uploaded.</p>';
+ el.innerHTML='<div class="casthead"><strong>Cast member '+id+'</strong><button type="button" class="remove">Remove</button></div><div class="grid"><div class="field"><label>Character / actor name</label><input class="actor-name" maxlength="80" placeholder="Your name or character name"></div><div class="field"><label>Movie role</label><input class="actor-role" maxlength="120" placeholder="Lead hero, pilot, narrator…"></div></div><div class="field"><label>Image source</label><select class="source"><option value="personal_upload">Personal picture / phone upload</option><option value="stock_library">GreenCo stock portrait</option><option value="downloaded_import">Downloaded picture</option><option value="generated_character">Original generated character</option></select></div><div class="field"><label>Upload personal or downloaded picture</label><input class="photo" type="file" accept="image/png,image/jpeg,image/webp,image/avif"><img class="preview" alt="Local cast portrait preview"></div><div class="field stock-field"><label>Choose a GreenCo starter portrait</label><div class="stock"></div></div><div class="grid"><div class="field"><label>Presentation</label><select class="design-presentation"><option>Not specified</option><option>Feminine</option><option>Masculine</option><option>Androgynous</option><option>Non-human</option></select></div><div class="field"><label>Body build</label><select class="design-build"><option>Not specified</option><option>Petite</option><option>Average</option><option>Athletic</option><option>Curvy</option><option>Muscular</option><option>Large / broad</option><option>Robotic / fantasy</option></select></div><div class="field"><label>Hair</label><input class="design-hair" maxlength="80" placeholder="Long, short, curly, bald…"></div><div class="field"><label>Hair color</label><input class="design-hair-color" maxlength="50" placeholder="Blonde, brown, silver…"></div><div class="field"><label>Wardrobe</label><input class="design-wardrobe" maxlength="100" placeholder="Casual, formal, armor…"></div><div class="field"><label>Visual style</label><input class="design-style" maxlength="80" placeholder="Photoreal, stylized, animation…"></div></div><div class="checks"><label><input class="real-person" type="checkbox"> This character represents a real person</label><label><input class="rights" type="checkbox"> I own this image or have permission to use it</label><label><input class="likeness" type="checkbox"> The person explicitly agreed to use of their likeness</label><label><input class="use-voice" type="checkbox"> Use a voice performance for this role</label><label><input class="voice-consent" type="checkbox"> The speaker explicitly agreed to voice use</label></div><p class="help local-note">Image preview stays on this device. No image file is uploaded.</p>';
  castList.append(el);
+ if(preset){
+   el.querySelector(".actor-name").value=preset.name;
+   el.querySelector(".actor-role").value=preset.role;
+   el.querySelector(".source").value="generated_character";
+   el.querySelector(".real-person").checked=false;
+   el.querySelector(".rights").checked=true;
+   el.querySelector(".design-presentation").value=preset.presentation;
+   el.querySelector(".design-build").value=preset.build;
+   el.querySelector(".design-hair").value=preset.hair;
+   el.querySelector(".design-hair-color").value=preset.hairColor;
+   el.querySelector(".design-wardrobe").value=preset.wardrobe;
+   el.querySelector(".design-style").value="Photorealistic fictional character";
+   el.dataset.characterPreset=preset.id;
+ }
  el.querySelector(".remove").onclick=()=>el.remove();
  const source=el.querySelector(".source"),file=el.querySelector(".photo"),img=el.querySelector(".preview"),stockBox=el.querySelector(".stock"),stockField=el.querySelector(".stock-field");
  stock.forEach((url,index)=>{const b=document.createElement("button");b.type="button";b.innerHTML='<img alt="Stock portrait '+(index+1)+'" src="'+url+'">Portrait '+(index+1);b.onclick=()=>{el.dataset.stockIndex=String(index);img.src=url;img.style.display="block";source.value="stock_library";};stockBox.append(b)});
@@ -29,14 +47,21 @@ function addCast(){
  file.onchange=()=>{const f=file.files&&file.files[0];if(!f)return;if(!/^image\/(png|jpeg|webp|avif)$/.test(f.type)||f.size>8*1024*1024){$("status").textContent="Choose a PNG, JPEG, WebP or AVIF image under 8 MB.";file.value="";return}const url=URL.createObjectURL(f);img.src=url;img.style.display="block";source.value=source.value==="downloaded_import"?"downloaded_import":"personal_upload";};
  source.dispatchEvent(new Event("change"));
 }
-$("add-cast").onclick=addCast;addCast();
+$("add-cast").onclick=()=>addCast();
+const presets={
+ blonde:{id:"greenco-original-blonde-lead-v1",name:"Blonde Lead",role:"Lead protagonist",presentation:"Feminine",build:"Petite",hair:"Long flowing hair",hairColor:"Blonde",wardrobe:"Customizable glamorous wardrobe"},
+ muscular:{id:"greenco-original-muscular-lead-v1",name:"Muscular Lead",role:"Action lead",presentation:"Masculine",build:"Muscular",hair:"Short styled hair",hairColor:"Dark",wardrobe:"Customizable action wardrobe"}
+};
+document.querySelectorAll(".preset").forEach(button=>button.addEventListener("click",()=>addCast(presets[button.dataset.preset])));
+addCast();
 function readCast(){
  return [...castList.children].map((el,index)=>({
  cast_id:el.dataset.castId,display_name:el.querySelector(".actor-name").value.trim(),role:el.querySelector(".actor-role").value.trim(),
  image_source:el.querySelector(".source").value,is_real_person:el.querySelector(".real-person").checked,
  image_rights_confirmed:el.querySelector(".rights").checked,likeness_consent:el.querySelector(".likeness").checked,
  use_voice:el.querySelector(".use-voice").checked,voice_consent:el.querySelector(".voice-consent").checked,
- asset_id:el.dataset.stockIndex!==undefined?"greenco-stock-portrait-"+el.dataset.stockIndex:""
+ asset_id:el.dataset.stockIndex!==undefined?"greenco-stock-portrait-"+el.dataset.stockIndex:(el.dataset.characterPreset||""),
+ character_design:{presentation:el.querySelector(".design-presentation").value,body_build:el.querySelector(".design-build").value,hair:el.querySelector(".design-hair").value,hair_color:el.querySelector(".design-hair-color").value,wardrobe:el.querySelector(".design-wardrobe").value,visual_style:el.querySelector(".design-style").value}
  }));
 }
 $("create-plan").onclick=async()=>{
