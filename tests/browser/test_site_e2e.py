@@ -141,7 +141,7 @@ class BrowserAcceptance(unittest.TestCase):
                       forms:document.querySelectorAll("form").length,
                       inputs:document.querySelectorAll("input,select,textarea").length
                     })""")
-                    self.report["controls"].append({"path":path,"width":width,...data})
+                    self.report["controls"].append({"path":path,"width":width, **data})
                     self.assertGreater(data["viewport"], 0)
         finally:
             context.close()
