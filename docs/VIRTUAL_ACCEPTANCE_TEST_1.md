@@ -3,6 +3,7 @@
 **Status:** IN PROGRESS — BASELINE BROWSER PASS, FULL PROGRAM NOT YET ACCEPTED  
 **Test branch:** `feature/virtual-acceptance-test-1`  
 **Source baseline:** `f7b4b74a95e3b0d435d6690b34fe4c3800b9f662`  
+**Latest test-only head:** `3a4601f93105a57513dc824b4a86e975302c51aa`  
 **Environment:** GitHub Actions disposable runner; local application; no production data or credentials  
 **Safety:** No live payments, payouts, investment trades, email delivery, paid model calls, or industrial/plant control.
 
@@ -75,6 +76,39 @@ The app reported HTTP health status `ok` and `ready: true`; however, its status 
 
 These are not automatically defects in an intentionally unconfigured test runner. They are **BLOCKED / NOT IMPLEMENTED** for the corresponding end-to-end acceptance tests until a dedicated test dependency or implementation is available. Do not enable production credentials or paid services to make a test pass.
 
+### 2.4 Member/account acceptance — first isolated database run
+
+Test-only branch head: `3a4601f93105a57513dc824b4a86e975302c51aa`  
+Workflow run: `47380027920` — **PASS**  
+Job: `145205313345`  
+Environment: disposable PostgreSQL 16 service, fresh synthetic test accounts, local application, browser requests restricted to the local app, AI/payment/trading/intake/plant-control integrations disabled.  
+Result: **1 end-to-end Playwright scenario passed.**
+
+| Test ID | Scenario | Result |
+|---|---|---|
+| MEM-001 | Register synthetic member A; obtain distinct user and concierge IDs | PASS |
+| MEM-002 | Save member A's personalization preferences and retrieve them | PASS |
+| MEM-003 | Register synthetic member B and prove user/concierge IDs differ from A | PASS |
+| MEM-004 | Prove member B profile/preferences do not inherit member A's settings | PASS |
+| MEM-005 | Verify member A remains isolated in its own browser session | PASS |
+| MEM-006 | Logout member A and verify the old session receives HTTP 401 | PASS |
+| MEM-007 | Re-login member A and verify authenticated profile access returns | PASS |
+| MEM-008 | Delete both synthetic accounts and verify sessions become unauthorized | PASS |
+
+**Defect found and repaired:** free-license creation used the database cursor returned by the INSERT statement as though it were the returned license row. Registration therefore failed with HTTP 503. The test branch now calls `.fetchone()` on the RETURNING result in `member_commercial.py`. The same disposable-database scenario passed after the repair. This fix remains isolated on the test branch pending full review and later integration.
+
+Scope limits: password-reset/recovery email, passkeys, biometric enrollment, trusted-device challenge delivery and actual external identity providers were not exercised; they remain BLOCKED or NOT RUN. The single scenario does not certify every member/account control or production authentication readiness.
+
+### 2.5 Latest workflow verification
+
+On test-only head `3a4601f93105a57513dc824b4a86e975302c51aa`:
+- Python regression suite: **PASS — 543 tests in 2.581 seconds** (run `47380027856`).
+- Browser smoke suite: **PASS — 11 tests in 9.589 seconds** (run `47380027945`).
+- Disposable PostgreSQL member acceptance: **PASS — 1 end-to-end scenario** (run `47380027920`).
+- CodeQL security analysis: **PASS** (run `47380028841`; scanned 131 Python files and 5 GitHub Actions files).
+
+These checks validate the tested code paths only. CodeQL success means the analysis completed without failing the workflow; it does not mean all security risks are eliminated.
+
 ## 3. Program-wide test queue
 
 Run one group at a time. Within each group, test each route/control/action separately and attach evidence.
@@ -83,8 +117,8 @@ Run one group at a time. Within each group, test each route/control/action separ
 |---|---|---|
 | A | Homepage, public navigation, page links, responsive layouts, legal disclosures | PARTIAL PASS — browser smoke only |
 | B | Concierge launcher, widget, message lifecycle, conversation continuity, interruption recovery | PARTIAL PASS — one simulated conversation and offline recovery |
-| C | Member registration, login/logout, recovery, passkeys, identity, devices, account deletion | NOT RUN — disposable database acceptance needed |
-| D | Member preferences, profile, personalization, privacy and tenant isolation | NOT RUN |
+| C | Member registration, login/logout, recovery, passkeys, identity, devices, account deletion | PARTIAL PASS — disposable registration, identity, preferences, isolation, logout/login and deletion; recovery/passkeys/devices not run |
+| D | Member preferences, profile, personalization, privacy and tenant isolation | PARTIAL PASS — preferences persistence and two-member isolation tested; broader privacy/profile controls not run |
 | E | Project/workspace creation, read/update/delete, job state, assignment and history | NOT RUN |
 | F | File intake, image/media upload, scan/quarantine, download, artifact versioning and recovery | NOT RUN |
 | G | Program Studio: planning, consent, generation gates, artifact creation, tests, cancellation and sandbox failure | PARTIAL — consent gate smoke only |
