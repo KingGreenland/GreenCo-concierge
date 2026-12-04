@@ -215,10 +215,14 @@ def initialize():
                 member_id UUID NOT NULL REFERENCES member_accounts(member_id) ON DELETE CASCADE,
                 consent_version VARCHAR(64) NOT NULL,
                 scope VARCHAR(64) NOT NULL,
+                provider_id VARCHAR(80) NOT NULL,
+                model_id VARCHAR(160) NOT NULL,
                 granted_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
                 revoked_at TIMESTAMPTZ
             )
         """)
+        conn.execute("ALTER TABLE member_ai_consents ADD COLUMN IF NOT EXISTS provider_id VARCHAR(80) NOT NULL DEFAULT ''")
+        conn.execute("ALTER TABLE member_ai_consents ADD COLUMN IF NOT EXISTS model_id VARCHAR(160) NOT NULL DEFAULT ''")
         conn.execute("CREATE INDEX IF NOT EXISTS member_ai_consents_active_idx ON member_ai_consents(member_id, scope, granted_at DESC) WHERE revoked_at IS NULL")
         conn.execute("""
             CREATE TABLE IF NOT EXISTS model_gateway_daily_budget (
@@ -252,6 +256,10 @@ def record_consent(member_id, granted, scope="project_assistance"):
     if scope != "project_assistance" or not isinstance(granted, bool):
         raise ValueError("A valid AI processing consent choice is required.")
     initialize()
+    config = None
+    if granted:
+        config = load_config()
+        _validate_config(config)
     with database.connection() as conn:
         if granted:
             conn.execute("""
@@ -259,9 +267,9 @@ def record_consent(member_id, granted, scope="project_assistance"):
                 WHERE member_id=%s::uuid AND scope=%s AND revoked_at IS NULL
             """, (member_id, scope))
             conn.execute("""
-                INSERT INTO member_ai_consents(member_id, consent_version, scope)
-                VALUES (%s::uuid, %s, %s)
-            """, (member_id, CONSENT_VERSION, scope))
+                INSERT INTO member_ai_consents(member_id, consent_version, scope, provider_id, model_id)
+                VALUES (%s::uuid, %s, %s, %s, %s)
+            """, (member_id, CONSENT_VERSION, scope, config.provider_id, config.model_id))
         else:
             conn.execute("""
                 UPDATE member_ai_consents SET revoked_at=NOW()
@@ -271,14 +279,19 @@ def record_consent(member_id, granted, scope="project_assistance"):
 
 
 def has_consent(member_id, scope="project_assistance"):
+    config = load_config()
+    try:
+        _validate_config(config)
+    except GatewayError:
+        return False
     initialize()
     with database.connection() as conn:
         row = conn.execute("""
             SELECT 1 FROM member_ai_consents
             WHERE member_id=%s::uuid AND consent_version=%s AND scope=%s
-              AND revoked_at IS NULL
+              AND provider_id=%s AND model_id=%s AND revoked_at IS NULL
             ORDER BY granted_at DESC LIMIT 1
-        """, (member_id, CONSENT_VERSION, scope)).fetchone()
+        """, (member_id, CONSENT_VERSION, scope, config.provider_id, config.model_id)).fetchone()
     return row is not None
 
 
