@@ -94,6 +94,8 @@ def validate_preferences(value):
                 "project_workspace_enabled", "business_operations_enabled", "file_uploads_enabled",
                 "ai_assistance_enabled", "research_enabled", "code_testing_enabled",
                 "emergency_profile_enabled",
+                "project_workspace_accepted", "business_operations_accepted",
+                "file_uploads_accepted", "emergency_profile_accepted",
             }:
                 if not isinstance(item, bool):
                     raise ValueError(field + " must be true or false.")
