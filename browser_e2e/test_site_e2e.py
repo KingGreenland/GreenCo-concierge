@@ -174,7 +174,7 @@ class BrowserAcceptance(unittest.TestCase):
                 "#personalization-settings input[name='enabled']"
             )
             if enabled.is_checked():
-                enabled.uncheck()
+                page.locator("#personalization-settings label.switch").first.click()
             page.locator("#personalization-settings button[type='submit']").click()
             page.get_by_text(
                 "Personalization settings saved.", exact=False
