@@ -1,10 +1,12 @@
 import hmac
+import hashlib
 import json
 import os
 import re
 import ssl
 import threading
 import time
+import uuid
 from collections import defaultdict, deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -34,6 +36,8 @@ import self_improvement
 import business_operations
 import creator_agent
 import creator_integrations
+import model_gateway
+import sandbox_runner
 import plant_marketplace
 import business_concierge_federation
 import business_tenants
@@ -41,7 +45,7 @@ import secure_concierge_transport
 import central_federation_worker
 import finance_data
 from dataclasses import asdict
-from program_creation_ai import ProgramRequestError, ProgramSafetyBlock, create_program_plan
+from program_creation_ai import ProgramRequestError, ProgramSafetyBlock, build_program_request, create_program_plan
 
 STARTED_AT = time.time()
 VERSION = "0.8.9"
@@ -143,7 +147,10 @@ class Handler(BaseHTTPRequestHandler):
         if no_store or content_type == "application/json":
             self.send_header("Cache-Control", "no-store")
         self.end_headers()
-        self.wfile.write(data)
+        try:
+            self.wfile.write(data)
+        except (BrokenPipeError, ConnectionResetError):
+            return
 
     def json_response(self, status, payload):
         self.respond(status, "application/json", json.dumps(payload, default=str), no_store=True)
@@ -191,7 +198,10 @@ class Handler(BaseHTTPRequestHandler):
         if set_cookie:
             self.send_header("Set-Cookie", set_cookie)
         self.end_headers()
-        self.wfile.write(data)
+        try:
+            self.wfile.write(data)
+        except (BrokenPipeError, ConnectionResetError):
+            return
 
     def same_origin_request(self):
         origin = self.headers.get("Origin")
@@ -215,6 +225,58 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urlparse(self.path).path.rstrip("/") or "/"
+        sandbox_run_match = re.fullmatch(r"/api/programs/sandbox-runs/([0-9a-fA-F-]{36})", path)
+        if sandbox_run_match:
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            try:
+                database.initialize()
+                run = database.get_program_sandbox_run(sandbox_run_match.group(1), self.authenticated_email())
+                if run is None:
+                    self.json_response(404, {"error": "Sandbox run not found"})
+                else:
+                    self.json_response(200, {"run": run, "deployment": "disabled"})
+            except Exception:
+                self.json_response(503, {"error": "Sandbox run status is temporarily unavailable"})
+            return
+        artifact_match = re.fullmatch(r"/api/programs/artifacts/([0-9a-fA-F-]{36})", path)
+        if artifact_match:
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            try:
+                database.initialize()
+                item = database.get_program_artifact(artifact_match.group(1), self.authenticated_email())
+                if item is None:
+                    self.json_response(404, {"error": "Program artifact not found or expired"})
+                    return
+                if not re.fullmatch(r"[A-Za-z0-9_-]{1,48}\.(?:py|js|ts|html|css)", item["filename"]):
+                    self.json_response(500, {"error": "Stored artifact filename failed validation"})
+                    return
+                mime = {
+                    "python": "text/x-python", "javascript": "application/javascript",
+                    "typescript": "text/plain", "html": "text/html", "css": "text/css",
+                }.get(item["language"], "text/plain")
+                data = item["source_text"].encode("utf-8")
+                if not hmac.compare_digest(hashlib.sha256(data).hexdigest(), item["source_sha256"]):
+                    self.json_response(500, {"error": "Stored artifact integrity check failed"})
+                    return
+                self.send_response(200)
+                self.send_header("Content-Type", mime + "; charset=utf-8")
+                self.send_header("Content-Length", str(len(data)))
+                self.send_header("Content-Disposition", 'attachment; filename="' + item["filename"] + '"')
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("X-Artifact-SHA256", item["source_sha256"])
+                self.end_headers()
+                try:
+                    self.wfile.write(data)
+                except (BrokenPipeError, ConnectionResetError):
+                    return
+            except Exception:
+                self.json_response(503, {"error": "Program artifact could not be retrieved"})
+            return
         if path == "/api/finance/status":
             self.json_response(200, {"fx_reference_converter": True, "market_data": finance_data.market_data_status(),
                                      "brokerage": False, "trading": False, "money_movement": False})
@@ -406,6 +468,8 @@ class Handler(BaseHTTPRequestHandler):
             report = creator_agent.capability_report()
             report["integration_adapters"] = creator_integrations.list_adapters()
             report["integration_status"] = creator_integrations.capability_status()
+            report["model_provider"] = model_gateway.provider_status()
+            report["sandbox_runtime"] = sandbox_runner.status()
             self.json_response(200, report)
             return
         if path == "/api/plant-automation/capabilities":
@@ -530,6 +594,12 @@ class Handler(BaseHTTPRequestHandler):
                 "GreenCo Business Development is closed until dedicated Tier 2 authentication, phishing-resistant MFA, step-up authorization, role separation and audit controls are implemented.",
                 no_store=True,
             )
+        elif path in ("/extensions", "/extension-manager", "/extension-manager.html"):
+            try:
+                page = (ROOT / "extension-manager.html").read_text(encoding="utf-8")
+                self.respond(200, "text/html", page, no_store=True)
+            except OSError:
+                self.respond(500, "text/plain", "Extension manager unavailable", no_store=True)
         elif path in ("/", "/index.html"):
             try:
                 page = (ROOT / "index.html").read_text(encoding="utf-8")
@@ -772,8 +842,11 @@ class Handler(BaseHTTPRequestHandler):
             storage_ready = intake_enabled()
             # Minimal read-only query; only a boolean is exposed, never connection details.
             db_connected = database.ping()
+            db_configured = bool(database.database_url())
+            ready = not db_configured or db_connected
             body = {
-                "status": "ok", "service": "greenco-concierge", "version": VERSION,
+                "status": "ok" if ready else "degraded", "ready": ready,
+                "service": "greenco-concierge", "version": VERSION,
                 "uptime_seconds": int(time.time() - STARTED_AT),
                 "database_connected": db_connected,
                 "security": {
@@ -781,12 +854,12 @@ class Handler(BaseHTTPRequestHandler):
                     "evidence_upload_policy": "fail_closed_scan_before_persist",
                 },
                 "capabilities": {
-                    "website": True, "dashboard": True, "live_process_health": True, "business_project_intake": db_connected, "business_project_persistence": db_connected, "creator_agent_planning": True, "creator_parametric_openscad_export": True, "creator_vision_model": False, "creator_cad_adapters": False, "creator_workflow_connectors": False, "creator_industrial_read_only_connectors": False, "creator_live_plant_control": False, "business_code_generation": False, "business_sandbox_execution": False, "business_production_deployment": False, "authentication": owner_auth.configured() or bool(database.database_url()), "persistent_storage": db_connected, "ai_concierge_agent": False, "task_management": False, "responsive_navigation": True,
+                    "website": True, "dashboard": True, "live_process_health": True, "model_provider_configured": model_gateway.provider_status()["configured"], "isolated_sandbox_configured": sandbox_runner.status()["configured"], "business_project_intake": db_connected, "business_project_persistence": db_connected, "creator_agent_planning": True, "creator_parametric_openscad_export": True, "creator_vision_model": False, "creator_cad_adapters": False, "creator_workflow_connectors": False, "creator_industrial_read_only_connectors": False, "creator_live_plant_control": False, "business_code_generation": model_gateway.provider_status()["source_generation_enabled"], "business_sandbox_execution": sandbox_runner.status()["execution_enabled"], "business_production_deployment": False, "authentication": owner_auth.configured() or bool(database.database_url()), "persistent_storage": db_connected, "ai_concierge_agent": False, "task_management": False, "responsive_navigation": True,
                     "service_details": True, "inquiry_draft": True,
                     "inquiry_storage": storage_ready,
                     "admin_queue": storage_ready and owner_auth.configured(),
                     "owner_authentication": owner_auth.configured(),
-                    "accounts": bool(database.database_url()), "member_profile_encryption": bool(os.environ.get("MEMBER_DATA_ENCRYPTION_KEY")), "payments": False, "transaction_billing": False, "provider_webhooks": False, "participation_registration": participation_intake_enabled(), "ai_agent_runtime": False, "program_creation_planning": True, "program_code_generation": False, "program_code_execution": False, "code_agent_learning_signals": True, "code_agent_gap_analysis": True, "code_agent_evolution_proposals": True, "code_agent_model_runtime": False, "code_agent_isolated_execution": False, "code_agent_durable_learning": False, "program_deployment": False, "game_creation_planning": True, "game_starter_template_generation": True, "game_platform_catalog": True, "market_based_game_estimates": True, "game_release_readiness_checks": True, "game_commission_preview": True, "game_marketplace_sales": False, "game_commission_collection": False, "native_platform_adapters": False, "native_platform_builds": False, "platform_brand_assets_licensed": False, "game_source_code_generation": False, "game_builds": False, "game_publishing": False, "bidding_event_planning": True, "advisory_bid_evaluation": True, "live_bid_collection": False, "automated_bid_awards": False, "ip_clearance_gate": False, "ip_clearance_database_connected": db_connected, "independent_ip_guard_token_configured": bool(independent_ip_guard_token()), "independent_ip_guard_active": False
+                    "accounts": bool(database.database_url()), "member_profile_encryption": bool(os.environ.get("MEMBER_DATA_ENCRYPTION_KEY")), "payments": False, "transaction_billing": False, "provider_webhooks": False, "participation_registration": participation_intake_enabled(), "ai_agent_runtime": False, "program_creation_planning": True, "program_code_generation": model_gateway.provider_status()["source_generation_enabled"], "program_code_execution": sandbox_runner.status()["execution_enabled"], "code_agent_learning_signals": True, "code_agent_gap_analysis": True, "code_agent_evolution_proposals": True, "code_agent_model_runtime": model_gateway.provider_status()["source_generation_enabled"], "code_agent_isolated_execution": sandbox_runner.status()["execution_enabled"], "code_agent_durable_learning": False, "program_deployment": False, "game_creation_planning": True, "game_starter_template_generation": True, "game_platform_catalog": True, "market_based_game_estimates": True, "game_release_readiness_checks": True, "game_commission_preview": True, "game_marketplace_sales": False, "game_commission_collection": False, "native_platform_adapters": False, "native_platform_builds": False, "platform_brand_assets_licensed": False, "game_source_code_generation": False, "game_builds": False, "game_publishing": False, "bidding_event_planning": True, "advisory_bid_evaluation": True, "live_bid_collection": False, "automated_bid_awards": False, "ip_clearance_gate": False, "ip_clearance_database_connected": db_connected, "independent_ip_guard_token_configured": bool(independent_ip_guard_token()), "independent_ip_guard_active": False
                 },
                 # These flags remain false until each payment rail is integrated,
                 # provider-approved, tested and explicitly enabled for launch.
@@ -802,7 +875,7 @@ class Handler(BaseHTTPRequestHandler):
                     "investment_transfers": False
                 }
             }
-            self.json_response(200, body)
+            self.json_response(503 if path == "/health" and not ready else 200, body)
         else:
             self.respond(404, "text/plain", "Page not found")
 
@@ -1796,9 +1869,141 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 self.json_response(503, {"error": "Disclosure record could not be saved"})
             return
+        if path == "/api/programs/generate":
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            if rate_limited(self.client_address[0], bucket_name="program-generation", maximum=2):
+                self.json_response(429, {"error": "Program generation limit reached"})
+                return
+            payload = self.read_json(16000)
+            if not isinstance(payload, dict):
+                self.json_response(400, {"error": "Provide a valid program-generation request"})
+                return
+            try:
+                validated = build_program_request(payload)
+                provider_payload = {
+                    "title": validated.title,
+                    "description": validated.description,
+                    "language": payload.get("language", "python"),
+                    "data_sensitivity": validated.data_sensitivity,
+                    "provider_processing_approved": payload.get("provider_processing_approved") is True,
+                    "constraints": list(validated.constraints),
+                }
+                # Verify durable storage before incurring any external model usage.
+                database.initialize()
+                generated = model_gateway.generate_source(provider_payload)
+                artifact_id = str(uuid.uuid4())
+                extensions = {"python": "py", "javascript": "js", "typescript": "ts", "html": "html", "css": "css"}
+                safe_title = re.sub(r"[^A-Za-z0-9_-]+", "-", generated["title"]).strip("-")[:48] or "greenco-program"
+                filename = safe_title + "." + extensions[generated["language"]]
+                source = generated["source"]
+                record = database.create_program_artifact({
+                    "artifact_id": artifact_id,
+                    "owner_email": self.authenticated_email(),
+                    "title": generated["title"],
+                    "language": generated["language"],
+                    "filename": filename,
+                    "source_text": source,
+                    "source_sha256": hashlib.sha256(source.encode("utf-8")).hexdigest(),
+                })
+                self.json_response(201, {
+                    "status": "artifact_created",
+                    "artifact": {
+                        "artifact_id": record["artifact_id"],
+                        "title": record["title"],
+                        "language": record["language"],
+                        "filename": record["filename"],
+                        "sha256": record["source_sha256"],
+                        "created_at": record["created_at"],
+                        "expires_at": record["expires_at"],
+                        "download_url": "/api/programs/artifacts/" + artifact_id,
+                    },
+                    "execution": "not_run",
+                    "deployment": "disabled",
+                    "review_required": True,
+                })
+            except ProgramSafetyBlock as exc:
+                self.json_response(403, {"error": str(exc), "status": "blocked"})
+            except ProgramRequestError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except PermissionError as exc:
+                self.json_response(403, {"error": str(exc)})
+            except model_gateway.ModelNotConfigured as exc:
+                self.json_response(503, {"error": str(exc), "status": "provider_not_configured"})
+            except model_gateway.ModelGatewayError as exc:
+                self.json_response(502, {"error": str(exc)})
+            except Exception:
+                self.json_response(503, {"error": "Program generation or artifact storage is temporarily unavailable"})
+            return
+        if path == "/api/programs/artifacts/test":
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            if rate_limited(self.client_address[0], bucket_name="program-sandbox", maximum=2):
+                self.json_response(429, {"error": "Sandbox test limit reached"})
+                return
+            payload = self.read_json(2000)
+            if not isinstance(payload, dict) or payload.get("user_approved") is not True:
+                self.json_response(403, {"error": "Explicit user approval is required before sandbox execution; owner enablement is controlled server-side"})
+                return
+            artifact_id = payload.get("artifact_id")
+            if not isinstance(artifact_id, str) or not re.fullmatch(r"[0-9a-fA-F-]{36}", artifact_id):
+                self.json_response(400, {"error": "A valid artifact reference is required"})
+                return
+            try:
+                database.initialize()
+                item = database.get_program_artifact(artifact_id, self.authenticated_email())
+                if item is None:
+                    self.json_response(404, {"error": "Program artifact not found or expired"})
+                    return
+                if item["language"] != "python":
+                    self.json_response(400, {"error": "The isolated test runner currently supports Python artifacts only"})
+                    return
+                run_id = str(uuid.uuid4())
+                owner_email = self.authenticated_email()
+                database.create_program_sandbox_run(run_id, owner_email, artifact_id)
+
+                def persist_sandbox_id(sandbox_id):
+                    database.update_program_sandbox_run(
+                        run_id, owner_email, status="running", sandbox_id=sandbox_id
+                    )
+
+                try:
+                    result = sandbox_runner.execute_python(item["source_text"], on_created=persist_sandbox_id)
+                    final_status = "passed" if result["status"] == "passed" else "failed"
+                    database.update_program_sandbox_run(
+                        run_id, owner_email, status=final_status,
+                        sandbox_id=result.get("sandbox_id"), exit_code=result.get("exit_code"),
+                        output_text=result.get("output", ""),
+                    )
+                    self.json_response(200, {
+                        "run_id": run_id, "artifact_id": artifact_id,
+                        "test_result": result, "deployment": "disabled",
+                        "status_url": "/api/programs/sandbox-runs/" + run_id,
+                    })
+                except sandbox_runner.SandboxUnavailable as exc:
+                    database.update_program_sandbox_run(
+                        run_id, owner_email, status="failed", error_message=str(exc)
+                    )
+                    self.json_response(503, {"run_id": run_id, "error": str(exc), "status": "sandbox_not_configured"})
+                except sandbox_runner.SandboxExecutionError as exc:
+                    final_status = "cleanup_unconfirmed" if "termination" in str(exc).lower() else "failed"
+                    database.update_program_sandbox_run(
+                        run_id, owner_email, status=final_status, error_message=str(exc)
+                    )
+                    self.json_response(400, {"run_id": run_id, "error": str(exc), "status": final_status})
+            except Exception:
+                self.json_response(503, {"error": "Sandbox execution or run-record storage is temporarily unavailable"})
+            return
         if path == "/api/programs/plan":
-            # This endpoint creates a plan only. It does not call an LLM, persist
-            # the brief, execute code, connect to customer systems, or deploy.
+            # Planning remains available without external provider calls.
             if rate_limited(self.client_address[0]):
                 self.json_response(429, {"error": "Too many requests. Please try again later."})
                 return

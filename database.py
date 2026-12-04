@@ -1,3 +1,4 @@
+import hashlib
 import os
 import re
 from datetime import datetime, timezone
@@ -272,6 +273,38 @@ SCHEMA_STATEMENTS = (
     "CREATE INDEX IF NOT EXISTS ip_clearance_events_product_idx ON ip_clearance_events (product_id, created_at DESC)",
     "ALTER TABLE ip_clearance_cases ADD COLUMN IF NOT EXISTS independent_review_summary TEXT",
     "ALTER TABLE ip_clearance_cases ADD COLUMN IF NOT EXISTS independent_review_sources TEXT NOT NULL DEFAULT '[]'",
+    """
+    CREATE TABLE IF NOT EXISTS program_artifacts (
+        artifact_id VARCHAR(36) PRIMARY KEY,
+        owner_email VARCHAR(180) NOT NULL,
+        title VARCHAR(160) NOT NULL,
+        language VARCHAR(24) NOT NULL,
+        filename VARCHAR(180) NOT NULL,
+        source_text TEXT NOT NULL,
+        source_sha256 CHAR(64) NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        expires_at TIMESTAMPTZ NOT NULL DEFAULT NOW() + INTERVAL '30 days'
+    )
+    """,
+    "CREATE INDEX IF NOT EXISTS program_artifacts_owner_created_idx ON program_artifacts (owner_email, created_at DESC)",
+    "CREATE INDEX IF NOT EXISTS program_artifacts_expiry_idx ON program_artifacts (expires_at)",
+    """
+    CREATE TABLE IF NOT EXISTS program_sandbox_runs (
+        run_id VARCHAR(36) PRIMARY KEY,
+        owner_email VARCHAR(180) NOT NULL,
+        artifact_id VARCHAR(36) NOT NULL,
+        sandbox_id VARCHAR(128),
+        status VARCHAR(32) NOT NULL DEFAULT 'requested',
+        exit_code INTEGER,
+        output_text TEXT NOT NULL DEFAULT '',
+        error_message VARCHAR(500) NOT NULL DEFAULT '',
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        completed_at TIMESTAMPTZ
+    )
+    """,
+    "CREATE INDEX IF NOT EXISTS program_sandbox_runs_owner_created_idx ON program_sandbox_runs (owner_email, created_at DESC)",
+    "CREATE INDEX IF NOT EXISTS program_sandbox_runs_status_updated_idx ON program_sandbox_runs (status, updated_at)",
 )
 
 
@@ -308,6 +341,7 @@ def initialize():
             "DELETE FROM inquiries WHERE created_at < NOW() - (%s * INTERVAL '1 day')",
             (INQUIRY_RETENTION_DAYS,),
         )
+        conn.execute("DELETE FROM program_artifacts WHERE expires_at <= NOW()")
 
 
 def create_inquiry(name, email, interest, message):
@@ -1132,3 +1166,96 @@ def production_release_decision(product_id):
     if case is None:
         return {"allowed": False, "decision_status": "blocked", "reasons": ["No IP clearance case exists"]}
     return case["gate"]
+
+
+
+def create_program_artifact(data):
+    """Persist a generated source artifact under the authenticated owner account."""
+    required = ("artifact_id", "owner_email", "title", "language", "filename", "source_text", "source_sha256")
+    if any(not isinstance(data.get(key), str) or not data[key].strip() for key in required):
+        raise ValueError("Program artifact fields are incomplete")
+    encoded = data["source_text"].encode("utf-8")
+    if len(encoded) > 100_000:
+        raise ValueError("Program artifact exceeds the storage limit")
+    if not re.fullmatch(r"[a-f0-9]{64}", data["source_sha256"].lower()):
+        raise ValueError("Program artifact checksum is invalid")
+    if not hashlib.sha256(encoded).hexdigest() == data["source_sha256"].lower():
+        raise ValueError("Program artifact checksum does not match its source")
+    with connection() as conn:
+        return conn.execute(
+            """
+            INSERT INTO program_artifacts (
+                artifact_id, owner_email, title, language, filename, source_text, source_sha256
+            ) VALUES (%s, %s, %s, %s, %s, %s, %s)
+            RETURNING artifact_id, title, language, filename, source_sha256, created_at, expires_at
+            """,
+            tuple(data[key] for key in required),
+        ).fetchone()
+
+
+def get_program_artifact(artifact_id, owner_email):
+    """Fetch an unexpired artifact only for the owner who created it."""
+    with connection() as conn:
+        return conn.execute(
+            """
+            SELECT artifact_id, owner_email, title, language, filename,
+                   source_text, source_sha256, created_at, expires_at
+            FROM program_artifacts
+            WHERE artifact_id = %s AND owner_email = %s AND expires_at > NOW()
+            """,
+            (artifact_id, owner_email),
+        ).fetchone()
+
+
+def create_program_sandbox_run(run_id, owner_email, artifact_id):
+    """Create a durable execution record before provisioning a remote sandbox."""
+    if not all(isinstance(value, str) and value.strip() for value in (run_id, owner_email, artifact_id)):
+        raise ValueError("Sandbox run identifiers are required")
+    with connection() as conn:
+        return conn.execute(
+            """
+            INSERT INTO program_sandbox_runs (run_id, owner_email, artifact_id, status)
+            VALUES (%s, %s, %s, 'requested')
+            RETURNING run_id, owner_email, artifact_id, sandbox_id, status, created_at, updated_at
+            """,
+            (run_id, owner_email, artifact_id),
+        ).fetchone()
+
+
+def update_program_sandbox_run(run_id, owner_email, *, status, sandbox_id=None,
+                               exit_code=None, output_text="", error_message=""):
+    allowed = {"requested", "running", "passed", "failed", "cleanup_unconfirmed"}
+    if status not in allowed:
+        raise ValueError("Unsupported sandbox run status")
+    if len(output_text.encode("utf-8")) > 64_000:
+        raise ValueError("Sandbox output exceeds the storage limit")
+    if len(error_message) > 500:
+        error_message = error_message[:500]
+    with connection() as conn:
+        return conn.execute(
+            """
+            UPDATE program_sandbox_runs
+            SET sandbox_id = COALESCE(%s, sandbox_id),
+                status = %s, exit_code = %s, output_text = %s,
+                error_message = %s, updated_at = NOW(),
+                completed_at = CASE WHEN %s IN ('passed', 'failed', 'cleanup_unconfirmed')
+                                    THEN NOW() ELSE completed_at END
+            WHERE run_id = %s AND owner_email = %s
+            RETURNING run_id, owner_email, artifact_id, sandbox_id, status,
+                      exit_code, output_text, error_message, created_at, updated_at, completed_at
+            """,
+            (sandbox_id, status, exit_code, output_text, error_message, status, run_id, owner_email),
+        ).fetchone()
+
+
+def get_program_sandbox_run(run_id, owner_email):
+    with connection() as conn:
+        return conn.execute(
+            """
+            SELECT run_id, owner_email, artifact_id, sandbox_id, status,
+                   exit_code, output_text, error_message, created_at, updated_at, completed_at
+            FROM program_sandbox_runs
+            WHERE run_id = %s AND owner_email = %s
+            """,
+            (run_id, owner_email),
+        ).fetchone()
