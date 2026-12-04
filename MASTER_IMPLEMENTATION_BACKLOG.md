@@ -264,3 +264,13 @@ PR #21 remains draft and unmerged. Render auto-deploys `main`; do not merge unti
 - PR #29/#30 source (business matrix/tenant, plant marketplace and federation contract modules plus UI/API/tests) is present in the candidate, but not in the #26 base branch or main.
 - The central federation worker and owner/admin APIs are source-complete foundations, not operational. The worker is disabled; no live credentials or peers are configured; no two-company test or Render worker deployment exists.
 - Exact-head tests/CodeQL are not confirmed for 7e60aba7. Prior passing runs on 0a6e845 do not verify this newer candidate. Main/live Render status and owner activation gates remain separate.
+
+
+### December 4 live-environment and source reconciliation checkpoint
+
+- Render service remains on the free web-service plan, auto-deploying the GitHub main branch. Current deployed commit is adf890145e3d02b17b464e57754a200738d15957; the feature candidate is not deployed.
+- Render service health-check path is still blank. The connected Render actions available in this session do not expose a health-check-path update operation; set it to /health in the Render Dashboard and verify.
+- Current main commit observed: b315d960b0ca1cae33b52a3b02298b2544a8d94b. The consolidated feature branch comparison reports 446 commits ahead and 1 behind, with merge base 7a426065820a6cd5f4fe6917f014da4a7e55004b. This is a large integration candidate, not an approved release. Do not merge/deploy without conflict review and owner approval.
+- Render PostgreSQL instance greenco-concierge-db is available on the free plan and expires 2027-01-01T16:10:58Z. Its IP allow-list is empty. A read-only query from the hosted Render connector was blocked by that allow-list; no allow-list widening was attempted. Backup/restore and migration remain unverified.
+- Latest code test run on commit 7b85a721320d8d764d69368bb0b8cb26e7488383 passed compilation and all 428 regression tests. CodeQL run #1217 was still in progress at this checkpoint. Browser smoke run #1 on the preceding code-identical candidate passed all steps; the browser suite itself was not changed by the later ClamAV protocol-test-only commit.
+- No production route smoke test was recorded from this session: the external browser fetch could not access the Render URL, and Render request logs returned no request records. Treat live route verification as open.
