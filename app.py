@@ -59,9 +59,15 @@ ROOT = Path(__file__).resolve().parent
 RATE_WINDOW_SECONDS = 600
 # Keep unrelated site APIs from exhausting one shared five-request allowance.
 RATE_MAX_REQUESTS = 60
+_acceptance_db_url = urlparse(os.environ.get("DATABASE_URL", ""))
+_is_disposable_acceptance_db = (
+    _acceptance_db_url.hostname in {"127.0.0.1", "localhost"}
+    and _acceptance_db_url.path.strip("/") == "greenco_test"
+)
 AUTH_RATE_MAX_REQUESTS = (
     max(10, min(100, int(os.environ.get("GREENCO_TEST_AUTH_RATE_MAX_REQUESTS", "40"))))
-    if os.environ.get("GREENCO_ACCEPTANCE_TEST_MODE") == "1" else 10
+    if os.environ.get("GREENCO_ACCEPTANCE_TEST_MODE") == "1" and _is_disposable_acceptance_db
+    else 10
 )
 COMPLAINT_RATE_MAX_REQUESTS = 5
 RATE_LOCK = threading.Lock()
