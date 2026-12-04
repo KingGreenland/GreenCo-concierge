@@ -47,6 +47,7 @@ class MemberAcceptance(unittest.TestCase):
             "PAYMENTS_ENABLED": "false",
             "TRADING_ENABLED": "false",
             "PLANT_CONTROL_ENABLED": "false",
+            "GREENCO_DEBUG_ERRORS": "1",
         })
         cls.log_path = Path("member-acceptance-server.log")
         cls.log = cls.log_path.open("w+", encoding="utf-8")
@@ -115,7 +116,7 @@ class MemberAcceptance(unittest.TestCase):
         ) as registration:
             page.locator("#register button").click()
         response = registration.value
-        self.assertEqual(response.status, 201, response.text())
+        self.assertEqual(response.status, 201, response.text() + "\\nServer log:\\n" + self.log_path.read_text(encoding="utf-8", errors="replace")[-8000:])
         page.locator("#workspace").wait_for(state="visible", timeout=15000)
         page.locator("#user-id").wait_for()
         return email, password
