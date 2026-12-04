@@ -7,7 +7,7 @@
 - Public creator/business identities must remain separate from the private User ID.
 
 ## Audit and licensing associations
-`member_identity_events` is a per-member append-only event ledger for signup, login, profile updates, license assignment/change/revocation, authorized/denied activities, passkey lifecycle, creations and business transaction associations. Call `member_identity.record_event(member_id, ...)` from trusted server-side workflows. Never accept license or transaction events directly from an unauthenticated browser. Event details are bounded JSON and must not contain passwords, tokens, payment secrets, biometric material or unnecessary personal data.
+`member_identity_events` is a per-member event ledger designed for server-side append-oriented auditing for signup, login, profile updates, license assignment/change/revocation, authorized/denied activities, passkey lifecycle, creations and business transaction associations. Call `member_identity.record_event(member_id, ...)` from trusted server-side workflows. Never accept license or transaction events directly from an unauthenticated browser. Event details are bounded JSON and must not contain passwords, tokens, payment secrets, biometric material or unnecessary personal data.
 
 ## Passwordless sign-in
 The implementation uses WebAuthn passkeys. A phone/computer's operating system may ask for Face ID, Touch ID, fingerprint, device PIN or another supported local user-verification method. The biometric comparison happens locally in the authenticator. GreenCo stores only the public credential, counter, transport metadata and a one-way credential fingerprint; it does not receive or store facial images, fingerprints or biometric templates.
