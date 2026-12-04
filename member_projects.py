@@ -89,7 +89,7 @@ def _text(value, field, limit, required=False):
         raise ProjectValidationError(f"{field} is required.")
     if len(value) > limit:
         raise ProjectValidationError(f"{field} must be {limit} characters or fewer.")
-    if any(ord(ch) < 32 and ch not in "\n\t\r" for ch in value):
+    if any((ord(ch) < 32 and ch not in "\n\t\r") or ord(ch) == 127 for ch in value):
         raise ProjectValidationError(f"{field} contains unsupported control characters.")
     return value
 
