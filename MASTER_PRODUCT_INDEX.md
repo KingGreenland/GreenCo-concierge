@@ -85,7 +85,7 @@ Latest candidate workflows must complete regression, browser smoke, disposable m
 - The incoming member/virtual-acceptance branch had a divergent history and overlapping edits in `app.py`, `database.py`, `model_gateway.py`, `sandbox_runner.py`, tests and documentation. It was not safe to merge wholesale.
 - This candidate is based on the incoming feature branch and reapplies the unified navigation, current payment research, and asynchronous Program Studio cancellation implementation as a controlled integration sequence.
 - Draft PR #80 remains an earlier conflict-bearing review record; it is not merged.
-- The candidate is seven commits behind `main` at the time of the recorded comparison. Mainline reconciliation must be completed before a final release branch is selected.
+- The candidate was reconciled with the current `main` head using a two-parent merge commit; GitHub comparison now reports zero commits behind `main`. This establishes ancestry parity, not production readiness or passing acceptance tests.
 - No branch merge or deployment to `main` is authorized by this work.
 
 ## 5. Non-negotiable safety and financial boundaries
@@ -114,3 +114,12 @@ The product is accepted only when:
 10. The owner explicitly authorizes production deployment and public launch.
 
 **Current decision: NOT YET A FINISHED DELIVERABLE.** Continue from this register. Do not restart the project, overstate previews as live services, or bypass external approval and infrastructure blockers.
+
+
+## 7. Latest unified candidate checkpoint — 2026-12-04
+
+- Candidate head: `22969c867833c6f1cec08b2d1a9f2b043f400ec6`.
+- Draft release review: [PR #81](https://github.com/KingGreenland/GreenCo-concierge/pull/81). GitHub reports mergeable; it remains draft and unmerged. PR #80 was closed without merging because its branch history conflicted with the former integration target.
+- Candidate is reconciled with current `main`: 889 commits ahead, 0 behind at this checkpoint. No deployment is implied.
+- CI now runs regression discovery across repository-root and `tests/` modules, browser smoke, disposable PostgreSQL member acceptance and CodeQL. Workflows are scoped to `main` and `integration/**` and use concurrency cancellation to supersede stale queued runs.
+- Exact-head workflows were created but remained pending/queued when checked. No exact-head pass is claimed.
