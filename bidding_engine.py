@@ -97,7 +97,7 @@ def evaluate_bids(payload):
     weights = {}
     for key in ("price", "quality", "delivery", "sustainability"):
         value = raw_weights.get(key, 0)
-        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value < 0 or value > 100:
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or value < 0 or value > 100 or not math.isfinite(float(value)):
             raise BiddingRequestError("Each criterion weight must be a number from 0 to 100.")
         weights[key] = float(value)
     weight_total = sum(weights.values())
@@ -114,7 +114,7 @@ def evaluate_bids(payload):
             raise BiddingRequestError("Each bid needs a unique, valid reference.")
         seen.add(bid_id)
         price = bid.get("price")
-        if isinstance(price, bool) or not isinstance(price, (int, float)) or not math.isfinite(price) or price <= 0 or price > 1e12:
+        if isinstance(price, bool) or not isinstance(price, (int, float)) or price <= 0 or price > 1e12 or not math.isfinite(float(price)):
             raise BiddingRequestError("Each bid price must be a positive finite number.")
         scores = {"price": float(price)}
         for key in ("quality", "delivery", "sustainability"):
