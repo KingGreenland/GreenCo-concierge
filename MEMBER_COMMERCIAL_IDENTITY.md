@@ -8,7 +8,7 @@
 - Identity audit events are recorded for sign-up, login, license changes, creation associations, communications and attributable transactions.
 
 ## Registration and default access
-New registrations receive one baseline free license, `greenco.concierge.member`, with limited account, basic Concierge, workspace, license-read, billing-read and activity-read permissions. It does not grant payment, payout, trading, admin, license-management or remote equipment-control authority.
+New registrations receive one baseline free license, `greenco.concierge.member`, with account/profile access, basic Concierge, private workspace read/write, Creator planning and artifact creation, secure communication, license-read, billing-read and activity-read permissions. This supports the agreed no-up-front-fee creation model; attributable income is recorded for a later contractually authorized 5% settlement workflow. The baseline does not grant payment collection, payout, trading, admin, license-management or remote equipment-control authority. Advanced business-matrix and other elevated capabilities require a separate authorized license.
 
 Additional licenses can only be assigned through a trusted server-side workflow. A grant requires an authorized actor and an approval reference, and can retain a product reference, terms version, agreement reference and expiry. Suspension, expiry and revocation are also server-side actions and are audited.
 
