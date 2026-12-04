@@ -176,6 +176,7 @@ class SandboxRunnerTests(unittest.TestCase):
 
             async def wait_until_running(self, sandbox_id, timeout_seconds):
                 calls["wait"] = (sandbox_id, timeout_seconds)
+                calls["persisted_before_wait"] = calls.get("persisted") == sandbox_id
 
             async def copy_to(self, sandbox_id, local_path, remote_path):
                 calls["copy"] = (sandbox_id, Path(local_path).read_text(), remote_path)
@@ -201,7 +202,7 @@ class SandboxRunnerTests(unittest.TestCase):
 
         with patch.object(sandbox_runner, "status", return_value={"enabled": True}), \
              patch.dict(sys.modules, {"render": render_module, "render.sandbox": sandbox_module}):
-            result = sandbox_runner.execute_python("print('hello')")
+            result = sandbox_runner.execute_python("print('hello')", on_created=lambda sandbox_id: calls.update(persisted=sandbox_id))
 
         self.assertEqual(result["status"], "passed")
         self.assertEqual(result["output"], "hello from isolated execution\n")
@@ -209,6 +210,7 @@ class SandboxRunnerTests(unittest.TestCase):
         self.assertEqual(calls["copy"][2], "/tmp/main.py")
         self.assertIn("timeout -k 2", calls["command"])
         self.assertEqual(calls["terminated"], "sbx-test")
+        self.assertTrue(calls["persisted_before_wait"])
         self.assertFalse(result["guest_received_render_api_key"])
 
     def test_sandbox_is_terminated_when_upload_or_execution_fails(self):
