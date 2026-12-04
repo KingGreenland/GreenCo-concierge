@@ -41,6 +41,7 @@ class ModelGatewayTests(unittest.TestCase):
         self.env = patch.dict(os.environ, {
             "OPENAI_API_KEY": "test-secret-not-real",
             "OPENAI_MODEL": "test-model",
+            "MODEL_USAGE_ENABLED": "true",
         }, clear=True)
         self.env.start()
 
@@ -78,6 +79,15 @@ class ModelGatewayTests(unittest.TestCase):
 
     def test_generation_requires_provider_configuration(self):
         with patch.dict(os.environ, {"OPENAI_API_KEY": "", "OPENAI_MODEL": ""}, clear=True):
+            with self.assertRaises(model_gateway.ModelNotConfigured):
+                model_gateway.generate_source(self.payload())
+
+    def test_generation_requires_explicit_owner_usage_enablement(self):
+        with patch.dict(os.environ, {
+            "OPENAI_API_KEY": "test-secret-not-real",
+            "OPENAI_MODEL": "test-model",
+            "MODEL_USAGE_ENABLED": "false",
+        }, clear=True):
             with self.assertRaises(model_gateway.ModelNotConfigured):
                 model_gateway.generate_source(self.payload())
 
