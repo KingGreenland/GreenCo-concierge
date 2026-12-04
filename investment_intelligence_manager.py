@@ -116,10 +116,11 @@ def evaluate_trial(
     drawdown = _number(report, "maximum_drawdown_fraction")
     total_return = _number(report, "total_return_fraction")
     volatility = _number(report, "annualized_volatility_estimate")
+    profit_factor = _number(report, "profit_factor")
     trade_count = report.get("trade_count")
     if not isinstance(trade_count, int) or trade_count < 0:
         raise InvestmentManagerInputError("trade_count must be a non-negative integer")
-    if not 0 <= drawdown <= 1 or not -1 <= total_return <= 100 or not 0 <= volatility <= 10:
+    if not 0 <= drawdown <= 1 or not -1 <= total_return <= 100 or not 0 <= volatility <= 10 or not 0 <= profit_factor <= 100:
         raise InvestmentManagerInputError("backtest metrics are outside plausible validation bounds")
 
     gates = {
@@ -128,6 +129,7 @@ def evaluate_trial(
         "drawdown_within_limit": drawdown <= policy.max_drawdown_fraction,
         "minimum_return": total_return > policy.min_total_return_fraction,
         "volatility_within_limit": volatility <= policy.max_annualized_volatility,
+        "profit_factor_above_minimum": profit_factor >= policy.min_profit_factor,
         "data_license_verified": trial.get("data_license_verified") is True,
         "jurisdiction_review_complete": trial.get("jurisdiction_review_complete") is True,
         "out_of_sample_review_complete": trial.get("out_of_sample_review_complete") is True,
@@ -165,6 +167,7 @@ def evaluate_trial(
             "total_return_fraction": total_return,
             "maximum_drawdown_fraction": drawdown,
             "annualized_volatility_estimate": volatility,
+            "profit_factor": profit_factor,
         },
         "policy": asdict(policy),
         "authority": {
