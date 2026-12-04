@@ -133,7 +133,13 @@ def _validate_config(config):
         raise GatewayDisabled("The approved model provider configuration exceeds safe limits.")
     if not config.allowed_hosts:
         raise GatewayDisabled("The model API host allowlist is not configured.")
-    parsed = urlsplit(config.api_url)
+    try:
+        parsed = urlsplit(config.api_url)
+        port = parsed.port
+    except ValueError as exc:
+        raise GatewayDisabled("The model API URL is invalid.") from exc
+    if port is not None and not 1 <= port <= 65535:
+        raise GatewayDisabled("The model API port is invalid.")
     if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password or parsed.fragment or parsed.query:
         raise GatewayDisabled("The model API URL must be a valid HTTPS endpoint.")
     if parsed.hostname.lower().rstrip(".") not in config.allowed_hosts:
