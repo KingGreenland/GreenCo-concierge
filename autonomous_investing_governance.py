@@ -34,8 +34,14 @@ class UserRiskPolicy:
             raise AutonomousInvestingInputError("daily loss limit cannot exceed total drawdown limit")
         if self.max_order_fraction > self.max_single_position_fraction:
             raise AutonomousInvestingInputError("order limit cannot exceed single-position limit")
+        supported = {"equities", "fixed_income", "funds_etfs", "foreign_exchange",
+                     "digital_assets", "commodities", "indices", "derivatives"}
         if not isinstance(self.allowed_asset_classes, tuple) or not self.allowed_asset_classes:
             raise AutonomousInvestingInputError("at least one explicitly allowed asset class is required")
+        if any(not isinstance(item, str) or item not in supported for item in self.allowed_asset_classes):
+            raise AutonomousInvestingInputError("allowed_asset_classes contains an unsupported market category")
+        if self.allow_margin or self.allow_short_selling:
+            raise AutonomousInvestingInputError("margin and short selling are disabled in this investing foundation")
 
 
 REQUIRED_DISCLOSURES = (
