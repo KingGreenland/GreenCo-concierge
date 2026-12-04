@@ -15,3 +15,10 @@ services:
         fromDatabase:
           name: greenco-concierge-db
           property: connectionString
+
+databases:
+  - name: greenco-concierge-db
+    plan: free
+    region: ohio
+    databaseName: greenco_concierge_db
+    user: greenco_concierge_db_user
