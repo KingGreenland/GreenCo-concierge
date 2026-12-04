@@ -227,3 +227,22 @@ def render_moose_stream_video(
         "photorealistic": False,
         "published": False,
     }
+
+
+def main() -> int:
+    """Command-line entry point for a local GreenCo wildlife video render."""
+    import argparse
+    import json
+
+    parser = argparse.ArgumentParser(description="Render GreenCo's animated moose-and-stream demonstration.")
+    parser.add_argument("--output", required=True, help="New MP4 output path; existing files are protected.")
+    parser.add_argument("--duration", type=float, default=8.0, help="Clip duration in seconds (4-12).")
+    parser.add_argument("--profile", choices=("preview", "standard"), default="preview")
+    args = parser.parse_args()
+    result = render_moose_stream_video(args.output, duration_seconds=args.duration, profile=args.profile)
+    print(json.dumps(result, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
