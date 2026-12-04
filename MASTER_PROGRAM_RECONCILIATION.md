@@ -341,3 +341,13 @@ A focused source-tree inspection was performed after the owner asked whether the
 The financial investment platform remains incomplete. The candidate branch now contains an informational FX reference converter and API, plus provider research and a fail-closed market-feed status boundary. It does not contain live market streaming, adjustable market charts, investment-specific onboarding, brokerage, FX execution or money movement. Payment and transaction-billing remain disabled. Exact-head CI and production runtime are not yet verified.
 
 These findings are source-tree findings only; exact-head automated tests and production runtime remain separately unverified.
+
+## December 4 — program security, browser automation and recovery additions
+
+Three additional requirements were identified from the latest owner instructions and added to the controlling conversation addendum:
+
+- **SEC-02 — Artifact malware protection:** fail-closed file validation, ClamAV integration and SHA-256 integrity are implemented in the staged candidate and wired into complaint evidence intake. Scanner service configuration, live malware tests, quarantine/forensic workflow and production activation remain open.
+- **CREATE-08 — Guarded browser automation:** a provider-neutral browser policy/execution contract and Creator adapter are implemented in the staged candidate. The isolated browser worker/driver, DNS/IP egress enforcement, session isolation and live end-to-end tests remain open; execution is disabled.
+- **CORE-06 — Health and recovery:** existing health/status routes, scheduled monitoring, database connectivity checks and artifact integrity provide partial coverage. A database backup/restore drill, durable artifact recovery, deployment rollback rehearsal, worker/job recovery and incident-alert ownership remain open.
+
+These additions do not change the release order. Continue P0 reliability and release-candidate verification before enabling customer intake, model calls, browser execution, federation workers, IP reviewer, payments or financial operations.
