@@ -214,7 +214,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urlparse(self.path).path.rstrip("/") or "/"
-        if path == "/api/admin/federation/peers":
+        if path == "/api/admin/federation/peers" and self.command == "POST":
             if not self.authorized():
                 self.json_response(401, {"error": "Administrator authentication required"})
                 return
@@ -854,7 +854,7 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 self.json_response(503, {"error": "Federation peer could not be revoked"})
             return
-        if peer_message_match:
+        if peer_message_match and self.command == "POST":
             if self.command != "POST":
                 self.json_response(405, {"error": "Method not allowed"})
                 return
