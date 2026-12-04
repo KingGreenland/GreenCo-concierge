@@ -1838,7 +1838,7 @@ class Handler(BaseHTTPRequestHandler):
                     else:
                         self.member_json_response(200, {"result": result})
                     return
-                self.member_json_response(405, {"error": "Use POST to create a project or PUT to update its workflow status"})
+                self.member_json_response(405, {"error": "Use POST to create a project or advance its workflow status"})
             except member_projects.ProjectValidationError as exc:
                 self.member_json_response(400, {"error": str(exc)})
             except PermissionError as exc:
