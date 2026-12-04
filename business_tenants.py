@@ -78,11 +78,13 @@ def initialize():
             CREATE TABLE IF NOT EXISTS business_matrix_memberships (
                 company_id UUID NOT NULL REFERENCES business_matrices(company_id) ON DELETE CASCADE,
                 member_id UUID NOT NULL REFERENCES member_accounts(member_id) ON DELETE CASCADE,
-                role VARCHAR(24) NOT NULL CHECK (role IN ('owner','admin','operator','billing')),
+                role VARCHAR(24) NOT NULL CHECK (role IN ('owner','admin','manager','operator','billing')),
                 created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
                 PRIMARY KEY (company_id, member_id)
             )
         """)
+        conn.execute("ALTER TABLE business_matrix_memberships DROP CONSTRAINT IF EXISTS business_matrix_memberships_role_check")
+        conn.execute("ALTER TABLE business_matrix_memberships ADD CONSTRAINT business_matrix_memberships_role_check CHECK (role IN ('owner','admin','manager','operator','billing'))")
         conn.execute("CREATE INDEX IF NOT EXISTS business_matrix_memberships_member_idx ON business_matrix_memberships (member_id, company_id)")
 
 def create_business(member_id, payload):
@@ -107,6 +109,10 @@ def create_business(member_id, payload):
     return get_business(member_id, company_id)
 
 def list_businesses(member_id):
+    try:
+        member_id = str(uuid.UUID(str(member_id)))
+    except (ValueError, TypeError, AttributeError):
+        raise BusinessMatrixError("A valid signed-in member is required.") from None
     with database.connection() as conn:
         rows = conn.execute("""
             SELECT b.company_id::text AS company_id, b.business_name, b.concierge_name,
@@ -120,6 +126,10 @@ def list_businesses(member_id):
     return [_public_record(row) for row in rows]
 
 def get_business(member_id, company_id):
+    try:
+        member_id = str(uuid.UUID(str(member_id)))
+    except (ValueError, TypeError, AttributeError):
+        raise BusinessMatrixError("A valid signed-in member is required.") from None
     company_id = _company_uuid(company_id)
     with database.connection() as conn:
         row = conn.execute("""
@@ -158,14 +168,14 @@ def update_settings(member_id, company_id, payload):
         """, (company_id, member_id)).fetchone()
         if not membership:
             raise BusinessMatrixNotFound("Business matrix not found.")
-        if membership["role"] not in {"owner", "admin"}:
+        if membership["role"] not in {"owner", "admin", "manager"}:
             raise PermissionError("Only a business owner or administrator can change these settings.")
         assignments = ", ".join(key + " = %s" for key in values)
         params = list(values.values()) + [company_id, company_id, member_id]
         conn.execute(
             "UPDATE business_matrices SET " + assignments +
             ", updated_at = NOW() WHERE company_id = %s::uuid AND EXISTS "
-            "(SELECT 1 FROM business_matrix_memberships WHERE company_id = %s::uuid AND member_id = %s::uuid AND role IN ('owner','admin'))",
+            "(SELECT 1 FROM business_matrix_memberships WHERE company_id = %s::uuid AND member_id = %s::uuid AND role IN ('owner','admin','manager'))",
             params,
         )
     return get_business(member_id, company_id)
