@@ -1,6 +1,9 @@
 """Execute one reproducible, synthetic Investment Matrix training session."""
 import argparse
 import json
+import sys
+from pathlib import Path as _Path
+sys.path.insert(0, str(_Path(__file__).resolve().parents[1]))
 from datetime import datetime, timezone
 from pathlib import Path
 from investment_training import run_investment_matrix_training
