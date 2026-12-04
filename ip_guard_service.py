@@ -10,19 +10,36 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
+from urllib.parse import urlsplit
 
 PORT = int(os.environ.get("PORT", "10000"))
 MAIN_SERVICE_URL = os.environ.get("MAIN_SERVICE_URL", "").rstrip("/")
 IP_GUARD_TOKEN = os.environ.get("IP_GUARD_TOKEN", "")
 OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY", "")
 OPENAI_MODEL = os.environ.get("OPENAI_MODEL", "").strip()
+IP_GUARD_USAGE_ENABLED = os.environ.get("IP_GUARD_USAGE_ENABLED", "").strip().lower() == "true"
 POLL_SECONDS = max(120, int(os.environ.get("IP_GUARD_POLL_SECONDS", "300")))
 MAX_OUTPUT_TOKENS = 1400
 
 
 def runtime_configuration_ready():
-    """The worker is ready only when every required runtime setting exists."""
-    return bool(MAIN_SERVICE_URL and IP_GUARD_TOKEN and OPENAI_API_KEY and OPENAI_MODEL)
+    """Require explicit owner-approved model usage and all isolated runtime dependencies."""
+    try:
+        parsed = urlsplit(MAIN_SERVICE_URL)
+        main_url_valid = (
+            parsed.scheme == "https"
+            and bool(parsed.hostname)
+            and not parsed.username
+            and not parsed.password
+            and not parsed.query
+            and not parsed.fragment
+        )
+    except ValueError:
+        main_url_valid = False
+    return bool(
+        main_url_valid and IP_GUARD_TOKEN and OPENAI_API_KEY and OPENAI_MODEL
+        and IP_GUARD_USAGE_ENABLED
+    )
 
 REVIEW_SCHEMA = {
     "type": "object",
@@ -70,28 +87,38 @@ def request_json(url, method="GET", payload=None):
         return json.loads(response.read().decode("utf-8"))
 
 def complete_for_model(case):
-    required = [
-        case.get("patent_search_status") == "completed",
-        bool(case.get("protection_package_presented")),
-        case.get("rights_status") in {"filed", "acquired", "licensed", "counsel_no_patent_route"},
-        bool(case.get("rights_evidence_ref")),
-        bool(case.get("ownership_verified")),
-        bool(case.get("confidentiality_reviewed")),
-        bool(case.get("public_disclosure_reviewed")),
-        case.get("freedom_to_operate_status") == "reviewed",
-        bool(case.get("counsel_review_ref")),
-        bool(case.get("implementation_verified")),
-        bool(case.get("owner_approval")),
-    ]
-    route = case.get("protection_route")
+    """Deterministic fail-closed evidence precheck; no truthy-string coercion."""
+    if not isinstance(case, dict):
+        return False
     rights = case.get("rights_status")
+    route = case.get("protection_route")
+    if not isinstance(rights, str) or not isinstance(route, str):
+        return False
+    required = [
+        isinstance(case.get("product_id"), str) and bool(case.get("product_id").strip()),
+        isinstance(case.get("product_name"), str) and bool(case.get("product_name").strip()),
+        case.get("patent_search_status") == "completed",
+        case.get("protection_package_presented") is True,
+        rights in {"filed", "acquired", "licensed", "counsel_no_patent_route"},
+        isinstance(case.get("rights_evidence_ref"), str) and bool(case.get("rights_evidence_ref").strip()),
+        case.get("ownership_verified") is True,
+        case.get("confidentiality_reviewed") is True,
+        case.get("public_disclosure_reviewed") is True,
+        case.get("freedom_to_operate_status") == "reviewed",
+        isinstance(case.get("counsel_review_ref"), str) and bool(case.get("counsel_review_ref").strip()),
+        case.get("implementation_verified") is True,
+        case.get("owner_approval") is True,
+        isinstance(case.get("jurisdictions"), list)
+        and bool(case.get("jurisdictions"))
+        and all(isinstance(item, str) and item.strip() for item in case.get("jurisdictions")),
+    ]
     route_matches = {
         "filed": route == "patent_application",
         "acquired": route == "patent_assignment",
         "licensed": route == "patent_license",
         "counsel_no_patent_route": route in {"trade_secret", "copyright_design", "other", "no_patent_route"},
     }
-    if rights in route_matches and not route_matches[rights]:
+    if rights not in route_matches or not route_matches[rights]:
         return False
     return all(required)
 
@@ -105,6 +132,8 @@ def extract_output_text(response):
     return "\n".join(chunks)
 
 def run_model_review(case):
+    if not IP_GUARD_USAGE_ENABLED:
+        raise RuntimeError("IP_GUARD_USAGE_ENABLED must be explicitly approved before model usage.")
     if not OPENAI_API_KEY:
         raise RuntimeError("OPENAI_API_KEY is not configured")
     if not OPENAI_MODEL:
@@ -163,14 +192,19 @@ def run_model_review(case):
     return result.get("id", "response-id-unavailable"), review
 
 def review_pending_cases():
-    if not (MAIN_SERVICE_URL and IP_GUARD_TOKEN):
+    if not runtime_configuration_ready():
         return
     try:
         data = request_json(MAIN_SERVICE_URL + "/api/internal/ip-guard/cases")
     except Exception as exc:
         print("IP guard queue unavailable:", type(exc).__name__)
         return
-    for case in data.get("cases", []):
+    cases = data.get("cases")
+    if not isinstance(cases, list):
+        return
+    for case in cases:
+        if not isinstance(case, dict):
+            continue
         product_id = case.get("product_id", "")
         try:
             if not complete_for_model(case):
