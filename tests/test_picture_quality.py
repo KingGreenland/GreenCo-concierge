@@ -48,6 +48,21 @@ class PictureQualityTests(unittest.TestCase):
             result = compare_picture_quality(video, video, scene_type="slow_detail")
             self.assertTrue(all(value == 0 for value in result["candidate_minus_reference"].values()))
 
+    def test_all_benchmark_scene_types_are_supported(self):
+        scene_types = (
+            "fast_action", "slow_detail", "bright_sunlight", "dusk", "night",
+            "rain", "ocean", "underwater", "mixed",
+        )
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            write_ppm(root / "scene.ppm")
+            video = self._render(root, "scene.ppm", "scene.mp4")
+            for scene_type in scene_types:
+                with self.subTest(scene_type=scene_type):
+                    report = analyze_picture_quality(video, scene_type=scene_type)
+                    self.assertEqual(report["scene_type"], scene_type)
+                    self.assertIn("fine_detail_residual", report["metrics"])
+
     def test_rejects_unknown_scene_type(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
