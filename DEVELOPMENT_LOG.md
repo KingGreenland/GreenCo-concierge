@@ -676,3 +676,11 @@ This section supersedes any older status statements elsewhere in this document t
 - Fixed a Program Studio UI defect: `sleep` was referenced but not defined during async status polling, and the active run ID was not initialized. Added the delay helper and explicit null state.
 - Added virtual browser acceptance for Program Studio async cancellation (including assertion that the cancel endpoint is called), funding filters/reference-FX using a synthetic fixture, planning-only advanced bidding, and local file SHA-256.
 - Final active candidate remains `integration/unified-product-acceptance`, tracked by draft PR #81. Exact-head regression, browser smoke, disposable PostgreSQL member acceptance and CodeQL are pending/queued; no pass is claimed. Production remains suspended and no paid or external operation was activated.
+
+
+### 2026-12-04 — Shared development branch established
+- Created `development` as the common integration/staging branch from the active development head `f817495008b6e1d0d63e98019a0b3e629dc771f9`.
+- Added `DEVELOPMENT_BRANCH_POLICY.md`: each system starts from `development`, works on an isolated `system/<name>` branch, validates, then returns by pull request to `development`.
+- The existing root `DEVELOPMENT_LOG.md` remains the single chronological change/upgrade feed; no second feed folder was created.
+- `main` remains the GitHub default/production branch. No repository default setting, merge to main, deployment, paid service, or production action was changed or authorized.
+- Next verification: exact-head CI on `development`; the current evolution-framework workflow run must complete before the shared branch is treated as validated.
