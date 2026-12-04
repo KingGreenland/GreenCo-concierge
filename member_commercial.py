@@ -1,15 +1,13 @@
-"""Member-scoped commercial identity, license and billing attribution.
+"""Member-scoped commercial identity, licenses and billing attribution.
 
-All writes are intended for trusted server-side workflows. Browser clients can
-only read their own commercial summary through authenticated member routes.
-This module never charges cards, creates payouts, or grants licenses from a
-customer-supplied request.
+All writes are trusted-server operations. Customer routes are read-only and
+scoped to the member resolved from the signed HttpOnly session. This module
+does not collect payments, create payouts, or permit self-service license grants.
 """
 import json
 import re
 import uuid
-from datetime import datetime, timezone
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 import database
 
@@ -59,6 +57,8 @@ def initialize():
                 source_ref VARCHAR(180),
                 license_id UUID REFERENCES member_licenses(license_id),
                 gross_amount_minor BIGINT NOT NULL DEFAULT 0 CHECK (gross_amount_minor >= 0),
+                commission_base_minor BIGINT NOT NULL DEFAULT 0 CHECK (commission_base_minor >= 0),
+                commission_amount_minor BIGINT NOT NULL DEFAULT 0 CHECK (commission_amount_minor >= 0),
                 currency CHAR(3),
                 billing_state VARCHAR(20) NOT NULL DEFAULT 'unbilled'
                     CHECK (billing_state IN ('unbilled','invoice_pending','paid','refunded','void')),
@@ -73,7 +73,6 @@ def initialize():
 def ensure_member(member_id):
     """Assign the least-privilege free member license once, at registration."""
     initialize()
-    license_id = str(uuid.uuid4())
     with database.connection() as conn:
         row = conn.execute("""
             SELECT license_id::text AS license_id FROM member_licenses
@@ -89,7 +88,7 @@ def ensure_member(member_id):
                 assigned_by, approval_ref
             ) VALUES (%s::uuid,%s::uuid,%s,'active',%s::jsonb,'system:registration','system:free-baseline')
             RETURNING license_id::text AS license_id
-        """, (license_id, str(member_id), BASE_LICENSE, json.dumps(BASE_PERMISSIONS)))
+        """, (str(uuid.uuid4()), str(member_id), BASE_LICENSE, json.dumps(BASE_PERMISSIONS)))
     return row["license_id"]
 
 
@@ -98,7 +97,7 @@ def list_licenses(member_id):
         rows = conn.execute("""
             SELECT license_id::text AS license_id, license_code, product_ref,
                    status, permissions, terms_version, agreement_ref,
-                   effective_at, expires_at, created_at
+                   effective_at, expires_at
             FROM member_licenses WHERE member_id=%s::uuid
             ORDER BY created_at DESC
         """, (str(member_id),)).fetchall()
@@ -119,7 +118,7 @@ def has_permission(member_id, permission):
         row = conn.execute("""
             SELECT 1 FROM member_licenses
             WHERE member_id=%s::uuid AND status='active'
-              AND permission_in_json(permissions, %s)
+              AND permissions ? %s
               AND effective_at <= NOW()
               AND (expires_at IS NULL OR expires_at > NOW())
             LIMIT 1
@@ -127,7 +126,113 @@ def has_permission(member_id, permission):
     return bool(row)
 
 
-def _permission_query_compatibility():
-    # Kept as a marker for migration diagnostics; permissions are queried with
-    # PostgreSQL JSONB containment in has_permission below.
-    return None
+def grant_license(member_id, license_code, permissions, authorized_by,
+                  approval_ref, product_ref=None, terms_version=None,
+                  agreement_ref=None, expires_at=None):
+    """Trusted server/admin workflow only; approval evidence is mandatory."""
+    if not isinstance(license_code, str) or not CODE_RE.fullmatch(license_code):
+        raise CommercialAccessError("Invalid license code.")
+    if not isinstance(permissions, list) or not permissions or len(permissions) > 80:
+        raise CommercialAccessError("A bounded permission list is required.")
+    if any(not isinstance(p, str) or not CODE_RE.fullmatch(p) for p in permissions):
+        raise CommercialAccessError("Invalid permission code.")
+    if not isinstance(authorized_by, str) or not authorized_by.strip() or not isinstance(approval_ref, str) or not approval_ref.strip():
+        raise CommercialAccessError("An authorized actor and approval reference are required.")
+    license_id = str(uuid.uuid4())
+    with database.connection() as conn:
+        row = conn.execute("""
+            INSERT INTO member_licenses(
+                license_id,member_id,license_code,product_ref,status,permissions,
+                terms_version,agreement_ref,assigned_by,approval_ref,expires_at
+            ) VALUES (%s::uuid,%s::uuid,%s,%s,'active',%s::jsonb,%s,%s,%s,%s,%s)
+            RETURNING license_id::text AS license_id
+        """, (license_id, str(member_id), license_code, product_ref,
+              json.dumps(sorted(set(permissions))), terms_version, agreement_ref,
+              authorized_by[:180], approval_ref[:180], expires_at))
+    try:
+        import member_identity
+        member_identity.record_event(member_id, "license.assigned", "license", license_id,
+                                      {"license_code": license_code, "approval_ref": approval_ref[:100]})
+    except ImportError:
+        pass
+    return row["license_id"]
+
+
+def record_commercial_event(member_id, idempotency_key, event_type, source_type,
+                            source_ref=None, license_id=None, gross_amount_minor=0,
+                            commission_base_minor=0, currency=None, metadata=None):
+    """Append an attributable event; caller must be a trusted server workflow.
+
+    Commission is a preview ledger only. No provider charge or payout is made.
+    """
+    if not isinstance(idempotency_key, str) or not 8 <= len(idempotency_key) <= 160:
+        raise CommercialAccessError("A valid idempotency key is required.")
+    if not isinstance(event_type, str) or not CODE_RE.fullmatch(event_type):
+        raise CommercialAccessError("Invalid event type.")
+    if not isinstance(source_type, str) or not CODE_RE.fullmatch(source_type):
+        raise CommercialAccessError("Invalid source type.")
+    try:
+        gross = int(gross_amount_minor)
+        base = int(commission_base_minor)
+    except (TypeError, ValueError):
+        raise CommercialAccessError("Amounts must be integer minor currency units.")
+    if gross < 0 or base < 0 or base > gross:
+        raise CommercialAccessError("Invalid amount or commission base.")
+    if currency is not None and (not isinstance(currency, str) or not CURRENCY_RE.fullmatch(currency)):
+        raise CommercialAccessError("Currency must be a three-letter uppercase ISO code.")
+    commission = int((Decimal(base) * Decimal("0.05")).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+    safe_metadata = metadata if isinstance(metadata, dict) else {}
+    encoded = json.dumps(safe_metadata, separators=(",", ":"), ensure_ascii=True)
+    if len(encoded) > 2000:
+        raise CommercialAccessError("Event metadata is too large.")
+    event_id = str(uuid.uuid4())
+    with database.connection() as conn:
+        row = conn.execute("""
+            INSERT INTO member_commercial_events(
+                event_id,member_id,idempotency_key,event_type,source_type,source_ref,
+                license_id,gross_amount_minor,commission_base_minor,
+                commission_amount_minor,currency,metadata
+            ) VALUES (%s::uuid,%s::uuid,%s,%s,%s,%s,%s::uuid,%s,%s,%s,%s,%s::jsonb)
+            ON CONFLICT(member_id,idempotency_key) DO NOTHING
+            RETURNING event_id::text AS event_id
+        """, (event_id, str(member_id), idempotency_key, event_type, source_type,
+              str(source_ref)[:180] if source_ref else None, license_id, gross,
+              base, commission, currency, encoded)).fetchone()
+        if row:
+            event_id = row["event_id"]
+        else:
+            existing = conn.execute("""
+                SELECT event_id::text AS event_id FROM member_commercial_events
+                WHERE member_id=%s::uuid AND idempotency_key=%s
+            """, (str(member_id), idempotency_key)).fetchone()
+            event_id = existing["event_id"]
+    try:
+        import member_identity
+        member_identity.record_event(member_id, "business.transaction.associated",
+                                     "commercial_event", event_id,
+                                     {"event_type": event_type, "source_type": source_type})
+    except ImportError:
+        pass
+    return event_id
+
+
+def list_commercial_events(member_id, limit=50):
+    limit = max(1, min(int(limit), 100))
+    with database.connection() as conn:
+        rows = conn.execute("""
+            SELECT event_id::text AS event_id,event_type,source_type,source_ref,
+                   license_id::text AS license_id,gross_amount_minor,
+                   commission_base_minor,commission_amount_minor,currency,
+                   billing_state,created_at
+            FROM member_commercial_events WHERE member_id=%s::uuid
+            ORDER BY created_at DESC LIMIT %s
+        """, (str(member_id), limit)).fetchall()
+    return [{
+        "event_id": r["event_id"], "event_type": r["event_type"],
+        "source_type": r["source_type"], "source_ref": r["source_ref"],
+        "license_id": r["license_id"], "gross_amount_minor": int(r["gross_amount_minor"]),
+        "commission_base_minor": int(r["commission_base_minor"]),
+        "commission_amount_minor": int(r["commission_amount_minor"]),
+        "currency": r["currency"], "billing_state": r["billing_state"],
+        "created_at": r["created_at"].isoformat() if r["created_at"] else None,
+    } for r in rows]
