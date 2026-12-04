@@ -1,6 +1,6 @@
 """Disposable Render Sandbox runner for untrusted generated Python.
 
-The caller needs RENDER_API_KEY and RENDER_WORKSPACE_ID. The API key stays in the
+The caller needs RENDER_API_KEY, RENDER_WORKSPACE_ID and an explicitly selected RENDER_SANDBOX_GROUP_ID. The API key stays in the
 caller environment and is never forwarded into the guest. Every sandbox is created
 with deny-all egress, receives only one source file, has a bounded runtime, and is
 terminated after the result is collected. Execution remains disabled by default.
@@ -71,7 +71,7 @@ async def _execute_async(source: str) -> dict:
             command = (
                 "set -o pipefail; timeout -k 2 "
                 + str(GUEST_COMMAND_TIMEOUT_SECONDS)
-                + " python -I -B /workspace/main.py 2>&1 | head -c "
+                + " python -I -B /tmp/main.py 2>&1 | head -c "
                 + str(MAX_OUTPUT_BYTES)
             )
             output = []
