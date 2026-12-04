@@ -11,6 +11,7 @@ import signal
 import socket
 import time
 import uuid
+import threading
 
 import project_jobs
 import sandbox_runner
@@ -84,25 +85,36 @@ def run_worker():
     signal.signal(signal.SIGINT, _stop)
     worker_id = _worker_id()
     project_jobs.record_worker_heartbeat(worker_id, "ready")
-    last_heartbeat = time.monotonic()
-    logger.info("GreenCo isolated-code worker started")
-    while not _STOP:
-        try:
-            if time.monotonic() - last_heartbeat >= 30:
+    heartbeat_stop = threading.Event()
+
+    def heartbeat_loop():
+        while not heartbeat_stop.wait(30):
+            try:
                 project_jobs.record_worker_heartbeat(worker_id, "ready")
-                last_heartbeat = time.monotonic()
-            job = project_jobs.claim_next_job(worker_id)
-            if job is None:
-                time.sleep(2)
-                continue
-            process_job(job)
-        except Exception:
-            logger.exception("Sandbox worker queue operation failed")
-            time.sleep(5)
+            except Exception:
+                logger.exception("Could not refresh sandbox worker heartbeat")
+
+    heartbeat_thread = threading.Thread(target=heartbeat_loop, name="greenco-worker-heartbeat", daemon=True)
+    heartbeat_thread.start()
+    logger.info("GreenCo isolated-code worker started")
     try:
-        project_jobs.record_worker_heartbeat(worker_id, "stopping")
-    except Exception:
-        logger.exception("Could not record sandbox worker shutdown heartbeat")
+        while not _STOP:
+            try:
+                job = project_jobs.claim_next_job(worker_id)
+                if job is None:
+                    time.sleep(2)
+                    continue
+                process_job(job)
+            except Exception:
+                logger.exception("Sandbox worker queue operation failed")
+                time.sleep(5)
+    finally:
+        heartbeat_stop.set()
+        heartbeat_thread.join(timeout=2)
+        try:
+            project_jobs.record_worker_heartbeat(worker_id, "stopping")
+        except Exception:
+            logger.exception("Could not record sandbox worker shutdown heartbeat")
     logger.info("GreenCo isolated-code worker stopped")
 
 
