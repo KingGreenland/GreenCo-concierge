@@ -152,8 +152,10 @@ def validate_handoff_response(handoff: dict[str, Any], response: dict[str, Any],
     note = response.get("note", "")
     if not isinstance(note, str) or len(note) > 1200:
         raise FederationError("Response note exceeds the allowed limit.")
+    if any(ord(ch) < 32 or ord(ch) == 127 for ch in note):
+        raise FederationError("Response note contains unsupported control characters.")
     approval = response.get("company_approval")
-    if approval not in (None, True, False):
+    if approval is not None and type(approval) is not bool:
         raise FederationError("Company approval must be true, false or omitted.")
     return {
         "handoff_id": handoff["handoff_id"],
