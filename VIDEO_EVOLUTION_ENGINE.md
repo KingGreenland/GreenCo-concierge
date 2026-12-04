@@ -54,3 +54,10 @@ Do not scrape random people's profiles, social networks, or arbitrary websites t
 ### Current implementation boundary
 
 The new appearance/build fields are validated and included in cast manifests. The two featured presets are fictional character specifications only. They do not yet contain generated portrait images. The four existing remote starter photos remain preview samples only and must not be treated as a complete or GreenCo-owned image library. Actual catalog search requires an approved provider connection; private image storage, generation, animation, voice, and rendering remain separate future integrations.
+
+
+## Expanded character dynamics and starter archetypes
+
+The Media Creator is being expanded with editable, adult fictional archetypes across featured leads, supporting cast, everyday roles, fantasy, science fiction and robots, historical fiction, action and adventure, professional roles, animation, and background extras. Character profiles can carry adult age range, stature, presentation, body build, hair, hair color, complexion, eye color, facial details, personality, movement style, voice style, wardrobe, accessories, and visual style. Voice style is descriptive only; it does not create or clone a voice.
+
+The category browser is a starter archetype catalog, not an external stock-photo search or a library of finished portraits. Existing image rights and real-person consent requirements remain in force. Actual image generation, animation, voice performance, and rendering remain disabled pending approved integrations and testing.
