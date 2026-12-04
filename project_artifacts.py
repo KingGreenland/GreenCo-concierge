@@ -91,6 +91,7 @@ def create_artifact(member_id, project_id, filename, data, source="user"):
     except (ValueError, TypeError, AttributeError) as exc:
         raise ValueError("The project or member reference is invalid.") from exc
     metadata, data = project_files.validate_upload(filename, data)
+    initialize()
     artifact_id = uuid.uuid4()
     artifact_type = _artifact_type(metadata["extension"])
     with database.connection() as conn:
