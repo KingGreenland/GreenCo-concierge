@@ -685,3 +685,12 @@ This section supersedes any older status statements elsewhere in this document t
 - This is an advisory planning foundation only. It does not yet scan all repository branches or conversations, persist discrepancy records, automatically bid/award contracts, create isolated module branches, generate code, execute programs, resolve conflicts by modifying source, or merge/deploy. Work packages remain proposed and require human approval.
 - Changes are isolated on `feature/concierge-evolution-coordinator`, based on unified acceptance candidate commit `7760183e0d3856c12cb04a603a0c2ac987076f34`. No merge to `development` or `main`, no production deployment, no paid resource, and no spending.
 - Verification: source files and route wiring were committed to the feature branch; automated tests and runtime integration are pending GitHub Actions. Do not mark TESTED, INTEGRATED or LIVE-VERIFIED until exact-run and deployed-site evidence exists.
+
+
+### 2026-12-04 — Video evolution collaboration routing
+- Extended discrepancy taxonomy with video frame-quality, motion-realism, render-performance, streaming-pipeline and feedback-loop classes.
+- Added specialist routing and a coordinated workflow linking media research, the video specialist, coding AI, isolated rendering/testing and media QA.
+- Added a test asserting a motion-realism discrepancy produces a joint coding/research/QA work sequence.
+- Updated the coordinator page to expose video-specific discrepancy types and added `VIDEO_EVOLUTION_COLLABORATION.md` with benchmark dimensions and controlled before/after comparison criteria.
+- This remains a proposal/routing layer. The inspected unified acceptance candidate does not contain the previously referenced renderer/feedback-loop files at the expected paths, so no direct renderer adapter or actual renderer upgrade is claimed. Canonical renderer discovery and runtime integration remain open.
+- No merge, deployment, paid resource use, production edits or spending.
