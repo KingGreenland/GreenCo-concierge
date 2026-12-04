@@ -555,14 +555,16 @@ class MemberAcceptance(unittest.TestCase):
                 self.api_json(page_b, "/api/business-matrices/" + matrix_id)["status"], 404
             )
 
+            # The free baseline license can create/read a matrix but cannot manage
+            # company settings. Tenant membership alone must not bypass licensing.
             updated = self.api_json(page_a, "/api/business-matrices/" + matrix_id, "PATCH", {
                 "plant_automation_enabled": True,
             })
-            self.assertEqual(updated["status"], 200, updated["body"])
-            self.assertTrue(updated["body"]["business_matrix"]["plant_automation_enabled"])
-            self.assertTrue(updated["body"]["business_matrix"]["human_acceptance_required"])
-            self.assertFalse(updated["body"]["business_matrix"]["automatic_material_purchase"])
-            self.assertFalse(updated["body"]["business_matrix"]["machine_dispatch_enabled"])
+            self.assertEqual(updated["status"], 403, updated["body"])
+            self.assertIn("business matrix management", updated["body"]["error"])
+            still_disabled = self.api_json(page_a, "/api/business-matrices/" + matrix_id)
+            self.assertEqual(still_disabled["status"], 200)
+            self.assertFalse(still_disabled["body"]["business_matrix"]["plant_automation_enabled"])
         finally:
             context_a.close()
             context_b.close()
