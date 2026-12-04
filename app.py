@@ -5,6 +5,7 @@ import re
 import ssl
 import threading
 import time
+import uuid
 from collections import defaultdict, deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -45,6 +46,10 @@ import digital_payment_flow
 import financial_funding_policy
 import investment_bots
 import investment_intelligence_manager
+import global_market_intelligence_agent
+import autonomous_investing_governance
+import autonomous_investing_store
+import market_intelligence_store
 from dataclasses import asdict
 from program_creation_ai import ProgramRequestError, ProgramSafetyBlock, create_program_plan
 
@@ -220,6 +225,88 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urlparse(self.path).path.rstrip("/") or "/"
+        if path == "/api/autonomous-investing/status":
+            self.json_response(200, {
+                **autonomous_investing_store.status(),
+                "disclosures": list(autonomous_investing_governance.REQUIRED_DISCLOSURES),
+            })
+            return
+        if path == "/api/global-market-intelligence/status":
+            self.json_response(200, global_market_intelligence_agent.reconnaissance_status())
+            return
+        if path == "/api/member/autonomous-investing":
+            if not self.same_origin_request():
+                self.member_json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            try:
+                member_accounts.initialize()
+                member_id = self.member_id()
+                if not member_id:
+                    self.member_json_response(401, {"error": "Sign in to view your private investing settings"})
+                    return
+                prefs = autonomous_investing_store.get_preferences(member_id)
+                self.member_json_response(200, {
+                    "preferences": prefs,
+                    "recent_paper_runs": autonomous_investing_store.list_paper_runs(member_id, 10),
+                    "recent_events": autonomous_investing_store.list_events(member_id, 20),
+                    "live_mode_available": False,
+                })
+            except Exception:
+                self.member_json_response(503, {"error": "Your investing settings are temporarily unavailable"})
+            return
+        if path == "/api/internal/market-intelligence/sources/pending":
+            if not self.independent_guard_authorized():
+                self.json_response(401, {"error": "Independent source reviewer authentication required"})
+                return
+            try:
+                self.json_response(200, {"sources": market_intelligence_store.list_pending_sources()})
+            except Exception:
+                self.json_response(503, {"error": "Independent source review queue is temporarily unavailable"})
+            return
+        if path == "/api/internal/market-intelligence/sources/review":
+            if not self.independent_guard_authorized():
+                self.json_response(401, {"error": "Independent source reviewer authentication required"})
+                return
+            if not self.secure_transport_request():
+                self.json_response(403, {"error": "Independent reviewer requests require HTTPS"})
+                return
+            payload = self.read_json(6000)
+            if not isinstance(payload, dict):
+                self.json_response(400, {"error": "A valid independent source review is required"})
+                return
+            try:
+                result = market_intelligence_store.review_source(
+                    payload.get("source_id"), payload.get("decision"),
+                    payload.get("reviewer_reference"), payload.get("note")
+                )
+                self.json_response(200, result)
+            except market_intelligence_store.MarketIntelligenceStoreError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception:
+                self.json_response(503, {"error": "Independent source review could not be recorded"})
+            return
+        if path.startswith("/api/admin/market-intelligence/"):
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            try:
+                if path == "/api/admin/market-intelligence/status":
+                    self.json_response(200, market_intelligence_store.status())
+                elif path == "/api/admin/market-intelligence/sources":
+                    self.json_response(200, {"sources": market_intelligence_store.list_sources()})
+                elif path == "/api/admin/market-intelligence/invitations":
+                    self.json_response(200, {"invitations": market_intelligence_store.list_invitations()})
+                elif path == "/api/admin/market-intelligence/strategies":
+                    self.json_response(200, {"submissions": market_intelligence_store.list_strategy_submissions()})
+                elif path == "/api/admin/market-intelligence/forecasts":
+                    self.json_response(200, {"forecasts": market_intelligence_store.list_forecasts()})
+                elif path == "/api/admin/market-intelligence/matrix":
+                    self.json_response(200, {"matrix": market_intelligence_store.matrix_summary()})
+                else:
+                    self.json_response(404, {"error": "Market intelligence resource not found"})
+            except Exception:
+                self.json_response(503, {"error": "Market intelligence registry is temporarily unavailable"})
+            return
         if path == "/api/investment-intelligence-manager/status":
             self.json_response(200, investment_intelligence_manager.manager_status())
             return
@@ -846,6 +933,182 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlparse(self.path).path.rstrip("/")
+        if path in ("/api/member/autonomous-investing/mode",
+                    "/api/member/autonomous-investing/disable",
+                    "/api/member/autonomous-investing/paper-run"):
+            if not self.same_origin_request():
+                self.member_json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if rate_limited(self.client_address[0], bucket_name="member-autonomous-investing", maximum=12):
+                self.member_json_response(429, {"error": "Please wait before making another investing request"})
+                return
+            try:
+                member_accounts.initialize()
+                member_id = self.member_id()
+                if not member_id:
+                    self.member_json_response(401, {"error": "Sign in to manage your private investing settings"})
+                    return
+                if path == "/api/member/autonomous-investing/disable":
+                    result = autonomous_investing_store.set_mode(member_id, "off")
+                    self.member_json_response(200, {"disabled": True, "preferences": result})
+                    return
+                payload = self.read_json(1000000 if path.endswith("/paper-run") else 16000)
+                if not isinstance(payload, dict):
+                    self.member_json_response(400, {"error": "A valid investing request is required"})
+                    return
+                if path == "/api/member/autonomous-investing/mode":
+                    mode = payload.get("mode", "off")
+                    if mode == "live_autonomous":
+                        self.member_json_response(403, {
+                            "error": "Live autonomous investing is not available. Paper trading only; live mode requires separate legal, provider and platform release."
+                        })
+                        return
+                    prefs = autonomous_investing_store.set_mode(
+                        member_id, mode, payload.get("risk_policy"),
+                        payload.get("accepted_disclosures")
+                    )
+                    self.member_json_response(200, {
+                        "saved": True, "preferences": prefs,
+                        "live_mode_available": False,
+                    })
+                    return
+                prefs = autonomous_investing_store.get_preferences(member_id)
+                if prefs.get("mode") != "paper_autonomous":
+                    self.member_json_response(409, {"error": "Enable paper autonomous mode and accept disclosures before running a simulation"})
+                    return
+                risk_payload = payload.get("risk_limits") or {}
+                if not isinstance(risk_payload, dict):
+                    self.member_json_response(400, {"error": "risk_limits must be an object"})
+                    return
+                risk_policy = prefs.get("risk_policy") or {}
+                # Strategy simulation caps are no looser than the member's saved mandate.
+                max_pos = min(float(risk_policy["max_single_position_fraction"]), 0.25)
+                max_dd = min(float(risk_policy["max_total_drawdown_fraction"]), 0.50)
+                limits_data = {
+                    "max_position_fraction": min(float(risk_payload.get("max_position_fraction", max_pos)), max_pos),
+                    "max_drawdown_fraction": min(float(risk_payload.get("max_drawdown_fraction", max_dd)), max_dd),
+                    "max_daily_loss_fraction": min(
+                        float(risk_payload.get("max_daily_loss_fraction", risk_policy["max_daily_loss_fraction"])),
+                        float(risk_policy["max_daily_loss_fraction"]),
+                        max_dd
+                    ),
+                    "max_order_fraction": min(
+                        float(risk_payload.get("max_order_fraction", risk_policy["max_order_fraction"])),
+                        float(risk_policy["max_order_fraction"]),
+                        max_pos
+                    ),
+                    "fee_bps": risk_payload.get("fee_bps", 5.0),
+                    "slippage_bps": risk_payload.get("slippage_bps", 5.0),
+                    "fast_window": risk_payload.get("fast_window", 5),
+                    "slow_window": risk_payload.get("slow_window", 20),
+                    "momentum_window": risk_payload.get("momentum_window", 10),
+                    "mean_reversion_window": risk_payload.get("mean_reversion_window", 20),
+                    "mean_reversion_entry_z": risk_payload.get("mean_reversion_entry_z", -1.5),
+                }
+                limits = investment_bots.RiskLimits(**limits_data)
+                bars = payload.get("bars")
+                strategy = payload.get("strategy", "sma_crossover")
+                asset_class = payload.get("asset_class", "equities")
+                result = investment_bots.run_paper_backtest(
+                    bars, strategy, payload.get("starting_cash", 10000), limits
+                )
+                manager_review = {"status": "metadata_required", "promotion_recommended": False}
+                market_id = payload.get("market_id")
+                base_currency = payload.get("base_currency")
+                quote_currency = payload.get("quote_currency")
+                jurisdiction = payload.get("jurisdiction")
+                if all(isinstance(value, str) and value.strip() for value in
+                       (market_id, base_currency, quote_currency, jurisdiction)):
+                    trial = {
+                        "trial_id": "paper-" + str(uuid.uuid4()),
+                        "market_id": market_id,
+                        "asset_class": asset_class,
+                        "base_currency": base_currency,
+                        "quote_currency": quote_currency,
+                        "jurisdiction": jurisdiction,
+                        "backtest_report": result,
+                        "observations": len(bars),
+                        "current_stage": "sandbox",
+                        "data_license_verified": False,
+                        "jurisdiction_review_complete": False,
+                        "out_of_sample_review_complete": False,
+                        "independent_risk_review_complete": False,
+                    }
+                    manager_review = investment_intelligence_manager.evaluate_trial(trial)
+                saved = autonomous_investing_store.save_paper_run(
+                    member_id, strategy, asset_class, bars, result, manager_review
+                )
+                self.member_json_response(201, {
+                    "saved": True, "paper_run": saved,
+                    "manager_review": manager_review,
+                    "note": "Manager output is a research-stage assessment only, not an investment recommendation or live authorization."
+                })
+            except (autonomous_investing_store.AutonomousStoreError,
+                    investment_bots.InvestmentBotInputError,
+                    investment_intelligence_manager.InvestmentManagerInputError) as exc:
+                self.member_json_response(400, {"error": str(exc)})
+            except TypeError:
+                self.member_json_response(400, {"error": "One or more investing parameters are invalid"})
+            except Exception:
+                self.member_json_response(503, {"error": "The investing request could not be completed"})
+            return
+        if path.startswith("/api/admin/market-intelligence/"):
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            if rate_limited(self.client_address[0], bucket_name="market-intelligence-admin", maximum=30):
+                self.json_response(429, {"error": "Market intelligence request limit reached"})
+                return
+            payload = self.read_json(1000000)
+            if not isinstance(payload, dict):
+                self.json_response(400, {"error": "A valid market intelligence request is required"})
+                return
+            approval_match = re.fullmatch(
+                r"/api/admin/market-intelligence/invitations/([0-9a-fA-F-]{36})/approve", path
+            )
+            score_match = re.fullmatch(
+                r"/api/admin/market-intelligence/forecasts/([0-9a-fA-F-]{36})/score", path
+            )
+            try:
+                if path == "/api/admin/market-intelligence/sources":
+                    result = market_intelligence_store.register_source(payload)
+                    self.json_response(201, result)
+                elif path == "/api/admin/market-intelligence/invitations":
+                    result = market_intelligence_store.draft_invitation(payload)
+                    self.json_response(201, result)
+                elif approval_match:
+                    result = market_intelligence_store.approve_invitation(
+                        approval_match.group(1), self.authenticated_email()
+                    )
+                    self.json_response(200, result)
+                elif path == "/api/admin/market-intelligence/strategies":
+                    result = market_intelligence_store.submit_strategy(payload)
+                    self.json_response(201, result)
+                elif path == "/api/admin/market-intelligence/observations":
+                    result = market_intelligence_store.record_observations(
+                        payload.get("source_id"), payload.get("scope") or {}, payload.get("observations")
+                    )
+                    self.json_response(201, result)
+                elif path == "/api/admin/market-intelligence/forecasts":
+                    result = market_intelligence_store.record_forecast(payload)
+                    self.json_response(201, result)
+                elif score_match:
+                    result = market_intelligence_store.score_forecast(
+                        score_match.group(1), payload.get("realized_return")
+                    )
+                    self.json_response(200, result)
+                else:
+                    self.json_response(404, {"error": "Market intelligence action not found"})
+            except market_intelligence_store.MarketIntelligenceStoreError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except (TypeError, ValueError):
+                self.json_response(400, {"error": "One or more market intelligence fields are invalid"})
+            except Exception:
+                self.json_response(503, {"error": "Market intelligence action could not be completed"})
+            return
         if path == "/api/investment-intelligence-manager/evaluate":
             if not self.same_origin_request():
                 self.json_response(403, {"error": "Cross-origin request rejected"})

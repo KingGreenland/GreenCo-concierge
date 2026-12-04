@@ -389,3 +389,25 @@ The backtest is a research tool, not a forecast or recommendation. The initial e
 | FIN-27 | Manager-controlled advancement to live investment operation | Live authority explicitly false in manager capability report and decision output | DISABLED / NOT AUTHORIZED. Research approval is not live trading approval. Live operation still requires separate legal/provider clearance, customer authorization, approved broker/custodian, persistent audit and owner release. |
 
 The global model does not mean every currency, exchange, instrument or country is currently supported. Country-level eligibility, market hours, symbol metadata, data redistribution rights, sanctions, tax and local legal requirements must be resolved before a market is activated. The manager evaluates bot development evidence, not personalized investment recommendations to customers.
+
+
+## 13. Optional AI Autonomous Investing (2026-12-04)
+
+| ID | Requirement | Evidence added | Status / remaining gap |
+|---|---|---|---|
+| FIN-28 | Optional autonomous-investing experience with explicit member choice | `funding.html`; `autonomous_investing_store.py`; member APIs | PAPER MODE FOUNDATION ADDED. Default is Off. Members can enable/disable paper mode, accept versioned disclosures, set individual risk limits and review their own run history. Live mode is rejected. |
+| FIN-29 | Persistent member-specific risk mandate, consent and audit history | PostgreSQL tables in `autonomous_investing_store.py`; member-authenticated endpoints | STAGED. Member ID comes from signed session; run records and audit events are tenant-scoped. Production database migration/backup and deployed runtime still need verification. |
+| FIN-30 | Autonomous paper research with risk limits | `investment_bots.py`; `POST /api/member/autonomous-investing/paper-run`; tests | PAPER SIMULATION ONLY. Long-only single-instrument engine supports caller-supplied historical OHLCV bars, estimated fees/slippage, per-order cap, daily-loss halt and total-drawdown halt. No live feed or continuous scheduler. |
+| FIN-31 | Feed paper trial evidence into Investment Intelligence Manager | `app.py` paper-run route; `investment_intelligence_manager.py` | MANAGER HANDOFF ADDED WHEN MARKET METADATA IS SUPPLIED. Manager remains deterministic and research-stage only. Missing licensing, jurisdiction, out-of-sample and independent-review evidence keeps promotion blocked. |
+| FIN-32 | Future live autonomous investing with risk disclosures and customer-defined controls | `autonomous_investing_governance.py`; `OPTIONAL_AI_AUTONOMOUS_INVESTING_PLAN.md` | DESIGN / FAIL-CLOSED GATES ONLY. Live mode is not available, no execution token is issued, and no broker, custody, customer funds or live order API exists. Disclaimer acceptance alone is insufficient. |
+
+## 14. Global Market Intelligence Registry (2026-12-04)
+
+| ID | Requirement | Evidence added | Status / remaining gap |
+|---|---|---|---|
+| FIN-33 | Persistent source and license registry | `market_intelligence_store.py`; owner-only admin APIs | STAGED. Sources are quarantined until terms, license reference and commercial-use permission are recorded. No automatic crawling. |
+| FIN-34 | AI-agent collaboration invitation and strategy intake | Invitation and strategy tables; owner-only APIs | DRAFT / VOLUNTARY INTAKE FOUNDATION. Owner approval can be recorded, but no outbound invitation is sent. Strategy submissions remain quarantined and require rights attestations. |
+| FIN-35 | Global market observations and evidence-backed investment matrix | Market observation store, dataset hashes and matrix summary API | MANUAL/APPROVED-SOURCE INGESTION ONLY. No external data feed or continuous monitor is connected. |
+| FIN-36 | Predictive forecast reliability measurement | Pre-registered forecast and outcome-scoring tables/APIs | SCORING FOUNDATION. Forecasts must reference a stored approved dataset and be recorded before their horizon; scoring records directional accuracy and absolute error. No model currently generates forecasts. |
+
+These features are staged on the draft integration branch only. They are not merged into main or deployed to Render. CI results must be checked against the latest exact head before calling the branch tested. No provider, subscription, broker, paid data feed, trading account, customer money or external invitation has been activated.
