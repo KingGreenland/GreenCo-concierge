@@ -113,6 +113,8 @@ A feature is not production-ready merely because its source exists or unit tests
   - Pass when: applicant data is limited to authorized parties and provenance/report flows work.
 - [ ] **P3.5 Human connection.** Consent-first introductions and contact exchange.
   - Pass when: no contact data is disclosed before both parties consent.
+- [x] **P3.6 Central federation worker foundation.** Durable PostgreSQL queue, idempotent delivery, stale-lease recovery, bounded retry/backoff, dead-letter state, reply persistence-before-ack and runtime secret-provider interface are coded and CI-tested on the audit branch. Worker remains disabled and undeployed.
+  - Pass for source foundation: focused tests and full CI pass. Still required for operational completion: owner/admin peer registration, configured host allow-lists and secrets, separate Render worker deployment, TLS verification and two-company end-to-end tests.
 
 ### P4 — Media and standalone Concierge products
 
