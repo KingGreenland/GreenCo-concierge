@@ -13,7 +13,7 @@ def approved_config(**overrides):
         api_key="render-secret", workspace_id="tea-dc82m7mtlv9c73c8utug",
         group_id="sandbox-group-12345678", image_id="sbb-cph1rs3idesc73a2b2mg",
         plan="1c-2g", runtime_timeout_seconds=300,
-        command_timeout_seconds=120, max_output_bytes=4096,
+        command_timeout_seconds=120, max_output_bytes=4096, max_concurrent_sandboxes=1,
     )
     values.update(overrides)
     return sr.SandboxConfig(**values)
