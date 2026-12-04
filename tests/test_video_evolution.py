@@ -63,6 +63,28 @@ class VideoEvolutionTests(unittest.TestCase):
         self.assertEqual(member["character_design"]["hair_color"], "Blonde")
         self.assertFalse(member["is_real_person"])
 
+    def test_full_character_dynamics_are_preserved(self):
+        member = build_cast_member({
+            "display_name": "Original Hero", "role": "Lead",
+            "image_source": "generated_character", "image_rights_confirmed": True,
+            "character_design": {
+                "age_range": "Adult, 31–45", "stature": "Tall",
+                "complexion": "Warm medium", "eye_color": "Hazel",
+                "facial_details": "Neatly groomed beard",
+                "personality": "Patient and brave",
+                "movement_style": "Measured athletic movement",
+                "voice_style": "Warm low register",
+                "accessories": "Utility belt",
+            },
+        })
+        design = member["character_design"]
+        self.assertEqual(design["age_range"], "Adult, 31–45")
+        self.assertEqual(design["eye_color"], "Hazel")
+        self.assertEqual(design["personality"], "Patient and brave")
+        self.assertEqual(design["movement_style"], "Measured athletic movement")
+        self.assertEqual(design["voice_style"], "Warm low register")
+        self.assertEqual(design["accessories"], "Utility belt")
+
     def test_character_design_rejects_non_text_values(self):
         with self.assertRaisesRegex(ValueError, "must be text"):
             build_cast_member({
