@@ -102,11 +102,16 @@ def evaluate_release_readiness(payload):
 
 
 def calculate_greenmail_commission(payload):
-    """Preview GreenCo's 5% share from settled sale proceeds; never moves money."""
+    """Preview the 5% transaction share; never collects or transfers money."""
     if not isinstance(payload, dict):
         raise GameReleaseError("Provide a settled sale breakdown.")
     if payload.get("settlement_confirmed") is not True:
         raise GameReleaseError("Commission can only be calculated after settlement is confirmed.")
+
+    exponent = payload.get("currency_exponent", 2)
+    if type(exponent) is not int or not 0 <= exponent <= 18:
+        raise GameReleaseError("currency_exponent must be an integer from 0 to 18.")
+    quantum = Decimal(1).scaleb(-exponent)
 
     def amount(key):
         value = payload.get(key, "0")
@@ -116,34 +121,47 @@ def calculate_greenmail_commission(payload):
             raise GameReleaseError(f"{key} must be a valid non-negative amount.")
         if not result.is_finite() or result < 0:
             raise GameReleaseError(f"{key} must be a valid non-negative amount.")
-        return result.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        return result.quantize(quantum, rounding=ROUND_HALF_UP)
+
+    def display(value):
+        return f"{value:.{exponent}f}"
 
     gross = amount("gross_sales")
     tax = amount("sales_tax")
     refunds = amount("refunds")
+    chargebacks = amount("final_chargebacks")
     store_fees = amount("platform_store_fees")
     payment_fees = amount("payment_processing_fees")
-    deductions = tax + refunds + store_fees + payment_fees
+
+    # The approved calculation excludes sales tax, refunds and final chargebacks.
+    # Platform/store and payment-processing fees are disclosed separately and do
+    # not reduce GreenCo's 5% transaction base.
+    deductions = tax + refunds + chargebacks
     if deductions > gross:
-        raise GameReleaseError("Deductions cannot exceed gross sales.")
-    settled_net = (gross - deductions).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-    commission = (settled_net * GREENCO_COMMISSION_RATE).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-    creator = (settled_net - commission).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        raise GameReleaseError("Taxes, refunds and final chargebacks cannot exceed gross sales.")
+    commission_base = (gross - deductions).quantize(quantum, rounding=ROUND_HALF_UP)
+    commission = (commission_base * GREENCO_COMMISSION_RATE).quantize(quantum, rounding=ROUND_HALF_UP)
+    creator = (commission_base - commission).quantize(quantum, rounding=ROUND_HALF_UP)
     return {
         "kind": "game_sale_commission_preview",
         "currency": str(payload.get("currency") or "USD").upper(),
-        "gross_sales": f"{gross:.2f}",
+        "currency_exponent": exponent,
+        "gross_sales": display(gross),
         "deductions": {
-            "sales_tax": f"{tax:.2f}",
-            "refunds": f"{refunds:.2f}",
-            "platform_store_fees": f"{store_fees:.2f}",
-            "payment_processing_fees": f"{payment_fees:.2f}",
+            "sales_tax": display(tax),
+            "refunds": display(refunds),
+            "final_chargebacks": display(chargebacks),
         },
-        "settled_net_receipts": f"{settled_net:.2f}",
+        "fees_disclosed_separately": {
+            "platform_store_fees": display(store_fees),
+            "payment_processing_fees": display(payment_fees),
+        },
+        "commissionable_settled_receipts": display(commission_base),
+        "settled_net_receipts": display(commission_base),
         "greenco_commission_rate": "5.00%",
-        "greenco_commission": f"{commission:.2f}",
-        "creator_net_before_other_contractual_adjustments": f"{creator:.2f}",
-        "calculation_basis": "5% of confirmed settled receipts after sales tax, refunds, platform store fees and payment processing fees.",
+        "greenco_commission": display(commission),
+        "creator_net_before_other_contractual_adjustments": display(creator),
+        "calculation_basis": "5% of confirmed settled receipts after sales tax, refunds and final chargebacks; platform/store and payment-processing fees are disclosed separately and are not deducted from the commission base.",
         "automatic_collection": False,
         "automatic_payout": False,
         "payment_provider_connected": False,
