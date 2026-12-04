@@ -282,3 +282,9 @@ Code commits:
 The branch contains a fail-closed malware-scanning and integrity helper, plus complaint-evidence integration. It does not contain a general member artifact upload/list/download/version/delete API or persistent member-owned artifact repository. Recovery export also excludes project files and generated artifacts. Group F is therefore **NOT IMPLEMENTED** for general member files. Complaint evidence is a narrower separate capability.
 
 A future general file service requires member-scoped persistence, scan-before-store, bounded downloads, immutable hash/version records, authorization, quarantine/rejection handling and retention/recovery behavior. Scanner unavailability must continue to block file acceptance.
+
+### 2.18 Recovery rate-limit assertion correction
+
+Final review of the expanded member acceptance scenario found its consumed recovery-code reuse assertion expected HTTP 400, although the shared synthetic loopback client is intentionally rate-limited and the endpoint returns HTTP 429 at that point. The assertion now expects 429; the underlying one-time recovery-code consumer is still independently checked to reject reuse. This is a test expectation correction, not a relaxation of recovery security.
+
+Commit: `d1c84a581f696d98897244381c1cc3bb6db703fb`. Current workflow verification remains pending.
