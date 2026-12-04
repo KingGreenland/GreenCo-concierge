@@ -41,6 +41,9 @@ BINARY_TYPES = {
     ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
     ".gif": "image/gif", ".webp": "image/webp", ".pdf": "application/pdf",
     ".stl": "model/stl",
+    ".heic": "image/heic", ".heif": "image/heif", ".avif": "image/avif",
+    ".mp4": "video/mp4", ".mov": "video/quicktime", ".webm": "video/webm",
+    ".mp3": "audio/mpeg", ".wav": "audio/wav", ".m4a": "audio/mp4",
     ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     ".pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
@@ -237,6 +240,34 @@ def validate_upload(filename, data, declared_content_type=None):
         is_binary = len(data) >= 84 and 84 + int.from_bytes(data[80:84], "little") * 50 == len(data)
         if not (is_ascii or is_binary):
             raise ProjectFileError("The file contents do not match an ASCII or binary STL model.")
+        content_type = BINARY_TYPES[extension]
+    elif extension in (".heic", ".heif", ".avif", ".mp4", ".mov", ".m4a"):
+        if len(data) < 12 or data[4:8] != b"ftyp":
+            raise ProjectFileError("The file does not contain a recognized ISO base media header.")
+        brand = data[8:12].lower()
+        allowed_brands = {
+            ".heic": (b"heic", b"heix", b"hevc", b"hevx", b"mif1", b"msf1"),
+            ".heif": (b"heic", b"heix", b"hevc", b"hevx", b"mif1", b"msf1"),
+            ".avif": (b"avif", b"avis"),
+            ".mp4": (b"isom", b"iso2", b"mp41", b"mp42", b"avc1", b"m4v "),
+            ".mov": (b"qt  ",),
+            ".m4a": (b"m4a ", b"mp42", b"isom"),
+        }[extension]
+        if brand not in allowed_brands:
+            raise ProjectFileError("The file brand does not match its selected media type.")
+        content_type = BINARY_TYPES[extension]
+    elif extension == ".webm":
+        if not data.startswith(b"\x1a\x45\xdf\xa3"):
+            raise ProjectFileError("The file contents do not match a WebM media container.")
+        content_type = BINARY_TYPES[extension]
+    elif extension == ".mp3":
+        frame_sync = len(data) >= 2 and data[0] == 0xff and (data[1] & 0xe0) == 0xe0
+        if not (data.startswith(b"ID3") or frame_sync):
+            raise ProjectFileError("The file contents do not match an MP3 audio stream.")
+        content_type = BINARY_TYPES[extension]
+    elif extension == ".wav":
+        if len(data) < 12 or data[:4] != b"RIFF" or data[8:12] != b"WAVE":
+            raise ProjectFileError("The file contents do not match a WAV audio container.")
         content_type = BINARY_TYPES[extension]
     else:
         raise ProjectFileError("This file type is not supported.")
