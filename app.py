@@ -214,7 +214,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urlparse(self.path).path.rstrip("/") or "/"
-        if path == "/api/admin/federation/peers" and self.command == "POST":
+        if path == "/api/admin/federation/peers":
             if not self.authorized():
                 self.json_response(401, {"error": "Administrator authentication required"})
                 return
@@ -799,6 +799,15 @@ class Handler(BaseHTTPRequestHandler):
             if self.command != "POST":
                 self.json_response(405, {"error": "Method not allowed"})
                 return
+        if peer_message_match and self.command != "POST":
+            self.json_response(405, {"error": "Method not allowed"})
+            return
+        if peer_revoke_match and self.command != "DELETE":
+            self.json_response(405, {"error": "Method not allowed"})
+            return
+        if peer_retry_match and self.command != "POST":
+            self.json_response(405, {"error": "Method not allowed"})
+            return
             if not self.same_origin_request():
                 self.json_response(403, {"error": "Cross-origin request rejected"})
                 return
