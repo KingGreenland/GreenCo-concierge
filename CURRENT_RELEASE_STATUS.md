@@ -145,3 +145,40 @@
 - No plan upgrade, paid infrastructure, provider credentials or spending authority was added.
 
 **Status: source module and tests added; runtime integration, deployment verification and live autoscaling remain open.** The current Free Render service cannot use Render built-in autoscaling; this requires a Pro workspace or higher. No upgrade is authorized.
+
+
+## December 3 2026 — resumed release audit
+
+- Audited current GitHub main head: `de0f2a2217ebc0ed73309e2409b34669480ac850` (merge commit: “Deploy validated GreenCo platform foundation”).
+- Compared the current head with the deployed Render commit `adf890145e3d02b17b464e57754a200738d15957`: main is 16 commits ahead, with no commits behind. The difference includes application code and new modules, not documentation alone; therefore the current Render deployment does **not** contain the complete latest source.
+- GitHub Actions on current head passed: regression tests run #402, public uptime/dependency monitor run #40, and CodeQL run #90. The monitor's successful result verifies the then-live service and its listed route/database/access checks; it does not prove the current GitHub head is deployed.
+- Render still reports auto-deploy enabled for `main`, but deployment history has no deployment for the current head. Last observed live deployment remains `dep-dc8om6s0916s738t9mqg` on `adf890145e3d02b17b464e57754a200738d15957`.
+- Render service health-check path remains blank. The available connected Render controls do not expose a health-check-path update action; owner Dashboard action remains required to set it to `/health`.
+- External inspection of the public app endpoints was not available in this session. Do not infer current route responses from GitHub test success.
+- **Release decision:** current source passes the recorded CI, but deployment synchronization remains open. Do not manually trigger a deployment while Render auto-deploy is enabled. Check the Render GitHub connection/webhook and confirm a deployment of the latest main commit; then re-run live route, database and authentication checks.
+
+### Newly confirmed source changes not yet confirmed live
+
+- Complaint/reporting intake and administration foundation.
+- Program creation planning scaffold and additional program routes.
+- Social marketplace data module and expanded social/business-development interface.
+- Infrastructure growth policy module (advisory only; no provider executor or spending authority).
+- Updated independent IP reviewer readiness handling and security documentation.
+- Tier 2, complaint intake, payments, financial actions and public customer registration remain disabled pending the specified security, legal and owner approval gates.
+
+### Secure communications and voice work
+
+- Current source defines cross-program communication through versioned APIs, event/message schemas, scoped connector credentials, validation, retries, idempotency and audit events.
+- Authentication/data-security blueprints specify Tier 1/Tier 2 separation, encrypted restricted data, key handling and least-privilege access.
+- No production private messaging service, end-to-end encryption/key exchange, voice calling/transcription pipeline, or AI-to-AI message broker was verified in the repository/runtime during this audit. Treat these as implementation work, not active features.
+
+### Next ordered work
+
+1. Resolve Render auto-deploy synchronization and confirm the latest main commit is live.
+2. Set the Render health-check path to `/health` in the Dashboard.
+3. Verify both approved owner sign-ins; Google OAuth credentials are still a documented activation dependency.
+4. Complete the security/data checklist: GitHub history secret scan and push protection review, Dependabot alert review, backup/restore drill, database role permissions, privacy contact and retention schedule.
+5. Implement secure private communications and voice as a separate tenant-isolated capability, with encryption/key management, explicit consent, access logging and safe retention before accepting confidential content.
+6. Continue customer account/workspace, orchestrator, isolated coding sandbox, independent IP reviewer integration, manufacturing connectors and Stripe work only after their documented gates.
+
+All standing constraints remain: $300 initial capital ceiling; no spending, paid API usage, upgrades, provider commitments, payments or payouts without explicit owner approval; no public confidential intake; no product production/release before the independent IP/security and human approval gates.
