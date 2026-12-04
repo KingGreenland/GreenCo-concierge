@@ -1,9 +1,12 @@
-"""Compile the five observation segments into an auditable market-performance report."""
-import json
+"""Compile observed prices and run matrix paper analysis on the collected market reference."""
+import json, sys
 from math import sqrt
 from pathlib import Path
 from datetime import datetime, timezone
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from investment_matrix import AGENTS, MARKET_PROFILES
+from investment_training import run_investment_matrix_training
+from market_data_feed import SYMBOLS
 
 root=Path("artifacts/market-observation")
 records=[]; summaries=[]
@@ -44,6 +47,25 @@ def market_stats(rows):
     }
 
 performance={symbol:market_stats(rows) for symbol,rows in by_symbol.items()}
+reference_history={}
+for symbol, market_choice in SYMBOLS.items():
+    rows=sorted(by_symbol.get(symbol,[]),key=lambda item:item["observed_at"])
+    bars=[{"timestamp":row["market_timestamp"],"close":row["price"]} for row in rows]
+    # Deduplicate provider timestamps and require enough real observations for returns.
+    dedup={bar["timestamp"]:bar for bar in bars}
+    ordered=[dedup[key] for key in sorted(dedup)]
+    if len(ordered)>=3:
+        reference_history[market_choice]=ordered
+
+matrix_training=None
+if reference_history:
+    matrix_training=run_investment_matrix_training(
+        reference_history=reference_history,
+        periods=max(3,min(10000,max(len(v) for v in reference_history.values()))),
+        starting_virtual_cash=10000.0,
+        seed=20261204
+    )
+
 agent_reference_map=[]
 for agent in AGENTS:
     profile=MARKET_PROFILES[agent["market_choice"]]
@@ -55,7 +77,7 @@ for agent in AGENTS:
     })
 
 report={
-    "report_type":"greenco_24h_real_market_reference_observation",
+    "report_type":"greenco_24h_real_market_reference_observation_and_matrix_paper_analysis",
     "compiled_at":datetime.now(timezone.utc).isoformat(),
     "target_observation_seconds":86400,
     "segments":summaries,"segment_count":len(summaries),
@@ -63,10 +85,13 @@ report={
     "market_quote_records":len(valid),
     "data_gap_records":sum(1 for item in records if "error" in item),
     "performance_by_symbol":performance,"matrix_agent_reference_map":agent_reference_map,
+    "matrix_paper_training":matrix_training,
+    "reference_history_market_choices":sorted(reference_history),
     "raw_observations":records,
     "limitations":[
         "Quotes are provider snapshots and may be delayed, sparse, or unavailable.",
         "Markets may be closed during portions of the 24-hour period; unchanged or absent quotes are not simulated returns.",
+        "Virtual strategy results use transformed observed reference returns, not tradable live prices.",
         "The volatility and drawdown measures are descriptive statistics over sampled observations, not validated risk forecasts.",
         "Provider availability, latency, and commercial redistribution rights require separate review."
     ],
