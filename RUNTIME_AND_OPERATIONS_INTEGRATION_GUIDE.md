@@ -7,7 +7,7 @@
 
 ## What this branch adds
 
-- A bounded OpenAI Responses API gateway for supervised source generation. It reads `OPENAI_API_KEY` and `OPENAI_MODEL` only from protected environment variables, sends requests only to the fixed OpenAI HTTPS endpoint, and requires explicit per-request approval for external provider processing. It rejects confidential, regulated, and unknown data classifications. It does not run or deploy generated source.
+- A bounded OpenAI Responses API gateway for supervised source generation. It reads `OPENAI_API_KEY` and `OPENAI_MODEL` only from protected environment variables, sends requests only to the fixed OpenAI HTTPS endpoint, and requires explicit per-request approval for external provider processing. It accepts only `public` briefs; internal, confidential, regulated, and unknown classifications are rejected. It does not run or deploy generated source.
 - An owner-authenticated `POST /api/programs/generate` endpoint. Generated source is stored in Postgres with an owner association, SHA-256 checksum, and 30-day expiry. A private `GET /api/programs/artifacts/{artifact_id}` endpoint checks ownership, expiry, filename safety and checksum before download.
 - A disposable Render Sandboxes adapter for Python tests. It uses SDK 1.5.0, creates each microVM with `network_policy="deny-all"`, uploads only the requested source file, runs a fixed bounded command, collects bounded output, and attempts termination in a `finally` path. It never forwards the Render API key to the guest. Execution is disabled by default.
 - Health readiness semantics: `/health` reports `503 degraded` if a configured database is unreachable; `/api/status` remains a diagnostic endpoint. Disconnected-client write errors are handled without noisy tracebacks.
@@ -22,7 +22,7 @@ Set these in the Render service's protected Environment page; never commit them 
 - `OPENAI_MODEL`
 - `MODEL_USAGE_ENABLED=true` — only after explicit approval of paid model usage
 
-Model calls can incur usage charges. The generation route is owner-authenticated and requires `provider_processing_approved=true` in each request, plus `data_sensitivity` of `public` or `internal`. No key was supplied or installed in this development session, the usage flag remains off, and no paid API call was made. Provider connectivity and generated output quality have not been live-tested.
+Model calls can incur usage charges. The generation route is owner-authenticated and requires `provider_processing_approved=true` in each request, plus `data_sensitivity` of `public` only. The Program Studio now exposes this consent gate, a source download and a separate Python sandbox-test action; without consent, the browser sends no generation request. No key was supplied or installed in this development session, the usage flag remains off, and no paid API call was made. Provider connectivity and generated output quality have not been live-tested.
 
 ### Isolated program execution
 
@@ -32,7 +32,7 @@ Set these only after the owner reviews and approves sandbox usage costs:
 - `RENDER_WORKSPACE_ID` — the selected GreenCo Render workspace
 - `PROGRAM_SANDBOX_ENABLED=true` — explicit feature flag
 
-The Render Sandboxes SDK is pinned at `render==1.5.0`. Sandboxes are billable resources; this branch does not create or run one automatically. A live run must be approved for cost first. The code is tested with mocked SDK events only until credentials and approval are supplied.
+The Render Sandboxes SDK is pinned at `render==1.5.0`. Sandboxes are billable resources; this branch does not create or run one automatically. A live run must be approved for cost first. The code is tested with mocked SDK events only until credentials and approval are supplied. Owner approval is the server-side `PROGRAM_SANDBOX_ENABLED=true` flag; each test also requires a separate user approval in the Program Studio.
 
 ### Malware scanning
 
