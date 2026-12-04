@@ -27,9 +27,16 @@ All of the following must be separately owner-approved before the adapter will m
 
 These flags are intentionally absent from the production configuration. The current work does not create a sandbox, incur usage, alter Render services, or activate a paid resource. Do not add the API key to the sandbox environment, a prompt, source control or client-side code.
 
+## Member API and durable job metadata
+
+- POST `/api/member/projects/{project_id}/files/{file_id}/execute` starts a bounded Python run only after same-origin validation, member authentication, explicit `confirm_execution=true`, project status approval (`approved`, `building` or `testing`), a tenant-owned `.py` source file, and a completed clean malware scan.
+- GET `/api/member/projects/{project_id}/sandbox-jobs` lists the member's job metadata; append `/{job_id}` for one job. Both routes are member/project scoped.
+- PostgreSQL stores the source file ID and SHA-256, language, lifecycle status, sandbox resource ID, exit code, cleanup confirmation and timestamps. It does not persist source code or stdout/stderr.
+- The current HTTP execution request is synchronous and rate-limited. It is not yet a background queue and has no cancellation, idempotency key or automatic stale-job recovery.
+
 ## Current limits
 
-- This stage is an execution adapter foundation and capability-status surface, not a complete customer job queue.
+- This stage now includes a synchronous, authenticated execution API and durable tenant-scoped job metadata, but it is not a complete background job queue.
 - No persistent execution-job history, artifact upload/download, artifact malware scan, downloadable build bundle, dependency resolver, multi-language runtime, browser preview or CAD build integration is implemented yet.
 - Code execution is not yet exposed as a customer-facing run button or API operation. A member project must not be treated as authorized for execution merely because it exists.
 - No output file is delivered. The current adapter captures bounded stdout/stderr and exit status only.
