@@ -26,6 +26,13 @@ class MemberCommercialTests(unittest.TestCase):
                 ["workspace.read"], "", ""
             )
 
+    def test_elevated_license_requires_versioned_signed_agreement(self):
+        with self.assertRaises(member_commercial.CommercialAccessError):
+            member_commercial.grant_license(
+                "00000000-0000-0000-0000-000000000001", "greenco.pro",
+                ["workspace.read"], "owner", "approval-123"
+            )
+
     def test_commission_preview_is_five_percent_of_approved_base(self):
         conn = MagicMock()
         insert = MagicMock()
