@@ -23,6 +23,7 @@ class SandboxJobsPostgresTests(unittest.TestCase):
         self.member_b = str(uuid.uuid4())
         with database.connection() as conn:
             conn.execute("DELETE FROM member_sandbox_jobs")
+            conn.execute("DELETE FROM member_project_deliveries")
             conn.execute("DELETE FROM member_project_file_scan_events")
             conn.execute("DELETE FROM member_project_files")
             conn.execute("DELETE FROM member_project_events")
