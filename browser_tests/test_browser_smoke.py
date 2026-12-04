@@ -51,6 +51,7 @@ class BrowserSmokeTests(unittest.TestCase):
             "/", "/products", "/business-operations", "/member", "/game-creator",
             "/advanced-bidding", "/privacy", "/terms", "/greenmail", "/programs", "/creator-studio", "/extensions",
             "/vendor-network", "/email", "/funding", "/emergency-call", "/report",
+            "/concierge-widget", "/concierge-avatar", "/participation", "/admin",
         ]
         for path in paths:
             with self.subTest(path=path):
@@ -58,6 +59,12 @@ class BrowserSmokeTests(unittest.TestCase):
                 self.assertIsNotNone(response)
                 self.assertEqual(response.status, 200, f"{path} returned {response.status}")
                 self.assertTrue(self.page.locator("body").inner_text().strip())
+
+    def test_owner_only_pages_remain_protected_without_a_session(self):
+        for path in ("/ip-clearance", "/admin/complaints"):
+            with self.subTest(path=path):
+                response = self.page.request.get(BASE_URL + path)
+                self.assertEqual(response.status, 401)
 
     def test_extension_manager_adapts_to_low_memory_phone_and_saves_local_notes(self):
         self.page.set_viewport_size({"width": 320, "height": 568})
