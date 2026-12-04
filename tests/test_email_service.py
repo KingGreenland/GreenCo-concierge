@@ -22,6 +22,37 @@ class EmailServiceTests(unittest.TestCase):
                 "client@example.com", "Hello\nBcc: attacker@example.com", "Body"
             )
 
+    def test_email_body_allows_lines_but_rejects_hidden_controls(self):
+        draft = email_service.build_draft(
+            "client@example.com", "Status update", "First line\nSecond line\tIndented"
+        )
+        self.assertIn("Second line", draft["text"])
+        with self.assertRaises(email_service.EmailValidationError):
+            email_service.build_draft(
+                "client@example.com", "Status update", "Hidden\x00control"
+            )
+        with self.assertRaises(email_service.EmailValidationError):
+            email_service.build_draft(
+                "client@example.com", "Bad\x7fsubject", "Body"
+            )
+
+    def test_smtp_status_requires_valid_host_port_and_auth_pair(self):
+        with patch.dict(os.environ, {
+            "SMTP_HOST": "smtp.example.com", "SMTP_FROM": "greenco@example.com",
+            "SMTP_PORT": "587", "SMTP_USERNAME": "", "SMTP_PASSWORD": "",
+        }, clear=False):
+            self.assertTrue(email_service.provider_status()["smtp_delivery_configured"])
+        with patch.dict(os.environ, {
+            "SMTP_HOST": "smtp.example.com\nInjected", "SMTP_FROM": "greenco@example.com",
+            "SMTP_PORT": "587",
+        }, clear=False):
+            self.assertFalse(email_service.provider_status()["smtp_delivery_configured"])
+        with patch.dict(os.environ, {
+            "SMTP_HOST": "smtp.example.com", "SMTP_FROM": "greenco@example.com",
+            "SMTP_PORT": "not-a-port", "SMTP_USERNAME": "user", "SMTP_PASSWORD": "",
+        }, clear=False):
+            self.assertFalse(email_service.provider_status()["smtp_delivery_configured"])
+
     def test_rejects_multiple_or_malformed_recipients(self):
         for address in ("a@example.com,b@example.com", "not-an-email", "Name <a@example.com>"):
             with self.subTest(address=address):
