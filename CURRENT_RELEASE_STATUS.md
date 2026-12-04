@@ -182,3 +182,17 @@
 6. Continue customer account/workspace, orchestrator, isolated coding sandbox, independent IP reviewer integration, manufacturing connectors and Stripe work only after their documented gates.
 
 All standing constraints remain: $300 initial capital ceiling; no spending, paid API usage, upgrades, provider commitments, payments or payouts without explicit owner approval; no public confidential intake; no product production/release before the independent IP/security and human approval gates.
+
+
+## December 4, 2026 — master audit controls established
+
+- Added MASTER_AUDIT_DISCREPANCY_RULE.md to main. Every material feature must reconcile conversation authority, master specification, source implementation, verification evidence and runtime/deployment evidence.
+- Added MASTER_PROGRAM_RECONCILIATION.md as the controlling initial inventory of requirements, discrepancies, branch/PR ancestry, implementation status and the future Financial Page/Investment Platform stage.
+- Linked both records from README.md. These are documentation commits only; they do not mean the new features are deployed or active.
+- Main branch now includes the audit documentation at commit 8e01f7951c3c097999d89f16c1f5d0d6c354985b8.
+- Render remains configured for auto-deploy from main, but latest observed live deployment remains dep-dc8om6s0916s738t9mqg on adf890145e3d02b17b464e57754a200738d15957. The new main commits have not appeared in Render deploy history. Deployment synchronization remains a discrepancy.
+- Verified PR merge states show that PRs #31/#32/#27 were merged into the feature/business-operations-custom-development branch, not main. PRs #29/#30 were merged into their own stacked branches and are not in that integration line. PR #28, #19 and #12 were closed without merge. Other major feature PRs remain open and/or stacked.
+- Latest central-connector PR #33 candidate is not currently green: CodeQL run #124 passed on commit 4863a912, but test run #691 failed 1 of 373 tests (owner peer registration expected 201, received 404). A follow-up commit 0a6e845 added a same-origin Origin header to that test; no run result for the exact follow-up commit was visible at this checkpoint.
+- Historical 369-test pass at cf25b735 applies only to that earlier candidate and must not be represented as the latest result.
+- The master audit remains OPEN. Financial Page and Investment Platform implementation is intentionally sequenced after the reconciliation checklist is complete.
+
