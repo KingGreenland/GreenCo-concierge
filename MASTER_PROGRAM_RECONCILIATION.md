@@ -1,4 +1,7 @@
 # GreenCo Global Master Program Reconciliation Register
+
+> **Current controlling status:** Use [MASTER_PRODUCT_INDEX.md](MASTER_PRODUCT_INDEX.md) for the unified application, complete program catalogue, active candidate branch and current release gates. This document retains earlier audit evidence and historical branch checkpoints; older PR/branch references below are not the current release target. The active candidate is `integration/unified-product-acceptance` under draft PR #81; it is unmerged and undeployed.
+
 Version 1.0 — 2026-12-04
 Status: INITIAL CONSOLIDATED AUDIT — NOT YET COMPLETE
 Controlling rule: MASTER_AUDIT_DISCREPANCY_RULE.md
