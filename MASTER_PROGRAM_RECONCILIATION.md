@@ -96,7 +96,7 @@ Do not begin this stage until the master audit completion checklist passes.
 | FIN-07 | Stock trading/brokerage | FUNDING_AND_MARKETS_SPEC.md | NOT ENABLED; legal/provider gates open | Research eligible providers and legal classification after prototype and paper tests |
 | FIN-08 | Financial ledger/deposits/withdrawals/payment controls | PAYMENT_SECURITY_AND_FUNDS_FLOW.md | SPECIFIED; complete funds flow not implemented | Accounting-grade ledger and Tier 2 financial operations |
 | FIN-09 | Stripe/vendor/customer settlement | Payment specs and merchant discussions | NOT LIVE; merchant verification, Connect, legal/funds-flow gates remain | Sandbox after approval; no live collection/payout until gates pass |
-| FIN-10 | GreenCo 5% transaction share | PRODUCT_REVENUE_PARTICIPATION.md; revenue_share.py; commission policy | Calculation/test foundation; collection/split settlement not live | SCOPE DISCREPANCY: earlier user wording sought 5% across site transactions and outside-vendor sales using the site; current policy narrows to qualifying covered listings and excludes unrelated income. Resolve agreement scope before activation |
+| FIN-10 | GreenCo 5% transaction share | User's explicit 2026-12-02 commercial instruction; PLATFORM_COMMISSION_AND_IP_RELEASE_POLICY.md v2.1; revenue_share.py | Owner intent reconciled in policy; calculation/test foundation exists; transaction collection/split settlement not live | 5% per transaction on income attributable to GreenCo-created/materially adapted programs (including verified outside-channel monetization) and sales through/attributable to GreenCo site/Concierge/vendor network, internal or outside-vendor. Exclude unrelated, unattributed revenue. Draft/review customer and vendor agreements, attribution/reporting, legal/provider funds-flow review, and owner activation approval remain required |
 | FIN-11 | $1M working-bot reference baseline | User clarification in prior conversation | DESIGN REFERENCE ONLY | Never treat as spending budget, funded balance or deposit |
 | FIN-12 | Broad currencies/payment methods; possible future Bitcoin | Prior request | Desired direction; provider capability unverified | Assess rails after Stripe/legal design; crypto separately reviewed |
 
@@ -229,3 +229,10 @@ The PR graph is now mapped through GitHub's actual head/base refs and merge stat
 ### Release state
 
 The reconciliation inventory is materially more complete, but the audit remains OPEN. Render mainline deployment is stale, health-check path is blank, the consolidated branch is not merged, current consolidated-head CI is not confirmed, and owner/external activation gates remain. Financial Page/Investment Platform stays deferred until those gates are resolved or the owner explicitly changes the sequence.
+
+
+### December 4 follow-up — PR #34 conflict remediation attempt
+
+- Copied the main audit discrepancy rule and master register into the consolidated feature branch, and reconciled the branch README/release-status documentation so the audit controls are not lost in the feature integration.
+- This reduced documentation drift but did not clear GitHub's mergeability conflict flag. PR #34 remains draft and blocked; no merge was attempted.
+- Updated the branch's tests and CodeQL workflow push filters to include feature branches, but GitHub Actions has not reported a run for the latest branch head `819ec6c`. The exact-head verification gap remains open.
