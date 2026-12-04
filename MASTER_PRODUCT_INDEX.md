@@ -32,6 +32,39 @@ GreenCo is being consolidated as one Python web application with a shared homepa
 | Report a concern | `/report` | Intake code and security scanning integration; customer intake disabled until scanner/privacy gates pass |
 | IP clearance | `/ip-clearance` | Clearance records and fail-closed gate foundations; independent reviewer worker is not live |
 
+
+## 1.1 Additional programs and long-range initiatives
+
+These workstreams are part of the GreenCo master program and are not to be discarded merely because they do not yet have a complete public route.
+
+| Program | Current source / presentation | Honest status |
+|---|---|---|
+| Central Concierge orchestrator and agent registry | Agent platform plans, Concierge routing, task/approval foundations | Scaffold/specification; no verified model-backed autonomous multi-agent orchestrator or durable 24/7 task engine |
+| Secure Business Matrix and central/local federation | Business Operations UI, tenant registry, signed transport, worker and peer APIs | Code foundation and focused tests; no verified live pairing or two-independent-tenant delivery |
+| Open Discovery Initiative | Separate Hugging Face initiative and prior project specifications | Separate project; not yet integrated with GreenCo member identity, shared data, moderation or navigation |
+| Community, science, news and discovery feed | Homepage sample cards and social-marketplace foundations | Prototype only; no durable source ingestion, member publishing, moderation or community operations |
+| Jobs and tasks marketplace | Social marketplace/job workflow specifications and foundations | Staged; no verified listing/application/contract/milestone/dispute/payment lifecycle |
+| Personal Health and Wellness Center | Health context, evaluation, monitoring, program and safety modules | Source/specification foundation; no complete member-facing health center or clinical validation |
+| Critical health-event detection | Critical-event detection and health-safety modules | Research/alert foundation only; not diagnostic, no validated live monitoring or guaranteed detection |
+| Human Connection Intelligence | Human connection flow, personality, social and consent modules | Partial foundations; live integrations and consent/retention acceptance outstanding |
+| Personal Device Command Center | Device-command and piggyback connectivity modules | Architecture/source foundation; no live device control or universal device connector |
+| Piggyback connectivity and Concierge relay | Connectivity boost, relay, suggestions and signal finder modules | Staged concepts/source; carrier/device permissions, live network adapters and performance validation absent |
+| Video Evolution Engine and media creation | Video/media evolution specifications and related source | Not a finished video-production product; no verified end-to-end media generation/edit/export pipeline |
+| Avatar, character and personality studio | Concierge Avatar, character customization and conversational personality | Local customization/source foundations; no verified production voice synthesis or licensed voice asset pipeline |
+| Voice and confidential communications | Custom voice consent and secure communications foundations | Consent model/source exists; no production end-to-end encrypted voice/key-exchange service |
+| Robotics and manufacturing campus | GreenCo campus planning: 12,000-acre concept, seven-plus inline building lines, recycling/material preparation, robot families and robotics plant | Long-range feasibility/design program, not an operating plant or deployed manufacturing control system |
+| Global business/product incubation and manufacturing handoff | Business operations, vendor, products, IP release and production specifications | Planning/workflow foundations; supplier onboarding, production, quality release and fulfillment not live |
+| Funding, AI Strategy Lab and trading-bot progression | Funding page, finance data helpers, revenue calculations and strategy specifications | Non-transactional research prototype; no verified strategy fleet, live market data, broker, custody or trade execution |
+| Investor training and AI learning pipeline | Agent-training and strategy research plans | Specification only; no governed production training/evaluation pipeline |
+| Payment and 5% participation | Commission calculation, commercial ledger and payment research | Calculation/policy foundations; no live checkout, transaction attribution, settlement, split payments or payouts |
+
+## 1.2 Shared-product integration rule
+
+- Every member-facing capability should enter through the same GreenCo account and unified navigation wherever technically appropriate.
+- Initiatives that remain separate (including Open Discovery) must be clearly labeled as linked but not integrated; do not pretend shared authentication or data exchange exists.
+- Each program must be classified as **implemented**, **tested**, **integrated**, **deployed**, **live-verified**, or **blocked**. A source module or visual preview alone is not a finished workflow.
+- Health, device, voice, investment, manufacturing and emergency capabilities require their own privacy, safety, legal, human-approval and infrastructure gates before any live operation.
+
 ### Shared platform and identity services
 
 - Individual member identity, separate user and Concierge identifiers, commercial/license records and identity-event ledger.
