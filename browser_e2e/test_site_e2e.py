@@ -175,7 +175,7 @@ class BrowserAcceptance(unittest.TestCase):
             )
             if enabled.is_checked():
                 page.locator("#personalization-settings label.switch").first.click()
-            page.locator("#personalization-settings button[type='submit']").click()
+            page.locator("#personalization-settings button").click()
             page.get_by_text(
                 "Personalization settings saved.", exact=False
             ).wait_for(timeout=10000)
