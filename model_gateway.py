@@ -63,6 +63,7 @@ class GatewayConfig:
     api_key: str
     allowed_hosts: tuple[str, ...]
     daily_budget_micros: int
+    member_daily_budget_micros: int
     max_request_micros: int
     input_rate_micros_per_million: int
     output_rate_micros_per_million: int
@@ -110,6 +111,7 @@ def load_config():
         api_key=os.environ.get("MODEL_API_KEY", "").strip(),
         allowed_hosts=allowed_hosts,
         daily_budget_micros=_money_micros("MODEL_DAILY_BUDGET_USD"),
+        member_daily_budget_micros=_money_micros("MODEL_MEMBER_DAILY_BUDGET_USD"),
         max_request_micros=_money_micros("MODEL_MAX_REQUEST_USD"),
         input_rate_micros_per_million=_money_micros("MODEL_INPUT_USD_PER_1M"),
         output_rate_micros_per_million=_money_micros("MODEL_OUTPUT_USD_PER_1M"),
@@ -135,8 +137,10 @@ def _validate_config(config):
         raise GatewayDisabled("The model API URL must be a valid HTTPS endpoint.")
     if parsed.hostname.lower().rstrip(".") not in config.allowed_hosts:
         raise GatewayDisabled("The model API host is not in the owner-configured allowlist.")
-    if not config.daily_budget_micros or not config.max_request_micros:
-        raise GatewayDisabled("A positive owner-approved daily and per-request spend cap is required.")
+    if not config.daily_budget_micros or not config.member_daily_budget_micros or not config.max_request_micros:
+        raise GatewayDisabled("Positive owner-approved global, per-member and per-request spend caps are required.")
+    if config.member_daily_budget_micros > config.daily_budget_micros:
+        raise GatewayDisabled("The per-member daily cap cannot exceed the global daily cap.")
     if config.daily_budget_micros > int(MAX_DAILY_BUDGET_USD * 1_000_000):
         raise GatewayDisabled("The configured daily budget exceeds GreenCo's $300 approval ceiling.")
     if not config.input_rate_micros_per_million or not config.output_rate_micros_per_million:
@@ -326,6 +330,15 @@ def initialize():
             )
         """)
         conn.execute("""
+            CREATE TABLE IF NOT EXISTS model_gateway_member_daily_budget (
+                member_id UUID NOT NULL REFERENCES member_accounts(member_id) ON DELETE CASCADE,
+                budget_date DATE NOT NULL,
+                reserved_micros BIGINT NOT NULL DEFAULT 0 CHECK (reserved_micros >= 0),
+                spent_micros BIGINT NOT NULL DEFAULT 0 CHECK (spent_micros >= 0),
+                PRIMARY KEY(member_id, budget_date)
+            )
+        """)
+        conn.execute("""
             CREATE TABLE IF NOT EXISTS model_gateway_usage (
                 request_id UUID PRIMARY KEY,
                 member_id UUID NOT NULL REFERENCES member_accounts(member_id) ON DELETE CASCADE,
@@ -426,11 +439,26 @@ def _reserve(member_id, project_id, config, request_id):
             WHERE budget_date=%s FOR UPDATE
         """, (today,)).fetchone()
         if budget["reserved_micros"] + budget["spent_micros"] + reservation > config.daily_budget_micros:
-            raise BudgetExceeded("The approved daily model-use budget has been reached.")
+            raise BudgetExceeded("The approved global daily model-use budget has been reached.")
+        conn.execute("""
+            INSERT INTO model_gateway_member_daily_budget(member_id, budget_date)
+            VALUES (%s::uuid, %s) ON CONFLICT (member_id, budget_date) DO NOTHING
+        """, (member_id, today))
+        member_budget = conn.execute("""
+            SELECT reserved_micros, spent_micros FROM model_gateway_member_daily_budget
+            WHERE member_id=%s::uuid AND budget_date=%s FOR UPDATE
+        """, (member_id, today)).fetchone()
+        if member_budget["reserved_micros"] + member_budget["spent_micros"] + reservation > config.member_daily_budget_micros:
+            raise BudgetExceeded("This member's approved daily AI-use allowance has been reached.")
         conn.execute("""
             UPDATE model_gateway_daily_budget SET reserved_micros=reserved_micros+%s
             WHERE budget_date=%s
         """, (reservation, today))
+        conn.execute("""
+            UPDATE model_gateway_member_daily_budget
+            SET reserved_micros=reserved_micros+%s
+            WHERE member_id=%s::uuid AND budget_date=%s
+        """, (reservation, member_id, today))
         conn.execute("""
             INSERT INTO model_gateway_usage(
                 request_id, member_id, project_id, provider_id, model_id, status, reserved_micros
@@ -446,7 +474,7 @@ def _settle(request_id, today, reservation, status, input_tokens=0, output_token
             SET status=%s, input_tokens=%s, output_tokens=%s, cost_micros=%s,
                 latency_ms=%s, error_code=%s
             WHERE request_id=%s::uuid AND status='reserved'
-            RETURNING request_id
+            RETURNING member_id
         """, (status, input_tokens, output_tokens, cost_micros, latency_ms, error_code, request_id)).fetchone()
         if updated is None:
             return False
@@ -456,6 +484,12 @@ def _settle(request_id, today, reservation, status, input_tokens=0, output_token
                 spent_micros=spent_micros+%s
             WHERE budget_date=%s
         """, (reservation, cost_micros, today))
+        conn.execute("""
+            UPDATE model_gateway_member_daily_budget
+            SET reserved_micros=GREATEST(0, reserved_micros-%s),
+                spent_micros=spent_micros+%s
+            WHERE member_id=%s::uuid AND budget_date=%s
+        """, (reservation, cost_micros, updated["member_id"], today))
     return True
 
 
@@ -499,7 +533,7 @@ def capability_status():
         return {
             "enabled": False, "provider": None, "model": None,
             "provider_approved": False, "spend_approved": False,
-            "daily_budget_usd": "0", "max_request_usd": "0",
+            "daily_budget_usd": "0", "member_daily_budget_usd": "0", "max_request_usd": "0",
             "api_key_configured": False, "api_host_allowlisted": False,
             "reason": "invalid_configuration",
             "stores_prompts_or_outputs": False,
@@ -527,6 +561,7 @@ def capability_status():
         "provider_approved": config.provider_approved,
         "spend_approved": config.spend_approved,
         "daily_budget_usd": str(Decimal(config.daily_budget_micros) / Decimal(1_000_000)),
+        "member_daily_budget_usd": str(Decimal(config.member_daily_budget_micros) / Decimal(1_000_000)),
         "max_request_usd": str(Decimal(config.max_request_micros) / Decimal(1_000_000)),
         "api_key_configured": bool(config.api_key),
         "api_host_allowlisted": allowed,
