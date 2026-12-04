@@ -307,6 +307,9 @@ function renderProjects(projects){
     const data=await api("/api/member/ai/status");
     aiGatewayEnabled=!!(data.gateway&&data.gateway.enabled);
     consentSaved=!!data.consent;
+    consentRevocable=!!data.consent_revocable;
+    revokeButton.hidden=!consentRevocable;
+    revokeButton.disabled=!consentRevocable;
     consentBox.checked=consentSaved;
     consentBox.disabled=!aiGatewayEnabled;
     consentButton.disabled=!aiGatewayEnabled||(consentBox.checked===consentSaved);
