@@ -6,10 +6,14 @@ or production service is contacted.
 """
 from __future__ import annotations
 
+import base64
 import os
 import socket
+import socketserver
+import struct
 import subprocess
 import sys
+import threading
 import time
 import unittest
 import uuid
@@ -18,10 +22,48 @@ from urllib.error import URLError
 from urllib.request import urlopen
 
 from playwright.sync_api import sync_playwright
+from cryptography.fernet import Fernet
 
 import member_accounts
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+class _ClamdFixtureHandler(socketserver.BaseRequestHandler):
+    def _read_exact(self, size):
+        chunks = bytearray()
+        while len(chunks) < size:
+            part = self.request.recv(size - len(chunks))
+            if not part:
+                raise ConnectionError("scanner client disconnected")
+            chunks.extend(part)
+        return bytes(chunks)
+
+    def handle(self):
+        try:
+            if self._read_exact(10) != b"zINSTREAM\\x00":
+                self.request.sendall(b"protocol error\\n")
+                return
+            content = bytearray()
+            while True:
+                size = struct.unpack("!I", self._read_exact(4))[0]
+                if size == 0:
+                    break
+                if len(content) + size > 10 * 1024 * 1024:
+                    self.request.sendall(b"stream too large ERROR\\n")
+                    return
+                content.extend(self._read_exact(size))
+            if b"EICAR-STANDARD-ANTIVIRUS-TEST-FILE" in content:
+                self.request.sendall(b"stream: Eicar-Test-Signature FOUND\\n")
+            else:
+                self.request.sendall(b"stream: OK\\n")
+        except (ConnectionError, OSError, struct.error):
+            return
+
+
+class _ClamdFixtureServer(socketserver.ThreadingTCPServer):
+    allow_reuse_address = True
+    daemon_threads = True
 
 
 def reserve_port() -> int:
@@ -37,8 +79,15 @@ class MemberAcceptance(unittest.TestCase):
             raise RuntimeError("A disposable PostgreSQL DATABASE_URL is required")
         cls.port = reserve_port()
         cls.base = f"http://127.0.0.1:{cls.port}"
+        cls.clamd = _ClamdFixtureServer(("127.0.0.1", 0), _ClamdFixtureHandler)
+        cls.clamd_thread = threading.Thread(target=cls.clamd.serve_forever, daemon=True)
+        cls.clamd_thread.start()
+        cls.artifact_key = Fernet.generate_key().decode("ascii")
         env = os.environ.copy()
         env.update({
+            "CLAMD_HOST": "127.0.0.1",
+            "CLAMD_PORT": str(cls.clamd.server_address[1]),
+            "MEMBER_ARTIFACT_ENCRYPTION_KEY": cls.artifact_key,
             "PORT": str(cls.port),
             "HOST": "127.0.0.1",
             "PYTHONUNBUFFERED": "1",
@@ -92,6 +141,13 @@ class MemberAcceptance(unittest.TestCase):
         if log:
             log.flush()
             log.close()
+        clamd = getattr(cls, "clamd", None)
+        if clamd:
+            clamd.shutdown()
+            clamd.server_close()
+        clamd_thread = getattr(cls, "clamd_thread", None)
+        if clamd_thread:
+            clamd_thread.join(timeout=3)
 
     def new_member_page(self):
         context = self.browser.new_context(viewport={"width": 390, "height": 844})
@@ -307,6 +363,66 @@ class MemberAcceptance(unittest.TestCase):
                 if context:
                     context.close()
 
+
+    def test_member_artifact_api_versions_download_isolation_and_deletion(self):
+        context_a, page_a = self.new_member_page()
+        context_b, page_b = self.new_member_page()
+        try:
+            self.register(page_a, "artifact-owner")
+            self.register(page_b, "artifact-outsider")
+            first_bytes = b"synthetic member-owned file version one"
+            second_bytes = b"synthetic member-owned file version two"
+            first = self.api_json(page_a, "/api/member/artifacts", "POST", {
+                "filename": "project-notes.txt",
+                "media_type": "text/plain",
+                "content_base64": base64.b64encode(first_bytes).decode("ascii"),
+            })
+            self.assertEqual(first["status"], 201, first["body"])
+            first_id = first["body"]["artifact"]["artifact_id"]
+            self.assertEqual(first["body"]["artifact"]["version_number"], 1)
+            second = self.api_json(page_a, "/api/member/artifacts", "POST", {
+                "filename": "PROJECT-NOTES.txt",
+                "media_type": "text/plain",
+                "content_base64": base64.b64encode(second_bytes).decode("ascii"),
+            })
+            self.assertEqual(second["status"], 201, second["body"])
+            second_id = second["body"]["artifact"]["artifact_id"]
+            self.assertEqual(second["body"]["artifact"]["version_number"], 2)
+
+            owner_list = self.api_json(page_a, "/api/member/artifacts")
+            outsider_list = self.api_json(page_b, "/api/member/artifacts")
+            self.assertEqual(owner_list["status"], 200)
+            self.assertEqual(len(owner_list["body"]["artifacts"]), 2)
+            self.assertEqual(outsider_list["status"], 200)
+            self.assertEqual(outsider_list["body"]["artifacts"], [])
+
+            download = self.api_json(page_a, "/api/member/artifacts/" + first_id)
+            self.assertEqual(download["status"], 200, download["body"])
+            self.assertEqual(base64.b64decode(download["body"]["content_base64"]), first_bytes)
+            self.assertEqual(
+                self.api_json(page_b, "/api/member/artifacts/" + first_id)["status"], 404
+            )
+            self.assertEqual(
+                self.api_json(page_b, "/api/member/artifacts/" + first_id, "DELETE")["status"], 404
+            )
+            deleted = self.api_json(page_a, "/api/member/artifacts/" + first_id, "DELETE")
+            self.assertEqual(deleted["status"], 200, deleted["body"])
+            self.assertEqual(self.api_json(page_a, "/api/member/artifacts/" + first_id)["status"], 404)
+            remaining = self.api_json(page_a, "/api/member/artifacts/" + second_id)
+            self.assertEqual(remaining["status"], 200)
+            self.assertEqual(base64.b64decode(remaining["body"]["content_base64"]), second_bytes)
+
+            eicar = b"EICAR-STANDARD-ANTIVIRUS-TEST-FILE"
+            rejected = self.api_json(page_a, "/api/member/artifacts", "POST", {
+                "filename": "infected.txt",
+                "media_type": "text/plain",
+                "content_base64": base64.b64encode(eicar).decode("ascii"),
+            })
+            self.assertEqual(rejected["status"], 400, rejected["body"])
+            self.assertEqual(len(self.api_json(page_a, "/api/member/artifacts")["body"]["artifacts"]), 1)
+        finally:
+            context_a.close()
+            context_b.close()
 
     def test_member_project_crud_isolation_and_approval_lifecycle(self):
         context_a, page_a = self.new_member_page()
