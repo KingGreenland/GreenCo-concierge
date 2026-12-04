@@ -52,6 +52,10 @@ class RiskLimits:
             raise InvestmentBotInputError("max_daily_loss_fraction must be > 0 and <= max_drawdown_fraction")
         if not 0 < self.max_order_fraction <= self.max_position_fraction:
             raise InvestmentBotInputError("max_order_fraction must be > 0 and <= max_position_fraction")
+        if not 0 < self.max_daily_loss_fraction <= self.max_drawdown_fraction:
+            raise InvestmentBotInputError("max_daily_loss_fraction must be > 0 and <= max_drawdown_fraction")
+        if not 0 < self.max_order_fraction <= self.max_position_fraction:
+            raise InvestmentBotInputError("max_order_fraction must be > 0 and <= max_position_fraction")
         if not 0 <= self.fee_bps <= 500 or not 0 <= self.slippage_bps <= 500:
             raise InvestmentBotInputError("fee and slippage must be between 0 and 500 bps")
         for name in ("fast_window", "slow_window", "momentum_window", "mean_reversion_window"):
@@ -218,6 +222,7 @@ def run_paper_backtest(
         "estimated_transaction_costs": round(total_fees, 6),
         "trade_count": len(trades),
         "halted_by_drawdown_limit": halted,
+        "halted_by_daily_loss_or_drawdown": halted,
         "halted_by_daily_loss_or_drawdown": halted,
         "risk_limits": asdict(limits),
         "trades": trades,
