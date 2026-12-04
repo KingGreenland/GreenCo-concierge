@@ -288,3 +288,13 @@ A future general file service requires member-scoped persistence, scan-before-st
 Final review of the expanded member acceptance scenario found its consumed recovery-code reuse assertion expected HTTP 400, although the shared synthetic loopback client is intentionally rate-limited and the endpoint returns HTTP 429 at that point. The assertion now expects 429; the underlying one-time recovery-code consumer is still independently checked to reject reuse. This is a test expectation correction, not a relaxation of recovery security.
 
 Commit: `d1c84a581f696d98897244381c1cc3bb6db703fb`. Current workflow verification remains pending.
+
+### 2.19 Recovery archive duplicate-entry rejection
+
+The archive parser now requires exactly two entries, one manifest and one state file. Previously, a ZIP containing duplicate names could pass the set-based allowlist. Duplicate entries are now rejected, with a regression test constructing a correctly encrypted duplicate-entry archive.
+
+Code commits:
+- Parser change: `ef1627923fed17f7b970f422848e9998745851ac`.
+- Regression test: `ecead7f14cbc6a2c2bc808f5b2eb466b9a4e5eb1`.
+
+This is static/source-level hardening pending execution by the latest CI run.
