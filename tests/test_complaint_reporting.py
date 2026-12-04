@@ -99,6 +99,14 @@ class ComplaintValidationTests(unittest.TestCase):
                 "claimed_loss_minor": 1000, "currency": "",
             })
 
+    def test_admin_audit_inputs_require_typed_clean_values(self):
+        with self.assertRaises(cr.ComplaintValidationError):
+            cr.update_report(1, [], "note")
+        with self.assertRaises(cr.ComplaintValidationError):
+            cr.record_disclosure(1, [], "legal basis", "admin@example.com")
+        with self.assertRaises(cr.ComplaintValidationError):
+            cr.record_evidence_access(1, 1, [])
+
     def test_consent_must_be_boolean(self):
         with self.assertRaisesRegex(cr.ComplaintValidationError, "consent"):
             cr.create_report({
