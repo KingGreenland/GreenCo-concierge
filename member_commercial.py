@@ -187,6 +187,17 @@ def change_license_status(member_id, license_id, new_status, authorized_by, appr
     return True
 
 
+def associate_sale(member_id, transaction_ref, gross_amount_minor,
+                  commission_base_minor, currency, source_type="vendor_sale",
+                  metadata=None):
+    return record_commercial_event(
+        member_id, "sale:" + str(transaction_ref), "sale.attributed",
+        source_type, str(transaction_ref), gross_amount_minor=gross_amount_minor,
+        commission_base_minor=commission_base_minor, currency=currency,
+        metadata=metadata,
+    )
+
+
 def associate_creation(member_id, creation_ref, metadata=None):
     return record_commercial_event(
         member_id, "creation:" + str(creation_ref), "creation.recorded",
