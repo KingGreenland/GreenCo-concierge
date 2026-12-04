@@ -1065,16 +1065,27 @@ class Handler(BaseHTTPRequestHandler):
                 except Exception:
                     self.json_response(503, {"error": "Inquiry database is temporarily unavailable"})
         elif path == "/api/agent/evolution/status":
-            self.json_response(200, {"agent": "greenco-code-writer", "learning": self_improvement.capability_report(),
-                "capabilities": {"outcome_learning_signals": True, "capability_gap_analysis": True,
-                "improvement_proposals": True, "model_backed_code_generation": False,
-                "isolated_code_execution": False, "durable_learning_storage": False,
-                "automatic_pull_requests": False, "automatic_deployment": False}})
+            model_status = model_gateway.provider_status()
+            sandbox_status = sandbox_runner.status()
+            learning_status = self_improvement.capability_report()
+            self.json_response(200, {"agent": "greenco-code-writer", "learning": learning_status,
+                "capabilities": {
+                    "outcome_learning_signals": True, "capability_gap_analysis": True,
+                    "improvement_proposals": True,
+                    "model_backed_code_generation": model_status["source_generation_enabled"],
+                    "isolated_code_execution": sandbox_status["execution_enabled"],
+                    "durable_learning_storage": learning_status["persistence"],
+                    "automatic_pull_requests": False, "automatic_deployment": False,
+                    "provider_configuration": model_status, "sandbox_configuration": sandbox_status
+                }})
         elif path == "/api/admin/agent/evolution/proposals":
             if not self.authorized():
                 self.json_response(401, {"error": "Administrator authentication required"})
             else:
-                self.json_response(200, self_improvement.list_proposals())
+                try:
+                    self.json_response(200, self_improvement.list_proposals())
+                except self_improvement.EvolutionRequestError as exc:
+                    self.json_response(503, {"error": str(exc)})
         elif path == "/api/email/status":
             self.json_response(200, {"service": "greenmail", "address_domain": "greenmail.com", "address_format": "username@greenmail.com", "providers": email_service.provider_status(), "send_policy": "member_recipient_grant_and_explicit_send_and_cost_confirmation", "mailbox_access": False})
         elif path == "/api/games/platforms":
@@ -1106,7 +1117,7 @@ class Handler(BaseHTTPRequestHandler):
                     "inquiry_storage": storage_ready,
                     "admin_queue": storage_ready and owner_auth.configured(),
                     "owner_authentication": owner_auth.configured(),
-                    "accounts": bool(database.database_url()), "member_profile_encryption": bool(os.environ.get("MEMBER_DATA_ENCRYPTION_KEY")), "member_artifact_storage": artifact_store_ready, "payments": False, "transaction_billing": False, "provider_webhooks": False, "participation_registration": participation_intake_enabled(), "ai_agent_runtime": False, "program_creation_planning": True, "program_code_generation": model_gateway.provider_status()["source_generation_enabled"], "program_code_execution": sandbox_runner.status()["execution_enabled"], "code_agent_learning_signals": True, "code_agent_gap_analysis": True, "code_agent_evolution_proposals": True, "code_agent_model_runtime": model_gateway.provider_status()["source_generation_enabled"], "code_agent_isolated_execution": sandbox_runner.status()["execution_enabled"], "code_agent_durable_learning": False, "program_deployment": False, "game_creation_planning": True, "game_starter_template_generation": True, "game_platform_catalog": True, "market_based_game_estimates": True, "game_release_readiness_checks": True, "game_commission_preview": True, "game_marketplace_sales": False, "game_commission_collection": False, "native_platform_adapters": False, "native_platform_builds": False, "platform_brand_assets_licensed": False, "game_source_code_generation": False, "game_builds": False, "game_publishing": False, "bidding_event_planning": True, "advisory_bid_evaluation": True, "live_bid_collection": False, "automated_bid_awards": False, "ip_clearance_gate": False, "ip_clearance_database_connected": db_connected, "independent_ip_guard_token_configured": bool(independent_ip_guard_token()), "independent_ip_guard_active": False
+                    "accounts": bool(database.database_url()), "member_profile_encryption": bool(os.environ.get("MEMBER_DATA_ENCRYPTION_KEY")), "member_artifact_storage": artifact_store_ready, "payments": False, "transaction_billing": False, "provider_webhooks": False, "participation_registration": participation_intake_enabled(), "ai_agent_runtime": False, "program_creation_planning": True, "program_code_generation": model_gateway.provider_status()["source_generation_enabled"], "program_code_execution": sandbox_runner.status()["execution_enabled"], "code_agent_learning_signals": True, "code_agent_gap_analysis": True, "code_agent_evolution_proposals": True, "code_agent_model_runtime": model_gateway.provider_status()["source_generation_enabled"], "code_agent_isolated_execution": sandbox_runner.status()["execution_enabled"], "code_agent_durable_learning": db_connected, "program_deployment": False, "game_creation_planning": True, "game_starter_template_generation": True, "game_platform_catalog": True, "market_based_game_estimates": True, "game_release_readiness_checks": True, "game_commission_preview": True, "game_marketplace_sales": False, "game_commission_collection": False, "native_platform_adapters": False, "native_platform_builds": False, "platform_brand_assets_licensed": False, "game_source_code_generation": False, "game_builds": False, "game_publishing": False, "bidding_event_planning": True, "advisory_bid_evaluation": True, "live_bid_collection": False, "automated_bid_awards": False, "ip_clearance_gate": False, "ip_clearance_database_connected": db_connected, "independent_ip_guard_token_configured": bool(independent_ip_guard_token()), "independent_ip_guard_active": False
                 },
                 # These flags remain false until each payment rail is integrated,
                 # provider-approved, tested and explicitly enabled for launch.
@@ -1411,6 +1422,9 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/agent/learning/observe":
             if not self.same_origin_request():
                 self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
                 return
             if rate_limited(self.client_address[0], bucket_name="agent-learning", maximum=20):
                 self.json_response(429, {"error": "Learning signal limit reached"})
