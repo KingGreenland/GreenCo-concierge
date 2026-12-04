@@ -13,6 +13,7 @@ import json
 import secrets
 import ssl
 import time
+import uuid
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import HTTPSHandler, HTTPRedirectHandler, Request, build_opener
@@ -139,6 +140,14 @@ class CentralConciergeConnector:
 
     def send_message(self, company_id: str, concierge_id: str, message: dict):
         """Send one allow-listed handoff; callers must persist/retry with same UUID."""
+        try:
+            company_id = str(uuid.UUID(str(company_id)))
+            message_id = str(uuid.UUID(str(message.get("message_id")))) if isinstance(message, dict) else ""
+        except (ValueError, TypeError, AttributeError):
+            raise ConnectorError("Company and message identifiers must be UUIDs.") from None
+        expected_concierge = "bizconcierge-" + company_id
+        if concierge_id != expected_concierge:
+            raise ConnectorError("Concierge identifier does not match the company.")
         if not isinstance(message, dict):
             raise ConnectorError("Message must be an object.")
         allowed = {"message_id", "message_type", "reference_id", "summary",
@@ -146,7 +155,7 @@ class CentralConciergeConnector:
         if set(message) - allowed or message.get("message_type") not in MESSAGE_TYPES:
             raise ConnectorError("Message contains unsupported fields or message type.")
         payload = {
-            "message_id": message.get("message_id"),
+            "message_id": message_id,
             "sender_matrix_id": "greenco-central",
             "recipient_company_id": str(company_id),
             "recipient_concierge_id": str(concierge_id),
@@ -162,6 +171,10 @@ class CentralConciergeConnector:
 
     def poll_replies(self, company_id: str):
         """Retrieve queued company replies; returned data is untrusted and non-executable."""
+        try:
+            company_id = str(uuid.UUID(str(company_id)))
+        except (ValueError, TypeError, AttributeError):
+            raise ConnectorError("Company identifier must be a UUID.") from None
         path = "/api/federation/businesses/" + str(company_id) + "/messages"
         result = self._request(company_id, "GET", path)
         messages = result.get("messages", [])
@@ -171,6 +184,11 @@ class CentralConciergeConnector:
 
     def acknowledge_reply(self, company_id: str, message_id: str):
         """Acknowledge receipt only; this does not accept orders or authorize actions."""
+        try:
+            company_id = str(uuid.UUID(str(company_id)))
+            message_id = str(uuid.UUID(str(message_id)))
+        except (ValueError, TypeError, AttributeError):
+            raise ConnectorError("Company and message identifiers must be UUIDs.") from None
         path = ("/api/federation/businesses/" + str(company_id) +
                 "/messages/" + str(message_id) + "/ack")
         return self._request(company_id, "POST", path, {})
