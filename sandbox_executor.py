@@ -29,7 +29,7 @@ COMMAND = (
     "resource.setrlimit(resource.RLIMIT_NPROC, (32, 32)); "
     "resource.setrlimit(resource.RLIMIT_NOFILE, (64, 64)); "
     "resource.setrlimit(resource.RLIMIT_CORE, (0, 0)); "
-    "runpy.run_path(\\\"/tmp/greenco-job.py\\\", run_name=\\\"__main__\\\")'"
+    "runpy.run_path(\"/tmp/greenco-job.py\", run_name=\"__main__\")'"
 )
 
 
