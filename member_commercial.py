@@ -94,6 +94,13 @@ def ensure_member(member_id):
     member_id = _member_uuid(member_id)
     initialize()
     with database.connection() as conn:
+        # Serialize baseline-license provisioning for this member. Without this
+        # transaction-scoped lock, simultaneous registrations can both observe
+        # no row and create duplicate baseline entitlements.
+        conn.execute(
+            "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
+            ("greenco:base-license:" + str(member_id),),
+        )
         row = conn.execute("""
             SELECT license_id::text AS license_id FROM member_licenses
             WHERE member_id=%s::uuid AND license_code=%s
