@@ -83,6 +83,15 @@ class ProjectJobsPostgresTests(unittest.TestCase):
         self.assertEqual(fetched["status"], "canceled")
         self.assertIsNone(project_jobs.claim_next_job("test-worker"))
 
+    def test_worker_heartbeat_controls_queue_readiness(self):
+        self.assertFalse(project_jobs.worker_status()["ready"])
+        project_jobs.record_worker_heartbeat("sandbox-worker-test", "ready")
+        status = project_jobs.worker_status()
+        self.assertTrue(status["ready"])
+        self.assertEqual(status["worker_id"], "sandbox-worker-test")
+        project_jobs.record_worker_heartbeat("sandbox-worker-test", "stopping")
+        self.assertFalse(project_jobs.worker_status()["ready"])
+
     def test_expired_worker_lease_requeues_once_then_fails_closed(self):
         created = self._create()
         first = project_jobs.claim_next_job("worker-one")
