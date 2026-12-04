@@ -12,7 +12,8 @@ class EvolutionRequestError(ValueError):
 ALLOWED_CLASSES = {
     "missing_requirement", "specification_drift", "implementation_gap",
     "verification_gap", "integration_gap", "deployment_gap", "security_conflict",
-    "duplicate_work", "stale_status", "operational_gap"
+    "duplicate_work", "stale_status", "operational_gap", "video_quality_gap",
+    "motion_realism_gap", "render_performance_gap", "streaming_pipeline_gap", "feedback_loop_gap"
 }
 ALLOWED_STAGES = {"discovered", "approved", "specified", "scaffolded", "implemented", "tested", "integrated", "deployed", "live_verified", "blocked", "not_approved"}
 
@@ -88,7 +89,12 @@ def _recommend(kind, stage):
         "security_conflict": "Fail closed, isolate the affected capability and request independent security review.",
         "duplicate_work": "Compare branches and module contracts; consolidate only after preserving history.",
         "stale_status": "Correct UI/docs/status claims to match verified capability.",
-        "operational_gap": "Add monitoring, recovery, backup/restore and operational runbooks."
+        "operational_gap": "Add monitoring, recovery, backup/restore and operational runbooks.",
+        "video_quality_gap": "Research visual references and measurable image-quality defects; propose controlled renderer experiments.",
+        "motion_realism_gap": "Analyze motion continuity, acceleration, gait/physics cues and temporal consistency; design measurable movement tests.",
+        "render_performance_gap": "Profile render time, memory and frame throughput; optimize without regressing visual quality.",
+        "streaming_pipeline_gap": "Measure encoding, buffering, frame pacing and delivery latency; propose streaming pipeline improvements.",
+        "feedback_loop_gap": "Compare controlled render versions, capture reviewer ratings and metrics, and produce evidence-backed next experiments."
     }
     if stage in {"blocked", "not_approved"}:
         return "Record the blocker or approval needed; do not start implementation."
@@ -108,9 +114,33 @@ def _work_package(item):
             "duplicate_work": "architecture_reviewer",
             "stale_status": "documentation_reviewer",
             "operational_gap": "reliability_engineer",
-            "implementation_gap": "software_developer"
+            "implementation_gap": "software_developer",
+            "video_quality_gap": "media_researcher_and_renderer_engineer",
+            "motion_realism_gap": "motion_researcher_and_renderer_engineer",
+            "render_performance_gap": "performance_engineer_and_code_writer",
+            "streaming_pipeline_gap": "streaming_engineer_and_code_writer",
+            "feedback_loop_gap": "media_qa_and_code_writer"
         }[item["class"]],
         "objective": item["recommended_action"],
         "depends_on_human_approval": True,
-        "status": "proposed_not_assigned"
+        "status": "proposed_not_assigned",
+        "collaboration_sequence": _collaboration_sequence(item["class"])
     }
+
+
+def _collaboration_sequence(kind):
+    """Describe a controlled research -> coding -> render -> evaluation cycle."""
+    if kind not in {"video_quality_gap", "motion_realism_gap", "render_performance_gap",
+                    "streaming_pipeline_gap", "feedback_loop_gap"}:
+        return ["specialist_review", "isolated_module_build", "automated_tests",
+                "security_review", "human_acceptance", "integration_proposal"]
+    return [
+        "media_researcher_collects_references_and_defines_quality_metrics",
+        "video_specialist_profiles_current_renderer_and_feedback_evidence",
+        "coding_ai_proposes_and_writes_a_scoped_renderer_or_pipeline_change",
+        "isolated_build_runs_reproducible_render_and_streaming_tests",
+        "media_qa_compares_blinded_before_after_frames_and_motion_sequences",
+        "record_quality_performance_and_regression_results",
+        "human_accepts_or_rejects_candidate",
+        "only_accepted_candidate_is_proposed_for_shared_integration"
+    ]
