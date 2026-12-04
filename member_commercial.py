@@ -7,7 +7,7 @@ does not collect payments, create payouts, or permit self-service license grants
 import json
 import re
 import uuid
-from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+from decimal import Decimal, ROUND_HALF_UP
 
 import database
 
