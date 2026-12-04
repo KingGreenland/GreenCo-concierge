@@ -47,7 +47,55 @@ def _text(value, field, limit=MAX_TEXT):
     return value
 
 
-def record_outcome(payload):
+
+class PostgresAggregateStore:
+    """Persist only domain/outcome counts; never store raw prompts or lesson text."""
+
+    def _ensure_table(self, conn):
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS greenco_agent_learning_aggregates (
+                domain VARCHAR(40) NOT NULL,
+                outcome VARCHAR(20) NOT NULL,
+                observation_count BIGINT NOT NULL DEFAULT 0 CHECK (observation_count >= 0),
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                PRIMARY KEY (domain, outcome),
+                CHECK (outcome IN ('completed', 'partial', 'blocked', 'failed'))
+            )
+        """)
+
+    def record(self, domain, outcome):
+        import database
+        with database.connection() as conn:
+            self._ensure_table(conn)
+            conn.execute("""
+                INSERT INTO greenco_agent_learning_aggregates (domain, outcome, observation_count)
+                VALUES (%s, %s, 1)
+                ON CONFLICT (domain, outcome) DO UPDATE
+                SET observation_count = greenco_agent_learning_aggregates.observation_count + 1,
+                    updated_at = NOW()
+            """, (domain, outcome))
+
+    def list_counts(self):
+        import database
+        with database.connection() as conn:
+            self._ensure_table(conn)
+            rows = conn.execute("""
+                SELECT domain, outcome, observation_count
+                FROM greenco_agent_learning_aggregates
+            """).fetchall()
+        return {(row["domain"], row["outcome"]): int(row["observation_count"]) for row in rows}
+
+
+def _configured_store():
+    """Use PostgreSQL aggregates when configured; otherwise disclose process-only mode."""
+    try:
+        import database
+        return PostgresAggregateStore() if database.database_url() else None
+    except Exception:
+        return None
+
+
+def record_outcome(payload, *, store=None):
     """Record a minimal learning signal; raw prompts, code and personal data are not accepted."""
     if not isinstance(payload, dict):
         raise EvolutionRequestError("A learning event object is required")
@@ -65,15 +113,38 @@ def record_outcome(payload):
         "lesson": _text(payload.get("lesson"), "lesson", 400),
         "created_at": datetime.now(timezone.utc).isoformat(),
     }
+    active_store = store if store is not None else _configured_store()
+    if active_store is not None:
+        try:
+            # Persist only a minimized aggregate; issue/lesson text remains process-local.
+            active_store.record(signal["domain"], signal["outcome"])
+        except Exception:
+            raise EvolutionRequestError("Durable learning storage is unavailable; the event was not recorded") from None
     _signals.append(signal)
     del _signals[:-MAX_SIGNALS]
-    return {"recorded": True, "signal_id": signal["id"], "retention": "process_memory_only",
-            "notice": "This prototype does not persist learning events across restarts."}
+    return {
+        "recorded": True,
+        "signal_id": signal["id"],
+        "retention": "postgresql_aggregate_only" if active_store is not None else "process_memory_only",
+        "durable": active_store is not None,
+        "notice": "Only domain/outcome counts persist; raw issue and lesson text are not stored.",
+    }
 
 
-def capability_report():
-    counts = Counter((s["domain"], s["outcome"]) for s in _signals)
-    domains = sorted({s["domain"] for s in _signals} | {"general"})
+def capability_report(*, store=None):
+    active_store = store if store is not None else _configured_store()
+    if active_store is not None:
+        try:
+            counts = Counter(active_store.list_counts())
+        except Exception:
+            return {"status": "learning_storage_unavailable", "signals_in_memory": len(_signals),
+                    "persistence": "postgresql_unavailable", "model_training": False, "domains": []}
+        domains = sorted({domain for domain, _ in counts} | {"general"})
+        total_observations = sum(counts.values())
+    else:
+        counts = Counter((s["domain"], s["outcome"]) for s in _signals)
+        domains = sorted({s["domain"] for s in _signals} | {"general"})
+        total_observations = len(_signals)
     report = []
     for domain in domains:
         completed = counts[(domain, "completed")]
@@ -88,9 +159,16 @@ def capability_report():
         report.append({"domain": domain, "observations": total, "completed": completed,
                        "partial": partial, "blocked": blocked, "failed": failed,
                        "gap_score": gap_score})
-    return {"status": "learning_signals_available" if _signals else "awaiting_learning_signals",
-            "signals_in_memory": len(_signals), "persistence": False,
-            "model_training": False, "domains": report}
+    return {
+        "status": "learning_signals_available" if total_observations else "awaiting_learning_signals",
+        "signals_in_memory": len(_signals),
+        "observations_total": total_observations,
+        "persistence": "postgresql_aggregate_only" if active_store is not None else "process_memory_only",
+        "durable_learning": active_store is not None,
+        "raw_learning_text_persisted": False,
+        "model_training": False,
+        "domains": report,
+    }
 
 
 def propose_improvement(payload):
