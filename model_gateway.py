@@ -44,7 +44,7 @@ def provider_status() -> dict:
         "model_configured": bool(os.environ.get("OPENAI_MODEL", "").strip()),
         "api_key_configured": bool(os.environ.get("OPENAI_API_KEY", "").strip()),
         "usage_enabled_by_owner": usage_enabled,
-        "source_generation_enabled": False,
+        "source_generation_enabled": credentials_configured and usage_enabled,
         "external_provider_calls_require_explicit_request": True,
         "execution_enabled": False,
         "deployment_enabled": False,
