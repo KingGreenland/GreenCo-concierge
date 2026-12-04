@@ -30,6 +30,22 @@ class MemberProjectValidationTests(unittest.TestCase):
                 "description": "x" * (member_projects.MAX_DESCRIPTION + 1),
             })
 
+    def test_rejects_non_text_category_and_status(self):
+        with self.assertRaises(member_projects.ProjectValidationError):
+            member_projects.validate_brief({
+                "title": "Synthetic project",
+                "description": "Valid description",
+                "category": {"invalid": "object"},
+            })
+        for invalid in (None, 1, True, [], {}):
+            with self.subTest(status=invalid):
+                with self.assertRaises(member_projects.ProjectValidationError):
+                    member_projects.transition_project(
+                        "00000000-0000-4000-8000-000000000001",
+                        "00000000-0000-4000-8000-000000000002",
+                        invalid,
+                    )
+
 
 if __name__ == "__main__":
     unittest.main()
