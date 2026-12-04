@@ -44,7 +44,7 @@ def status() -> dict:
         "network_policy": "deny-all",
         "guest_receives_render_api_key": False,
         "execution_enabled": enabled and sdk_installed and credentials,
-        "requires_owner_and_user_approval": True,
+        "requires_authenticated_owner_and_per_run_approval": True,
     }
 
 
