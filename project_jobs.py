@@ -146,6 +146,30 @@ def cancel_code_job(member_id, project_id, job_id):
     return row is not None
 
 
+def delete_code_job(member_id, project_id, job_id):
+    try:
+        member_id = str(uuid.UUID(str(member_id)))
+        project_id = str(uuid.UUID(str(project_id)))
+        job_id = str(uuid.UUID(str(job_id)))
+    except (ValueError, TypeError, AttributeError) as exc:
+        raise ValueError("The project or job reference is invalid.") from exc
+    initialize()
+    with database.connection() as conn:
+        row = conn.execute("""
+            DELETE FROM member_project_code_jobs
+            WHERE member_id=%s::uuid AND project_id=%s::uuid AND job_id=%s::uuid
+              AND status IN ('succeeded', 'failed', 'canceled')
+            RETURNING job_type
+        """, (member_id, project_id, job_id)).fetchone()
+        if row is None:
+            return False
+        conn.execute("""
+            INSERT INTO member_project_events(project_id, member_id, event_type, note)
+            VALUES (%s::uuid, %s::uuid, 'code_validation_deleted', %s)
+        """, (project_id, member_id, "Deleted completed " + row["job_type"] + " validation record"))
+    return True
+
+
 def claim_next_job(worker_id):
     if not isinstance(worker_id, str) or not worker_id or len(worker_id) > 120:
         raise ValueError("A valid worker ID is required.")
