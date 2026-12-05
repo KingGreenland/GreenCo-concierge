@@ -209,10 +209,10 @@ def respond(message: str, conversation=None, current_path: str = "/") -> dict:
     # Developer/build/debug requests should reach the structured reasoning
     # engine even when the classifier recognizes a generic conversational intent.
     developer_work = bool(re.search(
-        r"\\b(code|coding|developer|development|debug|debugging|bug|fix|repair|"
+        r"\b(code|coding|developer|development|debug|debugging|bug|fix|repair|"
         r"build|create|write|program|application|app|api|database|python|javascript|"
         r"repository|repo|github|test|testing|deploy|deployment|integrate|integration|"
-        r"architecture|module|software|script|function|class|framework)\\b",
+        r"architecture|module|software|script|function|class|framework)\b",
         message, flags=re.I
     ))
     if developer_work:
