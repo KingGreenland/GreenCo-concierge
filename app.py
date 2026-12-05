@@ -3008,7 +3008,9 @@ class Handler(BaseHTTPRequestHandler):
                     self.member_json_response(401, {"error": "Sign in to update this business matrix"})
                     return
                 member_commercial.ensure_member(member_id)
-                if not member_commercial.has_permission(member_id, "business.matrix.manage"):
+                # Baseline members may manage matrices they own. The tenant layer
+                # independently enforces owner/admin membership and prevents cross-tenant writes.
+                if not member_commercial.has_permission(member_id, "business.matrix.create"):
                     self.member_json_response(403, {"error": "Your current license does not include business matrix management"})
                     return
                 payload = self.read_json(5000)
