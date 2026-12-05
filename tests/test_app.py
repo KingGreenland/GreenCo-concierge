@@ -111,6 +111,20 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(json.loads(body), expected)
 
+    def test_owner_can_initialize_knowledge_library_without_activating_coordinator(self):
+        expected = {"run_id": "run-1", "documents_seen": 2, "documents_added": 2, "chunks_added": 4, "errors": []}
+        original_state = app._COORDINATOR_WORKER_ENABLED.is_set()
+        with (
+            patch.object(Handler, "authorized", return_value=True),
+            patch.object(Handler, "same_origin_request", return_value=True),
+            patch.object(app.database, "database_url", return_value="postgresql://configured"),
+            patch("greenco_knowledge_matrix.index_local_library", return_value=expected),
+        ):
+            status, _, body = self.post("/api/admin/knowledge/index-local-library", {})
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body)["indexing"], expected)
+        self.assertEqual(app._COORDINATOR_WORKER_ENABLED.is_set(), original_state)
+
     def test_health_is_degraded_when_database_is_up_but_master_registry_is_missing(self):
         with (
             patch.object(app, "report_deployment_health", return_value=False),
