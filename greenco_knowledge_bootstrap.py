@@ -156,6 +156,59 @@ SUBJECT_SMOKE_QUERIES = [
 ]
 
 
+
+SUBJECT_RESEARCH_TASKS = [
+    ("web_design", "Research modern web design from fundamentals to advanced practice: HTML, CSS, JavaScript, responsive UX, accessibility WCAG 2.2, performance, browser testing, and authoritative sources.", None, 70),
+    ("software_engineering", "Research programming and software engineering beginner through advanced: languages, algorithms, architecture, APIs, version control, testing, packaging, deployment, supply-chain security, and AI-assisted coding.", None, 85),
+    ("ai_agent_engineering", "Research AI systems and agent engineering: models, tools, retrieval, memory, orchestration, evaluation, prompt injection, permission boundaries, observability, and safe evolution.", None, 85),
+    ("system_administration", "Research Linux and Windows system administration: users, permissions, processes, services, patching, storage, logs, backups, recovery, and incident response.", None, 70),
+    ("cloud_server_operations", "Research cloud and web-server operations: hosting, reverse proxies, TLS, containers, service health, deployment, secrets, scaling, monitoring, and rollback; include Render documentation.", None, 70),
+    ("networking", "Research networking and IP administration: IPv4, IPv6, CIDR, DHCP, DNS, IPAM, routing, VLANs, NAT, firewalls, VPNs, TLS, troubleshooting, and IETF/ARIN sources.", None, 75),
+    ("database_information", "Research database engineering from fundamentals to advanced: relational modeling, SQL, transactions, PostgreSQL, indexes, query plans, full-text search, migrations, backups, access control, and retrieval evaluation.", None, 85),
+    ("business_administration", "Research Pennsylvania and United States business management and administration: entity governance, operations, strategy, procurement, contracts, people, risk, records, customer delivery, and official SBA/state sources.", "US", 80),
+    ("law_compliance", "Research United States federal and Pennsylvania legal/compliance frameworks relevant to a small technology and product business; identify jurisdiction, effective dates, official primary sources, and attorney-review questions. Do not give legal advice.", "US", 90),
+    ("intellectual_property", "Research patents, copyright, trademarks, trade secrets, prior-art search, invention disclosures, patent filings, ownership, open-source licenses, digital product licensing, and commercialization under US law and WIPO references.", "US", 90),
+    ("product_engineering", "Research product engineering and manufacturing: systems engineering, requirements, CAD, materials, DFM/DFA, prototyping, robotics, automation, quality, lifecycle, recycling, and aerospace systems; cite standards and safety limits.", None, 80),
+    ("safety_quality_environment", "Research industrial safety, environmental compliance, quality systems, machinery guarding, lockout/tagout, process hazards, emissions, water, waste, permits, robotics safety, and applicable US/Pennsylvania regulators.", "US", 90),
+    ("accounting_ledger", "Research bookkeeping, accounting ledgers, cash flow, budgets, revenue recognition, accounts receivable/payable, reconciliation, taxes, payment fees, refunds, chargebacks, and internal financial controls for a US small business.", "US", 85),
+    ("writing_communication", "Research technical writing and business communication: plain language, specifications, procedures, manuals, proposals, reports, citations, version control, and accessible documentation.", None, 60),
+    ("records_cataloging", "Research records and knowledge management: taxonomy, metadata, source provenance, document versions, retention, deduplication, access control, file formats, indexing, and non-destructive maintenance.", None, 75),
+    ("research_science", "Research scientific method and engineering evidence: hypotheses, experimental design, controls, measurement uncertainty, statistics, simulation, reproducibility, peer review, and falsifiability.", None, 80),
+    ("security_privacy", "Research cybersecurity and privacy engineering: threat modeling, authentication, authorization, encryption, secrets, secure development, data minimization, incident response, and NIST/OWASP/CISA controls.", None, 90),
+    ("operations_reliability", "Research site reliability and operations: service objectives, logs, metrics, traces, health monitoring, capacity, incidents, checkpoints, disaster recovery, maintenance, and continuity.", None, 80),
+    ("customer_delivery", "Research customer delivery and support: discovery, requirements, acceptance, contracts, accessibility, onboarding, support, service levels, feedback, refunds, and customer data handling.", None, 70),
+    ("greenco_domain", "Research GreenCo project-specific recycling, material recovery, robotics, modular manufacturing campus, energy systems, circularity, and off-world settlement concepts; distinguish owner assumptions from validated engineering.", None, 80),
+    ("law_compliance", "Research Pennsylvania-specific corporate administration, business registration, sales/use tax, employment, consumer protection, privacy, product compliance, and state licensing requirements using official Pennsylvania sources.", "US", 95),
+]
+
+
+def register_subject_research_tasks(matrix=None) -> dict:
+    """Idempotently queue one scoped research task per subject for a future worker."""
+    import database
+    if matrix is None:
+        import greenco_knowledge_matrix as matrix
+    out = {"tasks_seen": len(SUBJECT_RESEARCH_TASKS), "created": 0, "already_queued": 0, "errors": []}
+    for topic, query, jurisdiction, priority in SUBJECT_RESEARCH_TASKS:
+        try:
+            with database.connection() as conn:
+                existing = conn.execute(
+                    "SELECT task_id::text AS task_id FROM knowledge_research_tasks "
+                    "WHERE query_text=%s AND status IN ('queued','researching','awaiting_review') LIMIT 1",
+                    (query,),
+                ).fetchone()
+            if existing:
+                out["already_queued"] += 1
+                continue
+            matrix.create_research_task(
+                query, jurisdiction_code=jurisdiction,
+                requested_by="greenco-knowledge-population", priority=priority,
+            )
+            out["created"] += 1
+        except Exception as exc:
+            out["errors"].append({"topic": topic, "error_code": type(exc).__name__})
+    return out
+
+
 def run_subject_retrieval_smoke(matrix) -> dict:
     """Run one bounded PostgreSQL retrieval probe for every taxonomy domain."""
     cases = []
@@ -243,6 +296,8 @@ def run_if_enabled() -> dict | None:
     print("GREENCO_KNOWLEDGE_BOOTSTRAP stage=catalog_schema_ready", flush=True)
     source_metadata = register_external_source_metadata(matrix)
     print("GREENCO_KNOWLEDGE_BOOTSTRAP stage=source_metadata_registered", flush=True)
+    research_tasks = register_subject_research_tasks(matrix)
+    print("GREENCO_KNOWLEDGE_BOOTSTRAP stage=research_tasks_registered", flush=True)
     indexed = matrix.index_local_library()
     print("GREENCO_KNOWLEDGE_BOOTSTRAP stage=library_indexed", flush=True)
     status = matrix.matrix_status()
@@ -271,6 +326,7 @@ def run_if_enabled() -> dict | None:
         "agent_drawpoint_smoke": agent_smoke,
         "catalog_diagnostics": diagnostics,
         "external_source_metadata": source_metadata,
+        "research_task_queue": research_tasks,
         "external_ingestion": "not_enabled",
     }
     # Keep startup logs compact: the complete maintenance event history is
@@ -294,6 +350,7 @@ def run_if_enabled() -> dict | None:
         "agent_drawpoint_smoke": agent_smoke,
         "catalog_diagnostics": diagnostics,
         "external_source_metadata": report["external_source_metadata"],
+        "research_task_queue": report["research_task_queue"],
         "external_ingestion": report["external_ingestion"],
     }
     print("GREENCO_KNOWLEDGE_BOOTSTRAP " + json.dumps(compact, default=str, sort_keys=True), flush=True)
