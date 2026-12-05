@@ -270,6 +270,16 @@ def build_worker_adapter():
                 p.get("ai_id",""),p.get("task",""),limit=p.get("limit",5),
                 jurisdiction_code=p.get("jurisdiction_code"))
             return {"verified":True,"completion_kind":"agent_knowledge_draw","result":result,"evidence_ref":"knowledge-draw:"+job["work_order_id"]}
+        if op=="register_research_source":
+            result=register_source(
+                canonical_url=p.get("canonical_url"),title=p.get("title"),
+                publisher=p.get("publisher"),source_type="external_research",
+                authority_level=p.get("authority_level","secondary"),
+                jurisdiction_code=p.get("jurisdiction_code"),
+                version_label=p.get("version_label","current"),
+                license_status="link_only",review_status="pending",
+                metadata={"research_task_id":p.get("research_task_id"),"registered_by":p.get("requested_by","librarian")})
+            return {"verified":True,"completion_kind":"research_source_registered_pending_review","result":result,"evidence_ref":"knowledge-source:"+result["source_id"]}
         if op=="store_approved_research":
             result=store_approved_research(
                 canonical_url=p.get("canonical_url"),title=p.get("title"),content=p.get("content"),
