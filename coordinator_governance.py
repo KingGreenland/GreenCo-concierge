@@ -60,7 +60,7 @@ def ensure_schema():
         with database.connection() as lock_conn:
             lock_conn.execute("SELECT pg_advisory_lock(%s)", (_SCHEMA_ADVISORY_KEY,))
             try:
-                database.initialize()
+                database.initialize_once()
                 with database.connection() as conn:
                     conn.execute("""
                         CREATE TABLE IF NOT EXISTS concierge_coordinator_governance (
