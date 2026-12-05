@@ -1,6 +1,6 @@
 import hashlib,json,os,tempfile,threading,unittest
 from http.client import HTTPConnection
-from server import App,Handler,Store,ThreadingHTTPServer
+from .server import App,Handler,Store,ThreadingHTTPServer
 
 class Fake:
     key="test"
@@ -32,7 +32,7 @@ class Tests(unittest.TestCase):
     def test_health_status(self):
         self.c.request("GET","/health");r=self.c.getresponse();self.assertTrue(json.loads(r.read())["ok"])
     def test_provider_requires_https(self):
-        from server import Provider,ChatError
+        from .server import Provider,ChatError
         p=Provider({"CHAT_PROVIDER_URL":"http://bad","CHAT_PROVIDER_KEY":"x"})
         with self.assertRaises(ChatError):p.complete([])
 if __name__=="__main__":unittest.main()
