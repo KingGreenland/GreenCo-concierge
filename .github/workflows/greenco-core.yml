@@ -4,7 +4,7 @@ on:
     branches: [greenco-global-core-v1]
     paths:
       - "greenco_core/**"
-      - "tests/test_greenco_core.py"
+      - "tests/test_*.py"
       - ".github/workflows/greenco-core.yml"
   pull_request:
     branches: [feature/concierge-evolution-coordinator]
@@ -19,4 +19,4 @@ jobs:
       - name: Compile owned core
         run: python -m compileall -q greenco_core
       - name: Run deterministic unit tests
-        run: python -m unittest discover -s tests -p "test_greenco_core.py" -v
+        run: python -m unittest discover -s tests -p "test_*.py" -v
