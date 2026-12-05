@@ -169,6 +169,37 @@ class ConciergeCoordinationAITests(unittest.TestCase):
         self.assertIn("job-123", finding["finding"])
         self.assertIn("execution has not been claimed", finding["limitations"])
 
+    def test_coordinator_consults_shared_conversation_ai_with_same_bounded_history(self):
+        from unittest.mock import patch
+        from concierge_coordination_ai import build_chat_package
+        history = [
+            {"role": "user", "content": "The chat stopped responding."},
+            {"role": "assistant", "content": "I will inspect the coordinator path."}
+        ]
+        consultation = {
+            "status": "clarification",
+            "message": "This appears to concern the chat response path.",
+            "engine": "greenco-conversation-ai/test",
+            "understanding": {"intent": "explain", "confidence": 0.8},
+            "context_used": True
+        }
+        with patch("greenco_conversation_ai.respond", return_value=consultation) as shared_ai:
+            package = build_chat_package("Why did the chat stop?", history)
+        shared_ai.assert_called_once_with(
+            "Why did the chat stop?", conversation=history, current_path="/"
+        )
+        self.assertTrue(package["conversation_ai_access"]["enabled"])
+        self.assertEqual(package["conversation_ai_access"]["shared_context_turns"], 2)
+        self.assertEqual(
+            package["conversation_ai_access"]["final_answer_authority"], "master_concierge"
+        )
+        finding = next(
+            item for item in package["specialist_findings"]
+            if item["specialist"] == "shared_greenco_conversation_ai"
+        )
+        self.assertIn("advisory coordinator consultation", finding["limitations"].lower())
+        self.assertEqual(len(package["integrity_sha256"]), 64)
+
     def capacity_report(self, **updates):
         report = {
             "tested_capacity": 20, "active_workloads": 17, "queued_workloads": 3,
