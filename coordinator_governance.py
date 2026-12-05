@@ -40,6 +40,7 @@ def _string_list(value, field, maximum=100):
     return cleaned
 
 def ensure_schema():
+    database.initialize()
     with database.connection() as conn:
         conn.execute("""
             CREATE TABLE IF NOT EXISTS concierge_coordinator_governance (
@@ -115,7 +116,7 @@ def get_assignments():
         rows = conn.execute("""
             SELECT n.coordinator_id,n.display_name,n.domain,n.status,n.tested_capacity,
                    n.active_workloads,n.queued_workloads,
-                   COALESCE(g.max_active_workloads,n.tested_capacity) AS max_active_workloads,
+                   LEAST(COALESCE(g.max_active_workloads,n.tested_capacity),n.tested_capacity) AS max_active_workloads,
                    COALESCE(g.assigned_user_ids,'[]'::jsonb) AS assigned_user_ids,
                    COALESCE(g.allowed_domains,jsonb_build_array(n.domain)) AS allowed_domains,
                    g.updated_at
