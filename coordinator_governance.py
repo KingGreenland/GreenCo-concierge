@@ -242,6 +242,38 @@ def record_performance(coordinator_id, workload_id, domain, outcome, quality_sco
     result["recorded_at"]=result["recorded_at"].isoformat()
     return result
 
+def finish_workload(lease_id, outcome, quality_score=None, latency_ms=None, error_code=None, notes=None):
+    """Close a reserved workload once and append its measured result for evolution."""
+    lease_id = _uuid(lease_id, "lease_id")
+    if outcome not in {"completed", "failed", "cancelled", "reassigned"}:
+        raise GovernanceError("Unsupported workload outcome.")
+    if quality_score is not None and (isinstance(quality_score, bool) or not isinstance(quality_score, (int, float)) or not 0 <= quality_score <= 1):
+        raise GovernanceError("quality_score must be between 0 and 1.")
+    if latency_ms is not None and (isinstance(latency_ms, bool) or not isinstance(latency_ms, int) or latency_ms < 0):
+        raise GovernanceError("latency_ms must be a non-negative integer.")
+    if error_code is not None and (not isinstance(error_code, str) or len(error_code) > 80):
+        raise GovernanceError("error_code must be at most 80 characters.")
+    if notes is not None and (not isinstance(notes, str) or len(notes) > 500):
+        raise GovernanceError("notes must be at most 500 characters.")
+    ensure_schema()
+    with database.connection() as conn:
+        lease = conn.execute("""
+            UPDATE concierge_coordinator_workload_leases
+            SET status=%s, updated_at=NOW()
+            WHERE lease_id=%s AND status='active'
+            RETURNING coordinator_id,workload_id,member_id,domain
+        """, (outcome, lease_id)).fetchone()
+        if lease is None:
+            return {"recorded": False, "reason": "Lease is missing, expired, or already closed."}
+        conn.execute("""
+            INSERT INTO concierge_coordinator_performance
+                (record_id,coordinator_id,workload_id,member_id,domain,outcome,quality_score,latency_ms,error_code,notes)
+            VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+        """, (str(uuid.uuid4()), lease["coordinator_id"], lease["workload_id"], lease["member_id"],
+              lease["domain"], outcome, quality_score, latency_ms, error_code, notes))
+    return {"recorded": True, "lease_id": lease_id, "outcome": outcome}
+
+
 def performance_summary(limit=100):
     ensure_schema()
     if isinstance(limit,bool) or not isinstance(limit,int):
