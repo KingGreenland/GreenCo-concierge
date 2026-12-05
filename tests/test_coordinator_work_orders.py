@@ -10,16 +10,18 @@ class MemoryStore:
         self.rows = rows
         self.seen = set()
 
-    def claim_next(self, worker_id, domains, lease_seconds=180, capabilities_by_domain=None):
+    def claim_next(self, worker_id, domains, lease_seconds=180, capabilities_by_domain=None,
+                   minimum_capabilities_by_domain=None):
         ready = [
             row for row in self.rows
             if row["status"] in {"queued", "retry_wait"}
             and row["domain"] in domains
-            and (
-                capabilities_by_domain is None
-                or set(row.get("required_capabilities", [])).issubset(
-                    set(capabilities_by_domain.get(row["domain"], []))
-                )
+            and bool(row.get("required_capabilities", []))
+            and set(row.get("required_capabilities", [])).issubset(
+                set((capabilities_by_domain or {}).get(row["domain"], []))
+            )
+            and set((minimum_capabilities_by_domain or {}).get(row["domain"], [])).issubset(
+                set(row.get("required_capabilities", []))
             )
             and not row.get("requires_approval")
             and row.get("dependencies_ready", True)
@@ -47,6 +49,12 @@ class MemoryStore:
 
 
 def job(priority, created, domain="software", **kwargs):
+    defaults = {
+        "software": ["supervised_training"],
+        "research": ["evidence_staging", "conflict_detection", "discrepancy_assessment"],
+        "video": ["video_quality_analysis", "render_validation"],
+    }
+    kwargs.setdefault("required_capabilities", defaults.get(domain, []))
     return {
         "work_order_id": str(uuid.uuid4()), "domain": domain, "objective": "synthetic test",
         "priority": priority, "created": created, "attempts": 0, "max_attempts": 3,
@@ -146,15 +154,29 @@ class CoordinatorWorkerTests(unittest.TestCase):
         self.assertEqual(unsupported["status"], "queued")
         self.assertEqual(supported["status"], "completed")
 
-    def test_default_adapter_capability_map_is_explicit(self):
+    def test_default_adapter_capability_map_is_explicit_and_environment_aware(self):
+        from unittest.mock import patch
         from coordinator_work_orders import capability_report
-        report = capability_report()
+        with patch.dict("os.environ", {}, clear=True):
+            report = capability_report()
         self.assertTrue(report["required_capabilities_enforced_before_claim"])
+        self.assertTrue(report["adapter_minimum_capabilities_enforced"])
+        self.assertEqual(report["configured_adapter_domains"], ["research"])
         self.assertEqual(
-            report["adapter_capabilities"]["software"],
-            ["supervised_training"],
+            report["adapter_capabilities"]["research"],
+            ["evidence_staging", "conflict_detection", "discrepancy_assessment"],
         )
         self.assertFalse(report["worker_runtime_verified"])
+
+    def test_generic_work_order_without_declared_capabilities_is_not_claimed(self):
+        row = job(80, 1, domain="general")
+        store = MemoryStore([row])
+        worker = CoordinatorWorker(
+            store=store,
+            adapters={"software": lambda item: {"verified": True, "evidence_ref": "synthetic://test"}},
+        )
+        self.assertEqual(worker.run_once()["claimed"], 0)
+        self.assertEqual(row["status"], "queued")
 
     def test_approval_blocked_jobs_are_not_claimed(self):
         row = job(100, 1, requires_approval=True)
