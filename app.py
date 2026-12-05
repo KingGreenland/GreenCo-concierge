@@ -1825,7 +1825,7 @@ class Handler(BaseHTTPRequestHandler):
                 coordination_package = concierge_coordination_ai.build_chat_package(
                     payload.get("message", ""), payload.get("history", [])
                 )
-                coordinator_assignment = coordinator_governance.route_workload(
+                coordinator_assignment = concierge_coordination_ai.route_workload(
                     "member_support", member_id=member_id,
                     workload_id=coordination_package["package_id"]
                 )
