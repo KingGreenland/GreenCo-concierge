@@ -4335,14 +4335,20 @@ class Handler(BaseHTTPRequestHandler):
         print("%s - %s" % (self.address_string(), fmt % args))
 
 
-if __name__ == "__main__":
-    register_runtime_ai_status()
+def start_knowledge_background_tasks():
     try:
         import greenco_knowledge_bootstrap
         greenco_knowledge_bootstrap.run_if_enabled()
         greenco_knowledge_bootstrap.start_maintenance_loop()
     except Exception as exc:
         print("GreenCo knowledge bootstrap failed: " + type(exc).__name__, flush=True)
+
+
+if __name__ == "__main__":
+    register_runtime_ai_status()
+    if os.environ.get("RENDER_SERVICE_ID", "").strip() == "srv-dc9j8jou01pc73a9sa10":
+        threading.Thread(target=start_knowledge_background_tasks,
+                         name="greenco-knowledge-bootstrap", daemon=True).start()
     threading.Thread(
         target=coordinator_worker_loop,
         name="greenco-master-coordinator-worker",
