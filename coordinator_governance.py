@@ -13,6 +13,14 @@ import database
 class GovernanceError(ValueError):
     pass
 
+ALLOWED_DOMAINS = {"general", "security", "software", "program_creation", "research", "operations", "video", "member_support", "billing"}
+
+def _member_ids(value):
+    values = _string_list(value, "assigned_user_ids")
+    if any("@" in item or any(ch.isspace() for ch in item) for item in values):
+        raise GovernanceError("assigned_user_ids must contain opaque GreenCo IDs, not email addresses or names.")
+    return values
+
 def _uuid(value, field):
     try:
         return str(uuid.UUID(str(value)))
@@ -65,10 +73,12 @@ def configure_coordinator(coordinator_id, max_active_workloads, assigned_user_id
     coordinator_id = _uuid(coordinator_id, "coordinator_id")
     if isinstance(max_active_workloads, bool) or not isinstance(max_active_workloads, int) or not 1 <= max_active_workloads <= 500:
         raise GovernanceError("max_active_workloads must be an integer from 1 to 500.")
-    users = _string_list(assigned_user_ids, "assigned_user_ids")
+    users = _member_ids(assigned_user_ids)
     domains = _string_list(allowed_domains, "allowed_domains", 20)
     if not domains:
         raise GovernanceError("At least one allowed domain is required.")
+    if any(domain not in ALLOWED_DOMAINS for domain in domains):
+        raise GovernanceError("An allowed domain is not recognized by the coordinator registry.")
     with database.connection() as conn:
         node = conn.execute("SELECT tested_capacity FROM concierge_coordinator_nodes WHERE coordinator_id=%s", (coordinator_id,)).fetchone()
         if node is None:
@@ -120,7 +130,7 @@ def route_workload(domain, member_id=None, scope=None):
     if not isinstance(domain,str) or not domain.strip():
         raise GovernanceError("domain is required.")
     if member_id is not None:
-        member_id = _string_list([member_id],"member_id",1)[0]
+        member_id = _member_ids([member_id])[0]
     with database.connection() as conn:
         rows = conn.execute("""
             SELECT n.coordinator_id,n.domain,n.status,n.tested_capacity,n.active_workloads,
@@ -166,7 +176,7 @@ def record_performance(coordinator_id, workload_id, domain, outcome, quality_sco
     if latency_ms is not None and (isinstance(latency_ms,bool) or not isinstance(latency_ms,int) or latency_ms<0):
         raise GovernanceError("latency_ms must be a non-negative integer.")
     if member_id is not None:
-        member_id=_string_list([member_id],"member_id",1)[0]
+        member_id=_member_ids([member_id])[0]
     if error_code is not None and (not isinstance(error_code,str) or len(error_code)>80):
         raise GovernanceError("error_code must be at most 80 characters.")
     if notes is not None and (not isinstance(notes,str) or len(notes)>500):
