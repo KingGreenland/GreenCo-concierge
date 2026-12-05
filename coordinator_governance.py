@@ -231,6 +231,11 @@ def record_performance(coordinator_id, workload_id, domain, outcome, quality_sco
             VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
             RETURNING record_id,coordinator_id,workload_id,member_id,domain,outcome,quality_score,latency_ms,error_code,notes,recorded_at
         """,(record_id,coordinator_id,workload_id,member_id,domain,outcome,quality_score,latency_ms,error_code,notes)).fetchone()
+        conn.execute("""
+            UPDATE concierge_coordinator_workload_leases
+            SET status=%s,updated_at=NOW()
+            WHERE coordinator_id=%s AND workload_id=%s AND status='active'
+        """,(outcome,coordinator_id,workload_id))
     result=dict(row)
     for key in ("record_id","coordinator_id"):
         result[key]=str(result[key])
