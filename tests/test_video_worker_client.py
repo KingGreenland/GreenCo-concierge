@@ -22,6 +22,12 @@ class FakeResponse:
 
 
 class VideoWorkerClientTests(unittest.TestCase):
+    def test_master_worker_registers_video_domain_adapter(self):
+        from coordinator_work_orders import build_default_adapters
+        adapters = build_default_adapters()
+        self.assertIs(adapters["video"], client.dispatch_video_job)
+
+
     def setUp(self):
         self.env = patch.dict(os.environ, {
             "GREENCO_VIDEO_WORKER_URL": "https://video-worker.example",
