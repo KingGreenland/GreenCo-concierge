@@ -56,6 +56,7 @@ import central_federation_worker
 import finance_data
 import concierge_evolution_coordinator
 import concierge_coordination_ai
+import coordinator_governance
 import concierge_ai_bridge
 from dataclasses import asdict
 from program_creation_ai import ProgramRequestError, ProgramSafetyBlock, build_program_request, create_program_plan
@@ -1126,6 +1127,18 @@ class Handler(BaseHTTPRequestHandler):
                     self.json_response(200, concierge_coordination_ai.evaluate_coordination_network())
                 except Exception:
                     self.json_response(503, {"error": "Coordination network status is unavailable"})
+        elif path == "/api/admin/coordination/governance":
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+            else:
+                try:
+                    self.json_response(200, {
+                        "assignments": coordinator_governance.get_assignments(),
+                        "performance": coordinator_governance.performance_summary(),
+                        "master_retains_authority": True
+                    })
+                except Exception:
+                    self.json_response(503, {"error": "Coordinator governance records are unavailable"})
         elif path == "/api/email/status":
             self.json_response(200, {"service": "greenmail", "address_domain": "greenmail.com", "address_format": "username@greenmail.com", "providers": email_service.provider_status(), "send_policy": "member_recipient_grant_and_explicit_send_and_cost_confirmation", "mailbox_access": False})
         elif path == "/api/games/platforms":
@@ -1223,6 +1236,70 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(400, {"error": str(exc)})
             except Exception:
                 self.json_response(503, {"error": "Coordinator metrics could not be recorded"})
+            return
+        if path == "/api/admin/coordination/assign":
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            try:
+                payload = self.read_json(16000)
+                if not isinstance(payload, dict):
+                    raise coordinator_governance.GovernanceError("A coordinator assignment is required.")
+                result = coordinator_governance.configure_coordinator(
+                    payload.get("coordinator_id"), payload.get("max_active_workloads"),
+                    payload.get("assigned_user_ids", []), payload.get("allowed_domains", [])
+                )
+                self.json_response(200, {"coordinator": result, "master_retains_authority": True})
+            except coordinator_governance.GovernanceError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception:
+                self.json_response(503, {"error": "Coordinator assignment could not be saved"})
+            return
+        if path == "/api/admin/coordination/performance":
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            try:
+                payload = self.read_json(12000)
+                if not isinstance(payload, dict):
+                    raise coordinator_governance.GovernanceError("A performance record is required.")
+                result = coordinator_governance.record_performance(
+                    payload.get("coordinator_id"), payload.get("workload_id"),
+                    payload.get("domain"), payload.get("outcome"),
+                    payload.get("quality_score"), payload.get("latency_ms"),
+                    payload.get("member_id"), payload.get("error_code"), payload.get("notes")
+                )
+                self.json_response(201, {"record": result, "history_is_append_only": True})
+            except coordinator_governance.GovernanceError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception:
+                self.json_response(503, {"error": "Coordinator performance record could not be saved"})
+            return
+        if path == "/api/admin/coordination/route":
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            try:
+                payload = self.read_json(8000)
+                if not isinstance(payload, dict):
+                    raise coordinator_governance.GovernanceError("A workload routing request is required.")
+                result = coordinator_governance.route_workload(
+                    payload.get("domain"), payload.get("member_id"), payload.get("scope")
+                )
+                self.json_response(200, result)
+            except coordinator_governance.GovernanceError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception:
+                self.json_response(503, {"error": "Governed workload routing is unavailable"})
             return
         if path == "/api/admin/coordination/scale-request":
             if not self.same_origin_request():
