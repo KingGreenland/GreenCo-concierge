@@ -91,6 +91,9 @@ class NaiveBayesIntentModel:
         labels = sorted(self.class_docs)
         if not tokens or not labels:
             return Classification("unknown", 0.0, {})
+        # Naive Bayes can be falsely confident when nearly every input token is
+        # unseen. Discount confidence by the fraction grounded in its vocabulary.
+        known_coverage = sum(1 for token in tokens if token in self.vocabulary) / len(tokens)
         vocab_size = max(1, len(self.vocabulary))
         total_docs = sum(self.class_docs.values())
         log_scores = {}
@@ -105,7 +108,8 @@ class NaiveBayesIntentModel:
         total = sum(weights.values()) or 1.0
         probabilities = {k: v / total for k, v in weights.items()}
         winner = max(probabilities, key=probabilities.get)
-        return Classification(winner, probabilities[winner], probabilities)
+        calibrated_confidence = probabilities[winner] * known_coverage
+        return Classification(winner, calibrated_confidence, probabilities)
 
 def load_project_corpus() -> list[tuple[str, str]]:
     """Load only the checked-in, project-owned seed corpus; ignore malformed rows."""
