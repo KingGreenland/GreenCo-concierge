@@ -6,6 +6,7 @@ repository's reviewed internal Markdown library. It never downloads external URL
 """
 import json
 import os
+from pathlib import Path
 
 
 TEST_SERVICE_ID = "srv-dc9j8jou01pc73a9sa10"
@@ -46,6 +47,73 @@ def start_maintenance_loop() -> bool:
     return True
 
 
+
+def load_external_source_manifest() -> list[dict]:
+    """Load bounded source metadata only; never fetch or store external source bodies."""
+    path = Path(__file__).resolve().parent / "knowledge" / "external-source-metadata.json"
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(payload, dict) or payload.get("schema_version") != "1.0":
+        raise ValueError("External source metadata manifest has an unsupported schema.")
+    sources = payload.get("sources")
+    if not isinstance(sources, list) or not 1 <= len(sources) <= 100:
+        raise ValueError("External source metadata manifest must contain 1 to 100 entries.")
+    required = {"canonical_url", "title", "publisher", "source_type", "authority_level",
+                "jurisdiction_code", "version_label", "topics"}
+    for item in sources:
+        if not isinstance(item, dict) or not required.issubset(item):
+            raise ValueError("External source metadata entry is incomplete.")
+        if item.get("license_status") != "link_only" or item.get("review_status") != "pending":
+            raise ValueError("External source metadata must remain link-only and pending review.")
+        if item.get("metadata", {}).get("content_stored") is not False:
+            raise ValueError("External source manifest must not claim external content is stored.")
+        if not isinstance(item.get("topics"), list) or not item["topics"]:
+            raise ValueError("Each external source must have at least one topic key.")
+    return sources
+
+
+def register_external_source_metadata(matrix=None) -> dict:
+    """Register link-only source metadata and topic links; do not download source bodies."""
+    import database
+    if matrix is None:
+        import greenco_knowledge_matrix as matrix
+    sources = load_external_source_manifest()
+    valid_topics = {key for key, _title in matrix.TOPICS}
+    out = {"sources_seen": len(sources), "sources_registered": 0,
+           "topic_links_added": 0, "errors": []}
+    for item in sources:
+        try:
+            topics = [key for key in item["topics"] if key in valid_topics]
+            if not topics:
+                raise ValueError("No recognized topic keys.")
+            record = matrix.register_source(
+                canonical_url=item["canonical_url"],
+                title=item["title"],
+                publisher=item["publisher"],
+                source_type=item["source_type"],
+                authority_level=item["authority_level"],
+                jurisdiction_code=item["jurisdiction_code"],
+                version_label=item["version_label"],
+                license_status="link_only",
+                review_status="pending",
+                metadata=item.get("metadata", {}),
+            )
+            out["sources_registered"] += 1
+            with database.connection() as conn:
+                for topic in topics:
+                    result = conn.execute(
+                        """INSERT INTO knowledge_source_topics(source_id,topic_key,confidence)
+                           VALUES(%s::uuid,%s,1.0) ON CONFLICT(source_id,topic_key) DO NOTHING
+                           RETURNING source_id""",
+                        (record["source_id"], topic),
+                    ).fetchone()
+                    if result:
+                        out["topic_links_added"] += 1
+        except Exception as exc:
+            out["errors"].append({"title": str(item.get("title", "unknown"))[:160],
+                                  "error_code": type(exc).__name__})
+    return out
+
+
 def run_if_enabled() -> dict | None:
     if os.environ.get("RENDER_SERVICE_ID", "").strip() != TEST_SERVICE_ID:
         return None
@@ -62,6 +130,8 @@ def run_if_enabled() -> dict | None:
     print("GREENCO_KNOWLEDGE_BOOTSTRAP stage=matrix_schema_ready", flush=True)
     catalog.ensure_schema()
     print("GREENCO_KNOWLEDGE_BOOTSTRAP stage=catalog_schema_ready", flush=True)
+    source_metadata = register_external_source_metadata(matrix)
+    print("GREENCO_KNOWLEDGE_BOOTSTRAP stage=source_metadata_registered", flush=True)
     indexed = matrix.index_local_library()
     print("GREENCO_KNOWLEDGE_BOOTSTRAP stage=library_indexed", flush=True)
     status = matrix.matrix_status()
@@ -83,6 +153,7 @@ def run_if_enabled() -> dict | None:
             "matrix_results": len(matrix_hits),
             "catalog_results": len(catalog_hits),
         },
+        "external_source_metadata": source_metadata,
         "external_ingestion": "not_enabled",
     }
     # Keep startup logs compact: the complete maintenance event history is
@@ -99,6 +170,7 @@ def run_if_enabled() -> dict | None:
         "catalog_counts": maintenance.get("counts", {}),
         "taxonomy": report["taxonomy"],
         "retrieval_smoke": report["retrieval_smoke"],
+        "external_source_metadata": report["external_source_metadata"],
         "external_ingestion": report["external_ingestion"],
     }
     print("GREENCO_KNOWLEDGE_BOOTSTRAP " + json.dumps(compact, default=str, sort_keys=True), flush=True)
