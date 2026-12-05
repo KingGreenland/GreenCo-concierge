@@ -10,6 +10,8 @@ from typing import Any
 
 VERSION = "greenco-conversation-blend/0.1.0"
 
+from greenco_ai_self_reporting import track_activity
+
 def self_report():
     """Report this component's own declared implementation and runtime state."""
     from greenco_ai_self_reporting import submit
@@ -22,6 +24,16 @@ def self_report():
         current_activity="Loaded in the parent Concierge process; waiting for an invocation. This is not an independent worker.",
         evolution_notes="Optional additive composition of baseline conversation, local knowledge and symbolic reasoning.",
         evidence="Module import and self-report hook in feature branch feature/concierge-evolution-coordinator",
+        registration={
+            "ai_id": "greenco-conversation-blend",
+            "name": "GreenCo Conversation Blend",
+            "role": "Additive composition of conversation, knowledge, and symbolic reasoning",
+            "working_as": "Adds bounded context, local knowledge references, and symbolic reasoning metadata to the baseline Concierge response.",
+            "domain": "general",
+            "version": "greenco-conversation-blend/0.1.0",
+            "module_ref": "greenco_conversation_blend.py",
+            "capabilities": ["knowledge_references","reasoning_metadata","fallback"],
+        },
     )
 MAX_QUERY_CHARS = 1200
 
@@ -48,6 +60,17 @@ def _bounded_context(conversation: Any) -> dict:
     }
 
 
+@track_activity(
+    "greenco-conversation-blend",
+    registration={
+        "ai_id": "greenco-conversation-blend", "name": "GreenCo Conversation Blend",
+        "role": "Additive composition of conversation, knowledge, and symbolic reasoning", "working_as": "Adds bounded context, local knowledge references, and symbolic reasoning metadata to the baseline Concierge response.",
+        "domain": "general", "version": "greenco-conversation-blend/0.1.0",
+        "module_ref": "greenco_conversation_blend.py", "capabilities": ["knowledge_references","reasoning_metadata","fallback"],
+    },
+    working_as="Adds bounded context, local knowledge references, and symbolic reasoning metadata to the baseline Concierge response.",
+    location="greenco_conversation_blend.py",
+)
 def enrich(*, message: str, conversation: Any, response: dict) -> dict:
     """Attach optional local analysis while preserving baseline response semantics."""
     if not isinstance(response, dict):
@@ -130,3 +153,10 @@ def enrich(*, message: str, conversation: Any, response: dict) -> dict:
         "fallback": "baseline_response_preserved",
     }
     return response
+
+
+# Self-register immediately when this AI component is created/loaded.
+try:
+    self_report()
+except Exception as _registration_error:
+    print("GreenCo AI initial registration failed for greenco-conversation-blend: %s" % type(_registration_error).__name__)
