@@ -92,6 +92,18 @@ class ConciergeCoordinationAITests(unittest.TestCase):
         self.assertEqual(package["status"], "ready_with_gaps")
         self.assertGreaterEqual(len(package["information_gaps"]), 2)
 
+    def test_chat_package_is_ephemeral_context_with_request_and_history_sources(self):
+        from concierge_coordination_ai import build_chat_package
+        package = build_chat_package(
+            "Find the cause of this test failure.",
+            [{"role": "assistant", "content": "I will inspect the logs."}]
+        )
+        self.assertEqual(package["scope"], "member_concierge_chat")
+        self.assertEqual(package["executive_brief"]["source_count"], 2)
+        self.assertEqual(package["evidence"][0]["type"], "member_request")
+        self.assertEqual(package["evidence"][1]["type"], "member_report")
+        self.assertFalse(package["authority"]["automatic_external_actions_authorized"])
+
     def test_rejects_oversized_or_malformed_payloads(self):
         with self.assertRaises(CoordinationError):
             assemble_package({"task": "bad", "sources": "not a list"})
