@@ -205,7 +205,7 @@ def start_program_sandbox_job(run_id, owner_email, artifact_id, source_text):
 class Handler(BaseHTTPRequestHandler):
     def respond(self, status, content_type, body, no_store=False):
         request_path = urlparse(self.path).path
-        private_pages = {"/admin", "/admin/complaints", "/ip-clearance", "/concierge-widget", "/emergency-call", "/member"}
+        private_pages = {"/admin", "/admin/complaints", "/ip-clearance", "/concierge-widget", "/emergency-call", "/member", "/owner-app"}
         if content_type == "text/html" and request_path not in private_pages and "</body>" in body:
             body = body.replace(
                 "</body>",
