@@ -1,5 +1,6 @@
 """Environment factory for the GreenCo Coder; safe by default."""
 import os
+import math
 from .coder_service import AICoder
 from .policy import Policy
 from .providers.openai_compatible import OpenAICompatibleProvider
@@ -21,7 +22,7 @@ def build_coder_from_environment() -> AICoder:
         ceiling = float(os.getenv("GREENCO_MODEL_MAX_COST_USD", "0"))
     except ValueError as exc:
         raise ValueError("GREENCO_MODEL_MAX_COST_USD must be numeric") from exc
-    if ceiling < 0:
+    if not math.isfinite(ceiling) or ceiling < 0:
         raise ValueError("Model cost ceiling cannot be negative")
     if provider_is_paid and not paid_enabled:
         ceiling = 0.0
