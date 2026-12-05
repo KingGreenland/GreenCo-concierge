@@ -60,7 +60,7 @@ class VideoWorkerClientTests(unittest.TestCase):
         self.assertEqual(actual["artifact_ref"], result["artifact_ref"])
         request = open_url.call_args.args[0]
         self.assertEqual(request.full_url, "https://video-worker.example/v1/render")
-        self.assertTrue(request.get_header("X-greenco-signature"))
+        self.assertTrue(any(key.lower() == "x-greenco-signature" for key in request.headers))
 
     def test_missing_connection_fails_closed(self):
         with patch.dict(os.environ, {"GREENCO_VIDEO_WORKER_URL": "", "GREENCO_VIDEO_WORKER_SECRET": ""}):
