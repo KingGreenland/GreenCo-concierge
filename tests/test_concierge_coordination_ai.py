@@ -255,13 +255,26 @@ class ConciergeCoordinationAITests(unittest.TestCase):
              "quality_score": 0.995, "success_rate": 0.995, "error_rate": 0.005,
              "p95_latency_ms": 250, "assigned_scopes": ["software"]},
         ]
+        reservation = {"reservation_id": "22222222-2222-4222-8222-222222222222"}
         with (
             patch("concierge_coordination_ai.ensure_master_coordinator", return_value=nodes[0]),
             patch("database.list_coordinator_nodes", return_value=nodes),
+            patch("database.reserve_coordinator_workload", return_value=reservation) as reserve,
         ):
             result = route_workload("software", "software")
         self.assertTrue(result["assigned"])
         self.assertEqual(result["coordinator_id"], "child")
+        self.assertEqual(result["reservation_id"], reservation["reservation_id"])
+        reserve.assert_called_once_with("child", "software", "software")
+
+    def test_workload_lease_release_is_idempotent_and_validates_id(self):
+        from unittest.mock import patch
+        from concierge_coordination_ai import release_workload
+        with patch("database.release_coordinator_workload", return_value=None):
+            self.assertFalse(release_workload("22222222-2222-4222-8222-222222222222")["released"])
+        with self.assertRaises(CoordinationError):
+            release_workload("not-a-uuid")
+
 
     def test_coordinate_request_packages_creation_request_for_master_audit(self):
         from unittest.mock import patch
