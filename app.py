@@ -2134,7 +2134,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(503, {"error": str(exc)})
             except model_gateway.ModelGatewayError as exc:
                 self.json_response(502, {"error": str(exc)})
-            except Exception:
+            except Exception as exc:
+                report_master_concierge_activity("degraded", "app.py /api/temporary-concierge/chat", "Temporary chat request failed (%s)." % type(exc).__name__, "Chat handler exception")
                 self.json_response(503, {"error": "Temporary concierge service is unavailable"})
             return
         if path == "/api/member/concierge/chat":
@@ -2218,7 +2219,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.member_json_response(503, {"error": str(exc)})
             except model_gateway.ModelGatewayError as exc:
                 self.member_json_response(502, {"error": str(exc)})
-            except Exception:
+            except Exception as exc:
+                report_master_concierge_activity("degraded", "app.py /api/member/concierge/chat", "Member chat request failed (%s)." % type(exc).__name__, "Chat handler exception")
                 self.member_json_response(503, {"error": "Concierge service is temporarily unavailable"})
             return
         if path == "/api/member/concierge/handoff":
