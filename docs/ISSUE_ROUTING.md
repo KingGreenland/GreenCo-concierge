@@ -31,6 +31,16 @@ The package also includes `issue_routes` and a `routing_summary` so the administ
 | video | Video Evolution worker | Adapter client exists; remote worker availability must be verified |
 | member_support | GreenCo Conversation AI | Context support only; no separate member-support worker |
 | billing | Billing/compliance reviewer | No registered specialist worker adapter |
+| finance | Finance analyst / simulation reviewer | No registered finance specialist or simulation worker |
+| investment | Investment research and risk reviewer | No registered investment specialist worker |
+| payments | Payments integration and compliance reviewer | No registered payment specialist worker |
+| infrastructure | Infrastructure / database operations reviewer | No registered infrastructure specialist worker |
+| identity | Identity and access-control reviewer | No registered identity specialist worker |
+| creator | Creator Studio specialist | No registered creator specialist worker |
+| engineering | Engineering design reviewer | No registered engineering specialist worker |
+| manufacturing | Manufacturing and plant-systems reviewer | No registered manufacturing specialist worker |
+| legal | Legal and regulatory review | No registered legal specialist worker |
+| testing | Quality assurance and test reviewer | No registered QA specialist worker |
 
 ## Safety and execution gates
 
