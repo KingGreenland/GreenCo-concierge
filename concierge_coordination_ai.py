@@ -425,7 +425,7 @@ def _validate_capacity_report(report):
     return {**values, **scores}
 
 
-def record_coordinator_capacity(coordinator_id, report):
+def record_coordinator_capacity(coordinator_id, report, *, remote_authenticated=False):
     """Record benchmark and live load metrics; unhealthy coordinators are removed from routing."""
     import database
     try:
@@ -439,7 +439,9 @@ def record_coordinator_capacity(coordinator_id, report):
         metrics["status"] = "degraded"
     else:
         metrics["status"] = "active"
-    row = database.update_coordinator_metrics(str(coordinator_id), metrics)
+    row = database.update_coordinator_metrics(
+        str(coordinator_id), metrics, remote_authenticated=remote_authenticated
+    )
     if row is None:
         raise CoordinationError("Coordinator node was not found.")
     return _coordinator_node_dict(row)
