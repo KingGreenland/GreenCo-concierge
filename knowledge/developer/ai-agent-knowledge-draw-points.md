@@ -14,12 +14,12 @@
 
 These are separate gates. A code mapping is not proof of agent autonomy, continuous activity, or task competence.
 
-## Registered core AI components
+## Registered runtime identities (six AI components plus one test-service profile)
 
 | AI ID | Starting knowledge domains | Initial responsibility |
 |---|---|---|
 | `greenco-master-concierge` | AI agent engineering; operations reliability; business administration; customer delivery; records/cataloging; security/privacy | Intake, decomposition, specialist routing, project continuity, evidence and human approval |
-| `greenco-concierge-evolution-test` | Software engineering; cloud/web server operations; system administration; reliability; security/privacy | Isolated development, regression, release and deployment verification |
+| `greenco-concierge-evolution-test` | Software engineering; cloud/web server operations; system administration; reliability; security/privacy | Isolated test-service profile for development, regression, release and deployment verification; **not an independent AI model or agent** |
 | `greenco-conversation-ai` | Writing/communication; AI agent engineering; web design; customer delivery; security/privacy | User intent, conversational context, accessible communication and safe handling of untrusted input |
 | `greenco-reasoning-core` | Research/science; software engineering; AI agent engineering; safety/quality; law/compliance | Requirements, constraints, evidence evaluation, risk analysis and verification plans |
 | `greenco-conversation-blend` | Records/cataloging; databases; research/science; AI agent engineering; communication | Evidence synthesis, provenance, citations, taxonomy and conflict-aware responses |
@@ -51,7 +51,7 @@ These are separate gates. A code mapping is not proof of agent autonomy, continu
 
 ## Current implementation boundary
 
-The first implementation provides a callable mapping and bounded retrieval helper. It is **not yet runtime-wired into every agent module**. The seven core identities are catalogued in `greenco_ai_registry.py`; this mapping is keyed to those exact IDs. Runtime wiring and per-agent task tests are required before any agent can be described as having completed its evolution starting stage.
+The first implementation provides a callable mapping and bounded retrieval helper. Six entries map to AI components; the seventh is the isolated test-service profile used to verify the retrieval path. The helper is callable and the test bootstrap exercised every registered identity, but it is **not yet runtime-wired into every AI module's ordinary task path**. The seven core identities are catalogued in `greenco_ai_registry.py`; this mapping is keyed to those exact IDs. Runtime wiring and per-agent task tests are required before any agent can be described as having completed its evolution starting stage.
 
 The retrieval helper prefers PostgreSQL full-text search when the database is reachable and falls back to the checked-in local Markdown library. The current local indexer only scans Markdown files directly inside `knowledge/developer`; it does not recursively crawl the repository or download external sources.
 
