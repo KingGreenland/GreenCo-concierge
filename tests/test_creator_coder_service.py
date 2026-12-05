@@ -110,6 +110,15 @@ class ProgramCreatorCoderServiceTests(unittest.TestCase):
         self.assertEqual(result.task_result.status, "failed")
         self.assertFalse(result.coder_run.verification.tests_passed)
 
+    def test_high_risk_creator_task_is_staged_before_model_generation(self):
+        payload = self.payload()
+        payload["description"] = "A high-risk production integration task."
+        result = self.service.create_and_test(payload)
+        self.assertEqual(result.task_result.status, "staged")
+        self.assertIn("high-risk task requires explicit human approval", result.task_result.summary.lower())
+        self.assertEqual(self.provider.calls, 0)
+        self.assertIsNone(result.coder_run)
+
     def test_external_model_processing_requires_explicit_approval(self):
         payload = self.payload()
         payload["provider_processing_approved"] = False
