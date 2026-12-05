@@ -57,9 +57,13 @@ def run_if_enabled() -> dict | None:
     import greenco_knowledge_matrix as matrix
     import greenco_knowledge_catalog as catalog
 
+    print("GREENCO_KNOWLEDGE_BOOTSTRAP stage=database_ready", flush=True)
     matrix.ensure_schema()
+    print("GREENCO_KNOWLEDGE_BOOTSTRAP stage=matrix_schema_ready", flush=True)
     catalog.ensure_schema()
+    print("GREENCO_KNOWLEDGE_BOOTSTRAP stage=catalog_schema_ready", flush=True)
     indexed = matrix.index_local_library()
+    print("GREENCO_KNOWLEDGE_BOOTSTRAP stage=library_indexed", flush=True)
     status = matrix.matrix_status()
     maintenance = catalog.maintenance_report(limit=20)
     report = {
