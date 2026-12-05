@@ -23,6 +23,19 @@ class KnowledgeCatalogTests(unittest.TestCase):
         results = catalog.category_suggestions("knowledge catalog metadata and retention")
         self.assertTrue(any(item["category"] == "records_cataloging" for item in results))
 
+    def test_requested_subject_domains_have_classification_rules(self):
+        cases = {
+            "safety_quality_environment": "machine guarding lockout hazardous energy",
+            "accounting_ledger": "ledger reconciliation cash flow",
+            "writing_communication": "technical writing plain language",
+            "customer_delivery": "customer acceptance criteria handoff",
+            "greenco_domain": "recycling campus material recovery",
+        }
+        for expected, text in cases.items():
+            with self.subTest(expected=expected):
+                results = catalog.category_suggestions(text)
+                self.assertTrue(any(item["category"] == expected for item in results))
+
     def test_category_engine_handles_empty_and_invalid_input(self):
         self.assertEqual(catalog.category_suggestions(""), [])
         self.assertEqual(catalog.category_suggestions(None), [])
