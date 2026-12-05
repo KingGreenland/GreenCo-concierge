@@ -49,6 +49,28 @@ class GreenCoAIRegistryPostgresTests(unittest.TestCase):
         self.assertEqual(current["working_as"], "Tests durable AI self-report communication with PostgreSQL.")
         self.assertTrue(any(event["event_type"] == "self_report" for event in events))
 
+    def test_schema_migrates_legacy_event_constraint_to_allow_self_reports(self):
+        with database.connection() as conn:
+            conn.execute("ALTER TABLE greenco_ai_registry_events DROP CONSTRAINT IF EXISTS greenco_ai_registry_events_event_type_check")
+            conn.execute("""ALTER TABLE greenco_ai_registry_events
+                ADD CONSTRAINT greenco_ai_registry_events_event_type_check
+                CHECK (event_type IN ('created','availability_changed','details_updated','heartbeat'))""")
+        previous = registry._SCHEMA_READY_DATABASE_URL
+        registry._SCHEMA_READY_DATABASE_URL = None
+        try:
+            registry.ensure_schema()
+        finally:
+            registry._SCHEMA_READY_DATABASE_URL = previous
+        with database.connection() as conn:
+            row = conn.execute("""
+                SELECT pg_get_constraintdef(oid) AS definition
+                FROM pg_constraint
+                WHERE conrelid='greenco_ai_registry_events'::regclass
+                  AND conname='greenco_ai_registry_events_event_type_check'
+            """).fetchone()
+        self.assertIsNotNone(row)
+        self.assertIn("self_report", row["definition"])
+
     def test_schema_migration_is_idempotent_and_allows_self_report_events(self):
         registry.ensure_schema()
         registry.ensure_schema()
