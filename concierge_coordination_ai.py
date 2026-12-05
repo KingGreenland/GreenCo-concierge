@@ -459,7 +459,8 @@ def evaluate_coordination_network():
             })
             continue
         capacity = max(1, int(node["tested_capacity"]))
-        utilization = node["active_workloads"] / capacity
+        observed_active = max(node["active_workloads"], node.get("reported_active_workloads", 0))
+        utilization = observed_active / capacity
         if utilization >= SCALE_UTILIZATION_THRESHOLD or node["queued_workloads"] > 0:
             healthy = (
                 node["quality_score"] >= MIN_SCALE_QUALITY
@@ -560,12 +561,12 @@ def route_workload(domain, scope=None):
         if node["status"] == "active"
         and (node["domain"] in {domain, "general"})
         and (scope is None or scope in node["assigned_scopes"] or node["domain"] == "general")
-        and node["active_workloads"] < node["tested_capacity"]
+        and max(node["active_workloads"], node.get("reported_active_workloads", 0)) < node["tested_capacity"]
     ]
     if not candidates:
         return {"assigned": False, "reason": "No healthy coordinator has verified spare capacity.", "master_coordinator_id": network["master_coordinator_id"]}
     candidates.sort(key=lambda node: (
-        node["active_workloads"] / max(1, node["tested_capacity"]),
+        max(node["active_workloads"], node.get("reported_active_workloads", 0)) / max(1, node["tested_capacity"]),
         node["p95_latency_ms"], -node["quality_score"]
     ))
     import database
@@ -578,7 +579,7 @@ def route_workload(domain, scope=None):
                 "assigned": True, "coordinator_id": selected["coordinator_id"],
                 "reservation_id": str(reservation["reservation_id"]),
                 "domain": selected["domain"], "tested_capacity": selected["tested_capacity"],
-                "available_capacity": max(0, selected["tested_capacity"] - selected["active_workloads"] - 1),
+                "available_capacity": max(0, selected["tested_capacity"] - max(selected["active_workloads"], selected.get("reported_active_workloads", 0)) - 1),
                 "master_coordinator_id": network["master_coordinator_id"],
                 "lease_status": "active"
             }
