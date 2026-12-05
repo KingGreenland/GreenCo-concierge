@@ -954,6 +954,24 @@ class Handler(BaseHTTPRequestHandler):
                 self.respond(200, "text/html", page)
             except OSError:
                 self.respond(500, "text/plain", "Funding and Markets page unavailable")
+        elif path == "/owner-app":
+            try:
+                page = (ROOT / "owner-app.html").read_text(encoding="utf-8")
+                self.respond(200, "text/html", page, no_store=True)
+            except OSError:
+                self.respond(500, "text/plain", "Owner app unavailable", no_store=True)
+        elif path == "/owner-app.webmanifest":
+            try:
+                manifest = (ROOT / "owner-app.webmanifest").read_text(encoding="utf-8")
+                self.respond(200, "application/manifest+json", manifest, no_store=True)
+            except OSError:
+                self.respond(500, "application/json", '{"error":"Owner app manifest unavailable"}', no_store=True)
+        elif path == "/owner-app-icon.svg":
+            try:
+                icon = (ROOT / "owner-app-icon.svg").read_text(encoding="utf-8")
+                self.respond(200, "image/svg+xml", icon, no_store=True)
+            except OSError:
+                self.respond(500, "text/plain", "Owner app icon unavailable", no_store=True)
         elif path == "/admin":
             try:
                 page = (ROOT / "admin.html").read_text(encoding="utf-8")
