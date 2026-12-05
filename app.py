@@ -1279,18 +1279,10 @@ class Handler(BaseHTTPRequestHandler):
             if not self.authorized():
                 self.json_response(401, {"error": "Administrator authentication required"})
                 return
-            try:
-                payload = self.read_json(12000)
-                if not isinstance(payload, dict):
-                    raise concierge_coordination_ai.CoordinationError("A candidate ID and validation report are required.")
-                result = concierge_coordination_ai.commit_child_coordinator(
-                    payload.get("coordinator_id"), "master_concierge", payload.get("validation_report")
-                )
-                self.json_response(200, result)
-            except concierge_coordination_ai.CoordinationError as exc:
-                self.json_response(400, {"error": str(exc)})
-            except Exception:
-                self.json_response(503, {"error": "Candidate coordinator could not be committed"})
+            self.json_response(
+                409,
+                {"error": "Master Concierge approval is not available through the administrator endpoint; the candidate remains paused."}
+            )
             return
         if path == "/api/admin/coordination/remote-credentials":
             if not self.same_origin_request():
