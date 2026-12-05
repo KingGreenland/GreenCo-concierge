@@ -106,7 +106,7 @@ class CoordinatorNetworkPostgresTests(unittest.TestCase):
         self.assertTrue(coordinator_governance.authenticate_remote_report(
             child_id, headers, "POST", path, raw_body
         ))
-        updated = concierge_coordination_ai.record_coordinator_capacity(child_id, self.capacity(tested_capacity=5))
+        updated = concierge_coordination_ai.record_coordinator_capacity(child_id, self.capacity(tested_capacity=5), remote_authenticated=True)
         self.assertEqual(updated["tested_capacity"], 5)
         self.assertEqual(updated["runtime_mode"], "remote_connected")
 
