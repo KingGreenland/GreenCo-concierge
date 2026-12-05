@@ -275,6 +275,7 @@ class CoordinatorWorker:
         self.worker_id = worker_id or ("coordinator-" + uuid.uuid4().hex[:12])
         if isinstance(max_concurrency, bool) or not isinstance(max_concurrency, int) or not 1 <= max_concurrency <= 20:
             raise WorkOrderError("max_concurrency must be between 1 and 20.")
+        self.max_concurrency = max_concurrency
 
     def run_once(self, batch_size: int = 10) -> dict:
         if isinstance(batch_size, bool) or not isinstance(batch_size, int) or not 1 <= batch_size <= 100:
