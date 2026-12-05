@@ -82,6 +82,8 @@ class CoderTests(unittest.TestCase):
 
     def test_provider_response_contract_builds_proposal(self):
         provider = Mock()
+        from types import SimpleNamespace
+        provider.capabilities = SimpleNamespace(paid=False)
         provider.generate.return_value = {"objective":"Create module","files":{"src/new.py":"VALUE=1"},
                                           "test_commands":["python -m unittest"],"risk":"low"}
         coder = AICoder(provider=provider, sandbox=Mock(), policy=Policy())
