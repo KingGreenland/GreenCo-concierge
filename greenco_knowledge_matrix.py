@@ -98,7 +98,7 @@ def ensure_schema():
     _SCHEMA_READY=url
 
 def register_source(*,canonical_url,title,publisher=None,source_type="reference",authority_level="secondary",jurisdiction_code=None,version_label=None,license_status="link_only",review_status="pending",metadata=None):
-    url=_url(canonical_url); title=_text(title,"title",500); publisher=_text(publisher,"publisher",240,False)
+    url=_url(canonical_url); title=_text(title,"title",500); publisher=_text(publisher,"publisher",240,False); version_label=_text(version_label or "unspecified","version_label",120)
     if authority_level not in {"primary","official_guidance","standards","secondary","community"}: raise KnowledgeMatrixError("Unsupported authority level.")
     if license_status not in {"link_only","approved_storage","public_domain","internal","restricted","unknown"}: raise KnowledgeMatrixError("Unsupported license status.")
     if review_status not in {"pending","approved","rejected","superseded","withdrawn"}: raise KnowledgeMatrixError("Unsupported review status.")
@@ -153,18 +153,25 @@ def search(query,*,limit=5,jurisdiction_code=None):
     if isinstance(limit,bool) or not isinstance(limit,int) or not 1<=limit<=20: raise KnowledgeMatrixError("limit must be between 1 and 20.")
     ensure_schema()
     with database.connection() as c:
-        rows=c.execute("""SELECT c.chunk_id::text AS chunk_id,c.chunk_text,d.title,s.source_id::text AS source_id,s.canonical_url,s.publisher,s.authority_level,s.jurisdiction_code,s.version_label,s.retrieved_at
+        rows=c.execute("""WITH RECURSIVE jurisdiction_scope(code,parent_code) AS (
+    SELECT jurisdiction_code,parent_code FROM knowledge_jurisdictions WHERE jurisdiction_code=%s
+    UNION ALL
+    SELECT j.jurisdiction_code,j.parent_code FROM knowledge_jurisdictions j
+    JOIN jurisdiction_scope p ON j.jurisdiction_code=p.parent_code
+)
+SELECT c.chunk_id::text AS chunk_id,c.chunk_text,d.title,s.source_id::text AS source_id,s.canonical_url,s.publisher,s.authority_level,s.jurisdiction_code,s.version_label,s.retrieved_at
 FROM knowledge_chunks c JOIN knowledge_documents d ON d.document_id=c.document_id JOIN knowledge_sources s ON s.source_id=d.source_id
 WHERE d.document_status='active' AND s.review_status='approved'
-AND (s.jurisdiction_code IS NULL OR %s IS NULL OR s.jurisdiction_code=%s OR s.jurisdiction_code='GLOBAL')
-ORDER BY s.authority_level,s.retrieved_at DESC LIMIT 500""",(jurisdiction_code,jurisdiction_code)).fetchall()
+AND (s.jurisdiction_code IS NULL OR %s IS NULL OR s.jurisdiction_code='GLOBAL' OR s.jurisdiction_code IN (SELECT code FROM jurisdiction_scope))
+ORDER BY CASE s.authority_level WHEN 'primary' THEN 1 WHEN 'official_guidance' THEN 2 WHEN 'standards' THEN 3 WHEN 'secondary' THEN 4 WHEN 'community' THEN 5 ELSE 6 END,s.retrieved_at DESC LIMIT 500""",(jurisdiction_code,jurisdiction_code)).fetchall()
     ranked=[]
     for r in rows:
         toks=_tokens(r["chunk_text"]); counts={t:toks.count(t) for t in terms}; matched=[t for t,n in counts.items() if n]
         if not matched: continue
-        score=sum(min(counts[t],4) for t in matched)+2*len(matched)/len(terms)
+        authority_bonus={"primary":5,"official_guidance":4,"standards":3,"secondary":1,"community":0}.get(r["authority_level"],0)
+        score=sum(min(counts[t],4) for t in matched)+2*len(matched)/len(terms)+authority_bonus
         ranked.append({"title":r["title"],"excerpt":r["chunk_text"][:1200],"source":r["canonical_url"],"publisher":r["publisher"],"authority_level":r["authority_level"],"jurisdiction_code":r["jurisdiction_code"],"version":r["version_label"],"retrieved_at":r["retrieved_at"].isoformat(),"source_id":r["source_id"],"chunk_id":r["chunk_id"],"score":round(score,3),"matched_terms":matched})
-    ranked.sort(key=lambda x:(-x["score"],x["authority_level"],x["source"]))
+    ranked.sort(key=lambda x:(-x["score"],x["source"]))
     return ranked[:limit]
 
 def create_research_task(query,*,jurisdiction_code=None,requested_by="system",priority=50):
