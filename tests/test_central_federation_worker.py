@@ -130,6 +130,18 @@ class CentralFederationWorkerTests(unittest.TestCase):
             "attempts": 1, "max_attempts": 8,
         }
 
+    def test_federation_worker_retries_after_transient_database_failure(self):
+        with (
+            patch.dict("os.environ", {worker.WORKER_ENABLED_ENV: "true"}),
+            patch.object(worker, "initialize", side_effect=[RuntimeError("temporary"), None]) as initialize,
+            patch.object(worker, "run_once", return_value={}) as run_once,
+            patch.object(worker.time, "sleep", side_effect=[None, KeyboardInterrupt]),
+        ):
+            with self.assertRaises(KeyboardInterrupt):
+                worker.run_forever(interval_seconds=5)
+        self.assertEqual(initialize.call_count, 2)
+        self.assertEqual(run_once.call_count, 1)
+
     def test_validate_delivery_normalizes_and_rejects_unknown_fields(self):
         clean = worker.validate_delivery(self.company_id, self.payload)
         self.assertEqual(clean["message_id"], self.message_id)
