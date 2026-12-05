@@ -75,6 +75,7 @@ def ensure_schema():
                 ai_id VARCHAR(80) PRIMARY KEY,
                 name VARCHAR(160) NOT NULL,
                 role VARCHAR(240) NOT NULL,
+                working_as VARCHAR(500) NOT NULL DEFAULT 'Function not yet declared',
                 domain VARCHAR(40) NOT NULL DEFAULT 'general',
                 version VARCHAR(80),
                 module_ref VARCHAR(240),
@@ -102,6 +103,7 @@ def ensure_schema():
             )
         """)
         conn.execute("ALTER TABLE greenco_ai_registry ADD COLUMN IF NOT EXISTS current_status JSONB NOT NULL DEFAULT '{}'::jsonb")
+        conn.execute("ALTER TABLE greenco_ai_registry ADD COLUMN IF NOT EXISTS working_as VARCHAR(500) NOT NULL DEFAULT 'Function not yet declared'")
         conn.execute("ALTER TABLE greenco_ai_registry_events ADD COLUMN IF NOT EXISTS report_payload JSONB NOT NULL DEFAULT '{}'::jsonb")
         conn.execute("ALTER TABLE greenco_ai_registry_events DROP CONSTRAINT IF EXISTS greenco_ai_registry_events_event_type_check")
         conn.execute("""ALTER TABLE greenco_ai_registry_events ADD CONSTRAINT greenco_ai_registry_events_event_type_check CHECK (event_type IN ('created','availability_changed','details_updated','heartbeat','self_report'))""")
@@ -115,6 +117,7 @@ def register_ai(item):
     ai_id = _ai_id(item.get("ai_id"))
     name = _text(item.get("name"), "name")
     role = _text(item.get("role"), "role", 240)
+    working_as = _text(item.get("working_as", role), "working_as", 500)
     domain = _text(item.get("domain", "general"), "domain", 40)
     version = _text(item.get("version"), "version", 80, required=False)
     module_ref = _text(item.get("module_ref"), "module_ref", 240, required=False)
@@ -130,11 +133,11 @@ def register_ai(item):
             previous = existing["availability"]
             conn.execute("""
                 UPDATE greenco_ai_registry
-                SET name=%s, role=%s, domain=%s, version=%s, module_ref=%s,
+                SET name=%s, role=%s, working_as=%s, domain=%s, version=%s, module_ref=%s,
                     capabilities=%s::jsonb, availability=%s, availability_note=%s,
                     updated_at=NOW()
                 WHERE ai_id=%s
-            """, (name, role, domain, version, module_ref,
+            """, (name, role, working_as, domain, version, module_ref,
                   json.dumps(capabilities), availability, note, ai_id))
             event_type = "availability_changed" if previous != availability else "details_updated"
             conn.execute("""
@@ -145,9 +148,9 @@ def register_ai(item):
         else:
             conn.execute("""
                 INSERT INTO greenco_ai_registry
-                    (ai_id,name,role,domain,version,module_ref,capabilities,availability,availability_note)
-                VALUES (%s,%s,%s,%s,%s,%s,%s::jsonb,%s,%s)
-            """, (ai_id, name, role, domain, version, module_ref,
+                    (ai_id,name,role,working_as,domain,version,module_ref,capabilities,availability,availability_note)
+                VALUES (%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s,%s)
+            """, (ai_id, name, role, working_as, domain, version, module_ref,
                   json.dumps(capabilities), availability, note))
             conn.execute("""
                 INSERT INTO greenco_ai_registry_events
@@ -222,6 +225,7 @@ def report_self_status(ai_id, report):
         "implementation_state": implementation,
         "current_location": _text(report.get("current_location", "unknown"), "current_location", 240),
         "current_activity": _text(report.get("current_activity", "not reported"), "current_activity", 500),
+        "working_as": _text(report.get("working_as", "Function not yet declared"), "working_as", 500),
         "evolution_notes": _text(report.get("evolution_notes", ""), "evolution_notes", 500, required=False) or "",
         "reported_by": _text(report.get("reported_by", ai_id), "reported_by", 80),
         "evidence": _text(report.get("evidence", "module self-report"), "evidence", 240),
@@ -299,6 +303,7 @@ def list_events(ai_id=None, limit=200):
 CORE_AI_COMPONENTS = (
     {
         "ai_id": "greenco-master-concierge",
+        "working_as": "Coordinates user requests, delegates work to specialist AIs, maintains project continuity, and presents verified results to the human administrator.",
         "name": "GreenCo Master Concierge",
         "role": "Primary GreenCo user-facing concierge and authority owner",
         "domain": "operations",
@@ -307,6 +312,7 @@ CORE_AI_COMPONENTS = (
     },
     {
         "ai_id": "greenco-concierge-evolution-test",
+        "working_as": "Runs the isolated development copy of the Concierge for feature testing, regression checks, and deployment verification.",
         "name": "GreenCo Concierge Evolution Test",
         "role": "Isolated test deployment of the Concierge for development and verification",
         "domain": "testing",
@@ -315,6 +321,7 @@ CORE_AI_COMPONENTS = (
     },
     {
         "ai_id": "greenco-conversation-ai",
+        "working_as": "Interprets user messages, identifies intent, maintains conversational context, and generates responses using GreenCo-owned logic.",
         "name": "GreenCo Conversation AI",
         "role": "GreenCo-owned conversational intent and response engine",
         "domain": "general",
@@ -324,6 +331,7 @@ CORE_AI_COMPONENTS = (
     },
     {
         "ai_id": "greenco-reasoning-core",
+        "working_as": "Breaks requests into steps, checks constraints and risks, builds verification plans, and supplies structured reasoning support.",
         "name": "GreenCo Reasoning Core",
         "role": "Deterministic planning, constraints, risks, and verification",
         "domain": "general",
@@ -333,6 +341,7 @@ CORE_AI_COMPONENTS = (
     },
     {
         "ai_id": "greenco-conversation-blend",
+        "working_as": "Combines conversational output, knowledge references, and symbolic reasoning into a coordinated response.",
         "name": "GreenCo Conversation Blend",
         "role": "Additive composition of conversation, knowledge, and symbolic reasoning",
         "domain": "general",
@@ -342,6 +351,7 @@ CORE_AI_COMPONENTS = (
     },
     {
         "ai_id": "greenco-coordination-ai",
+        "working_as": "Stages evidence, identifies conflicting information, and prepares advisory coordination recommendations for the Master Concierge.",
         "name": "GreenCo Coordination AI",
         "role": "Evidence staging and advisory coordination for the master Concierge",
         "domain": "operations",
@@ -350,6 +360,7 @@ CORE_AI_COMPONENTS = (
     },
     {
         "ai_id": "greenco-master-control",
+        "working_as": "Enforces coordination boundaries, preserves human authority, and provides master-control and degraded-mode fallback logic.",
         "name": "GreenCo Master Control",
         "role": "Master Concierge coordination packet and authority-boundary layer",
         "domain": "operations",
