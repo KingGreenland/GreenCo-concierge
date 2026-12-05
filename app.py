@@ -1543,6 +1543,29 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlparse(self.path).path.rstrip("/")
+        if path == "/api/admin/knowledge/index-local-library":
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            if not database.database_url():
+                self.json_response(503, {"error": "Knowledge matrix database is not configured"})
+                return
+            if rate_limited(self.client_address[0], bucket_name="knowledge-index", maximum=3):
+                self.json_response(429, {"error": "Knowledge indexing limit reached"})
+                return
+            try:
+                import greenco_knowledge_matrix
+                result = greenco_knowledge_matrix.index_local_library()
+                self.json_response(200 if not result["errors"] else 207, {
+                    "indexing": result,
+                    "message": "Internal knowledge library indexing finished; review the counts and errors before queueing external research."
+                })
+            except Exception:
+                self.json_response(503, {"error": "Knowledge library indexing could not complete"})
+            return
         if path == "/api/admin/coordination/worker-control":
             if not self.same_origin_request():
                 self.json_response(403, {"error": "Cross-origin request rejected"})
