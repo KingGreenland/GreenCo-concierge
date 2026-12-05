@@ -379,6 +379,8 @@ def enqueue_discrepancy_assessment(payload, *, approved=False, source="master_co
     import concierge_evolution_coordinator
     from coordinator_work_orders import enqueue_work_order
 
+    if not isinstance(approved, bool):
+        raise CoordinationError("approved must be a boolean.")
     preview = concierge_evolution_coordinator.assess_discrepancies(payload)
     ranked = preview.get("ranked_discrepancies", [])
     priority = 50
@@ -392,7 +394,7 @@ def enqueue_discrepancy_assessment(payload, *, approved=False, source="master_co
         priority=priority,
         payload=payload,
         idempotency_key=idempotency_key,
-        requires_approval=not bool(approved),
+        requires_approval=not approved,
     )
     return {
         "work_order": order,
