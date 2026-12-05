@@ -1358,7 +1358,17 @@ class Handler(BaseHTTPRequestHandler):
             if not self.authorized():
                 self.json_response(401, {"error": "Administrator authentication required"})
             elif not database.database_url():
-                self.json_response(503, {"error": "Coordinator work-order database is not configured"})
+                self.json_response(200, {
+                    "queue": {"status_counts": {}, "oldest_pending_age_seconds": 0},
+                    "persistence": "not_configured",
+                    "worker_capabilities": {
+                        **coordinator_work_orders.capability_report(),
+                        "in_process_poller_enabled_by_environment": _COORDINATOR_WORKER_ENABLED.is_set(),
+                    },
+                    "coordinator_control": coordinator_worker_control_status(),
+                    "federation_worker": central_federation_worker.capability_report(),
+                    "queue_error": "Coordinator work-order database is not configured",
+                })
             else:
                 try:
                     coordinator_work_orders.initialize()
@@ -1511,6 +1521,9 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(400, {"error": "Send active: true or active: false."})
                 return
             if payload["active"]:
+                if not database.database_url():
+                    self.json_response(503, {"error": "Cannot activate the coordinator until its work-order database is configured."})
+                    return
                 _COORDINATOR_WORKER_ENABLED.set()
                 self.json_response(200, {"coordinator_control": coordinator_worker_control_status(),
                                          "message": "Coordinator activated; it will begin claiming supported work."})
