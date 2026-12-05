@@ -168,7 +168,7 @@ class BrowserSmokeTests(unittest.TestCase):
         expect(self.page.locator("#result")).to_contain_text("planning_only", timeout=5000)
         result = self.page.locator("#result").inner_text()
         self.assertIn('"live_bid_collection": false', result)
-        self.assertIn('"award_authorized": false', result)
+        self.assertIn('"automated_award": false', result)
         self.assertIn('"payment_or_escrow": false', result)
 
     def test_program_studio_async_sandbox_run_can_be_cancelled_in_browser(self):
@@ -246,7 +246,7 @@ class BrowserSmokeTests(unittest.TestCase):
         )
         self.assertGreaterEqual(status_calls["count"], 2)
         self.assertEqual(cancel_calls["count"], 1)
-        self.assertTrue(self.page.locator("#gc-cancel-test").is_hidden())
+        expect(self.page.locator("#gc-cancel-test")).to_be_hidden(timeout=5000)
         self.assertTrue(self.page.locator("#gc-test-source").is_enabled())
 
     def test_mobile_viewport_has_no_horizontal_overflow(self):
