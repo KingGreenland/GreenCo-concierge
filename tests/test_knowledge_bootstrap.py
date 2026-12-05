@@ -44,6 +44,9 @@ class KnowledgeBootstrapTests(unittest.TestCase):
             def fetchone(self):
                 return None
 
+            def fetchall(self):
+                return []
+
         class FakeConnection:
             def execute(self, *args, **kwargs):
                 return FakeCursor()
@@ -87,6 +90,11 @@ class KnowledgeBootstrapTests(unittest.TestCase):
         self.assertEqual(result["retrieval_smoke"]["catalog_results"], 1)
         self.assertEqual(result["external_source_metadata"]["sources_registered"], 47)
         self.assertEqual(result["external_source_metadata"]["errors"], [])
+        self.assertEqual(result["subject_retrieval_smoke"]["total"], 21)
+        self.assertEqual(result["subject_retrieval_smoke"]["passed"], 21)
+        self.assertEqual(result["agent_drawpoint_smoke"]["total"], 7)
+        self.assertEqual(result["agent_drawpoint_smoke"]["passed"], 7)
+        self.assertEqual(result["catalog_diagnostics"]["uncategorized_documents"], [])
         self.assertEqual(result["external_ingestion"], "not_enabled")
 
 
