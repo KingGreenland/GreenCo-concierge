@@ -71,7 +71,7 @@ class ConciergeApiTests(unittest.TestCase):
         self.assertEqual(status, 200)
         result = json.loads(body)
         self.assertEqual(result["status"], "reasoned")
-        self.assertEqual(result["engine"], "greenco-reasoning-core/0.2.0")
+        self.assertEqual(result["engine"], "greenco-reasoning-core/0.3.0")
         self.assertTrue(result["knowledge_sources"])
         self.assertIn("Relevant GreenCo developer references", result["message"])
         self.assertEqual(result["execution_performed"], False)
