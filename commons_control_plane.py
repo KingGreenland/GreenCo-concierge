@@ -192,7 +192,7 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 with get_database() as conn:
                     conn.execute(
-                        "INSERT INTO commons_nodes (id,name,provider,region,endpoint,capabilities) VALUES (%s,%s,%s,%s,%s,%s)",
+                        "INSERT INTO commons_nodes (id,name,provider,region,endpoint,capabilities) VALUES (%s,%s,%s,%s,%s,%s::jsonb)",
                         (node_id, body["name"], body["provider"], body["region"], body["endpoint"], json.dumps(capabilities)),
                     )
                 self.send_json(201, {"id": node_id, "status": "registered"})
