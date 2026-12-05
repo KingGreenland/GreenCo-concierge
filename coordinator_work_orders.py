@@ -327,9 +327,14 @@ class CoordinatorWorker:
             raise WorkOrderError("Coordinator worker is disabled until explicitly configured.")
         if not isinstance(interval_seconds, int) or not 3 <= interval_seconds <= 300:
             raise WorkOrderError("interval_seconds must be between 3 and 300.")
-        initialize()
         while True:
-            self.run_once()
+            try:
+                initialize()
+                self.run_once()
+            except Exception as exc:
+                # Keep the poller alive through transient database/adapter failures;
+                # log only the exception class, never payloads or credentials.
+                print("Coordinator worker poll failed: " + type(exc).__name__)
             time.sleep(interval_seconds)
 
 
