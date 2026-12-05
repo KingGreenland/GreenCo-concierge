@@ -1,10 +1,11 @@
 """Master-coordinated Program Creator -> AI Coder execution pipeline.
 
 The Creator prepares and screens the brief. The Master Orchestrator applies
-policy and leases the Coder. A source generator is injected (the live model
-gateway remains consent/cost gated); the Coder scans and verifies the artifact
-through the configured disposable sandbox. No commit, deployment, or production
-write is performed here.
+policy and leases the Coder. The Coder scans and verifies the artifact through
+the configured disposable sandbox. An optional, bounded repair generator may
+receive functional test diagnostics and return one revised artifact. Security
+scan failures and dependency changes are never auto-repaired or auto-approved.
+No commit, deployment, or production write is performed here.
 """
 from __future__ import annotations
 
@@ -32,6 +33,8 @@ class CoordinatedProgramRun:
     program_plan: Any
     source: str | None
     coder_run: Any | None
+    repair_attempts: int = 0
+    initial_failure_details: tuple[str, ...] = ()
 
 
 class MasterProgramCreation:
@@ -39,11 +42,13 @@ class MasterProgramCreation:
 
     def __init__(self, *, orchestrator: MasterOrchestrator,
                  registry: AgentRegistry, source_generator: Callable[[Mapping[str, Any]], str],
-                 sandbox_adapter):
+                 sandbox_adapter,
+                 repair_generator: Callable[[Mapping[str, Any]], str] | None = None):
         self.orchestrator = orchestrator
         self.registry = registry
         self.source_generator = source_generator
         self.sandbox_adapter = sandbox_adapter
+        self.repair_generator = repair_generator
 
     def register_coder(self) -> None:
         self.registry.register(AgentProfile(
@@ -86,26 +91,61 @@ class MasterProgramCreation:
         captured = {}
 
         def execute(staged_task: Task) -> TaskResult:
-            source = self.source_generator({
+            generation_context = {
                 "title": program_plan.request["title"],
                 "description": staged_task.objective,
                 "category": program_plan.request["category"],
                 "creator_plan": creator_plan,
                 "program_plan": program_plan,
-            })
+            }
+            source = self.source_generator(generation_context)
             if not isinstance(source, str) or not source.strip():
                 raise ValueError("Source generator returned no program")
+
             coder_run = verify_program_source(
                 source, program_plan.request["title"], self.sandbox_adapter)
+            checks = coder_run.verification
+            initial_failure_details = tuple(checks.details) if not (
+                checks.tests_passed and checks.security_scan_passed and checks.dependency_review_passed
+            ) else ()
+            repair_attempts = 0
+
+            # One bounded repair is permitted for functional test failures only.
+            # Security failures and dependency changes remain fail-closed.
+            if (self.repair_generator is not None
+                    and not checks.tests_passed
+                    and checks.security_scan_passed
+                    and checks.dependency_review_passed):
+                repair_context = {
+                    **generation_context,
+                    "current_source": source,
+                    "verification_failures": list(checks.details),
+                    "repair_attempt": 1,
+                    "repair_limit": 1,
+                    "instruction": (
+                        "Correct the functional defect indicated by the test output. "
+                        "Return a complete replacement main.py only. Do not add dependencies, "
+                        "network access, subprocesses, secrets, or external side effects."
+                    ),
+                }
+                repaired_source = self.repair_generator(repair_context)
+                repair_attempts = 1
+                if not isinstance(repaired_source, str) or not repaired_source.strip():
+                    raise ValueError("Repair generator returned no replacement program")
+                source = repaired_source
+                coder_run = verify_program_source(
+                    source, program_plan.request["title"], self.sandbox_adapter)
+                checks = coder_run.verification
+
             captured["source"] = source
             captured["coder_run"] = coder_run
-            checks = coder_run.verification
-            passed = (checks.isolated_execution and checks.tests_passed
-                      and checks.security_scan_passed and checks.dependency_review_passed)
+            captured["repair_attempts"] = repair_attempts
+            captured["initial_failure_details"] = initial_failure_details
+
             if not checks.tests_passed or not checks.security_scan_passed or not checks.dependency_review_passed:
                 return TaskResult(
                     staged_task.task_id, "failed",
-                    "Program was created but one or more functional/security/dependency checks failed",
+                    "Program remains failed after verification; no promotion or deployment permitted",
                     errors=tuple(checks.details),
                 )
             if not checks.isolated_execution:
@@ -130,4 +170,6 @@ class MasterProgramCreation:
             program_plan=program_plan,
             source=captured.get("source"),
             coder_run=captured.get("coder_run"),
+            repair_attempts=captured.get("repair_attempts", 0),
+            initial_failure_details=captured.get("initial_failure_details", ()),
         )
