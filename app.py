@@ -70,6 +70,36 @@ VERSION = "0.8.10"
 _LAST_AI_STATUS_REPORT_AT = 0
 _LAST_AI_STATUS_REPORT_SUCCESS = None
 
+# Runtime switch for the in-process work-order coordinator. Disabling prevents
+# new claims; a job already executing is allowed to finish safely.
+_COORDINATOR_WORKER_ENABLED = threading.Event()
+if os.environ.get("GREENCO_COORDINATOR_WORKER_ENABLED", "").strip().lower() == "true":
+    _COORDINATOR_WORKER_ENABLED.set()
+
+
+def coordinator_worker_control_status():
+    return {
+        "active": _COORDINATOR_WORKER_ENABLED.is_set(),
+        "control": "runtime",
+        "deactivation_behavior": "stops new work claims after any currently executing job finishes",
+    }
+
+
+def coordinator_worker_loop():
+    worker = None
+    while True:
+        if not _COORDINATOR_WORKER_ENABLED.wait(timeout=1):
+            continue
+        try:
+            if worker is None:
+                worker = coordinator_work_orders.CoordinatorWorker(
+                    adapters=coordinator_work_orders.build_default_adapters()
+                )
+            worker.run_once()
+        except Exception as exc:
+            print("Coordinator worker cycle failed: " + type(exc).__name__)
+        time.sleep(10)
+
 def register_runtime_ai_status():
     """Seed known components and collect one self-report from each loaded module."""
     try:
@@ -1336,7 +1366,12 @@ class Handler(BaseHTTPRequestHandler):
                     self.json_response(200, {
                         "queue": metrics,
                         "persistence": "postgres",
-                        "worker_capabilities": coordinator_work_orders.capability_report(),
+                        "worker_capabilities": {
+                            **coordinator_work_orders.capability_report(),
+                            "in_process_poller_enabled_by_environment": _COORDINATOR_WORKER_ENABLED.is_set(),
+                            "worker_runtime_verified": _COORDINATOR_WORKER_ENABLED.is_set(),
+                        },
+                        "coordinator_control": coordinator_worker_control_status(),
                         "federation_worker": central_federation_worker.capability_report(),
                     })
                 except Exception:
@@ -1465,6 +1500,26 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlparse(self.path).path.rstrip("/")
+        if path == "/api/admin/coordination/worker-control":
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            payload = self.read_json(2000)
+            if not isinstance(payload, dict) or not isinstance(payload.get("active"), bool):
+                self.json_response(400, {"error": "Send active: true or active: false."})
+                return
+            if payload["active"]:
+                _COORDINATOR_WORKER_ENABLED.set()
+                self.json_response(200, {"coordinator_control": coordinator_worker_control_status(),
+                                         "message": "Coordinator activated; it will begin claiming supported work."})
+            else:
+                _COORDINATOR_WORKER_ENABLED.clear()
+                self.json_response(200, {"coordinator_control": coordinator_worker_control_status(),
+                                         "message": "Coordinator deactivated; no new work will be claimed. Any current job may finish."})
+            return
         if path == "/api/admin/coordination/work-orders":
             if not self.same_origin_request():
                 self.json_response(403, {"error": "Cross-origin request rejected"})
@@ -4184,16 +4239,12 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     register_runtime_ai_status()
-    if os.environ.get("GREENCO_COORDINATOR_WORKER_ENABLED", "").strip().lower() == "true":
-        worker = coordinator_work_orders.CoordinatorWorker(
-            adapters=coordinator_work_orders.build_default_adapters()
-        )
-        threading.Thread(
-            target=worker.run_forever,
-            name="greenco-master-coordinator-worker",
-            daemon=True,
-        ).start()
-        print("GreenCo master coordinator poller enabled for supported research work orders")
+    threading.Thread(
+        target=coordinator_worker_loop,
+        name="greenco-master-coordinator-worker",
+        daemon=True,
+    ).start()
+    print("GreenCo coordinator control loop started; activation is owner-controlled.")
     port = int(os.environ.get("PORT", "10000"))
     server = ThreadingHTTPServer(("0.0.0.0", port), Handler)
     print("GreenCo Concierge v%s listening on port %s" % (VERSION, port))
