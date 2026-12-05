@@ -88,16 +88,6 @@ def _clean_list(values: Any, field: str) -> tuple[str, ...]:
     return tuple(dict.fromkeys(cleaned))
 
 
-def request_coordinator_capacity(domain: str, reason: str, capacity_report: dict, assigned_scopes=None) -> dict:
-    """Ask the master coordinator for a child node when this AI's measured capacity is saturated."""
-    import concierge_coordination_ai
-    try:
-        return concierge_coordination_ai.request_child_coordinator(
-            "program_creation_ai", domain, reason, capacity_report, assigned_scopes
-        )
-    except concierge_coordination_ai.CoordinationError as exc:
-        raise ProgramRequestError(str(exc)) from None
-
 
 def classify_category(description: str) -> str:
     text = description.casefold()
