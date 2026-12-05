@@ -367,6 +367,41 @@ def coordinate_request(payload, *, persist=True):
     return assemble_package(prepared)
 
 
+
+def enqueue_discrepancy_assessment(payload, *, approved=False, source="master_concierge",
+                                   idempotency_key=None):
+    """Stage a discrepancy assessment in the durable queue.
+
+    Approval defaults to false: the job is recorded but held until an authorized
+    operator approves dispatch. The assessment preview is advisory and does not
+    itself authorize code changes, spending, deployment or external actions.
+    """
+    import concierge_evolution_coordinator
+    from coordinator_work_orders import enqueue_work_order
+
+    preview = concierge_evolution_coordinator.assess_discrepancies(payload)
+    ranked = preview.get("ranked_discrepancies", [])
+    priority = 50
+    if ranked:
+        # Convert the assessor's 1..5 weighted score to the queue's 0..100 scale.
+        priority = max(0, min(100, round(ranked[0]["priority_score"] * 20)))
+    order = enqueue_work_order(
+        source=source,
+        domain="research",
+        objective="Assess and rank the supplied coordinator discrepancy set.",
+        priority=priority,
+        payload=payload,
+        idempotency_key=idempotency_key,
+        requires_approval=not bool(approved),
+    )
+    return {
+        "work_order": order,
+        "preview": preview,
+        "dispatch_state": "eligible_after_approval" if approved else "blocked_pending_approval",
+        "model_training": "supervised_examples_require_human_labels; no model weights updated",
+    }
+
+
 def stage_package(payload):
     package = assemble_package(payload)
     import database
