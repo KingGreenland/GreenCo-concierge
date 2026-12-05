@@ -9,6 +9,30 @@ import master_concierge
 
 @unittest.skipUnless(os.environ.get("DATABASE_URL"), "PostgreSQL test database is not configured")
 class MasterConciergePostgresTests(unittest.TestCase):
+    def test_exhausted_coordinator_attempts_escalate_to_master_review(self):
+        message = "Master retry exhaustion " + uuid4().hex
+        with patch.dict(os.environ, {"MASTER_TASK_STORE_ENABLED": "true"}):
+            package = master_concierge.orchestrate(message, {"status": "ok"})
+            task_id = package["task_id"]
+            try:
+                for attempt in range(1, master_concierge.MAX_ATTEMPTS + 1):
+                    worker = "retry-worker-" + str(attempt)
+                    stage = master_concierge.claim_next_stage("intake", worker)
+                    self.assertIsNotNone(stage)
+                    expected = "failed" if attempt == master_concierge.MAX_ATTEMPTS else "staged"
+                    self.assertEqual(
+                        master_concierge.fail_stage(task_id, "intake", worker, "controlled retry test"),
+                        expected,
+                    )
+                record = master_concierge.get_task(task_id)
+                self.assertEqual(record["status"], "needs_review")
+                intake = next(stage for stage in record["stages"] if stage["coordinator"] == "intake")
+                self.assertEqual(intake["status"], "failed")
+            finally:
+                with database.connection() as conn:
+                    conn.execute("DELETE FROM master_concierge_tasks WHERE task_id = %s", (task_id,))
+
+
     def test_persistent_queue_workload_limit_failover_and_completion(self):
         marker = uuid4().hex
         message = "Master queue integration " + marker
