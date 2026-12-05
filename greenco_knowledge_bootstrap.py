@@ -17,7 +17,7 @@ SUPPORTED_TOPIC_KEYS = {
     "accounting_ledger", "writing_communication", "records_cataloging", "research_science",
     "security_privacy", "operations_reliability", "customer_delivery", "greenco_domain",
 }
-SUPPORTED_JURISDICTIONS = {"GLOBAL", "US", "EU"}
+SUPPORTED_JURISDICTIONS = {"GLOBAL", "US", "EU", "US-PA"}
 
 
 def start_maintenance_loop() -> bool:
@@ -88,7 +88,7 @@ def register_external_source_metadata(matrix=None) -> dict:
     # Use the matrix's live taxonomy when available; the fixed allowlist keeps
     # isolated unit-test adapters and reduced deployments fail-closed and compatible.
     valid_topics = {key for key, _title in getattr(matrix, "TOPICS", ())} or SUPPORTED_TOPIC_KEYS
-    valid_jurisdictions = {code for code, _name, _kind in getattr(matrix, "JURISDICTIONS", ())} or SUPPORTED_JURISDICTIONS
+    valid_jurisdictions = ({code for code, _name, _kind in getattr(matrix, "JURISDICTIONS", ())} | {"US-PA"}) or SUPPORTED_JURISDICTIONS
     out = {"sources_seen": len(sources), "sources_registered": 0,
            "topic_links_added": 0, "errors": []}
     topic_links = []
@@ -142,6 +142,7 @@ SUBJECT_SMOKE_QUERIES = [
     ("database_information", "PostgreSQL full text search indexes query plans", None),
     ("business_administration", "value proposition target customers", "US"),
     ("law_compliance", "jurisdiction parties facts date", "US"),
+    ("law_compliance", "Pennsylvania corporation annual report state environmental permit NPDES", "US-PA"),
     ("intellectual_property", "patents trademarks copyright trade secrets", "US"),
     ("product_engineering", "design for manufacturing assembly", None),
     ("safety_quality_environment", "hierarchy controls eliminate substitute", "US"),
