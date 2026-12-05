@@ -232,3 +232,79 @@ def list_events(ai_id=None, limit=200):
                 (limit,),
             ).fetchall()
     return [dict(row) for row in rows]
+
+
+CORE_AI_COMPONENTS = (
+    {
+        "ai_id": "greenco-conversation-ai",
+        "name": "GreenCo Conversation AI",
+        "role": "GreenCo-owned conversational intent and response engine",
+        "domain": "general",
+        "version": "greenco-conversation-ai/0.2.0",
+        "module_ref": "greenco_conversation_ai.py",
+        "capabilities": ["intent_classification", "session_context", "local_responses"],
+    },
+    {
+        "ai_id": "greenco-reasoning-core",
+        "name": "GreenCo Reasoning Core",
+        "role": "Deterministic planning, constraints, risks, and verification",
+        "domain": "general",
+        "version": "greenco-reasoning-core/0.3.0",
+        "module_ref": "greenco_reasoning_core.py",
+        "capabilities": ["request_decomposition", "constraint_extraction", "risk_flags", "verification_plans"],
+    },
+    {
+        "ai_id": "greenco-conversation-blend",
+        "name": "GreenCo Conversation Blend",
+        "role": "Additive composition of conversation, knowledge, and symbolic reasoning",
+        "domain": "general",
+        "version": "greenco-conversation-blend/0.1.0",
+        "module_ref": "greenco_conversation_blend.py",
+        "capabilities": ["knowledge_references", "reasoning_metadata", "fallback"],
+    },
+    {
+        "ai_id": "greenco-coordination-ai",
+        "name": "GreenCo Coordination AI",
+        "role": "Evidence staging and advisory coordination for the master Concierge",
+        "domain": "operations",
+        "module_ref": "concierge_coordination_ai.py",
+        "capabilities": ["evidence_staging", "conflict_detection", "advisory_coordination"],
+    },
+    {
+        "ai_id": "greenco-master-control",
+        "name": "GreenCo Master Control",
+        "role": "Master Concierge coordination packet and authority-boundary layer",
+        "domain": "operations",
+        "version": "greenco-master-control/0.1.0",
+        "module_ref": "greenco_master_control.py",
+        "capabilities": ["master_coordination", "authority_boundaries", "degraded_fallback"],
+    },
+)
+
+
+def register_core_components():
+    """Seed known GreenCo AI components as unverified/unknown, without claiming they run."""
+    ensure_schema()
+    inserted = []
+    with database.connection() as conn:
+        for item in CORE_AI_COMPONENTS:
+            row = conn.execute("""
+                INSERT INTO greenco_ai_registry
+                    (ai_id,name,role,domain,version,module_ref,capabilities,availability,availability_note)
+                VALUES (%s,%s,%s,%s,%s,%s,%s::jsonb,'unknown',
+                        'Catalogued from repository code; runtime availability not yet verified.')
+                ON CONFLICT (ai_id) DO NOTHING
+                RETURNING ai_id
+            """, (
+                item["ai_id"], item["name"], item["role"], item["domain"],
+                item.get("version"), item["module_ref"], json.dumps(item["capabilities"]),
+            )).fetchone()
+            if row:
+                conn.execute("""
+                    INSERT INTO greenco_ai_registry_events
+                        (ai_id,event_type,new_availability,note)
+                    VALUES (%s,'created','unknown',
+                            'Initial code inventory entry; runtime availability not verified.')
+                """, (item["ai_id"],))
+                inserted.append(item["ai_id"])
+    return {"registered": [item["ai_id"] for item in CORE_AI_COMPONENTS], "new_entries": inserted}
