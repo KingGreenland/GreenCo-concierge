@@ -31,8 +31,9 @@ def _classification_sample(text: str) -> str:
         return ""
     if len(text) <= MAX_CLASSIFICATION_TEXT:
         return text
-    half = MAX_CLASSIFICATION_TEXT // 2
-    return text[:half] + "\n" + text[-half:]
+    head = text[:MAX_CLASSIFICATION_TEXT // 2]
+    tail_length = MAX_CLASSIFICATION_TEXT - len(head) - 1
+    return head + "\n" + text[-tail_length:]
 
 
 CATEGORY_RULES = {
