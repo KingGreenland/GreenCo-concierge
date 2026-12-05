@@ -106,3 +106,15 @@ The IP gate fails closed when ownership, license, safety, or regulatory status i
 - Open Source Definition: https://opensource.org/osd
 
 **Mandatory boundary:** this is a research/workflow aid, not legal advice, patentability analysis, freedom-to-operate clearance, legal opinion, or proof that a product is compliant.
+
+## Pennsylvania and US official filing references
+
+- Pennsylvania for-profit corporations use the Department of State's corporation filing process; the official page identifies Articles of Incorporation and a docketing statement. Verify the corporation's filed documents and current status before relying on a generic description.
+- Pennsylvania state tax registration is handled through the Department of Revenue's myPATH business tax registration path. Entity formation and tax registration are distinct steps.
+- USPTO states that a provisional patent application is not examined and automatically abandons 12 months after filing. A corresponding nonprovisional filing must be made within the 12-month period to claim the provisional's benefit, and the later claims must be supported by the provisional disclosure. The provisional itself does not guarantee patentability.
+- Legal conclusions, filing strategy, inventorship, ownership, public-disclosure timing, and jurisdiction-specific deadlines require qualified patent counsel.
+
+Official references:
+- https://www.pa.gov/agencies/dos/programs/business/types-of-filings-and-registrations/pennsylvania-business-corporations
+- https://www.pa.gov/services/revenue/register-my-business-for-taxes
+- https://www.uspto.gov/patents/basics/apply
