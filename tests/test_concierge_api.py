@@ -42,6 +42,8 @@ class ConciergeApiTests(unittest.TestCase):
         self.assertIn('data_sensitivity:"public"', page)
         self.assertIn('typeof data.message==="string"?data.message', page)
         self.assertIn('content:assistantText', page)
+        self.assertIn('history.slice(-8).map', page)
+        self.assertIn('slice(0,400)', page)
         self.assertNotIn("provider_processing_approved:true", page)
         self.assertNotIn("model_usage_cost_approved:true", page)
         self.assertIn("does not call an external AI provider", page)
