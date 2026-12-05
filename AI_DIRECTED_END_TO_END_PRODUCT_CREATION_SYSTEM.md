@@ -850,3 +850,8 @@ Company treasury should use verified GreenCo-owned accounts and bank ACH credit 
 
 
 FedNow's 2027 fee schedule was published by the Federal Reserve and is effective January 1, 2027. Core participant fees remain $0.045 per credit transfer and $0.01 per RFP; the $25 monthly participation fee is discounted to $0 in 2027, with new conditional participant statement-credit programs. These are institution-level charges/discounts, not a guaranteed GreenCo bank tariff. See the dated payment research report for details.
+
+
+## 28. Payment rail evidence and proposed routing policy refresh — 2026-12-05
+
+The dated evidence and full fee/risk comparison are maintained in `PAYMENT_RAIL_RESEARCH_2026-12-05.md`. The current proposed agent policy is `PROPOSED_AI_AGENT_PAYMENT_ROUTING_POLICY_2026-12-04.md`, with a 2026-12-05 refresh. Service-payment acceptance, company treasury, customer project funds, crypto merchant acceptance and customer brokerage/investment funding are separate transaction classes. Stripe remains intended primary merchant processor but merchant approval is unresolved and the provider is not assumed active. ACH Direct Debit is the cost-sensitive service-invoice default only after approval; card-backed wallets retain convenience pricing based on the underlying method. Routine treasury uses bank-originated ACH subject to actual bank tariff; urgent RTP/FedNow requires participating-bank support, verified beneficiaries and human authorization. Customers fund their own same-name brokerage accounts directly. No GreenCo custody, pooled customer balance, automated split payout, crypto investment transfer or trading is authorized. This is documentation only; live payment flags and routing remain unchanged.
