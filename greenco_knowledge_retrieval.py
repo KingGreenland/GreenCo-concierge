@@ -51,6 +51,9 @@ def search(query: str, *, limit: int = 3, max_chars: int = 900) -> list[dict]:
             continue
         # Prefer coverage of distinct query concepts over repeated keyword stuffing.
         score += len(matched) * 1.5
+        # A precise title/path match should outrank broad cross-domain documents.
+        metadata_terms = set(_tokens(doc["title"] + " " + doc["path"]))
+        score += len(terms.intersection(metadata_terms)) * 3.0
         lines = doc["body"].splitlines()
         best_index = 0
         best_line_score = -1
