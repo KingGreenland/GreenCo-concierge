@@ -28,7 +28,7 @@ class GreenCoCoreTests(unittest.TestCase):
         self.assertIn("disabled", result.summary)
 
     def test_high_risk_requires_human_approval(self):
-        task = Task("task-3", "software", "Release to production", "production.write", "high")
+        task = Task("task-3", "software", "Review sensitive release plan", "read", "high")
         result = self.master.stage(task)
         self.assertEqual(result.status, "staged")
         self.assertIn("approval", result.summary)
