@@ -126,3 +126,17 @@ def run_training_assignment(job: dict) -> dict:
         },
         "master_review": master_review,
     }
+
+
+def seed_baseline_training_order() -> dict:
+    """Idempotently stage the baseline exercise when the isolated test poller is enabled."""
+    import coordinator_work_orders
+    return coordinator_work_orders.enqueue_work_order(
+        source="master_concierge",
+        domain="software",
+        objective="Run supervised baseline competency training for Fix Coding AI.",
+        priority=95,
+        payload={"exercise_id": EXERCISE_ID, "training_only": True},
+        idempotency_key="greenco-training:fix-coding-ai-baseline:v1",
+        requires_approval=False,
+    )
