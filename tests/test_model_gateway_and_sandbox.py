@@ -99,6 +99,30 @@ class ModelGatewayTests(unittest.TestCase):
         self.assertFalse(body["store"])
         self.assertEqual(opener.timeout, model_gateway.TIMEOUT_SECONDS)
 
+    def test_master_concierge_receives_coordination_package_in_instructions(self):
+        from concierge_coordination_ai import build_chat_package
+        package = build_chat_package(
+            "Research the reported issue.",
+            [{"role": "user", "content": "It began yesterday."}]
+        )
+        opener = _Opener({"status": "completed", "output": [{
+            "type": "message", "content": [{"type": "output_text", "text": "I will assess the evidence."}]
+        }]})
+        result = model_gateway.generate_concierge_reply(
+            self.concierge_payload(), coordination_package=package, opener=opener
+        )
+        body = json.loads(opener.request.data.decode("utf-8"))
+        self.assertIn("COORDINATION AI HANDOFF", body["instructions"])
+        self.assertIn(package["package_id"], body["instructions"])
+        self.assertEqual(result["coordination_package_id"], package["package_id"])
+        self.assertFalse(result["conversation_persisted"])
+
+    def test_master_concierge_rejects_malformed_coordination_package(self):
+        with self.assertRaises(model_gateway.ModelGatewayError):
+            model_gateway.generate_concierge_reply(
+                self.concierge_payload(), coordination_package={"kind": "untrusted"}
+            )
+
     def test_concierge_reply_requires_configured_provider_and_cost_switch(self):
         with patch.dict(os.environ, {"OPENAI_API_KEY": "", "OPENAI_MODEL": "", "MODEL_USAGE_ENABLED": "false"}, clear=True):
             with self.assertRaises(model_gateway.ModelNotConfigured):
