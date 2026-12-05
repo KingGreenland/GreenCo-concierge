@@ -2016,38 +2016,58 @@ class Handler(BaseHTTPRequestHandler):
                     self.member_json_response(400, {"error": "A valid concierge message is required"})
                     return
                 workload_started = time.monotonic()
-                coordination_package = concierge_coordination_ai.build_chat_package(
-                    payload.get("message", ""), payload.get("history", [])
+                message = payload.get("message", "")
+                history = payload.get("history", payload.get("conversation", []))
+                # The member Concierge uses the GreenCo-owned local engine, just
+                # like the temporary test Concierge. Do not require a paid provider
+                # or send member messages to an external model.
+                import greenco_conversation_ai
+                reply = greenco_conversation_ai.respond(
+                    message, conversation=history,
+                    current_path=payload.get("current_path", "/")
                 )
-                coordinator_assignment = concierge_coordination_ai.route_workload(
-                    "member_support", member_id=member_id,
-                    workload_id=coordination_package["package_id"]
-                )
-                try:
-                    reply = model_gateway.generate_concierge_reply(
-                        payload, coordination_package=coordination_package
-                    )
-                except (model_gateway.ModelNotConfigured, model_gateway.ModelGatewayError):
-                    if coordinator_assignment.get("assigned"):
-                        coordinator_governance.finish_workload(
-                            coordinator_assignment["lease_id"], "failed",
-                            latency_ms=max(0, int((time.monotonic() - workload_started) * 1000)),
-                            error_code="master_model_gateway_unavailable"
-                        )
-                    raise
-                if coordinator_assignment.get("assigned"):
-                    coordinator_governance.finish_workload(
-                        coordinator_assignment["lease_id"], "completed",
-                        latency_ms=max(0, int((time.monotonic() - workload_started) * 1000))
-                    )
+                if reply.get("status") == "invalid":
+                    self.member_json_response(400, {"error": reply.get("message", "Invalid message")})
+                    return
+                control = reply.get("master_control", {})
+                coordinator_assignment = {
+                    "assigned": False, "status": "not_attempted",
+                    "reason": "Master control consultation is advisory; routing leases are optional."
+                }
+                if control.get("status") not in {"degraded", "not_run"}:
+                    try:
+                        package_id = control.get("package_id")
+                        if package_id:
+                            coordinator_assignment = concierge_coordination_ai.route_workload(
+                                "member_support", member_id=member_id,
+                                workload_id=package_id
+                            )
+                            if coordinator_assignment.get("assigned"):
+                                try:
+                                    coordinator_governance.finish_workload(
+                                        coordinator_assignment["lease_id"], "completed",
+                                        latency_ms=max(0, int((time.monotonic() - workload_started) * 1000))
+                                    )
+                                except Exception as lease_error:
+                                    coordinator_assignment["lease_close_status"] = "degraded"
+                                    coordinator_assignment["lease_close_error"] = type(lease_error).__name__
+                    except Exception as routing_error:
+                        coordinator_assignment = {
+                            "assigned": False, "status": "degraded",
+                            "error": type(routing_error).__name__,
+                            "master_retains_authority": True
+                        }
                 reply["coordination"] = {
-                    "package_id": coordination_package["package_id"],
-                    "status": coordination_package["status"],
-                    "source_count": coordination_package["executive_brief"]["source_count"],
+                    "package_id": control.get("package_id"),
+                    "status": control.get("status", "degraded"),
+                    "source_count": control.get("evidence_summary", {}).get("source_count", 0),
                     "ephemeral": True,
                     "coordinator_assignment": coordinator_assignment,
-                    "master_remains_final_answer_authority": True
+                    "master_remains_final_answer_authority": True,
+                    "fallback": "member_concierge_response_not_blocked"
                 }
+                reply["provider"] = "greenco_local"
+                reply["external_model_calls"] = 0
                 self.member_json_response(200, reply)
             except concierge_coordination_ai.CoordinationError as exc:
                 self.member_json_response(400, {"error": str(exc)})
