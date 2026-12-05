@@ -15,7 +15,7 @@ import json
 from pathlib import Path
 from typing import Iterable
 
-VERSION = "greenco-conversation-ai/0.1.0"
+VERSION = "greenco-conversation-ai/0.2.0"
 MAX_MESSAGE_CHARS = 1200
 MAX_CONTEXT_TURNS = 8
 MAX_TURN_CHARS = 500
@@ -170,20 +170,103 @@ def _high_precision_intent(message: str) -> str | None:
             return intent
     return None
 
+def _conversation_state(context: list[dict]) -> dict:
+    """Summarize only recent, user/assistant-authored context; never infer permissions."""
+    last_user = next((turn["content"] for turn in reversed(context)
+                      if turn["role"] == "user"), "")
+    last_assistant = next((turn["content"] for turn in reversed(context)
+                           if turn["role"] == "assistant"), "")
+    last_role = context[-1]["role"] if context else None
+    return {
+        "turns_available": len(context),
+        "last_user_message": last_user[:500],
+        "last_assistant_message": last_assistant[:500],
+        "assistant_awaiting_reply": bool(
+            last_role == "assistant" and "?" in last_assistant[-240:]
+        ),
+        "context_scope": "recent_session_turns_only",
+        "persistent_memory": False,
+    }
+
+
+def _follow_up_type(message: str, state: dict) -> str | None:
+    """Detect conversational acts without treating agreement as authorization."""
+    text = message.casefold().strip()
+    words = len(text.split())
+    if words <= 5 and re.fullmatch(
+        r"(yes|yeah|yep|sure|okay|ok|no|nope|not really|that's right|correct)[.! ]*",
+        text
+    ):
+        return "confirmation" if text.rstrip(".! ") not in {"no", "nope", "not really"} else "rejection"
+    if re.search(r"\\b(actually|correction|i meant|what i meant|instead|rather)\\b", text):
+        return "correction"
+    if re.search(r"\\b(continue|keep going|carry on|resume|next step|pick up where)\\b", text):
+        return "continuation"
+    if words <= 12 and re.search(r"\\b(it|that|this|those|them|same|there|what about|how about)\\b", text):
+        return "context_reference"
+    return None
+
+
 def respond(message: str, conversation=None, current_path: str = "/") -> dict:
     """Interpret a message and return a bounded conversational response."""
     if not isinstance(message, str) or not message.strip() or len(message) > MAX_MESSAGE_CHARS:
         return {"status": "invalid", "message": "Please send a message of 1,200 characters or fewer.",
                 "engine": VERSION, "actions": []}
     context = _context(conversation)
+    state = _conversation_state(context)
+    follow_up = _follow_up_type(message, state)
     rule_intent = _high_precision_intent(message)
     prediction = MODEL.classify(message)
     if rule_intent:
         prediction = Classification(rule_intent, 0.99, {rule_intent: 0.99})
     intent = prediction.intent
+
+    # A bare yes/no acknowledges the previous assistant turn; it is never
+    # interpreted as permission to spend, publish, deploy, or alter an account.
+    if follow_up in {"confirmation", "rejection"} and state["assistant_awaiting_reply"]:
+        answer = "yes" if follow_up == "confirmation" else "no"
+        return {
+            "status": "clarification",
+            "message": (
+                f"I understand that as a {answer} to my previous question. "
+                "That acknowledgement does not authorize an external action. "
+                "Please state the specific next step you want me to take."
+            ),
+            "question_count": 1,
+            "actions": [],
+            "engine": VERSION,
+            "understanding": {"intent": "conversation_acknowledgement", "confidence": 0.99},
+            "context_used": True,
+            "conversation_state": state,
+            "follow_up": follow_up,
+            "training": {"method": "rules_plus_context", "seed_examples": MODEL.trained_examples,
+                         "project_corpus_examples": len(PROJECT_CORPUS_EXAMPLES),
+                         "external_model_calls": 0},
+        }
+
+    # "Continue" should resume the prior task in context, not repeat a generic
+    # prompt or accidentally route the user back to a workspace landing page.
+    if follow_up == "continuation" and state["last_user_message"]:
+        import greenco_reasoning_core
+        result = greenco_reasoning_core.analyze(state["last_user_message"], conversation=context)
+        result["message"] = (
+            "Continuing from your previous request: " + state["last_user_message"] +
+            "\\n\\n" + result.get("message", "")
+        )
+        result["conversation_engine"] = VERSION
+        result["understanding"] = {"intent": "contextual_continuation", "confidence": 0.99}
+        result["context_used"] = True
+        result["conversation_state"] = state
+        result["follow_up"] = follow_up
+        result["training"] = {"method": "rules_plus_contextual_planning",
+                              "seed_examples": MODEL.trained_examples,
+                              "project_corpus_examples": len(PROJECT_CORPUS_EXAMPLES),
+                              "external_model_calls": 0}
+        return result
+
     # A short continuation can inherit the last user topic, but never overrides a clear new intent.
     if intent in {"continue", "unknown"} and len(tokenize(message)) <= 4:
-        previous = next((t["content"] for t in reversed(context) if t["role"] == "user"), "")
+        previous = state["last_user_message"]
         if previous:
             prior = MODEL.classify(previous)
             if prior.confidence >= MIN_CONFIDENCE and prior.intent not in {"continue", "unknown"}:
@@ -239,6 +322,9 @@ def respond(message: str, conversation=None, current_path: str = "/") -> dict:
     import greenco_reasoning_core
     result = greenco_reasoning_core.analyze(message, conversation=context)
     result["conversation_engine"] = VERSION
+    result["conversation_state"] = state
+    result["follow_up"] = follow_up
+    result["context_used"] = bool(context)
     developer_work = bool(re.search(
         r"\b(code|coding|developer|development|debug|debugging|bug|fix|repair|"
         r"build|create|write|program|application|app|api|database|python|javascript|"
