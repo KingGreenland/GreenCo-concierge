@@ -19,7 +19,7 @@ MAX_FINDING_CHARS = 2000
 COORDINATORS = {
     "intake": {"domains": {"general", "research", "engineering", "operations"}, "limit": 1},
     "research": {"domains": {"research", "general", "engineering", "operations"}, "limit": 1},
-    "safety": {"domains": {"general", "engineering", "operations"}, "limit": 1},
+    "safety": {"domains": {"general", "research", "engineering", "operations"}, "limit": 1},
     "synthesis": {"domains": {"general", "research", "engineering", "operations"}, "limit": 1},
 }
 
