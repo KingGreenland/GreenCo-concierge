@@ -28,6 +28,14 @@ class ConversationAITests(unittest.TestCase):
         self.assertEqual(result["status"], "navigate")
         self.assertEqual(result["actions"][0]["path"], "/programs")
 
+    def test_developer_requests_use_reasoning_and_knowledge_library(self):
+        result = ai.respond("Help debug a Python API authentication failure")
+        self.assertEqual(result["understanding"]["intent"], "developer_assistance")
+        self.assertEqual(result["status"], "reasoned")
+        self.assertTrue(result["knowledge_sources"])
+        self.assertIn("Relevant GreenCo developer references", result["message"])
+        self.assertEqual(result["training"]["external_model_calls"], 0)
+
     def test_context_is_bounded_and_used(self):
         result = ai.respond("continue", [{"role":"user","content":"hello"}])
         self.assertTrue(result["context_used"])
