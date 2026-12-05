@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import Any
 
-VERSION = "greenco-conversation-blend/0.1.0"
+VERSION = "greenco-conversation-blend/0.2.0"
 
 from greenco_ai_self_reporting import track_activity
 
@@ -30,7 +30,7 @@ def self_report():
             "role": "Additive composition of conversation, knowledge, and symbolic reasoning",
             "working_as": "Adds bounded context, local knowledge references, and symbolic reasoning metadata to the baseline Concierge response.",
             "domain": "general",
-            "version": "greenco-conversation-blend/0.1.0",
+            "version": "greenco-conversation-blend/0.2.0",
             "module_ref": "greenco_conversation_blend.py",
             "capabilities": ["knowledge_references","reasoning_metadata","fallback"],
         },
@@ -65,7 +65,7 @@ def _bounded_context(conversation: Any) -> dict:
     registration={
         "ai_id": "greenco-conversation-blend", "name": "GreenCo Conversation Blend",
         "role": "Additive composition of conversation, knowledge, and symbolic reasoning", "working_as": "Adds bounded context, local knowledge references, and symbolic reasoning metadata to the baseline Concierge response.",
-        "domain": "general", "version": "greenco-conversation-blend/0.1.0",
+        "domain": "general", "version": "greenco-conversation-blend/0.2.0",
         "module_ref": "greenco_conversation_blend.py", "capabilities": ["knowledge_references","reasoning_metadata","fallback"],
     },
     working_as="Adds bounded context, local knowledge references, and symbolic reasoning metadata to the baseline Concierge response.",
@@ -86,16 +86,38 @@ def enrich(*, message: str, conversation: Any, response: dict) -> dict:
     unavailable_layers = ["general_purpose_language_model", "persistent_memory"]
     knowledge = []
     reasoning = None
+    knowledge_backend = "none"
+    database_configured = False
 
-    # Reuse the checked-in local knowledge library. Its contents are data only.
-    try:
-        import greenco_knowledge_retrieval
-        if len(message.strip()) >= 12:
-            knowledge = greenco_knowledge_retrieval.search(message[:MAX_QUERY_CHARS], limit=3, max_chars=650)
-            if knowledge:
-                active_layers.append("local_knowledge_retrieval")
-    except Exception:
-        unavailable_layers.append("local_knowledge_retrieval")
+    # Prefer the PostgreSQL knowledge matrix so Concierge answers can use the
+    # cataloged, provenance-bearing corpus. The checked-in Markdown retriever is
+    # retained as a fail-open fallback for development and database outages.
+    if len(message.strip()) >= 12:
+        try:
+            import database
+            database_configured = bool(database.database_url())
+            if database_configured:
+                import greenco_knowledge_matrix
+                knowledge = greenco_knowledge_matrix.search(
+                    message[:MAX_QUERY_CHARS], limit=3
+                )
+                if knowledge:
+                    knowledge_backend = "postgres_full_text_catalog"
+                    active_layers.append("postgres_knowledge_retrieval")
+        except Exception:
+            unavailable_layers.append("postgres_knowledge_retrieval")
+
+        if not knowledge:
+            try:
+                import greenco_knowledge_retrieval
+                knowledge = greenco_knowledge_retrieval.search(
+                    message[:MAX_QUERY_CHARS], limit=3, max_chars=650
+                )
+                if knowledge:
+                    knowledge_backend = "checked_in_markdown_fallback"
+                    active_layers.append("local_knowledge_retrieval")
+            except Exception:
+                unavailable_layers.append("local_knowledge_retrieval")
 
     # Run the existing symbolic reasoner as a companion layer for substantive
     # requests; keep its plan structured and do not overwrite the baseline answer.
@@ -129,9 +151,18 @@ def enrich(*, message: str, conversation: Any, response: dict) -> dict:
         "unavailable_layers": sorted(set(unavailable_layers)),
         "session_context": context,
         "knowledge_references": [
-            {"title": item["title"], "source": item["source"], "score": item["score"]}
+            {
+                "title": item["title"], "source": item["source"],
+                "score": item["score"],
+                "authority_level": item.get("authority_level"),
+                "jurisdiction_code": item.get("jurisdiction_code"),
+                "version": item.get("version"),
+                "source_id": item.get("source_id"),
+            }
             for item in knowledge
         ],
+        "knowledge_backend": knowledge_backend,
+        "knowledge_database_configured": database_configured,
         "companion_reasoning": reasoning,
         "generation_backend": {
             "type": "existing_greenCo_rules_and_symbolic_modules",
