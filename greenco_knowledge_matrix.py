@@ -24,7 +24,7 @@ TOPICS=(
 ("records_cataloging","Cataloging and records management"),("research_science","Research methods and scientific practice"),
 ("security_privacy","Security and privacy engineering"),("operations_reliability","Operations and reliability"),
 ("customer_delivery","Customer delivery and service management"),("greenco_domain","GreenCo projects, robotics and manufacturing"))
-JURISDICTIONS=(("GLOBAL","Global / cross-border","global"),("US","United States","country"),("US-PA","Pennsylvania, United States","state"),("EU","European Union","regional"))
+JURISDICTIONS=(("GLOBAL","Global / cross-border","global"),("US","United States","country"),("EU","European Union","regional"))
 _SCHEMA_KEY=741092814
 _SCHEMA_READY=None
 
@@ -141,7 +141,7 @@ def index_local_library():
         try:
             content=path.read_text(encoding="utf-8"); rel=path.relative_to(ROOT).as_posix()
             url="https://github.com/KingGreenland/GreenCo-concierge/blob/feature/knowledge-matrix-build/"+rel
-            src=register_source(canonical_url=url,title=path.stem.replace("-"," ").replace("_"," "),publisher="GreenCo Global",source_type="internal_repository",license_status="internal",review_status="approved",metadata={"repository_path":rel,"sha256":hashlib.sha256(content.encode()).hexdigest()})
+            src=register_source(canonical_url=url,title=path.stem.replace("-"," ").replace("_"," "),publisher="GreenCo Global",source_type="internal_repository",license_status="internal",review_status="approved",version_label="working-tree",metadata={"repository_path":rel,"sha256":hashlib.sha256(content.encode()).hexdigest()})
             result=ingest_document(src["source_id"],content,title=path.stem,metadata={"repository_path":rel})
             out["documents_added"]+=1; out["chunks_added"]+=result["chunks_added"]
         except Exception as exc: out["errors"].append({"path":path.name,"error_code":type(exc).__name__})
