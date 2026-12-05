@@ -20,6 +20,19 @@ class MasterWorkerTests(unittest.TestCase):
         self.assertEqual([call.args[1] for call in complete.call_args_list],
                          list(master_worker.COORDINATOR_ORDER))
 
+
+    def test_worker_releases_failed_stage_for_failover(self):
+        stage = {"task_id": "task-failover", "findings": {}}
+        with patch.object(master_worker.master_concierge, "claim_next_stage",
+                          side_effect=[stage, None, None, None]), \
+             patch.object(master_worker.master_concierge, "complete_stage", return_value=False), \
+             patch.object(master_worker.master_concierge, "fail_stage", return_value="staged") as fail:
+            self.assertFalse(master_worker.process_one("worker-test"))
+        fail.assert_called_once_with(
+            "task-failover", "intake", "worker-test",
+            "Stage lease expired or could not be completed.",
+        )
+
     def test_worker_reports_idle_when_no_stage_is_available(self):
         with patch.object(master_worker.master_concierge, "claim_next_stage", return_value=None):
             self.assertFalse(master_worker.process_one("worker-test"))
