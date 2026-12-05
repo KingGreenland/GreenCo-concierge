@@ -192,12 +192,19 @@ def route_workload(domain, member_id=None, scope=None, workload_id=None):
             active_count = int(active["active_count"])
             if active_count >= int(selected["max_active_workloads"]):
                 continue
-            conn.execute("""
+            reservation = conn.execute("""
                 INSERT INTO concierge_coordinator_workload_leases
                     (lease_id,coordinator_id,workload_id,member_id,domain,status)
                 VALUES (%s,%s,%s,%s,%s,'active')
-                ON CONFLICT (coordinator_id,workload_id) DO NOTHING
-            """,(lease_id,coordinator_id,workload_id,member_id,domain))
+                ON CONFLICT (coordinator_id,workload_id) DO UPDATE
+                    SET updated_at=NOW()
+                    WHERE concierge_coordinator_workload_leases.status='active'
+                      AND concierge_coordinator_workload_leases.expires_at>NOW()
+                RETURNING lease_id
+            """,(lease_id,coordinator_id,workload_id,member_id,domain)).fetchone()
+            if reservation is None:
+                continue
+            lease_id = str(reservation["lease_id"])
             return {"assigned":True,"coordinator_id":coordinator_id,"domain":domain,
                     "workload_id":workload_id,"lease_id":lease_id,
                     "available_capacity":max(0,int(selected["max_active_workloads"])-active_count-1),
