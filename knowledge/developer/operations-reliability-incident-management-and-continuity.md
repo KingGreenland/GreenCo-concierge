@@ -84,3 +84,24 @@ Use small ingestion batches, one deployment at a time, bounded test workloads, a
 - NIST SSDF: https://csrc.nist.gov/pubs/sp/800/218/final
 - Render documentation: https://render.com/docs
 - PostgreSQL backup and restore: https://www.postgresql.org/docs/current/backup.html
+
+
+## GreenCo knowledge-population monitoring and pause protocol
+
+### Verified test-service monitor
+- Isolated Render test service: `greenco-concierge-evolution-test`.
+- Render health-check path: `/health`.
+- Render platform health checks were observed returning HTTP 200 during the 2026-12-05 controlled indexing run.
+- The application starts a best-effort knowledge file maintenance thread at a 24-hour interval when the test-only maintenance flag is enabled. This thread scans file metadata; it is not an independent worker and it is not a continuous CPU/memory monitor.
+- Render metrics were sampled during the work. The observed sample was low CPU and approximately 94 MB memory, but this is point-in-time evidence, not a sustained capacity guarantee.
+
+### Interruption protocol
+1. Stop new bootstrap/deploy actions. Do not run another large indexing pass while service state is uncertain.
+2. Read `knowledge/developer/knowledge-population-checkpoint-2026-12-05.md` and record the latest commit SHA, deployment ID, matrix counts, and incomplete task.
+3. Check the exact test service deployment state, `/health`, app logs, CPU, and memory. Never use production as the test target.
+4. Confirm the one-time bootstrap flag is false before normal operation. Only enable it for a controlled, exact-test-service bootstrap.
+5. Resume from the last verified stage. Re-running idempotent indexing is allowed only after checking current database state; do not assume that a failed connection means no writes occurred.
+6. Write a new checkpoint before a risky or long operation and after each verified batch.
+
+### Monitoring boundary
+Render's configured health check and service logs provide platform health monitoring. No separate always-on knowledge-worker monitor or automatic checkpoint-commit service has been verified. The repository checkpoint is the durable manual recovery record. If a dedicated monitor is added later, it must target only the test service, use bounded low-frequency checks, and avoid production changes.
