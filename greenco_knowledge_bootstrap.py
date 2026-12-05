@@ -192,12 +192,14 @@ def register_subject_research_tasks(matrix=None) -> dict:
         try:
             with database.connection() as conn:
                 existing = conn.execute(
-                    "SELECT task_id::text AS task_id FROM knowledge_research_tasks "
+                    "SELECT task_id::text AS task_id,status FROM knowledge_research_tasks "
                     "WHERE query_text=%s AND status IN ('queued','researching','awaiting_review') LIMIT 1",
                     (query,),
                 ).fetchone()
             if existing:
                 out["already_queued"] += 1
+                status = str(existing.get("status", "unknown"))
+                out["status_counts"][status] = out["status_counts"].get(status, 0) + 1
                 continue
             task = matrix.create_research_task(
                 query, jurisdiction_code=jurisdiction,
