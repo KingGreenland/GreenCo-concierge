@@ -956,7 +956,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.respond(500, "text/plain", "Funding and Markets page unavailable")
         elif path == "/owner-app":
             try:
-                page = (ROOT / "owner-app.html").read_text(encoding="utf-8")
+                page = (ROOT / "owner-console.html").read_text(encoding="utf-8")
                 self.respond(200, "text/html", page, no_store=True)
             except OSError:
                 self.respond(500, "text/plain", "Owner app unavailable", no_store=True)
