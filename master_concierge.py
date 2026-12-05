@@ -93,6 +93,8 @@ def _store_task(task_id: str, message: str, domain: str, package: dict) -> dict:
                     CHECK (status IN ('staged','processing','completed','failed','skipped')),
                 findings JSONB NOT NULL DEFAULT '{}'::jsonb,
                 attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+                lease_owner VARCHAR(120),
+                lease_until TIMESTAMPTZ,
                 updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
                 PRIMARY KEY (task_id, coordinator)
             )
@@ -150,7 +152,7 @@ def claim_next_task(worker_id: str, lease_seconds: int = LEASE_SECONDS):
                 (status = 'processing' AND lease_until < NOW())
             )
             ORDER BY created_at ASC
-            FOR UPDATE SKIP LOCKED LIMIT 1
+            LIMIT 1 FOR UPDATE SKIP LOCKED
         """, (MAX_ATTEMPTS,)).fetchone()
         if not row:
             return None
@@ -178,6 +180,12 @@ def complete_task(task_id: str, worker_id: str, result: dict) -> bool:
             WHERE task_id = %s AND status = 'processing' AND lease_owner = %s
             RETURNING task_id
         """, (json.dumps({"worker_result": result}, ensure_ascii=False), task_id, worker_id)).fetchone()
+        if row:
+            conn.execute("""
+                UPDATE master_concierge_task_stages
+                SET status = 'completed', lease_owner = NULL, lease_until = NULL, updated_at = NOW()
+                WHERE task_id = %s AND status IN ('staged','processing')
+            """, (task_id,))
         return row is not None
 
 
@@ -198,6 +206,126 @@ def fail_task(task_id: str, worker_id: str, error: str) -> str:
         """, (MAX_ATTEMPTS, safe_error, task_id, worker_id)).fetchone()
         if not row:
             raise MasterOrchestrationError("Task lease is missing, expired, or owned by another worker.")
+        return row["status"]
+
+
+
+def claim_next_stage(coordinator: str, worker_id: str, lease_seconds: int = LEASE_SECONDS):
+    """Lease one coordinator stage while enforcing its shared in-flight limit."""
+    if coordinator not in COORDINATORS:
+        raise MasterOrchestrationError("Unknown coordinator.")
+    if not isinstance(worker_id, str) or not worker_id.strip() or len(worker_id) > 120:
+        raise MasterOrchestrationError("A valid worker identifier is required.")
+    if not isinstance(lease_seconds, int) or not 10 <= lease_seconds <= 600:
+        raise MasterOrchestrationError("Lease duration must be between 10 and 600 seconds.")
+    if not _database_store_enabled():
+        raise MasterOrchestrationError("Durable task storage is not enabled.")
+    import database
+    with database.connection() as conn:
+        registry = conn.execute("""
+            SELECT workload_limit, enabled FROM master_concierge_coordinators
+            WHERE coordinator = %s FOR UPDATE
+        """, (coordinator,)).fetchone()
+        if not registry or not registry["enabled"]:
+            return None
+        active = conn.execute("""
+            SELECT COUNT(*) AS active_count
+            FROM master_concierge_task_stages
+            WHERE coordinator = %s AND status = 'processing' AND lease_until > NOW()
+        """, (coordinator,)).fetchone()
+        if active and active["active_count"] >= registry["workload_limit"]:
+            return None
+        row = conn.execute("""
+            SELECT s.task_id, s.coordinator, s.domain, s.findings, t.request_text, t.package
+            FROM master_concierge_task_stages AS s
+            JOIN master_concierge_tasks AS t ON t.task_id = s.task_id
+            WHERE s.coordinator = %s AND s.attempts < %s AND (
+                s.status = 'staged' OR
+                (s.status = 'processing' AND s.lease_until < NOW())
+            ) AND t.status NOT IN ('completed','needs_review')
+            ORDER BY t.created_at ASC
+            LIMIT 1 FOR UPDATE OF s SKIP LOCKED
+        """, (coordinator, MAX_ATTEMPTS)).fetchone()
+        if not row:
+            return None
+        conn.execute("""
+            UPDATE master_concierge_task_stages
+            SET status = 'processing', attempts = attempts + 1,
+                lease_owner = %s, lease_until = NOW() + (%s * INTERVAL '1 second'),
+                updated_at = NOW()
+            WHERE task_id = %s AND coordinator = %s
+        """, (worker_id.strip(), lease_seconds, row["task_id"], coordinator))
+        conn.execute("""
+            UPDATE master_concierge_tasks
+            SET status = 'processing', updated_at = NOW()
+            WHERE task_id = %s AND status = 'staged'
+        """, (row["task_id"],))
+        return dict(row)
+
+
+def complete_stage(task_id: str, coordinator: str, worker_id: str, findings: dict) -> bool:
+    """Complete only the stage lease owned by the calling worker."""
+    if not isinstance(findings, dict):
+        raise MasterOrchestrationError("Coordinator findings must be structured.")
+    if not _database_store_enabled():
+        raise MasterOrchestrationError("Durable task storage is not enabled.")
+    import database
+    with database.connection() as conn:
+        row = conn.execute("""
+            UPDATE master_concierge_task_stages
+            SET status = 'completed', findings = findings || %s::jsonb,
+                lease_owner = NULL, lease_until = NULL, updated_at = NOW()
+            WHERE task_id = %s AND coordinator = %s AND status = 'processing'
+                AND lease_owner = %s AND lease_until > NOW()
+            RETURNING task_id
+        """, (json.dumps(findings, ensure_ascii=False), task_id, coordinator, worker_id)).fetchone()
+        if not row:
+            return False
+        remaining = conn.execute("""
+            SELECT COUNT(*) AS remaining
+            FROM master_concierge_task_stages
+            WHERE task_id = %s AND status <> 'completed'
+        """, (task_id,)).fetchone()
+        if remaining and remaining["remaining"] == 0:
+            conn.execute("""
+                UPDATE master_concierge_tasks
+                SET status = 'completed', lease_owner = NULL, lease_until = NULL, updated_at = NOW()
+                WHERE task_id = %s
+            """, (task_id,))
+        return True
+
+
+def fail_stage(task_id: str, coordinator: str, worker_id: str, error: str) -> str:
+    """Release a failed coordinator stage for failover, or require human review."""
+    if not _database_store_enabled():
+        raise MasterOrchestrationError("Durable task storage is not enabled.")
+    import database
+    with database.connection() as conn:
+        row = conn.execute("""
+            UPDATE master_concierge_task_stages
+            SET status = CASE WHEN attempts >= %s THEN 'failed' ELSE 'staged' END,
+                lease_owner = NULL, lease_until = NULL, updated_at = NOW(),
+                findings = findings || %s::jsonb
+            WHERE task_id = %s AND coordinator = %s AND status = 'processing'
+                AND lease_owner = %s
+            RETURNING status
+        """, (MAX_ATTEMPTS, json.dumps({"last_error": str(error)[:500]}),
+              task_id, coordinator, worker_id)).fetchone()
+        if not row:
+            raise MasterOrchestrationError("Stage lease is missing, expired, or owned by another worker.")
+        if row["status"] == "failed":
+            conn.execute("""
+                UPDATE master_concierge_tasks
+                SET status = 'needs_review', last_error = %s, lease_owner = NULL,
+                    lease_until = NULL, updated_at = NOW()
+                WHERE task_id = %s
+            """, (str(error)[:500], task_id))
+        else:
+            conn.execute("""
+                UPDATE master_concierge_tasks
+                SET status = 'staged', lease_owner = NULL, lease_until = NULL, updated_at = NOW()
+                WHERE task_id = %s AND status = 'processing'
+            """, (task_id,))
         return row["status"]
 
 
