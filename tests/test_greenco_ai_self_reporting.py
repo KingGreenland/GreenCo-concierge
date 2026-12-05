@@ -71,6 +71,63 @@ class AISelfRegistrationTests(unittest.TestCase):
         self.assertEqual(payload["current_activity"], "Processing assigned job")
         self.assertEqual(payload["current_location"], "workers/active.py:run_job")
 
+    def test_tracked_function_reports_busy_then_idle(self):
+        registration = {
+            "ai_id": "tracked-worker",
+            "name": "Tracked Worker",
+            "role": "Example worker",
+            "working_as": "Processes a bounded example task.",
+            "domain": "testing",
+            "module_ref": "workers/tracked.py",
+            "capabilities": ["example"],
+        }
+
+        @reporting.track_activity(
+            "tracked-worker",
+            registration=registration,
+            working_as="Processes a bounded example task.",
+            location="workers/tracked.py",
+        )
+        def run_task(value):
+            return value * 2
+
+        with patch.object(reporting, "report_activity") as report:
+            self.assertEqual(run_task(4), 8)
+
+        self.assertEqual(report.call_count, 2)
+        self.assertEqual(report.call_args_list[0].kwargs["operational_state"], "busy")
+        self.assertEqual(report.call_args_list[1].kwargs["operational_state"], "idle")
+        self.assertEqual(
+            report.call_args_list[0].kwargs["registration"]["working_as"],
+            "Processes a bounded example task.",
+        )
+
+    def test_tracked_function_reports_degraded_when_execution_fails(self):
+        @reporting.track_activity(
+            "failing-worker",
+            registration={
+                "ai_id": "failing-worker",
+                "name": "Failing Worker",
+                "role": "Example worker",
+                "working_as": "Runs a failure-path test.",
+                "domain": "testing",
+                "module_ref": "workers/failing.py",
+                "capabilities": [],
+            },
+            working_as="Runs a failure-path test.",
+            location="workers/failing.py",
+        )
+        def run_task():
+            raise RuntimeError("expected test failure")
+
+        with patch.object(reporting, "report_activity") as report:
+            with self.assertRaises(RuntimeError):
+                run_task()
+
+        self.assertEqual(report.call_count, 2)
+        self.assertEqual(report.call_args_list[0].kwargs["operational_state"], "busy")
+        self.assertEqual(report.call_args_list[1].kwargs["operational_state"], "degraded")
+
 
 if __name__ == "__main__":
     unittest.main()
