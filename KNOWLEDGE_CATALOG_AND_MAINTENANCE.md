@@ -39,6 +39,16 @@ The scanner:
 
 PostgreSQL full-text search uses a GIN index over normalized English text. The existing worker search operation now filters candidates in PostgreSQL before ranking and returning bounded, provenance-bearing results. The catalog also exposes a category- and jurisdiction-filtered search operation. This is lexical full-text retrieval, not semantic/vector search. Category filtering follows the selected category's ancestor chain, so documents classified at a domain level remain discoverable from a narrower child category.
 
+## Authenticated catalog API
+
+The owner/admin API exposes:
+- `GET /api/admin/knowledge/catalog` — active domain/category hierarchy
+- `GET /api/admin/knowledge/maintenance` — file, duplicate, missing, unsupported, proposal, and recent-event report
+- `GET /api/admin/knowledge/search?q=...&category=...&jurisdiction=...` — bounded full-text retrieval with optional category and jurisdiction filters
+- Existing `GET /api/admin/knowledge/matrix` — matrix/database status
+
+All endpoints retain the existing administrator authentication and database-readiness checks; they do not create a public unauthenticated knowledge endpoint.
+
 ## Worker operations
 
 The allowlisted knowledge worker operations are:
