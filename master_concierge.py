@@ -18,7 +18,7 @@ MAX_FINDING_CHARS = 2000
 
 COORDINATORS = {
     "intake": {"domains": {"general", "research", "engineering", "operations"}, "limit": 1},
-    "research": {"domains": {"research", "general"}, "limit": 1},
+    "research": {"domains": {"research", "general", "engineering", "operations"}, "limit": 1},
     "safety": {"domains": {"general", "engineering", "operations"}, "limit": 1},
     "synthesis": {"domains": {"general", "research", "engineering", "operations"}, "limit": 1},
 }
@@ -72,7 +72,7 @@ def orchestrate(message: str, concierge_result: dict) -> dict:
     intake = _stage("intake", task_id, domain, {
         "request": clean_message,
         "received_at": int(time.time()),
-        "source": "authenticated_concierge_api_context",
+        "source": "concierge_command_api_context",
     })
     research = _stage("research", task_id, domain, {
         "scope": "existing_application_result_only",
