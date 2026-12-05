@@ -8,6 +8,8 @@ from contextlib import contextmanager
 import psycopg
 from psycopg.rows import dict_row
 
+import email_validation
+
 INQUIRY_RETENTION_DAYS = 365
 
 SCHEMA_STATEMENTS = (
