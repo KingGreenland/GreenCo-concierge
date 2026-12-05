@@ -20,7 +20,6 @@ from email.utils import parseaddr
 MAX_SUBJECT_LENGTH = 180
 MAX_BODY_LENGTH = 12000
 MAX_RECIPIENT_LENGTH = 254
-EMAIL_RE = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
 
 
 class EmailValidationError(ValueError):
