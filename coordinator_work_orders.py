@@ -281,7 +281,8 @@ class CoordinatorWorker:
             raise WorkOrderError("batch_size must be between 1 and 100.")
         domains = sorted(set(self.adapters) & ALLOWED_DOMAINS)
         stats = {"claimed": 0, "completed": 0, "retried": 0, "dead_lettered": 0, "unhandled": 0}
-        for _ in range(batch_size):
+        # Process sequentially and respect the declared local concurrency budget.
+        for _ in range(min(batch_size, self.max_concurrency)):
             job = self.store.claim_next(self.worker_id, domains)
             if not job:
                 break
@@ -340,6 +341,38 @@ def record_training_example(work_order_id: str, expected_domain: str, expected_p
     return row["example_id"]
 
 
+def enqueue_work_order(*, source: str, domain: str, objective: str, priority: int = 50,
+                       payload: dict | None = None, idempotency_key: str | None = None,
+                       dependencies: list[str] | None = None,
+                       required_capabilities: list[str] | None = None,
+                       requires_approval: bool = False) -> dict:
+    """Public intake seam for the master Concierge and specialist modules."""
+    initialize()
+    return PostgresWorkOrderStore().enqueue({
+        "source": source, "domain": domain, "objective": objective, "priority": priority,
+        "payload": payload or {}, "idempotency_key": idempotency_key,
+        "dependencies": dependencies or [],
+        "required_capabilities": required_capabilities or [],
+        "requires_approval": requires_approval,
+    })
+
+
+def build_default_adapters() -> dict[str, Callable[[dict], dict]]:
+    """Register the first safe training adapter: evidence-linked discrepancy triage."""
+    import concierge_evolution_coordinator
+
+    def assess_research_job(job: dict) -> dict:
+        assessment = concierge_evolution_coordinator.assess_discrepancies(job["payload"])
+        return {
+            "verified": True,
+            "evidence_ref": "coordinator-assessment:" + job["work_order_id"],
+            "assessment": assessment,
+            "completion_kind": "advisory_assessment_only",
+        }
+
+    return {"research": assess_research_job}
+
+
 def capability_report() -> dict:
     return {
         "durable_postgres_work_order_queue": True,
@@ -358,4 +391,4 @@ def capability_report() -> dict:
 
 if __name__ == "__main__":
     initialize()
-    CoordinatorWorker().run_forever()
+    CoordinatorWorker(adapters=build_default_adapters()).run_forever()
