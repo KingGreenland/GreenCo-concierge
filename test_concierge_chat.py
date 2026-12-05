@@ -39,7 +39,7 @@ class ConciergeChatTests(unittest.TestCase):
     @patch("concierge_chat.history", return_value=[])
     @patch("concierge_chat.urllib.request.urlopen")
     def test_sends_message_and_saves_answer(self, urlopen, history, save_message):
-        with patch.dict(os.environ, {"OPENAI_API_KEY": "test-key", "OPENAI_MODEL": "test-model"}, clear=False):
+        with patch.dict(os.environ, {"OPENAI_API_KEY": "test-key", "OPENAI_MODEL": "test-model", "CHAT_ENABLED": "true"}, clear=False):
             urlopen.return_value = FakeResponse({
                 "choices": [{"message": {"content": "Hello from the test model."}}]
             })
