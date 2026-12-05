@@ -14,6 +14,14 @@ MAX_SOURCES = 40
 MAX_ISSUES = 40
 MAX_CLAIMS = 100
 MAX_TEXT = 12000
+COORDINATOR_DOMAINS = {"general", "security", "software", "program_creation", "research", "operations", "video", "member_support", "billing"}
+TRUSTED_SCALE_REQUESTERS = {"fix_coding_ai", "program_creation_ai", "master_concierge"}
+MAX_COORDINATORS = 24
+MAX_CHILDREN_PER_PARENT = 8
+SCALE_UTILIZATION_THRESHOLD = 0.80
+MIN_SCALE_QUALITY = 0.95
+MIN_SCALE_SUCCESS_RATE = 0.98
+MAX_SCALE_ERROR_RATE = 0.02
 ALLOWED_SOURCE_TYPES = {
     "web", "document", "database", "member_report", "member_request", "program_diagnostic",
     "specialist_ai", "system_status", "test_result", "other"
@@ -342,6 +350,209 @@ def list_packages(limit=25):
     import database
     database.initialize()
     return {"packages": database.list_coordination_packages(limit), "persistence": True}
+
+def _coordinator_node_dict(row):
+    if row is None:
+        return None
+    result = dict(row)
+    for key in ("assigned_scopes",):
+        if isinstance(result.get(key), str):
+            result[key] = json.loads(result[key])
+    for key in ("created_at", "updated_at"):
+        if result.get(key) is not None:
+            result[key] = result[key].isoformat()
+    return result
+
+
+def ensure_master_coordinator():
+    """Create the root logical coordinator once; this does not provision a remote service."""
+    import database
+    database.initialize()
+    nodes = database.list_coordinator_nodes()
+    roots = [node for node in nodes if node["parent_id"] is None]
+    if roots:
+        return _coordinator_node_dict(roots[0])
+    node = {
+        "coordinator_id": str(uuid.uuid4()), "parent_id": None,
+        "display_name": "GreenCo Master Coordination AI", "domain": "general",
+        "generation": 0, "tested_capacity": 1, "assigned_scopes": ["master_matrix"],
+        "created_by": "master_concierge"
+    }
+    return _coordinator_node_dict(database.create_coordinator_node(node))
+
+
+def _validate_capacity_report(report):
+    if not isinstance(report, dict):
+        raise CoordinationError("A coordinator capacity report is required.")
+    integer_fields = ("tested_capacity", "active_workloads", "queued_workloads", "p95_latency_ms")
+    values = {}
+    for key in integer_fields:
+        value = report.get(key)
+        if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+            raise CoordinationError(f"{key} must be a non-negative integer.")
+        values[key] = value
+    if values["tested_capacity"] < 1 or values["tested_capacity"] > 500:
+        raise CoordinationError("tested_capacity must be between 1 and 500.")
+    scores = {}
+    for key in ("success_rate", "quality_score", "error_rate"):
+        value = report.get(key)
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 <= value <= 1:
+            raise CoordinationError(f"{key} must be a number between 0 and 1.")
+        scores[key] = float(value)
+    return {**values, **scores}
+
+
+def record_coordinator_capacity(coordinator_id, report):
+    """Record benchmark and live load metrics; unhealthy coordinators are removed from routing."""
+    import database
+    try:
+        uuid.UUID(str(coordinator_id))
+    except (ValueError, TypeError):
+        raise CoordinationError("Invalid coordinator ID.") from None
+    metrics = _validate_capacity_report(report)
+    if metrics["active_workloads"] > metrics["tested_capacity"] * 2:
+        raise CoordinationError("Reported active workload exceeds the safe reporting bound.")
+    if metrics["quality_score"] < MIN_SCALE_QUALITY or metrics["success_rate"] < MIN_SCALE_SUCCESS_RATE or metrics["error_rate"] > MAX_SCALE_ERROR_RATE:
+        metrics["status"] = "degraded"
+    else:
+        metrics["status"] = "active"
+    row = database.update_coordinator_metrics(str(coordinator_id), metrics)
+    if row is None:
+        raise CoordinationError("Coordinator node was not found.")
+    return _coordinator_node_dict(row)
+
+
+def evaluate_coordination_network():
+    """Summarize routing health and conservative scale recommendations from measured telemetry."""
+    import database
+    root = ensure_master_coordinator()
+    nodes = [_coordinator_node_dict(node) for node in database.list_coordinator_nodes()]
+    recommendations = []
+    for node in nodes:
+        if node["status"] != "active":
+            recommendations.append({
+                "coordinator_id": node["coordinator_id"], "action": "quarantine_from_routing",
+                "reason": "Quality or reliability is below the safe routing threshold."
+            })
+            continue
+        capacity = max(1, int(node["tested_capacity"]))
+        utilization = node["active_workloads"] / capacity
+        if utilization >= SCALE_UTILIZATION_THRESHOLD or node["queued_workloads"] > 0:
+            healthy = (
+                node["quality_score"] >= MIN_SCALE_QUALITY
+                and node["success_rate"] >= MIN_SCALE_SUCCESS_RATE
+                and node["error_rate"] <= MAX_SCALE_ERROR_RATE
+            )
+            recommendations.append({
+                "coordinator_id": node["coordinator_id"],
+                "action": "request_specialist_created_child" if healthy else "stabilize_before_scaling",
+                "utilization": round(utilization, 3),
+                "queue_depth": node["queued_workloads"],
+                "reason": "Measured demand is high; scale only with acceptable quality and reliability."
+                    if healthy else "Demand is high but quality/reliability is below the scale gate."
+            })
+    return {
+        "master_coordinator_id": root["coordinator_id"],
+        "coordinator_count": len(nodes),
+        "active_count": sum(node["status"] == "active" for node in nodes),
+        "degraded_count": sum(node["status"] != "active" for node in nodes),
+        "nodes": nodes,
+        "recommendations": recommendations,
+        "policy": {
+            "scale_utilization_threshold": SCALE_UTILIZATION_THRESHOLD,
+            "minimum_quality_score": MIN_SCALE_QUALITY,
+            "minimum_success_rate": MIN_SCALE_SUCCESS_RATE,
+            "maximum_error_rate": MAX_SCALE_ERROR_RATE,
+            "maximum_coordinators": MAX_COORDINATORS,
+            "maximum_children_per_parent": MAX_CHILDREN_PER_PARENT,
+            "remote_service_provisioning": False
+        }
+    }
+
+
+def request_child_coordinator(requested_by, domain, reason, capacity_report, assigned_scopes=None):
+    """Create a bounded logical child only on a trusted coding/program AI create request."""
+    import database
+    if requested_by not in TRUSTED_SCALE_REQUESTERS:
+        raise CoordinationError("Only the master Concierge, Coding AI, or Program Creation AI may request a child coordinator.")
+    if domain not in COORDINATOR_DOMAINS:
+        raise CoordinationError("Unsupported coordinator domain.")
+    reason = _text(reason, "scale request reason", 1000)
+    metrics = _validate_capacity_report(capacity_report)
+    if (
+        metrics["quality_score"] < MIN_SCALE_QUALITY
+        or metrics["success_rate"] < MIN_SCALE_SUCCESS_RATE
+        or metrics["error_rate"] > MAX_SCALE_ERROR_RATE
+    ):
+        raise CoordinationError("A child coordinator cannot be created until its capacity benchmark meets quality and reliability thresholds.")
+    scopes = assigned_scopes or [domain]
+    if not isinstance(scopes, list) or not 1 <= len(scopes) <= 12 or any(
+        not isinstance(scope, str) or not scope.strip() or len(scope) > 80 for scope in scopes
+    ):
+        raise CoordinationError("assigned_scopes must contain 1 to 12 short scope names.")
+    network = evaluate_coordination_network()
+    if network["coordinator_count"] >= MAX_COORDINATORS:
+        raise CoordinationError("The coordination network has reached its configured node limit.")
+    parent_id = network["master_coordinator_id"]
+    parent = next(node for node in network["nodes"] if node["coordinator_id"] == parent_id)
+    children = [node for node in network["nodes"] if node["parent_id"] == parent_id and node["status"] != "retired"]
+    if len(children) >= MAX_CHILDREN_PER_PARENT:
+        raise CoordinationError("The master coordinator has reached its child-node limit.")
+    request_id = str(uuid.uuid4())
+    request = {
+        "request_id": request_id, "requested_by": requested_by, "domain": domain,
+        "reason": reason, "request_payload": {
+            "capacity_report": metrics, "assigned_scopes": scopes,
+            "parent_id": parent_id, "runtime_mode": "logical_shared_process"
+        }
+    }
+    database.create_coordinator_scale_request(request)
+    child_id = str(uuid.uuid4())
+    child = {
+        "coordinator_id": child_id, "parent_id": parent_id,
+        "display_name": f"GreenCo {domain.replace('_', ' ').title()} Coordinator {len(children) + 1}",
+        "domain": domain, "generation": parent["generation"] + 1,
+        "tested_capacity": metrics["tested_capacity"], "assigned_scopes": scopes,
+        "created_by": requested_by
+    }
+    created = database.create_coordinator_node(child)
+    database.update_coordinator_metrics(child_id, {
+        **metrics, "active_workloads": 0, "queued_workloads": 0, "status": "active"
+    })
+    database.complete_coordinator_scale_request(request_id, child_id)
+    return {
+        "request_id": request_id, "status": "created",
+        "coordinator": _coordinator_node_dict(created),
+        "runtime_mode": "logical_shared_process",
+        "remote_deployment_required_for_separate_instance": True,
+        "master_remains_authority": True
+    }
+
+
+def route_workload(domain, scope=None):
+    """Choose the least-loaded healthy logical coordinator with tested spare capacity."""
+    network = evaluate_coordination_network()
+    candidates = [
+        node for node in network["nodes"]
+        if node["status"] == "active"
+        and (node["domain"] in {domain, "general"})
+        and (scope is None or scope in node["assigned_scopes"] or node["domain"] == "general")
+        and node["active_workloads"] < node["tested_capacity"]
+    ]
+    if not candidates:
+        return {"assigned": False, "reason": "No healthy coordinator has verified spare capacity.", "master_coordinator_id": network["master_coordinator_id"]}
+    candidates.sort(key=lambda node: (
+        node["active_workloads"] / max(1, node["tested_capacity"]),
+        node["p95_latency_ms"], -node["quality_score"]
+    ))
+    selected = candidates[0]
+    return {
+        "assigned": True, "coordinator_id": selected["coordinator_id"],
+        "domain": selected["domain"], "tested_capacity": selected["tested_capacity"],
+        "available_capacity": selected["tested_capacity"] - selected["active_workloads"],
+        "master_coordinator_id": network["master_coordinator_id"]
+    }
+
 
 def build_chat_package(message, history=None):
     """Build an ephemeral, non-persistent evidence envelope for the member chat turn."""
