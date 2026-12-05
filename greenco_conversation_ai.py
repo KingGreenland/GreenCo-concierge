@@ -199,7 +199,8 @@ def respond(message: str, conversation=None, current_path: str = "/") -> dict:
             "engine": VERSION,
             "understanding": {"intent": intent, "confidence": round(prediction.confidence, 4)},
             "context_used": bool(context),
-            "training": {"method": "multinomial_naive_bayes", "seed_examples": MODEL.trained_examples,\n                         "project_corpus_examples": len(PROJECT_CORPUS_EXAMPLES),
+            "training": {"method": "multinomial_naive_bayes", "seed_examples": MODEL.trained_examples,
+                         "project_corpus_examples": len(PROJECT_CORPUS_EXAMPLES),
                          "external_model_calls": 0},
         }
     # Unknown requests are delegated to the existing permission-aware route resolver.
