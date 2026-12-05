@@ -347,6 +347,18 @@ SCHEMA_STATEMENTS = (
     )
     """,
     "CREATE INDEX IF NOT EXISTS concierge_tasks_member_created_idx ON concierge_tasks (member_id, created_at DESC)",
+    """
+    CREATE TABLE IF NOT EXISTS concierge_intelligence_packages (
+        package_id UUID PRIMARY KEY,
+        task VARCHAR(240) NOT NULL,
+        scope VARCHAR(120) NOT NULL,
+        status VARCHAR(40) NOT NULL,
+        integrity_sha256 CHAR(64) NOT NULL,
+        package JSONB NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+    """,
+    "CREATE INDEX IF NOT EXISTS concierge_intelligence_packages_created_idx ON concierge_intelligence_packages (created_at DESC)",
 )
 
 
@@ -372,6 +384,55 @@ def ping():
     except Exception:
         # Never expose credentials, host details, or driver errors in public health output.
         return False
+
+
+
+def store_coordination_package(package):
+    """Persist a validated coordinator packet without executing its contents."""
+    import json
+    with connection() as conn:
+        row = conn.execute(
+            """
+            INSERT INTO concierge_intelligence_packages (
+                package_id, task, scope, status, integrity_sha256, package
+            ) VALUES (%s, %s, %s, %s, %s, %s::jsonb)
+            RETURNING package_id, task, scope, status, integrity_sha256, created_at
+            """,
+            (
+                package["package_id"], package["task"], package["scope"],
+                package["status"], package["integrity_sha256"],
+                json.dumps(package),
+            ),
+        ).fetchone()
+        return row
+
+
+def list_coordination_packages(limit=25):
+    import json
+    if isinstance(limit, bool) or not isinstance(limit, int):
+        raise ValueError("limit must be an integer")
+    limit = max(1, min(100, limit))
+    with connection() as conn:
+        rows = conn.execute(
+            """
+            SELECT package FROM concierge_intelligence_packages
+            ORDER BY created_at DESC LIMIT %s
+            """,
+            (limit,),
+        ).fetchall()
+        return [row["package"] if isinstance(row["package"], dict) else json.loads(row["package"]) for row in rows]
+
+
+def get_coordination_package(package_id):
+    import json
+    with connection() as conn:
+        row = conn.execute(
+            "SELECT package FROM concierge_intelligence_packages WHERE package_id = %s",
+            (package_id,),
+        ).fetchone()
+        if row is None:
+            return None
+        return row["package"] if isinstance(row["package"], dict) else json.loads(row["package"])
 
 
 def initialize():
