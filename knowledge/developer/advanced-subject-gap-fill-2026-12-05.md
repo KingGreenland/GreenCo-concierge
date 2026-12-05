@@ -1,7 +1,7 @@
 # GreenCo Knowledge Matrix — Research Gap-Fill Addendum
 
 **Revision:** 2026-12-05  
-**Branch:** `feature/knowledge-matrix-gap-fill`  
+**Branch:** `feature/knowledge-matrix-gap-fill-v2`  
 **Purpose:** Fill thin or underdeveloped material found during a repository-wide audit of the 20-domain knowledge matrix.  
 **Evidence status:** GreenCo-authored synthesis based on the official references listed below. The references remain link-only until terms and rights are reviewed. This document is not a substitute for current official requirements, professional advice, or engineering certification.
 
