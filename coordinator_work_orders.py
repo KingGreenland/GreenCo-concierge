@@ -394,7 +394,12 @@ def build_default_adapters() -> dict[str, Callable[[dict], dict]]:
             "completion_kind": "advisory_assessment_only",
         }
 
-    return {"research": assess_research_job}
+    import video_worker_client
+
+    return {
+        "research": assess_research_job,
+        "video": video_worker_client.dispatch_video_job,
+    }
 
 
 def capability_report() -> dict:
