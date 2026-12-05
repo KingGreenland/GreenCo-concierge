@@ -779,3 +779,11 @@ This section supersedes any older status statements elsewhere in this document t
 - Added tests for the service-ID gate, explicit opt-in, and database-readiness requirement.
 - Next execution requires enabling the bootstrap flag on the evolution-test service, then checking the structured startup report and database counts. The current Render Postgres read-only query tool cannot reach the database because its external IP allowlist is empty; no allowlist change was made.
 - The deployed revision's basic Python test workflow passed and Python analysis passed; other acceptance checks were still running at the last check. CodeQL reported a failure requiring investigation. The bootstrap code and tests are newer than the deployed revision and need a fresh test run/deploy.
+
+
+### 2026-12-05 — Test-only database bootstrap and daily catalog scan
+- Added a bootstrap routine gated by the exact evolution-test Render service ID and `GREENCO_KNOWLEDGE_BOOTSTRAP=true`; it initializes knowledge/catalog schema and indexes the reviewed internal Markdown library, then prints a structured count/report.
+- Added a separate test-service-only, opt-in daily maintenance loop (`GREENCO_KNOWLEDGE_MAINTENANCE_ENABLED=true`, default 24-hour interval). It refreshes file locations, hashes, duplicates, missing files, and unsupported-file flags. This is best-effort while the web process is alive; it is not a durable external scheduler.
+- Improved duplicate recalculation so changed files can leave duplicate state; category approval now promotes an existing proposed category.
+- Added bootstrap/maintenance tests and updated catalog documentation.
+- The evolution-test service currently has `GREENCO_KNOWLEDGE_BOOTSTRAP=true` saved without deploying; the next test deployment will perform the initial bootstrap. Production service code and environment remain unchanged. The shared Postgres target has not been independently identified because Render's read-only query tool is blocked by the database's empty external IP allowlist; bootstrap will run through the service's configured database connection.
