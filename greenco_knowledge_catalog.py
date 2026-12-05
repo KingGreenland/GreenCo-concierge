@@ -32,7 +32,6 @@ CATEGORY_RULES = {
     "law_compliance": ("law", "legal", "compliance", "regulation", "jurisdiction", "contract"),
     "intellectual_property": ("patent", "copyright", "trademark", "licensing", "license", "intellectual property"),
     "security_privacy": ("security", "privacy", "authentication", "authorization", "encryption", "vulnerability"),
-    "records_cataloging": ("catalog", "records", "metadata", "archive", "classification", "retention", "knowledge"),
     "research_science": ("research", "experiment", "hypothesis", "scientific", "evidence", "publication"),
     "product_engineering": ("manufacturing", "robotics", "engineering", "prototype", "materials", "design", "verification", "validation"),
     "safety_quality_environment": ("machine guarding", "lockout", "hazardous energy", "process safety", "industrial safety", "environmental compliance", "osha", "epa", "risk assessment"),
