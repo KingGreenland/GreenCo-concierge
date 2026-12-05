@@ -984,7 +984,7 @@ def record_external_participation_agreement(data):
         raise ValueError("A valid agreement version is required")
     if not re.fullmatch(r"[a-f0-9]{64}", terms_hash):
         raise ValueError("The final agreement SHA-256 must be 64 hexadecimal characters")
-    if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", accepted_email):
+    if not email_validation.is_valid_email(accepted_email):
         raise ValueError("A valid accepting customer email is required")
     if not method or len(method) > 80 or not evidence_ref or len(evidence_ref) > 240:
         raise ValueError("An external signature method and evidence reference are required")
