@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#08160f"><title>GreenCo Concierge Chat</title>
+<style>
+:root{color-scheme:dark;--bg:#08140e;--panel:#102219;--line:#294735;--text:#edf6ef;--muted:#a2b5a7;--lime:#baf477}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 system-ui,-apple-system,sans-serif}
+header{height:62px;border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 max(16px,calc((100% - 900px)/2));gap:14px}
+a{color:var(--lime);text-decoration:none}.brand{font-weight:800;letter-spacing:.13em}.status{margin-left:auto;color:var(--muted);font-size:12px}
+main{max-width:900px;margin:0 auto;padding:24px 16px;display:flex;flex-direction:column;height:calc(100dvh - 62px)}
+h1{font-size:25px;margin:4px 0}.intro{color:var(--muted);font-size:13px;margin:0 0 15px}
+#messages{flex:1;overflow:auto;border:1px solid var(--line);background:#0c1b12;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.msg{max-width:86%;padding:12px 14px;border-radius:14px;white-space:pre-wrap;overflow-wrap:anywhere}.assistant{align-self:flex-start;background:#172d20;border:1px solid #31543a}.user{align-self:flex-end;background:#294735;border:1px solid #537447}
+.msg small{display:block;color:#b4c5b7;font-size:10px;margin-bottom:5px}.compose{display:flex;gap:8px;margin-top:12px;align-items:flex-end}
+textarea{flex:1;min-height:52px;max-height:150px;resize:vertical;background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:13px;color:var(--text);font:inherit}
+button{border:1px solid #668b4e;background:var(--lime);color:#102016;border-radius:12px;padding:12px 15px;font-weight:750;cursor:pointer}button.secondary{background:var(--panel);color:var(--text);border-color:var(--line)}button:disabled{opacity:.5;cursor:wait}
+.note{font-size:11px;color:var(--muted);margin:9px 2px}.error{color:#ffd19b}
+@media(max-width:560px){main{padding:14px 10px}.msg{max-width:94%}.compose{gap:6px}button{padding:11px 10px}}
+</style></head><body>
+<header><a class="brand" href="/">GREENCO</a><span>Concierge</span><span class="status" id="status">Connecting…</span></header>
+<main><h1>Talk with GreenCo Concierge</h1><p class="intro">Send a message or use voice input if your browser supports it. This is the first conversational build.</p>
+<section id="messages" aria-live="polite"><div class="msg assistant"><small>GREENCO CONCIERGE</small>Hello. I'm the GreenCo conversational assistant. What would you like to work on?</div></section>
+<div class="compose"><textarea id="message" maxlength="4000" aria-label="Your message" placeholder="Type your message…"></textarea><button id="voice" class="secondary" title="Voice input">🎙</button><button id="send">Send</button></div>
+<p class="note" id="note">Messages are stored in a browser-session-specific conversation for up to 30 days. Do not share passwords, API keys, payment details, or confidential information here. AI responses can be wrong and need review.</p>
+</main>
+<script>
+const messages=document.getElementById('messages'),input=document.getElementById('message'),send=document.getElementById('send'),status=document.getElementById('status'),note=document.getElementById('note');
+function add(role,text){const el=document.createElement('div');el.className='msg '+role;const label=document.createElement('small');label.textContent=role==='user'?'YOU':'GREENCO CONCIERGE';const body=document.createElement('div');body.textContent=text;el.append(label,body);messages.append(el);messages.scrollTop=messages.scrollHeight;return el}
+async function check(){try{const r=await fetch('/api/chat/status',{cache:'no-store'});const d=await r.json();status.textContent=d.configured?'AI connected':'AI setup required';if(!d.configured)note.textContent='The chat interface is ready, but the AI provider key is not configured on the server yet. Do not paste an API key here; it must be added privately in Render.'}catch(e){status.textContent='Connection unavailable'}}
+async function submit(){const text=input.value.trim();if(!text||send.disabled)return;add('user',text);input.value='';send.disabled=true;status.textContent='Thinking…';const pending=add('assistant','Thinking…');try{const r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:text})});const d=await r.json();pending.remove();if(!r.ok)throw new Error(d.error||'The message could not be processed.');add('assistant',d.reply);status.textContent='Connected';if(window.speechSynthesis&&window.__speakReplies){const u=new SpeechSynthesisUtterance(d.reply);speechSynthesis.speak(u)}}catch(e){pending.remove();add('assistant',e.message);status.textContent='Needs attention'}finally{send.disabled=false;input.focus()}}
+send.addEventListener('click',submit);input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();submit()}});
+let recognition=null;const voice=document.getElementById('voice');const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(SR){recognition=new SR();recognition.lang=navigator.language||'en-US';recognition.interimResults=false;recognition.onresult=e=>{input.value=(input.value+' '+e.results[0][0].transcript).trim()};recognition.onerror=()=>{status.textContent='Voice input unavailable'};voice.addEventListener('click',()=>{try{recognition.start();status.textContent='Listening…'}catch(e){status.textContent='Microphone busy'}})}else{voice.disabled=true;voice.title='Voice recognition is not supported in this browser';voice.addEventListener('click',()=>{});note.textContent+=' Voice-to-text is not supported by this browser; typing remains available.'}
+check();
+</script></body></html>
