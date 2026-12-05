@@ -1699,19 +1699,16 @@ class Handler(BaseHTTPRequestHandler):
                     )
                 except (model_gateway.ModelNotConfigured, model_gateway.ModelGatewayError):
                     if coordinator_assignment.get("assigned"):
-                        coordinator_governance.record_performance(
-                            coordinator_assignment["coordinator_id"],
-                            coordination_package["package_id"], "member_support", "failed",
+                        coordinator_governance.finish_workload(
+                            coordinator_assignment["lease_id"], "failed",
                             latency_ms=max(0, int((time.monotonic() - workload_started) * 1000)),
-                            member_id=member_id, error_code="master_model_gateway_unavailable"
+                            error_code="master_model_gateway_unavailable"
                         )
                     raise
                 if coordinator_assignment.get("assigned"):
-                    coordinator_governance.record_performance(
-                        coordinator_assignment["coordinator_id"],
-                        coordination_package["package_id"], "member_support", "completed",
-                        latency_ms=max(0, int((time.monotonic() - workload_started) * 1000)),
-                        member_id=member_id
+                    coordinator_governance.finish_workload(
+                        coordinator_assignment["lease_id"], "completed",
+                        latency_ms=max(0, int((time.monotonic() - workload_started) * 1000))
                     )
                 reply["coordination"] = {
                     "package_id": coordination_package["package_id"],
