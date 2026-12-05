@@ -34,9 +34,15 @@ CATEGORY_RULES = {
     "security_privacy": ("security", "privacy", "authentication", "authorization", "encryption", "vulnerability"),
     "records_cataloging": ("catalog", "records", "metadata", "archive", "classification", "retention", "knowledge"),
     "research_science": ("research", "experiment", "hypothesis", "scientific", "evidence", "publication"),
-    "product_engineering": ("manufacturing", "robotics", "engineering", "prototype", "materials", "design"),
-    "operations_reliability": ("monitoring", "incident", "reliability", "maintenance", "recovery", "observability"),
-    "web_design": ("web design", "html", "css", "accessibility", "user experience", "ux"),
+    "product_engineering": ("manufacturing", "robotics", "engineering", "prototype", "materials", "design", "verification", "validation"),
+    "safety_quality_environment": ("machine guarding", "lockout", "hazardous energy", "process safety", "industrial safety", "environmental compliance", "osha", "epa", "risk assessment"),
+    "accounting_ledger": ("ledger", "bookkeeping", "debits", "credits", "accounts receivable", "accounts payable", "reconciliation", "cash flow", "budget variance"),
+    "writing_communication": ("technical writing", "plain language", "documentation", "communication", "writing", "user guide", "release notes"),
+    "customer_delivery": ("customer delivery", "customer support", "customer request", "onboarding", "acceptance criteria", "service level", "handoff", "support process"),
+    "greenco_domain": ("greenco", "recycling campus", "material recovery", "waste processing", "off-world", "planetary settlement", "recycling facility"),
+    "operations_reliability": ("monitoring", "incident", "reliability", "maintenance", "recovery", "observability", "checkpoint", "rto", "rpo"),
+    "records_cataloging": ("catalog", "records", "metadata", "archive", "classification", "retention", "knowledge", "source register", "reference library", "document indexing"),
+    "web_design": ("web design", "html", "css", "accessibility", "user experience", "ux", "responsive layout", "semantic html"),
 }
 
 SEED_CATEGORIES = {
