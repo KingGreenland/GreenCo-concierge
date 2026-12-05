@@ -63,6 +63,16 @@ Use `update_availability(ai_id, state, note)` to record a status change.
 Use `record_heartbeat(ai_id, note)` only after an actual health/availability
 check. A heartbeat records an observation; it does not start or activate an AI.
 
+## Self-reporting current status
+
+Each of the seven catalogued entries now has a component-owned self_report() hook or an application-level deployment reporter. At test-app startup, the app seeds the register and asks the five code components to report their own state. The app reports its deployment state after a successful /health request. Reports are written to current_status and an append-only self_report event.
+
+Each report includes operational_state (active, idle, busy, offline, degraded, restricted, or unknown), evolution_state (new, evolving, stable, paused, retired, or unknown), implementation_state (functional, partially_functional, non_functional, planned, fictional, or unknown), current_location, current_activity, evolution_notes, reported_by, and evidence.
+
+The report is a component self-description. active for the web deployment means it answered /health; it does not prove the chat widget works, that a module is an independent process, or that a minion AI was dispatched. Components in the same web process report idle while awaiting invocation. Proposed agents are marked planned/fictional only if entered as such; they are not silently added as created AIs.
+
+The owner-authenticated read-only endpoint is GET /api/admin/ai-status. It returns the current register and latest audit events. It requires the existing administrator session and same-origin request checks. It does not expose the registry publicly or start agents.
+
 ## Views and audit history
 
 - `list_ais()`: creation register with current availability
@@ -72,5 +82,4 @@ check. A heartbeat records an observation; it does not start or activate an AI.
 
 The registry does not infer availability from code presence, deployment
 configuration, or a successful build. New records default to `unknown`.
-This module is a persistence layer; a protected owner/admin page and API wiring
-are a separate integration step. It does not activate agents or grant permissions.
+The registry and owner-authenticated API are wired in the feature branch. Runtime status remains unavailable if the database is not configured or reachable. The system does not activate agents or grant permissions.
