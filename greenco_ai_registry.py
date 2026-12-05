@@ -126,29 +126,19 @@ def ensure_schema():
             conn.execute("ALTER TABLE greenco_ai_registry ADD COLUMN IF NOT EXISTS current_status JSONB NOT NULL DEFAULT '{}'::jsonb")
             conn.execute("ALTER TABLE greenco_ai_registry ADD COLUMN IF NOT EXISTS working_as VARCHAR(500) NOT NULL DEFAULT 'Function not yet declared'")
             conn.execute("ALTER TABLE greenco_ai_registry_events ADD COLUMN IF NOT EXISTS report_payload JSONB NOT NULL DEFAULT '{}'::jsonb")
-            conn.execute("""
-                DO $
-                BEGIN
-                    IF EXISTS (
-                        SELECT 1 FROM pg_constraint
-                        WHERE conrelid = 'greenco_ai_registry_events'::regclass
-                          AND conname = 'greenco_ai_registry_events_event_type_check'
-                          AND pg_get_constraintdef(oid) NOT LIKE '%self_report%'
-                    ) THEN
-                        ALTER TABLE greenco_ai_registry_events
-                            DROP CONSTRAINT greenco_ai_registry_events_event_type_check;
-                    END IF;
-                    IF NOT EXISTS (
-                        SELECT 1 FROM pg_constraint
-                        WHERE conrelid = 'greenco_ai_registry_events'::regclass
-                          AND conname = 'greenco_ai_registry_events_event_type_check'
-                    ) THEN
-                        ALTER TABLE greenco_ai_registry_events
-                            ADD CONSTRAINT greenco_ai_registry_events_event_type_check
-                            CHECK (event_type IN ('created','availability_changed','details_updated','heartbeat','self_report'));
-                    END IF;
-                END $;
-            """)
+            constraint = conn.execute("""
+                SELECT pg_get_constraintdef(oid) AS definition
+                FROM pg_constraint
+                WHERE conrelid = 'greenco_ai_registry_events'::regclass
+                  AND conname = 'greenco_ai_registry_events_event_type_check'
+            """).fetchone()
+            if constraint and "self_report" not in constraint["definition"]:
+                conn.execute("ALTER TABLE greenco_ai_registry_events DROP CONSTRAINT greenco_ai_registry_events_event_type_check")
+                constraint = None
+            if not constraint:
+                conn.execute("""ALTER TABLE greenco_ai_registry_events
+                    ADD CONSTRAINT greenco_ai_registry_events_event_type_check
+                    CHECK (event_type IN ('created','availability_changed','details_updated','heartbeat','self_report'))""")
             conn.execute("CREATE INDEX IF NOT EXISTS greenco_ai_registry_events_ai_idx ON greenco_ai_registry_events (ai_id, recorded_at DESC)")
         _SCHEMA_READY_DATABASE_URL = current_url
 
