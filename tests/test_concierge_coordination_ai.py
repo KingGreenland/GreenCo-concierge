@@ -34,7 +34,7 @@ class ConciergeCoordinationAITests(unittest.TestCase):
     def test_assembles_master_packet_with_sources_and_integrity_hash(self):
         package = assemble_package(self.base())
         self.assertEqual(package["kind"], "greenco_master_concierge_intelligence_package")
-        self.assertEqual(package["status"], "ready_with_gaps")
+        self.assertEqual(package["status"], "ready_for_master_review")
         self.assertEqual(package["executive_brief"]["source_count"], 2)
         self.assertEqual(package["issues"][0]["severity"], "high")
         self.assertEqual(len(package["integrity_sha256"]), 64)
