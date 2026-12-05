@@ -141,7 +141,7 @@ Two new knowledge files were added:
 - `advanced-subject-gap-fill-2026-12-05.md` — substantive cross-domain gap-fill and sourced operating guidance.
 - `knowledge-domain-acceptance-cases-2026-12-05.md` — 60 case specifications (beginner, operational, boundary) across all 20 domains. These are test specifications, not passing results.
 
-Eleven additional official source metadata records were added to the manifest, increasing it from 53 to 64? **Correction:** the manifest contained 53 records before the update and now contains 63 records (10 net additions after URL de-duplication). All 63 remain `link_only`, `pending`, and `content_stored=false`. The new sources are not full-text ingested.
+Ten additional official source metadata records were added to the manifest, increasing it from 53 to 63 after URL de-duplication. All 63 remain `link_only`, `pending`, and `content_stored=false`. The new sources are not full-text ingested.
 
 The bootstrap code was corrected so the Pennsylvania-specific `US-PA` jurisdiction is accepted when registering source metadata. A Pennsylvania legal/compliance retrieval smoke query was added. The original 21-case smoke suite had 20/21 passing in the prior checkpoint; the database-information case returned no result. The new Pennsylvania case has not yet been executed.
 
