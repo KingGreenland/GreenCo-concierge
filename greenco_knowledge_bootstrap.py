@@ -85,7 +85,23 @@ def run_if_enabled() -> dict | None:
         },
         "external_ingestion": "not_enabled",
     }
-    print("GREENCO_KNOWLEDGE_BOOTSTRAP " + json.dumps(report, default=str, sort_keys=True), flush=True)
+    # Keep startup logs compact: the complete maintenance event history is
+    # available through the authenticated admin report endpoint, not stdout.
+    compact = {
+        "service": report["service"],
+        "schema_initialized": report["schema_initialized"],
+        "indexing": {
+            "documents_added": indexed.get("documents_added", 0),
+            "chunks_added": indexed.get("chunks_added", 0),
+            "errors": len(indexed.get("errors", [])),
+        },
+        "matrix": status,
+        "catalog_counts": maintenance.get("counts", {}),
+        "taxonomy": report["taxonomy"],
+        "retrieval_smoke": report["retrieval_smoke"],
+        "external_ingestion": report["external_ingestion"],
+    }
+    print("GREENCO_KNOWLEDGE_BOOTSTRAP " + json.dumps(compact, default=str, sort_keys=True), flush=True)
     if indexed.get("errors"):
         raise RuntimeError("Knowledge bootstrap completed with indexing errors; inspect the structured report.")
     return report
