@@ -49,7 +49,7 @@ def train_approved_examples(examples: Iterable[dict], *, maintainer_approved: bo
                               conversation_ai.MODEL.trained_examples, conversation_ai.VERSION)
     # Build a fresh model first; swap only after a valid training pass.
     replacement = conversation_ai.NaiveBayesIntentModel().fit(
-        list(conversation_ai.SEED_EXAMPLES) + clean
+        list(conversation_ai.BASE_TRAINING_EXAMPLES) + clean
     )
     conversation_ai.MODEL = replacement
     return TrainingResult(True, "approved_examples_added_in_process",
