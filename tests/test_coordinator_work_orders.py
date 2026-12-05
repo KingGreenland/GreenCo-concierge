@@ -10,11 +10,17 @@ class MemoryStore:
         self.rows = rows
         self.seen = set()
 
-    def claim_next(self, worker_id, domains, lease_seconds=180):
+    def claim_next(self, worker_id, domains, lease_seconds=180, capabilities_by_domain=None):
         ready = [
             row for row in self.rows
             if row["status"] in {"queued", "retry_wait"}
             and row["domain"] in domains
+            and (
+                capabilities_by_domain is None
+                or set(row.get("required_capabilities", [])).issubset(
+                    set(capabilities_by_domain.get(row["domain"], []))
+                )
+            )
             and not row.get("requires_approval")
             and row.get("dependencies_ready", True)
         ]
@@ -122,6 +128,33 @@ class CoordinatorWorkerTests(unittest.TestCase):
         self.assertEqual(totals["claimed"], 1001)
         self.assertEqual(totals["completed"], 1001)
         self.assertTrue(all(row["status"] == "completed" for row in rows))
+
+    def test_required_capabilities_are_checked_before_claim(self):
+        supported = job(80, 1, required_capabilities=["supervised_training"])
+        unsupported = job(90, 0, required_capabilities=["general_code_repair"])
+        store = MemoryStore([unsupported, supported])
+        worker = CoordinatorWorker(
+            store=store,
+            adapters={"software": lambda item: {
+                "verified": True, "evidence_ref": "synthetic://capability-check"
+            }},
+            adapter_capabilities={"software": ["supervised_training"]},
+        )
+        result = worker.run_once()
+        self.assertEqual(result["claimed"], 1)
+        self.assertEqual(result["completed"], 1)
+        self.assertEqual(unsupported["status"], "queued")
+        self.assertEqual(supported["status"], "completed")
+
+    def test_default_adapter_capability_map_is_explicit(self):
+        from coordinator_work_orders import capability_report
+        report = capability_report()
+        self.assertTrue(report["required_capabilities_enforced_before_claim"])
+        self.assertEqual(
+            report["adapter_capabilities"]["software"],
+            ["supervised_training"],
+        )
+        self.assertFalse(report["worker_runtime_verified"])
 
     def test_approval_blocked_jobs_are_not_claimed(self):
         row = job(100, 1, requires_approval=True)
