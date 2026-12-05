@@ -1177,6 +1177,25 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlparse(self.path).path.rstrip("/")
+        if path == "/api/admin/coordination/coordinate":
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            if rate_limited(self.client_address[0], bucket_name="coordination-run", maximum=5):
+                self.json_response(429, {"error": "Coordination run limit reached"})
+                return
+            try:
+                payload = self.read_json(60000)
+                package = concierge_coordination_ai.coordinate_request(payload, persist=True)
+                self.json_response(201, {"package": package, "persisted": True})
+            except concierge_coordination_ai.CoordinationError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception:
+                self.json_response(503, {"error": "Coordination run could not be completed"})
+            return
         if path == "/api/admin/coordination/packages":
             if not self.same_origin_request():
                 self.json_response(403, {"error": "Cross-origin request rejected"})
