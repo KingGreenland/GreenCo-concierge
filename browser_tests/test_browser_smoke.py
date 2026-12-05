@@ -256,12 +256,13 @@ class BrowserSmokeTests(unittest.TestCase):
         )
         self.assertLessEqual(dimensions["scroll"], dimensions["width"] + 2)
 
-    def test_member_concierge_chat_page_is_served_with_consent_controls(self):
+    def test_member_concierge_chat_page_is_served_with_local_engine_status(self):
         response = self.page.goto(BASE_URL + "/concierge-chat", wait_until="networkidle")
         self.assertEqual(response.status, 200)
         expect(self.page.locator("h1")).to_contain_text("Your GreenCo Concierge")
-        self.assertTrue(self.page.locator("#provider-consent").is_visible())
-        self.assertTrue(self.page.locator("#cost-consent").is_visible())
+        self.assertTrue(self.page.locator("#public-data-consent").is_visible())
+        self.assertFalse(self.page.locator("#provider-consent").count())
+        self.assertFalse(self.page.locator("#cost-consent").count())
         self.assertTrue(self.page.locator("#task-form").is_visible())
         self.assertTrue(self.page.locator("#handoff-type").is_visible())
         self.assertTrue(self.page.locator("#handoff-send").is_visible())
@@ -287,12 +288,13 @@ class BrowserSmokeTests(unittest.TestCase):
         self.assertEqual(captured["payload"]["language"], "python")
         self.assertEqual(captured["payload"]["source"], "print('hello')\\n")
 
-    def test_member_concierge_requires_fresh_consent_for_each_message(self):
+    def test_member_concierge_requires_public_data_confirmation_for_each_message(self):
         calls = {"count": 0}
         def chat(route):
             calls["count"] += 1
             route.fulfill(status=200, content_type="application/json", body=json.dumps({
-                "reply": "I can help with that.", "conversation_persisted": False,
+                "message": "I can help with that.", "provider": "greenco_local",
+                "external_model_calls": 0, "conversation_persisted": False,
             }))
         self.page.route("**/api/member/concierge/chat", chat)
         response = self.page.goto(BASE_URL + "/concierge-chat", wait_until="networkidle")
@@ -300,15 +302,13 @@ class BrowserSmokeTests(unittest.TestCase):
         self.page.locator("#message").fill("First request")
         self.page.get_by_role("button", name="Send message").click()
         self.assertEqual(calls["count"], 0)
-        self.page.locator("#provider-consent").check()
-        self.page.locator("#cost-consent").check()
         self.page.locator("#public-data-consent").check()
         self.page.get_by_role("button", name="Send message").click()
         expect(self.page.locator("#messages")).to_contain_text("I can help with that.", timeout=5000)
         self.assertEqual(calls["count"], 1)
-        self.assertFalse(self.page.locator("#provider-consent").is_checked())
-        self.assertFalse(self.page.locator("#cost-consent").is_checked())
         self.assertFalse(self.page.locator("#public-data-consent").is_checked())
+        self.assertFalse(self.page.locator("#provider-consent").count())
+        self.assertFalse(self.page.locator("#cost-consent").count())
 
     def test_health_and_status_endpoints_are_available(self):
         for path in ("/health", "/api/status"):
