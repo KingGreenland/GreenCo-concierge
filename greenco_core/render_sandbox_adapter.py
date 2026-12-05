@@ -11,6 +11,7 @@ from .sandbox import CommandResult, DockerSandbox, SandboxReport
 
 class RenderSandboxAdapter:
     def __init__(self, runner_module=None, *, on_created=None, should_cancel=None):
+        self.trusted_runtime = runner_module is None
         if runner_module is None:
             import sandbox_runner as runner_module
         self.runner = runner_module
@@ -62,7 +63,8 @@ class RenderSandboxAdapter:
         output = str(result.get("output", ""))[:12_000]
         launched = bool(result.get("sandbox_id"))
         isolated = (
-            launched
+            self.trusted_runtime
+            and launched
             and result.get("network_policy") == "deny-all"
             and result.get("guest_received_render_api_key") is False
             and result.get("deployment") == "disabled"
