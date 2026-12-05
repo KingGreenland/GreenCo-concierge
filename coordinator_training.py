@@ -137,6 +137,7 @@ def seed_baseline_training_order() -> dict:
         objective="Run supervised baseline competency training for Fix Coding AI.",
         priority=95,
         payload={"exercise_id": EXERCISE_ID, "training_only": True},
+        required_capabilities=["supervised_training"],
         idempotency_key="greenco-training:fix-coding-ai-baseline:v1",
         requires_approval=False,
     )
