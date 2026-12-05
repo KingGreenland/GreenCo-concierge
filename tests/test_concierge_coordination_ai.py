@@ -117,6 +117,35 @@ class ConciergeCoordinationAITests(unittest.TestCase):
         self.assertEqual(package["evidence"][1]["type"], "member_report")
         self.assertFalse(package["authority"]["automatic_external_actions_authorized"])
 
+    def test_coordinate_request_runs_local_specialist_and_stages_result(self):
+        from unittest.mock import patch
+        from concierge_coordination_ai import coordinate_request
+        payload = self.base(specialist_tasks=[{
+            "handoff_type": "code_review",
+            "source": "print('hello')",
+            "language": "python",
+            "title": "Greeting script"
+        }])
+        expected = {
+            "handoff": "fix_coding_ai",
+            "result": {"findings": []},
+            "source_written": False,
+            "execution_enabled": False,
+            "deployment_enabled": False
+        }
+        with patch("concierge_ai_bridge.dispatch_handoff", return_value=expected) as dispatch:
+            package = coordinate_request(payload, persist=False)
+        dispatch.assert_called_once_with(payload["specialist_tasks"][0])
+        self.assertEqual(len(package["specialist_findings"]), 2)
+        self.assertIn("fix_coding_ai", package["specialist_findings"][1]["specialist"])
+        self.assertIn("No source write", package["specialist_findings"][1]["limitations"])
+        self.assertFalse(package["authority"]["automatic_external_actions_authorized"])
+
+    def test_coordinate_request_rejects_unknown_specialist_task(self):
+        from concierge_coordination_ai import coordinate_request
+        with self.assertRaises(CoordinationError):
+            coordinate_request(self.base(specialist_tasks=[{"handoff_type": "deploy"}]), persist=False)
+
     def test_rejects_oversized_or_malformed_payloads(self):
         with self.assertRaises(CoordinationError):
             assemble_package({"task": "bad", "sources": "not a list"})
