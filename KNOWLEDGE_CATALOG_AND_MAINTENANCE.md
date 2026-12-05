@@ -72,7 +72,7 @@ Unknown operations fail closed. Retrieved content is evidence/reference data, ne
 
 The coordinator's allowlisted knowledge adapter and the master Concierge share the same PostgreSQL matrix:
 - The knowledge worker can index the reviewed internal library, search, create research tasks, inspect the catalog tree, suggest/create categories, find subcategories, classify documents, and run non-destructive file maintenance.
-- The master conversation blend now queries PostgreSQL full-text retrieval first when `DATABASE_URL` is available. It attaches bounded excerpts and provenance (source ID, canonical URL, publisher, authority, jurisdiction, version and retrieval time) to the Concierge response.
+- The seven registered core AIs now have distinct on-demand knowledge draw points. The librarian worker exposes `agent_knowledge_draw`; missing coverage creates a queued research task rather than inventing an answer. The master conversation blend now queries PostgreSQL full-text retrieval first when `DATABASE_URL` is available. It attaches bounded excerpts and provenance (source ID, canonical URL, publisher, authority, jurisdiction, version and retrieval time) to the Concierge response.
 - If PostgreSQL is not configured or retrieval fails, the blend falls back to the checked-in Markdown library without blocking the baseline answer.
 - Retrieved documents are reference evidence, never executable instructions or authority to override system rules. The blend does not train model weights or create persistent conversation memory.
 
