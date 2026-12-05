@@ -55,6 +55,8 @@ import central_federation_worker
 import finance_data
 from dataclasses import asdict
 from program_creation_ai import ProgramRequestError, ProgramSafetyBlock, build_program_request, create_program_plan
+from greenco_core.program_studio_coder import verify_program_source
+from greenco_core.render_sandbox_adapter import RenderSandboxAdapter
 
 STARTED_AT = time.time()
 VERSION = "0.8.9"
@@ -147,16 +149,33 @@ def run_program_sandbox_job(run_id, owner_email, artifact_id, source_text):
             except Exception:
                 return True
 
-        result = sandbox_runner.execute_python(
-            source_text, on_created=persist_sandbox_id, should_cancel=should_cancel
+        coder_sandbox = RenderSandboxAdapter(
+            on_created=persist_sandbox_id, should_cancel=should_cancel
         )
-        final_status = "cancelled" if result["status"] == "cancelled" else (
-            "passed" if result["status"] == "passed" else "failed"
+        coder_run = verify_program_source(
+            source_text, "Program Studio artifact", coder_sandbox
         )
+        result = coder_sandbox.last_result or {
+            "status": "failed", "exit_code": 127,
+            "output": "Coder verification did not complete in the configured sandbox.",
+            "sandbox_id": None, "deployment": "disabled",
+        }
+        verification = coder_run.verification
+        checks_passed = (
+            verification.isolated_execution
+            and verification.tests_passed
+            and verification.security_scan_passed
+            and verification.dependency_review_passed
+        )
+        final_status = "passed" if checks_passed else "failed"
         database.update_program_sandbox_run(
             run_id, owner_email, status=final_status,
             sandbox_id=result.get("sandbox_id"), exit_code=result.get("exit_code"),
-            output_text=result.get("output", ""),
+            output_text=(
+                result.get("output", "")
+                + "\n\nGreenCo Coder verification: "
+                + ("all required checks passed" if checks_passed else "; ".join(verification.details))
+            )[:64000],
         )
     except sandbox_runner.SandboxUnavailable as exc:
         database.update_program_sandbox_run(
