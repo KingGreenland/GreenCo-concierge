@@ -9,7 +9,7 @@ from greenco_core.creator_coder_service import ProgramCreatorCoderService
 from greenco_core.orchestrator import MasterOrchestrator
 from greenco_core.policy import Policy
 from greenco_core.registry import AgentRegistry
-from greenco_core.sandbox import CommandResult, SandboxReport
+from greenco_core.sandbox import CommandResult, SandboxReport, DockerSandbox
 
 
 class FixtureProvider:
@@ -46,6 +46,14 @@ class FixtureSandbox:
 
     def verify(self, files, test_commands, *, dependency_changes=()):
         self.executed_source = files["main.py"]
+        security = DockerSandbox._static_security_scan(dict(files))
+        if security.exit_code != 0:
+            return SandboxReport(
+                False,
+                (CommandResult(("python", "main.py"), 126, "blocked by static scan", False),),
+                security,
+                CommandResult(("dependency-review",), 0, "no dependency changes"),
+            )
         output = io.StringIO()
         compiled = compile(self.executed_source, "<greenco-fixture>", "exec")
         with contextlib.redirect_stdout(output):
@@ -56,7 +64,7 @@ class FixtureSandbox:
             False,
             (CommandResult(("python", "main.py"), exit_code,
                            "fixture failure" if self.fail else self.output),),
-            CommandResult(("static-security-scan",), 0, "clean"),
+            security,
             CommandResult(("dependency-review",), 0, "no dependency changes"),
         )
 
