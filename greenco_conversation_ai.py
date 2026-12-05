@@ -16,6 +16,20 @@ from pathlib import Path
 from typing import Iterable
 
 VERSION = "greenco-conversation-ai/0.2.0"
+
+def self_report():
+    """Report this component's own declared implementation and runtime state."""
+    from greenco_ai_self_reporting import submit
+    return submit(
+        "greenco-conversation-ai",
+        operational_state="idle",
+        evolution_state="evolving",
+        implementation_state="partially_functional",
+        current_location="greenco_conversation_ai.py",
+        current_activity="Loaded in the parent Concierge process; waiting for an invocation. This is not an independent worker.",
+        evolution_notes="Local Naive Bayes intent classifier and authored response policies; not a general-purpose language model.",
+        evidence="Module import and self-report hook in feature branch feature/concierge-evolution-coordinator",
+    )
 MAX_MESSAGE_CHARS = 1200
 MAX_CONTEXT_TURNS = 8
 MAX_TURN_CHARS = 500
