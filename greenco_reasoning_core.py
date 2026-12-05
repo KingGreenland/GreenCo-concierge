@@ -11,6 +11,8 @@ from typing import Any
 
 VERSION = "greenco-reasoning-core/0.3.0"
 
+from greenco_ai_self_reporting import track_activity
+
 def self_report():
     """Report this component's own declared implementation and runtime state."""
     from greenco_ai_self_reporting import submit
@@ -23,6 +25,16 @@ def self_report():
         current_activity="Loaded in the parent Concierge process; waiting for an invocation. This is not an independent worker.",
         evolution_notes="Deterministic symbolic planning and risk analysis; does not execute actions.",
         evidence="Module import and self-report hook in feature branch feature/concierge-evolution-coordinator",
+        registration={
+            "ai_id": "greenco-reasoning-core",
+            "name": "GreenCo Reasoning Core",
+            "role": "Deterministic planning, constraints, risks, and verification",
+            "working_as": "Breaks requests into goals, constraints, unknowns, risks, action plans, and verification checks.",
+            "domain": "general",
+            "version": "greenco-reasoning-core/0.3.0",
+            "module_ref": "greenco_reasoning_core.py",
+            "capabilities": ["request_decomposition","constraint_extraction","risk_flags","verification_plans"],
+        },
     )
 MAX_INPUT = 1200
 MAX_CONSTRAINTS = 6
@@ -50,6 +62,17 @@ def _unique(items: list[str], limit: int) -> list[str]:
             break
     return out
 
+@track_activity(
+    "greenco-reasoning-core",
+    registration={
+        "ai_id": "greenco-reasoning-core", "name": "GreenCo Reasoning Core",
+        "role": "Deterministic planning, constraints, risks, and verification", "working_as": "Breaks requests into goals, constraints, unknowns, risks, action plans, and verification checks.",
+        "domain": "general", "version": "greenco-reasoning-core/0.3.0",
+        "module_ref": "greenco_reasoning_core.py", "capabilities": ["request_decomposition","constraint_extraction","risk_flags","verification_plans"],
+    },
+    working_as="Breaks requests into goals, constraints, unknowns, risks, action plans, and verification checks.",
+    location="greenco_reasoning_core.py",
+)
 def analyze(message: str, conversation: Any = None) -> dict:
     """Return a bounded, inspectable reasoning plan for an arbitrary user request."""
     if not isinstance(message, str) or not message.strip() or len(message) > MAX_INPUT:
@@ -182,3 +205,10 @@ def analyze(message: str, conversation: Any = None) -> dict:
         "actions": [],
         "execution_performed": False,
     }
+
+
+# Self-register immediately when this AI component is created/loaded.
+try:
+    self_report()
+except Exception as _registration_error:
+    print("GreenCo AI initial registration failed for greenco-reasoning-core: %s" % type(_registration_error).__name__)
