@@ -10,6 +10,20 @@ import re
 from typing import Any
 
 VERSION = "greenco-reasoning-core/0.3.0"
+
+def self_report():
+    """Report this component's own declared implementation and runtime state."""
+    from greenco_ai_self_reporting import submit
+    return submit(
+        "greenco-reasoning-core",
+        operational_state="idle",
+        evolution_state="evolving",
+        implementation_state="partially_functional",
+        current_location="greenco_reasoning_core.py",
+        current_activity="Loaded in the parent Concierge process; waiting for an invocation. This is not an independent worker.",
+        evolution_notes="Deterministic symbolic planning and risk analysis; does not execute actions.",
+        evidence="Module import and self-report hook in feature branch feature/concierge-evolution-coordinator",
+    )
 MAX_INPUT = 1200
 MAX_CONSTRAINTS = 6
 
