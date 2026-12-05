@@ -232,6 +232,25 @@ class ConciergeCoordinationAITests(unittest.TestCase):
                 "member", "software", "Unauthorized request", self.capacity_report()
             )
 
+    def test_specialist_ai_wrappers_call_coordination_ai(self):
+        from unittest.mock import patch
+        import fix_coding_ai
+        import program_creation_ai
+        expected = {"status": "candidate_created"}
+        with patch("concierge_coordination_ai.receive_child_creation_request", return_value=expected) as receive:
+            self.assertEqual(
+                fix_coding_ai.request_coordinator_capacity(
+                    "software", "Coding queue is full.", self.capacity_report()
+                ), expected
+            )
+            self.assertEqual(
+                program_creation_ai.request_coordinator_capacity(
+                    "program_creation", "Program queue is full.", self.capacity_report()
+                ), expected
+            )
+        self.assertEqual(receive.call_args_list[0].args[0], "fix_coding_ai")
+        self.assertEqual(receive.call_args_list[1].args[0], "program_creation_ai")
+
     def test_child_creation_rejects_untrusted_requester_or_low_quality_benchmark(self):
         from concierge_coordination_ai import request_child_coordinator
         with self.assertRaises(CoordinationError):
