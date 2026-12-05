@@ -891,7 +891,7 @@ class ConciergeHTTPTests(unittest.TestCase):
             patch.object(Handler, "same_origin_request", return_value=True),
             patch.object(Handler, "member_id", return_value="member-test"),
             patch.object(app.member_accounts, "initialize"),
-            patch.object(app.coordinator_governance, "route_workload", return_value={
+            patch.object(app.concierge_coordination_ai, "route_workload", return_value={
                 "assigned": True, "coordinator_id": "00000000-0000-0000-0000-000000000001",
                 "workload_id": "test-package", "lease_id": "00000000-0000-0000-0000-000000000002", "master_retains_authority": True
             }) as route_workload,
