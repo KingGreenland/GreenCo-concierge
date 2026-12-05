@@ -32,11 +32,34 @@ CATEGORY_RULES = {
     "law_compliance": ("law", "legal", "compliance", "regulation", "jurisdiction", "contract"),
     "intellectual_property": ("patent", "copyright", "trademark", "licensing", "license", "intellectual property"),
     "security_privacy": ("security", "privacy", "authentication", "authorization", "encryption", "vulnerability"),
-    "records_cataloging": ("catalog", "records", "metadata", "archive", "classification", "retention"),
+    "records_cataloging": ("catalog", "records", "metadata", "archive", "classification", "retention", "knowledge"),
     "research_science": ("research", "experiment", "hypothesis", "scientific", "evidence", "publication"),
     "product_engineering": ("manufacturing", "robotics", "engineering", "prototype", "materials", "design"),
     "operations_reliability": ("monitoring", "incident", "reliability", "maintenance", "recovery", "observability"),
     "web_design": ("web design", "html", "css", "accessibility", "user experience", "ux"),
+}
+
+SEED_CATEGORIES = {
+    "web_design": ("User experience and accessibility", "Frontend architecture and components", "Visual design systems", "Responsive design and performance"),
+    "software_engineering": ("Programming languages and runtimes", "API design and integrations", "Testing and quality assurance", "Architecture and version control"),
+    "ai_agent_engineering": ("Model foundations and prompting", "Agent orchestration and tools", "Retrieval and knowledge grounding", "Evaluation and safety"),
+    "system_administration": ("Linux and Windows administration", "Identity and access administration", "Backup and recovery", "Monitoring and incident response"),
+    "cloud_server_operations": ("Render and cloud platforms", "Web server configuration", "Deployment and CI/CD", "Containers and runtime operations"),
+    "networking": ("IP addressing and subnetting", "DNS and domain services", "Routing and switching", "Firewalls TLS and VPN"),
+    "database_information": ("PostgreSQL administration", "Schema and data modeling", "Indexes and query performance", "Migrations backup and recovery"),
+    "business_administration": ("Business operations and management", "Finance and planning", "Customer and vendor administration", "Policies and organizational governance"),
+    "law_compliance": ("United States and Pennsylvania law", "Contracts and commercial terms", "Privacy and regulatory compliance", "Employment safety and corporate governance"),
+    "intellectual_property": ("Patent research and applications", "Copyright and trademarks", "Licensing and open source", "Ownership and commercialization"),
+    "product_engineering": ("Product design and CAD", "Prototyping and validation", "Materials and manufacturing", "Robotics and automation"),
+    "safety_quality_environment": ("Workplace health and safety", "Quality systems and inspection", "Environmental compliance", "Risk assessment and corrective action"),
+    "accounting_ledger": ("Bookkeeping and ledgers", "Tax records and reporting", "Financial controls and audits", "Cost accounting and budgets"),
+    "writing_communication": ("Technical documentation", "Business communication", "Research writing and citations", "Knowledge-base publishing"),
+    "records_cataloging": ("Taxonomy and classification", "Metadata and provenance", "Archives and retention", "Duplicate and lifecycle maintenance"),
+    "research_science": ("Research methods and study design", "Evidence and source evaluation", "Statistics and data analysis", "Experimental validation and reproducibility"),
+    "security_privacy": ("Authentication and authorization", "Encryption and key management", "Threat modeling and secure design", "Privacy and incident response"),
+    "operations_reliability": ("Monitoring and observability", "Change and release management", "Disaster recovery", "Preventive maintenance"),
+    "customer_delivery": ("Customer onboarding", "Service desk and support", "Service levels and fulfillment", "Feedback and issue resolution"),
+    "greenco_domain": ("GreenCo Global platform", "Recycling and material recovery", "Robotics and manufacturing campus", "Space systems and settlement research"),
 }
 
 DDL = (
@@ -112,6 +135,26 @@ def ensure_schema():
                     "VALUES(%s::uuid,%s::uuid,%s,%s) ON CONFLICT(normalized_alias) DO NOTHING",
                     (str(uuid.uuid4()), row["node_id"], alias, normalized),
                 )
+            # Add a practical starter taxonomy under every domain. Stable slugs make this idempotent.
+            for category_title in SEED_CATEGORIES.get(key, ()):
+                category_slug = _slug(category_title)
+                category = conn.execute(
+                    "SELECT node_id::text AS node_id FROM knowledge_catalog_nodes "
+                    "WHERE parent_id=%s::uuid AND slug=%s LIMIT 1",
+                    (row["node_id"], category_slug),
+                ).fetchone()
+                if not category:
+                    category = conn.execute(
+                        "INSERT INTO knowledge_catalog_nodes(node_id,parent_id,node_type,slug,title,description,status,created_by) "
+                        "VALUES(%s::uuid,%s::uuid,'category',%s,%s,%s,'active','taxonomy_seed') "
+                        "RETURNING node_id::text AS node_id",
+                        (str(uuid.uuid4()), row["node_id"], category_slug, category_title, category_title),
+                    ).fetchone()
+                conn.execute(
+                    "INSERT INTO knowledge_catalog_aliases(alias_id,node_id,alias,normalized_alias) "
+                    "VALUES(%s::uuid,%s::uuid,%s,%s) ON CONFLICT(normalized_alias) DO NOTHING",
+                    (str(uuid.uuid4()), category["node_id"], category_title, category_slug),
+                )
 
 def category_suggestions(text: str, *, limit: int = 3) -> list[dict]:
     if not isinstance(text, str) or len(text) > 20000:
@@ -135,12 +178,12 @@ def create_category(title: str, *, parent_slug: str | None = None, description: 
         parent = None
         if parent_slug:
             parent = conn.execute(
-                "SELECT node_id::text AS node_id FROM knowledge_catalog_nodes WHERE slug=%s AND status='active' LIMIT 1",
+                "SELECT node_id::text AS node_id,node_type FROM knowledge_catalog_nodes WHERE slug=%s AND status='active' LIMIT 1",
                 (_slug(parent_slug),),
             ).fetchone()
             if not parent:
                 raise ValueError("Parent category was not found.")
-        node_type = "category" if not parent else "subcategory"
+        node_type = "category" if not parent or parent["node_type"] == "domain" else "subcategory"
         parent_id = parent["node_id"] if parent else None
         existing = conn.execute(
             "SELECT node_id::text AS node_id,slug,title,node_type,status FROM knowledge_catalog_nodes "
@@ -357,9 +400,16 @@ def search_catalog(query: str, *, limit: int = 10, category_slug: str | None = N
                WHERE d.document_status='active' AND s.review_status='approved'
                  AND to_tsvector('english',c.chunk_text) @@ plainto_tsquery('english',%s)
                  AND (%s::text IS NULL OR s.jurisdiction_code IS NULL OR s.jurisdiction_code IN ('GLOBAL',%s))
-                 AND (%s::text IS NULL OR EXISTS (SELECT 1 FROM knowledge_catalog_document_links l
-                     JOIN knowledge_catalog_nodes n ON n.node_id=l.node_id
-                     WHERE l.document_id=d.document_id AND n.slug=%s AND n.status='active'))
+                 AND (%s::text IS NULL OR EXISTS (
+                     WITH RECURSIVE requested_ancestors AS (
+                       SELECT node_id,parent_id FROM knowledge_catalog_nodes WHERE slug=%s AND status='active'
+                       UNION ALL
+                       SELECT p.node_id,p.parent_id FROM knowledge_catalog_nodes p
+                       JOIN requested_ancestors a ON a.parent_id=p.node_id
+                     )
+                     SELECT 1 FROM knowledge_catalog_document_links l
+                     JOIN requested_ancestors a ON a.node_id=l.node_id
+                     WHERE l.document_id=d.document_id))
                ORDER BY rank DESC,s.retrieved_at DESC LIMIT %s""",
             (query, query, jurisdiction_code, jurisdiction_code, category_slug, category_slug, limit),
         ).fetchall()
