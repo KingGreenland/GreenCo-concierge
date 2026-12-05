@@ -92,3 +92,15 @@ The matrix is an information and decision-support system, not an accounting syst
 - NIST Cybersecurity Framework: https://www.nist.gov/cyberframework
 
 **Jurisdiction note:** GreenCo is described as a Pennsylvania corporation. This baseline does not determine its exact tax, employment, corporate, local, or industry-specific obligations. Verify each item against current official text and professional advice.
+
+## Pennsylvania source-specific administration notes
+
+Pennsylvania's Department of State identifies Articles of Incorporation and a docketing statement as the filing path for a domestic for-profit business corporation. GreenCo must use its actual filed entity records when checking status, officers, registered office, and corporate authority; a general guide cannot verify those facts.
+
+Pennsylvania Department of Revenue directs businesses to myPATH for registration of applicable state tax accounts. The account types depend on actual activities and obligations. Keep entity formation, tax registrations, federal EIN, employer accounts, local tax obligations, and product/service licensing as separate checklist items.
+
+Official references:
+- Pennsylvania Business Corporations: https://www.pa.gov/agencies/dos/programs/business/types-of-filings-and-registrations/pennsylvania-business-corporations
+- Register My Business for Taxes: https://www.pa.gov/services/revenue/register-my-business-for-taxes
+
+Do not treat payment processor setup as a tax determination. Taxability, nexus, sourcing, exemptions, and collection duties require current fact-specific review.
