@@ -1422,7 +1422,7 @@ class Handler(BaseHTTPRequestHandler):
                         "task_count": len(tasks),
                         "worker_status": "not_deployed",
                     })
-                except (ValueError, greenco_knowledge_matrix.KnowledgeMatrixError):
+                except ValueError:
                     self.json_response(400, {"error": "Invalid research task filter"})
                 except Exception:
                     self.json_response(503, {"error": "Research task queue is unavailable"})
