@@ -187,7 +187,7 @@ def register_subject_research_tasks(matrix=None) -> dict:
     import database
     if matrix is None:
         import greenco_knowledge_matrix as matrix
-    out = {"tasks_seen": len(SUBJECT_RESEARCH_TASKS), "created": 0, "already_queued": 0, "errors": []}
+    out = {"tasks_seen": len(SUBJECT_RESEARCH_TASKS), "created": 0, "already_queued": 0, "status_counts": {}, "worker_status": "not_deployed", "errors": []}
     for topic, query, jurisdiction, priority in SUBJECT_RESEARCH_TASKS:
         try:
             with database.connection() as conn:
@@ -199,11 +199,13 @@ def register_subject_research_tasks(matrix=None) -> dict:
             if existing:
                 out["already_queued"] += 1
                 continue
-            matrix.create_research_task(
+            task = matrix.create_research_task(
                 query, jurisdiction_code=jurisdiction,
                 requested_by="greenco-knowledge-population", priority=priority,
             )
             out["created"] += 1
+            status = str(task.get("status", "unknown"))
+            out["status_counts"][status] = out["status_counts"].get(status, 0) + 1
         except Exception as exc:
             out["errors"].append({"topic": topic, "error_code": type(exc).__name__})
     return out
