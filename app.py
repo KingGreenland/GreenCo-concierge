@@ -2659,8 +2659,10 @@ class Handler(BaseHTTPRequestHandler):
                     "coder_verification": "available_after_explicitly_approved_sandbox_test",
                     "review_required": True,
                 })
-            except ProgramSafetyBlock as exc:
+            except (ProgramSafetyBlock, creator_agent.CreatorSafetyBlock) as exc:
                 self.json_response(403, {"error": str(exc), "status": "blocked"})
+            except creator_agent.CreatorRequestError as exc:
+                self.json_response(400, {"error": str(exc)})
             except ProgramRequestError as exc:
                 self.json_response(400, {"error": str(exc)})
             except PermissionError as exc:
