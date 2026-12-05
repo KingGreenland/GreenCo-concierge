@@ -19,6 +19,7 @@ ALLOWED_SOURCE_TYPES = {
     "specialist_ai", "system_status", "test_result", "other"
 }
 ALLOWED_SEVERITIES = {"critical", "high", "medium", "low", "informational"}
+ALLOWED_DOMAINS = {"general", "security", "software", "program_creation", "research", "operations", "video", "member_support", "billing"}
 
 
 class CoordinationError(ValueError):
@@ -113,11 +114,15 @@ def assemble_package(payload):
         severity = item.get("severity", "medium")
         if severity not in ALLOWED_SEVERITIES:
             raise CoordinationError("Unsupported issue severity.")
+        domain = item.get("domain", "general")
+        if domain not in ALLOWED_DOMAINS:
+            raise CoordinationError("Unsupported issue domain.")
         normalized_issues.append({
             "id": _text(item.get("id", f"I{index + 1}"), "issue id", 80),
             "title": _text(item.get("title"), "issue title", 240),
             "detail": _text(item.get("detail"), "issue detail", 3000),
             "severity": severity,
+            "domain": domain,
             "status": _text(item.get("status", "open"), "issue status", 40),
             "source_ids": _source_refs(item.get("source_ids", []), source_ids)
         })
@@ -177,6 +182,33 @@ def assemble_package(payload):
         missing.append("One or more issues have no linked evidence source.")
     if unreferenced:
         missing.append("Some supplied sources are not linked to a claim, issue, or specialist finding.")
+    if any(not source["retrieved_at"] for source in normalized_sources):
+        missing.append("One or more sources lack a retrieval timestamp, so freshness cannot be assessed.")
+    if any(not source["content"] for source in normalized_sources):
+        missing.append("One or more sources have no captured content; only their metadata is available.")
+
+    duplicate_groups = {}
+    for source in normalized_sources:
+        if source["content_sha256"]:
+            duplicate_groups.setdefault(source["content_sha256"], []).append(source["id"])
+    duplicate_evidence = [ids for ids in duplicate_groups.values() if len(ids) > 1]
+    if duplicate_evidence:
+        missing.append("Duplicate source content was detected and should not be counted as independent corroboration.")
+
+    specialist_routes = sorted({
+        {
+            "security": "security_reviewer",
+            "software": "fix_coding_ai",
+            "program_creation": "program_creation_ai",
+            "research": "research_analyst",
+            "operations": "operations_analyst",
+            "video": "video_researcher_and_renderer_engineer",
+            "member_support": "member_support_specialist",
+            "billing": "billing_compliance_reviewer",
+            "general": "master_concierge_review"
+        }[issue["domain"]]
+        for issue in normalized_issues
+    }) or ["master_concierge_review"]
 
     avg_reliability = (
         round(sum(source["reliability"] for source in normalized_sources) / len(normalized_sources), 2)
@@ -204,6 +236,7 @@ def assemble_package(payload):
             "claim_count": len(normalized_claims), "specialist_finding_count": len(normalized_specialists),
             "critical_issue_count": critical, "high_issue_count": high,
             "contradiction_count": len(contradictions), "missing_evidence_count": len(missing),
+            "duplicate_evidence_group_count": len(duplicate_evidence),
             "average_source_reliability": avg_reliability,
             "average_claim_confidence": avg_claim_confidence
         },
@@ -211,7 +244,9 @@ def assemble_package(payload):
         "issues": normalized_issues,
         "claims": normalized_claims,
         "specialist_findings": normalized_specialists,
+        "recommended_specialist_routes": specialist_routes,
         "contradictions": contradictions,
+        "duplicate_evidence_groups": duplicate_evidence,
         "unreferenced_source_ids": unreferenced,
         "information_gaps": missing,
         "master_concierge_brief": (
@@ -222,7 +257,8 @@ def assemble_package(payload):
             "claims, inference, and uncertainty. Do not invent missing information. Answer the "
             "request in scope and identify any decision requiring owner approval. No external "
             "action, spending, permission change, code execution, merge, or deployment is "
-            "authorized by this package."
+            "authorized by this package. Use recommended_specialist_routes as routing suggestions; "
+            "decide which available specialist to call and never claim a call occurred without a tool result."
         ),
         "authority": {
             "coordinator_role": "research_intake_validation_conflict_detection_and_evidence_packaging",
