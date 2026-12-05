@@ -1,0 +1,109 @@
+import json
+import os
+import time
+import unittest
+
+import database
+import concierge_coordination_ai
+import coordinator_governance
+
+
+@unittest.skipUnless(os.environ.get("DATABASE_URL"), "PostgreSQL acceptance database is required")
+class CoordinatorNetworkPostgresTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        database.initialize()
+        coordinator_governance.ensure_schema()
+
+    def setUp(self):
+        with database.connection() as conn:
+            conn.execute("TRUNCATE concierge_coordinator_nodes CASCADE")
+
+    def capacity(self, **updates):
+        report = {
+            "tested_capacity": 4,
+            "active_workloads": 0,
+            "queued_workloads": 0,
+            "p95_latency_ms": 250,
+            "success_rate": 0.995,
+            "quality_score": 0.99,
+            "error_rate": 0.005,
+        }
+        report.update(updates)
+        return report
+
+    def test_master_scales_routes_records_performance_and_accepts_remote_report(self):
+        result = concierge_coordination_ai.request_child_coordinator(
+            "program_creation_ai",
+            "software",
+            "A measured specialist workload requires an isolated coordination lane.",
+            self.capacity(),
+            ["software", "code_review"],
+        )
+        self.assertEqual(result["status"], "created")
+        child_id = result["coordinator"]["coordinator_id"]
+        self.assertEqual(result["runtime_mode"], "logical_shared_process")
+
+        network = concierge_coordination_ai.evaluate_coordination_network()
+        self.assertEqual(network["coordinator_count"], 2)
+        root_id = network["master_coordinator_id"]
+        concierge_coordination_ai.record_coordinator_capacity(
+            root_id, self.capacity(tested_capacity=1, active_workloads=1)
+        )
+
+        assignment = coordinator_governance.configure_coordinator(
+            child_id, 2, ["member-opaque-001"], ["software"]
+        )
+        self.assertEqual(assignment["max_active_workloads"], 2)
+
+        first = concierge_coordination_ai.route_workload(
+            "software", "code_review", member_id="member-opaque-001", workload_id="job-001"
+        )
+        second = concierge_coordination_ai.route_workload(
+            "software", "code_review", member_id="member-opaque-001", workload_id="job-002"
+        )
+        third = concierge_coordination_ai.route_workload(
+            "software", "code_review", member_id="member-opaque-001", workload_id="job-003"
+        )
+        self.assertTrue(first["assigned"])
+        self.assertTrue(second["assigned"])
+        self.assertFalse(third["assigned"])
+        self.assertEqual(first["coordinator_id"], child_id)
+        self.assertEqual(second["coordinator_id"], child_id)
+
+        completion = concierge_coordination_ai.release_workload(
+            first["lease_id"], "completed", quality_score=0.99, latency_ms=300
+        )
+        self.assertTrue(completion["recorded"])
+        retry = concierge_coordination_ai.route_workload(
+            "software", "code_review", member_id="member-opaque-001", workload_id="job-004"
+        )
+        self.assertTrue(retry["assigned"])
+        self.assertEqual(retry["coordinator_id"], child_id)
+
+        summary = coordinator_governance.performance_summary()
+        self.assertEqual(summary["records"][0]["completed"], 1)
+
+        credential = coordinator_governance.issue_remote_credential(child_id)
+        token = credential["credential"]
+        path = "/api/coordination/remote/" + child_id + "/report"
+        raw_body = json.dumps({"metrics": self.capacity(tested_capacity=5)}, separators=(",", ":")).encode()
+        timestamp = str(int(time.time()))
+        nonce = "remote-report-nonce-0001"
+        headers = {
+            "Authorization": "Bearer " + token,
+            "X-GreenCo-Timestamp": timestamp,
+            "X-GreenCo-Nonce": nonce,
+            "X-GreenCo-Signature": coordinator_governance.sign_remote_report(
+                token, "POST", path, timestamp, nonce, raw_body
+            ),
+        }
+        self.assertTrue(coordinator_governance.authenticate_remote_report(
+            child_id, headers, "POST", path, raw_body
+        ))
+        updated = concierge_coordination_ai.record_coordinator_capacity(child_id, self.capacity(tested_capacity=5))
+        self.assertEqual(updated["tested_capacity"], 5)
+
+
+if __name__ == "__main__":
+    unittest.main()
