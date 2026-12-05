@@ -393,7 +393,7 @@ def _coordinator_node_dict(row):
 def ensure_master_coordinator():
     """Create the root logical coordinator once; this does not provision a remote service."""
     import database
-    database.initialize()
+    database.initialize_once()
     nodes = database.list_coordinator_nodes()
     roots = [node for node in nodes if node["parent_id"] is None]
     if roots:
