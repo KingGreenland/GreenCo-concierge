@@ -1,10 +1,64 @@
 import unittest
+from contextlib import contextmanager
 from unittest.mock import patch
 
 import greenco_ai_registry as registry
 
 
+class FakeRegistryDatabase:
+    def __init__(self, url="postgresql://test/greenco"):
+        self.url = url
+        self.initialize_calls = 0
+        self.connection_calls = 0
+        self.fail_initialize_once = False
+        self.executed = []
+
+    def database_url(self):
+        return self.url
+
+    def initialize_once(self):
+        self.initialize_calls += 1
+        if self.fail_initialize_once:
+            self.fail_initialize_once = False
+            raise RuntimeError("temporary database initialization failure")
+
+    @contextmanager
+    def connection(self):
+        self.connection_calls += 1
+        yield self
+
+    def execute(self, statement, params=None):
+        self.executed.append((statement, params))
+
+
 class GreenCoAIRegistryValidationTests(unittest.TestCase):
+    def test_registry_schema_setup_runs_once_per_database_url(self):
+        fake = FakeRegistryDatabase()
+        previous = registry._SCHEMA_READY_DATABASE_URL
+        registry._SCHEMA_READY_DATABASE_URL = None
+        self.addCleanup(setattr, registry, "_SCHEMA_READY_DATABASE_URL", previous)
+        with patch.object(registry, "_database", return_value=fake):
+            registry.ensure_schema()
+            registry.ensure_schema()
+        self.assertEqual(fake.initialize_calls, 1)
+        self.assertEqual(fake.connection_calls, 1)
+        self.assertTrue(any("pg_advisory_xact_lock" in sql for sql, _ in fake.executed))
+        self.assertTrue(any("self_report" in sql for sql, _ in fake.executed))
+
+    def test_registry_schema_setup_retries_after_initialization_failure(self):
+        fake = FakeRegistryDatabase()
+        fake.fail_initialize_once = True
+        previous = registry._SCHEMA_READY_DATABASE_URL
+        registry._SCHEMA_READY_DATABASE_URL = None
+        self.addCleanup(setattr, registry, "_SCHEMA_READY_DATABASE_URL", previous)
+        with patch.object(registry, "_database", return_value=fake):
+            with self.assertRaises(RuntimeError):
+                registry.ensure_schema()
+            registry.ensure_schema()
+            registry.ensure_schema()
+        self.assertEqual(fake.initialize_calls, 2)
+        self.assertEqual(fake.connection_calls, 1)
+
     def test_rejects_invalid_ai_identifier(self):
         with self.assertRaises(registry.AIRegistryError):
             registry.register_ai({
