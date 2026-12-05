@@ -95,15 +95,21 @@ class MasterProgramCreation:
             checks = coder_run.verification
             passed = (checks.isolated_execution and checks.tests_passed
                       and checks.security_scan_passed and checks.dependency_review_passed)
-            if not passed:
+            if not checks.tests_passed or not checks.security_scan_passed or not checks.dependency_review_passed:
                 return TaskResult(
                     staged_task.task_id, "failed",
-                    "Program was created but one or more Coder verification gates failed",
+                    "Program was created but one or more functional/security/dependency checks failed",
                     errors=tuple(checks.details),
+                )
+            if not checks.isolated_execution:
+                return TaskResult(
+                    staged_task.task_id, "staged",
+                    "Program passed the test harness, but isolated sandbox execution is unverified; do not promote",
+                    errors=("isolated_execution_unverified",),
                 )
             return TaskResult(
                 staged_task.task_id, "completed",
-                "Program created and sandbox-tested; retained only as a disposable test artifact",
+                "Program created and verified in the configured disposable sandbox; retained only as a test artifact",
             )
 
         result = self.orchestrator.run_with(
