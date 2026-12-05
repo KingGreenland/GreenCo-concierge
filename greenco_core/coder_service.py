@@ -48,7 +48,7 @@ class AICoder:
             raise PermissionError(decision.reason)
         payload = self.provider.generate(
             instructions=SYSTEM_INSTRUCTIONS,
-            input_data={"objective": objective, "repository_context": sanitize_context(repository_context),
+            input_data={"objective": sanitize_context(objective), "repository_context": sanitize_context(repository_context),
                         "output_contract": {"files": "map of safe relative path to full contents",
                                             "test_commands": "array of commands"}},
             max_output_tokens=8000, timeout_seconds=90)
