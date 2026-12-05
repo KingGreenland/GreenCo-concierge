@@ -4,7 +4,12 @@ This is a logical policy layer in the shared process, not a separately deployed 
 Member identifiers are opaque GreenCo IDs; never store email addresses or credentials here.
 The master Concierge retains routing override and final authority.
 """
+import hashlib
+import hmac
 import json
+import re
+import secrets
+import time
 import uuid
 from datetime import datetime, timezone
 
@@ -83,6 +88,106 @@ def ensure_schema():
             )
         """)
         conn.execute("CREATE INDEX IF NOT EXISTS concierge_coord_leases_active_idx ON concierge_coordinator_workload_leases (coordinator_id, status, expires_at)")
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS concierge_coordinator_credentials (
+                coordinator_id UUID PRIMARY KEY REFERENCES concierge_coordinator_nodes(coordinator_id) ON DELETE CASCADE,
+                token_sha256 CHAR(64) NOT NULL,
+                status VARCHAR(16) NOT NULL DEFAULT 'active' CHECK (status IN ('active','revoked')),
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                last_authenticated_at TIMESTAMPTZ
+            )
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS concierge_coordinator_nonces (
+                coordinator_id UUID NOT NULL REFERENCES concierge_coordinator_nodes(coordinator_id) ON DELETE CASCADE,
+                nonce VARCHAR(128) NOT NULL,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                PRIMARY KEY (coordinator_id, nonce)
+            )
+        """)
+
+def issue_remote_credential(coordinator_id):
+    """Create or rotate a remote node's HMAC credential; raw secret is returned once."""
+    coordinator_id = _uuid(coordinator_id, "coordinator_id")
+    ensure_schema()
+    token = "gcn_" + secrets.token_urlsafe(40)
+    digest = hashlib.sha256(token.encode("utf-8")).hexdigest()
+    with database.connection() as conn:
+        exists = conn.execute(
+            "SELECT coordinator_id FROM concierge_coordinator_nodes WHERE coordinator_id=%s",
+            (coordinator_id,)
+        ).fetchone()
+        if exists is None:
+            raise GovernanceError("Coordinator node was not found.")
+        conn.execute("""
+            INSERT INTO concierge_coordinator_credentials (coordinator_id,token_sha256,status)
+            VALUES (%s,%s,'active')
+            ON CONFLICT (coordinator_id) DO UPDATE SET
+                token_sha256=EXCLUDED.token_sha256,status='active',updated_at=NOW(),
+                last_authenticated_at=NULL
+        """, (coordinator_id,digest))
+    return {
+        "coordinator_id": coordinator_id, "credential": token,
+        "credential_display": "shown_once", "transport": "https_hmac_sha256",
+        "status": "active", "clock_skew_seconds": 300
+    }
+
+
+def sign_remote_report(token, method, path, timestamp, nonce, raw_body=b""):
+    """Reference signing helper for remote Concierge coordinator clients."""
+    canonical = str(timestamp).encode() + b"\\n" + nonce.encode() + b"\\n" + method.upper().encode() + b"\\n" + path.encode() + b"\\n" + raw_body
+    return hmac.new(token.encode("utf-8"), canonical, hashlib.sha256).hexdigest()
+
+
+def authenticate_remote_report(coordinator_id, headers, method, path, raw_body):
+    """Authenticate a remote coordinator report and reject stale or replayed requests."""
+    coordinator_id = _uuid(coordinator_id, "coordinator_id")
+    if len(raw_body) > 12000:
+        raise GovernanceError("Remote coordinator report exceeds the allowed size.")
+    authorization = headers.get("Authorization", "")
+    if not authorization.startswith("Bearer gcn_"):
+        raise PermissionError("Remote coordinator credential is required.")
+    token = authorization[7:]
+    timestamp = headers.get("X-GreenCo-Timestamp", "")
+    nonce = headers.get("X-GreenCo-Nonce", "")
+    signature = headers.get("X-GreenCo-Signature", "")
+    if not re.fullmatch(r"\\d{10}", timestamp) or abs(int(time.time()) - int(timestamp)) > 300:
+        raise PermissionError("Remote coordinator report timestamp is invalid or expired.")
+    if not re.fullmatch(r"[A-Za-z0-9_-]{16,128}", nonce):
+        raise PermissionError("Remote coordinator report nonce is invalid.")
+    if not re.fullmatch(r"[0-9a-f]{64}", signature):
+        raise PermissionError("Remote coordinator report signature is invalid.")
+    ensure_schema()
+    with database.connection() as conn:
+        row = conn.execute("""
+            SELECT token_sha256 FROM concierge_coordinator_credentials
+            WHERE coordinator_id=%s AND status='active'
+        """, (coordinator_id,)).fetchone()
+        if not row or not hmac.compare_digest(
+            row["token_sha256"], hashlib.sha256(token.encode("utf-8")).hexdigest()
+        ):
+            raise PermissionError("Remote coordinator credential was not accepted.")
+        canonical = timestamp.encode() + b"\\n" + nonce.encode() + b"\\n" + method.upper().encode() + b"\\n" + path.encode() + b"\\n" + raw_body
+        expected = hmac.new(token.encode("utf-8"), canonical, hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(expected, signature):
+            raise PermissionError("Remote coordinator report integrity check failed.")
+        conn.execute(
+            "DELETE FROM concierge_coordinator_nonces WHERE coordinator_id=%s AND created_at < NOW() - INTERVAL '15 minutes'",
+            (coordinator_id,)
+        )
+        inserted = conn.execute("""
+            INSERT INTO concierge_coordinator_nonces (coordinator_id,nonce)
+            VALUES (%s,%s) ON CONFLICT DO NOTHING RETURNING nonce
+        """, (coordinator_id,nonce)).fetchone()
+        if not inserted:
+            raise PermissionError("Remote coordinator report nonce has already been used.")
+        conn.execute("""
+            UPDATE concierge_coordinator_credentials SET last_authenticated_at=NOW(),updated_at=NOW()
+            WHERE coordinator_id=%s
+        """, (coordinator_id,))
+    return True
+
 
 def configure_coordinator(coordinator_id, max_active_workloads, assigned_user_ids, allowed_domains):
     coordinator_id = _uuid(coordinator_id, "coordinator_id")
