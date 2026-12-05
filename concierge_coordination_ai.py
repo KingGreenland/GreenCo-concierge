@@ -56,6 +56,58 @@ class CoordinationError(ValueError):
     pass
 
 
+# Candidate identities are limited to the seven components in CORE_AI_COMPONENTS.
+# This is advisory routing metadata, not proof of runtime availability or dispatch.
+ISSUE_ROUTE_POLICY = {
+    "general": {"role": "Master Concierge", "candidate_ai_id": "greenco-master-concierge",
+                "capabilities": ["request_intake", "master_control"], "adapter_domain": None},
+    "security": {"role": "Security reviewer", "candidate_ai_id": None,
+                 "capabilities": ["security_review", "risk_assessment"], "adapter_domain": None},
+    "software": {"role": "Software/code specialist", "candidate_ai_id": None,
+                 "capabilities": ["code_review", "test_analysis"], "adapter_domain": "software"},
+    "program_creation": {"role": "Program creation specialist", "candidate_ai_id": None,
+                         "capabilities": ["program_planning", "requirements_analysis"], "adapter_domain": None},
+    "research": {"role": "GreenCo Coordination AI (evidence staging)", "candidate_ai_id": "greenco-coordination-ai",
+                 "capabilities": ["evidence_staging", "conflict_detection"], "adapter_domain": "research"},
+    "operations": {"role": "Master Control / operations review", "candidate_ai_id": "greenco-master-control",
+                   "capabilities": ["master_coordination", "authority_boundaries"], "adapter_domain": None},
+    "video": {"role": "Video Evolution worker", "candidate_ai_id": None,
+              "capabilities": ["video_quality_analysis", "render_validation"], "adapter_domain": "video"},
+    "member_support": {"role": "Conversation AI (context support)", "candidate_ai_id": "greenco-conversation-ai",
+                       "capabilities": ["intent_classification", "session_context"], "adapter_domain": None},
+    "billing": {"role": "Billing/compliance reviewer", "candidate_ai_id": None,
+                "capabilities": ["billing_compliance", "transaction_reconciliation"], "adapter_domain": None},
+}
+MASTER_ROUTE_AI_ID = "greenco-master-concierge"
+CONFIGURED_ADAPTER_DOMAINS = {"research", "software", "video"}
+
+
+def route_issue(issue):
+    """Attach an auditable destination to every issue without faking dispatch."""
+    domain = issue.get("domain", "general")
+    policy = ISSUE_ROUTE_POLICY.get(domain, ISSUE_ROUTE_POLICY["general"])
+    candidate = policy["candidate_ai_id"]
+    has_sources = bool(issue.get("source_ids"))
+    return {
+        "assigned_to_ai_id": MASTER_ROUTE_AI_ID,
+        "assigned_to_name": "GreenCo Master Concierge",
+        "specialist_role": policy["role"],
+        "specialist_candidate_ai_id": candidate,
+        "specialist_candidate_status": "catalogued_runtime_unverified" if candidate else "not_registered",
+        "required_capabilities": list(policy["capabilities"]),
+        "work_order_domain": policy["adapter_domain"] or domain,
+        "adapter_configured_in_code": policy["adapter_domain"] in CONFIGURED_ADAPTER_DOMAINS,
+        "worker_runtime_verified": False,
+        "dispatch_status": "not_dispatched",
+        "routing_status": "master_review_required" if not candidate else "specialist_candidate_unverified",
+        "evidence_status": "source_linked" if has_sources else "missing_source_links",
+        "routing_reason": (
+            "Master Concierge retains assignment authority. Specialist availability and worker execution "
+            "must be checked at runtime before dispatch."
+        ),
+    }
+
+
 def _text(value, name, limit=MAX_TEXT, required=True):
     if value is None and not required:
         return ""
@@ -156,6 +208,7 @@ def assemble_package(payload):
             "status": _text(item.get("status", "open"), "issue status", 40),
             "source_ids": _source_refs(item.get("source_ids", []), source_ids)
         })
+        normalized_issues[-1]["routing"] = route_issue(normalized_issues[-1])
 
     normalized_claims = []
     claim_groups = {}
@@ -276,6 +329,23 @@ def assemble_package(payload):
         "specialist_findings": normalized_specialists,
         "coordinator_creation_results": payload.get("coordinator_creation_results", []),
         "recommended_specialist_routes": specialist_routes,
+        "issue_routes": [
+            {"issue_id": issue["id"], **issue["routing"]} for issue in normalized_issues
+        ],
+        "routing_summary": {
+            "issue_count": len(normalized_issues),
+            "assigned_to_master": len(normalized_issues),
+            "specialist_candidates_unverified": sum(
+                1 for issue in normalized_issues
+                if issue["routing"]["routing_status"] == "specialist_candidate_unverified"
+            ),
+            "master_review_required": sum(
+                1 for issue in normalized_issues
+                if issue["routing"]["routing_status"] == "master_review_required"
+            ),
+            "dispatches_performed": 0,
+            "worker_runtime_verified": False,
+        },
         "contradictions": contradictions,
         "duplicate_evidence_groups": duplicate_evidence,
         "unreferenced_source_ids": unreferenced,
