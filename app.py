@@ -88,7 +88,9 @@ def register_runtime_ai_status():
             except Exception as exc:
                 print("GreenCo AI self-report unavailable for %s: %s" % (module_name, type(exc).__name__))
         service_name = os.environ.get("RENDER_SERVICE_NAME", "").strip()
-        if service_name == "greenco-concierge-evolution-test":
+        service_id = os.environ.get("RENDER_SERVICE_ID", "").strip()
+        is_test_deployment = service_name == "greenco-concierge-evolution-test" or service_id == "srv-dc9j8jou01pc73a9sa10"
+        if is_test_deployment:
             greenco_ai_registry.report_self_status("greenco-concierge-evolution-test", {
                 "operational_state": "idle",
                 "evolution_state": "new",
@@ -124,7 +126,9 @@ def report_deployment_health():
     try:
         import greenco_ai_registry
         service_name = os.environ.get("RENDER_SERVICE_NAME", "").strip()
-        if service_name == "greenco-concierge-evolution-test":
+        service_id = os.environ.get("RENDER_SERVICE_ID", "").strip()
+        is_test_deployment = service_name == "greenco-concierge-evolution-test" or service_id == "srv-dc9j8jou01pc73a9sa10"
+        if is_test_deployment:
             greenco_ai_registry.report_self_status("greenco-concierge-evolution-test", {
                 "operational_state": "active",
                 "evolution_state": "new",
