@@ -43,6 +43,17 @@ class MasterConciergeIntegrationTests(unittest.TestCase):
         self.assertFalse(staged["external_research_performed"])
         self.assertIn("user_supplied_document", package["master_package"]["coordinator_findings"]["synthesis"]["evidence_sources"])
 
+    def test_conflicting_structured_claims_are_flagged_for_master_review(self):
+        evidence = [
+            {"source": "source-a", "summary": "The delivery is 10 weeks.", "claim_key": "delivery_weeks", "claim_value": "10"},
+            {"source": "source-b", "summary": "The delivery is 14 weeks.", "claim_key": "delivery_weeks", "claim_value": "14"},
+        ]
+        package = master_concierge.orchestrate("Compare the research", {"status": "ok"}, research_evidence=evidence)
+        conflicts = package["master_package"]["coordinator_findings"]["synthesis"]["conflicts_requiring_review"]
+        self.assertEqual(len(conflicts), 1)
+        self.assertEqual(conflicts[0]["claim_key"], "delivery_weeks")
+        self.assertEqual(conflicts[0]["resolution"], "master_review_required")
+
     def test_rejects_invalid_or_oversized_request(self):
         for message in ("", "  ", "x" * 1201, None):
             with self.subTest(message=message):
