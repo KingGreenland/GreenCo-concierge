@@ -1,0 +1,234 @@
+"""GreenCo AI creation register and availability history.
+
+This registry records AI modules/agents as they are created and maintains an
+append-only lifecycle log. Availability is operational state, not proof that an
+AI is intelligent, deployed, or currently executing work.
+"""
+from __future__ import annotations
+
+import json
+import re
+from datetime import datetime, timezone
+
+import database
+
+VERSION = "greenco-ai-registry/0.1.0"
+AVAILABILITY_STATES = {"unknown", "available", "busy", "offline", "degraded", "restricted"}
+MAX_CAPABILITIES = 40
+
+
+class AIRegistryError(ValueError):
+    """Invalid AI registry data."""
+
+
+def _text(value, field, maximum=160, required=True):
+    if value is None and not required:
+        return None
+    if not isinstance(value, str):
+        raise AIRegistryError(f"{field} must be text.")
+    value = value.strip()
+    if required and not value:
+        raise AIRegistryError(f"{field} is required.")
+    if len(value) > maximum:
+        raise AIRegistryError(f"{field} is too long.")
+    return value or None
+
+
+def _ai_id(value):
+    value = _text(value, "ai_id", 80)
+    if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._:-]*", value):
+        raise AIRegistryError("ai_id may contain letters, numbers, dot, underscore, colon, and hyphen.")
+    return value
+
+
+def _capabilities(value):
+    if not isinstance(value, list) or len(value) > MAX_CAPABILITIES:
+        raise AIRegistryError(f"capabilities must be a list of at most {MAX_CAPABILITIES} entries.")
+    result = []
+    for item in value:
+        result.append(_text(item, "capability", 80))
+    if len(set(result)) != len(result):
+        raise AIRegistryError("capabilities cannot contain duplicates.")
+    return result
+
+
+def _availability(value):
+    value = _text(value, "availability", 24)
+    if value not in AVAILABILITY_STATES:
+        raise AIRegistryError("Unsupported availability state.")
+    return value
+
+
+def ensure_schema():
+    """Create the AI register and append-only event history."""
+    database.initialize_once()
+    with database.connection() as conn:
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS greenco_ai_registry (
+                ai_id VARCHAR(80) PRIMARY KEY,
+                name VARCHAR(160) NOT NULL,
+                role VARCHAR(240) NOT NULL,
+                domain VARCHAR(40) NOT NULL DEFAULT 'general',
+                version VARCHAR(80),
+                module_ref VARCHAR(240),
+                capabilities JSONB NOT NULL DEFAULT '[]'::jsonb,
+                availability VARCHAR(24) NOT NULL DEFAULT 'unknown'
+                    CHECK (availability IN ('unknown','available','busy','offline','degraded','restricted')),
+                availability_note VARCHAR(500),
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                last_seen_at TIMESTAMPTZ
+            )
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS greenco_ai_registry_events (
+                event_id BIGSERIAL PRIMARY KEY,
+                ai_id VARCHAR(80) NOT NULL REFERENCES greenco_ai_registry(ai_id) ON DELETE RESTRICT,
+                event_type VARCHAR(32) NOT NULL
+                    CHECK (event_type IN ('created','availability_changed','details_updated','heartbeat')),
+                previous_availability VARCHAR(24),
+                new_availability VARCHAR(24),
+                note VARCHAR(500),
+                recorded_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            )
+        """)
+        conn.execute("CREATE INDEX IF NOT EXISTS greenco_ai_registry_events_ai_idx ON greenco_ai_registry_events (ai_id, recorded_at DESC)")
+
+
+def register_ai(item):
+    """Register a newly created AI; repeated IDs update details without duplicating creation."""
+    if not isinstance(item, dict):
+        raise AIRegistryError("AI registration must be an object.")
+    ai_id = _ai_id(item.get("ai_id"))
+    name = _text(item.get("name"), "name")
+    role = _text(item.get("role"), "role", 240)
+    domain = _text(item.get("domain", "general"), "domain", 40)
+    version = _text(item.get("version"), "version", 80, required=False)
+    module_ref = _text(item.get("module_ref"), "module_ref", 240, required=False)
+    capabilities = _capabilities(item.get("capabilities", []))
+    availability = _availability(item.get("availability", "unknown"))
+    note = _text(item.get("availability_note"), "availability_note", 500, required=False)
+    with database.connection() as conn:
+        existing = conn.execute(
+            "SELECT ai_id, availability FROM greenco_ai_registry WHERE ai_id = %s FOR UPDATE",
+            (ai_id,),
+        ).fetchone()
+        if existing:
+            previous = existing["availability"]
+            conn.execute("""
+                UPDATE greenco_ai_registry
+                SET name=%s, role=%s, domain=%s, version=%s, module_ref=%s,
+                    capabilities=%s::jsonb, availability=%s, availability_note=%s,
+                    updated_at=NOW()
+                WHERE ai_id=%s
+            """, (name, role, domain, version, module_ref,
+                  json.dumps(capabilities), availability, note, ai_id))
+            event_type = "availability_changed" if previous != availability else "details_updated"
+            conn.execute("""
+                INSERT INTO greenco_ai_registry_events
+                    (ai_id,event_type,previous_availability,new_availability,note)
+                VALUES (%s,%s,%s,%s,%s)
+            """, (ai_id, event_type, previous, availability, note))
+        else:
+            conn.execute("""
+                INSERT INTO greenco_ai_registry
+                    (ai_id,name,role,domain,version,module_ref,capabilities,availability,availability_note)
+                VALUES (%s,%s,%s,%s,%s,%s,%s::jsonb,%s,%s)
+            """, (ai_id, name, role, domain, version, module_ref,
+                  json.dumps(capabilities), availability, note))
+            conn.execute("""
+                INSERT INTO greenco_ai_registry_events
+                    (ai_id,event_type,new_availability,note)
+                VALUES (%s,'created',%s,%s)
+            """, (ai_id, availability, note))
+    return get_ai(ai_id)
+
+
+def update_availability(ai_id, availability, note=None):
+    """Change availability and append an audit event; never starts or stops an AI."""
+    ai_id = _ai_id(ai_id)
+    availability = _availability(availability)
+    note = _text(note, "note", 500, required=False)
+    with database.connection() as conn:
+        row = conn.execute(
+            "SELECT availability FROM greenco_ai_registry WHERE ai_id=%s FOR UPDATE",
+            (ai_id,),
+        ).fetchone()
+        if not row:
+            raise AIRegistryError("AI is not registered.")
+        previous = row["availability"]
+        conn.execute("""
+            UPDATE greenco_ai_registry
+            SET availability=%s, availability_note=%s, updated_at=NOW(),
+                last_seen_at=CASE WHEN %s='available' THEN NOW() ELSE last_seen_at END
+            WHERE ai_id=%s
+        """, (availability, note, availability, ai_id))
+        conn.execute("""
+            INSERT INTO greenco_ai_registry_events
+                (ai_id,event_type,previous_availability,new_availability,note)
+            VALUES (%s,'availability_changed',%s,%s,%s)
+        """, (ai_id, previous, availability, note))
+    return get_ai(ai_id)
+
+
+def record_heartbeat(ai_id, note=None):
+    """Record an observed heartbeat; caller must have actually checked the AI."""
+    ai_id = _ai_id(ai_id)
+    note = _text(note, "note", 500, required=False)
+    with database.connection() as conn:
+        row = conn.execute("SELECT availability FROM greenco_ai_registry WHERE ai_id=%s FOR UPDATE", (ai_id,)).fetchone()
+        if not row:
+            raise AIRegistryError("AI is not registered.")
+        conn.execute("UPDATE greenco_ai_registry SET last_seen_at=NOW(), updated_at=NOW() WHERE ai_id=%s", (ai_id,))
+        conn.execute("""
+            INSERT INTO greenco_ai_registry_events
+                (ai_id,event_type,previous_availability,new_availability,note)
+            VALUES (%s,'heartbeat',%s,%s,%s)
+        """, (ai_id, row["availability"], row["availability"], note))
+    return get_ai(ai_id)
+
+
+def get_ai(ai_id):
+    ai_id = _ai_id(ai_id)
+    with database.connection() as conn:
+        row = conn.execute("SELECT * FROM greenco_ai_registry WHERE ai_id=%s", (ai_id,)).fetchone()
+    return dict(row) if row else None
+
+
+def list_ais(availability=None, limit=200):
+    """List registered AIs, optionally filtered by current availability."""
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 500:
+        raise AIRegistryError("limit must be an integer from 1 to 500.")
+    if availability is not None:
+        availability = _availability(availability)
+    with database.connection() as conn:
+        if availability:
+            rows = conn.execute(
+                "SELECT * FROM greenco_ai_registry WHERE availability=%s ORDER BY created_at, ai_id LIMIT %s",
+                (availability, limit),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                "SELECT * FROM greenco_ai_registry ORDER BY created_at, ai_id LIMIT %s",
+                (limit,),
+            ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def list_events(ai_id=None, limit=200):
+    """Return newest lifecycle events, optionally for one registered AI."""
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 1000:
+        raise AIRegistryError("limit must be an integer from 1 to 1000.")
+    with database.connection() as conn:
+        if ai_id is not None:
+            ai_id = _ai_id(ai_id)
+            rows = conn.execute(
+                "SELECT * FROM greenco_ai_registry_events WHERE ai_id=%s ORDER BY recorded_at DESC,event_id DESC LIMIT %s",
+                (ai_id, limit),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                "SELECT * FROM greenco_ai_registry_events ORDER BY recorded_at DESC,event_id DESC LIMIT %s",
+                (limit,),
+            ).fetchall()
+    return [dict(row) for row in rows]
