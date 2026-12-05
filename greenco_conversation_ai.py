@@ -17,6 +17,8 @@ from typing import Iterable
 
 VERSION = "greenco-conversation-ai/0.2.0"
 
+from greenco_ai_self_reporting import track_activity
+
 def self_report():
     """Report this component's own declared implementation and runtime state."""
     from greenco_ai_self_reporting import submit
@@ -29,6 +31,16 @@ def self_report():
         current_activity="Loaded in the parent Concierge process; waiting for an invocation. This is not an independent worker.",
         evolution_notes="Local Naive Bayes intent classifier and authored response policies; not a general-purpose language model.",
         evidence="Module import and self-report hook in feature branch feature/concierge-evolution-coordinator",
+        registration={
+            "ai_id": "greenco-conversation-ai",
+            "name": "GreenCo Conversation AI",
+            "role": "GreenCo-owned conversational intent and response engine",
+            "working_as": "Interprets user messages, identifies intent, maintains bounded conversation context, and generates responses using GreenCo-owned logic.",
+            "domain": "general",
+            "version": "greenco-conversation-ai/0.2.0",
+            "module_ref": "greenco_conversation_ai.py",
+            "capabilities": ["intent_classification","session_context","local_responses"],
+        },
     )
 MAX_MESSAGE_CHARS = 1200
 MAX_CONTEXT_TURNS = 8
@@ -360,6 +372,17 @@ def _respond_base(message: str, conversation=None, current_path: str = "/") -> d
 
 
 
+@track_activity(
+    "greenco-conversation-ai",
+    registration={
+        "ai_id": "greenco-conversation-ai", "name": "GreenCo Conversation AI",
+        "role": "GreenCo-owned conversational intent and response engine", "working_as": "Interprets user messages, identifies intent, maintains bounded conversation context, and generates responses using GreenCo-owned logic.",
+        "domain": "general", "version": "greenco-conversation-ai/0.2.0",
+        "module_ref": "greenco_conversation_ai.py", "capabilities": ["intent_classification","session_context","local_responses"],
+    },
+    working_as="Interprets user messages, identifies intent, maintains bounded conversation context, and generates responses using GreenCo-owned logic.",
+    location="greenco_conversation_ai.py",
+)
 def respond(message: str, conversation=None, current_path: str = "/") -> dict:
     """Public additive blend: preserve the baseline answer and attach local intelligence layers."""
     result = _respond_base(message, conversation=conversation, current_path=current_path)
@@ -395,3 +418,10 @@ def respond(message: str, conversation=None, current_path: str = "/") -> dict:
                 "diagnostic": type(exc).__name__,
             }
     return result
+
+
+# Self-register immediately when this AI component is created/loaded.
+try:
+    self_report()
+except Exception as _registration_error:
+    print("GreenCo AI initial registration failed for greenco-conversation-ai: %s" % type(_registration_error).__name__)
