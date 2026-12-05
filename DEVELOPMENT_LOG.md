@@ -760,3 +760,14 @@ This section supersedes any older status statements elsewhere in this document t
 - Coordination packages validate and cross-reference supplied sources, claims, issues, specialist findings, timestamps, reliability/confidence, duplicate evidence, missing content, and contradictory claims. The coordinator stages supplied research; it is not an autonomous web crawler. The calling research/Concierge tools must retrieve and submit sources.
 - Latest tested revision before this documentation-only update: `12eb4b2eecc6aecb584254c6ccee0abd45475fb2`. Checks passed: 806 regression tests (21 skipped), 748 push regression tests (21 skipped), CodeQL, browser smoke tests, PostgreSQL coordinator network/governance tests, four project persistence tests, four complaint-evidence tests, eight member-artifact tests, and ten member browser acceptance scenarios.
 - Render test-clone deployment completed successfully on commit `4104cc3737ea7c5792d11f4ab0006406edd1dd32` (deployment `dep-dc9lvd8u01pc73aje7ig`); Render reported the service live. The service remains the free, single-instance test clone on Python 3.12.10. PR #82 remains open, draft, and unmerged; no production deployment, production merge, purchase, paid provider use, or external machine dispatch was authorized.
+
+
+### 2026-12-05 — Knowledge catalog, category engine, and librarian maintenance layer
+- Added `greenco_knowledge_catalog.py` with a hierarchical catalog (domain/category/subcategory/topic), aliases, proposed-category review, explainable category suggestions, document-category links, and subcategory discovery.
+- Added a managed-file registry with relative locations, SHA-256 hashes, sizes, modification times, document/category links, duplicate detection, missing-file reporting, unsupported-format flags, and append-only maintenance events.
+- File maintenance is non-destructive: no automatic deletion, moves, overwrites, or merges. Scan is bounded to 5,000 files and skips content reads above 25 MiB.
+- Connected catalog operations to the existing allowlisted knowledge worker adapter. Local library indexing now classifies documents and triggers file registration.
+- Added PostgreSQL GIN full-text index and database-side query filtering for knowledge worker retrieval; source authority and jurisdiction provenance remain in results.
+- Added `tests/test_knowledge_catalog.py` and `KNOWLEDGE_CATALOG_AND_MAINTENANCE.md`.
+- Commit: `d4224980140bcd330a7274f9a2a05865590d17a5` (feature branch). GitHub Actions regression workflow run #3811 / run ID `47571641614` was queued at log time; test outcome not yet verified.
+- Runtime status: no claim of live database initialization, populated catalog, active worker, or production deployment. Development database initialization, first indexing run, live search, and worker dispatch still require verification. Production remains untouched.
