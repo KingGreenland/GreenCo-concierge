@@ -211,7 +211,7 @@ def _follow_up_type(message: str, state: dict) -> str | None:
     return None
 
 
-def respond(message: str, conversation=None, current_path: str = "/") -> dict:
+def _respond_base(message: str, conversation=None, current_path: str = "/") -> dict:
     """Interpret a message and return a bounded conversational response."""
     if not isinstance(message, str) or not message.strip() or len(message) > MAX_MESSAGE_CHARS:
         return {"status": "invalid", "message": "Please send a message of 1,200 characters or fewer.",
@@ -343,3 +343,24 @@ def respond(message: str, conversation=None, current_path: str = "/") -> dict:
                           "project_corpus_examples": len(PROJECT_CORPUS_EXAMPLES),
                           "external_model_calls": 0}
     return result
+
+
+
+def respond(message: str, conversation=None, current_path: str = "/") -> dict:
+    """Public additive blend: preserve the baseline answer and attach local intelligence layers."""
+    result = _respond_base(message, conversation=conversation, current_path=current_path)
+    try:
+        import greenco_conversation_blend
+        return greenco_conversation_blend.enrich(
+            message=message, conversation=conversation, response=result
+        )
+    except Exception as exc:
+        # New intelligence layers must never take down the proven conversation path.
+        result.setdefault("intelligence_blend", {
+            "status": "degraded",
+            "active_layers": ["baseline_conversation_ai"],
+            "unavailable_layers": ["additive_blend"],
+            "fallback": "baseline_response_preserved",
+            "diagnostic": type(exc).__name__,
+        })
+        return result
