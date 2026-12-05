@@ -1109,6 +1109,14 @@ class Handler(BaseHTTPRequestHandler):
                     self.json_response(200, self_improvement.list_proposals())
                 except self_improvement.EvolutionRequestError as exc:
                     self.json_response(503, {"error": str(exc)})
+        elif path == "/api/admin/coordination/packages":
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+            else:
+                try:
+                    self.json_response(200, concierge_coordination_ai.list_packages())
+                except Exception:
+                    self.json_response(503, {"error": "Coordination package storage is unavailable"})
         elif path == "/api/email/status":
             self.json_response(200, {"service": "greenmail", "address_domain": "greenmail.com", "address_format": "username@greenmail.com", "providers": email_service.provider_status(), "send_policy": "member_recipient_grant_and_explicit_send_and_cost_confirmation", "mailbox_access": False})
         elif path == "/api/games/platforms":
@@ -1168,6 +1176,25 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlparse(self.path).path.rstrip("/")
+        if path == "/api/admin/coordination/packages":
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            if rate_limited(self.client_address[0], bucket_name="coordination-package", maximum=10):
+                self.json_response(429, {"error": "Coordination package staging limit reached"})
+                return
+            try:
+                payload = self.read_json(60000)
+                package = concierge_coordination_ai.stage_package(payload)
+                self.json_response(201, {"package": package, "persisted": True})
+            except concierge_coordination_ai.CoordinationError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception:
+                self.json_response(503, {"error": "Coordination package could not be durably staged"})
+            return
         access_revoke_match = re.fullmatch(r"/api/member/access-grants/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/revoke", path)
         if path == "/api/member/access-grants" or access_revoke_match:
             if not self.same_origin_request():
