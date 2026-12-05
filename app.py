@@ -57,6 +57,7 @@ import finance_data
 import concierge_evolution_coordinator
 import concierge_coordination_ai
 import coordinator_governance
+import coordinator_work_orders
 import concierge_ai_bridge
 from dataclasses import asdict
 from program_creation_ai import ProgramRequestError, ProgramSafetyBlock, build_program_request, create_program_plan
@@ -3795,6 +3796,16 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
+    if os.environ.get("GREENCO_COORDINATOR_WORKER_ENABLED", "").strip().lower() == "true":
+        worker = coordinator_work_orders.CoordinatorWorker(
+            adapters=coordinator_work_orders.build_default_adapters()
+        )
+        threading.Thread(
+            target=worker.run_forever,
+            name="greenco-master-coordinator-worker",
+            daemon=True,
+        ).start()
+        print("GreenCo master coordinator poller enabled for supported research work orders")
     port = int(os.environ.get("PORT", "10000"))
     server = ThreadingHTTPServer(("0.0.0.0", port), Handler)
     print("GreenCo Concierge v%s listening on port %s" % (VERSION, port))
