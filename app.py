@@ -1127,6 +1127,22 @@ class Handler(BaseHTTPRequestHandler):
                     self.json_response(200, concierge_coordination_ai.evaluate_coordination_network())
                 except Exception:
                     self.json_response(503, {"error": "Coordination network status is unavailable"})
+        elif path == "/api/admin/coordination/assignments":
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+            else:
+                try:
+                    self.json_response(200, {"assignments": coordinator_governance.get_assignments()})
+                except Exception:
+                    self.json_response(503, {"error": "Coordinator assignments are unavailable"})
+        elif path == "/api/admin/coordination/performance":
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+            else:
+                try:
+                    self.json_response(200, coordinator_governance.performance_summary())
+                except Exception:
+                    self.json_response(503, {"error": "Coordinator performance history is unavailable"})
         elif path == "/api/admin/coordination/governance":
             if not self.authorized():
                 self.json_response(401, {"error": "Administrator authentication required"})
@@ -1216,6 +1232,49 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(400, {"error": str(exc)})
             except Exception:
                 self.json_response(503, {"error": "Coordination run could not be completed"})
+            return
+        if path == "/api/admin/coordination/assignments":
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            try:
+                payload = self.read_json(16000)
+                if not isinstance(payload, dict):
+                    raise coordinator_governance.GovernanceError("Coordinator assignment data is required.")
+                assignment = coordinator_governance.configure_coordinator(
+                    payload.get("coordinator_id"), payload.get("max_active_workloads"),
+                    payload.get("assigned_user_ids", []), payload.get("allowed_domains", [])
+                )
+                self.json_response(200, {"assignment": assignment})
+            except coordinator_governance.GovernanceError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception:
+                self.json_response(503, {"error": "Coordinator assignment could not be saved"})
+            return
+        if path == "/api/admin/coordination/workloads/complete":
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            try:
+                payload = self.read_json(12000)
+                if not isinstance(payload, dict):
+                    raise coordinator_governance.GovernanceError("Workload completion data is required.")
+                result = coordinator_governance.finish_workload(
+                    payload.get("lease_id"), payload.get("outcome", "completed"),
+                    payload.get("quality_score"), payload.get("latency_ms"),
+                    payload.get("error_code"), payload.get("notes")
+                )
+                self.json_response(200, result)
+            except coordinator_governance.GovernanceError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception:
+                self.json_response(503, {"error": "Coordinator workload completion could not be recorded"})
             return
         if path == "/api/admin/coordination/metrics":
             if not self.same_origin_request():
