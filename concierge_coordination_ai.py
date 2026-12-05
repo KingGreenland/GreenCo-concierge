@@ -303,9 +303,12 @@ def coordinate_request(payload, *, persist=True):
     creation_requests = payload.get("coordinator_create_requests", [])
     if not isinstance(creation_requests, list) or len(creation_requests) > 4:
         raise CoordinationError("coordinator_create_requests must be a list with no more than 4 entries.")
+    work_orders = payload.get("work_orders", [])
+    if not isinstance(work_orders, list) or len(work_orders) > 10:
+        raise CoordinationError("work_orders must be a list with no more than 10 entries.")
     specialist_findings = list(payload.get("specialist_findings", []))
-    if len(specialist_findings) + len(tasks) > MAX_ISSUES:
-        raise CoordinationError("Too many specialist findings.")
+    if len(specialist_findings) + len(tasks) + len(work_orders) > MAX_ISSUES:
+        raise CoordinationError("Too many specialist findings and work-order submissions.")
     if tasks:
         import concierge_ai_bridge
         for index, task in enumerate(tasks):
@@ -334,6 +337,29 @@ def coordinate_request(payload, *, persist=True):
                 "source_ids": [],
                 "limitations": "Local deterministic specialist output; not independently source-verified. No source write, code execution, or deployment occurred."
             })
+    work_order_results = []
+    if work_orders:
+        import coordinator_intake
+        for index, request in enumerate(work_orders):
+            if not isinstance(request, dict):
+                raise CoordinationError("Each work-order submission must be an object.")
+            submission = dict(request)
+            submission["source"] = "master_concierge"
+            try:
+                result = coordinator_intake.submit_master_work_order(submission)
+            except (coordinator_intake.WorkOrderIntakeError, Exception) as exc:
+                raise CoordinationError(
+                    f"Work-order submission {index + 1} was rejected: {type(exc).__name__}: {str(exc)[:240]}"
+                ) from None
+            work_order_results.append(result)
+            specialist_findings.append({
+                "id": "WORK-" + str(result.get("work_order_id", index + 1)),
+                "specialist": "coordinator_work_order_intake",
+                "finding": json.dumps(result, ensure_ascii=False, sort_keys=True),
+                "confidence": 5,
+                "source_ids": [],
+                "limitations": "Durably submitted to the coordinator queue only; execution has not been claimed or completed."
+            })
     creation_results = []
     for request in creation_requests:
         if not isinstance(request, dict):
@@ -360,8 +386,10 @@ def coordinate_request(payload, *, persist=True):
     prepared = dict(payload)
     prepared.pop("specialist_tasks", None)
     prepared.pop("coordinator_create_requests", None)
+    prepared.pop("work_orders", None)
     prepared["specialist_findings"] = specialist_findings
     prepared["coordinator_creation_results"] = creation_results
+    prepared["coordinator_work_order_results"] = work_order_results
     if persist:
         return stage_package(prepared)
     return assemble_package(prepared)
