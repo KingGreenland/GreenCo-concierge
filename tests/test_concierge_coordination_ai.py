@@ -221,6 +221,27 @@ class ConciergeCoordinationAITests(unittest.TestCase):
                 self.capacity_report(quality_score=0.80)
             )
 
+    def test_fix_coding_ai_and_program_creation_ai_have_direct_scale_request_hooks(self):
+        from unittest.mock import patch
+        import fix_coding_ai
+        import program_creation_ai
+        expected = {"status": "created", "coordinator": {"coordinator_id": "child"}}
+        report = self.capacity_report()
+        with patch("concierge_coordination_ai.request_child_coordinator", return_value=expected) as request:
+            self.assertEqual(
+                fix_coding_ai.request_coordinator_capacity("software", "Code review queue is full.", report),
+                expected
+            )
+            self.assertEqual(
+                program_creation_ai.request_coordinator_capacity(
+                    "program_creation", "Program planning queue is full.", report
+                ),
+                expected
+            )
+        self.assertEqual(request.call_count, 2)
+        self.assertEqual(request.call_args_list[0].args[0], "fix_coding_ai")
+        self.assertEqual(request.call_args_list[1].args[0], "program_creation_ai")
+
     def test_workload_routing_chooses_healthiest_lowest_utilization_node(self):
         from unittest.mock import patch
         from concierge_coordination_ai import route_workload
