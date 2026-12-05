@@ -1,0 +1,213 @@
+"""Per-coordinator assignment, workload ceilings, and append-only performance history.
+
+This is a logical policy layer in the shared process, not a separately deployed AI.
+Member identifiers are opaque GreenCo IDs; never store email addresses or credentials here.
+The master Concierge retains routing override and final authority.
+"""
+import json
+import uuid
+from datetime import datetime, timezone
+
+import database
+
+class GovernanceError(ValueError):
+    pass
+
+def _uuid(value, field):
+    try:
+        return str(uuid.UUID(str(value)))
+    except (TypeError, ValueError, AttributeError):
+        raise GovernanceError(f"{field} must be a valid identifier.") from None
+
+def _string_list(value, field, maximum=100):
+    if not isinstance(value, list) or len(value) > maximum:
+        raise GovernanceError(f"{field} must be a list of no more than {maximum} entries.")
+    cleaned = []
+    for item in value:
+        if not isinstance(item, str) or not item.strip() or len(item.strip()) > 120:
+            raise GovernanceError(f"{field} entries must be non-empty strings of at most 120 characters.")
+        cleaned.append(item.strip())
+    if len(set(cleaned)) != len(cleaned):
+        raise GovernanceError(f"{field} cannot contain duplicates.")
+    return cleaned
+
+def ensure_schema():
+    with database.connection() as conn:
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS concierge_coordinator_governance (
+                coordinator_id UUID PRIMARY KEY REFERENCES concierge_coordinator_nodes(coordinator_id) ON DELETE CASCADE,
+                max_active_workloads INTEGER NOT NULL CHECK (max_active_workloads BETWEEN 1 AND 500),
+                assigned_user_ids JSONB NOT NULL DEFAULT '[]'::jsonb,
+                allowed_domains JSONB NOT NULL DEFAULT '[]'::jsonb,
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            )
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS concierge_coordinator_performance (
+                record_id UUID PRIMARY KEY,
+                coordinator_id UUID NOT NULL REFERENCES concierge_coordinator_nodes(coordinator_id) ON DELETE CASCADE,
+                workload_id VARCHAR(120) NOT NULL,
+                member_id VARCHAR(120),
+                domain VARCHAR(40) NOT NULL,
+                outcome VARCHAR(24) NOT NULL CHECK (outcome IN ('completed','failed','cancelled','reassigned')),
+                quality_score DOUBLE PRECISION CHECK (quality_score BETWEEN 0 AND 1),
+                latency_ms INTEGER CHECK (latency_ms >= 0),
+                error_code VARCHAR(80),
+                notes VARCHAR(500),
+                recorded_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            )
+        """)
+        conn.execute("CREATE INDEX IF NOT EXISTS concierge_coord_perf_history_idx ON concierge_coordinator_performance (coordinator_id, recorded_at DESC)")
+        conn.execute("CREATE INDEX IF NOT EXISTS concierge_coord_perf_member_idx ON concierge_coordinator_performance (member_id, recorded_at DESC)")
+
+def configure_coordinator(coordinator_id, max_active_workloads, assigned_user_ids, allowed_domains):
+    ensure_schema()
+    coordinator_id = _uuid(coordinator_id, "coordinator_id")
+    if isinstance(max_active_workloads, bool) or not isinstance(max_active_workloads, int) or not 1 <= max_active_workloads <= 500:
+        raise GovernanceError("max_active_workloads must be an integer from 1 to 500.")
+    users = _string_list(assigned_user_ids, "assigned_user_ids")
+    domains = _string_list(allowed_domains, "allowed_domains", 20)
+    if not domains:
+        raise GovernanceError("At least one allowed domain is required.")
+    with database.connection() as conn:
+        node = conn.execute("SELECT tested_capacity FROM concierge_coordinator_nodes WHERE coordinator_id=%s", (coordinator_id,)).fetchone()
+        if node is None:
+            raise GovernanceError("Coordinator node was not found.")
+        if max_active_workloads > node["tested_capacity"]:
+            raise GovernanceError("The workload ceiling cannot exceed the coordinator's tested capacity.")
+        row = conn.execute("""
+            INSERT INTO concierge_coordinator_governance
+                (coordinator_id,max_active_workloads,assigned_user_ids,allowed_domains,updated_at)
+            VALUES (%s,%s,%s::jsonb,%s::jsonb,NOW())
+            ON CONFLICT (coordinator_id) DO UPDATE SET
+                max_active_workloads=EXCLUDED.max_active_workloads,
+                assigned_user_ids=EXCLUDED.assigned_user_ids,
+                allowed_domains=EXCLUDED.allowed_domains,
+                updated_at=NOW()
+            RETURNING *
+        """, (coordinator_id,max_active_workloads,json.dumps(users),json.dumps(domains))).fetchone()
+    return _normalize(row)
+
+def _normalize(row):
+    if row is None:
+        return None
+    result = dict(row)
+    for key in ("assigned_user_ids","allowed_domains"):
+        if isinstance(result.get(key), str):
+            result[key] = json.loads(result[key])
+    if result.get("updated_at"):
+        result["updated_at"] = result["updated_at"].isoformat()
+    return result
+
+def get_assignments():
+    ensure_schema()
+    with database.connection() as conn:
+        rows = conn.execute("""
+            SELECT n.coordinator_id,n.display_name,n.domain,n.status,n.tested_capacity,
+                   n.active_workloads,n.queued_workloads,
+                   COALESCE(g.max_active_workloads,n.tested_capacity) AS max_active_workloads,
+                   COALESCE(g.assigned_user_ids,'[]'::jsonb) AS assigned_user_ids,
+                   COALESCE(g.allowed_domains,jsonb_build_array(n.domain)) AS allowed_domains,
+                   g.updated_at
+            FROM concierge_coordinator_nodes n
+            LEFT JOIN concierge_coordinator_governance g USING (coordinator_id)
+            ORDER BY n.generation,n.created_at
+        """).fetchall()
+    return [dict(row) for row in rows]
+
+def route_workload(domain, member_id=None, scope=None):
+    ensure_schema()
+    if not isinstance(domain,str) or not domain.strip():
+        raise GovernanceError("domain is required.")
+    if member_id is not None:
+        member_id = _string_list([member_id],"member_id",1)[0]
+    with database.connection() as conn:
+        rows = conn.execute("""
+            SELECT n.coordinator_id,n.domain,n.status,n.tested_capacity,n.active_workloads,
+                   n.queued_workloads,n.p95_latency_ms,n.quality_score,
+                   COALESCE(g.max_active_workloads,n.tested_capacity) AS max_active_workloads,
+                   COALESCE(g.assigned_user_ids,'[]'::jsonb) AS assigned_user_ids,
+                   COALESCE(g.allowed_domains,jsonb_build_array(n.domain)) AS allowed_domains,
+                   n.assigned_scopes
+            FROM concierge_coordinator_nodes n
+            LEFT JOIN concierge_coordinator_governance g USING (coordinator_id)
+            WHERE n.status='active'
+            ORDER BY n.active_workloads::float / GREATEST(1,COALESCE(g.max_active_workloads,n.tested_capacity)),
+                     n.p95_latency_ms,n.quality_score DESC
+        """).fetchall()
+    candidates=[]
+    for row in rows:
+        users = row["assigned_user_ids"] if isinstance(row["assigned_user_ids"],list) else json.loads(row["assigned_user_ids"])
+        domains = row["allowed_domains"] if isinstance(row["allowed_domains"],list) else json.loads(row["allowed_domains"])
+        scopes = row["assigned_scopes"] if isinstance(row["assigned_scopes"],list) else json.loads(row["assigned_scopes"])
+        user_ok = not users or (member_id is not None and member_id in users)
+        domain_ok = domain in domains
+        scope_ok = scope is None or scope in scopes
+        capacity_ok = row["active_workloads"] < row["max_active_workloads"]
+        if user_ok and domain_ok and scope_ok and capacity_ok:
+            candidates.append(row)
+    if not candidates:
+        return {"assigned":False,"reason":"No healthy coordinator matches this member/domain/scope within its individual workload ceiling.","master_retains_authority":True}
+    selected=candidates[0]
+    return {"assigned":True,"coordinator_id":str(selected["coordinator_id"]),"domain":domain,
+            "available_capacity":selected["max_active_workloads"]-selected["active_workloads"],
+            "max_active_workloads":selected["max_active_workloads"],"master_retains_authority":True}
+
+def record_performance(coordinator_id, workload_id, domain, outcome, quality_score=None, latency_ms=None, member_id=None, error_code=None, notes=None):
+    ensure_schema()
+    coordinator_id=_uuid(coordinator_id,"coordinator_id")
+    workload_id=_string_list([workload_id],"workload_id",1)[0]
+    if not isinstance(domain,str) or not domain.strip() or len(domain)>40:
+        raise GovernanceError("domain must be a non-empty string of at most 40 characters.")
+    if outcome not in {"completed","failed","cancelled","reassigned"}:
+        raise GovernanceError("Unsupported workload outcome.")
+    if quality_score is not None and (isinstance(quality_score,bool) or not isinstance(quality_score,(int,float)) or not 0<=quality_score<=1):
+        raise GovernanceError("quality_score must be between 0 and 1.")
+    if latency_ms is not None and (isinstance(latency_ms,bool) or not isinstance(latency_ms,int) or latency_ms<0):
+        raise GovernanceError("latency_ms must be a non-negative integer.")
+    if member_id is not None:
+        member_id=_string_list([member_id],"member_id",1)[0]
+    if error_code is not None and (not isinstance(error_code,str) or len(error_code)>80):
+        raise GovernanceError("error_code must be at most 80 characters.")
+    if notes is not None and (not isinstance(notes,str) or len(notes)>500):
+        raise GovernanceError("notes must be at most 500 characters.")
+    record_id=str(uuid.uuid4())
+    with database.connection() as conn:
+        row=conn.execute("""
+            INSERT INTO concierge_coordinator_performance
+                (record_id,coordinator_id,workload_id,member_id,domain,outcome,quality_score,latency_ms,error_code,notes)
+            VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+            RETURNING record_id,coordinator_id,workload_id,member_id,domain,outcome,quality_score,latency_ms,error_code,notes,recorded_at
+        """,(record_id,coordinator_id,workload_id,member_id,domain,outcome,quality_score,latency_ms,error_code,notes)).fetchone()
+    result=dict(row)
+    for key in ("record_id","coordinator_id"):
+        result[key]=str(result[key])
+    result["recorded_at"]=result["recorded_at"].isoformat()
+    return result
+
+def performance_summary(limit=100):
+    ensure_schema()
+    if isinstance(limit,bool) or not isinstance(limit,int):
+        raise GovernanceError("limit must be an integer.")
+    limit=max(1,min(limit,500))
+    with database.connection() as conn:
+        rows=conn.execute("""
+            SELECT coordinator_id,COUNT(*) AS total_workloads,
+              COUNT(*) FILTER (WHERE outcome='completed') AS completed,
+              COUNT(*) FILTER (WHERE outcome='failed') AS failed,
+              COUNT(*) FILTER (WHERE outcome='cancelled') AS cancelled,
+              COUNT(*) FILTER (WHERE outcome='reassigned') AS reassigned,
+              AVG(quality_score) AS average_quality,
+              percentile_cont(0.95) WITHIN GROUP (ORDER BY latency_ms) FILTER (WHERE latency_ms IS NOT NULL) AS p95_latency_ms,
+              MAX(recorded_at) AS last_recorded_at
+            FROM concierge_coordinator_performance
+            GROUP BY coordinator_id ORDER BY MAX(recorded_at) DESC LIMIT %s
+        """,(limit,)).fetchall()
+    output=[]
+    for row in rows:
+        item=dict(row)
+        item["coordinator_id"]=str(item["coordinator_id"])
+        if item.get("last_recorded_at"):
+            item["last_recorded_at"]=item["last_recorded_at"].isoformat()
+        output.append(item)
+    return {"records":output,"history_is_append_only":True,"master_retains_authority":True}
