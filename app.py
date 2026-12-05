@@ -1929,25 +1929,27 @@ class Handler(BaseHTTPRequestHandler):
                     self.json_response(400, {"error": "A valid concierge message is required"})
                     return
                 workload_started = time.monotonic()
+                message = payload.get("message", "")
+                history = payload.get("history", payload.get("conversation", []))
+                # The temporary development concierge must run on GreenCo-owned
+                # local intelligence. Do not route this chat through model_gateway
+                # or require external provider credentials.
+                import greenco_conversation_ai
+                reply = greenco_conversation_ai.respond(
+                    message,
+                    conversation=history,
+                    current_path=payload.get("current_path", "/"),
+                )
+                if reply.get("status") == "invalid":
+                    self.json_response(400, {"error": reply.get("message", "Invalid message")})
+                    return
                 coordination_package = concierge_coordination_ai.build_chat_package(
-                    payload.get("message", ""), payload.get("history", [])
+                    message, history
                 )
                 coordinator_assignment = concierge_coordination_ai.route_workload(
                     "member_support", member_id=None,
                     workload_id=coordination_package["package_id"]
                 )
-                try:
-                    reply = model_gateway.generate_concierge_reply(
-                        payload, coordination_package=coordination_package
-                    )
-                except (model_gateway.ModelNotConfigured, model_gateway.ModelGatewayError):
-                    if coordinator_assignment.get("assigned"):
-                        coordinator_governance.finish_workload(
-                            coordinator_assignment["lease_id"], "failed",
-                            latency_ms=max(0, int((time.monotonic() - workload_started) * 1000)),
-                            error_code="temporary_master_model_gateway_unavailable"
-                        )
-                    raise
                 if coordinator_assignment.get("assigned"):
                     coordinator_governance.finish_workload(
                         coordinator_assignment["lease_id"], "completed",
@@ -1961,6 +1963,8 @@ class Handler(BaseHTTPRequestHandler):
                     "coordinator_assignment": coordinator_assignment,
                     "master_remains_final_answer_authority": True
                 }
+                reply["provider"] = "greenco_local"
+                reply["external_model_calls"] = 0
                 self.json_response(200, reply)
             except concierge_coordination_ai.CoordinationError as exc:
                 self.json_response(400, {"error": str(exc)})
