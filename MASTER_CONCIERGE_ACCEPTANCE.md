@@ -43,7 +43,7 @@ The included worker performs deterministic validation and packaging only. It rec
 Code implementation is present, but operational certification requires:
 - CI green on the final commit;
 - the queue explicitly enabled against a disposable test database;
-- successful enqueue, coordinator lease, workload-limit, completion, retry/failover, and exhausted-attempt tests against PostgreSQL;
+- successful enqueue, coordinator lease, workload-limit, completion, retry/failover, and performance-counter tests against the disposable PostgreSQL service (wired into the member-acceptance workflow);
 - a separately deployed test worker and a successful end-to-end run;
 - independent review of the resulting task/audit records.
 
