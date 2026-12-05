@@ -136,3 +136,12 @@ def exchange_and_verify(code, expected_nonce):
 
 def new_state():
     return secrets.token_urlsafe(32), secrets.token_urlsafe(32)
+
+
+def founder_email():
+    """Single explicitly configured Founder identity; never inferred from display name."""
+    return os.environ.get("FOUNDER_EMAIL", "").strip().lower()
+
+def is_founder(email):
+    expected = founder_email()
+    return bool(expected and email and hmac.compare_digest(expected, email.strip().lower()))
