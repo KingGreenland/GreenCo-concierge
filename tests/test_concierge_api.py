@@ -63,6 +63,18 @@ class ConciergeApiTests(unittest.TestCase):
         self.assertEqual(result["actions"][0]["path"], "/programs")
         self.assertEqual(result["question_count"], 0)
 
+    def test_command_api_connects_reasoning_engine_to_developer_knowledge(self):
+        status, body, _ = self.request("/api/concierge/command", "POST", {
+            "message": "Help debug a Python API authentication failure",
+            "conversation": [],
+        })
+        self.assertEqual(status, 200)
+        result = json.loads(body)
+        self.assertEqual(result["status"], "reasoned")
+        self.assertEqual(result["engine"], "greenco-reasoning-core/0.2.0")
+        self.assertTrue(result["knowledge_sources"])
+        self.assertIn("Relevant GreenCo developer references", result["message"])
+        self.assertEqual(result["execution_performed"], False)
     def test_video_request_routes_to_separate_video_evolution_module(self):
         status, body, _ = self.request(
             "/api/concierge/command", "POST",
