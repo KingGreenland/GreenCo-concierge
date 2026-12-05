@@ -1293,7 +1293,7 @@ class Handler(BaseHTTPRequestHandler):
                 if not isinstance(payload, dict):
                     raise coordinator_governance.GovernanceError("A workload routing request is required.")
                 result = coordinator_governance.route_workload(
-                    payload.get("domain"), payload.get("member_id"), payload.get("scope")
+                    payload.get("domain"), payload.get("member_id"), payload.get("scope"), payload.get("workload_id")
                 )
                 self.json_response(200, result)
             except coordinator_governance.GovernanceError as exc:
@@ -1686,11 +1686,12 @@ class Handler(BaseHTTPRequestHandler):
                     self.member_json_response(400, {"error": "A valid concierge message is required"})
                     return
                 workload_started = time.monotonic()
-                coordinator_assignment = coordinator_governance.route_workload(
-                    "member_support", member_id=member_id
-                )
                 coordination_package = concierge_coordination_ai.build_chat_package(
                     payload.get("message", ""), payload.get("history", [])
+                )
+                coordinator_assignment = coordinator_governance.route_workload(
+                    "member_support", member_id=member_id,
+                    workload_id=coordination_package["package_id"]
                 )
                 try:
                     reply = model_gateway.generate_concierge_reply(
