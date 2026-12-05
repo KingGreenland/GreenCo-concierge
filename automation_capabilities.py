@@ -42,6 +42,42 @@ class CapabilityRequestError(ValueError):
     """Raised when capability options or project inputs are invalid."""
 
 
+def _contains_credential_material(value):
+    """Detect obvious credential markers using bounded linear string scans."""
+    upper = value.upper()
+    if "-----BEGIN " in upper and "PRIVATE KEY-----" in upper:
+        return True
+    lower = value.casefold()
+    markers = (
+        "api_key", "api-key", "api key", "apikey",
+        "access_token", "access-token", "access token", "accesstoken",
+        "password", "secret",
+    )
+    for marker in markers:
+        start = 0
+        while True:
+            position = lower.find(marker, start)
+            if position < 0:
+                break
+            index = position + len(marker)
+            while index < len(lower) and lower[index].isspace():
+                index += 1
+            if index < len(lower) and lower[index] in ":=":
+                return True
+            start = position + 1
+    for prefix in ("sk_live_", "sk_test_"):
+        start = 0
+        while True:
+            position = lower.find(prefix, start)
+            if position < 0:
+                break
+            token = lower[position + len(prefix):position + len(prefix) + 8]
+            if len(token) == 8 and token.isalnum():
+                return True
+            start = position + 1
+    return False
+
+
 def _text(value, name, maximum=2000):
     if value is None:
         return ""
