@@ -15,6 +15,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 import database
+import email_validation
 import complaint_reporting
 import adaptive_learning
 import video_evolution
