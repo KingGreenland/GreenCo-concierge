@@ -136,10 +136,12 @@ class MasterProgramCreationTests(unittest.TestCase):
                 "description": "A high-risk controlled integration task.",
             },
         )
-        # The Master task is explicitly low-risk for this synthetic test; this assertion
-        # verifies the pipeline did not invoke an external provider or deployment.
+        # The Creator brief explicitly labels this as high risk. The Master must
+        # stage it for human approval before invoking the source generator.
         self.assertEqual(result.task_result.status, "staged")
-        self.assertEqual(called, [True])
+        self.assertIn("high-risk task requires explicit human approval", result.task_result.summary.lower())
+        self.assertEqual(called, [])
+        self.assertIsNone(result.coder_run)
 
 
 if __name__ == "__main__":
