@@ -351,7 +351,7 @@ def respond(message: str, conversation=None, current_path: str = "/") -> dict:
     result = _respond_base(message, conversation=conversation, current_path=current_path)
     try:
         import greenco_conversation_blend
-        return greenco_conversation_blend.enrich(
+        result = greenco_conversation_blend.enrich(
             message=message, conversation=conversation, response=result
         )
     except Exception as exc:
@@ -363,4 +363,21 @@ def respond(message: str, conversation=None, current_path: str = "/") -> dict:
             "fallback": "baseline_response_preserved",
             "diagnostic": type(exc).__name__,
         })
-        return result
+    # Master coordination is an optional, advisory layer. It cannot replace the
+    # answer or block it if the coordinator/database is unavailable.
+    if isinstance(message, str) and message.strip() and result.get("status") != "invalid":
+        try:
+            import greenco_master_control
+            result["master_control"] = greenco_master_control.coordinate_chat(
+                message, conversation
+            )
+        except Exception as exc:
+            result["master_control"] = {
+                "status": "degraded",
+                "version": "greenco-master-control/0.1.0",
+                "final_response_owner": "master_concierge",
+                "coordinator_available": False,
+                "fallback": "baseline_response_preserved",
+                "diagnostic": type(exc).__name__,
+            }
+    return result
