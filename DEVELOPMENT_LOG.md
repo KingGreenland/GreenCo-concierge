@@ -825,3 +825,13 @@ This section supersedes any older status statements elsewhere in this document t
 - Upgraded `GET /api/admin/knowledge/search` to use the catalog retrieval engine with optional category and jurisdiction filters.
 - All routes retain existing administrator authentication and database-readiness checks; no public unauthenticated knowledge search was added.
 - These API changes are committed on the evolution feature branch and await CI plus isolated test-service deployment.
+
+
+### 2026-12-05 — Catalog navigation API deployed to evolution test
+- GitHub Python regression suite, conversation AI tests, browser smoke, and member acceptance checks passed for the API change set; CodeQL still reports failure due the PR's existing high-severity alert gate.
+- Render test deployment `dep-dca8ccjrjlhs7394gllg` reached `live` on commit `0d65284cb46686b6bbd5a384d43349df769433ec`.
+- Added authenticated owner endpoints for catalog tree and maintenance report; catalog search now accepts category and jurisdiction filters.
+- Daily maintenance loop restarted on the live instance at a 24-hour interval. One-time bootstrap remains disabled; no repeated indexing on restart.
+- Test service URL: `https://greenco-concierge-evolution-test.onrender.com`. Owner API use still requires the existing administrator sign-in configuration; no owner email or OAuth secret was guessed or changed.
+- Production service code/deploy remains unchanged. The Render workspace exposes one free Postgres instance; whether production and test services share the same hidden `DATABASE_URL` could not be independently verified. Do not describe database isolation as confirmed.
+- Release status: development implementation deployed and database-backed retrieval verified; PR remains draft/unmerged because CodeQL security alerts and owner authentication configuration are unresolved. External web ingestion and large-scale source acquisition are not complete.
