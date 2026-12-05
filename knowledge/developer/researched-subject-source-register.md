@@ -365,3 +365,31 @@ Research checked against official pages on 2026-12-05. These are source-backed s
 ### Source status
 
 All URLs in this section are registered as external source metadata only. Unless a separate ingestion record says otherwise, no external full-text body has been copied into the GreenCo database. This section is an original summary and points back to official sources for verification.
+
+
+## 16. Additional official references verified during the 2026-12-05 gap audit
+
+These links were checked against the publishers' public pages during the gap-fill review. They are metadata-only references; no external body was copied into GreenCo's corpus. Each manifest record remains link-only and pending rights review.
+
+### Database and retrieval
+- PostgreSQL 18 documentation, including SQL, indexes, full-text search, concurrency, administration, backup/restore, and monitoring: https://www.postgresql.org/docs/18/
+- PostgreSQL 18 server administration: https://www.postgresql.org/docs/18/admin.html
+
+### Agent and industrial cybersecurity
+- OWASP Top 10 for Agentic Applications: https://genai.owasp.org/2025/12/09/owasp-genai-security-project-releases-top-10-risks-and-mitigations-for-agentic-ai-security/
+- NIST manufacturing-sector industrial control system cybersecurity: https://www.nist.gov/publications/protecting-information-and-system-integrity-industrial-control-system-environments
+
+### Pennsylvania business and environmental administration
+- Pennsylvania Department of State annual reports and entity-type filing windows: https://www.pa.gov/agencies/dos/programs/business/types-of-filings-and-registrations/annual-reports.html
+- Pennsylvania DEP NPDES permit application guidance for discharges to Commonwealth waters: https://www.pa.gov/services/dep/water/clean-water/apply-for-national-pollutant-discharge-elimination-system-npdes-permits
+- IRS Publication 334, Tax Guide for Small Business: https://www.irs.gov/publications/p334
+
+### Industrial safety, robotics, and systems engineering
+- OSHA robotics standards overview: https://www.osha.gov/robotics/standards
+- OSHA machine guarding standards: https://www.osha.gov/machine-guarding/standards
+- NASA Systems Engineering Handbook appendix and verification/validation references: https://www.nasa.gov/reference/system-engineering-handbook-appendix/
+- NASA systems engineering fundamentals: https://www.nasa.gov/reference/2-0-fundamentals-of-systems-engineering/
+
+### Source scope limitations
+OSHA's robotics page explains that there is no single OSHA standard specific to the robotics industry and points to applicable existing standards. Applicability must be determined for the actual workplace and equipment. Pennsylvania DEP permit requirements depend on the actual discharge, facility, and activity. NASA handbook material is process guidance, not GreenCo product certification. IRS publications do not settle state or local tax obligations. Refer to the linked official text and obtain qualified review for specific decisions.
+
