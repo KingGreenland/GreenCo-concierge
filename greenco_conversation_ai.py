@@ -190,6 +190,21 @@ def respond(message: str, conversation=None, current_path: str = "/") -> dict:
                 prediction = prior
     if prediction.confidence < MIN_CONFIDENCE:
         intent = "unknown"
+    # A program-building request may also be a known workspace-navigation command.
+    # Preserve the established route contract when the local resolver recognizes it.
+    if intent == "program":
+        import concierge_navigation
+        routed = concierge_navigation.resolve_command(
+            message, current_path=current_path, conversation=context, permitted_areas=[]
+        )
+        if routed.get("status") == "navigate":
+            routed["engine"] = VERSION
+            routed["understanding"] = {"intent": intent, "confidence": round(prediction.confidence, 4)}
+            routed["training"] = {"method": "multinomial_naive_bayes",
+                                  "seed_examples": MODEL.trained_examples,
+                                  "project_corpus_examples": len(PROJECT_CORPUS_EXAMPLES),
+                                  "external_model_calls": 0}
+            return routed
     if intent in RESPONSES:
         return {
             "status": "answered" if intent not in {"program", "continue", "help", "explain"} else "clarification",
