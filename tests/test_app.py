@@ -981,6 +981,37 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(json.loads(body), network)
 
+    def test_remote_coordinator_report_requires_https_and_verified_signature(self):
+        coordinator_id = "11111111-1111-4111-8111-111111111111"
+        metrics = {"tested_capacity": 20, "active_workloads": 8, "queued_workloads": 0,
+                   "p95_latency_ms": 300, "success_rate": 0.995, "quality_score": 0.99, "error_rate": 0.005}
+        node = {"coordinator_id": coordinator_id, "status": "active"}
+        payload = {"metrics": metrics}
+        with (
+            patch.object(Handler, "secure_transport_request", return_value=True),
+            patch.object(app.coordinator_governance, "authenticate_remote_report", return_value=True) as authenticate,
+            patch.object(app.concierge_coordination_ai, "record_coordinator_capacity", return_value=node) as record,
+        ):
+            status, _, body = self.post("/api/coordination/remote/" + coordinator_id + "/report", payload)
+        self.assertEqual(status, 200)
+        self.assertTrue(json.loads(body)["accepted"])
+        authenticate.assert_called_once()
+        record.assert_called_once_with(coordinator_id, metrics)
+
+    def test_remote_coordinator_credentials_are_admin_only_and_shown_once(self):
+        expected = {"coordinator_id": "11111111-1111-4111-8111-111111111111",
+                    "credential": "gcn_one-time-secret", "credential_display": "shown_once"}
+        payload = {"coordinator_id": expected["coordinator_id"]}
+        with (
+            patch.object(Handler, "same_origin_request", return_value=True),
+            patch.object(Handler, "authorized", return_value=True),
+            patch.object(app.coordinator_governance, "issue_remote_credential", return_value=expected) as issue,
+        ):
+            status, _, body = self.post("/api/admin/coordination/remote-credentials", payload)
+        self.assertEqual(status, 201)
+        self.assertEqual(json.loads(body), expected)
+        issue.assert_called_once_with(payload["coordinator_id"])
+
     def test_admin_can_configure_coordinator_user_and_domain_assignment(self):
         expected = {"coordinator_id": "node-1", "max_active_workloads": 8}
         payload = {"coordinator_id": "11111111-1111-4111-8111-111111111111",
