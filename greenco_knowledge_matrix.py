@@ -206,6 +206,39 @@ def create_research_task(query,*,jurisdiction_code=None,requested_by="system",pr
         c.execute("INSERT INTO knowledge_access_audit(actor,action,object_type,object_ref,details) VALUES(%s,'research_task_create','research_task',%s,%s::jsonb)",(requested_by,tid,json.dumps({"jurisdiction_code":jurisdiction_code,"priority":priority})))
     return dict(row)
 
+
+RESEARCH_TASK_STATUSES = {"queued", "researching", "awaiting_review", "completed", "blocked", "failed"}
+
+
+def list_research_tasks(*, status=None, limit=50):
+    """Return a bounded founder/admin view of the research queue."""
+    if status is not None:
+        status = _text(status, "status", 24)
+        if status not in RESEARCH_TASK_STATUSES:
+            raise KnowledgeMatrixError("status must be one of the known research task states.")
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 100:
+        raise KnowledgeMatrixError("limit must be an integer from 1 to 100.")
+    ensure_schema()
+    with database.connection() as c:
+        rows = c.execute(
+            """SELECT task_id::text AS task_id,query_text,jurisdiction_code,requested_by,
+                      status,priority,result_summary,created_at,updated_at
+               FROM knowledge_research_tasks
+               WHERE (%s::text IS NULL OR status=%s)
+               ORDER BY priority DESC,created_at ASC
+               LIMIT %s""",
+            (status, status, limit),
+        ).fetchall()
+    result = []
+    for row in rows:
+        item = dict(row)
+        for field in ("created_at", "updated_at"):
+            if item.get(field) is not None and hasattr(item[field], "isoformat"):
+                item[field] = item[field].isoformat()
+        result.append(item)
+    return result
+
+
 def matrix_status():
     ensure_schema()
     with database.connection() as c:
