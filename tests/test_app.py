@@ -1012,6 +1012,36 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertEqual(json.loads(body), expected)
         issue.assert_called_once_with(payload["coordinator_id"])
 
+    def test_remote_coordinator_credential_revocation_is_admin_only(self):
+        payload = {"coordinator_id": "11111111-1111-4111-8111-111111111111"}
+        expected = {
+            "coordinator_id": payload["coordinator_id"],
+            "revoked": True,
+            "status": "revoked",
+        }
+        with (
+            patch.object(Handler, "same_origin_request", return_value=True),
+            patch.object(Handler, "authorized", return_value=True),
+            patch.object(app.coordinator_governance, "revoke_remote_credential", return_value=expected) as revoke,
+        ):
+            status, _, body = self.post(
+                "/api/admin/coordination/remote-credentials/revoke", payload
+            )
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body), expected)
+        revoke.assert_called_once_with(payload["coordinator_id"])
+
+        with (
+            patch.object(Handler, "same_origin_request", return_value=True),
+            patch.object(Handler, "authorized", return_value=False),
+            patch.object(app.coordinator_governance, "revoke_remote_credential") as denied_revoke,
+        ):
+            denied_status, _, _ = self.post(
+                "/api/admin/coordination/remote-credentials/revoke", payload
+            )
+        self.assertEqual(denied_status, 401)
+        denied_revoke.assert_not_called()
+
     def test_admin_can_configure_coordinator_user_and_domain_assignment(self):
         expected = {"coordinator_id": "node-1", "max_active_workloads": 8}
         payload = {"coordinator_id": "11111111-1111-4111-8111-111111111111",
