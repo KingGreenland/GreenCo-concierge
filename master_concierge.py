@@ -376,8 +376,15 @@ def orchestrate(message: str, concierge_result: dict, *, research_evidence=None)
             "external_actions": False,
         },
     }
-    package["task_store"] = {"enabled": False, "persisted": False, "reason": "disabled_or_unconfigured"}
-    if _database_store_enabled():
-        package["task_store"] = _store_task(task_id, clean_message, domain, package)
-        package["capabilities"]["durable_queue"] = True
+    store_enabled = _database_store_enabled()
+    package["task_store"] = {
+        "enabled": store_enabled,
+        "persisted": store_enabled,
+        "store": "postgresql" if store_enabled else None,
+        "reason": None if store_enabled else "disabled_or_unconfigured",
+    }
+    package["capabilities"]["durable_queue"] = store_enabled
+    package["capabilities"]["cross_request_workload_tracking"] = store_enabled
+    if store_enabled:
+        _store_task(task_id, clean_message, domain, package)
     return package
