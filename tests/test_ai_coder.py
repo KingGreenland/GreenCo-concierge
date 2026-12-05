@@ -3,7 +3,7 @@ from unittest.mock import Mock
 from greenco_core.coder import CodeProposal, VerificationReport, evaluate_code_proposal
 from greenco_core.coder_service import AICoder
 from greenco_core.policy import Policy
-from greenco_core.sandbox import DockerSandbox, CommandResult, SandboxReport
+from greenco_core.sandbox import DockerSandbox
 from greenco_core.providers.openai_compatible import OpenAICompatibleProvider, ProviderConfigurationError
 from greenco_core.coder_factory import build_coder_from_environment
 
@@ -43,12 +43,24 @@ class CoderTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             sandbox.verify({"a.py": "print(1)"}, ("python a.py",))
 
-    def test_sandbox_runs_are_fail_closed_on_missing_docker(self):
+    def test_sandbox_runs_fail_closed_when_docker_is_missing(self):
         sandbox = DockerSandbox(image="python:3.12@sha256:" + "a"*64, docker_binary="/no/such/docker")
         report = sandbox.verify({"a.py": "print(1)"}, ("python a.py",))
         self.assertTrue(report.isolated)
         self.assertFalse(report.tests_passed)
         self.assertEqual(report.test_results[0].exit_code, 127)
+        self.assertTrue(report.security_passed)
+        self.assertTrue(report.dependencies_passed)
+
+    def test_static_scan_blocks_dangerous_import(self):
+        sandbox = DockerSandbox(image="python:3.12@sha256:" + "a"*64, docker_binary="/no/such/docker")
+        report = sandbox.verify({"a.py": "import subprocess"}, ("python a.py",))
+        self.assertFalse(report.security_passed)
+
+    def test_dependency_changes_require_independent_review(self):
+        sandbox = DockerSandbox(image="python:3.12@sha256:" + "a"*64, docker_binary="/no/such/docker")
+        report = sandbox.verify({"a.py": "VALUE=1"}, ("python a.py",), dependency_changes=("some-lib>=1",))
+        self.assertFalse(report.dependencies_passed)
 
     def test_environment_factory_defaults_to_no_paid_calls(self):
         import os
