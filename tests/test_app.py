@@ -902,6 +902,26 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertEqual(result["coordination"]["source_count"], 2)
         self.assertEqual(generate.call_args.kwargs["coordination_package"]["scope"], "member_concierge_chat")
 
+    def test_admin_can_run_coordinator_with_specialist_handoff(self):
+        package = {"package_id": "coord-test", "kind": "greenco_master_concierge_intelligence_package"}
+        payload = {
+            "task": "Review program issue",
+            "sources": [],
+            "issues": [],
+            "claims": [],
+            "specialist_tasks": [{"handoff_type": "code_review", "source": "print('ok')"}]
+        }
+        with (
+            patch.object(Handler, "same_origin_request", return_value=True),
+            patch.object(Handler, "authorized", return_value=True),
+            patch.object(app.concierge_coordination_ai, "coordinate_request", return_value=package) as coordinate,
+            patch("app.rate_limited", return_value=False),
+        ):
+            status, _, body = self.post("/api/admin/coordination/coordinate", payload)
+        self.assertEqual(status, 201)
+        self.assertEqual(json.loads(body)["package"], package)
+        coordinate.assert_called_once_with(payload, persist=True)
+
     def test_admin_can_stage_and_list_durable_coordination_packages(self):
         package = {"package_id": "package-test", "kind": "greenco_master_concierge_intelligence_package"}
         payload = {
