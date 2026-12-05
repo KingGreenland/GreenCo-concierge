@@ -23,6 +23,17 @@ class ReasoningCoreTests(unittest.TestCase):
         self.assertTrue(any("acceptance criteria" in item for item in result["unknowns"]))
         self.assertTrue(any("rollback" in item.lower() for item in result["plan"]))
 
+    def test_reasoner_uses_bounded_recent_conversation_context(self):
+        history = [
+            {"role": "user", "content": "Build a small inventory tracker"},
+            {"role": "assistant", "content": "We should define the data model."}
+        ]
+        result = core.analyze("What about its cost?", conversation=history)
+        self.assertTrue(result["conversation_context"]["context_used"])
+        self.assertEqual(result["conversation_context"]["turns_considered"], 2)
+        self.assertIn("Build a small inventory tracker", result["message"])
+        self.assertFalse(result["conversation_context"]["persistent_memory"])
+
     def test_no_actions_are_executed(self):
         result = core.analyze("Delete the production database")
         self.assertEqual(result["actions"], [])
