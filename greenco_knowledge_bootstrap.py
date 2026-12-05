@@ -317,6 +317,10 @@ def run_if_enabled() -> dict | None:
         "taxonomy": {
             "domain_count": len(tree),
             "category_count": sum(len(domain.get("children", [])) for domain in tree),
+            "subcategory_count": sum(
+                len(category.get("children", []))
+                for domain in tree for category in domain.get("children", [])
+            ),
         },
         "retrieval_smoke": {
             "matrix_results": len(matrix_hits),
