@@ -1,62 +1,79 @@
-# Video Evolution Benchmark 001 — Human-Made YouTube Reference
+# Video Evolution Benchmark 001 — Real-World Live-Action Reference
 
-**Status:** Assigned for the isolated video-development clone  
-**Reference:** [Spring — Blender Open Movie (YouTube)](https://www.youtube.com/watch?v=2JyGBG9dUmw)  
-**Creator/source:** Blender Animation Studio / Blender Foundation; directed by Andy Goralczyk  
-**Published:** 2019-07-27  
-**Runtime:** 7:44  
-**Format:** 3D animated short; wordless visual storytelling  
-**License stated by the source description:** Creative Commons Attribution 4.0 (CC BY 4.0)
+**Status:** First stage of the isolated video-development clone  
+**Reference:** [Nature of Australia — Kodak 16mm film (YouTube)](https://www.youtube.com/watch?v=Ct0oUtkSU9A)  
+**Creator:** ssimple (ssimp.le)  
+**Published:** 2023-11-25  
+**Runtime:** approximately 3:29  
+**Format:** Real-world live-action nature footage, shot on 16mm film  
+**License:** Creative Commons Attribution 3.0 (CC BY 3.0), as recorded on the source file page. Preserve attribution and verify source-page terms before any reuse.
 
-## Objective
+## User direction and objective
 
-Use this human-made, openly licensed reference as the first visual benchmark for GreenCo's separate Video Evolution Engine. The objective is to improve the program's ability to plan, create, and evaluate coherent moving images—not to reproduce the film, its characters, designs, shots, or story.
+Start with **real live-action footage** and work backward through progressively more constructed visual media. The goal is to develop GreenCo's separate Video Evolution Engine toward convincing real-world motion, appearance, and continuity, then identify which techniques preserve or reduce realism.
 
-## Source restrictions
+**No AI-generated videos, AI feeds, AI reels, or synthetic AI examples may be used as comparison references.**
 
-- Use human-created, non-AI-generated video references only. Do not use AI-generated video feeds, AI-generated reels, or synthetic AI examples as comparison benchmarks.
-- This first source is selected because its source description identifies it as a Blender Open Movie and states CC BY 4.0.
-- Retain creator, title, source URL, and license attribution in the benchmark record.
-- Do not assume that "internal testing" or "not for resale" automatically removes copyright or trademark obligations. A trademark/logo may be irrelevant to a visual-motion test, but it must not be used to imply endorsement or copied into GreenCo branding.
-- Do not scrape YouTube, bypass access controls, or redistribute/download full source media without checking applicable platform terms and license conditions. Use the public watch page for reference review. If local clips or frames are needed, use the creator's official open-movie download/source files and preserve attribution.
-- Keep this benchmark isolated to development. Do not add raw reference media to shared model training or production datasets. Do not publish derivative media.
-- If a later reference's rights or provenance are unclear, keep it to high-level observation and find a properly licensed alternative before extracting or training on clips.
+## Comparison progression
+
+Use this order, completing and recording each stage before moving to the next:
+
+1. **Real live-action:** actual people, animals, objects, environments, natural light, and camera-captured motion. This is the baseline.
+2. **Live-action with practical effects/editing:** real footage shaped by camera techniques, cuts, compositing, and physical effects.
+3. **Live-action plus human-created CGI:** distinguish photographed elements from artist-created additions.
+4. **Fully computer-generated 3D animation by human artists:** e.g. the previously selected [Spring — Blender Open Movie](https://www.youtube.com/watch?v=2JyGBG9dUmw), as a later-stage reference, not the starting point.
+5. **Traditional 2D/hand-drawn animation:** evaluate stylization and motion principles while keeping it separate from realism scoring.
+
+Do not jump ahead or substitute AI-generated content. Each reference must have its human creator and provenance checked. Prefer creator-published or clearly rights-verified sources. Retain title, creator, URL, license, and any modification notes.
+
+## First reference
+
+The Nature of Australia short is described as a live-action nature documentary shot on Kodak 16mm film, with real rainforest, wildlife, and natural sound. The source record identifies CC BY 3.0. This makes it a useful first baseline for natural motion, texture, depth, exposure, focus, camera movement, and authentic environmental sound.
+
+Reference metadata source: [Wikimedia Commons file record](https://commons.wikimedia.org/wiki/File:Kodak_16mm_film_(nature_documentary)_-_Nature_of_Australia.webm). The record identifies the original YouTube source as https://www.youtube.com/watch?v=Ct0oUtkSU9A and attributes it to ssimple under CC BY 3.0. Check the source page and license before extracting or reusing any media.
 
 ## Evaluation protocol
 
-Review the reference as a human-made visual benchmark. Record observations by scene/shot and compare GreenCo outputs on:
+For each reviewed shot, record only what was actually observed:
 
-1. Character identity and shape consistency across frames and cuts.
-2. Natural motion, weight, contact, balance, acceleration, and follow-through.
-3. Camera movement, framing, focus, and shot continuity.
-4. Lighting, shadows, materials, color continuity, and environmental depth.
-5. Scene transitions and spatial continuity.
-6. Story readability through visuals, timing, and composition.
-7. Audio/music synchronization and environmental sound, where relevant.
-8. Technical quality: frame stability, flicker, artifacts, resolution, and pacing.
+- Subject and environment; whether the movement is natural and physically coherent.
+- Motion timing, acceleration, weight, contact, balance, and follow-through.
+- Camera movement, framing, focus, exposure, and depth of field.
+- Natural light, shadows, reflections, surface texture, and color.
+- Spatial continuity, edits, transitions, and temporal stability.
+- Environmental sound and synchronization, where present.
+- Technical quality: resolution, frame stability, flicker, compression, and artifacts.
 
-For each dimension, store: reference observation, GreenCo output observation, score (1–5), concrete defect, proposed correction, and retest result. Scores must be evidence-based; do not invent observations for frames that have not been reviewed.
+For each dimension, save: reference observation, GreenCo output observation, score (1–5), evidence/timecode, defect, proposed correction, and retest result. Do not invent observations or scores for footage/frames not actually reviewed.
 
 ## First development cycle
 
-1. Register this reference and its attribution metadata.
-2. Create a shot/scene observation sheet without copying its creative expression.
-3. Select one narrow technical target (e.g., consistent character motion or camera continuity).
-4. Build an original GreenCo test scene with distinct characters, setting, and action.
-5. Compare the original output to the benchmark on the same evaluation dimensions.
-6. Record defects and proposed changes; revise the isolated video clone only.
-7. Re-run the same test and retain before/after evidence.
-8. Do not call the video engine complete until actual rendered output can be reviewed end-to-end.
+1. Register reference metadata and attribution.
+2. Review the live-action source and record shot-level observations/timecodes.
+3. Build an original GreenCo scene with distinct subjects, setting, and action.
+4. Compare the output to the live-action baseline.
+5. Identify one measurable gap and implement one improvement on the disposable video clone.
+6. Re-run the same test and retain before/after evidence.
+7. Only after the real-footage baseline is documented, proceed to the next comparison stage.
+
+## Rights and isolation safeguards
+
+- Internal testing or non-resale does not automatically remove copyright, license, trademark, or platform obligations.
+- Do not scrape YouTube, bypass access controls, or redistribute source media. Use authorized watch pages and creator-authorized source files under their stated terms.
+- Do not copy protected creative expression, logos, or branding, or imply creator endorsement.
+- Keep reference media out of shared model-training and production datasets unless separate rights and approval are established.
+- Keep all code and test outputs on the isolated development clone; production remains untouched.
 
 ## Current capability boundary
 
-The existing `video_evolution.py` module is a versioned production planner and feedback-proposal system. It does not currently render video, fetch YouTube media, extract frames, train a model, or publish content. This benchmark starts a defined development task; it is not evidence that the Master Concierge independently executed the analysis or that a rendered video exists.
+The existing `video_evolution.py` module creates production plans and feedback proposals. It does not currently render video, fetch YouTube media, extract frames, or train a model. Do not claim visual review, learning, rendering, or completion until those capabilities actually run and produce inspectable evidence.
 
 ## Acceptance criteria
 
-- Benchmark metadata and attribution are retained.
-- No AI-generated comparison feeds are used.
-- A GreenCo-authored original test scene is used for comparison rather than recreating the reference film.
-- At least one concrete visual defect is identified from actual reviewed output.
-- A code or production-plan improvement is supported by before/after evidence.
-- Regression tests pass and the isolated test deployment remains separate from production.
+- Real live-action reference and provenance recorded first.
+- No AI-generated comparison material used.
+- Shot-level observations are backed by actual review and timecodes.
+- GreenCo creates an original test scene.
+- At least one measurable defect is corrected and retested.
+- Before/after evidence and regression tests are retained.
+- Later stages follow the stated progression without altering production.
