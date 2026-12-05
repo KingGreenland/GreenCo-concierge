@@ -45,6 +45,40 @@ class ConversationAITests(unittest.TestCase):
         self.assertEqual(ai.respond(" ")["status"], "invalid")
         self.assertEqual(ai.respond("x"*1201)["status"], "invalid")
 
+    def test_continuation_resumes_previous_task_with_context(self):
+        history = [
+            {"role": "user", "content": "Compare two ways to organize a research project"},
+            {"role": "assistant", "content": "Would you like a structured comparison?"}
+        ]
+        result = ai.respond("continue", history)
+        self.assertEqual(result["status"], "reasoned")
+        self.assertEqual(result["understanding"]["intent"], "contextual_continuation")
+        self.assertTrue(result["context_used"])
+        self.assertIn("Continuing from your previous request", result["message"])
+        self.assertEqual(result["conversation_state"]["persistent_memory"], False)
+
+    def test_bare_yes_is_not_external_action_authorization(self):
+        history = [
+            {"role": "user", "content": "Can you prepare a deployment plan?"},
+            {"role": "assistant", "content": "Would you like me to outline the next steps?"}
+        ]
+        result = ai.respond("yes", history)
+        self.assertEqual(result["follow_up"], "confirmation")
+        self.assertEqual(result["status"], "clarification")
+        self.assertEqual(result["actions"], [])
+        self.assertIn("does not authorize", result["message"])
+
+    def test_context_reference_is_detected(self):
+        state = ai._conversation_state([
+            {"role": "user", "content": "Build a small inventory tracker"},
+            {"role": "assistant", "content": "We can plan the data model."}
+        ])
+        self.assertEqual(ai._follow_up_type("what about its cost?", state), "context_reference")
+
+    def test_correction_is_detected(self):
+        state = ai._conversation_state([])
+        self.assertEqual(ai._follow_up_type("Actually, I meant a mobile app.", state), "correction")
+
     def test_training_requires_approval(self):
         before = ai.MODEL.trained_examples
         result = training.train_approved_examples([{
