@@ -167,7 +167,11 @@ def run_program_sandbox_job(run_id, owner_email, artifact_id, source_text):
             and verification.security_scan_passed
             and verification.dependency_review_passed
         )
-        final_status = "passed" if checks_passed else "failed"
+        final_status = (
+            "cancelled" if result.get("status") == "cancelled"
+            else "passed" if checks_passed
+            else "failed"
+        )
         database.update_program_sandbox_run(
             run_id, owner_email, status=final_status,
             sandbox_id=result.get("sandbox_id"), exit_code=result.get("exit_code"),
