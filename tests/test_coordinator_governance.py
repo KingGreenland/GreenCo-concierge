@@ -39,6 +39,29 @@ class CoordinatorGovernanceTests(unittest.TestCase):
             with self.assertRaises(governance.GovernanceError):
                 governance.configure_coordinator(coordinator_id, 5, ["member-1"], ["software"])
 
+    def test_recent_performance_degrades_coordinator_below_quality_threshold(self):
+        from contextlib import contextmanager
+        from unittest.mock import MagicMock, patch
+        coordinator_id = "00000000-0000-0000-0000-000000000001"
+        conn = MagicMock()
+        stats = {"sample_count": 20, "completed": 18, "failed": 2,
+                 "average_quality": 0.91, "p95_latency_ms": 900}
+        def execute(query, params=None):
+            result = MagicMock()
+            if "SELECT COUNT(*) AS sample_count" in query:
+                result.fetchone.return_value = stats
+            return result
+        conn.execute.side_effect = execute
+        @contextmanager
+        def fake_connection():
+            yield conn
+        with patch.object(governance, "ensure_schema"), patch("database.connection", fake_connection):
+            result = governance.refresh_coordinator_health(coordinator_id)
+        self.assertTrue(result["updated"])
+        self.assertEqual(result["status"], "degraded")
+        self.assertEqual(result["sample_count"], 20)
+        self.assertAlmostEqual(result["error_rate"], 0.1)
+
     def test_performance_validation_rejects_bad_outcomes_and_scores(self):
         coordinator_id = "00000000-0000-0000-0000-000000000001"
         with patch.object(governance, "ensure_schema"):
@@ -109,7 +132,11 @@ class CoordinatorGovernanceTests(unittest.TestCase):
         @contextmanager
         def fake_connection():
             yield conn
-        with patch.object(governance, "ensure_schema"), patch("database.connection", fake_connection):
+        with (
+            patch.object(governance, "ensure_schema"),
+            patch("database.connection", fake_connection),
+            patch.object(governance, "refresh_coordinator_health", return_value={"updated": False}),
+        ):
             result = governance.finish_workload(
                 lease_id, "completed", quality_score=0.99, latency_ms=300
             )
