@@ -28,10 +28,13 @@ class KnowledgeBootstrapTests(unittest.TestCase):
             ensure_schema=lambda: None,
             index_local_library=lambda: {"errors": [], "documents_seen": 2, "documents_added": 2, "chunks_added": 4},
             matrix_status=lambda: {"database_schema": "initialized", "documents": 2},
+            search=lambda query, limit=5: [{"title": "test"}],
         )
         catalog = types.SimpleNamespace(
             ensure_schema=lambda: None,
             maintenance_report=lambda limit=20: {"counts": {"files": 2}, "recent_events": []},
+            search_catalog=lambda query, limit=5: [{"title": "test"}],
+            catalog_tree=lambda: [{"slug": "domain", "children": [{"slug": "category"}]}],
         )
         modules = {
             "database": database,
@@ -44,6 +47,10 @@ class KnowledgeBootstrapTests(unittest.TestCase):
         self.assertTrue(result["schema_initialized"])
         self.assertEqual(result["matrix"]["documents"], 2)
         self.assertEqual(result["catalog"]["counts"]["files"], 2)
+        self.assertEqual(result["taxonomy"]["domain_count"], 1)
+        self.assertEqual(result["taxonomy"]["category_count"], 1)
+        self.assertEqual(result["retrieval_smoke"]["matrix_results"], 1)
+        self.assertEqual(result["retrieval_smoke"]["catalog_results"], 1)
         self.assertEqual(result["external_ingestion"], "not_enabled")
 
 
