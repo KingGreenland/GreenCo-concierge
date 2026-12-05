@@ -1122,6 +1122,18 @@ class Handler(BaseHTTPRequestHandler):
                     self.json_response(200, self_improvement.list_proposals())
                 except self_improvement.EvolutionRequestError as exc:
                     self.json_response(503, {"error": str(exc)})
+        elif path == "/api/admin/coordination/work-orders":
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+            elif not database.database_url():
+                self.json_response(503, {"error": "Coordinator work-order database is not configured"})
+            else:
+                try:
+                    coordinator_work_orders.initialize()
+                    metrics = coordinator_work_orders.PostgresWorkOrderStore().metrics()
+                    self.json_response(200, {"queue": metrics, "persistence": "postgres"})
+                except Exception:
+                    self.json_response(503, {"error": "Coordinator work-order queue status is unavailable"})
         elif path == "/api/admin/coordination/packages":
             if not self.authorized():
                 self.json_response(401, {"error": "Administrator authentication required"})
