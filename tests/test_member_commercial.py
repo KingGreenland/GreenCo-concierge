@@ -217,13 +217,13 @@ class MemberCommercialTests(unittest.TestCase):
             )
         self.assertEqual(result, license_id)
         conn.execute.return_value.fetchone.assert_called_once()
-        record_event.assert_called_once_with(
-            member_id,
-            "license.assigned",
-            "license",
-            license_id,
-            {"license_code": "greenco.creator.pro", "approval_ref": "approval-123"},
-        )
+        record_event.assert_called_once()
+        audit_args = record_event.call_args.args
+        self.assertEqual(audit_args[0:3], (member_id, "license.assigned", "license"))
+        self.assertEqual(audit_args[3], result)
+        self.assertEqual(audit_args[4], {
+            "license_code": "greenco.creator.pro", "approval_ref": "approval-123"
+        })
 
 
     def test_base_license_provisioning_takes_member_lock_before_check_and_insert(self):

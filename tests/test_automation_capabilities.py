@@ -77,6 +77,19 @@ class CapabilityPlanningTests(unittest.TestCase):
         self.assertFalse(plan["capability_readiness"]["artifact_generation"])
         self.assertFalse(plan["capability_readiness"]["artifact_download"])
 
+    def test_credential_screening_handles_repeated_private_key_markers(self):
+        hostile = ("-----BEGIN " * 2000) + ("PRIVATE KEY-----" * 2000)
+        with self.assertRaises(capabilities.CapabilityRequestError):
+            capabilities.build_capability_plan({"description": hostile})
+
+    def test_label_secret_detection_rejects_stripe_secret_key(self):
+        with self.assertRaises(capabilities.CapabilityRequestError):
+            self.plan(target_systems=["sk_live_" + "A" * 32])
+
+    def test_credential_screening_does_not_reject_ordinary_text(self):
+        plan = capabilities.build_capability_plan({"description": "Create a password reset help article"})
+        self.assertEqual(plan["status"], "draft_for_review")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -42,6 +42,29 @@ class CapabilityRequestError(ValueError):
     """Raised when capability options or project inputs are invalid."""
 
 
+def _contains_credential_marker(value):
+    """Detect common pasted secrets without regexes over user-controlled text."""
+    lowered = value.casefold()
+    if "-----begin " in lowered and " private key-----" in lowered:
+        return True
+    markers = ("api_key", "api-key", "api key", "access_token", "access-token",
+               "access token", "password", "secret")
+    for marker in markers:
+        start = 0
+        while True:
+            position = lowered.find(marker, start)
+            if position < 0:
+                break
+            tail = lowered[position + len(marker):].lstrip()
+            if tail.startswith((":", "=")):
+                return True
+            start = position + len(marker)
+    for prefix in ("sk_live_", "sk_test_"):
+        position = lowered.find(prefix)
+        if position >= 0 and sum(ch.isalnum() for ch in lowered[position + len(prefix):]) >= 8:
+            return True
+    return False
+
 def _text(value, name, maximum=2000):
     if value is None:
         return ""
@@ -50,7 +73,7 @@ def _text(value, name, maximum=2000):
     value = value.strip()
     if len(value) > maximum:
         raise CapabilityRequestError(f"{name} is too long.")
-    if re.search(r"-----BEGIN .*PRIVATE KEY-----|\b(api[_ -]?key|password|secret)\s*[:=]", value, re.I):
+    if _contains_credential_marker(value):
         raise CapabilityRequestError("Do not include passwords, API keys or private credentials.")
     return value
 
@@ -65,7 +88,7 @@ def _labels(values, name, allowed=None):
         if not isinstance(item, str) or not item.strip() or len(item.strip()) > 80:
             raise CapabilityRequestError(f"Each {name} value must be short text.")
         item = item.strip()
-        if re.search(r"-----BEGIN .*PRIVATE KEY-----|\b(api[_ -]?key|access[_ -]?token|password|secret)\s*[:=]|\bsk_(?:live|test)_[A-Za-z0-9]{8,}\b", item, re.I):
+        if _contains_credential_marker(item):
             raise CapabilityRequestError("Do not include passwords, API keys or private credentials.")
         if allowed is not None and item not in allowed:
             raise CapabilityRequestError(f"Unsupported {name} value: {item}.")

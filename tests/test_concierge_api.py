@@ -54,6 +54,21 @@ class ConciergeApiTests(unittest.TestCase):
         self.assertEqual(result["status"], "navigate")
         self.assertEqual(result["actions"][0]["path"], "/programs")
         self.assertEqual(result["question_count"], 0)
+        self.assertEqual(result["master_orchestration"]["master"], "master-concierge")
+        self.assertEqual(result["master_orchestration"]["status"], "staged_for_master_review")
+        self.assertEqual(result["master_orchestration"]["domain"], "engineering")
+
+    def test_command_api_stages_user_supplied_research_evidence(self):
+        evidence = [{"source": "user_supplied_note", "summary": "The test project has three milestones."}]
+        status, body, _ = self.request("/api/concierge/command", "POST", {
+            "message": "Compare this research",
+            "research_evidence": evidence,
+        })
+        self.assertEqual(status, 200)
+        result = json.loads(body)
+        staged = result["master_orchestration"]["master_package"]["coordinator_findings"]["research"]
+        self.assertEqual(staged["supplied_evidence"], evidence)
+        self.assertFalse(staged["external_research_performed"])
 
     def test_command_api_uses_one_clarification_for_ambiguous_food_request(self):
         status, body, _ = self.request("/api/concierge/command", "POST", {"message": "I'm hungry"})
@@ -70,6 +85,14 @@ class ConciergeApiTests(unittest.TestCase):
         result = json.loads(body)
         self.assertEqual(result["status"], "restricted")
         self.assertEqual(result["actions"], [])
+
+    def test_standalone_concierge_page_is_served(self):
+        status, body, headers = self.request("/concierge")
+        self.assertEqual(status, 200)
+        self.assertIn("GreenCo Concierge", body)
+        self.assertIn('id="messages"', body)
+        self.assertIn("/api/concierge/command", body)
+        self.assertIn("no-store", headers.get("Cache-Control", ""))
 
 
 if __name__ == "__main__":

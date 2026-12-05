@@ -284,8 +284,17 @@ class SandboxRunnerTests(unittest.TestCase):
 
 
     def test_generation_rejects_unhashable_language_value(self):
+        payload = {
+            "title": "Inventory Tool",
+            "description": "Create a safe inventory tracking application.",
+            "language": ["python"],
+            "data_sensitivity": "public",
+            "provider_processing_approved": True,
+            "model_usage_cost_approved": True,
+            "constraints": ["Use standard library"],
+        }
         with self.assertRaises(model_gateway.ModelGatewayError):
-            model_gateway.generate_source(self.payload(language=["python"]))
+            model_gateway.generate_source(payload)
 
     def test_sandbox_rejects_invalid_unicode_before_provisioning(self):
         with patch.object(sandbox_runner, "status", return_value={"enabled": True}):
@@ -341,6 +350,7 @@ class SandboxRunnerTests(unittest.TestCase):
         sandbox_module.NetworkPolicy = FakeNetworkPolicy
 
         with patch.object(sandbox_runner, "status", return_value={"enabled": True}), \
+             patch.dict(os.environ, {"RENDER_SANDBOX_GROUP_ID": "sg_test"}, clear=False), \
              patch.dict(sys.modules, {"render": render_module, "render.sandbox": sandbox_module}):
             result = sandbox_runner.execute_python("print('never run')", should_cancel=lambda: True)
 
