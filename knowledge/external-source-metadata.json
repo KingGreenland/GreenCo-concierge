@@ -1109,6 +1109,220 @@
         "rights_review": "pending",
         "purpose": "Current small-business cybersecurity implementation reference"
       }
+    },
+    {
+      "canonical_url": "https://www.postgresql.org/docs/18/",
+      "title": "PostgreSQL 18 Documentation",
+      "publisher": "PostgreSQL Global Development Group",
+      "source_type": "official_documentation",
+      "authority_level": "official_guidance",
+      "jurisdiction_code": "GLOBAL",
+      "version_label": "18.7",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "database_information",
+        "records_cataloging"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-05",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "official subject reference; link-only until rights review"
+      }
+    },
+    {
+      "canonical_url": "https://www.postgresql.org/docs/18/admin.html",
+      "title": "PostgreSQL 18 Server Administration",
+      "publisher": "PostgreSQL Global Development Group",
+      "source_type": "official_documentation",
+      "authority_level": "official_guidance",
+      "jurisdiction_code": "GLOBAL",
+      "version_label": "18.7",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "database_information",
+        "system_administration",
+        "operations_reliability"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-05",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "official subject reference; link-only until rights review"
+      }
+    },
+    {
+      "canonical_url": "https://www.osha.gov/robotics/standards",
+      "title": "OSHA Robotics Standards Overview",
+      "publisher": "Occupational Safety and Health Administration",
+      "source_type": "regulatory_guidance",
+      "authority_level": "primary",
+      "jurisdiction_code": "US",
+      "version_label": "accessed-2026-12-05",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "safety_quality_environment",
+        "product_engineering"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-05",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "official subject reference; link-only until rights review"
+      }
+    },
+    {
+      "canonical_url": "https://www.osha.gov/machine-guarding/standards",
+      "title": "OSHA Machine Guarding Standards",
+      "publisher": "Occupational Safety and Health Administration",
+      "source_type": "regulatory_guidance",
+      "authority_level": "primary",
+      "jurisdiction_code": "US",
+      "version_label": "accessed-2026-12-05",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "safety_quality_environment",
+        "product_engineering"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-05",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "official subject reference; link-only until rights review"
+      }
+    },
+    {
+      "canonical_url": "https://www.pa.gov/services/dep/water/clean-water/apply-for-national-pollutant-discharge-elimination-system-npdes-permits",
+      "title": "Pennsylvania NPDES Permit Application Guidance",
+      "publisher": "Pennsylvania Department of Environmental Protection",
+      "source_type": "regulatory_guidance",
+      "authority_level": "primary",
+      "jurisdiction_code": "US-PA",
+      "version_label": "accessed-2026-12-05",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "safety_quality_environment",
+        "law_compliance",
+        "greenco_domain"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-05",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "official subject reference; link-only until rights review"
+      }
+    },
+    {
+      "canonical_url": "https://www.pa.gov/agencies/dos/programs/business/types-of-filings-and-registrations/annual-reports.html",
+      "title": "Pennsylvania Business Entity Annual Reports",
+      "publisher": "Pennsylvania Department of State",
+      "source_type": "regulatory_guidance",
+      "authority_level": "primary",
+      "jurisdiction_code": "US-PA",
+      "version_label": "accessed-2026-12-05",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "business_administration",
+        "law_compliance"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-05",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "official subject reference; link-only until rights review"
+      }
+    },
+    {
+      "canonical_url": "https://www.irs.gov/publications/p334",
+      "title": "Publication 334, Tax Guide for Small Business",
+      "publisher": "Internal Revenue Service",
+      "source_type": "official_publication",
+      "authority_level": "primary",
+      "jurisdiction_code": "US",
+      "version_label": "2026",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "accounting_ledger",
+        "business_administration",
+        "law_compliance"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-05",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "official subject reference; link-only until rights review"
+      }
+    },
+    {
+      "canonical_url": "https://www.nasa.gov/reference/2-0-fundamentals-of-systems-engineering/",
+      "title": "NASA Systems Engineering Handbook — Fundamentals",
+      "publisher": "National Aeronautics and Space Administration",
+      "source_type": "official_handbook",
+      "authority_level": "official_guidance",
+      "jurisdiction_code": "GLOBAL",
+      "version_label": "accessed-2026-12-05",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "product_engineering",
+        "research_science"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-05",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "official subject reference; link-only until rights review"
+      }
+    },
+    {
+      "canonical_url": "https://www.nist.gov/publications/protecting-information-and-system-integrity-industrial-control-system-environments",
+      "title": "Cybersecurity for the Manufacturing Sector: Industrial Control Systems",
+      "publisher": "National Institute of Standards and Technology",
+      "source_type": "government_publication",
+      "authority_level": "primary",
+      "jurisdiction_code": "US",
+      "version_label": "2022-03-16",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "security_privacy",
+        "product_engineering",
+        "safety_quality_environment"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-05",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "official subject reference; link-only until rights review"
+      }
+    },
+    {
+      "canonical_url": "https://genai.owasp.org/2025/12/09/owasp-genai-security-project-releases-top-10-risks-and-mitigations-for-agentic-ai-security/",
+      "title": "OWASP Top 10 for Agentic Applications",
+      "publisher": "OWASP GenAI Security Project",
+      "source_type": "community_standard",
+      "authority_level": "standards",
+      "jurisdiction_code": "GLOBAL",
+      "version_label": "2025",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "ai_agent_engineering",
+        "security_privacy"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-05",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "official subject reference; link-only until rights review"
+      }
     }
   ]
 }
