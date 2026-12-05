@@ -787,3 +787,9 @@ This section supersedes any older status statements elsewhere in this document t
 - Improved duplicate recalculation so changed files can leave duplicate state; category approval now promotes an existing proposed category.
 - Added bootstrap/maintenance tests and updated catalog documentation.
 - The evolution-test service currently has `GREENCO_KNOWLEDGE_BOOTSTRAP=true` saved without deploying; the next test deployment will perform the initial bootstrap. Production service code and environment remain unchanged. The shared Postgres target has not been independently identified because Render's read-only query tool is blocked by the database's empty external IP allowlist; bootstrap will run through the service's configured database connection.
+
+
+### 2026-12-05 — Bootstrap execution reporting
+- Evolution-test deploy `dep-dca87b0jo6nc73agjvd0` is live on commit `65a8de421b15e2a00e6f989281809c56fed5debe`.
+- Added explicit stdout flushing for bootstrap/maintenance success and failure reports so the database initialization and indexing result can be confirmed from Render logs rather than inferred from a live deploy.
+- The initial deploy is confirmed live, but its startup report was not visible in the collected logs; database population is therefore not yet claimed verified. A follow-up test deploy will expose the structured report.
