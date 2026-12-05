@@ -59,7 +59,7 @@ class AICoder:
             rationale=str(payload.get("rationale", "")), risk=str(payload.get("risk", "medium")))
 
     def verify_proposal(self, proposal: CodeProposal) -> CoderRun:
-        report = self.sandbox.verify(dict(proposal.files), proposal.test_commands)
+        report = self.sandbox.verify(dict(proposal.files), proposal.test_commands,\n                                     dependency_changes=proposal.dependency_changes)
         verification = VerificationReport(
             tests_passed=report.tests_passed,
             security_scan_passed=report.security_passed,
