@@ -425,7 +425,7 @@ def orchestrate(message: str, concierge_result: dict, *, research_evidence=None)
                 "intake": intake["findings"], "research": research["findings"],
                 "safety": safety["findings"], "synthesis": synthesis["findings"],
             },
-            "master_decision": "return_existing_concierge_result",
+            "master_decision": "awaiting_master_reasoning_provider",
         },
         "capabilities": {
             "live_model_reasoning": False,
