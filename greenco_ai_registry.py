@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import re
+import threading
 from datetime import datetime, timezone
 
 
@@ -66,48 +67,90 @@ def _availability(value):
     return value
 
 
+_SCHEMA_LOCK = threading.Lock()
+_SCHEMA_READY_DATABASE_URL = None
+_SCHEMA_ADVISORY_KEY = 741092813
+
+
 def ensure_schema():
-    """Create the AI register and append-only event history."""
-    _database().initialize_once()
-    with _database().connection() as conn:
-        conn.execute("""
-            CREATE TABLE IF NOT EXISTS greenco_ai_registry (
-                ai_id VARCHAR(80) PRIMARY KEY,
-                name VARCHAR(160) NOT NULL,
-                role VARCHAR(240) NOT NULL,
-                working_as VARCHAR(500) NOT NULL DEFAULT 'Function not yet declared',
-                domain VARCHAR(40) NOT NULL DEFAULT 'general',
-                version VARCHAR(80),
-                module_ref VARCHAR(240),
-                capabilities JSONB NOT NULL DEFAULT '[]'::jsonb,
-                availability VARCHAR(24) NOT NULL DEFAULT 'unknown'
-                    CHECK (availability IN ('unknown','available','busy','offline','degraded','restricted')),
-                availability_note VARCHAR(500),
-                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-                updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-                last_seen_at TIMESTAMPTZ,
-                current_status JSONB NOT NULL DEFAULT '{}'::jsonb
-            )
-        """)
-        conn.execute("""
-            CREATE TABLE IF NOT EXISTS greenco_ai_registry_events (
-                event_id BIGSERIAL PRIMARY KEY,
-                ai_id VARCHAR(80) NOT NULL REFERENCES greenco_ai_registry(ai_id) ON DELETE RESTRICT,
-                event_type VARCHAR(32) NOT NULL
-                    CHECK (event_type IN ('created','availability_changed','details_updated','heartbeat')),
-                previous_availability VARCHAR(24),
-                new_availability VARCHAR(24),
-                note VARCHAR(500),
-                report_payload JSONB NOT NULL DEFAULT '{}'::jsonb,
-                recorded_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-            )
-        """)
-        conn.execute("ALTER TABLE greenco_ai_registry ADD COLUMN IF NOT EXISTS current_status JSONB NOT NULL DEFAULT '{}'::jsonb")
-        conn.execute("ALTER TABLE greenco_ai_registry ADD COLUMN IF NOT EXISTS working_as VARCHAR(500) NOT NULL DEFAULT 'Function not yet declared'")
-        conn.execute("ALTER TABLE greenco_ai_registry_events ADD COLUMN IF NOT EXISTS report_payload JSONB NOT NULL DEFAULT '{}'::jsonb")
-        conn.execute("ALTER TABLE greenco_ai_registry_events DROP CONSTRAINT IF EXISTS greenco_ai_registry_events_event_type_check")
-        conn.execute("""ALTER TABLE greenco_ai_registry_events ADD CONSTRAINT greenco_ai_registry_events_event_type_check CHECK (event_type IN ('created','availability_changed','details_updated','heartbeat','self_report'))""")
-        conn.execute("CREATE INDEX IF NOT EXISTS greenco_ai_registry_events_ai_idx ON greenco_ai_registry_events (ai_id, recorded_at DESC)")
+    """Create/migrate the AI register once per database URL in this process.
+
+    A transaction-scoped advisory lock also serializes first-time DDL across
+    multiple app instances. Failed setup is not cached, so the next report retries.
+    """
+    global _SCHEMA_READY_DATABASE_URL
+    database = _database()
+    current_url = database.database_url()
+    if not current_url:
+        raise RuntimeError("DATABASE_URL is not configured")
+    if _SCHEMA_READY_DATABASE_URL == current_url:
+        return
+    with _SCHEMA_LOCK:
+        if _SCHEMA_READY_DATABASE_URL == current_url:
+            return
+        database.initialize_once()
+        with database.connection() as conn:
+            conn.execute("SELECT pg_advisory_xact_lock(%s)", (_SCHEMA_ADVISORY_KEY,))
+            conn.execute("""
+                CREATE TABLE IF NOT EXISTS greenco_ai_registry (
+                    ai_id VARCHAR(80) PRIMARY KEY,
+                    name VARCHAR(160) NOT NULL,
+                    role VARCHAR(240) NOT NULL,
+                    working_as VARCHAR(500) NOT NULL DEFAULT 'Function not yet declared',
+                    domain VARCHAR(40) NOT NULL DEFAULT 'general',
+                    version VARCHAR(80),
+                    module_ref VARCHAR(240),
+                    capabilities JSONB NOT NULL DEFAULT '[]'::jsonb,
+                    availability VARCHAR(24) NOT NULL DEFAULT 'unknown'
+                        CHECK (availability IN ('unknown','available','busy','offline','degraded','restricted')),
+                    availability_note VARCHAR(500),
+                    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                    last_seen_at TIMESTAMPTZ,
+                    current_status JSONB NOT NULL DEFAULT '{}'::jsonb
+                )
+            """)
+            conn.execute("""
+                CREATE TABLE IF NOT EXISTS greenco_ai_registry_events (
+                    event_id BIGSERIAL PRIMARY KEY,
+                    ai_id VARCHAR(80) NOT NULL REFERENCES greenco_ai_registry(ai_id) ON DELETE RESTRICT,
+                    event_type VARCHAR(32) NOT NULL
+                        CHECK (event_type IN ('created','availability_changed','details_updated','heartbeat','self_report')),
+                    previous_availability VARCHAR(24),
+                    new_availability VARCHAR(24),
+                    note VARCHAR(500),
+                    report_payload JSONB NOT NULL DEFAULT '{}'::jsonb,
+                    recorded_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                )
+            """)
+            conn.execute("ALTER TABLE greenco_ai_registry ADD COLUMN IF NOT EXISTS current_status JSONB NOT NULL DEFAULT '{}'::jsonb")
+            conn.execute("ALTER TABLE greenco_ai_registry ADD COLUMN IF NOT EXISTS working_as VARCHAR(500) NOT NULL DEFAULT 'Function not yet declared'")
+            conn.execute("ALTER TABLE greenco_ai_registry_events ADD COLUMN IF NOT EXISTS report_payload JSONB NOT NULL DEFAULT '{}'::jsonb")
+            conn.execute("""
+                DO $
+                BEGIN
+                    IF EXISTS (
+                        SELECT 1 FROM pg_constraint
+                        WHERE conrelid = 'greenco_ai_registry_events'::regclass
+                          AND conname = 'greenco_ai_registry_events_event_type_check'
+                          AND pg_get_constraintdef(oid) NOT LIKE '%self_report%'
+                    ) THEN
+                        ALTER TABLE greenco_ai_registry_events
+                            DROP CONSTRAINT greenco_ai_registry_events_event_type_check;
+                    END IF;
+                    IF NOT EXISTS (
+                        SELECT 1 FROM pg_constraint
+                        WHERE conrelid = 'greenco_ai_registry_events'::regclass
+                          AND conname = 'greenco_ai_registry_events_event_type_check'
+                    ) THEN
+                        ALTER TABLE greenco_ai_registry_events
+                            ADD CONSTRAINT greenco_ai_registry_events_event_type_check
+                            CHECK (event_type IN ('created','availability_changed','details_updated','heartbeat','self_report'));
+                    END IF;
+                END $;
+            """)
+            conn.execute("CREATE INDEX IF NOT EXISTS greenco_ai_registry_events_ai_idx ON greenco_ai_registry_events (ai_id, recorded_at DESC)")
+        _SCHEMA_READY_DATABASE_URL = current_url
 
 
 def register_ai(item):
