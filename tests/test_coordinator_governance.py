@@ -49,6 +49,48 @@ class CoordinatorGovernanceTests(unittest.TestCase):
             with self.assertRaises(governance.GovernanceError):
                 governance.record_performance(coordinator_id, "job-1", "software", "failed", latency_ms=-1)
 
+    def test_master_general_coordinator_can_cover_member_support_domain(self):
+        from contextlib import contextmanager
+        coordinator = {
+            "coordinator_id": "00000000-0000-0000-0000-000000000001",
+            "domain": "general", "status": "active", "tested_capacity": 5,
+            "active_workloads": 0, "queued_workloads": 0, "p95_latency_ms": 100,
+            "quality_score": 1.0, "max_active_workloads": 5,
+            "assigned_user_ids": [], "allowed_domains": ["general"],
+            "assigned_scopes": ["master_matrix"]
+        }
+        fake_conn = MagicMock()
+        fake_conn.execute.return_value.fetchall.return_value = [coordinator]
+        @contextmanager
+        def fake_connection():
+            yield fake_conn
+        with patch.object(governance, "ensure_schema"), patch("database.connection", fake_connection):
+            result = governance.route_workload("member_support", member_id="member-opaque-1")
+        self.assertTrue(result["assigned"])
+        self.assertEqual(result["domain"], "member_support")
+        self.assertTrue(result["master_retains_authority"])
+
+    def test_member_restriction_and_workload_ceiling_block_routing(self):
+        from contextlib import contextmanager
+        coordinator = {
+            "coordinator_id": "00000000-0000-0000-0000-000000000002",
+            "domain": "software", "status": "active", "tested_capacity": 4,
+            "active_workloads": 2, "queued_workloads": 1, "p95_latency_ms": 100,
+            "quality_score": 1.0, "max_active_workloads": 2,
+            "assigned_user_ids": ["member-allowed"], "allowed_domains": ["software"],
+            "assigned_scopes": ["code_review"]
+        }
+        fake_conn = MagicMock()
+        fake_conn.execute.return_value.fetchall.return_value = [coordinator]
+        @contextmanager
+        def fake_connection():
+            yield fake_conn
+        with patch.object(governance, "ensure_schema"), patch("database.connection", fake_connection):
+            denied_user = governance.route_workload("software", member_id="member-other")
+            denied_capacity = governance.route_workload("software", member_id="member-allowed")
+        self.assertFalse(denied_user["assigned"])
+        self.assertFalse(denied_capacity["assigned"])
+
     def test_member_id_is_opaque_and_never_an_email_field(self):
         self.assertEqual(governance._string_list(["member-opaque-123"], "member_id", 1), ["member-opaque-123"])
         self.assertNotIn("email", governance._string_list(["member-opaque-123"], "member_id", 1)[0].lower())
