@@ -30,10 +30,12 @@ class FakeRunner:
         self.error = error
         self.calls = []
 
-    def execute_python(self, source):
+    def execute_python(self, source, *, on_created=None, should_cancel=None):
         self.calls.append(source)
         if self.error:
             raise self.error
+        if on_created:
+            on_created(self.result.get("sandbox_id"))
         return self.result
 
 
