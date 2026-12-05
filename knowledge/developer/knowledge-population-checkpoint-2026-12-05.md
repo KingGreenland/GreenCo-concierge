@@ -63,3 +63,40 @@ Resume from this file and the latest Git commit. Check the test service health a
 - Latest branch head: `cade65eca95ae8f8318c8d152810f41dc03c88dd`.
 - Latest push CI for that head was queued at the time of this update. Do not deploy until the regression suite passes.
 - Latest verified Render metrics before these code-only changes showed approximately 0.45% CPU and about 94 MB memory on the sampled test instance; health requests were returning 200. These are point-in-time observations, not a continuous alerting guarantee.
+
+
+## Verified bootstrap and runtime update — 2026-12-05 23:24 UTC
+
+### Latest completed full bootstrap report
+- Deployment: `dep-dca9mrek1f9s7398h9n0`; commit `1630b9b197edb5974fc48ad62cc1e1df0e558ea1`.
+- Indexing: 28 documents added, 164 chunks added, zero indexing errors.
+- Matrix totals: 81 sources (28 approved internal, 53 pending external), 41 document records, 268 chunks, 21 research tasks.
+- Taxonomy: 20 domains, 80 categories, 160 subcategories.
+- External source metadata: 53 registered, zero errors, 14 new topic links. All external records remain link-only and pending.
+- Research queue: 21 tasks created. The worker is not deployed.
+- Subject retrieval: 21/21 passed.
+- Draw-point smoke: 7/7 registered identities passed. This is six AI components plus one test-service profile, not seven independent AI models.
+- Catalog diagnostics: 2 uncategorized active documents, 3 proposed categories, 1 JSON metadata file not recognized by the old text-only file registry.
+
+### Follow-up fixes and CI
+- Fixed source admission to accept the schema-seeded `US-PA` jurisdiction; Pennsylvania source pointers now use state-level jurisdiction metadata.
+- Fixed long-document classification to sample both the beginning and end within the exact 20,000-character classifier limit.
+- Added JSON to supported file-registry kinds so the external metadata manifest can be tracked as a metadata file.
+- Added idempotent research-task status reporting, including `worker_status=not_deployed`.
+- Added a separate AI runtime status register clarifying six AI components plus one test-service profile.
+- Latest code revision `652748e9f917407fa8df6af506afb2304d4cc048` passed push and PR regression, conversation AI, disposable member acceptance, browser smoke, and CodeQL workflows.
+- Latest docs-only commits: `d7afa58a5d3885ba9b136d50393d2d2fbfcce9f0` and `7eccd5324d93567b970b42158811fe22f9138723`.
+
+### Interruption / bootstrap control
+- A subsequent test deployment started another bootstrap but was restarted before a second complete report was emitted. The writes already completed are safe to retry: source registration is upserted, research tasks are idempotently checked, and document versions are retained with prior versions marked superseded.
+- Set `GREENCO_KNOWLEDGE_BOOTSTRAP=false` with `deploy=false` so the value is saved for the next deploy. The current live test process started without bootstrap-stage logs.
+- Current Render live deployment at checkpoint: `dep-dca9or95gl4c73bc8v00`, commit `5ae5ba8b441d0e5ec7970a523de304fc7deaf93b`. It is behind the latest CI-passing code.
+- Render service setting is `autoDeploy=no`; only manual/API deploys should occur. Production remains untouched.
+
+## Next steps
+
+1. Check CI for the latest docs-only branch head `7eccd5324d93567b970b42158811fe22f9138723`.
+2. Save `GREENCO_KNOWLEDGE_BOOTSTRAP=true` without deploying, then manually deploy the latest branch head to the isolated test service once.
+3. Wait for the complete bootstrap report. Verify 53 external sources, 21 queued tasks with status counts, 0 uncategorized active docs, 0 unsupported JSON metadata files, 21/21 subject retrieval, 7/7 draw-point profiles, and zero indexing errors.
+4. Save `GREENCO_KNOWLEDGE_BOOTSTRAP=false` without deploying, then perform one controlled test restart and verify no bootstrap-stage logs.
+5. Update this checkpoint with the exact report and live deployment ID. Do not merge or deploy production.
