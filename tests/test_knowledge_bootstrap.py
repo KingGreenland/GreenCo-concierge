@@ -18,7 +18,7 @@ class KnowledgeBootstrapTests(unittest.TestCase):
         self.assertTrue(all(item["review_status"] == "pending" for item in sources))
         self.assertTrue(all(item["metadata"]["content_stored"] is False for item in sources))
         self.assertTrue(all("content" not in item for item in sources))
-        self.assertTrue(all(item["jurisdiction_code"] in {"GLOBAL", "US"} for item in sources))
+        self.assertTrue(all(item["jurisdiction_code"] in {"GLOBAL", "US", "US-PA"} for item in sources))
         valid_topics = {key for key, _title in matrix.TOPICS}
         self.assertTrue(all(set(item["topics"]).issubset(valid_topics) for item in sources))
 
@@ -35,6 +35,27 @@ class KnowledgeBootstrapTests(unittest.TestCase):
             self.assertFalse(bootstrap.start_maintenance_loop())
         with patch.dict(os.environ, {"RENDER_SERVICE_ID": bootstrap.TEST_SERVICE_ID, "GREENCO_KNOWLEDGE_MAINTENANCE_ENABLED": "false"}):
             self.assertFalse(bootstrap.start_maintenance_loop())
+
+    def test_research_task_queue_is_idempotent_for_existing_tasks(self):
+        class ExistingCursor:
+            def fetchone(self):
+                return {"task_id": str(uuid.uuid4()), "status": "queued"}
+
+        class ExistingConnection:
+            def execute(self, *args, **kwargs):
+                return ExistingCursor()
+
+        @contextmanager
+        def fake_connection():
+            yield ExistingConnection()
+
+        fake_database = types.SimpleNamespace(connection=fake_connection)
+        with patch.dict(sys.modules, {"database": fake_database}), patch.object(matrix, "create_research_task") as create:
+            result = bootstrap.register_subject_research_tasks(matrix)
+        self.assertEqual(result["created"], 0)
+        self.assertEqual(result["already_queued"], 21)
+        self.assertEqual(result["status_counts"], {"queued": 21})
+        self.assertEqual(create.call_count, 0)
 
     def test_bootstrap_runs_only_after_database_readiness(self):
         topics = sys.modules["greenco_knowledge_matrix"].TOPICS
