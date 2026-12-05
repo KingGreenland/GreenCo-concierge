@@ -214,6 +214,42 @@ def matrix_status():
         out["pending_sources"]=c.execute("SELECT COUNT(*) AS n FROM knowledge_sources WHERE review_status='pending'").fetchone()["n"]
     return {"version":VERSION,"database_schema":"initialized",**out}
 
+def store_approved_research(*,canonical_url,title,content,publisher,authority_level,license_status,jurisdiction_code=None,version_label="current",topic_keys=None,approval_ref=None,requested_by="librarian",metadata=None):
+    """Store reviewed research only after an owner-approved work order authorizes ingestion."""
+    approval_ref=_text(approval_ref,"approval_ref",240)
+    requested_by=_text(requested_by,"requested_by",160)
+    if not approval_ref:
+        raise KnowledgeMatrixError("An owner-approved work-order reference is required.")
+    if license_status not in {"approved_storage","public_domain","internal"}:
+        raise KnowledgeMatrixError("Research content cannot be stored without a verified storage-permitting license status.")
+    if not isinstance(topic_keys,list) or not topic_keys or len(topic_keys)>20:
+        raise KnowledgeMatrixError("Provide one or more valid knowledge topic keys.")
+    valid_topics={key for key,_ in TOPICS}
+    if any(not isinstance(key,str) or key not in valid_topics for key in topic_keys):
+        raise KnowledgeMatrixError("One or more topic keys are not in the knowledge taxonomy.")
+    if not isinstance(metadata or {},dict):
+        raise KnowledgeMatrixError("metadata must be an object.")
+    safe_metadata=dict(metadata or {})
+    safe_metadata.update({"approval_ref":approval_ref,"captured_by":requested_by,"capture_channel":"librarian_worker"})
+    src=register_source(canonical_url=canonical_url,title=title,publisher=publisher,
+        source_type="external_research",authority_level=authority_level,
+        jurisdiction_code=jurisdiction_code,version_label=version_label,
+        license_status=license_status,review_status="approved",metadata=safe_metadata)
+    result=ingest_document(src["source_id"],content,title=title,
+        metadata={"approval_ref":approval_ref,"capture_channel":"librarian_worker"})
+    with database.connection() as c:
+        for key in sorted(set(topic_keys)):
+            c.execute("INSERT INTO knowledge_source_topics(source_id,topic_key,confidence) VALUES(%s::uuid,%s,1) ON CONFLICT(source_id,topic_key) DO NOTHING",(src["source_id"],key))
+        c.execute("INSERT INTO knowledge_access_audit(actor,action,object_type,object_ref,details) VALUES(%s,'approved_research_capture','source',%s,%s::jsonb)",
+            (requested_by,src["source_id"],json.dumps({"approval_ref":approval_ref,"topic_keys":sorted(set(topic_keys)),"document_id":result["document_id"]})))
+    try:
+        import greenco_knowledge_catalog
+        classification=greenco_knowledge_catalog.classify_document(result["document_id"],title+"\n"+content)
+    except Exception as exc:
+        classification={"status":"classification_deferred","error_code":type(exc).__name__}
+    return {"source":src,"document":result,"topic_keys":sorted(set(topic_keys)),"classification":classification,"approval_ref":approval_ref}
+
+
 def build_worker_adapter():
     def handle(job):
         p=job.get("payload") or {}
@@ -228,6 +264,21 @@ def build_worker_adapter():
         if op=="create_research_task":
             task=create_research_task(p.get("query",""),jurisdiction_code=p.get("jurisdiction_code"),requested_by=p.get("requested_by","coordinator"),priority=p.get("priority",50))
             return {"verified":True,"completion_kind":"research_task_registered","task":task,"evidence_ref":"knowledge-task:"+task["task_id"]}
+        if op=="agent_knowledge_draw":
+            import greenco_ai_knowledge_draw_points
+            result=greenco_ai_knowledge_draw_points.get_agent_knowledge(
+                p.get("ai_id",""),p.get("task",""),limit=p.get("limit",5),
+                jurisdiction_code=p.get("jurisdiction_code"))
+            return {"verified":True,"completion_kind":"agent_knowledge_draw","result":result,"evidence_ref":"knowledge-draw:"+job["work_order_id"]}
+        if op=="store_approved_research":
+            result=store_approved_research(
+                canonical_url=p.get("canonical_url"),title=p.get("title"),content=p.get("content"),
+                publisher=p.get("publisher"),authority_level=p.get("authority_level","secondary"),
+                license_status=p.get("license_status"),jurisdiction_code=p.get("jurisdiction_code"),
+                version_label=p.get("version_label","current"),topic_keys=p.get("topic_keys"),
+                approval_ref=p.get("approval_ref"),requested_by=p.get("requested_by","librarian"),
+                metadata=p.get("metadata"))
+            return {"verified":True,"completion_kind":"approved_research_stored","result":result,"evidence_ref":"knowledge-source:"+result["source"]["source_id"]}
         if op=="matrix_status":
             return {"verified":True,"completion_kind":"knowledge_matrix_status","result":matrix_status(),"evidence_ref":"knowledge-status:"+job["work_order_id"]}
         if op in {"catalog_tree","create_category","find_subcategories","classify_document","scan_files","maintenance_report","catalog_search","category_suggestions"}:
