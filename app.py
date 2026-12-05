@@ -4342,7 +4342,7 @@ if __name__ == "__main__":
         greenco_knowledge_bootstrap.run_if_enabled()
         greenco_knowledge_bootstrap.start_maintenance_loop()
     except Exception as exc:
-        print("GreenCo knowledge bootstrap failed: " + type(exc).__name__)
+        print("GreenCo knowledge bootstrap failed: " + type(exc).__name__, flush=True)
     threading.Thread(
         target=coordinator_worker_loop,
         name="greenco-master-coordinator-worker",
