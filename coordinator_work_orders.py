@@ -138,7 +138,9 @@ class PostgresWorkOrderStore:
         max_attempts = item.get("max_attempts", DEFAULT_MAX_ATTEMPTS)
         if isinstance(max_attempts, bool) or not isinstance(max_attempts, int) or not 1 <= max_attempts <= 20:
             raise WorkOrderError("max_attempts must be between 1 and 20.")
-        requires_approval = bool(item.get("requires_approval", False))
+        requires_approval = item.get("requires_approval", False)
+        if not isinstance(requires_approval, bool):
+            raise WorkOrderError("requires_approval must be a boolean.")
         status = "blocked_approval" if requires_approval else "queued"
         with database.connection() as conn:
             row = conn.execute("""
