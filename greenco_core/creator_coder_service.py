@@ -102,20 +102,25 @@ class ProgramCreatorCoderService:
             )
             captured["run"] = result
             checks_passed = (
-                result.verification.isolated_execution
-                and result.verification.tests_passed
+                result.verification.tests_passed
                 and result.verification.security_scan_passed
                 and result.verification.dependency_review_passed
             )
             if not checks_passed:
                 return TaskResult(
                     staged_task.task_id, "failed",
-                    "Generated program did not pass every isolated verification gate",
+                    "Generated program did not pass every functional/security/dependency check",
                     errors=tuple(result.decision.reasons),
+                )
+            if not result.verification.isolated_execution:
+                return TaskResult(
+                    staged_task.task_id, "staged",
+                    "Program passed the test harness, but isolated sandbox execution is unverified; do not promote",
+                    errors=("isolated_execution_unverified",),
                 )
             return TaskResult(
                 staged_task.task_id, "completed",
-                "Program generated and executed in the Concierge disposable sandbox; independent human review remains required",
+                "Program generated and verified in the configured disposable sandbox; independent human review remains required",
             )
 
         task_result = self.orchestrator.run_with(
