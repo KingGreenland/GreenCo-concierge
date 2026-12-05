@@ -356,6 +356,10 @@ def orchestrate(message: str, concierge_result: dict, *, research_evidence=None)
             raise MasterOrchestrationError("Each research evidence item must be a structured summary.")
         if len(item.get("summary", "")) > MAX_FINDING_CHARS:
             raise MasterOrchestrationError("A research evidence summary exceeds the size limit.")
+        for field in ("claim_key", "claim_value"):
+            value = item.get(field)
+            if value is not None and (not isinstance(value, str) or len(value) > 160):
+                raise MasterOrchestrationError("Structured research claims must be short text values.")
 
     clean_message = message.strip()
     domain = _domain(clean_message)
@@ -381,13 +385,24 @@ def orchestrate(message: str, concierge_result: dict, *, research_evidence=None)
         "deployment_authorized": False,
         "permission_note": "Destination routes retain their own server-side access checks.",
     })
+    claim_values = {}
+    conflicts = []
+    for item in research_evidence:
+        key, value = item.get("claim_key"), item.get("claim_value")
+        if key and value is not None:
+            prior = claim_values.get(key)
+            if prior is not None and prior != value:
+                conflicts.append({"claim_key": key, "values": [prior, value],
+                                  "resolution": "master_review_required"})
+            else:
+                claim_values[key] = value
     synthesis = _stage("synthesis", task_id, domain, {
         "status": concierge_result.get("status", "unknown"),
         "staged_coordinator_count": 3,
         "evidence_sources": ["existing_concierge_result"] + [
             str(item.get("source", "user_supplied"))[:160] for item in research_evidence
         ],
-        "conflicts_requiring_review": [],
+        "conflicts_requiring_review": conflicts,
         "limitations": [
             "No external research provider was invoked.",
             "No model-provider reasoning was invoked.",
