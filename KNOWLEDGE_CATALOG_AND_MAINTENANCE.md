@@ -13,6 +13,7 @@ The catalog is the navigational index for a large, growing knowledge collection.
 `domain → category → subcategory → topic → document → chunk/section`
 
 - Domains begin with the 20 seeded GreenCo knowledge domains.
+- The taxonomy seeds four starter categories under every domain (80 starter categories total); new subcategories can be added beneath a category. Seed creation is idempotent.
 - Categories and subcategories can be added by the category engine.
 - Each node has a stable UUID, parent link, slug, title, description, status, creator, metadata, and timestamps.
 - Proposed categories are visible to authorized review but are not active in normal retrieval until approved.
@@ -36,7 +37,7 @@ The scanner:
 
 ## Fast retrieval
 
-PostgreSQL full-text search uses a GIN index over normalized English text. The existing worker search operation now filters candidates in PostgreSQL before ranking and returning bounded, provenance-bearing results. The catalog also exposes a category- and jurisdiction-filtered search operation. This is lexical full-text retrieval, not semantic/vector search.
+PostgreSQL full-text search uses a GIN index over normalized English text. The existing worker search operation now filters candidates in PostgreSQL before ranking and returning bounded, provenance-bearing results. The catalog also exposes a category- and jurisdiction-filtered search operation. This is lexical full-text retrieval, not semantic/vector search. Category filtering follows the selected category's ancestor chain, so documents classified at a domain level remain discoverable from a narrower child category.
 
 ## Worker operations
 
@@ -72,10 +73,10 @@ A separate opt-in `GREENCO_KNOWLEDGE_MAINTENANCE_ENABLED=true` starts a bounded 
 1. This branch is not the production branch and this commit does not deploy production.
 2. The development PostgreSQL schema has not yet been confirmed initialized.
 3. The knowledge worker adapter exists in code, but a live scheduler/dispatcher must invoke it with a database connection.
-4. The initial library is the checked-in internal developer Markdown set; it is not a large external downloaded corpus.
+4. The initial library is the checked-in internal developer Markdown set; the first verified bootstrap indexed 9 internal documents and 31 chunks. This is a starter corpus, not a large external downloaded corpus.
 5. External web ingestion still needs a separate allowlisted fetcher, source/license review, terms checks, rate limits, prompt-injection isolation, and provenance checks.
 6. PDF, office document, image, audio, and video extraction adapters are not included in this phase.
-7. Semantic/vector search, multilingual stemming, automated legal interpretation, and automatic category approval are not enabled.
+7. Semantic/vector search, multilingual stemming, automated legal interpretation, and automatic category approval are not enabled. External source acquisition and license review remain a separate phase.
 8. No new service, paid API, or external cost is introduced by this code change.
 
 ## Verification and rollout
