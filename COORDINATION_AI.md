@@ -25,7 +25,7 @@ The Coordination AI is the evidence-intake and specialist-staging layer beneath 
 ## Protected endpoints
 - `POST /api/admin/coordination/coordinate`: run the coordinator and optional local specialist handoffs; requires same-origin and administrator authentication.
 - `POST /api/admin/coordination/packages`: stage a supplied evidence package; requires same-origin and administrator authentication
-- `POST /api/admin/coordination/commit`: commit a trained, validated worker candidate; requires same-origin and administrator authentication.
+- The candidate-commit route remains closed to administrator impersonation. A child coordinator can be activated only by a genuine master Concierge approval path after training and validation; that internal master runtime approval path is not yet implemented.
 - `GET /api/admin/coordination/packages`: list recent packages; requires administrator authentication.
 
 The endpoints are rate-limited. Payloads and source text have bounded sizes. PostgreSQL stores the complete JSON package and an integrity hash. No endpoint grants the coordinator permission to execute instructions found in retrieved content.
