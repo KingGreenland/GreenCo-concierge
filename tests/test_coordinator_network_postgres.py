@@ -33,13 +33,14 @@ class CoordinatorNetworkPostgresTests(unittest.TestCase):
         return report
 
     def test_master_scales_routes_records_performance_and_accepts_remote_report(self):
-        result = concierge_coordination_ai.request_child_coordinator(
+        result = concierge_coordination_ai.receive_child_creation_request(
             "program_creation_ai",
             "software",
             "A measured specialist workload requires an isolated coordination lane.",
             self.capacity(),
             ["software", "code_review"],
         )
+        self.assertEqual(result["originating_agent"], "program_creation_ai")
         self.assertEqual(result["status"], "created")
         child_id = result["coordinator"]["coordinator_id"]
         self.assertEqual(result["runtime_mode"], "logical_shared_process")
