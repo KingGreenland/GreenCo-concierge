@@ -123,8 +123,15 @@ def ingest_document(source_id,content,*,title=None,language_code="en",metadata=N
         if not source: raise KnowledgeMatrixError("Source was not found.")
         if source["review_status"]!="approved": raise KnowledgeMatrixError("Source must be approved before ingestion.")
         if source["license_status"] not in {"approved_storage","public_domain","internal"}: raise KnowledgeMatrixError("Source license does not permit content storage.")
+        # Preserve prior versions for audit, but keep only the latest content for
+        # this source active in retrieval. Re-ingesting a previous hash reactivates it.
+        c.execute(
+            "UPDATE knowledge_documents SET document_status='superseded' "
+            "WHERE source_id=%s::uuid AND content_sha256<>%s AND document_status='active'",
+            (source_id, digest),
+        )
         row=c.execute("""INSERT INTO knowledge_documents(document_id,source_id,title,language_code,content_sha256,content_chars,content_text,metadata)
-VALUES(%s::uuid,%s::uuid,%s,%s,%s,%s,%s,%s::jsonb) ON CONFLICT(source_id,content_sha256) DO UPDATE SET title=EXCLUDED.title
+VALUES(%s::uuid,%s::uuid,%s,%s,%s,%s,%s,%s::jsonb) ON CONFLICT(source_id,content_sha256) DO UPDATE SET title=EXCLUDED.title,document_status='active'
 RETURNING document_id::text AS document_id""",(str(uuid.uuid4()),source_id,_text(title or source["title"],"title",500),_text(language_code,"language_code",16),digest,len(content),content,json.dumps(metadata or {}))).fetchone()
         did=row["document_id"]
         for i,chunk in enumerate(chunks):
