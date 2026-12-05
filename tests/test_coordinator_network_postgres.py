@@ -108,6 +108,7 @@ class CoordinatorNetworkPostgresTests(unittest.TestCase):
         ))
         updated = concierge_coordination_ai.record_coordinator_capacity(child_id, self.capacity(tested_capacity=5))
         self.assertEqual(updated["tested_capacity"], 5)
+        self.assertEqual(updated["runtime_mode"], "remote_connected")
 
 
 if __name__ == "__main__":
