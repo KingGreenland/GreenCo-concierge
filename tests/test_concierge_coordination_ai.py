@@ -242,36 +242,33 @@ class ConciergeCoordinationAITests(unittest.TestCase):
         self.assertEqual(request.call_args_list[0].args[0], "fix_coding_ai")
         self.assertEqual(request.call_args_list[1].args[0], "program_creation_ai")
 
-    def test_workload_routing_chooses_healthiest_lowest_utilization_node(self):
+    def test_workload_routing_delegates_member_and_scope_checks_to_governance(self):
         from unittest.mock import patch
         from concierge_coordination_ai import route_workload
-        nodes = [
-            {"coordinator_id": "root", "parent_id": None, "status": "active", "domain": "general",
-             "tested_capacity": 20, "active_workloads": 18, "queued_workloads": 0,
-             "quality_score": 0.99, "success_rate": 0.99, "error_rate": 0.01,
-             "p95_latency_ms": 900, "assigned_scopes": ["master_matrix"]},
-            {"coordinator_id": "child", "parent_id": "root", "status": "active", "domain": "software",
-             "tested_capacity": 20, "active_workloads": 4, "queued_workloads": 0,
-             "quality_score": 0.995, "success_rate": 0.995, "error_rate": 0.005,
-             "p95_latency_ms": 250, "assigned_scopes": ["software"]},
-        ]
-        reservation = {"reservation_id": "22222222-2222-4222-8222-222222222222"}
+        root = {"coordinator_id": "11111111-1111-4111-8111-111111111111", "parent_id": None}
+        assignment = {"assigned": True, "coordinator_id": "22222222-2222-4222-8222-222222222222",
+                      "lease_id": "33333333-3333-4333-8333-333333333333", "domain": "software"}
         with (
-            patch("concierge_coordination_ai.ensure_master_coordinator", return_value=nodes[0]),
-            patch("database.list_coordinator_nodes", return_value=nodes),
-            patch("database.reserve_coordinator_workload", return_value=reservation) as reserve,
+            patch("concierge_coordination_ai.evaluate_coordination_network", return_value={
+                "master_coordinator_id": root["coordinator_id"]
+            }),
+            patch("coordinator_governance.route_workload", return_value=assignment) as route,
         ):
-            result = route_workload("software", "software")
+            result = route_workload("software", "software", member_id="member-opaque-1", workload_id="job-1")
         self.assertTrue(result["assigned"])
-        self.assertEqual(result["coordinator_id"], "child")
-        self.assertEqual(result["reservation_id"], reservation["reservation_id"])
-        reserve.assert_called_once_with("child", "software", "software")
+        self.assertEqual(result["master_coordinator_id"], root["coordinator_id"])
+        route.assert_called_once_with("software", member_id="member-opaque-1", scope="software", workload_id="job-1")
 
-    def test_workload_lease_release_is_idempotent_and_validates_id(self):
+    def test_workload_lease_completion_records_outcome_and_validates_id(self):
         from unittest.mock import patch
         from concierge_coordination_ai import release_workload
-        with patch("database.release_coordinator_workload", return_value=None):
-            self.assertFalse(release_workload("22222222-2222-4222-8222-222222222222")["released"])
+        expected = {"recorded": True, "outcome": "completed"}
+        with patch("coordinator_governance.finish_workload", return_value=expected) as finish:
+            self.assertEqual(
+                release_workload("33333333-3333-4333-8333-333333333333", quality_score=0.99, latency_ms=500),
+                expected
+            )
+        finish.assert_called_once()
         with self.assertRaises(CoordinationError):
             release_workload("not-a-uuid")
 
