@@ -275,10 +275,12 @@ def report_self_status(ai_id, report):
             raise AIRegistryError("AI is not registered.")
         conn.execute("""
             UPDATE greenco_ai_registry
-            SET availability=%s, availability_note=%s, current_status=%s::jsonb,
+            SET working_as=%s, availability=%s, availability_note=%s, current_status=%s::jsonb,
                 updated_at=NOW(), last_seen_at=NOW()
             WHERE ai_id=%s
-        """, (availability, note, json.dumps(current_status), ai_id))
+        """, (
+            current_status["working_as"], availability, note, json.dumps(current_status), ai_id
+        ))
         conn.execute("""
             INSERT INTO greenco_ai_registry_events
                 (ai_id,event_type,previous_availability,new_availability,note,report_payload)
