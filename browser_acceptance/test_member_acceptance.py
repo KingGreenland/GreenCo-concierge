@@ -336,9 +336,9 @@ class MemberAcceptance(unittest.TestCase):
                 {"email": email_a, "recovery_code": recovery_codes[0],
                  "password": "Another-Recovery-Password-842!"},
             )
-            # The shared loopback client has reached the auth rate limit by this point.
-            # Verify the underlying one-time-code consumer rejects reuse independently.
-            self.assertEqual(reused["status"], 429, reused["body"])
+            # A consumed recovery code is rejected as invalid. Rate limiting is
+            # a separate control and is not required for one-time-code replay safety.
+            self.assertEqual(reused["status"], 400, reused["body"])
             self.assertFalse(member_accounts.recover_password_with_code(
                 email_a, recovery_codes[0], "Another-Recovery-Password-842!"
             ))
@@ -506,7 +506,13 @@ class MemberAcceptance(unittest.TestCase):
             self.assertEqual(page.locator('a.call').get_attribute("href"), "tel:911")
             self.assertEqual(page.locator("#person").input_value(), "Synthetic Emergency Member")
             page.locator("#locate").click()
-            page.wait_for_function("document.getElementById('coords').value.length > 0")
+            # Avoid Playwright's eval-based wait_for_function: the app's CSP
+            # intentionally disallows unsafe-eval. Poll the field through the
+            # browser protocol until the geolocation callback populates it.
+            location_deadline = time.monotonic() + 5
+            while not page.locator("#coords").input_value() and time.monotonic() < location_deadline:
+                page.wait_for_timeout(50)
+            self.assertTrue(page.locator("#coords").input_value(), "Geolocation did not populate the local coordinates field")
             page.locator("#prepare").click()
             statement = page.locator("#statement").input_value()
             self.assertIn("40.500000, -78.400000", statement)

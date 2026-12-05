@@ -107,7 +107,8 @@ class EmailServiceTests(unittest.TestCase):
             with self.assertRaises(PermissionError):
                 email_service.send_via_smtp(
                     "client@example.com", "Unapproved", "Do not send",
-                    member_id="member-1", access_grant_id="grant-1", member_confirmed=True
+                    member_id="member-1", access_grant_id="grant-1", member_confirmed=True,
+                    usage_cost_approved=True,
                 )
             authorize.assert_called_once_with("member-1", "grant-1", "email_account", "client@example.com", "send")
             smtp_cls.assert_not_called()
@@ -117,7 +118,8 @@ class EmailServiceTests(unittest.TestCase):
              patch.object(email_service.access_boundary, "authorize_access", return_value=True):
             with self.assertRaises(RuntimeError):
                 email_service.send_via_smtp("client@example.com", "Subject", "Body",
-                    member_id="member-1", access_grant_id="grant-1", member_confirmed=True)
+                    member_id="member-1", access_grant_id="grant-1", member_confirmed=True,
+                    usage_cost_approved=True)
 
 
 if __name__ == "__main__":

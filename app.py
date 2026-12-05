@@ -55,6 +55,11 @@ import central_federation_worker
 import finance_data
 from dataclasses import asdict
 from program_creation_ai import ProgramRequestError, ProgramSafetyBlock, build_program_request, create_program_plan
+from greenco_core.master_program_creation import MasterProgramCreation
+from greenco_core.orchestrator import MasterOrchestrator
+from greenco_core.policy import Policy
+from greenco_core.registry import AgentRegistry
+from greenco_core.render_sandbox_adapter import RenderSandboxAdapter
 
 STARTED_AT = time.time()
 VERSION = "0.8.9"
@@ -147,16 +152,64 @@ def run_program_sandbox_job(run_id, owner_email, artifact_id, source_text):
             except Exception:
                 return True
 
-        result = sandbox_runner.execute_python(
-            source_text, on_created=persist_sandbox_id, should_cancel=should_cancel
+        coder_sandbox = RenderSandboxAdapter(
+            on_created=persist_sandbox_id, should_cancel=should_cancel
         )
-        final_status = "cancelled" if result["status"] == "cancelled" else (
-            "passed" if result["status"] == "passed" else "failed"
+        coder_registry = AgentRegistry()
+        coder_master = MasterOrchestrator(
+            registry=coder_registry, policy=Policy()
+        )
+        program_pipeline = MasterProgramCreation(
+            orchestrator=coder_master,
+            registry=coder_registry,
+            source_generator=lambda _context: source_text,
+            sandbox_adapter=coder_sandbox,
+        )
+        program_pipeline.register_coder()
+        coordinated = program_pipeline.create_and_test(
+            {
+                "title": "Program Studio artifact",
+                "description": "Run the previously generated Python artifact through the owner-approved disposable sandbox test.",
+                "data_sensitivity": "public",
+            },
+            creator_payload={
+                "mode": "from_scratch",
+                "title": "Program Studio test",
+                "description": "Run the generated program in the approved disposable test environment.",
+                "objectives": "Verify behavior and report test evidence.",
+            },
+            explicit_approval=True,
+        )
+        coder_run = coordinated.coder_run
+        result = coder_sandbox.last_result or {
+            "status": "failed", "exit_code": 127,
+            "output": "Master Coder verification did not complete in the configured sandbox.",
+            "sandbox_id": None, "deployment": "disabled",
+        }
+        verification = coder_run.verification if coder_run else None
+        checks_passed = bool(verification) and (
+            verification.isolated_execution
+            and verification.tests_passed
+            and verification.security_scan_passed
+            and verification.dependency_review_passed
+        )
+        final_status = (
+            "cancelled" if result.get("status") == "cancelled"
+            else "passed" if checks_passed
+            else "failed"
         )
         database.update_program_sandbox_run(
             run_id, owner_email, status=final_status,
             sandbox_id=result.get("sandbox_id"), exit_code=result.get("exit_code"),
-            output_text=result.get("output", ""),
+            output_text=(
+                result.get("output", "")
+                + "\n\nMaster coordination: " + coordinated.task_result.status
+                + "\nGreenCo Coder verification: "
+                + ("all required checks passed" if checks_passed else (
+                    "; ".join(verification.details) if verification
+                    else coordinated.task_result.summary
+                ))
+            )[:64000],
         )
     except sandbox_runner.SandboxUnavailable as exc:
         database.update_program_sandbox_run(
@@ -641,6 +694,15 @@ class Handler(BaseHTTPRequestHandler):
             report["integration_status"] = creator_integrations.capability_status()
             report["model_provider"] = model_gateway.provider_status()
             report["sandbox_runtime"] = sandbox_runner.status()
+            report["program_studio_coder"] = {
+                "available": True,
+                "verification_stage": "after generation, on explicitly owner-approved sandbox test",
+                "static_security_scan": True,
+                "dependency_change_gate": True,
+                "isolated_execution": sandbox_runner.status()["execution_enabled"],
+                "deployment": False,
+                "independent_human_review_required": True,
+            }
             self.json_response(200, report)
             return
         if path == "/api/plant-automation/capabilities":
@@ -1104,7 +1166,7 @@ class Handler(BaseHTTPRequestHandler):
                     "inquiry_storage": storage_ready,
                     "admin_queue": storage_ready and owner_auth.configured(),
                     "owner_authentication": owner_auth.configured(),
-                    "accounts": bool(database.database_url()), "member_profile_encryption": bool(os.environ.get("MEMBER_DATA_ENCRYPTION_KEY")), "member_artifact_storage": artifact_store_ready, "payments": False, "transaction_billing": False, "provider_webhooks": False, "participation_registration": participation_intake_enabled(), "ai_agent_runtime": False, "program_creation_planning": True, "program_code_generation": model_gateway.provider_status()["source_generation_enabled"], "program_code_execution": sandbox_runner.status()["execution_enabled"], "code_agent_learning_signals": True, "code_agent_gap_analysis": True, "code_agent_evolution_proposals": True, "code_agent_model_runtime": model_gateway.provider_status()["source_generation_enabled"], "code_agent_isolated_execution": sandbox_runner.status()["execution_enabled"], "code_agent_durable_learning": False, "program_deployment": False, "game_creation_planning": True, "game_starter_template_generation": True, "game_platform_catalog": True, "market_based_game_estimates": True, "game_release_readiness_checks": True, "game_commission_preview": True, "game_marketplace_sales": False, "game_commission_collection": False, "native_platform_adapters": False, "native_platform_builds": False, "platform_brand_assets_licensed": False, "game_source_code_generation": False, "game_builds": False, "game_publishing": False, "bidding_event_planning": True, "advisory_bid_evaluation": True, "live_bid_collection": False, "automated_bid_awards": False, "ip_clearance_gate": False, "ip_clearance_database_connected": db_connected, "independent_ip_guard_token_configured": bool(independent_ip_guard_token()), "independent_ip_guard_active": False
+                    "accounts": bool(database.database_url()), "member_profile_encryption": bool(os.environ.get("MEMBER_DATA_ENCRYPTION_KEY")), "member_artifact_storage": artifact_store_ready, "payments": False, "transaction_billing": False, "provider_webhooks": False, "participation_registration": participation_intake_enabled(), "ai_agent_runtime": False, "program_creation_planning": True, "program_code_generation": model_gateway.provider_status()["source_generation_enabled"], "program_code_execution": sandbox_runner.status()["execution_enabled"], "program_coder_verification": True, "program_coder_static_security_scan": True, "program_coder_isolated_execution": sandbox_runner.status()["execution_enabled"], "program_coder_independent_review_required": True, "code_agent_learning_signals": True, "code_agent_gap_analysis": True, "code_agent_evolution_proposals": True, "code_agent_model_runtime": model_gateway.provider_status()["source_generation_enabled"], "code_agent_isolated_execution": sandbox_runner.status()["execution_enabled"], "code_agent_durable_learning": False, "program_deployment": False, "game_creation_planning": True, "game_starter_template_generation": True, "game_platform_catalog": True, "market_based_game_estimates": True, "game_release_readiness_checks": True, "game_commission_preview": True, "game_marketplace_sales": False, "game_commission_collection": False, "native_platform_adapters": False, "native_platform_builds": False, "platform_brand_assets_licensed": False, "game_source_code_generation": False, "game_builds": False, "game_publishing": False, "bidding_event_planning": True, "advisory_bid_evaluation": True, "live_bid_collection": False, "automated_bid_awards": False, "ip_clearance_gate": False, "ip_clearance_database_connected": db_connected, "independent_ip_guard_token_configured": bool(independent_ip_guard_token()), "independent_ip_guard_active": False
                 },
                 # These flags remain false until each payment rail is integrated,
                 # provider-approved, tested and explicitly enabled for launch.
@@ -2572,6 +2634,12 @@ class Handler(BaseHTTPRequestHandler):
                 return
             try:
                 validated = build_program_request(payload)
+                creator_plan = creator_agent.create_creator_plan({
+                    "mode": "from_scratch",
+                    "title": validated.title,
+                    "description": validated.description,
+                    "objectives": payload.get("objectives", ""),
+                })
                 provider_payload = {
                     "title": validated.title,
                     "description": validated.description,
@@ -2612,10 +2680,19 @@ class Handler(BaseHTTPRequestHandler):
                     },
                     "execution": "not_run",
                     "deployment": "disabled",
+                    "creator_plan": {
+                        "job_id": creator_plan.job_id,
+                        "recommended_agents": list(creator_plan.recommended_agents),
+                        "phases": list(creator_plan.phases),
+                        "required_approvals": list(creator_plan.required_approvals),
+                    },
+                    "coder_verification": "available_after_explicitly_approved_sandbox_test",
                     "review_required": True,
                 })
-            except ProgramSafetyBlock as exc:
+            except (ProgramSafetyBlock, creator_agent.CreatorSafetyBlock) as exc:
                 self.json_response(403, {"error": str(exc), "status": "blocked"})
+            except creator_agent.CreatorRequestError as exc:
+                self.json_response(400, {"error": str(exc)})
             except ProgramRequestError as exc:
                 self.json_response(400, {"error": str(exc)})
             except PermissionError as exc:
@@ -2931,7 +3008,9 @@ class Handler(BaseHTTPRequestHandler):
                     self.member_json_response(401, {"error": "Sign in to update this business matrix"})
                     return
                 member_commercial.ensure_member(member_id)
-                if not member_commercial.has_permission(member_id, "business.matrix.manage"):
+                # Baseline members may manage matrices they own. The tenant layer
+                # independently enforces owner/admin membership and prevents cross-tenant writes.
+                if not member_commercial.has_permission(member_id, "business.matrix.create"):
                     self.member_json_response(403, {"error": "Your current license does not include business matrix management"})
                     return
                 payload = self.read_json(5000)

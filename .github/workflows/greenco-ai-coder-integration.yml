@@ -1,0 +1,40 @@
+name: GreenCo AI Coder integration acceptance
+
+on:
+  push:
+    branches: [integration/ai-coder-on-unified-master]
+  pull_request:
+    branches: [integration/unified-product-acceptance]
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: greenco-ai-coder-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  program-creation-and-coder-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out integration candidate
+        uses: actions/checkout@v7
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install media tools required by repository regression suite
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Install project dependencies
+        run: pip install -r requirements.txt
+      - name: Compile Concierge and Coder
+        run: python -m compileall -q .
+      - name: Test Creator to Coder to sandbox integration
+        run: |
+          python -m unittest discover -s tests -p "test_creator_coder_integration.py" -v
+          python -m unittest discover -s tests -p "test_creator_coder_service.py" -v
+          python -m unittest discover -s tests -p "test_master_program_creation.py" -v
+          python -m unittest discover -s tests -p "test_program_studio_coder.py" -v
+      - name: Run complete Concierge regression suite
+        run: python -m unittest discover -s tests -v
