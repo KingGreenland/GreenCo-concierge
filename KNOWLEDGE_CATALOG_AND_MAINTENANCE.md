@@ -88,7 +88,7 @@ A separate opt-in `GREENCO_KNOWLEDGE_MAINTENANCE_ENABLED=true` starts a bounded 
 2. The development PostgreSQL schema has not yet been confirmed initialized.
 3. The knowledge worker adapter exists in code, but a live scheduler/dispatcher must invoke it with a database connection.
 4. The initial library is the checked-in internal developer Markdown set; the first verified bootstrap indexed 9 internal documents and 31 chunks. This is a starter corpus, not a large external downloaded corpus.
-5. External web ingestion still needs a separate allowlisted fetcher, source/license review, terms checks, rate limits, prompt-injection isolation, and provenance checks.
+5. External web ingestion still needs a separate allowlisted fetcher, source/license review, terms checks, rate limits, prompt-injection isolation, and provenance checks. The bootstrap report confirms `external_ingestion=not_enabled`.
 6. PDF, office document, image, audio, and video extraction adapters are not included in this phase.
 7. Semantic/vector search, multilingual stemming, automated legal interpretation, and automatic category approval are not enabled. External source acquisition and license review remain a separate phase.
 8. No new service, paid API, or external cost is introduced by this code change.
