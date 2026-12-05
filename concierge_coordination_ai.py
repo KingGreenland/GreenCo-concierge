@@ -579,17 +579,6 @@ def release_workload(lease_id, outcome="completed", quality_score=None, latency_
         raise CoordinationError(str(exc)) from None
 
 
-def release_workload(reservation_id):
-    """Release a coordinator's workload lease after the delegated task completes."""
-    import database
-    try:
-        uuid.UUID(str(reservation_id))
-    except (ValueError, TypeError):
-        raise CoordinationError("Invalid workload reservation ID.") from None
-    result = database.release_coordinator_workload(str(reservation_id))
-    return {"released": result is not None, "reservation": dict(result) if result else None}
-
-
 def build_chat_package(message, history=None):
     """Build an ephemeral, non-persistent evidence envelope for the member chat turn."""
     message = _text(message, "message", 6000)
