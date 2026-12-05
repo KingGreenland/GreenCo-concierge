@@ -422,8 +422,11 @@ def capability_report() -> dict:
         "explicit_allowlisted_adapters_only": True,
         "supervised_training_example_store": True,
         "model_weight_training": False,
+        "configured_adapter_domains": ["research", "software", "video"],
+        "domains_without_configured_adapter": sorted(ALLOWED_DOMAINS - {"research", "software", "video"}),
+        "required_capabilities_are_not_yet_enforced_by_adapter_selection": True,
         "continuous_worker_deployed": False,
-        "status": "implementation_requires_tests_and_isolated_worker_deployment",
+        "status": "advisory_routing_available; worker_dispatch_requires_runtime_enablement_and_capability_matching",
     }
 
 
