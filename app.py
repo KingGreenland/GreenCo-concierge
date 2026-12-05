@@ -4087,7 +4087,7 @@ class Handler(BaseHTTPRequestHandler):
             if not all([name, email, country, product_id, product_name, platform, payment_provider, transaction_currency]):
                 self.json_response(400, {"error": "Complete all required fields."})
                 return
-            if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
+            if not email_validation.is_valid_email(email):
                 self.json_response(400, {"error": "Enter a valid email address."})
                 return
             if product_url and not re.fullmatch(r"https://[^\s]+", product_url):
