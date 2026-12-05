@@ -228,7 +228,7 @@ def respond(message: str, conversation=None, current_path: str = "/") -> dict:
         }
         return result
 
-    if intent in RESPONSES:
+    if intent in RESPONSES and not developer_work:
         return {
             "status": "answered" if intent not in {"program", "continue", "help", "explain"} else "clarification",
             "message": RESPONSES[intent],
