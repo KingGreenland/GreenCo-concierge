@@ -3,6 +3,34 @@
 The `greenco_ai_registry.py` module provides a PostgreSQL-backed register for AI
 components and agents created for GreenCo Global.
 
+## Initial GreenCo inventory
+
+The idempotent seed catalog currently contains these seven entries. All are
+seeded with availability `unknown`; this is a code/development inventory, not
+a live health report.
+
+| Registry ID | Name | Classification |
+| --- | --- | --- |
+| `greenco-master-concierge` | GreenCo Master Concierge | Primary user-facing Concierge |
+| `greenco-concierge-evolution-test` | GreenCo Concierge Evolution Test | Isolated test deployment |
+| `greenco-conversation-ai` | GreenCo Conversation AI | Conversation and intent engine |
+| `greenco-reasoning-core` | GreenCo Reasoning Core | Planning and verification component |
+| `greenco-conversation-blend` | GreenCo Conversation Blend | Additive reasoning/knowledge composition |
+| `greenco-coordination-ai` | GreenCo Coordination AI | Advisory coordination component |
+| `greenco-master-control` | GreenCo Master Control | Master coordination and authority layer |
+
+The isolated test deployment is listed as a separate operational entry so its
+availability can be tracked independently from the primary Concierge. It is
+not represented as a separate model or independent intelligence.
+
+Not counted as created AI agents: proposed trading roles (Market, Quant, Mining,
+Risk, Challenger), proposed industrial specialists (Engineering, Production,
+Materials, Robotics, Logistics), and the AI Programs prototypes (Business
+Workflow Planner, Research Question Builder, Scientific Pattern Explorer).
+These remain proposals or program tools unless and until an agent implementation
+is explicitly created and registered. The investments/market-funding Render job
+is likewise not counted as an AI agent without evidence of an agent implementation.
+
 ## Record a creation
 
 Call `register_core_components()` to seed the current repository's known GreenCo AI components (all start at `unknown` availability), then call
