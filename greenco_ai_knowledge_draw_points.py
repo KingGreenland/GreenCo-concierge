@@ -91,27 +91,52 @@ def get_agent_knowledge(ai_id: str, task: str, *, limit: int = 5,
     if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 10:
         raise ValueError("limit must be an integer from 1 to 10.")
     point = draw_point_for(ai_id)
-    query = " ".join(point["topics"]) + " " + " ".join(point["starter_queries"]) + " " + task
+    # PostgreSQL plainto_tsquery treats the query as a conjunction. Keep each
+    # search short and targeted instead of concatenating every topic and phrase.
+    queries = [task.strip()] + point["starter_queries"][:2]
     results = []
-    retrieval_mode = "local_markdown_fallback"
+    seen = set()
+    retrieval_mode = "no_results_or_unavailable"
+
+    def add_rows(rows):
+        for item in rows or []:
+            if not isinstance(item, dict):
+                continue
+            key = (item.get("source"), item.get("title"), item.get("excerpt"))
+            if key not in seen:
+                seen.add(key)
+                results.append(item)
+            if len(results) >= min(limit, 5):
+                break
+
     try:
         import database
         if database.database_url() and database.ping():
             import greenco_knowledge_matrix
-            results = greenco_knowledge_matrix.search(
-                query, limit=min(limit, 5), jurisdiction_code=jurisdiction_code
-            )
-            retrieval_mode = "postgres_full_text"
+            for query in queries:
+                add_rows(greenco_knowledge_matrix.search(
+                    query, limit=min(limit, 5), jurisdiction_code=jurisdiction_code
+                ))
+                if len(results) >= min(limit, 5):
+                    break
+            if results:
+                retrieval_mode = "postgres_full_text"
     except Exception:
         results = []
+        seen = set()
+
     if not results:
         try:
             import greenco_knowledge_retrieval
-            results = greenco_knowledge_retrieval.search(query, limit=min(limit, 5))
-            retrieval_mode = "local_markdown_fallback"
+            for query in queries:
+                add_rows(greenco_knowledge_retrieval.search(query, limit=min(limit, 5)))
+                if len(results) >= min(limit, 5):
+                    break
+            retrieval_mode = "local_markdown_fallback" if results else "no_results_or_unavailable"
         except Exception:
             results = []
             retrieval_mode = "no_results_or_unavailable"
+
     return {
         "ai_id": ai_id,
         "draw_point": point,
