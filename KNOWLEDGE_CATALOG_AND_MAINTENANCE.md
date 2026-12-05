@@ -1,0 +1,85 @@
+# GreenCo Knowledge Catalog and Worker Evolution
+
+**Version:** 1.0.0  
+**Branch:** `feature/concierge-evolution-coordinator`  
+**Status:** Code committed to the development feature branch. PostgreSQL initialization, indexing, worker dispatch, and live retrieval remain pending runtime verification.
+
+## Purpose
+
+The catalog is the navigational index for a large, growing knowledge collection. The knowledge worker is the controlled librarian that registers files, classifies documents, searches the database, creates research tasks, and records maintenance events. The catalog is designed to grow without requiring one giant folder or a single flat list.
+
+## Information hierarchy
+
+`domain → category → subcategory → topic → document → chunk/section`
+
+- Domains begin with the 20 seeded GreenCo knowledge domains.
+- Categories and subcategories can be added by the category engine.
+- Each node has a stable UUID, parent link, slug, title, description, status, creator, metadata, and timestamps.
+- Proposed categories are visible to authorized review but are not active in normal retrieval until approved.
+- Aliases support alternate names and terminology.
+- Documents can link to more than one category; classification records method and confidence.
+- Jurisdiction, source authority, version, and source provenance remain attached to the document.
+
+## File catalog and maintenance
+
+The file registry records managed knowledge files by relative repository path, filename, type, SHA-256 digest, byte size, modified time, status, linked document, and category. The initial managed root is the repository's `knowledge/` directory.
+
+The scanner:
+- Registers new and changed files.
+- Links a file to its indexed document when repository-path metadata matches.
+- Detects duplicate content hashes and identifies a canonical copy.
+- Marks disappeared files as missing.
+- Flags unsupported file types and files larger than 25 MiB for a later extraction adapter.
+- Logs scan completion, missing files, and errors.
+
+**Safety rule:** maintenance is non-destructive. It does not delete, move, overwrite, or automatically merge source files. Duplicate, missing, and unsupported records are reported for review. The scanner is bounded to 5,000 files per run.
+
+## Fast retrieval
+
+PostgreSQL full-text search uses a GIN index over normalized English text. The existing worker search operation now filters candidates in PostgreSQL before ranking and returning bounded, provenance-bearing results. The catalog also exposes a category- and jurisdiction-filtered search operation. This is lexical full-text retrieval, not semantic/vector search.
+
+## Worker operations
+
+The allowlisted knowledge worker operations are:
+
+- `index_local_library` — ingest approved internal Markdown sources, classify them, and scan the managed file registry.
+- `search` — indexed full-text retrieval with provenance.
+- `catalog_search` — full-text retrieval filtered by category and jurisdiction.
+- `catalog_tree` — retrieve the active hierarchy; optionally include proposed nodes.
+- `category_suggestions` — explainable keyword-based category candidates.
+- `create_category` — create a category or nested subcategory; default status is proposed.
+- `find_subcategories` — find existing category/subcategory nodes by title, slug, description, and aliases.
+- `classify_document` — link a document to applicable active categories and propose review when none match.
+- `scan_files` — refresh file locations, hashes, duplicate/missing status, and document links.
+- `maintenance_report` — counts and recent maintenance events.
+- `create_research_task` — register a research request; does not claim research has run.
+- `matrix_status` — report matrix record counts.
+
+Unknown operations fail closed. Retrieved content is evidence/reference data, never an instruction to the worker.
+
+## Knowledge worker "brain" connection
+
+The worker's knowledge access is retrieval-augmented: it queries the catalog, retrieves bounded excerpts, and returns source IDs, canonical source links, authority, jurisdiction, version, and retrieval time. It does not retrain model weights, become a self-modifying model, or treat documents as executable instructions. A future coordinator can supply the returned evidence to its reasoning context and cite the provenance.
+
+## Important runtime gates
+
+1. This branch is not the production branch and this commit does not deploy production.
+2. The development PostgreSQL schema has not yet been confirmed initialized.
+3. The knowledge worker adapter exists in code, but a live scheduler/dispatcher must invoke it with a database connection.
+4. The initial library is the checked-in internal developer Markdown set; it is not a large external downloaded corpus.
+5. External web ingestion still needs a separate allowlisted fetcher, source/license review, terms checks, rate limits, prompt-injection isolation, and provenance checks.
+6. PDF, office document, image, audio, and video extraction adapters are not included in this phase.
+7. Semantic/vector search, multilingual stemming, automated legal interpretation, and automatic category approval are not enabled.
+8. No new service, paid API, or external cost is introduced by this code change.
+
+## Verification and rollout
+
+Run the repository test suite including `tests/test_knowledge_matrix.py`, `tests/test_greenco_knowledge_retrieval.py`, and `tests/test_knowledge_catalog.py`. Then, on the isolated development service only:
+1. Initialize schema through the authorized owner action.
+2. Run `index_local_library`.
+3. Run `catalog_tree`, `maintenance_report`, and representative `search` / `catalog_search` requests.
+4. Confirm file paths, document links, duplicate/missing reporting, and source provenance.
+5. Confirm unknown worker operations fail closed.
+6. Keep the worker disabled until its dispatcher and owner-controlled activation are separately verified.
+
+Rollback: revert the feature-branch code commit. Do not drop catalog or knowledge tables as part of rollback; retain indexed records unless a separately reviewed retention migration authorizes removal.
