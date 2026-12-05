@@ -132,13 +132,33 @@ def _context(conversation) -> list[dict]:
             clean.append({"role": turn["role"], "content": content.strip()[:MAX_TURN_CHARS]})
     return clean
 
+def _high_precision_intent(message: str) -> str | None:
+    """Catch common conversational phrases that tokenize too sparsely for NB."""
+    text = message.casefold().strip()
+    rules = (
+        ("capabilities", r"\\b(what can you do|what are you able to do|your capabilities|functions available|how do i use you)\\b"),
+        ("identity", r"\\b(who are you|what system am i talking to|tell me about yourself)\\b"),
+        ("status", r"\\b(status|are you operational|what is working|what is unavailable)\\b"),
+        ("greeting", r"^(hi|hello|hey|good morning|good afternoon|good evening)( there)?[!. ]*$"),
+        ("thanks", r"\\b(thank you|thanks|i appreciate it)\\b"),
+        ("goodbye", r"\\b(goodbye|talk to you later|i am done for now)\\b"),
+        ("continue", r"^(continue|keep going|go ahead|carry on|do the next step)[!. ]*$"),
+    )
+    for intent, pattern in rules:
+        if re.search(pattern, text):
+            return intent
+    return None
+
 def respond(message: str, conversation=None, current_path: str = "/") -> dict:
     """Interpret a message and return a bounded conversational response."""
     if not isinstance(message, str) or not message.strip() or len(message) > MAX_MESSAGE_CHARS:
         return {"status": "invalid", "message": "Please send a message of 1,200 characters or fewer.",
                 "engine": VERSION, "actions": []}
     context = _context(conversation)
+    rule_intent = _high_precision_intent(message)
     prediction = MODEL.classify(message)
+    if rule_intent:
+        prediction = Classification(rule_intent, 0.99, {rule_intent: 0.99})
     intent = prediction.intent
     # A short continuation can inherit the last user topic, but never overrides a clear new intent.
     if intent in {"continue", "unknown"} and len(tokenize(message)) <= 4:
