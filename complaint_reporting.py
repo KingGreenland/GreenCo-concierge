@@ -16,6 +16,7 @@ import psycopg
 from psycopg.rows import dict_row
 from cryptography.fernet import Fernet, InvalidToken
 import artifact_security
+import email_validation
 
 MAX_EVIDENCE_FILES = 4
 MAX_EVIDENCE_BYTES = 2 * 1024 * 1024
