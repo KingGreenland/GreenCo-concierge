@@ -338,11 +338,17 @@ def coordinate_request(payload, *, persist=True):
     for request in creation_requests:
         if not isinstance(request, dict):
             raise CoordinationError("Each coordinator creation request must be an object.")
-        result = request_child_coordinator(
-            request.get("requested_by"), request.get("domain"),
-            request.get("reason", ""), request.get("capacity_report"),
-            request.get("assigned_scopes")
-        )
+        requester = request.get("requested_by")
+        if requester in {"fix_coding_ai", "program_creation_ai"}:
+            result = receive_child_creation_request(
+                requester, request.get("domain"), request.get("reason", ""),
+                request.get("capacity_report"), request.get("assigned_scopes")
+            )
+        else:
+            result = request_child_coordinator(
+                requester, request.get("domain"), request.get("reason", ""),
+                request.get("capacity_report"), request.get("assigned_scopes")
+            )
         creation_results.append(result)
         specialist_findings.append({
             "id": "COORD-" + result["coordinator"]["coordinator_id"],
