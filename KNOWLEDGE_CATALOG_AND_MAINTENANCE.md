@@ -2,7 +2,7 @@
 
 **Version:** 1.0.0  
 **Branch:** `feature/concierge-evolution-coordinator`  
-**Status:** Code committed to the development feature branch. PostgreSQL initialization, indexing, worker dispatch, and live retrieval remain pending runtime verification.
+**Status:** Implemented and deployed to the isolated Render evolution-test service. PostgreSQL schema, initial indexing, catalog taxonomy, search smoke tests, file registry, and daily maintenance-loop startup have been verified. Production rollout remains blocked pending security review and owner authentication configuration.
 
 ## Purpose
 
