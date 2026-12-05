@@ -146,6 +146,29 @@ class ConciergeCoordinationAITests(unittest.TestCase):
         with self.assertRaises(CoordinationError):
             coordinate_request(self.base(specialist_tasks=[{"handoff_type": "deploy"}]), persist=False)
 
+    def test_master_coordinate_request_submits_work_orders_to_shared_queue(self):
+        from unittest.mock import patch
+        from concierge_coordination_ai import coordinate_request
+        request = {
+            "domain": "video",
+            "objective": "Prepare isolated worker deployment plan",
+            "priority": 80,
+            "payload": {"test_only": True},
+            "idempotency_key": "master-video-deploy-plan-test-v1",
+        }
+        queued = {"work_order_id": "job-123", "status": "blocked_approval"}
+        with patch("coordinator_intake.submit_master_work_order", return_value=queued) as submit:
+            package = coordinate_request(self.base(work_orders=[request]), persist=False)
+        submit.assert_called_once()
+        submitted = submit.call_args.args[0]
+        self.assertEqual(submitted["source"], "master_concierge")
+        self.assertEqual(submitted["idempotency_key"], request["idempotency_key"])
+        self.assertTrue(submitted.get("requires_approval", True))
+        finding = next(item for item in package["specialist_findings"]
+                       if item["specialist"] == "coordinator_work_order_intake")
+        self.assertIn("job-123", finding["finding"])
+        self.assertIn("execution has not been claimed", finding["limitations"])
+
     def capacity_report(self, **updates):
         report = {
             "tested_capacity": 20, "active_workloads": 17, "queued_workloads": 3,
