@@ -499,7 +499,7 @@ def evaluate_coordination_network():
     }
 
 
-def request_child_coordinator(requested_by, domain, reason, capacity_report, assigned_scopes=None):
+def request_child_coordinator(requested_by, domain, reason, capacity_report, assigned_scopes=None, originating_agent=None):
     """Create a bounded logical child only on a trusted coding/program AI create request."""
     import database
     if requested_by not in TRUSTED_SCALE_REQUESTERS:
@@ -528,11 +528,14 @@ def request_child_coordinator(requested_by, domain, reason, capacity_report, ass
     if len(children) >= MAX_CHILDREN_PER_PARENT:
         raise CoordinationError("The master coordinator has reached its child-node limit.")
     request_id = str(uuid.uuid4())
+    if originating_agent is not None and originating_agent not in {"fix_coding_ai", "program_creation_ai"}:
+        raise CoordinationError("Unsupported originating specialist AI.")
     request = {
         "request_id": request_id, "requested_by": requested_by, "domain": domain,
         "reason": reason, "request_payload": {
             "capacity_report": metrics, "assigned_scopes": scopes,
-            "parent_id": str(parent_id), "runtime_mode": "logical_shared_process"
+            "parent_id": str(parent_id), "runtime_mode": "logical_shared_process",
+            "originating_agent": originating_agent
         }
     }
     database.create_coordinator_scale_request(request)
@@ -557,6 +560,18 @@ def request_child_coordinator(requested_by, domain, reason, capacity_report, ass
         "activation_status": "paused_pending_training_validation_and_master_commit",
         "master_remains_authority": True
     }
+
+
+def receive_child_creation_request(requested_by, domain, reason, capacity_report, assigned_scopes=None):
+    """Accept a specialist AI's create request and let the Coordination AI stage its child."""
+    if requested_by not in {"fix_coding_ai", "program_creation_ai"}:
+        raise CoordinationError("Only Fix Coding AI and Program Creation AI may request specialist child coordinators.")
+    result = request_child_coordinator(
+        "coordination_ai", domain, reason, capacity_report, assigned_scopes,
+        originating_agent=requested_by
+    )
+    result["originating_agent"] = requested_by
+    return result
 
 
 def commit_child_coordinator(coordinator_id, approved_by, validation_report):
