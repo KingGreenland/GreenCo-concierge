@@ -5,8 +5,8 @@ components and agents created for GreenCo Global.
 
 ## Record a creation
 
-Call `ensure_schema()` once during application initialization, then call
-`register_ai({...})` when an AI component or agent is actually created. Use a
+Call `register_core_components()` to seed the current repository's known GreenCo AI components (all start at `unknown` availability), then call
+`register_ai({...})` whenever another AI component or agent is actually created. The seed operation is idempotent and logs each initial creation only once. Use a
 stable `ai_id`; registering an existing ID updates its descriptive details
 without creating a second creation record.
 
