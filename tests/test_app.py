@@ -981,6 +981,37 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(json.loads(body), network)
 
+    def test_admin_can_configure_coordinator_user_and_domain_assignment(self):
+        expected = {"coordinator_id": "node-1", "max_active_workloads": 8}
+        payload = {"coordinator_id": "11111111-1111-4111-8111-111111111111",
+                   "max_active_workloads": 8, "assigned_user_ids": ["member-opaque-1"],
+                   "allowed_domains": ["software"]}
+        with (
+            patch.object(Handler, "same_origin_request", return_value=True),
+            patch.object(Handler, "authorized", return_value=True),
+            patch.object(app.coordinator_governance, "configure_coordinator", return_value=expected) as configure,
+        ):
+            status, _, body = self.post("/api/admin/coordination/assignments", payload)
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body)["assignment"], expected)
+        configure.assert_called_once_with(
+            payload["coordinator_id"], 8, ["member-opaque-1"], ["software"]
+        )
+
+    def test_admin_can_close_workload_and_record_quality(self):
+        expected = {"recorded": True, "outcome": "completed"}
+        payload = {"lease_id": "11111111-1111-4111-8111-111111111111",
+                   "outcome": "completed", "quality_score": 0.99, "latency_ms": 420}
+        with (
+            patch.object(Handler, "same_origin_request", return_value=True),
+            patch.object(Handler, "authorized", return_value=True),
+            patch.object(app.coordinator_governance, "finish_workload", return_value=expected) as finish,
+        ):
+            status, _, body = self.post("/api/admin/coordination/workloads/complete", payload)
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body), expected)
+        finish.assert_called_once_with(payload["lease_id"], "completed", 0.99, 420, None, None)
+
     def test_coordinator_capacity_metrics_require_admin_and_validate_report(self):
         node = {"coordinator_id": "node-1", "status": "active", "tested_capacity": 20}
         payload = {"coordinator_id": "11111111-1111-4111-8111-111111111111", "metrics": {
