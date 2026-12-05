@@ -568,13 +568,36 @@ def route_workload(domain, scope=None):
         node["active_workloads"] / max(1, node["tested_capacity"]),
         node["p95_latency_ms"], -node["quality_score"]
     ))
-    selected = candidates[0]
+    import database
+    for selected in candidates:
+        reservation = database.reserve_coordinator_workload(
+            selected["coordinator_id"], domain, scope
+        )
+        if reservation is not None:
+            return {
+                "assigned": True, "coordinator_id": selected["coordinator_id"],
+                "reservation_id": str(reservation["reservation_id"]),
+                "domain": selected["domain"], "tested_capacity": selected["tested_capacity"],
+                "available_capacity": max(0, selected["tested_capacity"] - selected["active_workloads"] - 1),
+                "master_coordinator_id": network["master_coordinator_id"],
+                "lease_status": "active"
+            }
     return {
-        "assigned": True, "coordinator_id": selected["coordinator_id"],
-        "domain": selected["domain"], "tested_capacity": selected["tested_capacity"],
-        "available_capacity": selected["tested_capacity"] - selected["active_workloads"],
+        "assigned": False,
+        "reason": "Capacity changed during routing; retry after the network refreshes its measurements.",
         "master_coordinator_id": network["master_coordinator_id"]
     }
+
+
+def release_workload(reservation_id):
+    """Release a coordinator's workload lease after the delegated task completes."""
+    import database
+    try:
+        uuid.UUID(str(reservation_id))
+    except (ValueError, TypeError):
+        raise CoordinationError("Invalid workload reservation ID.") from None
+    result = database.release_coordinator_workload(str(reservation_id))
+    return {"released": result is not None, "reservation": dict(result) if result else None}
 
 
 def build_chat_package(message, history=None):
