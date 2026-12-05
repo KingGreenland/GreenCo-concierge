@@ -397,6 +397,19 @@ SCHEMA_STATEMENTS = (
     )
     """,
     "CREATE INDEX IF NOT EXISTS concierge_coordinator_scale_requests_created_idx ON concierge_coordinator_scale_requests (created_at DESC)",
+    """
+    CREATE TABLE IF NOT EXISTS concierge_coordinator_workload_reservations (
+        reservation_id UUID PRIMARY KEY,
+        coordinator_id UUID NOT NULL REFERENCES concierge_coordinator_nodes(coordinator_id),
+        workload_domain VARCHAR(40) NOT NULL,
+        workload_scope VARCHAR(120),
+        status VARCHAR(16) NOT NULL DEFAULT 'active'
+            CHECK (status IN ('active','released','expired')),
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        completed_at TIMESTAMPTZ
+    )
+    """,
+    "CREATE INDEX IF NOT EXISTS concierge_coordinator_reservations_active_idx ON concierge_coordinator_workload_reservations (coordinator_id, status)",
 )
 
 
@@ -515,6 +528,58 @@ def update_coordinator_metrics(coordinator_id, metrics):
             (metrics["tested_capacity"], metrics["active_workloads"], metrics["queued_workloads"],
              metrics["p95_latency_ms"], metrics["success_rate"], metrics["quality_score"],
              metrics["error_rate"], metrics["status"], coordinator_id),
+        ).fetchone()
+
+
+def reserve_coordinator_workload(coordinator_id, domain, scope=None):
+    """Atomically reserve one verified capacity slot and return its unique lease."""
+    with connection() as conn:
+        row = conn.execute(
+            """
+            UPDATE concierge_coordinator_nodes
+            SET active_workloads = active_workloads + 1, updated_at = NOW()
+            WHERE coordinator_id = %s AND status = 'active'
+              AND active_workloads < tested_capacity
+            RETURNING coordinator_id
+            """,
+            (coordinator_id,),
+        ).fetchone()
+        if row is None:
+            return None
+        import uuid
+        return conn.execute(
+            """
+            INSERT INTO concierge_coordinator_workload_reservations (
+                reservation_id, coordinator_id, workload_domain, workload_scope
+            ) VALUES (%s, %s, %s, %s)
+            RETURNING reservation_id, coordinator_id, workload_domain, workload_scope, status, created_at
+            """,
+            (str(uuid.uuid4()), coordinator_id, domain, scope),
+        ).fetchone()
+
+
+def release_coordinator_workload(reservation_id):
+    """Release a lease exactly once; repeated completion calls are harmless."""
+    with connection() as conn:
+        row = conn.execute(
+            """
+            UPDATE concierge_coordinator_workload_reservations
+            SET status = 'released', completed_at = NOW()
+            WHERE reservation_id = %s AND status = 'active'
+            RETURNING coordinator_id
+            """,
+            (reservation_id,),
+        ).fetchone()
+        if row is None:
+            return None
+        return conn.execute(
+            """
+            UPDATE concierge_coordinator_nodes
+            SET active_workloads = GREATEST(0, active_workloads - 1), updated_at = NOW()
+            WHERE coordinator_id = %s
+            RETURNING coordinator_id, active_workloads, tested_capacity
+            """,
+            (row["coordinator_id"],),
         ).fetchone()
 
 
