@@ -231,6 +231,32 @@ class ConciergeCoordinationAITests(unittest.TestCase):
                 self.capacity_report(quality_score=0.80)
             )
 
+    def test_candidate_requires_training_validation_and_master_commit(self):
+        from unittest.mock import patch
+        from concierge_coordination_ai import commit_child_coordinator
+        report = {
+            "training_complete": True,
+            "validation_suite_passed": True,
+            "capacity_report": self.capacity_report()
+        }
+        with self.assertRaises(CoordinationError):
+            commit_child_coordinator("11111111-1111-4111-8111-111111111111", "coordination_ai", report)
+        with self.assertRaises(CoordinationError):
+            commit_child_coordinator("11111111-1111-4111-8111-111111111111", "master_concierge",
+                                    {"training_complete": False, "validation_suite_passed": True,
+                                     "capacity_report": self.capacity_report()})
+        with patch("database.commit_coordinator_node", return_value={
+            "coordinator_id": "11111111-1111-4111-8111-111111111111",
+            "status": "active", "domain": "software", "tested_capacity": 20
+        }) as commit:
+            result = commit_child_coordinator(
+                "11111111-1111-4111-8111-111111111111", "master_concierge", report
+            )
+        self.assertEqual(result["status"], "committed")
+        self.assertTrue(result["master_remains_authority"])
+        commit.assert_called_once()
+
+
     def test_workload_routing_delegates_member_and_scope_checks_to_governance(self):
         from unittest.mock import patch
         from concierge_coordination_ai import route_workload
