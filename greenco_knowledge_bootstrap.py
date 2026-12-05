@@ -10,6 +10,14 @@ from pathlib import Path
 
 
 TEST_SERVICE_ID = "srv-dc9j8jou01pc73a9sa10"
+SUPPORTED_TOPIC_KEYS = {
+    "web_design", "software_engineering", "ai_agent_engineering", "system_administration",
+    "cloud_server_operations", "networking", "database_information", "business_administration",
+    "law_compliance", "intellectual_property", "product_engineering", "safety_quality_environment",
+    "accounting_ledger", "writing_communication", "records_cataloging", "research_science",
+    "security_privacy", "operations_reliability", "customer_delivery", "greenco_domain",
+}
+SUPPORTED_JURISDICTIONS = {"GLOBAL", "US", "EU"}
 
 
 def start_maintenance_loop() -> bool:
@@ -77,8 +85,10 @@ def register_external_source_metadata(matrix=None) -> dict:
     if matrix is None:
         import greenco_knowledge_matrix as matrix
     sources = load_external_source_manifest()
-    valid_topics = {key for key, _title in matrix.TOPICS}
-    valid_jurisdictions = {code for code, _name, _kind in matrix.JURISDICTIONS}
+    # Use the matrix's live taxonomy when available; the fixed allowlist keeps
+    # isolated unit-test adapters and reduced deployments fail-closed and compatible.
+    valid_topics = {key for key, _title in getattr(matrix, "TOPICS", ())} or SUPPORTED_TOPIC_KEYS
+    valid_jurisdictions = {code for code, _name, _kind in getattr(matrix, "JURISDICTIONS", ())} or SUPPORTED_JURISDICTIONS
     out = {"sources_seen": len(sources), "sources_registered": 0,
            "topic_links_added": 0, "errors": []}
     topic_links = []
