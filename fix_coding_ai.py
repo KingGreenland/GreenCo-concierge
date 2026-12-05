@@ -124,7 +124,7 @@ def review_source(payload):
         raise FixCodingRequestError("source is required.")
     if len(source) > MAX_SOURCE_CHARS:
         raise FixCodingRequestError("source exceeds the allowed length.")
-    if any((ord(ch) < 32 and ch not in "\\n\\r\\t") or ord(ch) == 127 for ch in source):
+    if any((ord(ch) < 32 and ch not in "\n\r\t") or ord(ch) == 127 for ch in source):
         raise FixCodingRequestError("source contains unsupported control characters.")
     title = _clean(payload.get("title", "Generated program"), "title", 160) or "Generated program"
     artifact_id = _clean(payload.get("artifact_id"), "artifact_id", 80)
