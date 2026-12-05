@@ -1,6 +1,7 @@
 import hashlib
 import os
 import re
+import threading
 from datetime import datetime, timezone
 from contextlib import contextmanager
 
@@ -655,6 +656,31 @@ def initialize():
             (INQUIRY_RETENTION_DAYS,),
         )
         conn.execute("DELETE FROM program_artifacts WHERE expires_at <= NOW()")
+
+
+_INITIALIZE_LOCK = threading.Lock()
+_INITIALIZED_DATABASE_URL = None
+_INITIALIZE_ADVISORY_KEY = 741092812
+
+
+def initialize_once():
+    """Run base-schema DDL once per process and serialize first-time initialization across instances."""
+    global _INITIALIZED_DATABASE_URL
+    current_url = database_url()
+    if not current_url:
+        raise RuntimeError("DATABASE_URL is not configured")
+    if _INITIALIZED_DATABASE_URL == current_url:
+        return
+    with _INITIALIZE_LOCK:
+        if _INITIALIZED_DATABASE_URL == current_url:
+            return
+        with connection() as lock_conn:
+            lock_conn.execute("SELECT pg_advisory_lock(%s)", (_INITIALIZE_ADVISORY_KEY,))
+            try:
+                initialize()
+            finally:
+                lock_conn.execute("SELECT pg_advisory_unlock(%s)", (_INITIALIZE_ADVISORY_KEY,))
+        _INITIALIZED_DATABASE_URL = current_url
 
 
 def create_inquiry(name, email, interest, message):
