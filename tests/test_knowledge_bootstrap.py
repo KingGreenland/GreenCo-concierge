@@ -1,0 +1,45 @@
+import os
+import sys
+import types
+import unittest
+from unittest.mock import patch
+
+import greenco_knowledge_bootstrap as bootstrap
+
+
+class KnowledgeBootstrapTests(unittest.TestCase):
+    def test_bootstrap_is_disabled_outside_exact_test_service(self):
+        with patch.dict(os.environ, {"RENDER_SERVICE_ID": "production", "GREENCO_KNOWLEDGE_BOOTSTRAP": "true"}):
+            self.assertIsNone(bootstrap.run_if_enabled())
+
+    def test_bootstrap_requires_explicit_switch(self):
+        with patch.dict(os.environ, {"RENDER_SERVICE_ID": bootstrap.TEST_SERVICE_ID, "GREENCO_KNOWLEDGE_BOOTSTRAP": "false"}):
+            self.assertIsNone(bootstrap.run_if_enabled())
+
+    def test_bootstrap_runs_only_after_database_readiness(self):
+        database = types.SimpleNamespace(database_url=lambda: "configured", ping=lambda: True)
+        matrix = types.SimpleNamespace(
+            ensure_schema=lambda: None,
+            index_local_library=lambda: {"errors": [], "documents_seen": 2, "documents_added": 2, "chunks_added": 4},
+            matrix_status=lambda: {"database_schema": "initialized", "documents": 2},
+        )
+        catalog = types.SimpleNamespace(
+            ensure_schema=lambda: None,
+            maintenance_report=lambda limit=20: {"counts": {"files": 2}, "recent_events": []},
+        )
+        modules = {
+            "database": database,
+            "greenco_knowledge_matrix": matrix,
+            "greenco_knowledge_catalog": catalog,
+        }
+        with patch.dict(os.environ, {"RENDER_SERVICE_ID": bootstrap.TEST_SERVICE_ID, "GREENCO_KNOWLEDGE_BOOTSTRAP": "true"}):
+            with patch.dict(sys.modules, modules):
+                result = bootstrap.run_if_enabled()
+        self.assertTrue(result["schema_initialized"])
+        self.assertEqual(result["matrix"]["documents"], 2)
+        self.assertEqual(result["catalog"]["counts"]["files"], 2)
+        self.assertEqual(result["external_ingestion"], "not_enabled")
+
+
+if __name__ == "__main__":
+    unittest.main()
