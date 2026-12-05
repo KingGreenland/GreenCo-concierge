@@ -51,6 +51,7 @@ class GreenCoAIRegistryPostgresTests(unittest.TestCase):
 
     def test_schema_migrates_legacy_event_constraint_to_allow_self_reports(self):
         with database.connection() as conn:
+            conn.execute("DELETE FROM greenco_ai_registry_events WHERE event_type='self_report'")
             conn.execute("ALTER TABLE greenco_ai_registry_events DROP CONSTRAINT IF EXISTS greenco_ai_registry_events_event_type_check")
             conn.execute("""ALTER TABLE greenco_ai_registry_events
                 ADD CONSTRAINT greenco_ai_registry_events_event_type_check
