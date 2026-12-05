@@ -532,7 +532,7 @@ def request_child_coordinator(requested_by, domain, reason, capacity_report, ass
         "request_id": request_id, "requested_by": requested_by, "domain": domain,
         "reason": reason, "request_payload": {
             "capacity_report": metrics, "assigned_scopes": scopes,
-            "parent_id": parent_id, "runtime_mode": "logical_shared_process"
+            "parent_id": str(parent_id), "runtime_mode": "logical_shared_process"
         }
     }
     database.create_coordinator_scale_request(request)
