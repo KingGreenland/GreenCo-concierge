@@ -1310,6 +1310,24 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 self.json_response(503, {"error": "Remote coordinator credential could not be issued"})
             return
+        if path == "/api/admin/coordination/remote-credentials/revoke":
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            try:
+                payload = self.read_json(4000)
+                if not isinstance(payload, dict):
+                    raise coordinator_governance.GovernanceError("Coordinator ID is required.")
+                result = coordinator_governance.revoke_remote_credential(payload.get("coordinator_id"))
+                self.json_response(200, result)
+            except coordinator_governance.GovernanceError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception:
+                self.json_response(503, {"error": "Remote coordinator credential could not be revoked"})
+            return
         if path == "/api/admin/coordination/assignments":
             if not self.same_origin_request():
                 self.json_response(403, {"error": "Cross-origin request rejected"})
