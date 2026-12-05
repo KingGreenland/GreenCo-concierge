@@ -514,6 +514,7 @@ def enqueue_discrepancy_assessment(payload, *, approved=False, source="master_co
         objective="Assess and rank the supplied coordinator discrepancy set.",
         priority=priority,
         payload=payload,
+        required_capabilities=["evidence_staging", "conflict_detection", "discrepancy_assessment"],
         idempotency_key=idempotency_key,
         requires_approval=not approved,
     )
