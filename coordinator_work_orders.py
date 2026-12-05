@@ -169,7 +169,8 @@ class PostgresWorkOrderStore:
         return row is not None
 
     def claim_next(self, worker_id: str, domains: list[str], lease_seconds: int = DEFAULT_LEASE_SECONDS,
-                   capabilities_by_domain: dict[str, list[str]] | None = None):
+                   capabilities_by_domain: dict[str, list[str]] | None = None,
+                   minimum_capabilities_by_domain: dict[str, list[str]] | None = None):
         if not isinstance(lease_seconds, int) or not 15 <= lease_seconds <= 3600:
             raise WorkOrderError("lease_seconds must be between 15 and 3600.")
         if not domains or any(d not in ALLOWED_DOMAINS for d in domains):
@@ -191,10 +192,9 @@ class PostgresWorkOrderStore:
                     WHERE q.status IN ('queued','retry_wait')
                       AND q.next_attempt_at <= NOW()
                       AND q.domain = ANY(%s)
-                      AND (
-                        %s::jsonb IS NULL
-                        OR q.required_capabilities <@ COALESCE(%s::jsonb -> q.domain, '[]'::jsonb)
-                      )
+                      AND jsonb_array_length(q.required_capabilities) > 0
+                      AND q.required_capabilities <@ COALESCE(%s::jsonb -> q.domain, '[]'::jsonb)
+                      AND q.required_capabilities @> COALESCE(%s::jsonb -> q.domain, '[]'::jsonb)
                       AND NOT q.requires_approval
                       AND NOT EXISTS (
                         SELECT 1 FROM jsonb_array_elements_text(q.dependencies) dep(id)
@@ -217,8 +217,8 @@ class PostgresWorkOrderStore:
                           q.attempts, q.max_attempts, q.lease_owner
             """, (
                 domains,
-                json.dumps(capabilities_by_domain) if capabilities_by_domain is not None else None,
-                json.dumps(capabilities_by_domain) if capabilities_by_domain is not None else None,
+                json.dumps(capabilities_by_domain or {}),
+                json.dumps(minimum_capabilities_by_domain or {}),
                 worker,
                 lease_seconds,
             )).fetchone()
@@ -289,6 +289,11 @@ class CoordinatorWorker:
             "software": {"supervised_training"},
             "video": {"video_quality_analysis", "render_validation"},
         }
+        self.minimum_adapter_capabilities = {
+            "research": {"discrepancy_assessment"},
+            "software": {"supervised_training"},
+            "video": {"video_quality_analysis", "render_validation"},
+        }
         self.adapter_capabilities = {
             domain: set(values)
             for domain, values in (adapter_capabilities or default_capabilities).items()
@@ -335,9 +340,14 @@ class CoordinatorWorker:
                 domain: sorted(self.adapter_capabilities.get(domain, set()))
                 for domain in domains
             }
+            minimum_capabilities_by_domain = {
+                domain: sorted(self.minimum_adapter_capabilities.get(domain, set()))
+                for domain in domains
+            }
             job = self.store.claim_next(
                 self.worker_id, domains,
                 capabilities_by_domain=capabilities_by_domain,
+                minimum_capabilities_by_domain=minimum_capabilities_by_domain,
             )
             if not job:
                 break
@@ -424,20 +434,38 @@ def build_default_adapters() -> dict[str, Callable[[dict], dict]]:
             "completion_kind": "advisory_assessment_only",
         }
 
-    import video_worker_client
-    import coordinator_training
+    adapters = {"research": assess_research_job}
 
-    def train_software_worker(job: dict) -> dict:
-        return coordinator_training.run_training_assignment(job)
+    # The software adapter is a narrowly scoped synthetic training worker,
+    # not a general code-repair executor.
+    if os.environ.get("GREENCO_COORDINATOR_TRAINING_ENABLED", "").strip().lower() == "true":
+        import coordinator_training
 
-    return {
-        "research": assess_research_job,
-        "video": video_worker_client.dispatch_video_job,
-        "software": train_software_worker,
-    }
+        def train_software_worker(job: dict) -> dict:
+            return coordinator_training.run_training_assignment(job)
+
+        adapters["software"] = train_software_worker
+
+    # Do not claim video jobs unless the authenticated remote endpoint is configured.
+    video_url = os.environ.get("GREENCO_VIDEO_WORKER_URL", "").strip()
+    video_secret = os.environ.get("GREENCO_VIDEO_WORKER_SECRET", "")
+    if video_url.startswith("https://") and len(video_secret) >= 32:
+        import video_worker_client
+        adapters["video"] = video_worker_client.dispatch_video_job
+
+    return adapters
 
 
 def capability_report() -> dict:
+    configured = {
+        "research": ["evidence_staging", "conflict_detection", "discrepancy_assessment"],
+    }
+    if os.environ.get("GREENCO_COORDINATOR_TRAINING_ENABLED", "").strip().lower() == "true":
+        configured["software"] = ["supervised_training"]
+    if (os.environ.get("GREENCO_VIDEO_WORKER_URL", "").strip().startswith("https://")
+            and len(os.environ.get("GREENCO_VIDEO_WORKER_SECRET", "")) >= 32):
+        configured["video"] = ["video_quality_analysis", "render_validation"]
+    worker_enabled = os.environ.get("GREENCO_COORDINATOR_WORKER_ENABLED", "").strip().lower() == "true"
     return {
         "durable_postgres_work_order_queue": True,
         "atomic_claims_and_duplicate_prevention": True,
@@ -448,20 +476,16 @@ def capability_report() -> dict:
         "explicit_allowlisted_adapters_only": True,
         "supervised_training_example_store": True,
         "model_weight_training": False,
-        "configured_adapter_domains": ["research", "software", "video"],
-        "domains_without_configured_adapter": sorted(ALLOWED_DOMAINS - {"research", "software", "video"}),
-        "adapter_capabilities": {
-            "research": ["evidence_staging", "conflict_detection", "discrepancy_assessment"],
-            "software": ["supervised_training"],
-            "video": ["video_quality_analysis", "render_validation"],
-        },
+        "configured_adapter_domains": sorted(configured),
+        "domains_without_configured_adapter": sorted(ALLOWED_DOMAINS - set(configured)),
+        "adapter_capabilities": configured,
         "required_capabilities_enforced_before_claim": True,
-        "in_process_poller_enabled_by_environment": os.environ.get("GREENCO_COORDINATOR_WORKER_ENABLED", "").strip().lower() == "true",
+        "adapter_minimum_capabilities_enforced": True,
+        "in_process_poller_enabled_by_environment": worker_enabled,
         "worker_runtime_verified": False,
         "standalone_worker_service_deployed": False,
-        "status": "capability_filtered_queue; runtime heartbeat and adapter-specific health still require verification",
+        "status": "capability-filtered queue; runtime heartbeat and adapter-specific health still require verification",
     }
-
 
 if __name__ == "__main__":
     initialize()
