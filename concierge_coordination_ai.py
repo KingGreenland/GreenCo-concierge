@@ -299,6 +299,9 @@ def coordinate_request(payload, *, persist=True):
     tasks = payload.get("specialist_tasks", [])
     if not isinstance(tasks, list) or len(tasks) > 5:
         raise CoordinationError("specialist_tasks must be a list with no more than 5 entries.")
+    creation_requests = payload.get("coordinator_create_requests", [])
+    if not isinstance(creation_requests, list) or len(creation_requests) > 4:
+        raise CoordinationError("coordinator_create_requests must be a list with no more than 4 entries.")
     specialist_findings = list(payload.get("specialist_findings", []))
     if len(specialist_findings) + len(tasks) > MAX_ISSUES:
         raise CoordinationError("Too many specialist findings.")
@@ -330,12 +333,34 @@ def coordinate_request(payload, *, persist=True):
                 "source_ids": [],
                 "limitations": "Local deterministic specialist output; not independently source-verified. No source write, code execution, or deployment occurred."
             })
+    creation_results = []
+    for request in creation_requests:
+        if not isinstance(request, dict):
+            raise CoordinationError("Each coordinator creation request must be an object.")
+        result = request_child_coordinator(
+            request.get("requested_by"), request.get("domain"),
+            request.get("reason", ""), request.get("capacity_report"),
+            request.get("assigned_scopes")
+        )
+        creation_results.append(result)
+        specialist_findings.append({
+            "id": "COORD-" + result["coordinator"]["coordinator_id"],
+            "specialist": "coordination_network_manager",
+            "finding": json.dumps(result, ensure_ascii=False, sort_keys=True),
+            "confidence": 5, "source_ids": [],
+            "limitations": "Logical coordinator created in the shared process; no separate remote service was deployed."
+        })
     prepared = dict(payload)
     prepared.pop("specialist_tasks", None)
+    prepared.pop("coordinator_create_requests", None)
     prepared["specialist_findings"] = specialist_findings
     if persist:
-        return stage_package(prepared)
-    return assemble_package(prepared)
+        package = stage_package(prepared)
+        package["coordinator_creation_results"] = creation_results
+        return package
+    package = assemble_package(prepared)
+    package["coordinator_creation_results"] = creation_results
+    return package
 
 
 def stage_package(payload):
