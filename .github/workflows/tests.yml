@@ -1,4 +1,4 @@
-name: GreenCo Concierge tests
+name: GreenCo Concierge security and regression tests
 
 on:
   workflow_dispatch:
