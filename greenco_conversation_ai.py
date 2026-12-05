@@ -198,11 +198,11 @@ def _follow_up_type(message: str, state: dict) -> str | None:
         text
     ):
         return "confirmation" if text.rstrip(".! ") not in {"no", "nope", "not really"} else "rejection"
-    if re.search(r"\\b(actually|correction|i meant|what i meant|instead|rather)\\b", text):
+    if re.search(r"\b(actually|correction|i meant|what i meant|instead|rather)\b", text):
         return "correction"
-    if re.search(r"\\b(continue|keep going|carry on|resume|next step|pick up where)\\b", text):
+    if re.search(r"\b(continue|keep going|carry on|resume|next step|pick up where)\b", text):
         return "continuation"
-    if words <= 12 and re.search(r"\\b(it|that|this|those|them|same|there|what about|how about)\\b", text):
+    if words <= 12 and re.search(r"\b(it|that|this|those|them|same|there|what about|how about)\b", text):
         return "context_reference"
     return None
 
