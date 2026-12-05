@@ -309,6 +309,13 @@ class BrowserSmokeTests(unittest.TestCase):
         self.assertFalse(self.page.locator("#public-data-consent").is_checked())
         self.assertFalse(self.page.locator("#provider-consent").count())
         self.assertFalse(self.page.locator("#cost-consent").count())
+        self.page.locator("#message").fill("Second request")
+        self.page.get_by_role("button", name="Send message").click()
+        self.assertEqual(calls["count"], 1)
+        self.page.locator("#public-data-consent").check()
+        self.page.get_by_role("button", name="Send message").click()
+        self.assertEqual(calls["count"], 2)
+        self.assertFalse(self.page.locator("#public-data-consent").is_checked())
 
     def test_health_and_status_endpoints_are_available(self):
         for path in ("/health", "/api/status"):
