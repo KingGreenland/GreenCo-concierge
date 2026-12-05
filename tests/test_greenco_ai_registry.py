@@ -41,6 +41,7 @@ class GreenCoAIRegistryValidationTests(unittest.TestCase):
         self.assertIn("greenco-master-control", ids)
         self.assertIn("greenco-coordination-ai", ids)
         self.assertIn("greenco-conversation-ai", ids)
+        self.assertEqual(len(registry.CORE_AI_COMPONENTS), 7)
         self.assertTrue(all(item["module_ref"] for item in registry.CORE_AI_COMPONENTS))
 
     def test_availability_states_are_explicit_and_conservative(self):
