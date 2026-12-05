@@ -117,7 +117,15 @@ def review_source(payload):
     language = payload.get("language", "python")
     if language not in LANGUAGES:
         raise FixCodingRequestError("Unsupported source language.")
-    source = _clean(payload.get("source"), "source", MAX_SOURCE_CHARS, required=True)
+    source = payload.get("source")
+    if not isinstance(source, str):
+        raise FixCodingRequestError("source must be text.")
+    if not source.strip():
+        raise FixCodingRequestError("source is required.")
+    if len(source) > MAX_SOURCE_CHARS:
+        raise FixCodingRequestError("source exceeds the allowed length.")
+    if any((ord(ch) < 32 and ch not in "\\n\\r\\t") or ord(ch) == 127 for ch in source):
+        raise FixCodingRequestError("source contains unsupported control characters.")
     title = _clean(payload.get("title", "Generated program"), "title", 160) or "Generated program"
     artifact_id = _clean(payload.get("artifact_id"), "artifact_id", 80)
     project_context = _clean(payload.get("project_context"), "project_context", 4000)
