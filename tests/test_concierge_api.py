@@ -34,13 +34,17 @@ class ConciergeApiTests(unittest.TestCase):
             conn.close()
         return status, result, headers
 
-    def test_external_concierge_chat_requires_explicit_public_data_confirmation(self):
+    def test_member_chat_matches_local_engine_consent_and_response_contract(self):
         page = (app.ROOT / "concierge-chat.html").read_text(encoding="utf-8")
-        self.assertIn('id="provider-consent"', page)
-        self.assertIn('id="cost-consent"', page)
         self.assertIn('id="public-data-consent"', page)
-        self.assertIn('data_sensitivity:document.getElementById("public-data-consent").checked?"public":"unknown"', page)
-        self.assertNotIn('data_sensitivity:"public",provider_processing_approved:true', page)
+        self.assertNotIn('id="provider-consent"', page)
+        self.assertNotIn('id="cost-consent"', page)
+        self.assertIn('data_sensitivity:"public"', page)
+        self.assertIn('typeof data.message==="string"?data.message', page)
+        self.assertIn('content:assistantText', page)
+        self.assertNotIn("provider_processing_approved:true", page)
+        self.assertNotIn("model_usage_cost_approved:true", page)
+        self.assertIn("does not call an external AI provider", page)
 
     def test_public_pages_embed_concierge(self):
         status, body, _ = self.request("/")
