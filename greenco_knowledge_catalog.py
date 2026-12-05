@@ -259,14 +259,15 @@ def scan_files() -> dict:
             seen.add(rel)
             stats["files_seen"] += 1
             try:
-                raw = path.read_bytes()
-                digest = hashlib.sha256(raw).hexdigest()
                 stat = path.stat()
                 kind = path.suffix.lower().lstrip(".") or "no_extension"
-                if kind not in {"md", "txt", "rst"}:
+                if stat.st_size > 25 * 1024 * 1024:
+                    digest = "0" * 64
                     status = "unsupported"
                 else:
-                    status = "indexed"
+                    raw = path.read_bytes()
+                    digest = hashlib.sha256(raw).hexdigest()
+                    status = "indexed" if kind in {"md", "txt", "rst"} else "unsupported"
                 existing = conn.execute("SELECT file_id::text AS file_id,sha256 FROM knowledge_file_registry WHERE relative_path=%s",
                                          (rel,)).fetchone()
                 file_id = existing["file_id"] if existing else str(uuid.uuid4())
@@ -278,6 +279,21 @@ def scan_files() -> dict:
                     "file_status=EXCLUDED.file_status,last_seen_at=NOW()",
                     (file_id, rel, path.name, kind, digest, len(raw), stat.st_mtime, status),
                 )
+                doc = conn.execute(
+                    "SELECT document_id::text AS document_id FROM knowledge_documents "
+                    "WHERE metadata->>'repository_path'=%s AND document_status='active' "
+                    "ORDER BY created_at DESC LIMIT 1", (rel,)
+                ).fetchone()
+                if doc:
+                    conn.execute("UPDATE knowledge_file_registry SET document_id=%s::uuid WHERE relative_path=%s",
+                                 (doc["document_id"], rel))
+                    category = conn.execute(
+                        "SELECT node_id::text AS node_id FROM knowledge_catalog_document_links "
+                        "WHERE document_id=%s::uuid ORDER BY confidence DESC LIMIT 1", (doc["document_id"],)
+                    ).fetchone()
+                    if category:
+                        conn.execute("UPDATE knowledge_file_registry SET category_node_id=%s::uuid WHERE relative_path=%s",
+                                     (category["node_id"], rel))
                 if not existing or existing["sha256"] != digest:
                     stats["new_or_updated"] += 1
             except (OSError, ValueError) as exc:
