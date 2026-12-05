@@ -988,7 +988,7 @@
       "publisher": "Pennsylvania Department of State",
       "source_type": "official_guidance",
       "authority_level": "official_guidance",
-      "jurisdiction_code": "US",
+      "jurisdiction_code": "US-PA",
       "version_label": "accessed-2026-12-05",
       "topics": [
         "business_administration",
@@ -1009,7 +1009,7 @@
       "publisher": "Pennsylvania Department of Revenue",
       "source_type": "official_guidance",
       "authority_level": "official_guidance",
-      "jurisdiction_code": "US",
+      "jurisdiction_code": "US-PA",
       "version_label": "accessed-2026-12-05",
       "topics": [
         "business_administration",
@@ -1031,7 +1031,7 @@
       "publisher": "Pennsylvania Department of Environmental Protection",
       "source_type": "official_guidance",
       "authority_level": "official_guidance",
-      "jurisdiction_code": "US",
+      "jurisdiction_code": "US-PA",
       "version_label": "accessed-2026-12-05",
       "topics": [
         "safety_quality_environment",
