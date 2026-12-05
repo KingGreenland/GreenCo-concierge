@@ -1385,18 +1385,30 @@ class Handler(BaseHTTPRequestHandler):
             # Minimal read-only query; only a boolean is exposed, never connection details.
             db_connected = database.ping()
             db_configured = bool(database.database_url())
+            ai_registry_ready = False
+            if db_connected and db_configured:
+                try:
+                    import greenco_ai_registry
+                    ai_registry_ready = (
+                        greenco_ai_registry.get_ai("greenco-master-concierge") is not None
+                    )
+                except Exception:
+                    ai_registry_ready = False
             scanner_status = artifact_security.scanner_status()
             artifact_store_ready = (
                 db_connected
                 and bool(os.environ.get("MEMBER_ARTIFACT_ENCRYPTION_KEY"))
                 and scanner_status["reachable"]
             )
-            ready = not db_configured or db_connected
+            ready = (not db_configured or db_connected) and (
+                not db_configured or ai_registry_ready
+            )
             body = {
                 "status": "ok" if ready else "degraded", "ready": ready,
                 "service": "greenco-concierge", "version": VERSION,
                 "uptime_seconds": int(time.time() - STARTED_AT),
                 "database_connected": db_connected,
+                "ai_registry_ready": ai_registry_ready if db_configured else None,
                 "security": {
                     "artifact_scanner": scanner_status,
                     "evidence_upload_policy": "fail_closed_scan_before_persist",
