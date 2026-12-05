@@ -88,7 +88,7 @@ def analyze(message: str, conversation: Any = None) -> dict:
     if "build" in verbs or "create" in verbs or "develop" in verbs:
         plan[4] = "Implement a small, reversible version first; preserve the existing working version for rollback."
     if "deploy" in verbs or "install" in verbs:
-        plan[4] = "Prepare the change in the development environment; deploy only after tests pass and the release target is authorized."
+        plan[4] = "Prepare the change in the development environment with a documented rollback path; deploy only after tests pass and the release target is authorized."
 
     risks = [
         "A plausible plan is not proof that the underlying facts or dependencies are correct.",
