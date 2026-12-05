@@ -5,6 +5,7 @@ authorize spending, or deploy changes.
 """
 import json
 import re
+import threading
 import uuid
 from dataclasses import asdict
 
@@ -27,53 +28,73 @@ class BusinessProjectError(ValueError):
     pass
 
 
+_INITIALIZE_LOCK = threading.Lock()
+_INITIALIZED_DATABASE_URL = None
+_INITIALIZE_ADVISORY_KEY = 741092813
+
+
 def initialize():
-    with database.connection() as conn:
-        conn.execute("""
-            CREATE TABLE IF NOT EXISTS business_workspaces (
-                workspace_id UUID PRIMARY KEY,
-                owner_member_id UUID NOT NULL REFERENCES member_accounts(member_id) ON DELETE CASCADE,
-                business_name VARCHAR(160) NOT NULL,
-                business_name_key VARCHAR(160) NOT NULL,
-                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-                updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-                UNIQUE(owner_member_id, business_name_key)
-            )
-        """)
-        conn.execute("""
-            CREATE TABLE IF NOT EXISTS business_projects (
-                project_id UUID PRIMARY KEY,
-                workspace_id UUID NOT NULL REFERENCES business_workspaces(workspace_id) ON DELETE CASCADE,
-                created_by_member_id UUID NOT NULL REFERENCES member_accounts(member_id) ON DELETE CASCADE,
-                title VARCHAR(160) NOT NULL,
-                description TEXT NOT NULL,
-                objectives TEXT NOT NULL DEFAULT '',
-                current_workflow TEXT NOT NULL DEFAULT '',
-                existing_systems TEXT NOT NULL DEFAULT '',
-                constraints TEXT NOT NULL DEFAULT '',
-                requested_capabilities JSONB NOT NULL DEFAULT '[]'::jsonb,
-                development_plan JSONB NOT NULL DEFAULT '{}'::jsonb,
-                status VARCHAR(40) NOT NULL DEFAULT 'submitted'
-                    CHECK (status IN ('submitted','scoping','design','awaiting_customer_approval',
-                                      'approved_for_build','building','testing',
-                                      'awaiting_release_approval','complete','paused')),
-                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-                updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-            )
-        """)
-        conn.execute("ALTER TABLE business_projects ADD COLUMN IF NOT EXISTS development_plan JSONB NOT NULL DEFAULT '{}'::jsonb")
-        conn.execute("CREATE INDEX IF NOT EXISTS business_projects_workspace_idx ON business_projects(workspace_id, created_at DESC)")
-        conn.execute("""
-            CREATE TABLE IF NOT EXISTS business_project_events (
-                event_id BIGSERIAL PRIMARY KEY,
-                project_id UUID NOT NULL REFERENCES business_projects(project_id) ON DELETE CASCADE,
-                actor_member_id UUID REFERENCES member_accounts(member_id) ON DELETE SET NULL,
-                event_type VARCHAR(48) NOT NULL,
-                details JSONB NOT NULL DEFAULT '{}'::jsonb,
-                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-            )
-        """)
-        conn.execute("CREATE INDEX IF NOT EXISTS business_project_events_idx ON business_project_events(project_id, created_at DESC)")
+    """Create business project tables once per process and serialize DDL across instances."""
+    global _INITIALIZED_DATABASE_URL
+    current_url = database.database_url()
+    if not current_url:
+        raise RuntimeError("DATABASE_URL is not configured")
+    if _INITIALIZED_DATABASE_URL == current_url:
+        return
+    with _INITIALIZE_LOCK:
+        if _INITIALIZED_DATABASE_URL == current_url:
+            return
+        with database.connection() as conn:
+            conn.execute("SELECT pg_advisory_lock(%s)", (_INITIALIZE_ADVISORY_KEY,))
+            try:
+                conn.execute("""
+                    CREATE TABLE IF NOT EXISTS business_workspaces (
+                        workspace_id UUID PRIMARY KEY,
+                        owner_member_id UUID NOT NULL REFERENCES member_accounts(member_id) ON DELETE CASCADE,
+                        business_name VARCHAR(160) NOT NULL,
+                        business_name_key VARCHAR(160) NOT NULL,
+                        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                        UNIQUE(owner_member_id, business_name_key)
+                    )
+                """)
+                conn.execute("""
+                    CREATE TABLE IF NOT EXISTS business_projects (
+                        project_id UUID PRIMARY KEY,
+                        workspace_id UUID NOT NULL REFERENCES business_workspaces(workspace_id) ON DELETE CASCADE,
+                        created_by_member_id UUID NOT NULL REFERENCES member_accounts(member_id) ON DELETE CASCADE,
+                        title VARCHAR(160) NOT NULL,
+                        description TEXT NOT NULL,
+                        objectives TEXT NOT NULL DEFAULT '',
+                        current_workflow TEXT NOT NULL DEFAULT '',
+                        existing_systems TEXT NOT NULL DEFAULT '',
+                        constraints TEXT NOT NULL DEFAULT '',
+                        requested_capabilities JSONB NOT NULL DEFAULT '[]'::jsonb,
+                        development_plan JSONB NOT NULL DEFAULT '{}'::jsonb,
+                        status VARCHAR(40) NOT NULL DEFAULT 'submitted'
+                            CHECK (status IN ('submitted','scoping','design','awaiting_customer_approval',
+                                              'approved_for_build','building','testing',
+                                              'awaiting_release_approval','complete','paused')),
+                        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                    )
+                """)
+                conn.execute("ALTER TABLE business_projects ADD COLUMN IF NOT EXISTS development_plan JSONB NOT NULL DEFAULT '{}'::jsonb")
+                conn.execute("CREATE INDEX IF NOT EXISTS business_projects_workspace_idx ON business_projects(workspace_id, created_at DESC)")
+                conn.execute("""
+                    CREATE TABLE IF NOT EXISTS business_project_events (
+                        event_id BIGSERIAL PRIMARY KEY,
+                        project_id UUID NOT NULL REFERENCES business_projects(project_id) ON DELETE CASCADE,
+                        actor_member_id UUID REFERENCES member_accounts(member_id) ON DELETE SET NULL,
+                        event_type VARCHAR(48) NOT NULL,
+                        details JSONB NOT NULL DEFAULT '{}'::jsonb,
+                        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                    )
+                """)
+                conn.execute("CREATE INDEX IF NOT EXISTS business_project_events_idx ON business_project_events(project_id, created_at DESC)")
+            finally:
+                conn.execute("SELECT pg_advisory_unlock(%s)", (_INITIALIZE_ADVISORY_KEY,))
+        _INITIALIZED_DATABASE_URL = current_url
 
 
 def _field(data, key, maximum, required=False):
