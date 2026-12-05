@@ -28,7 +28,7 @@ def _secret() -> str:
 
 
 def _signature(timestamp: str, body: bytes) -> str:
-    return hmac.new(_secret().encode("utf-8"), timestamp.encode("ascii") + b"\\n" + body,
+    return hmac.new(_secret().encode("utf-8"), timestamp.encode("ascii") + b"\n" + body,
                     hashlib.sha256).hexdigest()
 
 
