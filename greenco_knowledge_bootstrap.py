@@ -11,6 +11,41 @@ import os
 TEST_SERVICE_ID = "srv-dc9j8jou01pc73a9sa10"
 
 
+def start_maintenance_loop() -> bool:
+    """Best-effort daily file registry scan while the isolated test process is alive."""
+    if os.environ.get("RENDER_SERVICE_ID", "").strip() != TEST_SERVICE_ID:
+        return False
+    if os.environ.get("GREENCO_KNOWLEDGE_MAINTENANCE_ENABLED", "").strip().lower() != "true":
+        return False
+    import threading
+    import time
+
+    interval = 86400
+    try:
+        interval = max(3600, min(int(os.environ.get("GREENCO_KNOWLEDGE_MAINTENANCE_INTERVAL_SECONDS", "86400")), 604800))
+    except ValueError:
+        pass
+
+    def maintain():
+        while True:
+            time.sleep(interval)
+            try:
+                import database
+                if not database.database_url() or not database.ping():
+                    print("GreenCo knowledge maintenance skipped: database unavailable")
+                    continue
+                import greenco_knowledge_catalog
+                report = greenco_knowledge_catalog.scan_files()
+                print("GREENCO_KNOWLEDGE_MAINTENANCE " + json.dumps(report, sort_keys=True))
+            except Exception as exc:
+                print("GreenCo knowledge maintenance failed: " + type(exc).__name__)
+
+    thread = threading.Thread(target=maintain, name="greenco-knowledge-maintenance", daemon=True)
+    thread.start()
+    print("GreenCo knowledge maintenance loop started; interval_seconds=" + str(interval))
+    return True
+
+
 def run_if_enabled() -> dict | None:
     if os.environ.get("RENDER_SERVICE_ID", "").strip() != TEST_SERVICE_ID:
         return None
