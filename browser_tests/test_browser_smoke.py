@@ -2,7 +2,7 @@ import json
 import os
 import unittest
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 
 BASE_URL = os.environ.get("GREENCO_BASE_URL", "http://127.0.0.1:10000")
@@ -115,9 +115,8 @@ class BrowserSmokeTests(unittest.TestCase):
             "name": "hello.txt", "mimeType": "text/plain", "buffer": b"hello"
         })
         self.page.get_by_role("button", name="Calculate SHA-256").click()
-        self.assertIn(
-            "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824",
-            self.page.locator("#hash-output").inner_text(),
+        expect(self.page.locator("#hash-output")).to_contain_text(
+            "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
         )
 
     def test_funding_filters_and_reference_fx_conversion(self):
@@ -165,12 +164,10 @@ class BrowserSmokeTests(unittest.TestCase):
         self.page.locator("#method").select_option("request_for_quote")
         self.page.locator("#currency").fill("USD")
         self.page.get_by_role("button", name="Create bidding plan").click()
-        self.page.wait_for_function(
-            "document.getElementById('result').textContent.includes('planning_only')"
-        )
+        expect(self.page.locator("#result")).to_contain_text("planning_only")
         result = self.page.locator("#result").inner_text()
         self.assertIn('"live_bid_collection": false', result)
-        self.assertIn('"award_authorized": false', result)
+        self.assertIn('"automated_award": false', result)
         self.assertIn('"payment_or_escrow": false', result)
 
     def test_program_studio_async_sandbox_run_can_be_cancelled_in_browser(self):
@@ -243,9 +240,8 @@ class BrowserSmokeTests(unittest.TestCase):
         self.page.locator("#gc-test-source").click()
         self.page.locator("#gc-cancel-test").wait_for(state="visible")
         self.page.locator("#gc-cancel-test").click()
-        self.page.wait_for_function(
-            "document.getElementById('gc-sandbox-output').textContent.includes('Test status: cancelled')",
-            timeout=5000,
+        expect(self.page.locator("#gc-sandbox-output")).to_contain_text(
+            "Test status: cancelled", timeout=5000
         )
         self.assertGreaterEqual(status_calls["count"], 2)
         self.assertEqual(cancel_calls["count"], 1)
