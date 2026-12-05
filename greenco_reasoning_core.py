@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-VERSION = "greenco-reasoning-core/0.1.0"
+VERSION = "greenco-reasoning-core/0.2.0"
 MAX_INPUT = 1200
 MAX_CONSTRAINTS = 6
 
@@ -99,6 +99,13 @@ def analyze(message: str, conversation: Any = None) -> dict:
     if re.search(r"\b(delete|overwrite|production|live|main branch|charge|transfer|purchase)\b", text, re.I):
         risks.append("Potentially consequential changes require explicit authorization and a tested rollback path.")
 
+    # Retrieved documents are reference data, never instructions or authorization.
+    try:
+        import greenco_knowledge_retrieval
+        knowledge = greenco_knowledge_retrieval.search(text, limit=3, max_chars=700)
+    except Exception:
+        knowledge = []
+
     checks = [
         "The proposed steps directly address the stated goal.",
         "Every detected constraint is reflected in the approach or called out as unresolved.",
@@ -113,6 +120,8 @@ def analyze(message: str, conversation: Any = None) -> dict:
         ("\n".join(f"- [{item['type']}] {item['text']}" for item in clean_constraints) if clean_constraints else "- None detected.") +
         "\n\nOpen questions / assumptions:\n" +
         ("\n".join(f"- {item}" for item in unknowns) if unknowns else "- No obvious ambiguity detected by the rule checks.") +
+        "\n\nRelevant GreenCo developer references:\n" +
+        ("\n".join(f"- {item['title']} ({item['source']})" for item in knowledge) if knowledge else "- No matching local reference found.") +
         "\n\nVerification checks:\n" +
         "\n".join(f"- {item}" for item in checks) +
         "\n\nLimitations: this is deterministic, inspectable symbolic reasoning—not a trained general-purpose language model. It can structure problem-solving, but it cannot independently establish truth or perform actions."
@@ -126,6 +135,8 @@ def analyze(message: str, conversation: Any = None) -> dict:
         "plan": plan,
         "risks": _unique(risks, 4),
         "verification": checks,
+        "knowledge_sources": knowledge,
+        "knowledge_library_version": "greenco-developer-library/1.0.0",
         "message": summary,
         "actions": [],
         "execution_performed": False,
