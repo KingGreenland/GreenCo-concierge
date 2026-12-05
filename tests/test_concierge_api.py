@@ -75,6 +75,25 @@ class ConciergeApiTests(unittest.TestCase):
         self.assertTrue(result["knowledge_sources"])
         self.assertIn("Relevant GreenCo developer references", result["message"])
         self.assertEqual(result["execution_performed"], False)
+    def test_member_chat_uses_greenCo_local_engine_and_survives_coordinator_failure(self):
+        with (
+            patch.object(app.Handler, "same_origin_request", return_value=True),
+            patch.object(app.Handler, "member_id", return_value="member-test"),
+            patch("app.member_accounts.initialize"),
+            patch("app.concierge_coordination_ai.route_workload", side_effect=RuntimeError("coordinator unavailable")),
+        ):
+            status, body, _ = self.request(
+                "/api/member/concierge/chat", "POST",
+                {"message": "hello GreenCo", "history": []},
+            )
+        self.assertEqual(status, 200)
+        result = json.loads(body)
+        self.assertEqual(result["provider"], "greenco_local")
+        self.assertEqual(result["external_model_calls"], 0)
+        self.assertEqual(result["understanding"]["intent"], "greeting")
+        self.assertEqual(result["coordination"]["coordinator_assignment"]["status"], "degraded")
+        self.assertTrue(result["coordination"]["master_remains_final_answer_authority"])
+
     def test_video_request_routes_to_separate_video_evolution_module(self):
         status, body, _ = self.request(
             "/api/concierge/command", "POST",
