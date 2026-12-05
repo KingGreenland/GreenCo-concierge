@@ -996,7 +996,7 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertTrue(json.loads(body)["accepted"])
         authenticate.assert_called_once()
-        record.assert_called_once_with(coordinator_id, metrics)
+        record.assert_called_once_with(coordinator_id, metrics, remote_authenticated=True)
 
     def test_remote_coordinator_credentials_are_admin_only_and_shown_once(self):
         expected = {"coordinator_id": "11111111-1111-4111-8111-111111111111",
