@@ -59,44 +59,25 @@ class CoordinationError(ValueError):
 # Candidate identities are limited to the seven components in CORE_AI_COMPONENTS.
 # This is advisory routing metadata, not proof of runtime availability or dispatch.
 ISSUE_ROUTE_POLICY = {
-    "general": {"role": "Master Concierge", "candidate_ai_id": "greenco-master-concierge",
-                "capabilities": ["request_intake", "master_control"], "adapter_domain": None},
-    "security": {"role": "Security reviewer", "candidate_ai_id": None,
-                 "capabilities": ["security_review", "risk_assessment"], "adapter_domain": None},
-    "software": {"role": "Software/code specialist", "candidate_ai_id": None,
-                 "capabilities": ["code_review", "test_analysis"], "adapter_domain": "software"},
-    "program_creation": {"role": "Program creation specialist", "candidate_ai_id": None,
-                         "capabilities": ["program_planning", "requirements_analysis"], "adapter_domain": None},
-    "research": {"role": "GreenCo Coordination AI (evidence staging)", "candidate_ai_id": "greenco-coordination-ai",
-                 "capabilities": ["evidence_staging", "conflict_detection"], "adapter_domain": "research"},
-    "operations": {"role": "Master Control / operations review", "candidate_ai_id": "greenco-master-control",
-                   "capabilities": ["master_coordination", "authority_boundaries"], "adapter_domain": None},
-    "video": {"role": "Video Evolution worker", "candidate_ai_id": None,
-              "capabilities": ["video_quality_analysis", "render_validation"], "adapter_domain": "video"},
-    "member_support": {"role": "Conversation AI (context support)", "candidate_ai_id": "greenco-conversation-ai",
-                       "capabilities": ["intent_classification", "session_context"], "adapter_domain": None},
-    "billing": {"role": "Billing/compliance reviewer", "candidate_ai_id": None,
-                "capabilities": ["billing_compliance", "transaction_reconciliation"], "adapter_domain": None},
-    "finance": {"role": "Finance analyst / simulation reviewer", "candidate_ai_id": None,
-                "capabilities": ["financial_analysis", "simulation_audit", "risk_reporting"], "adapter_domain": None},
-    "investment": {"role": "Investment research and risk reviewer", "candidate_ai_id": None,
-                   "capabilities": ["market_research", "paper_simulation", "risk_controls"], "adapter_domain": None},
-    "payments": {"role": "Payments integration and compliance reviewer", "candidate_ai_id": None,
-                 "capabilities": ["payment_rail_review", "webhook_validation", "payout_reconciliation"], "adapter_domain": None},
-    "infrastructure": {"role": "Infrastructure / database operations reviewer", "candidate_ai_id": None,
-                       "capabilities": ["database_health", "deployment_review", "network_diagnostics"], "adapter_domain": None},
-    "identity": {"role": "Identity and access-control reviewer", "candidate_ai_id": None,
-                "capabilities": ["authentication_review", "authorization_audit", "session_security"], "adapter_domain": None},
-    "creator": {"role": "Creator Studio specialist", "candidate_ai_id": None,
-                "capabilities": ["asset_creation", "creator_workflow_review"], "adapter_domain": None},
-    "engineering": {"role": "Engineering design reviewer", "candidate_ai_id": None,
-                    "capabilities": ["engineering_analysis", "design_verification"], "adapter_domain": None},
-    "manufacturing": {"role": "Manufacturing and plant-systems reviewer", "candidate_ai_id": None,
-                      "capabilities": ["process_design", "plant_safety", "automation_review"], "adapter_domain": None},
-    "legal": {"role": "Legal and regulatory review", "candidate_ai_id": None,
-              "capabilities": ["jurisdiction_review", "terms_review", "compliance_check"], "adapter_domain": None},
-    "testing": {"role": "Quality assurance and test reviewer", "candidate_ai_id": None,
-                "capabilities": ["regression_testing", "acceptance_testing", "evidence_validation"], "adapter_domain": None},
+    "general": {"route_key": "master_concierge_review", "role": "Master Concierge", "candidate_ai_id": "greenco-master-concierge", "capabilities": ["request_intake", "master_control"], "adapter_domain": None},
+    "security": {"route_key": "security_reviewer", "role": "Security reviewer", "candidate_ai_id": None, "capabilities": ["security_review", "risk_assessment"], "adapter_domain": None},
+    "software": {"route_key": "fix_coding_ai", "role": "Software/code specialist", "candidate_ai_id": None, "capabilities": ["code_review", "test_analysis"], "adapter_domain": "software"},
+    "program_creation": {"route_key": "program_creation_ai", "role": "Program creation specialist", "candidate_ai_id": None, "capabilities": ["program_planning", "requirements_analysis"], "adapter_domain": None},
+    "research": {"route_key": "research_analyst", "role": "GreenCo Coordination AI (evidence staging)", "candidate_ai_id": "greenco-coordination-ai", "capabilities": ["evidence_staging", "conflict_detection"], "adapter_domain": "research"},
+    "operations": {"route_key": "operations_analyst", "role": "Master Control / operations review", "candidate_ai_id": "greenco-master-control", "capabilities": ["master_coordination", "authority_boundaries"], "adapter_domain": None},
+    "video": {"route_key": "video_researcher_and_renderer_engineer", "role": "Video Evolution worker", "candidate_ai_id": None, "capabilities": ["video_quality_analysis", "render_validation"], "adapter_domain": "video"},
+    "member_support": {"route_key": "member_support_specialist", "role": "Conversation AI (context support)", "candidate_ai_id": "greenco-conversation-ai", "capabilities": ["intent_classification", "session_context"], "adapter_domain": None},
+    "billing": {"route_key": "billing_compliance_reviewer", "role": "Billing/compliance reviewer", "candidate_ai_id": None, "capabilities": ["billing_compliance", "transaction_reconciliation"], "adapter_domain": None},
+    "finance": {"route_key": "finance_analyst", "role": "Finance analyst / simulation reviewer", "candidate_ai_id": None, "capabilities": ["financial_analysis", "simulation_audit", "risk_reporting"], "adapter_domain": None},
+    "investment": {"route_key": "investment_risk_reviewer", "role": "Investment research and risk reviewer", "candidate_ai_id": None, "capabilities": ["market_research", "paper_simulation", "risk_controls"], "adapter_domain": None},
+    "payments": {"route_key": "payments_compliance_reviewer", "role": "Payments integration and compliance reviewer", "candidate_ai_id": None, "capabilities": ["payment_rail_review", "webhook_validation", "payout_reconciliation"], "adapter_domain": None},
+    "infrastructure": {"route_key": "infrastructure_database_reviewer", "role": "Infrastructure / database operations reviewer", "candidate_ai_id": None, "capabilities": ["database_health", "deployment_review", "network_diagnostics"], "adapter_domain": None},
+    "identity": {"route_key": "identity_access_reviewer", "role": "Identity and access-control reviewer", "candidate_ai_id": None, "capabilities": ["authentication_review", "authorization_audit", "session_security"], "adapter_domain": None},
+    "creator": {"route_key": "creator_studio_reviewer", "role": "Creator Studio specialist", "candidate_ai_id": None, "capabilities": ["asset_creation", "creator_workflow_review"], "adapter_domain": None},
+    "engineering": {"route_key": "engineering_design_reviewer", "role": "Engineering design reviewer", "candidate_ai_id": None, "capabilities": ["engineering_analysis", "design_verification"], "adapter_domain": None},
+    "manufacturing": {"route_key": "manufacturing_automation_reviewer", "role": "Manufacturing and plant-systems reviewer", "candidate_ai_id": None, "capabilities": ["process_design", "plant_safety", "automation_review"], "adapter_domain": None},
+    "legal": {"route_key": "legal_compliance_reviewer", "role": "Legal and regulatory review", "candidate_ai_id": None, "capabilities": ["jurisdiction_review", "terms_review", "compliance_check"], "adapter_domain": None},
+    "testing": {"route_key": "quality_assurance_reviewer", "role": "Quality assurance and test reviewer", "candidate_ai_id": None, "capabilities": ["regression_testing", "acceptance_testing", "evidence_validation"], "adapter_domain": None},
 }
 MASTER_ROUTE_AI_ID = "greenco-master-concierge"
 CONFIGURED_ADAPTER_DOMAINS = {"research", "software", "video"}
@@ -299,17 +280,7 @@ def assemble_package(payload):
         missing.append("Duplicate source content was detected and should not be counted as independent corroboration.")
 
     specialist_routes = sorted({
-        {
-            "security": "security_reviewer",
-            "software": "fix_coding_ai",
-            "program_creation": "program_creation_ai",
-            "research": "research_analyst",
-            "operations": "operations_analyst",
-            "video": "video_researcher_and_renderer_engineer",
-            "member_support": "member_support_specialist",
-            "billing": "billing_compliance_reviewer",
-            "general": "master_concierge_review"
-        }[issue["domain"]]
+        ISSUE_ROUTE_POLICY[issue["domain"]]["route_key"]
         for issue in normalized_issues
     }) or ["master_concierge_review"]
 
