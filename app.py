@@ -1322,7 +1322,12 @@ class Handler(BaseHTTPRequestHandler):
                 try:
                     coordinator_work_orders.initialize()
                     metrics = coordinator_work_orders.PostgresWorkOrderStore().metrics()
-                    self.json_response(200, {"queue": metrics, "persistence": "postgres"})
+                    self.json_response(200, {
+                        "queue": metrics,
+                        "persistence": "postgres",
+                        "worker_capabilities": coordinator_work_orders.capability_report(),
+                        "federation_worker": central_federation_worker.capability_report(),
+                    })
                 except Exception:
                     self.json_response(503, {"error": "Coordinator work-order queue status is unavailable"})
         elif path == "/api/admin/coordination/packages":
