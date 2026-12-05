@@ -1549,6 +1549,8 @@ class Handler(BaseHTTPRequestHandler):
                     "ephemeral": True
                 }
                 self.member_json_response(200, reply)
+            except concierge_coordination_ai.CoordinationError as exc:
+                self.member_json_response(400, {"error": str(exc)})
             except PermissionError as exc:
                 self.member_json_response(403, {"error": str(exc)})
             except model_gateway.ModelNotConfigured as exc:
