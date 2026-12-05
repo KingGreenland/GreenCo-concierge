@@ -1,11 +1,12 @@
-"""Mandatory lifecycle registration and self-reporting contract for GreenCo AI components.
+"""Mandatory lifecycle registration and self-reporting for every GreenCo AI component.
 
-Call submit() as soon as a component is created/loaded. It ensures the component
-exists in the registry before writing its first self-report. Call it again when
-operational state, location, or activity changes. Reports are claims by the
-component and must not be treated as proof of independent execution.
+Components register on load/creation and use track_activity() around work functions.
+Reports are component claims and are not proof of independent execution.
 """
 from __future__ import annotations
+
+from functools import wraps
+import inspect
 
 
 def submit(
@@ -20,13 +21,7 @@ def submit(
     evidence="component self-report",
     registration=None,
 ):
-    """Register first if needed, then persist the component's current status.
-
-    New AI modules should supply registration metadata:
-    {name, role, domain, version, module_ref, capabilities}.
-    Existing components remain compatible and receive conservative fallback
-    metadata if they call this helper before explicit registration.
-    """
+    """Register first if needed, then persist the component's current self-report."""
     import greenco_ai_registry
 
     metadata = dict(registration or {})
@@ -67,7 +62,7 @@ def report_activity(
     evidence="component activity update",
     registration=None,
 ):
-    """Update the registry when a component starts, changes, or finishes work."""
+    """Persist a status/location/activity transition in the AI registry."""
     return submit(
         ai_id,
         operational_state=operational_state,
@@ -79,3 +74,57 @@ def report_activity(
         evidence=evidence,
         registration=registration,
     )
+
+
+def track_activity(ai_id, *, registration, working_as, location):
+    """Decorator that records busy -> idle, or degraded on an execution error.
+
+    Registry failures never break the wrapped AI's actual task. They are surfaced
+    in application logs; the core function still executes.
+    """
+    def report(state, activity, evidence):
+        try:
+            report_activity(
+                ai_id,
+                operational_state=state,
+                current_location=location,
+                current_activity=activity,
+                evolution_state="evolving",
+                implementation_state="partially_functional",
+                evidence=evidence,
+                registration=registration,
+            )
+        except Exception as exc:
+            print("GreenCo AI activity report failed for %s: %s" % (ai_id, type(exc).__name__))
+
+    def decorate(function):
+        label = "%s.%s" % (location, function.__name__)
+        if inspect.iscoroutinefunction(function):
+            @wraps(function)
+            async def async_wrapper(*args, **kwargs):
+                report("busy", "Executing %s" % function.__name__, "Function invocation started")
+                try:
+                    result = await function(*args, **kwargs)
+                except Exception as exc:
+                    report("degraded", "%s failed (%s)" % (function.__name__, type(exc).__name__),
+                           "Function invocation raised an exception")
+                    raise
+                report("idle", "Completed %s; waiting for next assignment" % function.__name__,
+                       "Function invocation completed")
+                return result
+            return async_wrapper
+
+        @wraps(function)
+        def sync_wrapper(*args, **kwargs):
+            report("busy", "Executing %s" % function.__name__, "Function invocation started")
+            try:
+                result = function(*args, **kwargs)
+            except Exception as exc:
+                report("degraded", "%s failed (%s)" % (function.__name__, type(exc).__name__),
+                       "Function invocation raised an exception")
+                raise
+            report("idle", "Completed %s; waiting for next assignment" % function.__name__,
+                   "Function invocation completed")
+            return result
+        return sync_wrapper
+    return decorate
