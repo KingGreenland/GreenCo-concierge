@@ -962,6 +962,55 @@ class ConciergeHTTPTests(unittest.TestCase):
             status, _, body = self.post("/api/admin/coordination/packages", payload)
         self.assertEqual(status, 401)
 
+    def test_admin_can_inspect_coordinator_network(self):
+        network = {"coordinator_count": 1, "active_count": 1, "recommendations": []}
+        with (
+            patch.object(Handler, "authorized", return_value=True),
+            patch.object(app.concierge_coordination_ai, "evaluate_coordination_network", return_value=network),
+        ):
+            status, _, body = self.get("/api/admin/coordination/network")
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body), network)
+
+    def test_coordinator_capacity_metrics_require_admin_and_validate_report(self):
+        node = {"coordinator_id": "node-1", "status": "active", "tested_capacity": 20}
+        payload = {"coordinator_id": "11111111-1111-4111-8111-111111111111", "metrics": {
+            "tested_capacity": 20, "active_workloads": 10, "queued_workloads": 0,
+            "p95_latency_ms": 300, "success_rate": 0.995, "quality_score": 0.99, "error_rate": 0.005
+        }}
+        with (
+            patch.object(Handler, "same_origin_request", return_value=True),
+            patch.object(Handler, "authorized", return_value=True),
+            patch.object(app.concierge_coordination_ai, "record_coordinator_capacity", return_value=node) as record,
+        ):
+            status, _, body = self.post("/api/admin/coordination/metrics", payload)
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body)["coordinator"], node)
+        record.assert_called_once_with(payload["coordinator_id"], payload["metrics"])
+
+    def test_scale_request_is_protected_and_calls_network_manager(self):
+        result = {"request_id": "request-1", "status": "created", "runtime_mode": "logical_shared_process"}
+        payload = {
+            "requested_by": "program_creation_ai", "domain": "program_creation",
+            "reason": "Program planning workload exceeded safe capacity.",
+            "capacity_report": {"tested_capacity": 12, "active_workloads": 10, "queued_workloads": 2,
+                "p95_latency_ms": 500, "success_rate": 0.995, "quality_score": 0.99, "error_rate": 0.005},
+            "assigned_scopes": ["program_creation", "program_testing"]
+        }
+        with (
+            patch.object(Handler, "same_origin_request", return_value=True),
+            patch.object(Handler, "authorized", return_value=True),
+            patch.object(app.concierge_coordination_ai, "request_child_coordinator", return_value=result) as create,
+            patch("app.rate_limited", return_value=False),
+        ):
+            status, _, body = self.post("/api/admin/coordination/scale-request", payload)
+        self.assertEqual(status, 201)
+        self.assertEqual(json.loads(body), result)
+        create.assert_called_once_with(
+            payload["requested_by"], payload["domain"], payload["reason"],
+            payload["capacity_report"], payload["assigned_scopes"]
+        )
+
     def test_unknown_route_returns_404(self):
         with self.assertRaises(HTTPError) as error:
             urlopen(self.base_url + "/not-a-route", timeout=3)
