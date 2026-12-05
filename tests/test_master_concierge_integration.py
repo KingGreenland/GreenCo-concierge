@@ -93,14 +93,14 @@ class MasterConciergeIntegrationTests(unittest.TestCase):
     def test_claim_requires_durable_store_and_valid_worker_identity(self):
         with patch.dict(os.environ, {"MASTER_TASK_STORE_ENABLED": "false", "DATABASE_URL": ""}, clear=True):
             with self.assertRaises(master_concierge.MasterOrchestrationError):
-                master_concierge.claim_next_task("worker-1")
+                master_concierge.claim_next_stage("intake", "worker-1")
         with self.assertRaises(master_concierge.MasterOrchestrationError):
-            master_concierge.claim_next_task("")
+            master_concierge.claim_next_stage("intake", "")
 
     def test_worker_completion_requires_structured_result(self):
         with patch.dict(os.environ, {"MASTER_TASK_STORE_ENABLED": "false", "DATABASE_URL": ""}, clear=True):
             with self.assertRaises(master_concierge.MasterOrchestrationError):
-                master_concierge.complete_task("task", "worker", "not-a-dict")
+                master_concierge.complete_stage("task", "intake", "worker", "not-a-dict")
 
 
 if __name__ == "__main__":
