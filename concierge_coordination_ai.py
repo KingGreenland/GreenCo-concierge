@@ -36,7 +36,7 @@ MAX_SOURCES = 40
 MAX_ISSUES = 40
 MAX_CLAIMS = 100
 MAX_TEXT = 12000
-COORDINATOR_DOMAINS = {"general", "security", "software", "program_creation", "research", "operations", "video", "member_support", "billing"}
+COORDINATOR_DOMAINS = {"general", "security", "software", "program_creation", "research", "operations", "video", "member_support", "billing", "finance", "investment", "payments", "infrastructure", "identity", "creator", "engineering", "manufacturing", "legal", "testing"}
 TRUSTED_SCALE_REQUESTERS = {"coordination_ai", "master_concierge"}
 MAX_COORDINATORS = 24
 MAX_CHILDREN_PER_PARENT = 8
@@ -49,7 +49,7 @@ ALLOWED_SOURCE_TYPES = {
     "specialist_ai", "system_status", "test_result", "other"
 }
 ALLOWED_SEVERITIES = {"critical", "high", "medium", "low", "informational"}
-ALLOWED_DOMAINS = {"general", "security", "software", "program_creation", "research", "operations", "video", "member_support", "billing"}
+ALLOWED_DOMAINS = {"general", "security", "software", "program_creation", "research", "operations", "video", "member_support", "billing", "finance", "investment", "payments", "infrastructure", "identity", "creator", "engineering", "manufacturing", "legal", "testing"}
 
 
 class CoordinationError(ValueError):
@@ -77,6 +77,26 @@ ISSUE_ROUTE_POLICY = {
                        "capabilities": ["intent_classification", "session_context"], "adapter_domain": None},
     "billing": {"role": "Billing/compliance reviewer", "candidate_ai_id": None,
                 "capabilities": ["billing_compliance", "transaction_reconciliation"], "adapter_domain": None},
+    "finance": {"role": "Finance analyst / simulation reviewer", "candidate_ai_id": None,
+                "capabilities": ["financial_analysis", "simulation_audit", "risk_reporting"], "adapter_domain": None},
+    "investment": {"role": "Investment research and risk reviewer", "candidate_ai_id": None,
+                   "capabilities": ["market_research", "paper_simulation", "risk_controls"], "adapter_domain": None},
+    "payments": {"role": "Payments integration and compliance reviewer", "candidate_ai_id": None,
+                 "capabilities": ["payment_rail_review", "webhook_validation", "payout_reconciliation"], "adapter_domain": None},
+    "infrastructure": {"role": "Infrastructure / database operations reviewer", "candidate_ai_id": None,
+                       "capabilities": ["database_health", "deployment_review", "network_diagnostics"], "adapter_domain": None},
+    "identity": {"role": "Identity and access-control reviewer", "candidate_ai_id": None,
+                "capabilities": ["authentication_review", "authorization_audit", "session_security"], "adapter_domain": None},
+    "creator": {"role": "Creator Studio specialist", "candidate_ai_id": None,
+                "capabilities": ["asset_creation", "creator_workflow_review"], "adapter_domain": None},
+    "engineering": {"role": "Engineering design reviewer", "candidate_ai_id": None,
+                    "capabilities": ["engineering_analysis", "design_verification"], "adapter_domain": None},
+    "manufacturing": {"role": "Manufacturing and plant-systems reviewer", "candidate_ai_id": None,
+                      "capabilities": ["process_design", "plant_safety", "automation_review"], "adapter_domain": None},
+    "legal": {"role": "Legal and regulatory review", "candidate_ai_id": None,
+              "capabilities": ["jurisdiction_review", "terms_review", "compliance_check"], "adapter_domain": None},
+    "testing": {"role": "Quality assurance and test reviewer", "candidate_ai_id": None,
+                "capabilities": ["regression_testing", "acceptance_testing", "evidence_validation"], "adapter_domain": None},
 }
 MASTER_ROUTE_AI_ID = "greenco-master-concierge"
 CONFIGURED_ADAPTER_DOMAINS = {"research", "software", "video"}
