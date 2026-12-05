@@ -895,7 +895,7 @@ class ConciergeHTTPTests(unittest.TestCase):
                 "assigned": True, "coordinator_id": "00000000-0000-0000-0000-000000000001",
                 "workload_id": "test-package", "master_retains_authority": True
             }) as route_workload,
-            patch.object(app.coordinator_governance, "record_performance") as record_performance,
+            patch.object(app.coordinator_governance, "finish_workload") as finish_workload,
             patch.object(app.model_gateway, "generate_concierge_reply", return_value=expected) as generate,
             patch("app.rate_limited", return_value=False),
         ):
@@ -909,7 +909,7 @@ class ConciergeHTTPTests(unittest.TestCase):
         route_workload.assert_called_once()
         self.assertEqual(route_workload.call_args.kwargs["member_id"], "member-test")
         self.assertTrue(result["coordination"]["master_remains_final_answer_authority"])
-        record_performance.assert_called_once()
+        finish_workload.assert_called_once()
 
     def test_admin_can_run_coordinator_with_specialist_handoff(self):
         package = {"package_id": "coord-test", "kind": "greenco_master_concierge_intelligence_package"}
