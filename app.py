@@ -55,6 +55,7 @@ import secure_concierge_transport
 import central_federation_worker
 import finance_data
 import concierge_evolution_coordinator
+import concierge_coordination_ai
 import concierge_ai_bridge
 from dataclasses import asdict
 from program_creation_ai import ProgramRequestError, ProgramSafetyBlock, build_program_request, create_program_plan
@@ -1535,7 +1536,18 @@ class Handler(BaseHTTPRequestHandler):
                 if not isinstance(payload, dict):
                     self.member_json_response(400, {"error": "A valid concierge message is required"})
                     return
-                reply = model_gateway.generate_concierge_reply(payload)
+                coordination_package = concierge_coordination_ai.build_chat_package(
+                    payload.get("message", ""), payload.get("history", [])
+                )
+                reply = model_gateway.generate_concierge_reply(
+                    payload, coordination_package=coordination_package
+                )
+                reply["coordination"] = {
+                    "package_id": coordination_package["package_id"],
+                    "status": coordination_package["status"],
+                    "source_count": coordination_package["executive_brief"]["source_count"],
+                    "ephemeral": True
+                }
                 self.member_json_response(200, reply)
             except PermissionError as exc:
                 self.member_json_response(403, {"error": str(exc)})
