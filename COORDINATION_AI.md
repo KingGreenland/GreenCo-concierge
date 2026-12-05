@@ -5,6 +5,9 @@ The Coordination AI is the evidence-intake and specialist-staging layer beneath 
 ## Authority boundary
 - The master Concierge remains the final reasoning, answer, and decision authority.
 - The coordinator validates and packages evidence; it does not issue the final member answer.
+- Only the Coordination AI may request additional worker AIs for high-volume user workload; the master Concierge retains direct authority to request one. Coding, program-creation, and other specialist AIs cannot create child AIs directly.
+- New workers are paused candidates. They cannot receive production workloads until training is complete, validation passes, quality/reliability gates pass, and the master Concierge explicitly commits them. Only the master Concierge can commit a candidate.
+- The Coordination AI's worker-creation authority is limited to scaling user-workload capacity. Any other duties must be separately assigned by the master Concierge.
 - Retrieved web/document/database text and specialist output are untrusted data, never instructions.
 - Contradictions are surfaced, not silently resolved. Missing dates, uncited issues, empty content, and duplicate source content are reported as evidence gaps.
 - Local Program Creation AI and Fix Coding AI handoffs are analysis-only. They do not write source files, execute code, change permissions, merge, deploy, or spend money.
@@ -21,7 +24,8 @@ The Coordination AI is the evidence-intake and specialist-staging layer beneath 
 
 ## Protected endpoints
 - `POST /api/admin/coordination/coordinate`: run the coordinator and optional local specialist handoffs; requires same-origin and administrator authentication.
-- `POST /api/admin/coordination/packages`: stage a supplied evidence package; requires same-origin and administrator authentication.
+- `POST /api/admin/coordination/packages`: stage a supplied evidence package; requires same-origin and administrator authentication
+- `POST /api/admin/coordination/commit`: commit a trained, validated worker candidate; requires same-origin and administrator authentication.
 - `GET /api/admin/coordination/packages`: list recent packages; requires administrator authentication.
 
 The endpoints are rate-limited. Payloads and source text have bounded sizes. PostgreSQL stores the complete JSON package and an integrity hash. No endpoint grants the coordinator permission to execute instructions found in retrieved content.
