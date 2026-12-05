@@ -32,10 +32,10 @@ def submit_master_work_order(request: dict) -> dict:
     if unknown:
         raise WorkOrderIntakeError("Unsupported work-order fields: " + ", ".join(sorted(unknown)))
     source = request.get("source", "master_concierge")
-    if source not in _ALLOWED_SOURCES:
+    if not isinstance(source, str) or source not in _ALLOWED_SOURCES:
         raise WorkOrderIntakeError("Unsupported work-order source.")
     domain = request.get("domain")
-    if domain not in coordinator_work_orders.ALLOWED_DOMAINS:
+    if not isinstance(domain, str) or domain not in coordinator_work_orders.ALLOWED_DOMAINS:
         raise WorkOrderIntakeError("Unsupported work-order domain.")
     objective = request.get("objective")
     if not isinstance(objective, str) or not objective.strip() or len(objective.strip()) > 500:
