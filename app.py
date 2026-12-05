@@ -58,6 +58,7 @@ import concierge_evolution_coordinator
 import concierge_coordination_ai
 import coordinator_governance
 import coordinator_work_orders
+import coordinator_intake
 import concierge_ai_bridge
 from dataclasses import asdict
 from program_creation_ai import ProgramRequestError, ProgramSafetyBlock, build_program_request, create_program_plan
@@ -1224,6 +1225,33 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlparse(self.path).path.rstrip("/")
+        if path == "/api/admin/coordination/work-orders":
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            if not database.database_url():
+                self.json_response(503, {"error": "Coordinator work-order database is not configured"})
+                return
+            if rate_limited(self.client_address[0], bucket_name="coordination-work-order-intake", maximum=20):
+                self.json_response(429, {"error": "Work-order intake limit reached"})
+                return
+            payload = self.read_json(16000)
+            if not isinstance(payload, dict):
+                self.json_response(400, {"error": "A valid work-order object is required"})
+                return
+            try:
+                work_order = coordinator_intake.submit_master_work_order(payload)
+                self.json_response(201, {"work_order": work_order, "durably_queued": True})
+            except coordinator_intake.WorkOrderIntakeError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except coordinator_work_orders.WorkOrderError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception:
+                self.json_response(503, {"error": "Coordinator could not persist the work order"})
+            return
         if path == "/api/admin/coordination/coordinate":
             if not self.same_origin_request():
                 self.json_response(403, {"error": "Cross-origin request rejected"})
