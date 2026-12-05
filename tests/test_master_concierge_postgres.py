@@ -25,11 +25,13 @@ class MasterConciergePostgresTests(unittest.TestCase):
                 # A second worker cannot exceed the coordinator's one-task limit.
                 self.assertIsNone(master_concierge.claim_next_stage("intake", "worker-b"))
 
-                # Simulate worker loss/failure; another worker receives the requeued stage.
-                self.assertEqual(
-                    master_concierge.fail_stage(task_id, "intake", "worker-a", "simulated worker failure"),
-                    "staged",
-                )
+                # Expire a worker lease; a different worker must be able to take over.
+                with database.connection() as conn:
+                    conn.execute("""
+                        UPDATE master_concierge_task_stages
+                        SET lease_until = NOW() - INTERVAL '1 second'
+                        WHERE task_id = %s AND coordinator = 'intake'
+                    """, (task_id,))
                 reassigned = master_concierge.claim_next_stage("intake", "worker-b")
                 self.assertIsNotNone(reassigned)
                 self.assertEqual(reassigned["task_id"], task_id)
@@ -37,7 +39,20 @@ class MasterConciergePostgresTests(unittest.TestCase):
                     task_id, "intake", "worker-b", {"review_status": "accepted"}
                 ))
 
-                for coordinator in ("research", "safety", "synthesis"):
+                # An explicit coordinator failure requeues only that stage.
+                research = master_concierge.claim_next_stage("research", "worker-a")
+                self.assertIsNotNone(research)
+                self.assertEqual(
+                    master_concierge.fail_stage(task_id, "research", "worker-a", "simulated worker failure"),
+                    "staged",
+                )
+                reassigned_research = master_concierge.claim_next_stage("research", "worker-b")
+                self.assertIsNotNone(reassigned_research)
+                self.assertTrue(master_concierge.complete_stage(
+                    task_id, "research", "worker-b", {"review_status": "test_completed"}
+                ))
+
+                for coordinator in ("safety", "synthesis"):
                     stage = master_concierge.claim_next_stage(coordinator, "worker-b")
                     self.assertIsNotNone(stage)
                     self.assertEqual(stage["task_id"], task_id)
@@ -50,7 +65,7 @@ class MasterConciergePostgresTests(unittest.TestCase):
                 self.assertEqual(len(record["stages"]), 4)
                 self.assertTrue(all(stage["status"] == "completed" for stage in record["stages"]))
                 metrics = {row["coordinator"]: row for row in master_concierge.coordinator_performance()}
-                self.assertGreaterEqual(metrics["intake"]["failed_count"], 1)
+                self.assertGreaterEqual(metrics["research"]["failed_count"], 1)
                 self.assertGreaterEqual(metrics["intake"]["completed_count"], 1)
                 self.assertGreaterEqual(metrics["research"]["completed_count"], 1)
             finally:
