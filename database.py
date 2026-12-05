@@ -540,7 +540,12 @@ def reserve_coordinator_workload(coordinator_id, domain, scope=None):
             UPDATE concierge_coordinator_nodes
             SET active_workloads = active_workloads + 1, updated_at = NOW()
             WHERE coordinator_id = %s AND status = 'active'
-              AND active_workloads < tested_capacity
+              AND active_workloads < LEAST(
+                  tested_capacity,
+                  COALESCE((SELECT max_active_workloads FROM concierge_coordinator_governance
+                            WHERE concierge_coordinator_governance.coordinator_id = concierge_coordinator_nodes.coordinator_id),
+                           tested_capacity)
+              )
             RETURNING coordinator_id
             """,
             (coordinator_id,),
