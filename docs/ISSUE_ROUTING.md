@@ -11,6 +11,7 @@ Every issue accepted by `concierge_coordination_ai.assemble_package()` receives 
 - `required_capabilities`: skills needed to handle the issue; these are routing requirements, not proof that a component has them.
 - `work_order_domain`: domain label to use when creating a structured work order.
 - `adapter_configured_in_code`: indicates that a code adapter exists for the domain; it does not prove that the worker is running or that the adapter meets every required capability.
+- Work-order claims now require a non-empty capability declaration, a full subset match against the selected adapter's capabilities, and the adapter's mandatory minimum capability set.
 - `worker_runtime_verified`: remains false until a live worker heartbeat/dispatch is independently observed.
 - `dispatch_status`: remains `not_dispatched` in evidence packages. Package assembly does not dispatch work.
 - `routing_status`: `specialist_candidate_unverified` or `master_review_required`.
@@ -24,11 +25,11 @@ The package also includes `issue_routes` and a `routing_summary` so the administ
 |---|---|---|
 | general | Master Concierge | Master review |
 | security | Security reviewer | No registered security specialist or worker adapter |
-| software | Software/code specialist | Software adapter exists for supervised training assignments; not a general code-repair worker |
+| software | Software/code specialist | Adapter is registered only when supervised training is enabled; it accepts baseline training work only, not general code repair |
 | program_creation | Program creation specialist | No registered specialist worker adapter |
 | research | GreenCo Coordination AI | Advisory/evidence staging; runtime worker must still be verified |
 | operations | GreenCo Master Control | Advisory control component; not an independent operations worker |
-| video | Video Evolution worker | Adapter client exists; remote worker availability must be verified |
+| video | Video Evolution worker | Adapter is registered only when the HTTPS worker URL and secret are configured; no claim occurs without its required video capabilities |
 | member_support | GreenCo Conversation AI | Context support only; no separate member-support worker |
 | billing | Billing/compliance reviewer | No registered specialist worker adapter |
 | finance | Finance analyst / simulation reviewer | No registered finance specialist or simulation worker |
@@ -49,7 +50,11 @@ The package also includes `issue_routes` and a `routing_summary` so the administ
 - Unverified or unsupported specialist routes stay with the Master Concierge for review.
 - Work-order approval gates remain in force. A route is not an approval to execute, spend, change permissions, merge, or deploy.
 - The coordinator worker is not considered deployed merely because the queue or adapters exist. Its explicit runtime enablement and live dispatch evidence are required.
-- Required capabilities are currently recorded but are not yet enforced during adapter selection; the queue capability report calls this out as an open implementation gap.
+- Required capabilities are enforced before a work order is claimed. Empty capability lists, unsupported capability combinations, and jobs missing an adapter's mandatory minimum capabilities remain queued for Master review.
+- The research discrepancy adapter requires `evidence_staging`, `conflict_detection`, and `discrepancy_assessment`.
+- The software adapter requires `supervised_training` and is enabled only by `GREENCO_COORDINATOR_TRAINING_ENABLED=true`.
+- The video adapter requires `video_quality_analysis` and `render_validation`, and is enabled only when its HTTPS endpoint and server-side secret are configured.
+- The coordinator poller runs as a daemon thread inside the web service when `GREENCO_COORDINATOR_WORKER_ENABLED=true`; a separate background-worker service is not currently deployed. Its runtime still requires a live heartbeat/dispatch check.
 
 
 ## Expanded issue domains
