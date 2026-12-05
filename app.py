@@ -4145,7 +4145,7 @@ class Handler(BaseHTTPRequestHandler):
         if not name or not email or not interest or not message:
             self.json_response(400, {"error": "Please complete all required fields."})
             return
-        if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
+        if not email_validation.is_valid_email(email):
             self.json_response(400, {"error": "Enter a valid email address."})
             return
         try:
