@@ -3,7 +3,7 @@ name: GreenCo Concierge tests
 on:
   workflow_dispatch:
   push:
-    branches: ['main']
+    branches: ['main', 'feature/concierge-evolution-coordinator']
   pull_request:
     branches: ['main', 'integration/**', 'feature/concierge-evolution-coordinator']
     types: [opened, synchronize, reopened]
