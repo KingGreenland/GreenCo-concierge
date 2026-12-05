@@ -1,0 +1,132 @@
+"""GreenCo-owned deterministic reasoning core.
+
+This is a transparent symbolic planning engine, not an LLM. It decomposes requests,
+extracts explicit constraints and unknowns, drafts an ordered plan, flags risks,
+and supplies verification checks. It never executes actions or grants permissions.
+"""
+from __future__ import annotations
+
+import re
+from typing import Any
+
+VERSION = "greenco-reasoning-core/0.1.0"
+MAX_INPUT = 1200
+MAX_CONSTRAINTS = 6
+
+_CONSTRAINT_PATTERNS = (
+    (r"\b(within|under|below|less than|no more than|maximum|max)\b[^,.;!?]{0,100}", "limit"),
+    (r"\b(over|above|at least|minimum|min)\b[^,.;!?]{0,100}", "minimum"),
+    (r"\b(without|do not|don't|never|avoid|exclude)\b[^,.;!?]{0,100}", "prohibition"),
+    (r"\b(only|must|require|required|needs? to)\b[^,.;!?]{0,100}", "requirement"),
+    (r"\b(by|before|deadline|due)\b[^,.;!?]{0,100}", "time"),
+    (r"\b(using|with|via|through)\b[^,.;!?]{0,100}", "method"),
+)
+
+def _sentences(text: str) -> list[str]:
+    return [part.strip(" \t\n-") for part in re.split(r"(?<=[.!?])\s+|\n+", text) if part.strip()]
+
+def _unique(items: list[str], limit: int) -> list[str]:
+    seen, out = set(), []
+    for item in items:
+        key = item.casefold()
+        if key not in seen:
+            seen.add(key)
+            out.append(item)
+        if len(out) >= limit:
+            break
+    return out
+
+def analyze(message: str, conversation: Any = None) -> dict:
+    """Return a bounded, inspectable reasoning plan for an arbitrary user request."""
+    if not isinstance(message, str) or not message.strip() or len(message) > MAX_INPUT:
+        return {"status": "invalid", "engine": VERSION, "error": "Message must contain 1–1,200 characters."}
+
+    text = message.strip()
+    sentences = _sentences(text)
+    goal = sentences[0][:240] if sentences else text[:240]
+
+    constraints = []
+    for pattern, kind in _CONSTRAINT_PATTERNS:
+        for match in re.finditer(pattern, text, flags=re.I):
+            phrase = re.sub(r"\s+", " ", match.group(0)).strip(" ,.;")
+            if phrase:
+                constraints.append({"type": kind, "text": phrase[:140]})
+    seen_constraints = set()
+    clean_constraints = []
+    for item in constraints:
+        key = item["text"].casefold()
+        if key not in seen_constraints:
+            seen_constraints.add(key)
+            clean_constraints.append(item)
+    clean_constraints = clean_constraints[:MAX_CONSTRAINTS]
+
+    unknowns = []
+    if re.search(r"\b(it|this|that|there|they|them)\b", text, re.I) and len(sentences) == 1:
+        unknowns.append("The referenced item or situation may need more context.")
+    if re.search(r"\b(best|better|optimize|cheapest|fastest|safest)\b", text, re.I):
+        unknowns.append("The evaluation criteria or trade-offs may need to be made explicit.")
+    if re.search(r"\b(build|create|develop|install|deploy|connect|integrate|fix|solve|design)\b", text, re.I):
+        unknowns.append("The required inputs, dependencies, and acceptance criteria must be confirmed before implementation.")
+    if not clean_constraints:
+        unknowns.append("No explicit constraints were detected; assumptions should be confirmed before consequential work.")
+
+    verbs = []
+    for verb in ("understand", "research", "compare", "design", "build", "test", "verify", "deploy", "document"):
+        if re.search(r"\b" + verb + r"\w*\b", text, re.I):
+            verbs.append(verb)
+
+    plan = [
+        "Restate the desired outcome and identify what a successful result must demonstrate.",
+        "Separate facts supplied in the request from assumptions and missing information.",
+        "Check relevant dependencies, constraints, permissions, and available resources.",
+        "Compare feasible approaches against the stated objective and constraints.",
+        "Choose the lowest-risk viable approach and carry it out only within granted permissions.",
+        "Test the result against explicit acceptance checks; report failures and remaining uncertainty.",
+    ]
+    if "research" in verbs or re.search(r"\b(research|evidence|source|current|latest)\b", text, re.I):
+        plan[2] = "Gather relevant evidence from reliable sources and distinguish sourced facts from inference."
+    if "build" in verbs or "create" in verbs or "develop" in verbs:
+        plan[4] = "Implement a small, reversible version first; preserve the existing working version for rollback."
+    if "deploy" in verbs or "install" in verbs:
+        plan[4] = "Prepare the change in the development environment; deploy only after tests pass and the release target is authorized."
+
+    risks = [
+        "A plausible plan is not proof that the underlying facts or dependencies are correct.",
+        "No external action, code execution, purchase, payment, or deployment is performed by this reasoning core.",
+    ]
+    if re.search(r"\b(password|secret|api key|token|bank|payment|customer data)\b", text, re.I):
+        risks.append("The request may involve sensitive information; do not expose credentials or private customer/payment data.")
+    if re.search(r"\b(delete|overwrite|production|live|main branch|charge|transfer|purchase)\b", text, re.I):
+        risks.append("Potentially consequential changes require explicit authorization and a tested rollback path.")
+
+    checks = [
+        "The proposed steps directly address the stated goal.",
+        "Every detected constraint is reflected in the approach or called out as unresolved.",
+        "Assumptions and unknowns are visible rather than silently treated as facts.",
+        "The final result is tested and reported with evidence.",
+    ]
+    summary = (
+        "I interpreted your request as: " + goal +
+        "\n\nReasoning approach:\n" +
+        "\n".join(f"{i+1}. {step}" for i, step in enumerate(plan)) +
+        "\n\nConstraints detected:\n" +
+        ("\n".join(f"- [{item['type']}] {item['text']}" for item in clean_constraints) if clean_constraints else "- None detected.") +
+        "\n\nOpen questions / assumptions:\n" +
+        ("\n".join(f"- {item}" for item in unknowns) if unknowns else "- No obvious ambiguity detected by the rule checks.") +
+        "\n\nVerification checks:\n" +
+        "\n".join(f"- {item}" for item in checks) +
+        "\n\nLimitations: this is deterministic, inspectable symbolic reasoning—not a trained general-purpose language model. It can structure problem-solving, but it cannot independently establish truth or perform actions."
+    )
+    return {
+        "status": "reasoned",
+        "engine": VERSION,
+        "goal": goal,
+        "constraints": clean_constraints,
+        "unknowns": unknowns,
+        "plan": plan,
+        "risks": _unique(risks, 4),
+        "verification": checks,
+        "message": summary,
+        "actions": [],
+        "execution_performed": False,
+    }
