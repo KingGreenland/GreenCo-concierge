@@ -74,7 +74,7 @@ class MasterProgramCreation:
             objective=program_plan.request["description"],
             required_scope="code.propose",
             risk=classify_program_risk(
-                description=program_plan.request["description"],
+                description=(program_plan.request["description"] + " " + creator_plan.input_summary.get("description", "")),
                 data_sensitivity=program_plan.request["data_sensitivity"],
                 creator_mode=creator_plan.mode,
                 requested_integrations=program_plan.request["requested_integrations"],
