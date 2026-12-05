@@ -120,7 +120,7 @@ class MasterProgramCreationTests(unittest.TestCase):
         pipeline, runner, _ = self.build_pipeline()
         called = []
         pipeline.source_generator = lambda context: called.append(True) or (
-            "print('approved high-risk fixture')\\n"
+            "print('approved high-risk fixture')" + chr(10)
         )
         result = pipeline.create_and_test(
             self.brief(),
