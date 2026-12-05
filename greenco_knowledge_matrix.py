@@ -107,7 +107,7 @@ def register_source(*,canonical_url,title,publisher=None,source_type="reference"
     with database.connection() as c:
         row=c.execute("""INSERT INTO knowledge_sources(source_id,canonical_url,title,publisher,source_type,authority_level,jurisdiction_code,version_label,license_status,review_status,metadata)
 VALUES(%s::uuid,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb)
-ON CONFLICT(canonical_url,version_label) DO UPDATE SET title=EXCLUDED.title,publisher=EXCLUDED.publisher,updated_at=NOW()
+ON CONFLICT(canonical_url,version_label) DO UPDATE SET title=EXCLUDED.title,publisher=EXCLUDED.publisher,authority_level=EXCLUDED.authority_level,jurisdiction_code=EXCLUDED.jurisdiction_code,license_status=EXCLUDED.license_status,review_status=EXCLUDED.review_status,metadata=knowledge_sources.metadata || EXCLUDED.metadata,updated_at=NOW()
 RETURNING source_id::text AS source_id,review_status,license_status""",(sid,url,title,publisher,source_type,authority_level,jurisdiction_code,version_label,license_status,review_status,json.dumps(metadata or {}))).fetchone()
         c.execute("INSERT INTO knowledge_access_audit(actor,action,object_type,object_ref,details) VALUES('system','source_register','source',%s,%s::jsonb)",(row["source_id"],json.dumps({"url":url,"review_status":row["review_status"]})))
     return dict(row)
