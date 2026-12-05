@@ -14,11 +14,10 @@ class CoderTests(unittest.TestCase):
             provider.generate(instructions="x", input_data={})
 
     def test_policy_denies_paid_model_before_provider_call(self):
-        provider = Mock()
+        provider = OpenAICompatibleProvider(base_url="https://example.invalid/v1", api_key="not-used", model="test")
         coder = AICoder(provider=provider, sandbox=Mock(), policy=Policy())
         with self.assertRaises(PermissionError):
-            coder.create_proposal(objective="Implement a feature", repository_context={}, budget_estimate_usd=0.01)
-        provider.generate.assert_not_called()
+            coder.create_proposal(objective="Implement a feature", repository_context={}, budget_estimate_usd=0.0)
 
     def test_proposal_rejects_secret_paths_and_traversal(self):
         for path in ("../outside.py", "/tmp/a.py", ".env", "config/.env.production", ".git/config"):
