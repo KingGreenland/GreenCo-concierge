@@ -23,8 +23,6 @@ class TestDisposableSandboxRunner:
 
     def execute_python(self, source, *, on_created=None, should_cancel=None):
         self.source = source
-        if on_created:
-            on_created("disposable-fixture-sandbox")
         if should_cancel and should_cancel():
             return {"status": "cancelled", "exit_code": None, "output": "",
                     "network_policy": "deny-all", "guest_received_render_api_key": False,
@@ -39,7 +37,7 @@ class TestDisposableSandboxRunner:
             if self.fail:
                 return {"status": "failed", "exit_code": 1, "output": "fixture failure",
                         "network_policy": "deny-all", "guest_received_render_api_key": False,
-                        "sandbox_id": "disposable-fixture-sandbox", "deployment": "disabled"}
+                        "sandbox_id": None, "deployment": "disabled"}
             return {"status": "passed", "exit_code": exit_code, "output": output.getvalue(),
                     "network_policy": "deny-all", "guest_received_render_api_key": False,
                     "sandbox_id": "disposable-fixture-sandbox", "deployment": "disabled"}
