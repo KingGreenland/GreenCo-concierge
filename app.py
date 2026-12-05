@@ -1118,6 +1118,14 @@ class Handler(BaseHTTPRequestHandler):
                     self.json_response(200, concierge_coordination_ai.list_packages())
                 except Exception:
                     self.json_response(503, {"error": "Coordination package storage is unavailable"})
+        elif path == "/api/admin/coordination/network":
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+            else:
+                try:
+                    self.json_response(200, concierge_coordination_ai.evaluate_coordination_network())
+                except Exception:
+                    self.json_response(503, {"error": "Coordination network status is unavailable"})
         elif path == "/api/email/status":
             self.json_response(200, {"service": "greenmail", "address_domain": "greenmail.com", "address_format": "username@greenmail.com", "providers": email_service.provider_status(), "send_policy": "member_recipient_grant_and_explicit_send_and_cost_confirmation", "mailbox_access": False})
         elif path == "/api/games/platforms":
@@ -1195,6 +1203,51 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(400, {"error": str(exc)})
             except Exception:
                 self.json_response(503, {"error": "Coordination run could not be completed"})
+            return
+        if path == "/api/admin/coordination/metrics":
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            try:
+                payload = self.read_json(12000)
+                if not isinstance(payload, dict):
+                    raise concierge_coordination_ai.CoordinationError("A capacity report is required.")
+                node = concierge_coordination_ai.record_coordinator_capacity(
+                    payload.get("coordinator_id"), payload.get("metrics")
+                )
+                self.json_response(200, {"coordinator": node})
+            except concierge_coordination_ai.CoordinationError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception:
+                self.json_response(503, {"error": "Coordinator metrics could not be recorded"})
+            return
+        if path == "/api/admin/coordination/scale-request":
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            if rate_limited(self.client_address[0], bucket_name="coordination-scale", maximum=4):
+                self.json_response(429, {"error": "Coordinator scale request limit reached"})
+                return
+            try:
+                payload = self.read_json(16000)
+                if not isinstance(payload, dict):
+                    raise concierge_coordination_ai.CoordinationError("A coordinator creation request is required.")
+                result = concierge_coordination_ai.request_child_coordinator(
+                    payload.get("requested_by"), payload.get("domain"),
+                    payload.get("reason", ""), payload.get("capacity_report"),
+                    payload.get("assigned_scopes")
+                )
+                self.json_response(201, result)
+            except concierge_coordination_ai.CoordinationError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception:
+                self.json_response(503, {"error": "Coordinator creation could not be completed"})
             return
         if path == "/api/admin/coordination/packages":
             if not self.same_origin_request():
