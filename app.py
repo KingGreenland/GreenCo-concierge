@@ -2415,7 +2415,9 @@ class Handler(BaseHTTPRequestHandler):
                         "member_profile_accessed": member_profile_accessed,
                     },
                 }
-                result["master_orchestration"] = master_concierge.orchestrate(message, result)
+                result["master_orchestration"] = master_concierge.orchestrate(
+                    message, result, research_evidence=payload.get("research_evidence", [])
+                )
                 self.json_response(200, result)
             except (concierge_navigation.ConciergeCommandError, ValueError, master_concierge.MasterOrchestrationError) as exc:
                 self.json_response(400, {"error": str(exc)})
