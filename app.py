@@ -203,8 +203,12 @@ def run_program_sandbox_job(run_id, owner_email, artifact_id, source_text):
             sandbox_id=result.get("sandbox_id"), exit_code=result.get("exit_code"),
             output_text=(
                 result.get("output", "")
-                + "\n\nGreenCo Coder verification: "
-                + ("all required checks passed" if checks_passed else "; ".join(verification.details))
+                + "\n\nMaster coordination: " + coordinated.task_result.status
+                + "\nGreenCo Coder verification: "
+                + ("all required checks passed" if checks_passed else (
+                    "; ".join(verification.details) if verification
+                    else coordinated.task_result.summary
+                ))
             )[:64000],
         )
     except sandbox_runner.SandboxUnavailable as exc:
