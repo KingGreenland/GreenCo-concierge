@@ -62,6 +62,57 @@ class CoordinatorWorkerTests(unittest.TestCase):
         self.assertEqual(total, 1000)
         self.assertTrue(all(row["status"] == "completed" for row in rows))
 
+    def test_painted_trace_order_routes_correctly_amid_1000_other_orders(self):
+        # One visibly tagged trace ticket is mixed into a second 1,000-order backlog.
+        trace_id = "TRACE-GREENCO-ROUTE-0001"
+        rows = [job(i % 101, i, domain="software") for i in range(1000)]
+        trace = job(100, 1001, domain="research")
+        trace["objective"] = "PAINTED TRACE: verify research adapter destination"
+        trace["payload"] = {
+            "synthetic": True,
+            "trace_marker": trace_id,
+            "expected_destination": "research",
+        }
+        rows.append(trace)
+        route_log = []
+
+        def software_adapter(item):
+            route_log.append((item["work_order_id"], "software"))
+            return {"verified": True, "evidence_ref": "synthetic://software"}
+
+        def research_adapter(item):
+            route_log.append((item["work_order_id"], "research"))
+            return {
+                "verified": True,
+                "evidence_ref": "synthetic://trace/" + item["payload"]["trace_marker"],
+                "trace_marker": item["payload"]["trace_marker"],
+                "actual_destination": "research",
+            }
+
+        store = MemoryStore(rows)
+        worker = CoordinatorWorker(
+            store=store,
+            adapters={"software": software_adapter, "research": research_adapter},
+            max_concurrency=2,
+        )
+        totals = {"claimed": 0, "completed": 0}
+        while True:
+            result = worker.run_once(batch_size=100)
+            totals["claimed"] += result["claimed"]
+            totals["completed"] += result["completed"]
+            if result["claimed"] == 0:
+                break
+
+        trace_routes = [destination for work_id, destination in route_log
+                        if work_id == trace["work_order_id"]]
+        self.assertEqual(trace_routes, ["research"])
+        self.assertEqual(trace["status"], "completed")
+        self.assertEqual(trace["result"]["trace_marker"], trace_id)
+        self.assertEqual(trace["result"]["actual_destination"], "research")
+        self.assertEqual(totals["claimed"], 1001)
+        self.assertEqual(totals["completed"], 1001)
+        self.assertTrue(all(row["status"] == "completed" for row in rows))
+
     def test_approval_blocked_jobs_are_not_claimed(self):
         row = job(100, 1, requires_approval=True)
         store = MemoryStore([row])
