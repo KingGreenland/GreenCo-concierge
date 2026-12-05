@@ -8,6 +8,11 @@ class ConversationAITests(unittest.TestCase):
         self.assertGreaterEqual(len(ai.PROJECT_CORPUS_EXAMPLES), 100)
         self.assertGreater(ai.MODEL.trained_examples, len(ai.SEED_EXAMPLES))
 
+    def test_response_reports_project_corpus_training(self):
+        result = ai.respond("hello GreenCo")
+        self.assertGreaterEqual(result["training"]["project_corpus_examples"], 100)
+        self.assertEqual(result["training"]["external_model_calls"], 0)
+
     def test_greeting_is_understood(self):
         result = ai.respond("Hello there")
         self.assertEqual(result["understanding"]["intent"], "greeting")
