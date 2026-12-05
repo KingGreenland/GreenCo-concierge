@@ -44,6 +44,33 @@ class ConciergeHTTPTests(unittest.TestCase):
         connection.close()
         return result
 
+    def test_ai_status_log_requires_admin_authentication(self):
+        with (
+            patch.object(Handler, "same_origin_request", return_value=True),
+            patch.object(Handler, "authorized", return_value=False),
+        ):
+            status, _, body = self.get("/api/admin/ai-status")
+        self.assertEqual(status, 401)
+        self.assertIn("Administrator authentication required", json.loads(body)["error"])
+
+    def test_admin_can_read_ai_status_register_and_event_log(self):
+        expected_ais = [{"ai_id": "greenco-master-concierge", "availability": "available"}]
+        expected_events = [{"ai_id": "greenco-master-concierge", "event_type": "self_report"}]
+        with (
+            patch.object(Handler, "same_origin_request", return_value=True),
+            patch.object(Handler, "authorized", return_value=True),
+            patch("greenco_ai_registry.ensure_schema") as ensure_schema,
+            patch("greenco_ai_registry.list_ais", return_value=expected_ais),
+            patch("greenco_ai_registry.list_events", return_value=expected_events),
+        ):
+            status, _, body = self.get("/api/admin/ai-status")
+        result = json.loads(body)
+        self.assertEqual(status, 200)
+        self.assertEqual(result["ais"], expected_ais)
+        self.assertEqual(result["events"], expected_events)
+        self.assertIn("Self-reports are component claims", result["status_semantics"])
+        ensure_schema.assert_called_once()
+
     def test_concierge_handoff_requires_same_origin_and_member_session(self):
         with (
             patch.object(Handler, "same_origin_request", return_value=True),
