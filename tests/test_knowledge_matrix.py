@@ -61,6 +61,16 @@ class KnowledgeMatrixUnitTests(unittest.TestCase):
         self.assertEqual(len(inserts), 2)
         self.assertIn("document_status='active'", inserts[0][0])
 
+    def test_research_task_list_rejects_invalid_filters(self):
+        with self.assertRaises(matrix.KnowledgeMatrixError):
+            matrix.list_research_tasks(status="running")
+        with self.assertRaises(matrix.KnowledgeMatrixError):
+            matrix.list_research_tasks(limit=0)
+        with self.assertRaises(matrix.KnowledgeMatrixError):
+            matrix.list_research_tasks(limit=101)
+        with self.assertRaises(matrix.KnowledgeMatrixError):
+            matrix.list_research_tasks(limit=True)
+
     def test_worker_rejects_unknown_operation(self):
         with self.assertRaises(matrix.KnowledgeMatrixError):
             matrix.build_worker_adapter()({"work_order_id":"x","payload":{"operation":"execute_shell"}})
