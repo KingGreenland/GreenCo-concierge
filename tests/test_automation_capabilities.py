@@ -61,6 +61,16 @@ class CapabilityPlanningTests(unittest.TestCase):
         with self.assertRaisesRegex(capabilities.CapabilityRequestError, "credentials"):
             self.plan(target_systems=["api_key=abc123"])
 
+    def test_private_key_and_payment_secret_markers_are_rejected_without_regex(self):
+        for value in (
+            "-----BEGIN " * 30 + "PRIVATE KEY-----",
+            "access token = " + "x" * 24,
+            "sk_live_" + "A" * 32,
+        ):
+            with self.subTest(value=value[:40]):
+                with self.assertRaisesRegex(capabilities.CapabilityRequestError, "credentials"):
+                    self.plan(description=value)
+
     def test_invalid_source_mode_is_rejected(self):
         with self.assertRaises(capabilities.CapabilityRequestError):
             self.plan(source_mode="arbitrary_upload")
