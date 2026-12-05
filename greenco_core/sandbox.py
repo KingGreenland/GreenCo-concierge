@@ -6,6 +6,8 @@ Container networking is disabled and resource/privilege limits are applied.
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 import os
+import re
+import shlex
 import subprocess
 import tempfile
 from typing import Sequence
@@ -36,6 +38,10 @@ class DockerSandbox:
         self.image = image or os.getenv("GREENCO_CODER_SANDBOX_IMAGE", "")
         self.docker_binary = docker_binary
         self.timeout_seconds = timeout_seconds
+        if not re.fullmatch(r"[1-9][0-9]*(?:m|g)", memory):
+            raise ValueError("Memory limit must look like 768m or 2g")
+        if not re.fullmatch(r"[0-9]+(?:\\.[0-9]+)?", cpus):
+            raise ValueError("CPU limit must be numeric")
         self.memory = memory
         self.cpus = cpus
         if timeout_seconds < 1 or timeout_seconds > 900:
@@ -67,14 +73,21 @@ class DockerSandbox:
             raise RuntimeError("Sandbox disabled: configure an approved container image pinned by SHA-256 digest")
         with tempfile.TemporaryDirectory(prefix="greenco-coder-") as temp:
             root = Path(temp).resolve()
+            root.chmod(0o777)
             for relative, content in files.items():
                 validate_proposal_path(relative)
                 target = root.joinpath(*PurePosixPath(relative).parts)
                 target.parent.mkdir(parents=True, exist_ok=True)
+                parent = target.parent
+                while parent != root.parent:
+                    parent.chmod(0o777)
+                    if parent == root:
+                        break
+                    parent = parent.parent
                 if root not in target.resolve().parents:
                     raise ValueError("Proposal escaped sandbox workspace")
                 target.write_text(content, encoding="utf-8")
-            tests = tuple(self._run(root, tuple(command.split())) for command in test_commands)
+            tests = tuple(self._run(root, tuple(shlex.split(command))) for command in test_commands)
             security = self._run(root, security_command)
             dependencies = self._run(root, dependency_command)
             return SandboxReport(True, tests, security, dependencies)
