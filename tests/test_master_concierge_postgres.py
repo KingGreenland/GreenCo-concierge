@@ -49,6 +49,10 @@ class MasterConciergePostgresTests(unittest.TestCase):
                 self.assertEqual(record["status"], "completed")
                 self.assertEqual(len(record["stages"]), 4)
                 self.assertTrue(all(stage["status"] == "completed" for stage in record["stages"]))
+                metrics = {row["coordinator"]: row for row in master_concierge.coordinator_performance()}
+                self.assertGreaterEqual(metrics["intake"]["failed_count"], 1)
+                self.assertGreaterEqual(metrics["intake"]["completed_count"], 1)
+                self.assertGreaterEqual(metrics["research"]["completed_count"], 1)
             finally:
                 with database.connection() as conn:
                     conn.execute("DELETE FROM master_concierge_tasks WHERE task_id = %s", (task_id,))
