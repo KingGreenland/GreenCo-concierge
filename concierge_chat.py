@@ -3,6 +3,8 @@ import json
 import os
 import secrets
 import time
+import threading
+from collections import defaultdict, deque
 import urllib.error
 import urllib.request
 from http.cookies import SimpleCookie
@@ -12,6 +14,22 @@ import database
 SESSION_COOKIE = "greenco_chat_session"
 MAX_MESSAGE_CHARS = 4000
 MAX_HISTORY = 12
+CHAT_RATE_LOCK = threading.Lock()
+CHAT_RATE_BUCKETS = defaultdict(deque)
+
+
+def rate_limited(client_ip):
+    now = time.time()
+    with CHAT_RATE_LOCK:
+        bucket = CHAT_RATE_BUCKETS[client_ip]
+        while bucket and now - bucket[0] > 60:
+            bucket.popleft()
+        if len(bucket) >= 12:
+            return True
+        bucket.append(now)
+        return False
+
+
 SYSTEM_PROMPT = """You are GreenCo Concierge, an AI assistant for GreenCo Global.
 Be clear, practical, honest about uncertainty, and explain technical steps plainly.
 You may help with research, planning, writing, and software design. Do not claim to have
@@ -68,6 +86,17 @@ def initialize():
 
 
 def history(session_hash, limit=MAX_HISTORY):
+    with database.connection() as conn:
+        rows = conn.execute("""
+            SELECT role, content FROM (
+                SELECT id, role, content FROM concierge_chat_messages
+                WHERE session_hash = %s ORDER BY id DESC LIMIT %s
+            ) recent ORDER BY id ASC
+        """, (session_hash, limit)).fetchall()
+    return [{"role": row["role"], "content": row["content"]} for row in rows]
+
+
+def display_history(session_hash, limit=40):
     with database.connection() as conn:
         rows = conn.execute("""
             SELECT role, content FROM (
