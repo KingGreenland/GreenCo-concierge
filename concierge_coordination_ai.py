@@ -284,6 +284,52 @@ def _source_refs(value, known_ids):
     return value
 
 
+def coordinate_request(payload, *, persist=True):
+    """Run bounded local specialist analyses, then assemble their findings for the master."""
+    if not isinstance(payload, dict):
+        raise CoordinationError("A coordination request object is required.")
+    tasks = payload.get("specialist_tasks", [])
+    if not isinstance(tasks, list) or len(tasks) > 5:
+        raise CoordinationError("specialist_tasks must be a list with no more than 5 entries.")
+    specialist_findings = list(payload.get("specialist_findings", []))
+    if len(specialist_findings) + len(tasks) > MAX_ISSUES:
+        raise CoordinationError("Too many specialist findings.")
+    if tasks:
+        import concierge_ai_bridge
+        for index, task in enumerate(tasks):
+            if not isinstance(task, dict):
+                raise CoordinationError("Each specialist task must be an object.")
+            task_type = task.get("handoff_type")
+            if task_type not in {"program_plan", "code_review", "repair_plan"}:
+                raise CoordinationError("Unsupported local specialist task.")
+            try:
+                result = concierge_ai_bridge.dispatch_handoff(task)
+            except Exception as exc:
+                specialist_findings.append({
+                    "id": f"AI-FAILED-{index + 1}",
+                    "specialist": task_type,
+                    "finding": "The local specialist could not complete this analysis.",
+                    "confidence": 1,
+                    "source_ids": [],
+                    "limitations": type(exc).__name__
+                })
+                continue
+            specialist_findings.append({
+                "id": f"AI-{index + 1}",
+                "specialist": result.get("handoff", task_type),
+                "finding": json.dumps(result, ensure_ascii=False, sort_keys=True)[:MAX_TEXT],
+                "confidence": 3,
+                "source_ids": [],
+                "limitations": "Local deterministic specialist output; not independently source-verified. No source write, code execution, or deployment occurred."
+            })
+    prepared = dict(payload)
+    prepared.pop("specialist_tasks", None)
+    prepared["specialist_findings"] = specialist_findings
+    if persist:
+        return stage_package(prepared)
+    return assemble_package(prepared)
+
+
 def stage_package(payload):
     package = assemble_package(payload)
     import database
