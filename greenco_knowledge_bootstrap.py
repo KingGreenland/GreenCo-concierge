@@ -178,7 +178,7 @@ SUBJECT_RESEARCH_TASKS = [
     ("operations_reliability", "Research site reliability and operations: service objectives, logs, metrics, traces, health monitoring, capacity, incidents, checkpoints, disaster recovery, maintenance, and continuity.", None, 80),
     ("customer_delivery", "Research customer delivery and support: discovery, requirements, acceptance, contracts, accessibility, onboarding, support, service levels, feedback, refunds, and customer data handling.", None, 70),
     ("greenco_domain", "Research GreenCo project-specific recycling, material recovery, robotics, modular manufacturing campus, energy systems, circularity, and off-world settlement concepts; distinguish owner assumptions from validated engineering.", None, 80),
-    ("law_compliance", "Research Pennsylvania-specific corporate administration, business registration, sales/use tax, employment, consumer protection, privacy, product compliance, and state licensing requirements using official Pennsylvania sources.", "US", 95),
+    ("law_compliance", "Research Pennsylvania-specific corporate administration, business registration, sales/use tax, employment, consumer protection, privacy, product compliance, and state licensing requirements using official Pennsylvania sources.", "US-PA", 95),
 ]
 
 
