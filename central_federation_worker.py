@@ -557,6 +557,8 @@ def capability_report():
         "runtime_secret_provider_interface": True,
         "environment_secret_adapter": True,
         "worker_default_enabled": False,
+        "worker_enabled_by_environment": os.environ.get(WORKER_ENABLED_ENV, "").strip().lower() == "true",
+        "worker_runtime_verified": False,
         "deployed_background_worker": False,
         "owner_admin_peer_registry": True,
         "live_peer_registration": False,
