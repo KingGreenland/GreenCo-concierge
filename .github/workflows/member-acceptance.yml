@@ -67,5 +67,9 @@ jobs:
         run: python -m unittest discover -s tests -p 'test_complaint_reporting_postgres.py' -v
       - name: Run PostgreSQL member artifact persistence tests
         run: python -m unittest discover -s tests -p 'test_member_artifacts_postgres.py' -v
+      - name: Run PostgreSQL Master Concierge queue and coordinator acceptance tests
+        env:
+          MASTER_TASK_STORE_ENABLED: 'true'
+        run: python -m unittest discover -s tests -p 'test_master_concierge_postgres.py' -v
       - name: Run member acceptance scenarios
         run: python -m unittest discover -s browser_acceptance -v
