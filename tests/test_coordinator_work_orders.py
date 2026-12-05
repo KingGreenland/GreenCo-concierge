@@ -70,7 +70,7 @@ class CoordinatorWorkerTests(unittest.TestCase):
         self.assertEqual(ALLOWED_DOMAINS, governance_domains)
         self.assertTrue({
             "finance", "investment", "payments", "infrastructure", "identity",
-            "creator", "engineering", "manufacturing", "legal", "testing"
+            "creator", "engineering", "manufacturing", "legal", "testing", "knowledge"
         }.issubset(ALLOWED_DOMAINS))
 
     def test_1000_synthetic_work_orders_are_priority_dispatched(self):
@@ -161,7 +161,7 @@ class CoordinatorWorkerTests(unittest.TestCase):
             report = capability_report()
         self.assertTrue(report["required_capabilities_enforced_before_claim"])
         self.assertTrue(report["adapter_minimum_capabilities_enforced"])
-        self.assertEqual(report["configured_adapter_domains"], ["research"])
+        self.assertEqual(report["configured_adapter_domains"], ["knowledge", "research"])
         self.assertEqual(
             report["adapter_capabilities"]["research"],
             ["evidence_staging", "conflict_detection", "discrepancy_assessment"],

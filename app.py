@@ -1392,6 +1392,33 @@ class Handler(BaseHTTPRequestHandler):
                     })
                 except Exception:
                     self.json_response(503, {"error": "Coordinator work-order queue status is unavailable"})
+        elif path == "/api/admin/knowledge/matrix":
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+            elif not database.database_url():
+                self.json_response(503, {"error": "Knowledge matrix database is not configured"})
+            else:
+                try:
+                    import greenco_knowledge_matrix
+                    self.json_response(200, greenco_knowledge_matrix.matrix_status())
+                except Exception:
+                    self.json_response(503, {"error": "Knowledge matrix status is unavailable"})
+        elif path == "/api/admin/knowledge/search":
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+            elif not database.database_url():
+                self.json_response(503, {"error": "Knowledge matrix database is not configured"})
+            else:
+                try:
+                    params = parse_qs(urlparse(self.path).query)
+                    query = params.get("q", [""])[0]
+                    jurisdiction = params.get("jurisdiction", [None])[0]
+                    import greenco_knowledge_matrix
+                    self.json_response(200, {"results": greenco_knowledge_matrix.search(query, jurisdiction_code=jurisdiction)})
+                except ValueError as exc:
+                    self.json_response(400, {"error": str(exc)})
+                except Exception:
+                    self.json_response(503, {"error": "Knowledge matrix search is unavailable"})
         elif path == "/api/admin/coordination/packages":
             if not self.authorized():
                 self.json_response(401, {"error": "Administrator authentication required"})
@@ -1538,6 +1565,35 @@ class Handler(BaseHTTPRequestHandler):
                 _COORDINATOR_WORKER_ENABLED.clear()
                 self.json_response(200, {"coordinator_control": coordinator_worker_control_status(),
                                          "message": "Coordinator deactivated; no new work will be claimed. Any current job may finish."})
+            return
+        if path == "/api/admin/coordination/work-orders/approve":
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            if not database.database_url():
+                self.json_response(503, {"error": "Coordinator work-order database is not configured"})
+                return
+            if rate_limited(self.client_address[0], bucket_name="coordination-work-order-approval", maximum=10):
+                self.json_response(429, {"error": "Work-order approval limit reached"})
+                return
+            payload = self.read_json(2000)
+            if not isinstance(payload, dict) or not isinstance(payload.get("work_order_id"), str):
+                self.json_response(400, {"error": "A work_order_id is required"})
+                return
+            try:
+                approved = coordinator_work_orders.PostgresWorkOrderStore().approve(payload["work_order_id"])
+                if not approved:
+                    self.json_response(404, {"error": "No approval-blocked work order matched that ID"})
+                else:
+                    self.json_response(200, {"approved": True, "work_order_id": payload["work_order_id"],
+                                             "message": "Work order approved and queued; execution still requires an active worker."})
+            except coordinator_work_orders.WorkOrderError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception:
+                self.json_response(503, {"error": "Work-order approval could not be recorded"})
             return
         if path == "/api/admin/coordination/work-orders":
             if not self.same_origin_request():

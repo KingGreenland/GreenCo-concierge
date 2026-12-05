@@ -15,7 +15,7 @@ from typing import Any, Callable
 
 import database
 
-ALLOWED_DOMAINS = {"general", "security", "software", "program_creation", "research", "operations", "video", "member_support", "billing", "finance", "investment", "payments", "infrastructure", "identity", "creator", "engineering", "manufacturing", "legal", "testing"}
+ALLOWED_DOMAINS = {"general", "security", "software", "program_creation", "research", "operations", "video", "member_support", "billing", "finance", "investment", "payments", "infrastructure", "identity", "creator", "engineering", "manufacturing", "legal", "testing", "knowledge"}
 STATUSES = {"queued", "processing", "blocked_approval", "completed", "retry_wait", "dead_letter"}
 MAX_PAYLOAD_BYTES = 64_000
 DEFAULT_LEASE_SECONDS = 180
@@ -288,11 +288,13 @@ class CoordinatorWorker:
             "research": {"evidence_staging", "conflict_detection", "discrepancy_assessment"},
             "software": {"supervised_training"},
             "video": {"video_quality_analysis", "render_validation"},
+            "knowledge": {"knowledge_matrix_index", "knowledge_retrieval", "research_task_intake"},
         }
         self.minimum_adapter_capabilities = {
             "research": {"discrepancy_assessment"},
             "software": {"supervised_training"},
             "video": {"video_quality_analysis", "render_validation"},
+            "knowledge": {"knowledge_matrix_index", "knowledge_retrieval", "research_task_intake"},
         }
         self.adapter_capabilities = {
             domain: set(values)
@@ -436,6 +438,11 @@ def build_default_adapters() -> dict[str, Callable[[dict], dict]]:
 
     adapters = {"research": assess_research_job}
 
+    # Knowledge operations are limited to reviewed-library indexing, lexical retrieval,
+    # research-task intake and status. This adapter does not fetch arbitrary URLs.
+    import greenco_knowledge_matrix
+    adapters["knowledge"] = greenco_knowledge_matrix.build_worker_adapter()
+
     # The software adapter is a narrowly scoped synthetic training worker,
     # not a general code-repair executor.
     if os.environ.get("GREENCO_COORDINATOR_TRAINING_ENABLED", "").strip().lower() == "true":
@@ -459,6 +466,7 @@ def build_default_adapters() -> dict[str, Callable[[dict], dict]]:
 def capability_report() -> dict:
     configured = {
         "research": ["evidence_staging", "conflict_detection", "discrepancy_assessment"],
+        "knowledge": ["knowledge_matrix_index", "knowledge_retrieval", "research_task_intake"],
     }
     if os.environ.get("GREENCO_COORDINATOR_TRAINING_ENABLED", "").strip().lower() == "true":
         configured["software"] = ["supervised_training"]

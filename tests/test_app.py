@@ -87,6 +87,30 @@ class ConciergeHTTPTests(unittest.TestCase):
                 else:
                     app._COORDINATOR_WORKER_ENABLED.clear()
 
+    def test_owner_can_approve_blocked_work_order(self):
+        with (
+            patch.object(Handler, "authorized", return_value=True),
+            patch.object(Handler, "same_origin_request", return_value=True),
+            patch.object(app.database, "database_url", return_value="postgresql://configured"),
+            patch.object(app.coordinator_work_orders.PostgresWorkOrderStore, "approve", return_value=True),
+        ):
+            status, _, body = self.post("/api/admin/coordination/work-orders/approve", {
+                "work_order_id": "00000000-0000-4000-8000-000000000001"
+            })
+        self.assertEqual(status, 200)
+        self.assertTrue(json.loads(body)["approved"])
+
+    def test_owner_can_read_knowledge_matrix_status(self):
+        expected = {"version": "greenco-knowledge-matrix/0.1.0", "database_schema": "initialized", "sources": 0}
+        with (
+            patch.object(Handler, "authorized", return_value=True),
+            patch.object(app.database, "database_url", return_value="postgresql://configured"),
+            patch("greenco_knowledge_matrix.matrix_status", return_value=expected),
+        ):
+            status, _, body = self.get("/api/admin/knowledge/matrix")
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body), expected)
+
     def test_health_is_degraded_when_database_is_up_but_master_registry_is_missing(self):
         with (
             patch.object(app, "report_deployment_health", return_value=False),
