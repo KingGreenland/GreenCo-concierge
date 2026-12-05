@@ -177,6 +177,25 @@ class CoordinatorGovernancePostgresTests(unittest.TestCase):
                 coordinator_id, headers, "POST", path, body
             )
 
+        revoked = governance.revoke_remote_credential(coordinator_id)
+        self.assertTrue(revoked["revoked"])
+        self.assertEqual(revoked["status"], "revoked")
+        next_timestamp = str(int(time.time()))
+        next_nonce = "postgres_nonce_after_revoke"
+        next_signature = governance.sign_remote_report(
+            token, "POST", path, next_timestamp, next_nonce, body
+        )
+        revoked_headers = {
+            "Authorization": "Bearer " + token,
+            "X-GreenCo-Timestamp": next_timestamp,
+            "X-GreenCo-Nonce": next_nonce,
+            "X-GreenCo-Signature": next_signature,
+        }
+        with self.assertRaises(PermissionError):
+            governance.authenticate_remote_report(
+                coordinator_id, revoked_headers, "POST", path, body
+            )
+
 
 if __name__ == "__main__":
     unittest.main()
