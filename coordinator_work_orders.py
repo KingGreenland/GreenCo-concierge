@@ -168,7 +168,8 @@ class PostgresWorkOrderStore:
             """, (work_id,)).fetchone()
         return row is not None
 
-    def claim_next(self, worker_id: str, domains: list[str], lease_seconds: int = DEFAULT_LEASE_SECONDS):
+    def claim_next(self, worker_id: str, domains: list[str], lease_seconds: int = DEFAULT_LEASE_SECONDS,
+                   capabilities_by_domain: dict[str, list[str]] | None = None):
         if not isinstance(lease_seconds, int) or not 15 <= lease_seconds <= 3600:
             raise WorkOrderError("lease_seconds must be between 15 and 3600.")
         if not domains or any(d not in ALLOWED_DOMAINS for d in domains):
@@ -190,6 +191,10 @@ class PostgresWorkOrderStore:
                     WHERE q.status IN ('queued','retry_wait')
                       AND q.next_attempt_at <= NOW()
                       AND q.domain = ANY(%s)
+                      AND (
+                        %s::jsonb IS NULL
+                        OR q.required_capabilities <@ COALESCE(%s::jsonb -> q.domain, '[]'::jsonb)
+                      )
                       AND NOT q.requires_approval
                       AND NOT EXISTS (
                         SELECT 1 FROM jsonb_array_elements_text(q.dependencies) dep(id)
@@ -210,7 +215,13 @@ class PostgresWorkOrderStore:
                 RETURNING q.work_order_id::text AS work_order_id, q.domain, q.objective,
                           q.priority, q.payload, q.required_capabilities,
                           q.attempts, q.max_attempts, q.lease_owner
-            """, (domains, worker, lease_seconds)).fetchone()
+            """, (
+                domains,
+                json.dumps(capabilities_by_domain) if capabilities_by_domain is not None else None,
+                json.dumps(capabilities_by_domain) if capabilities_by_domain is not None else None,
+                worker,
+                lease_seconds,
+            )).fetchone()
         return dict(row) if row else None
 
     def heartbeat(self, work_order_id: str, worker_id: str, lease_seconds: int = DEFAULT_LEASE_SECONDS) -> bool:
@@ -269,9 +280,20 @@ class PostgresWorkOrderStore:
 class CoordinatorWorker:
     """Dispatches only to explicitly registered adapters; payload is always untrusted data."""
 
-    def __init__(self, store=None, adapters=None, worker_id=None, max_concurrency=2):
+    def __init__(self, store=None, adapters=None, worker_id=None, max_concurrency=2,
+                 adapter_capabilities=None):
         self.store = store or PostgresWorkOrderStore()
         self.adapters = dict(adapters or {})
+        default_capabilities = {
+            "research": {"evidence_staging", "conflict_detection", "discrepancy_assessment"},
+            "software": {"supervised_training"},
+            "video": {"video_quality_analysis", "render_validation"},
+        }
+        self.adapter_capabilities = {
+            domain: set(values)
+            for domain, values in (adapter_capabilities or default_capabilities).items()
+            if isinstance(values, (list, tuple, set, frozenset))
+        }
         self.worker_id = worker_id or ("coordinator-" + uuid.uuid4().hex[:12])
         if isinstance(max_concurrency, bool) or not isinstance(max_concurrency, int) or not 1 <= max_concurrency <= 20:
             raise WorkOrderError("max_concurrency must be between 1 and 20.")
@@ -309,7 +331,14 @@ class CoordinatorWorker:
         # Claim with SKIP LOCKED before dispatch so a retry cannot be reclaimed
         # repeatedly in the same polling cycle. Multiple worker processes remain safe.
         for _ in range(min(batch_size, self.max_concurrency)):
-            job = self.store.claim_next(self.worker_id, domains)
+            capabilities_by_domain = {
+                domain: sorted(self.adapter_capabilities.get(domain, set()))
+                for domain in domains
+            }
+            job = self.store.claim_next(
+                self.worker_id, domains,
+                capabilities_by_domain=capabilities_by_domain,
+            )
             if not job:
                 break
             jobs.append(job)
@@ -421,9 +450,16 @@ def capability_report() -> dict:
         "model_weight_training": False,
         "configured_adapter_domains": ["research", "software", "video"],
         "domains_without_configured_adapter": sorted(ALLOWED_DOMAINS - {"research", "software", "video"}),
-        "required_capabilities_are_not_yet_enforced_by_adapter_selection": True,
-        "continuous_worker_deployed": False,
-        "status": "advisory_routing_available; worker_dispatch_requires_runtime_enablement_and_capability_matching",
+        "adapter_capabilities": {
+            "research": ["evidence_staging", "conflict_detection", "discrepancy_assessment"],
+            "software": ["supervised_training"],
+            "video": ["video_quality_analysis", "render_validation"],
+        },
+        "required_capabilities_enforced_before_claim": True,
+        "in_process_poller_enabled_by_environment": os.environ.get("GREENCO_COORDINATOR_WORKER_ENABLED", "").strip().lower() == "true",
+        "worker_runtime_verified": False,
+        "standalone_worker_service_deployed": False,
+        "status": "capability_filtered_queue; runtime heartbeat and adapter-specific health still require verification",
     }
 
 
