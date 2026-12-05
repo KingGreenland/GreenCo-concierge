@@ -32,3 +32,15 @@ Recheck official pricing, eligibility, settlement and return rules before releas
 
 ## 2027 FedNow notice (researched 2026-12-04)
 The FedNow 2027 fee schedule is published and effective 2027-01-01. Core origination/RFP charges remain $0.045/$0.01 at the participant level; the general $25 monthly participation fee is discounted to $0 in 2027. New statement-credit discounts are conditional on bank participant enablement, subscribed fraud/exception services and volume qualifications. These do not establish GreenCo's bank tariff or customer price. Source: https://www.frbservices.org/resources/service-fees/fednow-2027/.
+
+
+## Daily evidence refresh — 2026-12-05
+The dated research report `PAYMENT_RAIL_RESEARCH_2026-12-05.md` supersedes older fee examples where product pricing differs. Current comparisons distinguish Stripe ACH Direct Debit (0.8%, $5 cap), Stripe Instant Bank Payments (2.6% + $0.30), Stripe card (2.9% + $0.30), PayPal Expanded card (2.89% + $0.29), PayPal/Venmo wallet checkout (3.49% + $0.49), PayPal online ACH service (0.8%, $5 cap), and PayPal invoice Pay by Bank (1%, $10 cap). The two PayPal ACH products are not interchangeable.
+
+Apple Pay, Google Pay and Link should be treated as wallet interfaces with underlying funding-source pricing, not automatically assigned a separate wallet fee. Treasury network fees are bank-specific and must not be represented as the Federal Reserve or RTP participant tariff charged directly to GreenCo.
+
+Stripe stablecoin public pricing is flagged as 0.8% promotional through 2027-01-01 with +0.2 percentage points thereafter; no assumption that the offer applies to GreenCo until Stripe confirms product/account terms. PayPal Pay with Crypto is 1.5% on/after 2026-08-01. IBKR's detailed stablecoin FAQ lists a 0.35% first-$5,000 tier with $1 minimum, not a flat 0.3% assumption; network gas and 30-business-day withdrawal hold apply.
+
+Federal Reserve FedNow 2027 participant schedule is published and effective 2027-01-01. A Federal Register final rule published 2026-12-04 allows FedNow intermediaries effective 2027-01-04. Neither change guarantees GreenCo bank access or pricing.
+
+**Proposed 2026-12-05 routing refinement:** ACH is the cost-sensitive default only for eligible GreenCo service invoices after Stripe approval; instant bank payment is a convenience/faster-confirmation option, not the low-cost default. Routine treasury uses bank-originated ACH subject to actual bank pricing; urgent treasury may use RTP/FedNow with verified beneficiaries and human authorization. Customer brokerage funding remains direct to same-name customer accounts. Crypto acceptance remains disabled pending product-specific provider terms and legal/accounting review. No customer funds custody, account credentials, payout actions or trades are permitted.
