@@ -1,0 +1,361 @@
+"""Durable master-coordinator work-order queue and isolated module dispatcher.
+
+This queue records work; it never executes arbitrary payload text. Only explicitly
+registered Python adapters can receive jobs. Approval-gated work stays blocked.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import time
+import uuid
+from typing import Any, Callable
+
+import database
+
+ALLOWED_DOMAINS = {
+    "general", "security", "software", "program_creation", "research",
+    "operations", "video", "member_support", "billing",
+}
+STATUSES = {"queued", "processing", "blocked_approval", "completed", "retry_wait", "dead_letter"}
+MAX_PAYLOAD_BYTES = 64_000
+DEFAULT_LEASE_SECONDS = 180
+DEFAULT_MAX_ATTEMPTS = 6
+MAX_RETRY_SECONDS = 1800
+
+
+class WorkOrderError(ValueError):
+    """Invalid work-order data or worker configuration."""
+
+
+def _clean_text(value: Any, field: str, maximum: int, *, required: bool = True) -> str:
+    if not isinstance(value, str):
+        raise WorkOrderError(f"{field} must be text.")
+    value = value.strip()
+    if required and not value:
+        raise WorkOrderError(f"{field} is required.")
+    if len(value) > maximum:
+        raise WorkOrderError(f"{field} is too long.")
+    return value
+
+
+def _uuid(value: Any, field: str = "work_order_id") -> str:
+    try:
+        return str(uuid.UUID(str(value)))
+    except (TypeError, ValueError, AttributeError):
+        raise WorkOrderError(f"{field} must be a valid UUID.") from None
+
+
+def _json_object(value: Any, field: str) -> dict:
+    if not isinstance(value, dict):
+        raise WorkOrderError(f"{field} must be an object.")
+    try:
+        encoded = json.dumps(value, sort_keys=True, separators=(",", ":"))
+    except (TypeError, ValueError):
+        raise WorkOrderError(f"{field} must contain JSON-safe values.") from None
+    if len(encoded.encode("utf-8")) > MAX_PAYLOAD_BYTES:
+        raise WorkOrderError(f"{field} exceeds the size limit.")
+    return value
+
+
+def initialize() -> None:
+    database.initialize_once()
+    with database.connection() as conn:
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS concierge_work_orders (
+                work_order_id UUID PRIMARY KEY,
+                idempotency_key VARCHAR(180) NOT NULL UNIQUE,
+                source VARCHAR(80) NOT NULL,
+                domain VARCHAR(40) NOT NULL,
+                objective VARCHAR(500) NOT NULL,
+                priority SMALLINT NOT NULL DEFAULT 50 CHECK (priority BETWEEN 0 AND 100),
+                dependencies JSONB NOT NULL DEFAULT '[]'::jsonb,
+                required_capabilities JSONB NOT NULL DEFAULT '[]'::jsonb,
+                payload JSONB NOT NULL DEFAULT '{}'::jsonb,
+                status VARCHAR(24) NOT NULL DEFAULT 'queued'
+                    CHECK (status IN ('queued','processing','blocked_approval','completed','retry_wait','dead_letter')),
+                requires_approval BOOLEAN NOT NULL DEFAULT FALSE,
+                attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+                max_attempts INTEGER NOT NULL DEFAULT 6 CHECK (max_attempts BETWEEN 1 AND 20),
+                lease_owner VARCHAR(120),
+                lease_expires_at TIMESTAMPTZ,
+                heartbeat_at TIMESTAMPTZ,
+                next_attempt_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                result JSONB,
+                evidence_ref TEXT,
+                last_error_code VARCHAR(80),
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                started_at TIMESTAMPTZ,
+                completed_at TIMESTAMPTZ
+            )
+        """)
+        conn.execute("CREATE INDEX IF NOT EXISTS concierge_work_orders_due_idx ON concierge_work_orders (status, next_attempt_at, priority DESC, created_at)")
+        conn.execute("CREATE INDEX IF NOT EXISTS concierge_work_orders_lease_idx ON concierge_work_orders (status, lease_expires_at)")
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS concierge_coordinator_training_examples (
+                example_id BIGSERIAL PRIMARY KEY,
+                work_order_id UUID REFERENCES concierge_work_orders(work_order_id) ON DELETE SET NULL,
+                expected_domain VARCHAR(40) NOT NULL,
+                expected_priority SMALLINT NOT NULL CHECK (expected_priority BETWEEN 0 AND 100),
+                expected_capabilities JSONB NOT NULL DEFAULT '[]'::jsonb,
+                observed_domain VARCHAR(40),
+                observed_priority SMALLINT,
+                outcome VARCHAR(24) NOT NULL DEFAULT 'pending'
+                    CHECK (outcome IN ('pending','passed','failed','human_review')),
+                reviewer_note TEXT,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                reviewed_at TIMESTAMPTZ
+            )
+        """)
+
+
+class PostgresWorkOrderStore:
+    """PostgreSQL persistence with atomic claims, idempotency and lease recovery."""
+
+    def enqueue(self, item: dict) -> dict:
+        if not isinstance(item, dict):
+            raise WorkOrderError("A work order must be an object.")
+        domain = _clean_text(item.get("domain"), "domain", 40)
+        if domain not in ALLOWED_DOMAINS:
+            raise WorkOrderError("Unsupported work-order domain.")
+        priority = item.get("priority", 50)
+        if isinstance(priority, bool) or not isinstance(priority, int) or not 0 <= priority <= 100:
+            raise WorkOrderError("priority must be an integer from 0 to 100.")
+        deps = item.get("dependencies", [])
+        caps = item.get("required_capabilities", [])
+        if not isinstance(deps, list) or len(deps) > 100:
+            raise WorkOrderError("dependencies must be a list of at most 100 work-order IDs.")
+        deps = [_uuid(x, "dependency") for x in deps]
+        if not isinstance(caps, list) or len(caps) > 40:
+            raise WorkOrderError("required_capabilities must be a list of at most 40 entries.")
+        caps = [_clean_text(x, "capability", 80) for x in caps]
+        payload = _json_object(item.get("payload", {}), "payload")
+        work_id = _uuid(item.get("work_order_id") or uuid.uuid4())
+        idem = _clean_text(item.get("idempotency_key") or work_id, "idempotency_key", 180)
+        max_attempts = item.get("max_attempts", DEFAULT_MAX_ATTEMPTS)
+        if isinstance(max_attempts, bool) or not isinstance(max_attempts, int) or not 1 <= max_attempts <= 20:
+            raise WorkOrderError("max_attempts must be between 1 and 20.")
+        requires_approval = bool(item.get("requires_approval", False))
+        status = "blocked_approval" if requires_approval else "queued"
+        with database.connection() as conn:
+            row = conn.execute("""
+                INSERT INTO concierge_work_orders (
+                    work_order_id, idempotency_key, source, domain, objective, priority,
+                    dependencies, required_capabilities, payload, status, requires_approval,
+                    max_attempts
+                ) VALUES (%s::uuid,%s,%s,%s,%s,%s,%s::jsonb,%s::jsonb,%s::jsonb,%s,%s,%s)
+                ON CONFLICT (idempotency_key) DO UPDATE
+                    SET idempotency_key = EXCLUDED.idempotency_key
+                RETURNING work_order_id::text AS work_order_id, status, created_at
+            """, (
+                work_id, idem, _clean_text(item.get("source", "coordinator"), "source", 80),
+                domain, _clean_text(item.get("objective"), "objective", 500), priority,
+                json.dumps(deps), json.dumps(caps), json.dumps(payload), status,
+                requires_approval, max_attempts,
+            )).fetchone()
+        return dict(row)
+
+    def approve(self, work_order_id: str) -> bool:
+        work_id = _uuid(work_order_id)
+        with database.connection() as conn:
+            row = conn.execute("""
+                UPDATE concierge_work_orders
+                SET requires_approval = FALSE, status = 'queued', updated_at = NOW()
+                WHERE work_order_id = %s::uuid AND status = 'blocked_approval'
+                RETURNING work_order_id
+            """, (work_id,)).fetchone()
+        return row is not None
+
+    def claim_next(self, worker_id: str, domains: list[str], lease_seconds: int = DEFAULT_LEASE_SECONDS):
+        if not isinstance(lease_seconds, int) or not 15 <= lease_seconds <= 3600:
+            raise WorkOrderError("lease_seconds must be between 15 and 3600.")
+        if not domains or any(d not in ALLOWED_DOMAINS for d in domains):
+            raise WorkOrderError("Worker must declare supported work-order domains.")
+        worker = _clean_text(worker_id, "worker_id", 120)
+        with database.connection() as conn:
+            # Expired leases are made eligible again; attempts remain recorded.
+            conn.execute("""
+                UPDATE concierge_work_orders
+                SET status = CASE WHEN attempts >= max_attempts THEN 'dead_letter' ELSE 'retry_wait' END,
+                    lease_owner = NULL, lease_expires_at = NULL, updated_at = NOW(),
+                    last_error_code = 'lease_expired'
+                WHERE status = 'processing' AND lease_expires_at < NOW()
+            """)
+            row = conn.execute("""
+                WITH candidate AS (
+                    SELECT q.work_order_id
+                    FROM concierge_work_orders q
+                    WHERE q.status IN ('queued','retry_wait')
+                      AND q.next_attempt_at <= NOW()
+                      AND q.domain = ANY(%s)
+                      AND NOT q.requires_approval
+                      AND NOT EXISTS (
+                        SELECT 1 FROM jsonb_array_elements_text(q.dependencies) dep(id)
+                        LEFT JOIN concierge_work_orders d ON d.work_order_id::text = dep.id
+                        WHERE d.work_order_id IS NULL OR d.status <> 'completed'
+                      )
+                    ORDER BY q.priority DESC, q.created_at ASC
+                    FOR UPDATE SKIP LOCKED
+                    LIMIT 1
+                )
+                UPDATE concierge_work_orders q
+                SET status='processing', lease_owner=%s,
+                    lease_expires_at=NOW() + (%s * INTERVAL '1 second'),
+                    heartbeat_at=NOW(), attempts=q.attempts+1,
+                    started_at=COALESCE(q.started_at,NOW()), updated_at=NOW()
+                FROM candidate
+                WHERE q.work_order_id=candidate.work_order_id
+                RETURNING q.work_order_id::text AS work_order_id, q.domain, q.objective,
+                          q.priority, q.payload, q.required_capabilities,
+                          q.attempts, q.max_attempts, q.lease_owner
+            """, (domains, worker, lease_seconds)).fetchone()
+        return dict(row) if row else None
+
+    def heartbeat(self, work_order_id: str, worker_id: str, lease_seconds: int = DEFAULT_LEASE_SECONDS) -> bool:
+        with database.connection() as conn:
+            row = conn.execute("""
+                UPDATE concierge_work_orders
+                SET heartbeat_at=NOW(), lease_expires_at=NOW()+(%s * INTERVAL '1 second'),
+                    updated_at=NOW()
+                WHERE work_order_id=%s::uuid AND status='processing' AND lease_owner=%s
+                RETURNING work_order_id
+            """, (lease_seconds, _uuid(work_order_id), worker_id)).fetchone()
+        return row is not None
+
+    def complete(self, work_order_id: str, worker_id: str, result: dict) -> bool:
+        result = _json_object(result, "result")
+        evidence = result.get("evidence_ref")
+        if evidence is not None:
+            evidence = _clean_text(evidence, "evidence_ref", 1000)
+        with database.connection() as conn:
+            row = conn.execute("""
+                UPDATE concierge_work_orders
+                SET status='completed', result=%s::jsonb, evidence_ref=%s,
+                    lease_owner=NULL, lease_expires_at=NULL, completed_at=NOW(), updated_at=NOW()
+                WHERE work_order_id=%s::uuid AND status='processing' AND lease_owner=%s
+                RETURNING work_order_id
+            """, (json.dumps(result), evidence, _uuid(work_order_id), worker_id)).fetchone()
+        return row is not None
+
+    def fail(self, work_order_id: str, worker_id: str, attempts: int, max_attempts: int, error_code: str) -> str:
+        status = "dead_letter" if attempts >= max_attempts else "retry_wait"
+        delay = min(MAX_RETRY_SECONDS, 15 * (2 ** max(0, attempts - 1)))
+        with database.connection() as conn:
+            row = conn.execute("""
+                UPDATE concierge_work_orders
+                SET status=%s, next_attempt_at=NOW()+(%s * INTERVAL '1 second'),
+                    lease_owner=NULL, lease_expires_at=NULL, last_error_code=%s, updated_at=NOW()
+                WHERE work_order_id=%s::uuid AND status='processing' AND lease_owner=%s
+                RETURNING status
+            """, (status, delay, _clean_text(error_code, "error_code", 80),
+                  _uuid(work_order_id), worker_id)).fetchone()
+        return row["status"] if row else "lease_lost"
+
+    def metrics(self) -> dict:
+        with database.connection() as conn:
+            counts = conn.execute("""
+                SELECT status, COUNT(*) AS count FROM concierge_work_orders GROUP BY status
+            """).fetchall()
+            oldest = conn.execute("""
+                SELECT EXTRACT(EPOCH FROM (NOW()-MIN(created_at))) AS age_seconds
+                FROM concierge_work_orders WHERE status IN ('queued','retry_wait','blocked_approval')
+            """).fetchone()
+            return {"status_counts": {r["status"]: r["count"] for r in counts},
+                    "oldest_pending_age_seconds": float(oldest["age_seconds"] or 0)}
+
+
+class CoordinatorWorker:
+    """Dispatches only to explicitly registered adapters; payload is always untrusted data."""
+
+    def __init__(self, store=None, adapters=None, worker_id=None, max_concurrency=2):
+        self.store = store or PostgresWorkOrderStore()
+        self.adapters = dict(adapters or {})
+        self.worker_id = worker_id or ("coordinator-" + uuid.uuid4().hex[:12])
+        if isinstance(max_concurrency, bool) or not isinstance(max_concurrency, int) or not 1 <= max_concurrency <= 20:
+            raise WorkOrderError("max_concurrency must be between 1 and 20.")
+
+    def run_once(self, batch_size: int = 10) -> dict:
+        if isinstance(batch_size, bool) or not isinstance(batch_size, int) or not 1 <= batch_size <= 100:
+            raise WorkOrderError("batch_size must be between 1 and 100.")
+        domains = sorted(set(self.adapters) & ALLOWED_DOMAINS)
+        stats = {"claimed": 0, "completed": 0, "retried": 0, "dead_lettered": 0, "unhandled": 0}
+        for _ in range(batch_size):
+            job = self.store.claim_next(self.worker_id, domains)
+            if not job:
+                break
+            stats["claimed"] += 1
+            handler = self.adapters.get(job["domain"])
+            if handler is None:
+                stats["unhandled"] += 1
+                self.store.fail(job["work_order_id"], self.worker_id, job["attempts"], job["max_attempts"], "adapter_unavailable")
+                continue
+            try:
+                # Adapter must return a structured evidence-bearing result; no shell/eval path exists.
+                result = handler(dict(job))
+                if not isinstance(result, dict) or result.get("verified") is not True:
+                    raise WorkOrderError("Adapter did not return a verified structured result.")
+                if self.store.complete(job["work_order_id"], self.worker_id, result):
+                    stats["completed"] += 1
+            except Exception as exc:
+                code = "adapter_error_" + hashlib.sha256(type(exc).__name__.encode()).hexdigest()[:12]
+                final = self.store.fail(job["work_order_id"], self.worker_id, job["attempts"], job["max_attempts"], code)
+                stats["dead_lettered" if final == "dead_letter" else "retried"] += 1
+        return stats
+
+    def run_forever(self, interval_seconds: int = 10) -> None:
+        if os.environ.get("GREENCO_COORDINATOR_WORKER_ENABLED", "").strip().lower() != "true":
+            raise WorkOrderError("Coordinator worker is disabled until explicitly configured.")
+        if not isinstance(interval_seconds, int) or not 3 <= interval_seconds <= 300:
+            raise WorkOrderError("interval_seconds must be between 3 and 300.")
+        initialize()
+        while True:
+            self.run_once()
+            time.sleep(interval_seconds)
+
+
+def record_training_example(work_order_id: str, expected_domain: str, expected_priority: int,
+                            expected_capabilities: list[str], observed_domain: str | None = None,
+                            observed_priority: int | None = None, outcome: str = "pending",
+                            reviewer_note: str | None = None) -> int:
+    """Store a supervised routing example; no model weights are changed by this function."""
+    if expected_domain not in ALLOWED_DOMAINS or (observed_domain is not None and observed_domain not in ALLOWED_DOMAINS):
+        raise WorkOrderError("Training example domain is unsupported.")
+    if not isinstance(expected_priority, int) or isinstance(expected_priority, bool) or not 0 <= expected_priority <= 100:
+        raise WorkOrderError("expected_priority must be between 0 and 100.")
+    if outcome not in {"pending", "passed", "failed", "human_review"}:
+        raise WorkOrderError("Unsupported training outcome.")
+    with database.connection() as conn:
+        row = conn.execute("""
+            INSERT INTO concierge_coordinator_training_examples (
+                work_order_id, expected_domain, expected_priority, expected_capabilities,
+                observed_domain, observed_priority, outcome, reviewer_note, reviewed_at
+            ) VALUES (%s::uuid,%s,%s,%s::jsonb,%s,%s,%s,%s,
+                      CASE WHEN %s IN ('passed','failed','human_review') THEN NOW() ELSE NULL END)
+            RETURNING example_id
+        """, (_uuid(work_order_id), expected_domain, expected_priority,
+              json.dumps(expected_capabilities), observed_domain, observed_priority,
+              outcome, reviewer_note, outcome)).fetchone()
+    return row["example_id"]
+
+
+def capability_report() -> dict:
+    return {
+        "durable_postgres_work_order_queue": True,
+        "atomic_claims_and_duplicate_prevention": True,
+        "priority_and_dependency_ordering": True,
+        "lease_expiry_recovery": True,
+        "bounded_retry_and_dead_letter": True,
+        "approval_gates": True,
+        "explicit_allowlisted_adapters_only": True,
+        "supervised_training_example_store": True,
+        "model_weight_training": False,
+        "continuous_worker_deployed": False,
+        "status": "implementation_requires_tests_and_isolated_worker_deployment",
+    }
+
+
+if __name__ == "__main__":
+    initialize()
+    CoordinatorWorker().run_forever()
