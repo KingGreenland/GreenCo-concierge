@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from concurrent.futures import ThreadPoolExecutor
 import os
 import time
 import uuid
@@ -277,34 +278,49 @@ class CoordinatorWorker:
             raise WorkOrderError("max_concurrency must be between 1 and 20.")
         self.max_concurrency = max_concurrency
 
+    def _dispatch_claimed(self, job: dict) -> dict:
+        stats = {"claimed": 1, "completed": 0, "retried": 0, "dead_lettered": 0, "unhandled": 0}
+        handler = self.adapters.get(job["domain"])
+        if handler is None:
+            stats["unhandled"] = 1
+            final = self.store.fail(job["work_order_id"], self.worker_id, job["attempts"], job["max_attempts"], "adapter_unavailable")
+            stats["dead_lettered" if final == "dead_letter" else "retried"] += 1
+            return stats
+        try:
+            # Adapter must return a structured evidence-bearing result; no shell/eval path exists.
+            result = handler(dict(job))
+            if not isinstance(result, dict) or result.get("verified") is not True:
+                raise WorkOrderError("Adapter did not return a verified structured result.")
+            if self.store.complete(job["work_order_id"], self.worker_id, result):
+                stats["completed"] = 1
+        except Exception as exc:
+            code = "adapter_error_" + hashlib.sha256(type(exc).__name__.encode()).hexdigest()[:12]
+            final = self.store.fail(job["work_order_id"], self.worker_id, job["attempts"], job["max_attempts"], code)
+            stats["dead_lettered" if final == "dead_letter" else "retried"] += 1
+        return stats
+
     def run_once(self, batch_size: int = 10) -> dict:
         if isinstance(batch_size, bool) or not isinstance(batch_size, int) or not 1 <= batch_size <= 100:
             raise WorkOrderError("batch_size must be between 1 and 100.")
         domains = sorted(set(self.adapters) & ALLOWED_DOMAINS)
-        stats = {"claimed": 0, "completed": 0, "retried": 0, "dead_lettered": 0, "unhandled": 0}
-        # Process sequentially and respect the declared local concurrency budget.
+        totals = {"claimed": 0, "completed": 0, "retried": 0, "dead_lettered": 0, "unhandled": 0}
+        if not domains:
+            return totals
+        jobs = []
+        # Claim with SKIP LOCKED before dispatch so a retry cannot be reclaimed
+        # repeatedly in the same polling cycle. Multiple worker processes remain safe.
         for _ in range(min(batch_size, self.max_concurrency)):
             job = self.store.claim_next(self.worker_id, domains)
             if not job:
                 break
-            stats["claimed"] += 1
-            handler = self.adapters.get(job["domain"])
-            if handler is None:
-                stats["unhandled"] += 1
-                self.store.fail(job["work_order_id"], self.worker_id, job["attempts"], job["max_attempts"], "adapter_unavailable")
-                continue
-            try:
-                # Adapter must return a structured evidence-bearing result; no shell/eval path exists.
-                result = handler(dict(job))
-                if not isinstance(result, dict) or result.get("verified") is not True:
-                    raise WorkOrderError("Adapter did not return a verified structured result.")
-                if self.store.complete(job["work_order_id"], self.worker_id, result):
-                    stats["completed"] += 1
-            except Exception as exc:
-                code = "adapter_error_" + hashlib.sha256(type(exc).__name__.encode()).hexdigest()[:12]
-                final = self.store.fail(job["work_order_id"], self.worker_id, job["attempts"], job["max_attempts"], code)
-                stats["dead_lettered" if final == "dead_letter" else "retried"] += 1
-        return stats
+            jobs.append(job)
+        totals["claimed"] = len(jobs)
+        if jobs:
+            with ThreadPoolExecutor(max_workers=min(self.max_concurrency, len(jobs))) as pool:
+                for result in pool.map(self._dispatch_claimed, jobs):
+                    for key in ("completed", "retried", "dead_lettered", "unhandled"):
+                        totals[key] += result[key]
+        return totals
 
     def run_forever(self, interval_seconds: int = 10) -> None:
         if os.environ.get("GREENCO_COORDINATOR_WORKER_ENABLED", "").strip().lower() != "true":
