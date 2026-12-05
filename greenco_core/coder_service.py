@@ -4,6 +4,7 @@ The service returns a proposal and verification evidence. It never commits,
 pushes, merges, or deploys. Provider and sandbox are injected dependencies.
 """
 from dataclasses import dataclass
+import math
 from typing import Any, Mapping
 import json
 import uuid
@@ -37,6 +38,8 @@ class AICoder:
 
     def create_proposal(self, *, objective: str, repository_context: Mapping[str, Any],
                         budget_estimate_usd: float = 0.0) -> CodeProposal:
+        if not math.isfinite(budget_estimate_usd) or budget_estimate_usd < 0:
+            raise ValueError("Per-task model cost estimate must be finite and non-negative")
         capabilities = self.provider.capabilities
         if capabilities.paid and not self.policy.paid_providers_enabled:
             raise PermissionError("Paid model provider is disabled by GreenCo policy")
