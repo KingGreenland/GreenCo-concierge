@@ -8,6 +8,8 @@ from __future__ import annotations
 
 VERSION = "greenco-master-control/0.1.0"
 
+from greenco_ai_self_reporting import track_activity
+
 def self_report():
     """Report this component's own declared implementation and runtime state."""
     from greenco_ai_self_reporting import submit
@@ -20,10 +22,27 @@ def self_report():
         current_activity="Loaded in the parent Concierge process; waiting for an invocation. This is not an independent worker.",
         evolution_notes="Creates advisory coordination packets and preserves master authority; specialist execution remains disabled.",
         evidence="Module import and self-report hook in feature branch feature/concierge-evolution-coordinator",
+        registration={
+            "ai_id": "greenco-master-control", "name": "GreenCo Master Control",
+            "role": "Master Concierge coordination packet and authority-boundary layer", "working_as": "Builds advisory coordination packets for the Master Concierge while preserving its final response authority and preventing unauthorized execution.",
+            "domain": "operations", "version": "greenco-master-control/0.1.0",
+            "module_ref": "greenco_master_control.py", "capabilities": ["master_coordination","authority_boundaries","degraded_fallback"],
+        },
     )
 MAX_HISTORY = 10
 
 
+@track_activity(
+    "greenco-master-control",
+    registration={
+        "ai_id": "greenco-master-control", "name": "GreenCo Master Control",
+        "role": "Master Concierge coordination packet and authority-boundary layer", "working_as": "Builds advisory coordination packets for the Master Concierge while preserving its final response authority and preventing unauthorized execution.",
+        "domain": "operations", "version": "greenco-master-control/0.1.0",
+        "module_ref": "greenco_master_control.py", "capabilities": ["master_coordination","authority_boundaries","degraded_fallback"],
+    },
+    working_as="Builds advisory coordination packets for the Master Concierge while preserving its final response authority and preventing unauthorized execution.",
+    location="greenco_master_control.py",
+)
 def coordinate_chat(message, history=None):
     """Build an advisory coordination packet for the current master request."""
     history = history if isinstance(history, list) else []
@@ -62,3 +81,10 @@ def coordinate_chat(message, history=None):
         },
         "next_stage": "master_review_and_explicit_work_order_if_needed",
     }
+
+
+# Self-register immediately when this AI component is created/loaded.
+try:
+    self_report()
+except Exception as _registration_error:
+    print("GreenCo AI initial registration failed for greenco-master-control: %s" % type(_registration_error).__name__)
