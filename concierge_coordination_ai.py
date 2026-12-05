@@ -49,7 +49,7 @@ ALLOWED_SOURCE_TYPES = {
     "specialist_ai", "system_status", "test_result", "other"
 }
 ALLOWED_SEVERITIES = {"critical", "high", "medium", "low", "informational"}
-ALLOWED_DOMAINS = {"general", "security", "software", "program_creation", "research", "operations", "video", "member_support", "billing", "finance", "investment", "payments", "infrastructure", "identity", "creator", "engineering", "manufacturing", "legal", "testing"}
+ALLOWED_DOMAINS = {"general", "security", "software", "program_creation", "research", "operations", "video", "member_support", "billing", "finance", "investment", "payments", "infrastructure", "identity", "creator", "engineering", "manufacturing", "legal", "testing", "knowledge"}
 
 
 class CoordinationError(ValueError):
