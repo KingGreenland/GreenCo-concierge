@@ -1409,8 +1409,9 @@ class Handler(BaseHTTPRequestHandler):
                 and bool(os.environ.get("MEMBER_ARTIFACT_ENCRYPTION_KEY"))
                 and scanner_status["reachable"]
             )
-            ready = (not db_configured or db_connected) and (
-                not db_configured or (ai_registry_ready and registry_write_ready is True)
+            ready = not db_configured or (
+                db_connected and ai_registry_ready
+                and (path != "/health" or registry_write_ready is True)
             )
             body = {
                 "status": "ok" if ready else "degraded", "ready": ready,
