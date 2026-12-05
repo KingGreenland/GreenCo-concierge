@@ -87,6 +87,7 @@ class KnowledgeBootstrapTests(unittest.TestCase):
         self.assertEqual(result["catalog"]["counts"]["files"], 2)
         self.assertEqual(result["taxonomy"]["domain_count"], 1)
         self.assertEqual(result["taxonomy"]["category_count"], 1)
+        self.assertEqual(result["taxonomy"]["subcategory_count"], 0)
         self.assertEqual(result["retrieval_smoke"]["matrix_results"], 1)
         self.assertEqual(result["retrieval_smoke"]["catalog_results"], 1)
         self.assertEqual(result["external_source_metadata"]["sources_registered"], 53)
