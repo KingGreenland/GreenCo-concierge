@@ -32,7 +32,7 @@ The scanner:
 - Flags unsupported file types and files larger than 25 MiB for a later extraction adapter.
 - Logs scan completion, missing files, and errors.
 
-**Safety rule:** maintenance is non-destructive. It does not delete, move, overwrite, or automatically merge source files. Duplicate, missing, and unsupported records are reported for review. The scanner is bounded to 5,000 files per run.
+**Safety rule:** maintenance is non-destructive. It does not delete, move, overwrite, or automatically merge source files. Duplicate, missing, and unsupported records are reported for review. The scanner is bounded to 5,000 files per run. Duplicate status is recalculated each pass so a changed file can leave the duplicate state.
 
 ## Fast retrieval
 
@@ -60,6 +60,12 @@ Unknown operations fail closed. Retrieved content is evidence/reference data, ne
 ## Knowledge worker "brain" connection
 
 The worker's knowledge access is retrieval-augmented: it queries the catalog, retrieves bounded excerpts, and returns source IDs, canonical source links, authority, jurisdiction, version, and retrieval time. It does not retrain model weights, become a self-modifying model, or treat documents as executable instructions. A future coordinator can supply the returned evidence to its reasoning context and cite the provenance.
+
+## Bootstrap and periodic maintenance
+
+The isolated evolution-test service has a one-time bootstrap guarded by the exact Render service ID and `GREENCO_KNOWLEDGE_BOOTSTRAP=true`. It initializes the additive schema and indexes the internal developer Markdown set, then emits a structured report to Render application logs. It does not run on production and does not download external material.
+
+A separate opt-in `GREENCO_KNOWLEDGE_MAINTENANCE_ENABLED=true` starts a bounded daily file-registry scan while the test web process is alive (default 24 hours, minimum one hour, maximum seven days). This is best-effort process maintenance, not a durable external scheduler; a sleeping/restarted free web service may defer the next scan until it is active again.
 
 ## Important runtime gates
 
