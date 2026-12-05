@@ -20,6 +20,12 @@ class CoderTests(unittest.TestCase):
         with self.assertRaises(ProviderConfigurationError):
             provider.generate(instructions="x", input_data={})
 
+    def test_non_finite_cost_estimate_is_rejected(self):
+        provider = OpenAICompatibleProvider(base_url="https://example.invalid/v1", api_key="unused", model="test")
+        coder = AICoder(provider=provider, sandbox=Mock(), policy=Policy())
+        with self.assertRaises(ValueError):
+            coder.create_proposal(objective="x", repository_context={}, budget_estimate_usd=float("nan"))
+
     def test_policy_denies_paid_model_before_provider_call(self):
         provider = OpenAICompatibleProvider(base_url="https://example.invalid/v1", api_key="not-used", model="test")
         coder = AICoder(provider=provider, sandbox=Mock(), policy=Policy())
@@ -85,6 +91,15 @@ class CoderTests(unittest.TestCase):
             self.assertFalse(coder.policy.paid_providers_enabled)
         finally:
             os.environ.pop("GREENCO_MODEL_PROVIDER_PAID", None)
+
+    def test_factory_rejects_non_finite_cost_ceiling(self):
+        import os
+        os.environ["GREENCO_MODEL_MAX_COST_USD"] = "nan"
+        try:
+            with self.assertRaises(ValueError):
+                build_coder_from_environment()
+        finally:
+            os.environ.pop("GREENCO_MODEL_MAX_COST_USD", None)
 
     def test_paid_factory_requires_explicit_positive_ceiling(self):
         import os
