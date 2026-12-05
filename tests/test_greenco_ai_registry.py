@@ -36,6 +36,8 @@ class GreenCoAIRegistryValidationTests(unittest.TestCase):
 
     def test_core_inventory_is_seeded_as_unverified_components(self):
         ids = {item["ai_id"] for item in registry.CORE_AI_COMPONENTS}
+        self.assertIn("greenco-master-concierge", ids)
+        self.assertIn("greenco-concierge-evolution-test", ids)
         self.assertIn("greenco-master-control", ids)
         self.assertIn("greenco-coordination-ai", ids)
         self.assertIn("greenco-conversation-ai", ids)
