@@ -39,6 +39,39 @@ class CoordinatorGovernanceTests(unittest.TestCase):
             with self.assertRaises(governance.GovernanceError):
                 governance.configure_coordinator(coordinator_id, 5, ["member-1"], ["software"])
 
+    def test_remote_capacity_report_hmac_and_replay_protection(self):
+        from contextlib import contextmanager
+        from unittest.mock import MagicMock, patch
+        import hashlib
+        import time
+        coordinator_id = "00000000-0000-0000-0000-000000000001"
+        token = "gcn_test_remote_secret_value_0123456789"
+        timestamp = str(int(time.time()))
+        nonce = "nonce_value_0123456789"
+        path = "/api/coordination/remote/" + coordinator_id + "/report"
+        body = b'{"metrics":{"tested_capacity":10}}'
+        signature = governance.sign_remote_report(token, "POST", path, timestamp, nonce, body)
+        headers = {
+            "Authorization": "Bearer " + token, "X-GreenCo-Timestamp": timestamp,
+            "X-GreenCo-Nonce": nonce, "X-GreenCo-Signature": signature
+        }
+        conn = MagicMock()
+        def execute(query, params=None):
+            result = MagicMock()
+            if "SELECT token_sha256" in query:
+                result.fetchone.return_value = {"token_sha256": hashlib.sha256(token.encode()).hexdigest()}
+            elif "INSERT INTO concierge_coordinator_nonces" in query:
+                result.fetchone.return_value = {"nonce": nonce}
+            return result
+        conn.execute.side_effect = execute
+        @contextmanager
+        def fake_connection():
+            yield conn
+        with patch.object(governance, "ensure_schema"), patch("database.connection", fake_connection):
+            self.assertTrue(governance.authenticate_remote_report(
+                coordinator_id, headers, "POST", path, body
+            ))
+
     def test_recent_performance_degrades_coordinator_below_quality_threshold(self):
         from contextlib import contextmanager
         from unittest.mock import MagicMock, patch
