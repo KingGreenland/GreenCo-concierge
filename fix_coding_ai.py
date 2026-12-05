@@ -99,6 +99,17 @@ def _balanced_delimiters(source):
 
 
 
+def request_coordinator_capacity(domain, reason, capacity_report, assigned_scopes=None):
+    """Submit a measured capacity request to the Coordination AI."""
+    import concierge_coordination_ai
+    try:
+        return concierge_coordination_ai.receive_child_creation_request(
+            "fix_coding_ai", domain, reason, capacity_report, assigned_scopes
+        )
+    except concierge_coordination_ai.CoordinationError as exc:
+        raise FixCodingRequestError(str(exc)) from None
+
+
 def review_source(payload):
     """Return deterministic review findings and safe cross-agent handoff contracts."""
     if not isinstance(payload, dict):
