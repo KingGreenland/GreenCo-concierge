@@ -66,7 +66,7 @@ def dispatch_video_job(job: dict) -> dict:
     if len(response_body) > 256_000:
         raise VideoWorkerError("Video worker response exceeded the size limit.")
     expected = _signature(secret, response_timestamp, response_body) if response_timestamp.isdigit() else ""
-    if not expected or not hmac.compare_digest(expected, response_signature):
+    if (not expected or abs(int(time.time()) - int(response_timestamp)) > 300\n            or not hmac.compare_digest(expected, response_signature)):
         raise VideoWorkerError("Video worker response authentication failed.")
     try:
         result = json.loads(response_body)
