@@ -54,6 +54,9 @@ class ConciergeApiTests(unittest.TestCase):
         self.assertEqual(result["status"], "navigate")
         self.assertEqual(result["actions"][0]["path"], "/programs")
         self.assertEqual(result["question_count"], 0)
+        self.assertEqual(result["master_orchestration"]["master"], "master-concierge")
+        self.assertEqual(result["master_orchestration"]["status"], "staged_for_master_review")
+        self.assertEqual(result["master_orchestration"]["domain"], "engineering")
 
     def test_command_api_uses_one_clarification_for_ambiguous_food_request(self):
         status, body, _ = self.request("/api/concierge/command", "POST", {"message": "I'm hungry"})
