@@ -94,12 +94,16 @@ def ensure_schema():
             conn.execute(sql)
         for key, title in matrix.TOPICS:
             row = conn.execute(
-                "INSERT INTO knowledge_catalog_nodes(node_id,parent_id,node_type,slug,title,description,status) "
-                "VALUES(%s::uuid,NULL,'domain',%s,%s,%s,'active') "
-                "ON CONFLICT(parent_id,slug) DO UPDATE SET title=EXCLUDED.title "
-                "RETURNING node_id::text AS node_id",
-                (str(uuid.uuid4()), key, title, title),
+                "SELECT node_id::text AS node_id FROM knowledge_catalog_nodes "
+                "WHERE parent_id IS NULL AND slug=%s AND node_type='domain' LIMIT 1",
+                (key,),
             ).fetchone()
+            if not row:
+                row = conn.execute(
+                    "INSERT INTO knowledge_catalog_nodes(node_id,parent_id,node_type,slug,title,description,status) "
+                    "VALUES(%s::uuid,NULL,'domain',%s,%s,%s,'active') RETURNING node_id::text AS node_id",
+                    (str(uuid.uuid4()), key, title, title),
+                ).fetchone()
             # Seed aliases with the stable topic key and human title.
             for alias in (key.replace("_", " "), title):
                 normalized = _slug(alias)
@@ -137,15 +141,24 @@ def create_category(title: str, *, parent_slug: str | None = None, description: 
             if not parent:
                 raise ValueError("Parent category was not found.")
         node_type = "category" if not parent else "subcategory"
-        node_id = str(uuid.uuid4())
-        row = conn.execute(
-            "INSERT INTO knowledge_catalog_nodes(node_id,parent_id,node_type,slug,title,description,status,created_by) "
-            "VALUES(%s::uuid,%s::uuid,%s,%s,%s,%s,%s,%s) "
-            "ON CONFLICT(parent_id,slug) DO UPDATE SET title=EXCLUDED.title,description=EXCLUDED.description "
-            "RETURNING node_id::text AS node_id,slug,title,node_type,status",
-            (node_id, parent["node_id"] if parent else None, node_type, _slug(title), title.strip(),
-             description, "active" if approve else "proposed", requested_by),
+        parent_id = parent["node_id"] if parent else None
+        existing = conn.execute(
+            "SELECT node_id::text AS node_id,slug,title,node_type,status FROM knowledge_catalog_nodes "
+            "WHERE parent_id IS NOT DISTINCT FROM %s::uuid AND slug=%s LIMIT 1",
+            (parent_id, _slug(title)),
         ).fetchone()
+        if existing:
+            conn.execute("UPDATE knowledge_catalog_nodes SET title=%s,description=%s,updated_at=NOW() WHERE node_id=%s::uuid",
+                         (title.strip(), description, existing["node_id"]))
+            row = dict(existing, title=title.strip())
+        else:
+            row = conn.execute(
+                "INSERT INTO knowledge_catalog_nodes(node_id,parent_id,node_type,slug,title,description,status,created_by) "
+                "VALUES(%s::uuid,%s::uuid,%s,%s,%s,%s,%s,%s) "
+                "RETURNING node_id::text AS node_id,slug,title,node_type,status",
+                (str(uuid.uuid4()), parent_id, node_type, _slug(title), title.strip(),
+                 description, "active" if approve else "proposed", requested_by),
+            ).fetchone()
         _event(conn, "category_created" if approve else "category_proposed", row["node_id"],
                {"title": title, "parent_slug": parent_slug, "requested_by": requested_by})
         return dict(row)
