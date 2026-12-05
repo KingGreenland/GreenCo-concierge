@@ -1415,7 +1415,7 @@ class Handler(BaseHTTPRequestHandler):
                     jurisdiction = params.get("jurisdiction", [None])[0]
                     import greenco_knowledge_matrix
                     self.json_response(200, {"results": greenco_knowledge_matrix.search(query, jurisdiction_code=jurisdiction)})
-                except greenco_knowledge_matrix.KnowledgeMatrixError as exc:
+                except ValueError as exc:
                     self.json_response(400, {"error": str(exc)})
                 except Exception:
                     self.json_response(503, {"error": "Knowledge matrix search is unavailable"})
