@@ -94,6 +94,8 @@ class KnowledgeBootstrapTests(unittest.TestCase):
         self.assertEqual(result["external_source_metadata"]["errors"], [])
         self.assertEqual(result["research_task_queue"]["tasks_seen"], 21)
         self.assertEqual(result["research_task_queue"]["created"], 21)
+        self.assertEqual(result["research_task_queue"]["status_counts"], {"queued": 21})
+        self.assertEqual(result["research_task_queue"]["worker_status"], "not_deployed")
         self.assertEqual(result["research_task_queue"]["errors"], [])
         self.assertEqual(result["subject_retrieval_smoke"]["total"], 21)
         self.assertEqual(result["subject_retrieval_smoke"]["passed"], 21)
