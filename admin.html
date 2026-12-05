@@ -24,6 +24,14 @@ input,button,select{font:inherit;border-radius:8px;padding:10px 12px}input{borde
 <div class="row" style="justify-content:space-between"><div><h2>Inquiry queue</h2><p class="muted">Review new requests and update their workflow status.</p></div><button id="refresh">Refresh</button></div>
 <div id="message" class="muted" role="status"></div><div id="items"></div>
 </section>
+<section class="panel hidden" id="coordinatorPanel">
+<div class="row" style="justify-content:space-between"><div><h2>Master Concierge coordination</h2><p class="muted">Authenticated owner controls for the durable specialist work queue.</p></div><button id="refreshCoordinator" type="button">Refresh coordinator</button></div>
+<p id="coordinatorStatus" class="muted" role="status">Checking coordinator…</p>
+<div class="row"><button id="dispatchFinanceAudit" type="button">Dispatch read-only finance bot audit</button></div>
+<p id="coordinatorMessage" class="muted" role="status">The finance audit checks source code and declared capabilities only. No live quotes, trading, brokerage, spending or money movement.</p>
+<div id="coordinatorOrders"></div>
+</section>
+
 <section class="panel hidden" id="memberPanel">
 <h2>Member identity, licenses and access</h2>
 <p class="muted">Owner-only tools. License changes require an approval reference; new paid licenses also require a completed signed agreement reference.</p>
@@ -86,6 +94,7 @@ async function load(){
   const auth=await api("/api/admin/auth-check");
   el("loginMessage").textContent="Signed in as "+auth.email;
   el("workspace").classList.remove("hidden");
+  el("coordinatorPanel").classList.remove("hidden");
   el("participationPanel").classList.remove("hidden");
   el("productPanel").classList.remove("hidden");
   el("agreementPanel").classList.remove("hidden");
@@ -110,6 +119,7 @@ async function load(){
     controls.append(select,save);card.append(title,meta,body,controls);el("items").appendChild(card);
    }
   }catch(e){el("message").textContent="Inquiry queue: "+e.message}
+  await loadCoordinator();
   await loadParticipation();
   await loadProducts();
   await loadAgreements();
@@ -118,6 +128,43 @@ async function load(){
   el("workspace").classList.add("hidden");el("participationPanel").classList.add("hidden");el("productPanel").classList.add("hidden");el("agreementPanel").classList.add("hidden");el("ledgerPanel").classList.add("hidden");el("login").classList.remove("hidden");
   showLogin("Sign in with one of the approved Google owner accounts.",false);
  }
+}
+async function loadCoordinator(){
+ const status=el("coordinatorStatus"),out=el("coordinatorOrders"),msg=el("coordinatorMessage");
+ out.replaceChildren();status.textContent="Loading coordinator status…";
+ try{
+  const data=await api("/api/admin/coordination/work-orders");
+  const caps=data.worker_capabilities||{};
+  status.textContent="Queue: "+JSON.stringify(data.queue||{})+" · worker "+(data.worker_enabled?"enabled":"disabled")+" · finance audit adapter "+(caps.finance_read_only_audit_adapter?"registered in code":"not registered")+" · persistence "+(data.persistence||"unknown");
+  const orders=data.orders||[];
+  if(!orders.length){out.textContent="No work orders have been recorded yet.";return}
+  for(const item of orders){
+   const card=document.createElement("article");card.className="item";
+   const title=document.createElement("h3");title.textContent=item.domain+" · "+item.status;
+   const details=document.createElement("div");details.className="meta";details.textContent=item.objective+" · "+item.work_order_id+" · attempts "+item.attempts+"/"+item.max_attempts+" · "+new Date(item.created_at).toLocaleString();
+   card.append(title,details);
+   if(item.last_error_code){const error=document.createElement("p");error.className="error";error.textContent="Last error code: "+item.last_error_code;card.append(error)}
+   if(item.result){const result=document.createElement("pre");result.style.whiteSpace="pre-wrap";result.textContent=JSON.stringify(item.result,null,2);card.append(result)}
+   out.append(card);
+  }
+ }catch(error){status.textContent="Coordinator queue unavailable: "+error.message;msg.textContent="The owner interface is connected, but queue persistence or database setup still needs repair."}
+}
+async function dispatchFinanceAudit(){
+ const msg=el("coordinatorMessage");msg.textContent="Submitting read-only finance audit…";
+ const nonce=(window.crypto&&typeof window.crypto.randomUUID==="function")?window.crypto.randomUUID():(String(Date.now())+"-"+Math.random().toString(16).slice(2));
+ const payload={
+  source:"administrator",domain:"finance",priority:95,
+  objective:"Perform a read-only audit of finance-related bot source, modules, runtime flags and paper-simulation readiness. Do not trade, connect to a broker, spend, or move funds.",
+  required_capabilities:["read_only_finance_audit"],
+  idempotency_key:"greenco-finance-audit-"+nonce,
+  requires_approval:false,
+  payload:{scope:"read_only_source_and_capability_audit",paper_simulation_readiness:true,live_actions:false}
+ };
+ try{
+  const result=await api("/api/admin/coordination/work-orders",{method:"POST",body:JSON.stringify(payload)});
+  msg.textContent="Finance audit "+result.work_order.status+" · "+result.work_order.work_order_id+". Refreshing queue.";
+  await loadCoordinator();
+ }catch(error){msg.textContent="Finance audit was not submitted: "+error.message}
 }
 async function loadParticipation(){
  const out=el("participationItems"),msg=el("participationMessage");out.textContent="";msg.textContent="Loading…";
@@ -222,6 +269,8 @@ async function loadLedger(){
 }
 
 el("refresh").addEventListener("click",load);
+el("refreshCoordinator").addEventListener("click",loadCoordinator);
+el("dispatchFinanceAudit").addEventListener("click",dispatchFinanceAudit);
 el("loadParticipation").addEventListener("click",loadParticipation);
 el("loadProducts").addEventListener("click",loadProducts);
 el("loadLedger").addEventListener("click",loadLedger);
