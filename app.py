@@ -1685,17 +1685,40 @@ class Handler(BaseHTTPRequestHandler):
                 if not isinstance(payload, dict):
                     self.member_json_response(400, {"error": "A valid concierge message is required"})
                     return
+                workload_started = time.monotonic()
+                coordinator_assignment = coordinator_governance.route_workload(
+                    "member_support", member_id=member_id
+                )
                 coordination_package = concierge_coordination_ai.build_chat_package(
                     payload.get("message", ""), payload.get("history", [])
                 )
-                reply = model_gateway.generate_concierge_reply(
-                    payload, coordination_package=coordination_package
-                )
+                try:
+                    reply = model_gateway.generate_concierge_reply(
+                        payload, coordination_package=coordination_package
+                    )
+                except (model_gateway.ModelNotConfigured, model_gateway.ModelGatewayError):
+                    if coordinator_assignment.get("assigned"):
+                        coordinator_governance.record_performance(
+                            coordinator_assignment["coordinator_id"],
+                            coordination_package["package_id"], "member_support", "failed",
+                            latency_ms=max(0, int((time.monotonic() - workload_started) * 1000)),
+                            member_id=member_id, error_code="master_model_gateway_unavailable"
+                        )
+                    raise
+                if coordinator_assignment.get("assigned"):
+                    coordinator_governance.record_performance(
+                        coordinator_assignment["coordinator_id"],
+                        coordination_package["package_id"], "member_support", "completed",
+                        latency_ms=max(0, int((time.monotonic() - workload_started) * 1000)),
+                        member_id=member_id
+                    )
                 reply["coordination"] = {
                     "package_id": coordination_package["package_id"],
                     "status": coordination_package["status"],
                     "source_count": coordination_package["executive_brief"]["source_count"],
-                    "ephemeral": True
+                    "ephemeral": True,
+                    "coordinator_assignment": coordinator_assignment,
+                    "master_remains_final_answer_authority": True
                 }
                 self.member_json_response(200, reply)
             except concierge_coordination_ai.CoordinationError as exc:
