@@ -347,7 +347,7 @@ def coordinate_request(payload, *, persist=True):
             submission["source"] = "master_concierge"
             try:
                 result = coordinator_intake.submit_master_work_order(submission)
-            except (coordinator_intake.WorkOrderIntakeError, Exception) as exc:
+            except Exception as exc:
                 raise CoordinationError(
                     f"Work-order submission {index + 1} was rejected: {type(exc).__name__}: {str(exc)[:240]}"
                 ) from None
@@ -389,7 +389,6 @@ def coordinate_request(payload, *, persist=True):
     prepared.pop("work_orders", None)
     prepared["specialist_findings"] = specialist_findings
     prepared["coordinator_creation_results"] = creation_results
-    prepared["coordinator_work_order_results"] = work_order_results
     if persist:
         return stage_package(prepared)
     return assemble_package(prepared)
