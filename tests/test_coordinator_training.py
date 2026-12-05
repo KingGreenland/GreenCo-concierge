@@ -28,6 +28,19 @@ class CoordinatorTrainingTests(unittest.TestCase):
         self.assertIn("EMPTY_IMPLEMENTATION", result["missing_findings"])
         self.assertEqual(result["failure_owner"], "worker_capability_or_test_contract")
 
+
+    def test_seed_uses_stable_idempotency_and_only_safe_software_scope(self):
+        from unittest.mock import patch
+        expected = {"work_order_id": "training-job", "status": "queued"}
+        with patch("coordinator_work_orders.enqueue_work_order", return_value=expected) as enqueue:
+            result = coordinator_training.seed_baseline_training_order()
+        self.assertEqual(result, expected)
+        kwargs = enqueue.call_args.kwargs
+        self.assertEqual(kwargs["domain"], "software")
+        self.assertFalse(kwargs["requires_approval"])
+        self.assertEqual(kwargs["payload"]["exercise_id"], coordinator_training.EXERCISE_ID)
+        self.assertEqual(kwargs["idempotency_key"], "greenco-training:fix-coding-ai-baseline:v1")
+
     def test_unknown_exercise_fails_closed(self):
         job = {"work_order_id": str(uuid.uuid4()), "payload": {"exercise_id": "unknown"}}
         with self.assertRaises(coordinator_training.TrainingError):
