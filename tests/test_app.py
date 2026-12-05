@@ -878,6 +878,70 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertIn("signed-in member account is required", data["error"])
         connection.close()
 
+    def test_member_chat_builds_ephemeral_coordination_package_for_master(self):
+        payload = {
+            "message": "Research this reported service issue.",
+            "history": [{"role": "user", "content": "It began yesterday."}],
+            "data_sensitivity": "public",
+            "provider_processing_approved": True,
+            "model_usage_cost_approved": True,
+        }
+        expected = {"reply": "I will review the evidence.", "conversation_persisted": False}
+        with (
+            patch.object(Handler, "same_origin_request", return_value=True),
+            patch.object(Handler, "member_id", return_value="member-test"),
+            patch.object(app.member_accounts, "initialize"),
+            patch.object(app.model_gateway, "generate_concierge_reply", return_value=expected) as generate,
+            patch("app.rate_limited", return_value=False),
+        ):
+            status, _, body = self.post("/api/member/concierge/chat", payload)
+        result = json.loads(body)
+        self.assertEqual(status, 200)
+        self.assertEqual(result["reply"], expected["reply"])
+        self.assertTrue(result["coordination"]["ephemeral"])
+        self.assertEqual(result["coordination"]["source_count"], 2)
+        self.assertEqual(generate.call_args.kwargs["coordination_package"]["scope"], "member_concierge_chat")
+
+    def test_admin_can_stage_and_list_durable_coordination_packages(self):
+        package = {"package_id": "package-test", "kind": "greenco_master_concierge_intelligence_package"}
+        payload = {
+            "task": "Review deployment issue",
+            "sources": [{"id": "SRC-1", "type": "system_status", "title": "Deployment status",
+                         "retrieved_at": "2026-12-04T12:00:00Z", "content": "Test clone is healthy."}],
+            "issues": [{"id": "ISS-1", "title": "Verify release", "detail": "Confirm candidate commit.",
+                        "domain": "operations", "source_ids": ["SRC-1"]}],
+            "claims": [{"id": "CL-1", "key": "clone_status", "value": "healthy", "source_ids": ["SRC-1"]}],
+        }
+        with (
+            patch.object(Handler, "same_origin_request", return_value=True),
+            patch.object(Handler, "authorized", return_value=True),
+            patch.object(app.concierge_coordination_ai, "stage_package", return_value=package) as stage,
+            patch("app.rate_limited", return_value=False),
+        ):
+            status, _, body = self.post("/api/admin/coordination/packages", payload)
+        self.assertEqual(status, 201)
+        self.assertEqual(json.loads(body)["package"], package)
+        stage.assert_called_once_with(payload)
+        with (
+            patch.object(Handler, "authorized", return_value=True),
+            patch.object(app.concierge_coordination_ai, "list_packages", return_value={"packages": [package], "persistence": True}),
+        ):
+            status, _, body = self.get("/api/admin/coordination/packages")
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body)["packages"], [package])
+
+    def test_coordination_package_staging_requires_admin_and_same_origin(self):
+        payload = {"task": "Review this issue"}
+        with patch.object(Handler, "same_origin_request", return_value=False):
+            status, _, body = self.post("/api/admin/coordination/packages", payload)
+        self.assertEqual(status, 403)
+        with (
+            patch.object(Handler, "same_origin_request", return_value=True),
+            patch.object(Handler, "authorized", return_value=False),
+        ):
+            status, _, body = self.post("/api/admin/coordination/packages", payload)
+        self.assertEqual(status, 401)
+
     def test_unknown_route_returns_404(self):
         with self.assertRaises(HTTPError) as error:
             urlopen(self.base_url + "/not-a-route", timeout=3)
