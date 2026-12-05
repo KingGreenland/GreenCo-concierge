@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-VERSION = "greenco-reasoning-core/0.2.0"
+VERSION = "greenco-reasoning-core/0.3.0"
 MAX_INPUT = 1200
 MAX_CONSTRAINTS = 6
 
@@ -42,6 +42,25 @@ def analyze(message: str, conversation: Any = None) -> dict:
         return {"status": "invalid", "engine": VERSION, "error": "Message must contain 1–1,200 characters."}
 
     text = message.strip()
+    context_turns = []
+    if isinstance(conversation, list):
+        for turn in conversation[-6:]:
+            if (isinstance(turn, dict) and turn.get("role") in {"user", "assistant"}
+                    and isinstance(turn.get("content"), str) and turn["content"].strip()):
+                context_turns.append({
+                    "role": turn["role"],
+                    "content": turn["content"].strip()[:400]
+                })
+    last_user_context = next(
+        (turn["content"] for turn in reversed(context_turns) if turn["role"] == "user"), ""
+    )
+    context_summary = {
+        "turns_considered": len(context_turns),
+        "last_user_topic": last_user_context[:240],
+        "context_used": bool(context_turns),
+        "scope": "recent_session_turns_only",
+        "persistent_memory": False,
+    }
     sentences = _sentences(text)
     goal = sentences[0][:240] if sentences else text[:240]
 
@@ -61,8 +80,13 @@ def analyze(message: str, conversation: Any = None) -> dict:
     clean_constraints = clean_constraints[:MAX_CONSTRAINTS]
 
     unknowns = []
-    if re.search(r"\b(it|this|that|there|they|them)\b", text, re.I) and len(sentences) == 1:
-        unknowns.append("The referenced item or situation may need more context.")
+    if re.search(r"\b(it|this|that|there|they|them|those)\b", text, re.I) and len(sentences) == 1:
+        if last_user_context:
+            unknowns.append(
+                "The reference is being interpreted against the recent user request; verify that this is the intended subject."
+            )
+        else:
+            unknowns.append("The referenced item or situation may need more context.")
     if re.search(r"\b(best|better|optimize|cheapest|fastest|safest)\b", text, re.I):
         unknowns.append("The evaluation criteria or trade-offs may need to be made explicit.")
     if re.search(r"\b(build|create|develop|install|deploy|connect|integrate|fix|solve|design)\b", text, re.I):
@@ -118,6 +142,8 @@ def analyze(message: str, conversation: Any = None) -> dict:
         "\n".join(f"{i+1}. {step}" for i, step in enumerate(plan)) +
         "\n\nConstraints detected:\n" +
         ("\n".join(f"- [{item['type']}] {item['text']}" for item in clean_constraints) if clean_constraints else "- None detected.") +
+        ("\n\nRecent conversation context (for reference only):\n- " +
+         last_user_context[:240] if last_user_context else "") +
         "\n\nOpen questions / assumptions:\n" +
         ("\n".join(f"- {item}" for item in unknowns) if unknowns else "- No obvious ambiguity detected by the rule checks.") +
         "\n\nRelevant GreenCo developer references:\n" +
@@ -130,6 +156,7 @@ def analyze(message: str, conversation: Any = None) -> dict:
         "status": "reasoned",
         "engine": VERSION,
         "goal": goal,
+        "conversation_context": context_summary,
         "constraints": clean_constraints,
         "unknowns": unknowns,
         "plan": plan,
