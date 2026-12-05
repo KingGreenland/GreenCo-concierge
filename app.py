@@ -1419,7 +1419,8 @@ class Handler(BaseHTTPRequestHandler):
                             "include_proposed_available": True,
                         })
                     else:
-                        self.json_response(200, greenco_knowledge_catalog.maintenance_report())
+                        # Keep mobile/admin status responses bounded.
+                        self.json_response(200, greenco_knowledge_catalog.maintenance_report(limit=10))
                 except Exception:
                     self.json_response(503, {"error": "Knowledge catalog service is unavailable"})
         elif path == "/api/admin/knowledge/search":
@@ -1433,11 +1434,22 @@ class Handler(BaseHTTPRequestHandler):
                     query = params.get("q", [""])[0]
                     jurisdiction = params.get("jurisdiction", [None])[0]
                     category = params.get("category", [None])[0]
+                    try:
+                        requested_limit = int(params.get("limit", ["5"])[0])
+                    except (TypeError, ValueError):
+                        requested_limit = 5
+                    result_limit = max(1, min(requested_limit, 5))
                     import greenco_knowledge_catalog
+                    results = greenco_knowledge_catalog.search_catalog(
+                        query, limit=result_limit, jurisdiction_code=jurisdiction,
+                        category_slug=category
+                    )
+                    # Mobile clients receive compact excerpts; full source documents
+                    # remain in the database and are fetched only when explicitly needed.
+                    for item in results:
+                        item["excerpt"] = item.get("excerpt", "")[:700]
                     self.json_response(200, {
-                        "results": greenco_knowledge_catalog.search_catalog(
-                            query, jurisdiction_code=jurisdiction, category_slug=category
-                        ),
+                        "results": results,
                         "search_engine": "postgres_full_text_catalog",
                         "category": category,
                         "jurisdiction": jurisdiction,
