@@ -104,6 +104,16 @@ def _store_task(task_id: str, message: str, domain: str, package: dict) -> dict:
         conn.execute("CREATE INDEX IF NOT EXISTS master_concierge_tasks_status_created_idx ON master_concierge_tasks (status, created_at)")
         conn.execute("CREATE INDEX IF NOT EXISTS master_concierge_stages_coordinator_status_idx ON master_concierge_task_stages (coordinator, status, lease_until)")
         conn.execute("""
+            CREATE TABLE IF NOT EXISTS master_concierge_coordinator_metrics (
+                coordinator VARCHAR(32) PRIMARY KEY,
+                completed_count BIGINT NOT NULL DEFAULT 0,
+                failed_count BIGINT NOT NULL DEFAULT 0,
+                last_completed_at TIMESTAMPTZ,
+                last_failed_at TIMESTAMPTZ,
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            )
+        """)
+        conn.execute("""
             CREATE TABLE IF NOT EXISTS master_concierge_coordinators (
                 coordinator VARCHAR(32) PRIMARY KEY,
                 domains TEXT[] NOT NULL,
@@ -113,6 +123,10 @@ def _store_task(task_id: str, message: str, domain: str, package: dict) -> dict:
             )
         """)
         for name, contract in COORDINATORS.items():
+            conn.execute("""
+                INSERT INTO master_concierge_coordinator_metrics (coordinator)
+                VALUES (%s) ON CONFLICT (coordinator) DO NOTHING
+            """, (name,))
             conn.execute("""
                 INSERT INTO master_concierge_coordinators
                     (coordinator, domains, workload_limit, enabled)
@@ -224,6 +238,14 @@ def complete_stage(task_id: str, coordinator: str, worker_id: str, findings: dic
         """, (json.dumps(findings, ensure_ascii=False), task_id, coordinator, worker_id)).fetchone()
         if not row:
             return False
+        conn.execute("""
+            INSERT INTO master_concierge_coordinator_metrics
+                (coordinator, completed_count, last_completed_at, updated_at)
+            VALUES (%s, 1, NOW(), NOW())
+            ON CONFLICT (coordinator) DO UPDATE SET
+                completed_count = master_concierge_coordinator_metrics.completed_count + 1,
+                last_completed_at = NOW(), updated_at = NOW()
+        """, (coordinator,))
         remaining = conn.execute("""
             SELECT COUNT(*) AS remaining
             FROM master_concierge_task_stages
@@ -256,6 +278,14 @@ def fail_stage(task_id: str, coordinator: str, worker_id: str, error: str) -> st
               task_id, coordinator, worker_id)).fetchone()
         if not row:
             raise MasterOrchestrationError("Stage lease is missing, expired, or owned by another worker.")
+        conn.execute("""
+            INSERT INTO master_concierge_coordinator_metrics
+                (coordinator, failed_count, last_failed_at, updated_at)
+            VALUES (%s, 1, NOW(), NOW())
+            ON CONFLICT (coordinator) DO UPDATE SET
+                failed_count = master_concierge_coordinator_metrics.failed_count + 1,
+                last_failed_at = NOW(), updated_at = NOW()
+        """, (coordinator,))
         if row["status"] == "failed":
             conn.execute("""
                 UPDATE master_concierge_tasks
@@ -270,6 +300,20 @@ def fail_stage(task_id: str, coordinator: str, worker_id: str, error: str) -> st
                 WHERE task_id = %s AND status = 'processing'
             """, (task_id,))
         return row["status"]
+
+
+def coordinator_performance() -> list:
+    """Return aggregate coordinator performance counters for internal diagnostics."""
+    if not _database_store_enabled():
+        raise MasterOrchestrationError("Durable task storage is not enabled.")
+    import database
+    with database.connection() as conn:
+        rows = conn.execute("""
+            SELECT coordinator, completed_count, failed_count,
+                   last_completed_at, last_failed_at, updated_at
+            FROM master_concierge_coordinator_metrics ORDER BY coordinator
+        """).fetchall()
+        return [dict(row) for row in rows]
 
 
 def get_task(task_id: str) -> dict | None:
