@@ -252,6 +252,7 @@ def assemble_package(payload):
         "issues": normalized_issues,
         "claims": normalized_claims,
         "specialist_findings": normalized_specialists,
+        "coordinator_creation_results": payload.get("coordinator_creation_results", []),
         "recommended_specialist_routes": specialist_routes,
         "contradictions": contradictions,
         "duplicate_evidence_groups": duplicate_evidence,
@@ -354,13 +355,10 @@ def coordinate_request(payload, *, persist=True):
     prepared.pop("specialist_tasks", None)
     prepared.pop("coordinator_create_requests", None)
     prepared["specialist_findings"] = specialist_findings
+    prepared["coordinator_creation_results"] = creation_results
     if persist:
-        package = stage_package(prepared)
-        package["coordinator_creation_results"] = creation_results
-        return package
-    package = assemble_package(prepared)
-    package["coordinator_creation_results"] = creation_results
-    return package
+        return stage_package(prepared)
+    return assemble_package(prepared)
 
 
 def stage_package(payload):
