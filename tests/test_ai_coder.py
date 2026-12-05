@@ -3,7 +3,7 @@ from unittest.mock import Mock
 from greenco_core.coder import CodeProposal, VerificationReport, evaluate_code_proposal
 from greenco_core.coder_service import AICoder
 from greenco_core.policy import Policy
-from greenco_core.sandbox import DockerSandbox
+from greenco_core.sandbox import DockerSandbox, SandboxReport, CommandResult
 from greenco_core.providers.openai_compatible import OpenAICompatibleProvider, ProviderConfigurationError
 from greenco_core.coder_factory import build_coder_from_environment
 
@@ -79,6 +79,26 @@ class CoderTests(unittest.TestCase):
         finally:
             os.environ.pop("GREENCO_MODEL_PAID_ENABLED", None)
             os.environ.pop("GREENCO_MODEL_MAX_COST_USD", None)
+
+
+    def test_full_build_workflow_returns_reviewable_report(self):
+        provider = Mock()
+        from types import SimpleNamespace
+        provider.capabilities = SimpleNamespace(paid=False)
+        provider.generate.return_value = {"objective":"Create module","files":{"src/new.py":"VALUE=1"},
+                                          "test_commands":["python -m unittest"],"risk":"low"}
+        sandbox = Mock()
+        sandbox.verify.return_value = SandboxReport(
+            True,
+            (CommandResult(("python", "-m", "unittest"), 0, "OK"),),
+            CommandResult(("security",), 0, "clean"),
+            CommandResult(("dependency-review",), 0, "no dependency changes"))
+        coder = AICoder(provider=provider, sandbox=sandbox, policy=Policy())
+        result = coder.build(objective="Create module", repository_context={})
+        self.assertTrue(result.verification.isolated_execution)
+        self.assertTrue(result.verification.tests_passed)
+        self.assertFalse(result.decision.accepted_for_human_review)
+        sandbox.verify.assert_called_once()
 
     def test_provider_response_contract_builds_proposal(self):
         provider = Mock()
