@@ -81,6 +81,7 @@ def register_external_source_metadata(matrix=None) -> dict:
     valid_jurisdictions = {code for code, _name, _kind in matrix.JURISDICTIONS}
     out = {"sources_seen": len(sources), "sources_registered": 0,
            "topic_links_added": 0, "errors": []}
+    topic_links = []
     for item in sources:
         try:
             topics = [key for key in item["topics"] if key in valid_topics]
@@ -101,19 +102,21 @@ def register_external_source_metadata(matrix=None) -> dict:
                 metadata=item.get("metadata", {}),
             )
             out["sources_registered"] += 1
-            with database.connection() as conn:
-                for topic in topics:
-                    result = conn.execute(
-                        """INSERT INTO knowledge_source_topics(source_id,topic_key,confidence)
-                           VALUES(%s::uuid,%s,1.0) ON CONFLICT(source_id,topic_key) DO NOTHING
-                           RETURNING source_id""",
-                        (record["source_id"], topic),
-                    ).fetchone()
-                    if result:
-                        out["topic_links_added"] += 1
+            topic_links.extend((record["source_id"], topic) for topic in topics)
         except Exception as exc:
             out["errors"].append({"title": str(item.get("title", "unknown"))[:160],
                                   "error_code": type(exc).__name__})
+    if topic_links:
+        with database.connection() as conn:
+            for source_id, topic in topic_links:
+                result = conn.execute(
+                    """INSERT INTO knowledge_source_topics(source_id,topic_key,confidence)
+                       VALUES(%s::uuid,%s,1.0) ON CONFLICT(source_id,topic_key) DO NOTHING
+                       RETURNING source_id""",
+                    (source_id, topic),
+                ).fetchone()
+                if result:
+                    out["topic_links_added"] += 1
     return out
 
 
