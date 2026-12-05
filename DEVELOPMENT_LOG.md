@@ -808,3 +808,13 @@ This section supersedes any older status statements elsewhere in this document t
 - Document classification now includes the source file stem alongside its body text, allowing title/path metadata to help the category engine classify short or sparse documents.
 - This is intended to resolve the single uncategorized catalog guide without auto-approving the earlier review proposal.
 - A final isolated test deployment/bootstrap will re-run the idempotent taxonomy seed and retrieval smoke checks. Bootstrap will be switched off again after confirmation; daily file maintenance remains enabled.
+
+
+### 2026-12-05 — Final knowledge catalog verification on evolution test service
+- Render deploy `dep-dca8ast9el5s738hjj50` is live on commit `3fc9b2e30a2599ef370698d6137d525d61ca57cf`.
+- Structured startup report confirms: PostgreSQL schema initialized; 9 sources/documents; 31 chunks; 20 domains; 80 starter categories; full-text matrix search returned 2 results; catalog search returned 2 results; 9 files registered; zero duplicates, missing files, unsupported files, or indexing errors.
+- One internal catalog document remains uncategorized and two proposed review categories remain pending. They were not auto-approved.
+- Daily non-destructive file-registry maintenance loop started on the live test instance with a 24-hour interval. Bootstrap flag has been reset to false; maintenance flag remains enabled.
+- The one Render Postgres instance in the workspace is `greenco_concierge_db`. The test service used its configured `DATABASE_URL`; the URL values are hidden, so separation from the production service's database URL could not be independently verified. Schema changes are additive and no production service code/deployment was changed.
+- External web ingestion, license review, and a large downloaded corpus remain disabled. The indexed 9-document/31-chunk collection is the initial internal developer library, not the complete planned knowledge corpus.
+- CodeQL remains a merge/release blocker: the open draft PR reports seven pre-existing high-severity alerts. The knowledge catalog feature remains on the development branch and is not merged to production.
