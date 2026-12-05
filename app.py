@@ -1369,7 +1369,6 @@ class Handler(BaseHTTPRequestHandler):
                         "worker_capabilities": {
                             **coordinator_work_orders.capability_report(),
                             "in_process_poller_enabled_by_environment": _COORDINATOR_WORKER_ENABLED.is_set(),
-                            "worker_runtime_verified": _COORDINATOR_WORKER_ENABLED.is_set(),
                         },
                         "coordinator_control": coordinator_worker_control_status(),
                         "federation_worker": central_federation_worker.capability_report(),
