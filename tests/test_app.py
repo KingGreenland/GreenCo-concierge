@@ -931,6 +931,28 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertEqual(json.loads(body)["package"], package)
         coordinate.assert_called_once_with(payload, persist=True)
 
+    def test_admin_cannot_impersonate_master_to_commit_coordinator(self):
+        with (
+            patch.object(Handler, "same_origin_request", return_value=True),
+            patch.object(Handler, "authorized", return_value=True),
+            patch.object(app.concierge_coordination_ai, "commit_child_coordinator") as commit,
+        ):
+            status, _, body = self.post("/api/admin/coordination/commit", {
+                "coordinator_id": "11111111-1111-4111-8111-111111111111",
+                "validation_report": {
+                    "training_complete": True,
+                    "validation_suite_passed": True,
+                    "capacity_report": {
+                        "tested_capacity": 4, "active_workloads": 0, "queued_workloads": 0,
+                        "p95_latency_ms": 250, "success_rate": 0.995,
+                        "quality_score": 0.99, "error_rate": 0.005,
+                    },
+                },
+            })
+        self.assertEqual(status, 409)
+        self.assertIn("Master Concierge approval", json.loads(body)["error"])
+        commit.assert_not_called()
+
     def test_admin_can_stage_and_list_durable_coordination_packages(self):
         package = {"package_id": "package-test", "kind": "greenco_master_concierge_intelligence_package"}
         payload = {
