@@ -156,6 +156,7 @@ def _high_precision_intent(message: str) -> str | None:
     """Catch common conversational phrases that tokenize too sparsely for NB."""
     text = message.casefold().strip()
     rules = (
+        ("program", r"\b(help me (build|create) (an? )?(app|program|application)|build (an? )?(app|program|application)|create (an? )?(app|program|application)|write software)\b"),
         ("capabilities", r"\b(what can you do|what are you able to do|your capabilities|functions available|how do i use you)\b"),
         ("identity", r"\b(who are you|what system am i talking to|tell me about yourself)\b"),
         ("status", r"\b(status|are you operational|what is working|what is unavailable)\b"),
