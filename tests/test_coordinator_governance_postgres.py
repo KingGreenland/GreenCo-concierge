@@ -23,10 +23,11 @@ class CoordinatorGovernancePostgresTests(unittest.TestCase):
     def tearDown(self):
         if self.coordinator_ids:
             with database.connection() as conn:
-                conn.execute(
-                    "DELETE FROM concierge_coordinator_nodes WHERE coordinator_id = ANY(%s::uuid[])",
-                    (self.coordinator_ids,),
-                )
+                for coordinator_id in self.coordinator_ids:
+                    conn.execute(
+                        "DELETE FROM concierge_coordinator_nodes WHERE coordinator_id=%s",
+                        (coordinator_id,),
+                    )
 
     def create_node(self, domain="software", capacity=4, scopes=None):
         coordinator_id = str(uuid.uuid4())
