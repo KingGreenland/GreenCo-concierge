@@ -195,7 +195,7 @@ def find_subcategories(query: str, *, parent_slug: str | None = None, limit: int
             "p.slug AS parent_slug FROM knowledge_catalog_nodes n "
             "LEFT JOIN knowledge_catalog_nodes p ON p.node_id=n.parent_id "
             "WHERE n.status='active' AND n.node_type IN ('category','subcategory','topic') "
-            "AND (%s IS NULL OR p.slug=%s OR n.slug=%s)",
+            "AND (%s::text IS NULL OR p.slug=%s OR n.slug=%s)",
             (parent_slug, parent_slug, parent_slug),
         ).fetchall()
         aliases = conn.execute(
@@ -354,8 +354,8 @@ def search_catalog(query: str, *, limit: int = 10, category_slug: str | None = N
                JOIN knowledge_sources s ON s.source_id=d.source_id
                WHERE d.document_status='active' AND s.review_status='approved'
                  AND to_tsvector('english',c.chunk_text) @@ plainto_tsquery('english',%s)
-                 AND (%s IS NULL OR s.jurisdiction_code IS NULL OR s.jurisdiction_code IN ('GLOBAL',%s))
-                 AND (%s IS NULL OR EXISTS (SELECT 1 FROM knowledge_catalog_document_links l
+                 AND (%s::text IS NULL OR s.jurisdiction_code IS NULL OR s.jurisdiction_code IN ('GLOBAL',%s))
+                 AND (%s::text IS NULL OR EXISTS (SELECT 1 FROM knowledge_catalog_document_links l
                      JOIN knowledge_catalog_nodes n ON n.node_id=l.node_id
                      WHERE l.document_id=d.document_id AND n.slug=%s AND n.status='active'))
                ORDER BY rank DESC,s.retrieved_at DESC LIMIT %s""",
