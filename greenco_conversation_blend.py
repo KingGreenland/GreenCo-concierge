@@ -9,6 +9,20 @@ from __future__ import annotations
 from typing import Any
 
 VERSION = "greenco-conversation-blend/0.1.0"
+
+def self_report():
+    """Report this component's own declared implementation and runtime state."""
+    from greenco_ai_self_reporting import submit
+    return submit(
+        "greenco-conversation-blend",
+        operational_state="idle",
+        evolution_state="evolving",
+        implementation_state="partially_functional",
+        current_location="greenco_conversation_blend.py",
+        current_activity="Loaded in the parent Concierge process; waiting for an invocation. This is not an independent worker.",
+        evolution_notes="Optional additive composition of baseline conversation, local knowledge and symbolic reasoning.",
+        evidence="Module import and self-report hook in feature branch feature/concierge-evolution-coordinator",
+    )
 MAX_QUERY_CHARS = 1200
 
 
