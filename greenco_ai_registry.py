@@ -153,7 +153,7 @@ def update_availability(ai_id, availability, note=None):
     ai_id = _ai_id(ai_id)
     availability = _availability(availability)
     note = _text(note, "note", 500, required=False)
-    with database.connection() as conn:
+    with _database().connection() as conn:
         row = conn.execute(
             "SELECT availability FROM greenco_ai_registry WHERE ai_id=%s FOR UPDATE",
             (ai_id,),
@@ -179,7 +179,7 @@ def record_heartbeat(ai_id, note=None):
     """Record an observed heartbeat; caller must have actually checked the AI."""
     ai_id = _ai_id(ai_id)
     note = _text(note, "note", 500, required=False)
-    with database.connection() as conn:
+    with _database().connection() as conn:
         row = conn.execute("SELECT availability FROM greenco_ai_registry WHERE ai_id=%s FOR UPDATE", (ai_id,)).fetchone()
         if not row:
             raise AIRegistryError("AI is not registered.")
@@ -194,7 +194,7 @@ def record_heartbeat(ai_id, note=None):
 
 def get_ai(ai_id):
     ai_id = _ai_id(ai_id)
-    with database.connection() as conn:
+    with _database().connection() as conn:
         row = conn.execute("SELECT * FROM greenco_ai_registry WHERE ai_id=%s", (ai_id,)).fetchone()
     return dict(row) if row else None
 
@@ -205,7 +205,7 @@ def list_ais(availability=None, limit=200):
         raise AIRegistryError("limit must be an integer from 1 to 500.")
     if availability is not None:
         availability = _availability(availability)
-    with database.connection() as conn:
+    with _database().connection() as conn:
         if availability:
             rows = conn.execute(
                 "SELECT * FROM greenco_ai_registry WHERE availability=%s ORDER BY created_at, ai_id LIMIT %s",
@@ -223,7 +223,7 @@ def list_events(ai_id=None, limit=200):
     """Return newest lifecycle events, optionally for one registered AI."""
     if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 1000:
         raise AIRegistryError("limit must be an integer from 1 to 1000.")
-    with database.connection() as conn:
+    with _database().connection() as conn:
         if ai_id is not None:
             ai_id = _ai_id(ai_id)
             rows = conn.execute(
@@ -290,7 +290,7 @@ def register_core_components():
     """Seed known GreenCo AI components as unverified/unknown, without claiming they run."""
     ensure_schema()
     inserted = []
-    with database.connection() as conn:
+    with _database().connection() as conn:
         for item in CORE_AI_COMPONENTS:
             row = conn.execute("""
                 INSERT INTO greenco_ai_registry
