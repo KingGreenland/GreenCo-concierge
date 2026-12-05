@@ -378,6 +378,9 @@ def _coordinator_node_dict(row):
     if row is None:
         return None
     result = dict(row)
+    for key in ("coordinator_id", "parent_id"):
+        if result.get(key) is not None:
+            result[key] = str(result[key])
     for key in ("assigned_scopes",):
         if isinstance(result.get(key), str):
             result[key] = json.loads(result[key])
