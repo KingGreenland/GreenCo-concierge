@@ -46,7 +46,10 @@ class ConciergeHTTPTests(unittest.TestCase):
 
     def test_admin_work_order_status_includes_worker_and_federation_capabilities(self):
         expected_queue = {"status_counts": {"queued": 0}, "oldest_pending_age_seconds": 0.0}
-        worker_status = {"configured_adapter_domains": ["research"], "worker_runtime_verified": False}
+        worker_status = {
+            "configured_adapter_domains": ["research"], "worker_runtime_verified": False,
+            "in_process_poller_enabled_by_environment": False,
+        }
         federation_status = {"deployed_background_worker": False, "live_peer_registration": False}
         with (
             patch.object(Handler, "authorized", return_value=True),
@@ -61,7 +64,28 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(result["queue"], expected_queue)
         self.assertEqual(result["worker_capabilities"], worker_status)
+        self.assertEqual(result["coordinator_control"]["active"], app._COORDINATOR_WORKER_ENABLED.is_set())
         self.assertEqual(result["federation_worker"], federation_status)
+
+    def test_owner_can_activate_and_deactivate_coordinator_worker(self):
+        original_state = app._COORDINATOR_WORKER_ENABLED.is_set()
+        with (
+            patch.object(Handler, "authorized", return_value=True),
+            patch.object(Handler, "same_origin_request", return_value=True),
+            patch.object(app.database, "database_url", return_value="postgresql://configured"),
+        ):
+            try:
+                status, _, body = self.post("/api/admin/coordination/worker-control", {"active": True})
+                self.assertEqual(status, 200)
+                self.assertTrue(json.loads(body)["coordinator_control"]["active"])
+                status, _, body = self.post("/api/admin/coordination/worker-control", {"active": False})
+                self.assertEqual(status, 200)
+                self.assertFalse(json.loads(body)["coordinator_control"]["active"])
+            finally:
+                if original_state:
+                    app._COORDINATOR_WORKER_ENABLED.set()
+                else:
+                    app._COORDINATOR_WORKER_ENABLED.clear()
 
     def test_health_is_degraded_when_database_is_up_but_master_registry_is_missing(self):
         with (
