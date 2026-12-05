@@ -1,0 +1,54 @@
+"""Deterministic tests for the GreenCo-owned conversation baseline."""
+import unittest
+import greenco_conversation_ai as ai
+import greenco_training_engine as training
+
+class ConversationAITests(unittest.TestCase):
+    def test_greeting_is_understood(self):
+        result = ai.respond("Hello there")
+        self.assertEqual(result["understanding"]["intent"], "greeting")
+        self.assertIn("GreenCo", result["message"])
+
+    def test_capabilities_are_honest(self):
+        result = ai.respond("What can you do?")
+        self.assertEqual(result["understanding"]["intent"], "capabilities")
+        self.assertIn("not enabled", result["message"])
+
+    def test_program_request_starts_clarification(self):
+        result = ai.respond("Help me create a program")
+        self.assertEqual(result["status"], "clarification")
+        self.assertEqual(result["question_count"], 1)
+
+    def test_context_is_bounded_and_used(self):
+        result = ai.respond("continue", [{"role":"user","content":"hello"}])
+        self.assertTrue(result["context_used"])
+        self.assertLessEqual(len(ai._context([{"role":"user","content":"x"*2000}])), 1)
+
+    def test_empty_and_oversize_messages_rejected(self):
+        self.assertEqual(ai.respond(" ")["status"], "invalid")
+        self.assertEqual(ai.respond("x"*1201)["status"], "invalid")
+
+    def test_training_requires_approval(self):
+        before = ai.MODEL.trained_examples
+        result = training.train_approved_examples([{
+            "intent":"greeting","text":"yo","reviewed":True,"non_sensitive":True
+        }])
+        self.assertFalse(result.accepted)
+        self.assertEqual(ai.MODEL.trained_examples, before)
+
+    def test_training_rejects_unreviewed_and_sensitive(self):
+        self.assertEqual(training.validate_example("greeting","hello",reviewed=False,non_sensitive=True),
+                         "human_review_required")
+        self.assertEqual(training.validate_example("greeting","hello",reviewed=True,non_sensitive=False),
+                         "sensitive_or_private_content_excluded")
+
+    def test_approved_training_rebuilds_model(self):
+        before = ai.MODEL.trained_examples
+        result = training.train_approved_examples([{
+            "intent":"greeting","text":"yo there","reviewed":True,"non_sensitive":True
+        }], maintainer_approved=True)
+        self.assertTrue(result.accepted)
+        self.assertEqual(ai.MODEL.trained_examples, before+1)
+
+if __name__ == "__main__":
+    unittest.main()
