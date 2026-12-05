@@ -66,12 +66,23 @@ def run_if_enabled() -> dict | None:
     print("GREENCO_KNOWLEDGE_BOOTSTRAP stage=library_indexed", flush=True)
     status = matrix.matrix_status()
     maintenance = catalog.maintenance_report(limit=20)
+    matrix_hits = matrix.search("knowledge catalog", limit=5)
+    catalog_hits = catalog.search_catalog("knowledge catalog", limit=5)
+    tree = catalog.catalog_tree()
     report = {
         "service": "greenco-concierge-evolution-test",
         "schema_initialized": True,
         "indexing": indexed,
         "matrix": status,
         "catalog": maintenance,
+        "taxonomy": {
+            "domain_count": len(tree),
+            "category_count": sum(len(domain.get("children", [])) for domain in tree),
+        },
+        "retrieval_smoke": {
+            "matrix_results": len(matrix_hits),
+            "catalog_results": len(catalog_hits),
+        },
         "external_ingestion": "not_enabled",
     }
     print("GREENCO_KNOWLEDGE_BOOTSTRAP " + json.dumps(report, default=str, sort_keys=True), flush=True)
