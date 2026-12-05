@@ -87,3 +87,26 @@ provider environment. Never commit their values. The service must not be
 deployed as a single instance and described as highly available. A single
 Render instance is only a development pilot; Render is not the multi-provider
 architecture itself.
+
+
+## Static hosting service — first deployable workload
+
+The repository now includes a separate read-only static hosting service in
+`commons_static_host.py`, packaged by `Dockerfile.static-host`. It maps
+explicit hostnames to isolated site directories under `commons/sites/`.
+It has no upload or administration API and does not depend on the concierge
+or the control-plane database. The sample site is served only for the
+explicit `localhost` mapping until a real deployment hostname is selected
+and added to the host map.
+
+The static host rejects unknown hosts, hidden paths, traversal attempts,
+and symlinks that resolve outside the selected site directory. It supports
+GET/HEAD only, runs as a non-root container user, and exposes a simple
+`/health` endpoint. Regression tests are in
+`test_commons_static_host.py`.
+
+This is a first static hosting workload, not yet a roaming hosting network.
+Provider deployment, custom-domain/TLS setup, deployment automation,
+persistent user storage, replicated object storage, DNS failover, and
+cross-provider migration remain future work. Do not expose an administrative
+control panel through this static service.
