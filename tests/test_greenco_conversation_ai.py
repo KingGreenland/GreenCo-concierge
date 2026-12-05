@@ -83,6 +83,31 @@ class ConversationAITests(unittest.TestCase):
         state = ai._conversation_state([])
         self.assertEqual(ai._follow_up_type("Actually, I meant a mobile app.", state), "correction")
 
+    def test_additive_blend_preserves_baseline_and_exposes_layers(self):
+        history = [
+            {"role": "user", "content": "I need help debugging a Python API"},
+            {"role": "assistant", "content": "What error are you seeing?"}
+        ]
+        result = ai.respond("Help debug a Python API authentication failure", history)
+        self.assertEqual(result["status"], "reasoned")
+        blend = result["intelligence_blend"]
+        self.assertEqual(blend["authority"]["final_response_owner"], "master_concierge")
+        self.assertFalse(blend["memory_policy"]["persistent_memory"])
+        self.assertEqual(blend["generation_backend"]["external_model_calls"], 0)
+        self.assertIn("baseline_conversation_ai", blend["active_layers"])
+        self.assertIn("symbolic_reasoning", blend["active_layers"])
+        self.assertEqual(blend["fallback"], "baseline_response_preserved")
+
+    def test_blend_is_not_required_for_baseline_response(self):
+        import greenco_conversation_blend
+        from unittest.mock import patch
+        with patch.object(greenco_conversation_blend, "enrich", side_effect=RuntimeError("optional layer failed")):
+            result = ai.respond("hello GreenCo")
+        self.assertEqual(result["understanding"]["intent"], "greeting")
+        self.assertIn("GreenCo", result["message"])
+        self.assertEqual(result["intelligence_blend"]["status"], "degraded")
+        self.assertEqual(result["intelligence_blend"]["fallback"], "baseline_response_preserved")
+
     def test_training_requires_approval(self):
         before = ai.MODEL.trained_examples
         result = training.train_approved_examples([{
