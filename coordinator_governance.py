@@ -68,6 +68,21 @@ def ensure_schema():
         """)
         conn.execute("CREATE INDEX IF NOT EXISTS concierge_coord_perf_history_idx ON concierge_coordinator_performance (coordinator_id, recorded_at DESC)")
         conn.execute("CREATE INDEX IF NOT EXISTS concierge_coord_perf_member_idx ON concierge_coordinator_performance (member_id, recorded_at DESC)")
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS concierge_coordinator_workload_leases (
+                lease_id UUID PRIMARY KEY,
+                coordinator_id UUID NOT NULL REFERENCES concierge_coordinator_nodes(coordinator_id) ON DELETE CASCADE,
+                workload_id VARCHAR(120) NOT NULL,
+                member_id VARCHAR(120),
+                domain VARCHAR(40) NOT NULL,
+                status VARCHAR(24) NOT NULL DEFAULT 'active' CHECK (status IN ('active','completed','failed','cancelled','reassigned','expired')),
+                expires_at TIMESTAMPTZ NOT NULL DEFAULT (NOW() + INTERVAL '30 minutes'),
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                UNIQUE (coordinator_id, workload_id)
+            )
+        """)
+        conn.execute("CREATE INDEX IF NOT EXISTS concierge_coord_leases_active_idx ON concierge_coordinator_workload_leases (coordinator_id, status, expires_at)")
 
 def configure_coordinator(coordinator_id, max_active_workloads, assigned_user_ids, allowed_domains):
     coordinator_id = _uuid(coordinator_id, "coordinator_id")
@@ -126,24 +141,26 @@ def get_assignments():
         """).fetchall()
     return [dict(row) for row in rows]
 
-def route_workload(domain, member_id=None, scope=None):
+def route_workload(domain, member_id=None, scope=None, workload_id=None):
+    """Select and atomically reserve capacity on a healthy assigned coordinator."""
     ensure_schema()
     if not isinstance(domain,str) or not domain.strip():
         raise GovernanceError("domain is required.")
     if member_id is not None:
         member_id = _member_ids([member_id])[0]
+    workload_id = _string_list([workload_id or str(uuid.uuid4())], "workload_id", 1)[0]
     with database.connection() as conn:
         rows = conn.execute("""
             SELECT n.coordinator_id,n.domain,n.status,n.tested_capacity,n.active_workloads,
                    n.queued_workloads,n.p95_latency_ms,n.quality_score,
-                   COALESCE(g.max_active_workloads,n.tested_capacity) AS max_active_workloads,
+                   LEAST(COALESCE(g.max_active_workloads,n.tested_capacity),n.tested_capacity) AS max_active_workloads,
                    COALESCE(g.assigned_user_ids,'[]'::jsonb) AS assigned_user_ids,
                    COALESCE(g.allowed_domains,jsonb_build_array(n.domain)) AS allowed_domains,
                    n.assigned_scopes
             FROM concierge_coordinator_nodes n
             LEFT JOIN concierge_coordinator_governance g USING (coordinator_id)
             WHERE n.status='active'
-            ORDER BY n.active_workloads::float / GREATEST(1,COALESCE(g.max_active_workloads,n.tested_capacity)),
+            ORDER BY n.active_workloads::float / GREATEST(1,LEAST(COALESCE(g.max_active_workloads,n.tested_capacity),n.tested_capacity)),
                      n.p95_latency_ms,n.quality_score DESC
         """).fetchall()
     candidates=[]
@@ -157,12 +174,36 @@ def route_workload(domain, member_id=None, scope=None):
         capacity_ok = row["active_workloads"] < row["max_active_workloads"]
         if user_ok and domain_ok and scope_ok and capacity_ok:
             candidates.append(row)
-    if not candidates:
-        return {"assigned":False,"reason":"No healthy coordinator matches this member/domain/scope within its individual workload ceiling.","master_retains_authority":True}
-    selected=candidates[0]
-    return {"assigned":True,"coordinator_id":str(selected["coordinator_id"]),"domain":domain,
-            "available_capacity":selected["max_active_workloads"]-selected["active_workloads"],
-            "max_active_workloads":selected["max_active_workloads"],"master_retains_authority":True}
+    for selected in candidates:
+        coordinator_id = str(selected["coordinator_id"])
+        lease_id = str(uuid.uuid4())
+        with database.connection() as conn:
+            # Serialize reservations per coordinator so concurrent requests cannot oversubscribe it.
+            locked = conn.execute(
+                "SELECT coordinator_id FROM concierge_coordinator_nodes WHERE coordinator_id=%s AND status='active' FOR UPDATE",
+                (coordinator_id,)
+            ).fetchone()
+            if locked is None:
+                continue
+            active = conn.execute("""
+                SELECT COUNT(*) AS active_count FROM concierge_coordinator_workload_leases
+                WHERE coordinator_id=%s AND status='active' AND expires_at>NOW()
+            """,(coordinator_id,)).fetchone()
+            active_count = int(active["active_count"])
+            if active_count >= int(selected["max_active_workloads"]):
+                continue
+            conn.execute("""
+                INSERT INTO concierge_coordinator_workload_leases
+                    (lease_id,coordinator_id,workload_id,member_id,domain,status)
+                VALUES (%s,%s,%s,%s,%s,'active')
+                ON CONFLICT (coordinator_id,workload_id) DO NOTHING
+            """,(lease_id,coordinator_id,workload_id,member_id,domain))
+            return {"assigned":True,"coordinator_id":coordinator_id,"domain":domain,
+                    "workload_id":workload_id,"lease_id":lease_id,
+                    "available_capacity":max(0,int(selected["max_active_workloads"])-active_count-1),
+                    "max_active_workloads":int(selected["max_active_workloads"]),
+                    "lease_expires_minutes":30,"master_retains_authority":True}
+    return {"assigned":False,"reason":"No healthy coordinator matches this member/domain/scope within its individual workload ceiling.","master_retains_authority":True}
 
 def record_performance(coordinator_id, workload_id, domain, outcome, quality_score=None, latency_ms=None, member_id=None, error_code=None, notes=None):
     ensure_schema()
