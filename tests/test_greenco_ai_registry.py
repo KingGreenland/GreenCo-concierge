@@ -44,6 +44,30 @@ class GreenCoAIRegistryValidationTests(unittest.TestCase):
         self.assertEqual(len(registry.CORE_AI_COMPONENTS), 7)
         self.assertTrue(all(item["module_ref"] for item in registry.CORE_AI_COMPONENTS))
 
+    def test_self_report_rejects_unknown_operational_state(self):
+        with self.assertRaises(registry.AIRegistryError):
+            registry.report_self_status("test-ai", {
+                "operational_state": "running",
+                "evolution_state": "new",
+                "implementation_state": "functional",
+            })
+
+    def test_self_report_rejects_unknown_evolution_state(self):
+        with self.assertRaises(registry.AIRegistryError):
+            registry.report_self_status("test-ai", {
+                "operational_state": "idle",
+                "evolution_state": "learning",
+                "implementation_state": "functional",
+            })
+
+    def test_self_report_rejects_unknown_implementation_state(self):
+        with self.assertRaises(registry.AIRegistryError):
+            registry.report_self_status("test-ai", {
+                "operational_state": "idle",
+                "evolution_state": "new",
+                "implementation_state": "imaginary",
+            })
+
     def test_availability_states_are_explicit_and_conservative(self):
         self.assertEqual(
             registry.AVAILABILITY_STATES,
