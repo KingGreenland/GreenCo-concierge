@@ -148,7 +148,7 @@ def index_local_library():
                 result=ingest_document(src["source_id"],content,title=path.stem,metadata={"repository_path":rel})
                 try:
                     import greenco_knowledge_catalog
-                    greenco_knowledge_catalog.classify_document(result["document_id"], content)
+                    greenco_knowledge_catalog.classify_document(result["document_id"], path.stem + "\\n" + content)
                 except Exception as exc:
                     out["errors"].append({"path":path.name,"error_code":"catalog_"+type(exc).__name__})
                 out["documents_added"]+=1; out["chunks_added"]+=result["chunks_added"]
