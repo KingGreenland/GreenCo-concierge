@@ -15,7 +15,7 @@ MAX_ISSUES = 40
 MAX_CLAIMS = 100
 MAX_TEXT = 12000
 COORDINATOR_DOMAINS = {"general", "security", "software", "program_creation", "research", "operations", "video", "member_support", "billing"}
-TRUSTED_SCALE_REQUESTERS = {"fix_coding_ai", "program_creation_ai", "master_concierge"}
+TRUSTED_SCALE_REQUESTERS = {"coordination_ai", "master_concierge"}
 MAX_COORDINATORS = 24
 MAX_CHILDREN_PER_PARENT = 8
 SCALE_UTILIZATION_THRESHOLD = 0.80
@@ -503,7 +503,7 @@ def request_child_coordinator(requested_by, domain, reason, capacity_report, ass
     """Create a bounded logical child only on a trusted coding/program AI create request."""
     import database
     if requested_by not in TRUSTED_SCALE_REQUESTERS:
-        raise CoordinationError("Only the master Concierge, Coding AI, or Program Creation AI may request a child coordinator.")
+        raise CoordinationError("Only the Coordination AI or master Concierge may request a child AI.")
     if domain not in COORDINATOR_DOMAINS:
         raise CoordinationError("Unsupported coordinator domain.")
     reason = _text(reason, "scale request reason", 1000)
@@ -542,7 +542,7 @@ def request_child_coordinator(requested_by, domain, reason, capacity_report, ass
         "display_name": f"GreenCo {domain.replace('_', ' ').title()} Coordinator {len(children) + 1}",
         "domain": domain, "generation": parent["generation"] + 1,
         "tested_capacity": metrics["tested_capacity"], "assigned_scopes": scopes,
-        "created_by": requested_by
+        "created_by": requested_by, "status": "paused"
     }
     created = database.create_coordinator_node(child)
     database.update_coordinator_metrics(child_id, {
@@ -554,8 +554,33 @@ def request_child_coordinator(requested_by, domain, reason, capacity_report, ass
         "coordinator": _coordinator_node_dict(created),
         "runtime_mode": "logical_shared_process",
         "remote_deployment_required_for_separate_instance": True,
+        "activation_status": "paused_pending_training_validation_and_master_commit",
         "master_remains_authority": True
     }
+
+
+def commit_child_coordinator(coordinator_id, approved_by, validation_report):
+    """Activate a candidate only after explicit master approval and passed training tests."""
+    import database
+    try:
+        coordinator_id = str(uuid.UUID(str(coordinator_id)))
+    except (ValueError, TypeError):
+        raise CoordinationError("Invalid coordinator ID.") from None
+    if approved_by != "master_concierge":
+        raise CoordinationError("Only the master Concierge may commit an evolved child AI.")
+    if not isinstance(validation_report, dict):
+        raise CoordinationError("A training and validation report is required.")
+    if validation_report.get("training_complete") is not True:
+        raise CoordinationError("The worker's training must be marked complete.")
+    if validation_report.get("validation_suite_passed") is not True:
+        raise CoordinationError("The worker's validation suite must pass before commitment.")
+    metrics = _validate_capacity_report(validation_report.get("capacity_report"))
+    if metrics["quality_score"] < MIN_SCALE_QUALITY or metrics["success_rate"] < MIN_SCALE_SUCCESS_RATE or metrics["error_rate"] > MAX_SCALE_ERROR_RATE:
+        raise CoordinationError("The worker does not meet the minimum quality and reliability gates.")
+    node = database.commit_coordinator_node(coordinator_id, metrics)
+    if node is None:
+        raise CoordinationError("Candidate coordinator was not found or is not awaiting commitment.")
+    return {"status": "committed", "coordinator": _coordinator_node_dict(node), "committed_by": "master_concierge", "master_remains_authority": True}
 
 
 def route_workload(domain, scope=None, member_id=None, workload_id=None):
