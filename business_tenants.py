@@ -5,6 +5,7 @@ may change the Concierge display name or Plant Automation opt-in. The setting on
 enables demand matching/planning; it never authorizes procurement or machine control.
 """
 import uuid
+import threading
 
 import database
 
@@ -59,7 +60,31 @@ def _public_record(row):
         "updated_at": row.get("updated_at"),
     }
 
+_SCHEMA_LOCK = threading.Lock()
+_SCHEMA_READY_URL = None
+_SCHEMA_ADVISORY_KEY = 741092815
+
+
 def initialize():
+    """Initialize tenant schema once per process and serialize first-time DDL across instances."""
+    global _SCHEMA_READY_URL
+    current_url = database.database_url()
+    if _SCHEMA_READY_URL == current_url:
+        return
+    with _SCHEMA_LOCK:
+        if _SCHEMA_READY_URL == current_url:
+            return
+        database.initialize_once()
+        with database.connection() as lock_conn:
+            lock_conn.execute("SELECT pg_advisory_lock(%s)", (_SCHEMA_ADVISORY_KEY,))
+            try:
+                _initialize_unlocked()
+            finally:
+                lock_conn.execute("SELECT pg_advisory_unlock(%s)", (_SCHEMA_ADVISORY_KEY,))
+        _SCHEMA_READY_URL = current_url
+
+
+def _initialize_unlocked():
     with database.connection() as conn:
         conn.execute("""
             CREATE TABLE IF NOT EXISTS business_matrices (
