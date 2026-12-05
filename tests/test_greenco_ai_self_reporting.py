@@ -22,6 +22,7 @@ class AISelfRegistrationTests(unittest.TestCase):
             registration={
                 "name": "New Worker",
                 "role": "Example worker",
+                "working_as": "Runs the example task and reports the result to the coordinator.",
                 "domain": "testing",
                 "module_ref": "workers/new_worker.py",
                 "capabilities": ["example"],
@@ -32,6 +33,8 @@ class AISelfRegistrationTests(unittest.TestCase):
         registered = register_ai.call_args.args[0]
         self.assertEqual(registered["ai_id"], "new-worker")
         self.assertEqual(registered["name"], "New Worker")
+        self.assertEqual(registered["working_as"], "Runs the example task and reports the result to the coordinator.")
+        self.assertEqual(report.call_args.args[1]["working_as"], registered["working_as"])
         report.assert_called_once()
         self.assertEqual(result["ai_id"], "new-worker")
 
