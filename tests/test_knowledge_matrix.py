@@ -1,4 +1,6 @@
 import unittest
+import uuid
+from contextlib import contextmanager
 from unittest.mock import patch
 import greenco_knowledge_matrix as matrix
 
@@ -20,6 +22,45 @@ class KnowledgeMatrixUnitTests(unittest.TestCase):
             with self.assertRaises(matrix.KnowledgeMatrixError): matrix._url(bad)
     def test_tokens_remove_common_words(self):
         self.assertEqual(matrix._tokens("How to configure DNS records"),["configure","dns","records"])
+    def test_new_document_version_supersedes_old_active_version(self):
+        source_id = str(uuid.uuid4())
+        document_id = str(uuid.uuid4())
+        statements = []
+
+        class Cursor:
+            def __init__(self, row=None):
+                self.row = row
+
+            def fetchone(self):
+                return self.row
+
+        class Connection:
+            def execute(self, sql, args=None):
+                statements.append((sql, args))
+                if "SELECT source_id,title,license_status,review_status" in sql:
+                    return Cursor({
+                        "source_id": source_id, "title": "Guide",
+                        "license_status": "internal", "review_status": "approved",
+                    })
+                if "INSERT INTO knowledge_documents" in sql:
+                    return Cursor({"document_id": document_id})
+                return Cursor()
+
+        @contextmanager
+        def fake_connection():
+            yield Connection()
+
+        with patch.object(matrix, "ensure_schema"), patch.object(matrix.database, "connection", fake_connection):
+            matrix.ingest_document(source_id, "first version", title="Guide")
+            matrix.ingest_document(source_id, "second version", title="Guide")
+
+        supersede = [item for item in statements if "UPDATE knowledge_documents SET document_status='superseded'" in item[0]]
+        self.assertEqual(len(supersede), 2)
+        self.assertNotEqual(supersede[0][1][1], supersede[1][1][1])
+        inserts = [item for item in statements if "INSERT INTO knowledge_documents" in item[0]]
+        self.assertEqual(len(inserts), 2)
+        self.assertIn("document_status='active'", inserts[0][0])
+
     def test_worker_rejects_unknown_operation(self):
         with self.assertRaises(matrix.KnowledgeMatrixError):
             matrix.build_worker_adapter()({"work_order_id":"x","payload":{"operation":"execute_shell"}})
