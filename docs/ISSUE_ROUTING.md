@@ -40,3 +40,8 @@ The package also includes `issue_routes` and a `routing_summary` so the administ
 - Work-order approval gates remain in force. A route is not an approval to execute, spend, change permissions, merge, or deploy.
 - The coordinator worker is not considered deployed merely because the queue or adapters exist. Its explicit runtime enablement and live dispatch evidence are required.
 - Required capabilities are currently recorded but are not yet enforced during adapter selection; the queue capability report calls this out as an open implementation gap.
+
+
+## Expanded issue domains
+
+The intake and governance allowlists include finance, investment, payments, infrastructure, identity, creator, engineering, manufacturing, legal, and testing in addition to the original domains. These categories are accepted and routed to the Master Concierge, but they do not imply that a matching specialist AI or execution adapter has been built. Unsupported specialist domains remain in Master review until a real component and adapter are registered and verified.
