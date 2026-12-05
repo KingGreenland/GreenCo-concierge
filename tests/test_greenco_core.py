@@ -4,6 +4,7 @@ from greenco_core.contracts import AgentProfile, Task, TaskResult
 from greenco_core.orchestrator import MasterOrchestrator
 from greenco_core.policy import Policy
 from greenco_core.registry import AgentRegistry
+from greenco_core.coder import CodeProposal, VerificationReport, evaluate_code_proposal
 
 class GreenCoCoreTests(unittest.TestCase):
     def setUp(self):
@@ -16,8 +17,7 @@ class GreenCoCoreTests(unittest.TestCase):
         self.master = MasterOrchestrator(self.registry, Policy())
 
     def test_safe_task_is_staged_for_eligible_agent(self):
-        task = Task("task-1", "software", "Review module", "read")
-        result = self.master.stage(task)
+        result = self.master.stage(Task("task-1", "software", "Review module", "read"))
         self.assertEqual(result.status, "staged")
         self.assertIn("software-coordinator", result.summary)
 
@@ -53,6 +53,24 @@ class GreenCoCoreTests(unittest.TestCase):
         task = Task("task-6", "finance", "Analyze ledger", "finance.read")
         result = self.master.run_with(task, "software-coordinator", lambda _: None)
         self.assertEqual(result.status, "blocked")
+
+    def test_coder_requires_isolated_tests_security_and_dependency_review(self):
+        proposal = CodeProposal("change-1", "Add a module", {"module.py": "VALUE = 1"}, ("python -m unittest",))
+        report = VerificationReport(True, True, True, False)
+        decision = evaluate_code_proposal(proposal, report, human_review_approved=True)
+        self.assertFalse(decision.accepted_for_human_review)
+        self.assertIn("isolated", " ".join(decision.reasons))
+
+    def test_coder_never_self_approves(self):
+        proposal = CodeProposal("change-2", "Add a module", {"module.py": "VALUE = 1"}, ("python -m unittest",))
+        report = VerificationReport(True, True, True, True)
+        decision = evaluate_code_proposal(proposal, report)
+        self.assertFalse(decision.accepted_for_human_review)
+        self.assertIn("human code review", " ".join(decision.reasons))
+
+    def test_coder_proposal_path_traversal_rejected(self):
+        with self.assertRaises(ValueError):
+            CodeProposal("change-3", "Bad path", {"../outside.py": "x"}, ("python -m unittest",))
 
 if __name__ == "__main__":
     unittest.main()
