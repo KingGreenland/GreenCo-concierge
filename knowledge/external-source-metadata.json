@@ -981,6 +981,134 @@
         "rights_review": "pending",
         "purpose": "official subject reference"
       }
+    },
+    {
+      "canonical_url": "https://www.pa.gov/agencies/dos/programs/business/types-of-filings-and-registrations/pennsylvania-business-corporations",
+      "title": "Pennsylvania Business Corporations",
+      "publisher": "Pennsylvania Department of State",
+      "source_type": "official_guidance",
+      "authority_level": "official_guidance",
+      "jurisdiction_code": "US",
+      "version_label": "accessed-2026-12-05",
+      "topics": [
+        "business_administration",
+        "law_compliance"
+      ],
+      "license_status": "link_only",
+      "review_status": "pending",
+      "metadata": {
+        "research_snapshot": "2026-12-05",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "Pennsylvania corporate governance reference"
+      }
+    },
+    {
+      "canonical_url": "https://www.pa.gov/services/revenue/register-my-business-for-taxes",
+      "title": "Register My Business for Taxes",
+      "publisher": "Pennsylvania Department of Revenue",
+      "source_type": "official_guidance",
+      "authority_level": "official_guidance",
+      "jurisdiction_code": "US",
+      "version_label": "accessed-2026-12-05",
+      "topics": [
+        "business_administration",
+        "accounting_ledger",
+        "law_compliance"
+      ],
+      "license_status": "link_only",
+      "review_status": "pending",
+      "metadata": {
+        "research_snapshot": "2026-12-05",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "Pennsylvania business tax registration reference"
+      }
+    },
+    {
+      "canonical_url": "https://gis.dep.pa.gov/IRStorymap2020/pdfs/PermittingProgram.pdf",
+      "title": "Pennsylvania Clean Water Permitting Program",
+      "publisher": "Pennsylvania Department of Environmental Protection",
+      "source_type": "official_guidance",
+      "authority_level": "official_guidance",
+      "jurisdiction_code": "US",
+      "version_label": "accessed-2026-12-05",
+      "topics": [
+        "safety_quality_environment",
+        "product_engineering",
+        "law_compliance"
+      ],
+      "license_status": "link_only",
+      "review_status": "pending",
+      "metadata": {
+        "research_snapshot": "2026-12-05",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "Pennsylvania industrial wastewater permitting reference"
+      }
+    },
+    {
+      "canonical_url": "https://www.epa.gov/npdes/npdes-permit-basics",
+      "title": "NPDES Permit Basics",
+      "publisher": "U.S. Environmental Protection Agency",
+      "source_type": "official_guidance",
+      "authority_level": "official_guidance",
+      "jurisdiction_code": "US",
+      "version_label": "accessed-2026-12-05",
+      "topics": [
+        "safety_quality_environment",
+        "law_compliance"
+      ],
+      "license_status": "link_only",
+      "review_status": "pending",
+      "metadata": {
+        "research_snapshot": "2026-12-05",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "Federal water discharge permitting reference"
+      }
+    },
+    {
+      "canonical_url": "https://www.postgresql.org/docs/current/using-explain.html",
+      "title": "PostgreSQL Using EXPLAIN",
+      "publisher": "PostgreSQL Global Development Group",
+      "source_type": "official_documentation",
+      "authority_level": "official_guidance",
+      "jurisdiction_code": "GLOBAL",
+      "version_label": "current-accessed-2026-12-05",
+      "topics": [
+        "database_information",
+        "software_engineering"
+      ],
+      "license_status": "link_only",
+      "review_status": "pending",
+      "metadata": {
+        "research_snapshot": "2026-12-05",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "Database query planning and performance reference"
+      }
+    },
+    {
+      "canonical_url": "https://csrc.nist.gov/pubs/cswp/50/small-business-cybersecurity-non-employer-firms/final",
+      "title": "NIST CSWP 50 — Small Business Cybersecurity: Non-Employer Firms",
+      "publisher": "National Institute of Standards and Technology",
+      "source_type": "official_guidance",
+      "authority_level": "official_guidance",
+      "jurisdiction_code": "US",
+      "version_label": "2026-11-02",
+      "topics": [
+        "security_privacy",
+        "business_administration"
+      ],
+      "license_status": "link_only",
+      "review_status": "pending",
+      "metadata": {
+        "research_snapshot": "2026-12-05",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "Current small-business cybersecurity implementation reference"
+      }
     }
   ]
 }
