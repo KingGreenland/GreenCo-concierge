@@ -9,6 +9,7 @@ from .coder_service import AICoder, CoderRun
 from .contracts import AgentProfile, Task, TaskResult
 from .orchestrator import MasterOrchestrator
 from .registry import AgentRegistry
+from .risk import classify_program_risk
 
 
 CODER_AGENT_ID = "greenco.ai-coder"
@@ -71,7 +72,12 @@ class ProgramCreatorCoderService:
             domain="software-development",
             objective=program_plan.request["description"],
             required_scope="code.propose",
-            risk="medium",
+            risk=classify_program_risk(
+                description=program_plan.request["description"],
+                data_sensitivity=program_plan.request["data_sensitivity"],
+                creator_mode=creator_plan.mode,
+                requested_integrations=program_plan.request["requested_integrations"],
+            ),
             budget_limit_usd=budget_estimate_usd,
             metadata={"creator_mode": creator_plan.mode},
         )
@@ -126,6 +132,7 @@ class ProgramCreatorCoderService:
         task_result = self.orchestrator.run_with(
             task, CODER_AGENT_ID, run_coder,
             estimated_cost_usd=budget_estimate_usd,
+            explicit_approval=explicit_approval,
         )
         return CreatorCoderResult(
             creator_plan, program_plan, task_result, captured.get("run")
