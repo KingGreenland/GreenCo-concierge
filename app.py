@@ -4340,6 +4340,7 @@ if __name__ == "__main__":
     try:
         import greenco_knowledge_bootstrap
         greenco_knowledge_bootstrap.run_if_enabled()
+        greenco_knowledge_bootstrap.start_maintenance_loop()
     except Exception as exc:
         print("GreenCo knowledge bootstrap failed: " + type(exc).__name__)
     threading.Thread(
