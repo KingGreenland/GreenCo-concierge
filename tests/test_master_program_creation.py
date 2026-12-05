@@ -116,6 +116,26 @@ class MasterProgramCreationTests(unittest.TestCase):
             })
         self.assertEqual(called, [])
 
+    def test_explicit_approval_allows_high_risk_program_to_reach_coder(self):
+        pipeline, runner, _ = self.build_pipeline()
+        called = []
+        pipeline.source_generator = lambda context: called.append(True) or (
+            "print('approved high-risk fixture')\\n"
+        )
+        result = pipeline.create_and_test(
+            self.brief(),
+            creator_payload={
+                "mode": "from_scratch",
+                "title": "Approved high risk fixture",
+                "description": "A high-risk controlled integration task.",
+            },
+            explicit_approval=True,
+        )
+        self.assertEqual(called, [True])
+        self.assertIsNotNone(result.coder_run)
+        self.assertTrue(result.coder_run.verification.tests_passed)
+        self.assertEqual(result.task_result.status, "staged")
+
     def test_master_risk_gate_stages_high_risk_without_generating_code(self):
         registry = AgentRegistry()
         master = MasterOrchestrator(registry=registry, policy=Policy())
