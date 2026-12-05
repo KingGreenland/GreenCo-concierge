@@ -118,7 +118,7 @@ async function loadCoordinationStatus(){
   el("coordinatorControlState").className=active?"success":"muted";
   const rows=[
    "PostgreSQL work-order queue: "+(worker.durable_postgres_work_order_queue?"configured":"not configured"),
-   "In-process coordinator poller: "+(worker.in_process_poller_enabled_by_environment?"enabled by service setting":"disabled by service setting"),
+   "In-process coordinator poller: "+(worker.in_process_poller_enabled_by_environment?"active by runtime switch":"inactive by runtime switch"),
    "Coordinator runtime verification: "+(worker.worker_runtime_verified?"verified":"not yet verified by heartbeat/dispatch"),
    "Configured adapters: "+(adapters.length?adapters.join(", "):"none"),
    "Domains awaiting a specialist adapter: "+((worker.domains_without_configured_adapter||[]).join(", ")||"none"),
