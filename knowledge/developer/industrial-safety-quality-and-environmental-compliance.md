@@ -76,3 +76,23 @@ AI may retrieve standards, draft hazard registers, compare design options, and f
 - EPA RCRA overview: https://www.epa.gov/fedfacts/resource-conservation-and-recovery-act
 - EPA hazardous waste generator steps: https://www.epa.gov/hwgenerators/steps-complying-regulations-hazardous-waste
 - EPA permit programs: https://www.epa.gov/permits/epa-permit-programs-and-corresponding-environmental-statutes
+
+
+## Pennsylvania and federal regulatory research update
+
+### Hazardous-energy control
+
+OSHA 29 CFR 1910.147 addresses covered servicing and maintenance where unexpected startup, energization, or release of stored energy could injure workers. It requires an energy-control program and procedures, employee training, periodic inspections, and verification of isolation. Energy may be electrical, mechanical, hydraulic, pneumatic, chemical, thermal, or otherwise stored. A software stop command or ordinary control-circuit button is not a physical energy-isolating device.
+
+### Water and industrial wastewater
+
+Pennsylvania DEP administers Pennsylvania's NPDES permitting program under delegated authority. DEP's Clean Streams Law framework requires permits for proposed pollutant discharges to waters of the Commonwealth. Industrial process/non-process wastewater and certain industrial stormwater are among the activities that may require coverage. Treatment or conveyance infrastructure can require separate Water Quality Management permits. EPA explains that point-source pollutant discharges to waters of the United States generally require NPDES authorization; sewer discharges require coordination with the receiving publicly owned treatment works and its pretreatment requirements.
+
+No specific GreenCo facility or process can be declared permit-exempt or permit-required without site, feedstock, process, discharge, emissions, and jurisdiction facts. This guide is not a permit determination.
+
+Official references:
+- OSHA 29 CFR 1910.147: https://www.osha.gov/laws-regs/regulations/standardnumber/1910/1910.147
+- OSHA machine guarding: https://www.osha.gov/etools/machine-guarding/introduction/general-requirements
+- Pennsylvania DEP Clean Water Permitting Program: https://gis.dep.pa.gov/IRStorymap2020/pdfs/PermittingProgram.pdf
+- EPA NPDES Permit Basics: https://www.epa.gov/npdes/npdes-permit-basics
+- EPA Industrial Wastewater: https://www.epa.gov/npdes/industrial-wastewater
