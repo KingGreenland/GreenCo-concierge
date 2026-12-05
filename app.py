@@ -664,6 +664,15 @@ class Handler(BaseHTTPRequestHandler):
             report["integration_status"] = creator_integrations.capability_status()
             report["model_provider"] = model_gateway.provider_status()
             report["sandbox_runtime"] = sandbox_runner.status()
+            report["program_studio_coder"] = {
+                "available": True,
+                "verification_stage": "after generation, on explicitly owner-approved sandbox test",
+                "static_security_scan": True,
+                "dependency_change_gate": True,
+                "isolated_execution": sandbox_runner.status()["execution_enabled"],
+                "deployment": False,
+                "independent_human_review_required": True,
+            }
             self.json_response(200, report)
             return
         if path == "/api/plant-automation/capabilities":
@@ -2595,6 +2604,12 @@ class Handler(BaseHTTPRequestHandler):
                 return
             try:
                 validated = build_program_request(payload)
+                creator_plan = creator_agent.create_creator_plan({
+                    "mode": "from_scratch",
+                    "title": validated.title,
+                    "description": validated.description,
+                    "objectives": payload.get("objectives", ""),
+                })
                 provider_payload = {
                     "title": validated.title,
                     "description": validated.description,
@@ -2635,6 +2650,13 @@ class Handler(BaseHTTPRequestHandler):
                     },
                     "execution": "not_run",
                     "deployment": "disabled",
+                    "creator_plan": {
+                        "job_id": creator_plan.job_id,
+                        "recommended_agents": list(creator_plan.recommended_agents),
+                        "phases": list(creator_plan.phases),
+                        "required_approvals": list(creator_plan.required_approvals),
+                    },
+                    "coder_verification": "available_after_explicitly_approved_sandbox_test",
                     "review_required": True,
                 })
             except ProgramSafetyBlock as exc:
