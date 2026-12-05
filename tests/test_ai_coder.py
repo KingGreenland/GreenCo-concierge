@@ -5,6 +5,7 @@ from greenco_core.coder_service import AICoder
 from greenco_core.policy import Policy
 from greenco_core.sandbox import DockerSandbox, CommandResult, SandboxReport
 from greenco_core.providers.openai_compatible import OpenAICompatibleProvider, ProviderConfigurationError
+from greenco_core.coder_factory import build_coder_from_environment
 
 class CoderTests(unittest.TestCase):
     def test_provider_is_dormant_without_credentials(self):
@@ -48,6 +49,25 @@ class CoderTests(unittest.TestCase):
         self.assertTrue(report.isolated)
         self.assertFalse(report.tests_passed)
         self.assertEqual(report.test_results[0].exit_code, 127)
+
+    def test_environment_factory_defaults_to_no_paid_calls(self):
+        import os
+        for key in ("GREENCO_MODEL_PAID_ENABLED", "GREENCO_MODEL_MAX_COST_USD"):
+            os.environ.pop(key, None)
+        coder = build_coder_from_environment()
+        self.assertFalse(coder.policy.paid_providers_enabled)
+        self.assertEqual(coder.policy.max_task_cost_usd, 0.0)
+
+    def test_paid_factory_requires_explicit_positive_ceiling(self):
+        import os
+        os.environ["GREENCO_MODEL_PAID_ENABLED"] = "true"
+        os.environ["GREENCO_MODEL_MAX_COST_USD"] = "0"
+        try:
+            with self.assertRaises(ValueError):
+                build_coder_from_environment()
+        finally:
+            os.environ.pop("GREENCO_MODEL_PAID_ENABLED", None)
+            os.environ.pop("GREENCO_MODEL_MAX_COST_USD", None)
 
     def test_provider_response_contract_builds_proposal(self):
         provider = Mock()
