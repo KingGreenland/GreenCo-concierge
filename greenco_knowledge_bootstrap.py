@@ -139,7 +139,7 @@ SUBJECT_SMOKE_QUERIES = [
     ("system_administration", "service units scheduled tasks", None),
     ("cloud_server_operations", "reverse proxies TLS certificates", None),
     ("networking", "IPv4 CIDR IPv6", None),
-    ("database_information", "primary foreign keys unique constraints", None),
+    ("database_information", "PostgreSQL full text search indexes query plans", None),
     ("business_administration", "value proposition target customers", "US"),
     ("law_compliance", "jurisdiction parties facts date", "US"),
     ("intellectual_property", "patents trademarks copyright trade secrets", "US"),
