@@ -117,13 +117,15 @@ class RotationalCoherenceTests(unittest.TestCase):
 
     def test_rotation_respects_domains_and_records_handoffs(self):
         matrix = self.matrix()
+        matrix.coordinators["engineering"].domains.add("research")
         assigned = []
         for number in range(6):
             task = matrix.submit(f"research-{number}", "research", {"sequence": number})
             matrix.dispatch(task.task_id)
             assigned.append(task.assigned_to)
             matrix.complete(task.task_id, task.assigned_to)
-        self.assertEqual(set(assigned), {"research"})
+        self.assertEqual(set(assigned), {"research", "engineering"})
+        self.assertLessEqual(abs(assigned.count("research") - assigned.count("engineering")), 1)
         self.assertEqual(len([event for event in matrix.audit if event[0] == "task.handoff"]), 6)
         self.assertTrue(all(t.status == "completed" for t in matrix.tasks.values()))
 
