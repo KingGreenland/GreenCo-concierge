@@ -95,6 +95,11 @@ def coordinator_worker_loop():
                 worker = coordinator_work_orders.CoordinatorWorker(
                     adapters=coordinator_work_orders.build_default_adapters()
                 )
+            coordinator_work_orders.initialize()
+            if os.environ.get("GREENCO_COORDINATOR_TRAINING_ENABLED", "").strip().lower() == "true":
+                import coordinator_training
+                order = coordinator_training.seed_baseline_training_order()
+                print("Coordinator supervised training order: " + str(order.get("status", "unknown")))
             worker.run_once()
         except Exception as exc:
             print("Coordinator worker cycle failed: " + type(exc).__name__)
