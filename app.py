@@ -65,7 +65,7 @@ from dataclasses import asdict
 from program_creation_ai import ProgramRequestError, ProgramSafetyBlock, build_program_request, create_program_plan
 
 STARTED_AT = time.time()
-VERSION = "0.8.10"
+VERSION = "0.8.11"
 
 _LAST_AI_STATUS_REPORT_AT = 0
 _LAST_AI_STATUS_REPORT_SUCCESS = None
