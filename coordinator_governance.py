@@ -70,7 +70,6 @@ def ensure_schema():
         conn.execute("CREATE INDEX IF NOT EXISTS concierge_coord_perf_member_idx ON concierge_coordinator_performance (member_id, recorded_at DESC)")
 
 def configure_coordinator(coordinator_id, max_active_workloads, assigned_user_ids, allowed_domains):
-    ensure_schema()
     coordinator_id = _uuid(coordinator_id, "coordinator_id")
     if isinstance(max_active_workloads, bool) or not isinstance(max_active_workloads, int) or not 1 <= max_active_workloads <= 500:
         raise GovernanceError("max_active_workloads must be an integer from 1 to 500.")
@@ -80,6 +79,7 @@ def configure_coordinator(coordinator_id, max_active_workloads, assigned_user_id
         raise GovernanceError("At least one allowed domain is required.")
     if any(domain not in ALLOWED_DOMAINS for domain in domains):
         raise GovernanceError("An allowed domain is not recognized by the coordinator registry.")
+    ensure_schema()
     with database.connection() as conn:
         node = conn.execute("SELECT tested_capacity FROM concierge_coordinator_nodes WHERE coordinator_id=%s", (coordinator_id,)).fetchone()
         if node is None:
