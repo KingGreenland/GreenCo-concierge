@@ -793,3 +793,12 @@ This section supersedes any older status statements elsewhere in this document t
 - Evolution-test deploy `dep-dca87b0jo6nc73agjvd0` is live on commit `65a8de421b15e2a00e6f989281809c56fed5debe`.
 - Added explicit stdout flushing for bootstrap/maintenance success and failure reports so the database initialization and indexing result can be confirmed from Render logs rather than inferred from a live deploy.
 - The initial deploy is confirmed live, but its startup report was not visible in the collected logs; database population is therefore not yet claimed verified. A follow-up test deploy will expose the structured report.
+
+
+### 2026-12-05 — First database population verified; taxonomy expansion
+- Render test deployment `dep-dca881bm8hqs73ajfa30` emitted a successful structured bootstrap report. Confirmed schema initialized; 9 approved internal sources, 9 documents, 31 chunks, 9 registered files; zero indexing errors, duplicates, missing files, or unsupported files.
+- The first classification pass produced one proposed category for an uncategorized document; it remains proposed pending review rather than auto-approved.
+- Added a starter category hierarchy: 20 domains with four seeded categories each (80 total). Categories are seeded idempotently. The category creation engine now distinguishes category children of domains from subcategory children of categories.
+- Category-filtered retrieval now follows ancestor nodes, so domain-classified documents can be discovered from a child category.
+- Added bootstrap smoke measurements for matrix and catalog retrieval and taxonomy counts; these will be verified on the next test deployment.
+- The deployed service at this point is the evolution-test instance only. Production source branch and service remain unchanged. External web acquisition, license review, and ingestion are still disabled; the initial indexed content is internal repository Markdown only.
