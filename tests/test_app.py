@@ -44,6 +44,25 @@ class ConciergeHTTPTests(unittest.TestCase):
         connection.close()
         return result
 
+    def test_admin_work_order_status_includes_worker_and_federation_capabilities(self):
+        expected_queue = {"status_counts": {"queued": 0}, "oldest_pending_age_seconds": 0.0}
+        worker_status = {"configured_adapter_domains": ["research"], "worker_runtime_verified": False}
+        federation_status = {"deployed_background_worker": False, "live_peer_registration": False}
+        with (
+            patch.object(Handler, "authorized", return_value=True),
+            patch.object(app.database, "database_url", return_value="postgresql://configured"),
+            patch.object(app.coordinator_work_orders, "initialize"),
+            patch.object(app.coordinator_work_orders.PostgresWorkOrderStore, "metrics", return_value=expected_queue),
+            patch.object(app.coordinator_work_orders, "capability_report", return_value=worker_status),
+            patch.object(app.central_federation_worker, "capability_report", return_value=federation_status),
+        ):
+            status, _, body = self.get("/api/admin/coordination/work-orders")
+        result = json.loads(body)
+        self.assertEqual(status, 200)
+        self.assertEqual(result["queue"], expected_queue)
+        self.assertEqual(result["worker_capabilities"], worker_status)
+        self.assertEqual(result["federation_worker"], federation_status)
+
     def test_ai_status_log_requires_admin_authentication(self):
         with (
             patch.object(Handler, "same_origin_request", return_value=True),
