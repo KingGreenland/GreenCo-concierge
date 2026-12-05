@@ -862,7 +862,7 @@
       "publisher": "NIST / PA MEP",
       "source_type": "official_guidance",
       "authority_level": "official_guidance",
-      "jurisdiction_code": "US-PA",
+      "jurisdiction_code": "US",
       "version_label": "accessed-2026-12-05",
       "license_status": "link_only",
       "review_status": "pending",
@@ -874,7 +874,8 @@
         "research_snapshot": "2026-12-05",
         "content_stored": false,
         "rights_review": "pending",
-        "purpose": "official subject reference"
+        "purpose": "official subject reference",
+        "subjurisdiction": "Pennsylvania"
       }
     },
     {
