@@ -99,11 +99,18 @@ class Handler(BaseHTTPRequestHandler):
             output_root = Path(os.environ.get("GREENCO_VIDEO_OUTPUT_ROOT", "/var/data/video-output")).resolve()
             output_root.mkdir(parents=True, exist_ok=True)
             output_name = "job-" + work_id + ".mp4"
+            receipt_path = output_root / (output_name + ".json")
+            output_path = output_root / output_name
+            if receipt_path.is_file() and output_path.is_file():
+                receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
+                if receipt.get("work_order_id") == work_id:
+                    self._send(200, receipt)
+                    return
             result = render_video(scenes, asset_root=project_root, output_dir=output_root,
                                   output_name=output_name, profile=profile)
             output = Path(result["output_file"]).resolve(strict=True)
             digest = hashlib.sha256(output.read_bytes()).hexdigest()
-            self._send(200, {
+            receipt = {
                 "work_order_id": work_id,
                 "status": result["status"],
                 "artifact_ref": "video-worker://" + project_id + "/" + output_name,
@@ -112,7 +119,9 @@ class Handler(BaseHTTPRequestHandler):
                 "quality_report": result["quality_report"],
                 "renderer_version": result["version"],
                 "published": False,
-            })
+            }
+            receipt_path.write_text(json.dumps(receipt, sort_keys=True), encoding="utf-8")
+            self._send(200, receipt)
         except (ValueError, KeyError, TypeError, OSError) as exc:
             self._send(400, {"error": "render_request_rejected", "detail": str(exc)[:160]})
         except Exception as exc:
