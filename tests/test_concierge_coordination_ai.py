@@ -146,6 +146,117 @@ class ConciergeCoordinationAITests(unittest.TestCase):
         with self.assertRaises(CoordinationError):
             coordinate_request(self.base(specialist_tasks=[{"handoff_type": "deploy"}]), persist=False)
 
+    def capacity_report(self, **updates):
+        report = {
+            "tested_capacity": 20, "active_workloads": 17, "queued_workloads": 3,
+            "p95_latency_ms": 850, "success_rate": 0.995, "quality_score": 0.99,
+            "error_rate": 0.005
+        }
+        report.update(updates)
+        return report
+
+    def test_network_bootstraps_single_master_and_exposes_scale_pressure(self):
+        from unittest.mock import patch
+        from concierge_coordination_ai import evaluate_coordination_network
+        root = {
+            "coordinator_id": "root-id", "parent_id": None, "generation": 0,
+            "status": "active", "tested_capacity": 20, "active_workloads": 17,
+            "queued_workloads": 3, "quality_score": 0.99, "success_rate": 0.995,
+            "error_rate": 0.005, "domain": "general", "assigned_scopes": ["master_matrix"],
+            "p95_latency_ms": 850
+        }
+        with (
+            patch("database.initialize"),
+            patch("database.list_coordinator_nodes", return_value=[root]),
+            patch("concierge_coordination_ai.ensure_master_coordinator", return_value=root),
+        ):
+            result = evaluate_coordination_network()
+        self.assertEqual(result["coordinator_count"], 1)
+        self.assertEqual(result["recommendations"][0]["action"], "request_specialist_created_child")
+        self.assertEqual(result["policy"]["maximum_coordinators"], 24)
+
+    def test_program_creation_ai_can_create_benchmarked_logical_child(self):
+        from unittest.mock import patch
+        from concierge_coordination_ai import request_child_coordinator
+        root = {
+            "coordinator_id": "root-id", "parent_id": None, "generation": 0,
+            "status": "active", "tested_capacity": 1, "active_workloads": 0,
+            "queued_workloads": 0, "quality_score": 1.0, "success_rate": 1.0,
+            "error_rate": 0.0, "domain": "general", "assigned_scopes": ["master_matrix"],
+            "p95_latency_ms": 0
+        }
+        created = {
+            "coordinator_id": "child-id", "parent_id": "root-id", "display_name": "Program Creation Coordinator 1",
+            "domain": "program_creation", "generation": 1, "tested_capacity": 20,
+            "active_workloads": 0, "queued_workloads": 0, "p95_latency_ms": 850,
+            "success_rate": 0.995, "quality_score": 0.99, "error_rate": 0.005,
+            "assigned_scopes": ["program_creation"], "created_by": "program_creation_ai",
+            "status": "active", "runtime_mode": "logical_shared_process"
+        }
+        with (
+            patch("database.initialize"),
+            patch("database.list_coordinator_nodes", return_value=[root]),
+            patch("concierge_coordination_ai.ensure_master_coordinator", return_value=root),
+            patch("database.create_coordinator_scale_request"),
+            patch("database.create_coordinator_node", return_value=created),
+            patch("database.update_coordinator_metrics"),
+            patch("database.complete_coordinator_scale_request"),
+        ):
+            result = request_child_coordinator(
+                "program_creation_ai", "program_creation", "Program creation queue exceeded safe capacity.",
+                self.capacity_report(), ["program_creation", "program_testing"]
+            )
+        self.assertEqual(result["status"], "created")
+        self.assertEqual(result["coordinator"]["generation"], 1)
+        self.assertEqual(result["runtime_mode"], "logical_shared_process")
+        self.assertTrue(result["remote_deployment_required_for_separate_instance"])
+
+    def test_child_creation_rejects_untrusted_requester_or_low_quality_benchmark(self):
+        from concierge_coordination_ai import request_child_coordinator
+        with self.assertRaises(CoordinationError):
+            request_child_coordinator("member", "software", "Need capacity", self.capacity_report())
+        with self.assertRaises(CoordinationError):
+            request_child_coordinator(
+                "fix_coding_ai", "software", "Need capacity",
+                self.capacity_report(quality_score=0.80)
+            )
+
+    def test_workload_routing_chooses_healthiest_lowest_utilization_node(self):
+        from unittest.mock import patch
+        from concierge_coordination_ai import route_workload
+        nodes = [
+            {"coordinator_id": "root", "parent_id": None, "status": "active", "domain": "general",
+             "tested_capacity": 20, "active_workloads": 18, "queued_workloads": 0,
+             "quality_score": 0.99, "success_rate": 0.99, "error_rate": 0.01,
+             "p95_latency_ms": 900, "assigned_scopes": ["master_matrix"]},
+            {"coordinator_id": "child", "parent_id": "root", "status": "active", "domain": "software",
+             "tested_capacity": 20, "active_workloads": 4, "queued_workloads": 0,
+             "quality_score": 0.995, "success_rate": 0.995, "error_rate": 0.005,
+             "p95_latency_ms": 250, "assigned_scopes": ["software"]},
+        ]
+        with (
+            patch("concierge_coordination_ai.ensure_master_coordinator", return_value=nodes[0]),
+            patch("database.list_coordinator_nodes", return_value=nodes),
+        ):
+            result = route_workload("software", "software")
+        self.assertTrue(result["assigned"])
+        self.assertEqual(result["coordinator_id"], "child")
+
+    def test_coordinate_request_packages_creation_request_for_master_audit(self):
+        from unittest.mock import patch
+        from concierge_coordination_ai import coordinate_request
+        request = {
+            "requested_by": "fix_coding_ai", "domain": "software", "reason": "Coding review queue is saturated.",
+            "capacity_report": self.capacity_report(), "assigned_scopes": ["software", "code_review"]
+        }
+        result = {"request_id": "req-1", "status": "created", "coordinator": {
+            "coordinator_id": "child-1", "generation": 1
+        }, "runtime_mode": "logical_shared_process"}
+        with patch("concierge_coordination_ai.request_child_coordinator", return_value=result):
+            package = coordinate_request(self.base(coordinator_create_requests=[request]), persist=False)
+        self.assertEqual(package["coordinator_creation_results"][0]["request_id"], "req-1")
+        self.assertEqual(len(package["integrity_sha256"]), 64)
+
     def test_rejects_oversized_or_malformed_payloads(self):
         with self.assertRaises(CoordinationError):
             assemble_package({"task": "bad", "sources": "not a list"})
