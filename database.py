@@ -359,6 +359,44 @@ SCHEMA_STATEMENTS = (
     )
     """,
     "CREATE INDEX IF NOT EXISTS concierge_intelligence_packages_created_idx ON concierge_intelligence_packages (created_at DESC)",
+    """
+    CREATE TABLE IF NOT EXISTS concierge_coordinator_nodes (
+        coordinator_id UUID PRIMARY KEY,
+        parent_id UUID REFERENCES concierge_coordinator_nodes(coordinator_id),
+        display_name VARCHAR(120) NOT NULL,
+        domain VARCHAR(40) NOT NULL,
+        status VARCHAR(24) NOT NULL DEFAULT 'active'
+            CHECK (status IN ('active','degraded','paused','retired')),
+        runtime_mode VARCHAR(32) NOT NULL DEFAULT 'logical_shared_process',
+        generation INTEGER NOT NULL DEFAULT 0 CHECK (generation >= 0),
+        tested_capacity INTEGER NOT NULL DEFAULT 1 CHECK (tested_capacity >= 1),
+        active_workloads INTEGER NOT NULL DEFAULT 0 CHECK (active_workloads >= 0),
+        queued_workloads INTEGER NOT NULL DEFAULT 0 CHECK (queued_workloads >= 0),
+        p95_latency_ms INTEGER NOT NULL DEFAULT 0 CHECK (p95_latency_ms >= 0),
+        success_rate DOUBLE PRECISION NOT NULL DEFAULT 1.0 CHECK (success_rate BETWEEN 0 AND 1),
+        quality_score DOUBLE PRECISION NOT NULL DEFAULT 1.0 CHECK (quality_score BETWEEN 0 AND 1),
+        error_rate DOUBLE PRECISION NOT NULL DEFAULT 0.0 CHECK (error_rate BETWEEN 0 AND 1),
+        assigned_scopes JSONB NOT NULL DEFAULT '[]'::jsonb,
+        created_by VARCHAR(40) NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+    """,
+    "CREATE INDEX IF NOT EXISTS concierge_coordinator_nodes_parent_idx ON concierge_coordinator_nodes (parent_id, status)",
+    """
+    CREATE TABLE IF NOT EXISTS concierge_coordinator_scale_requests (
+        request_id UUID PRIMARY KEY,
+        requested_by VARCHAR(40) NOT NULL,
+        domain VARCHAR(40) NOT NULL,
+        reason VARCHAR(1000) NOT NULL,
+        status VARCHAR(24) NOT NULL DEFAULT 'accepted'
+            CHECK (status IN ('accepted','created','rejected','deferred')),
+        coordinator_id UUID REFERENCES concierge_coordinator_nodes(coordinator_id),
+        request_payload JSONB NOT NULL DEFAULT '{}'::jsonb,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+    """,
+    "CREATE INDEX IF NOT EXISTS concierge_coordinator_scale_requests_created_idx ON concierge_coordinator_scale_requests (created_at DESC)",
 )
 
 
@@ -433,6 +471,88 @@ def get_coordination_package(package_id):
         if row is None:
             return None
         return row["package"] if isinstance(row["package"], dict) else json.loads(row["package"])
+
+
+def create_coordinator_node(node):
+    """Create a logical coordinator in the shared matrix; no cloud service is provisioned."""
+    import json
+    with connection() as conn:
+        return conn.execute(
+            """
+            INSERT INTO concierge_coordinator_nodes (
+                coordinator_id, parent_id, display_name, domain, status, runtime_mode,
+                generation, tested_capacity, assigned_scopes, created_by
+            ) VALUES (%s, %s, %s, %s, 'active', 'logical_shared_process', %s, %s, %s::jsonb, %s)
+            RETURNING *
+            """,
+            (node["coordinator_id"], node.get("parent_id"), node["display_name"], node["domain"],
+             node["generation"], node["tested_capacity"], json.dumps(node["assigned_scopes"]),
+             node["created_by"]),
+        ).fetchone()
+
+
+def list_coordinator_nodes():
+    import json
+    with connection() as conn:
+        rows = conn.execute(
+            "SELECT * FROM concierge_coordinator_nodes ORDER BY generation, created_at"
+        ).fetchall()
+        return [dict(row) for row in rows]
+
+
+def update_coordinator_metrics(coordinator_id, metrics):
+    import json
+    with connection() as conn:
+        return conn.execute(
+            """
+            UPDATE concierge_coordinator_nodes
+            SET tested_capacity = %s, active_workloads = %s, queued_workloads = %s,
+                p95_latency_ms = %s, success_rate = %s, quality_score = %s,
+                error_rate = %s, status = %s, updated_at = NOW()
+            WHERE coordinator_id = %s
+            RETURNING *
+            """,
+            (metrics["tested_capacity"], metrics["active_workloads"], metrics["queued_workloads"],
+             metrics["p95_latency_ms"], metrics["success_rate"], metrics["quality_score"],
+             metrics["error_rate"], metrics["status"], coordinator_id),
+        ).fetchone()
+
+
+def create_coordinator_scale_request(request):
+    import json
+    with connection() as conn:
+        return conn.execute(
+            """
+            INSERT INTO concierge_coordinator_scale_requests (
+                request_id, requested_by, domain, reason, status, request_payload
+            ) VALUES (%s, %s, %s, %s, 'accepted', %s::jsonb)
+            RETURNING *
+            """,
+            (request["request_id"], request["requested_by"], request["domain"],
+             request["reason"], json.dumps(request["request_payload"])),
+        ).fetchone()
+
+
+def complete_coordinator_scale_request(request_id, coordinator_id):
+    with connection() as conn:
+        return conn.execute(
+            """
+            UPDATE concierge_coordinator_scale_requests
+            SET status = 'created', coordinator_id = %s
+            WHERE request_id = %s AND status = 'accepted'
+            RETURNING *
+            """,
+            (coordinator_id, request_id),
+        ).fetchone()
+
+
+def list_coordinator_scale_requests(limit=50):
+    limit = max(1, min(int(limit), 200))
+    with connection() as conn:
+        return conn.execute(
+            "SELECT * FROM concierge_coordinator_scale_requests ORDER BY created_at DESC LIMIT %s",
+            (limit,),
+        ).fetchall()
 
 
 def initialize():
