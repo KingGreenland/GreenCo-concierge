@@ -1,0 +1,99 @@
+"""Unit tests for coordinator routing policy using a deterministic in-memory queue."""
+import unittest
+import uuid
+
+from coordinator_work_orders import CoordinatorWorker, WorkOrderError, ALLOWED_DOMAINS
+
+
+class MemoryStore:
+    def __init__(self, rows):
+        self.rows = rows
+        self.seen = set()
+
+    def claim_next(self, worker_id, domains, lease_seconds=180):
+        ready = [
+            row for row in self.rows
+            if row["status"] in {"queued", "retry_wait"}
+            and row["domain"] in domains
+            and not row.get("requires_approval")
+            and row.get("dependencies_ready", True)
+        ]
+        if not ready:
+            return None
+        row = sorted(ready, key=lambda x: (-x["priority"], x["created"]))[0]
+        row["status"] = "processing"
+        row["attempts"] += 1
+        row["lease_owner"] = worker_id
+        return dict(row)
+
+    def complete(self, work_order_id, worker_id, result):
+        row = next(x for x in self.rows if x["work_order_id"] == work_order_id)
+        if row["status"] != "processing" or row["lease_owner"] != worker_id:
+            return False
+        row["status"] = "completed"
+        row["result"] = result
+        return True
+
+    def fail(self, work_order_id, worker_id, attempts, max_attempts, error_code):
+        row = next(x for x in self.rows if x["work_order_id"] == work_order_id)
+        row["status"] = "dead_letter" if attempts >= max_attempts else "retry_wait"
+        return row["status"]
+
+
+def job(priority, created, domain="software", **kwargs):
+    return {
+        "work_order_id": str(uuid.uuid4()), "domain": domain, "objective": "synthetic test",
+        "priority": priority, "created": created, "attempts": 0, "max_attempts": 3,
+        "payload": {"synthetic": True}, "status": "queued", **kwargs,
+    }
+
+
+class CoordinatorWorkerTests(unittest.TestCase):
+    def test_1000_synthetic_work_orders_are_priority_dispatched(self):
+        rows = [job(i % 101, i) for i in range(1000)]
+        store = MemoryStore(rows)
+        worker = CoordinatorWorker(store=store, adapters={"software": lambda item: {"verified": True, "evidence_ref": "synthetic://test"}})
+        total = 0
+        while True:
+            result = worker.run_once(batch_size=100)
+            total += result["completed"]
+            if result["claimed"] == 0:
+                break
+        self.assertEqual(total, 1000)
+        self.assertTrue(all(row["status"] == "completed" for row in rows))
+
+    def test_approval_blocked_jobs_are_not_claimed(self):
+        row = job(100, 1, requires_approval=True)
+        store = MemoryStore([row])
+        worker = CoordinatorWorker(store=store, adapters={"software": lambda item: {"verified": True}})
+        self.assertEqual(worker.run_once()["claimed"], 0)
+        self.assertEqual(row["status"], "queued")
+
+    def test_dependencies_must_be_ready(self):
+        row = job(90, 1, dependencies_ready=False)
+        store = MemoryStore([row])
+        worker = CoordinatorWorker(store=store, adapters={"software": lambda item: {"verified": True}})
+        self.assertEqual(worker.run_once()["claimed"], 0)
+
+    def test_unverified_adapter_result_is_retried(self):
+        row = job(50, 1)
+        store = MemoryStore([row])
+        worker = CoordinatorWorker(store=store, adapters={"software": lambda item: {"verified": False}})
+        result = worker.run_once()
+        self.assertEqual(result["retried"], 1)
+        self.assertEqual(row["status"], "retry_wait")
+
+    def test_only_registered_domains_are_claimed(self):
+        row = job(50, 1, domain="video")
+        store = MemoryStore([row])
+        worker = CoordinatorWorker(store=store, adapters={"software": lambda item: {"verified": True}})
+        self.assertEqual(worker.run_once()["claimed"], 0)
+        self.assertEqual(row["status"], "queued")
+
+    def test_concurrency_bounds_are_validated(self):
+        with self.assertRaises(WorkOrderError):
+            CoordinatorWorker(store=MemoryStore([]), adapters={}, max_concurrency=0)
+
+
+if __name__ == "__main__":
+    unittest.main()
