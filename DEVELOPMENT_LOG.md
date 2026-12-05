@@ -802,3 +802,9 @@ This section supersedes any older status statements elsewhere in this document t
 - Category-filtered retrieval now follows ancestor nodes, so domain-classified documents can be discovered from a child category.
 - Added bootstrap smoke measurements for matrix and catalog retrieval and taxonomy counts; these will be verified on the next test deployment.
 - The deployed service at this point is the evolution-test instance only. Production source branch and service remain unchanged. External web acquisition, license review, and ingestion are still disabled; the initial indexed content is internal repository Markdown only.
+
+
+### 2026-12-05 — Final catalog classification refinement
+- Document classification now includes the source file stem alongside its body text, allowing title/path metadata to help the category engine classify short or sparse documents.
+- This is intended to resolve the single uncategorized catalog guide without auto-approving the earlier review proposal.
+- A final isolated test deployment/bootstrap will re-run the idempotent taxonomy seed and retrieval smoke checks. Bootstrap will be switched off again after confirmation; daily file maintenance remains enabled.
