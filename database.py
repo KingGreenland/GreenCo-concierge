@@ -272,6 +272,21 @@ SCHEMA_STATEMENTS = (
     "CREATE INDEX IF NOT EXISTS ip_clearance_events_product_idx ON ip_clearance_events (product_id, created_at DESC)",
     "ALTER TABLE ip_clearance_cases ADD COLUMN IF NOT EXISTS independent_review_summary TEXT",
     "ALTER TABLE ip_clearance_cases ADD COLUMN IF NOT EXISTS independent_review_sources TEXT NOT NULL DEFAULT '[]'",
+    """
+    CREATE TABLE IF NOT EXISTS founder_authority_events (
+        id BIGSERIAL PRIMARY KEY,
+        command_ref VARCHAR(48) NOT NULL UNIQUE,
+        founder_email VARCHAR(180) NOT NULL,
+        target VARCHAR(180) NOT NULL,
+        command VARCHAR(40) NOT NULL CHECK (command IN ('pause','resume','stop','restart','revoke_permissions','grant_scope','override_decision')),
+        scope VARCHAR(120) NOT NULL DEFAULT 'master_concierge',
+        reason TEXT NOT NULL,
+        status VARCHAR(24) NOT NULL DEFAULT 'pending_runtime'
+            CHECK (status IN ('recorded','pending_runtime','applied','rejected','failed')),
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+    """,
+    "CREATE INDEX IF NOT EXISTS founder_authority_events_created_idx ON founder_authority_events (created_at DESC)"
 )
 
 
@@ -1132,3 +1147,27 @@ def production_release_decision(product_id):
     if case is None:
         return {"allowed": False, "decision_status": "blocked", "reasons": ["No IP clearance case exists"]}
     return case["gate"]
+
+
+def record_founder_authority_event(founder_email, target, command, scope, reason, command_ref):
+    with connection() as conn:
+        return conn.execute(
+            """
+            INSERT INTO founder_authority_events
+                (command_ref, founder_email, target, command, scope, reason, status)
+            VALUES (%s, %s, %s, %s, %s, %s, 'pending_runtime')
+            RETURNING command_ref, founder_email, target, command, scope, reason, status, created_at
+            """,
+            (command_ref, founder_email, target, command, scope, reason),
+        ).fetchone()
+
+
+def list_founder_authority_events(limit=50):
+    with connection() as conn:
+        return conn.execute(
+            """
+            SELECT command_ref, founder_email, target, command, scope, reason, status, created_at
+            FROM founder_authority_events ORDER BY created_at DESC LIMIT %s
+            """,
+            (limit,),
+        ).fetchall()
