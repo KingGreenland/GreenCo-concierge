@@ -23,10 +23,10 @@ class ConversationAITests(unittest.TestCase):
         self.assertEqual(result["understanding"]["intent"], "capabilities")
         self.assertIn("not enabled", result["message"])
 
-    def test_program_request_starts_clarification(self):
+    def test_program_request_routes_to_program_workspace(self):
         result = ai.respond("Help me create a program")
-        self.assertEqual(result["status"], "clarification")
-        self.assertEqual(result["question_count"], 1)
+        self.assertEqual(result["status"], "navigate")
+        self.assertEqual(result["actions"][0]["path"], "/programs")
 
     def test_context_is_bounded_and_used(self):
         result = ai.respond("continue", [{"role":"user","content":"hello"}])
