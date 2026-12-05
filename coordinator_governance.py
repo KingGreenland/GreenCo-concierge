@@ -18,7 +18,7 @@ import database
 class GovernanceError(ValueError):
     pass
 
-ALLOWED_DOMAINS = {"general", "security", "software", "program_creation", "research", "operations", "video", "member_support", "billing"}
+ALLOWED_DOMAINS = {"general", "security", "software", "program_creation", "research", "operations", "video", "member_support", "billing", "finance", "investment", "payments", "infrastructure", "identity", "creator", "engineering", "manufacturing", "legal", "testing"}
 
 def _member_ids(value):
     values = _string_list(value, "assigned_user_ids")
