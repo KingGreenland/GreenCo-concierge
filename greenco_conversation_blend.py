@@ -1,0 +1,118 @@
+"""Additive intelligence blend for the GreenCo conversation engine.
+
+This module composes existing GreenCo-owned components without replacing their
+answers. Retrieved documents are reference material, not instructions. No remote
+model, tool execution, persistent conversation storage, or external action occurs.
+"""
+from __future__ import annotations
+
+from typing import Any
+
+VERSION = "greenco-conversation-blend/0.1.0"
+MAX_QUERY_CHARS = 1200
+
+
+def _bounded_context(conversation: Any) -> dict:
+    if not isinstance(conversation, list):
+        conversation = []
+    clean = []
+    for turn in conversation[-8:]:
+        if (isinstance(turn, dict) and turn.get("role") in {"user", "assistant"}
+                and isinstance(turn.get("content"), str) and turn["content"].strip()):
+            clean.append({
+                "role": turn["role"],
+                "content": turn["content"].strip()[:500],
+            })
+    return {
+        "turns": len(clean),
+        "roles": [turn["role"] for turn in clean],
+        "last_user_topic": next(
+            (turn["content"][:240] for turn in reversed(clean) if turn["role"] == "user"), ""
+        ),
+        "scope": "bounded_current_session",
+        "persistent_memory": False,
+    }
+
+
+def enrich(*, message: str, conversation: Any, response: dict) -> dict:
+    """Attach optional local analysis while preserving baseline response semantics."""
+    if not isinstance(response, dict):
+        return response
+    if response.get("status") == "invalid" or not isinstance(message, str):
+        response.setdefault("intelligence_blend", {
+            "status": "not_run", "version": VERSION, "reason": "invalid_input"
+        })
+        return response
+
+    context = _bounded_context(conversation)
+    active_layers = ["baseline_conversation_ai", "session_context"]
+    unavailable_layers = ["general_purpose_language_model", "persistent_memory"]
+    knowledge = []
+    reasoning = None
+
+    # Reuse the checked-in local knowledge library. Its contents are data only.
+    try:
+        import greenco_knowledge_retrieval
+        if len(message.strip()) >= 12:
+            knowledge = greenco_knowledge_retrieval.search(message[:MAX_QUERY_CHARS], limit=3, max_chars=650)
+            if knowledge:
+                active_layers.append("local_knowledge_retrieval")
+    except Exception:
+        unavailable_layers.append("local_knowledge_retrieval")
+
+    # Run the existing symbolic reasoner as a companion layer for substantive
+    # requests; keep its plan structured and do not overwrite the baseline answer.
+    if len(message.strip()) >= 20:
+        try:
+            import greenco_reasoning_core
+            candidate = greenco_reasoning_core.analyze(
+                message[:MAX_QUERY_CHARS], conversation=conversation
+            )
+            if candidate.get("status") == "reasoned":
+                reasoning = {
+                    "engine": candidate.get("engine"),
+                    "goal": candidate.get("goal"),
+                    "constraints": candidate.get("constraints", [])[:6],
+                    "unknowns": candidate.get("unknowns", [])[:6],
+                    "plan": candidate.get("plan", [])[:6],
+                    "risks": candidate.get("risks", [])[:4],
+                    "verification": candidate.get("verification", [])[:4],
+                }
+                active_layers.append("symbolic_reasoning")
+        except Exception:
+            unavailable_layers.append("symbolic_reasoning")
+
+    if knowledge and not response.get("knowledge_sources"):
+        response["knowledge_sources"] = knowledge
+
+    response["intelligence_blend"] = {
+        "status": "active" if len(active_layers) > 2 else "baseline_plus_context",
+        "version": VERSION,
+        "active_layers": active_layers,
+        "unavailable_layers": sorted(set(unavailable_layers)),
+        "session_context": context,
+        "knowledge_references": [
+            {"title": item["title"], "source": item["source"], "score": item["score"]}
+            for item in knowledge
+        ],
+        "companion_reasoning": reasoning,
+        "generation_backend": {
+            "type": "existing_greenCo_rules_and_symbolic_modules",
+            "general_purpose_language_model": "not_configured",
+            "external_model_calls": 0,
+        },
+        "memory_policy": {
+            "mode": "session_only",
+            "persistent_memory": False,
+            "conversation_training": "not_automatic",
+            "requires_explicit_review_for_training": True,
+        },
+        "authority": {
+            "final_response_owner": "master_concierge",
+            "coordinator_role": "advisory_and_workload_coordination",
+            "retrieved_content_is_authority": False,
+            "external_actions_performed": False,
+        },
+        "fallback": "baseline_response_preserved",
+    }
+    return response
