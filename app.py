@@ -240,7 +240,7 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/api/chat/status":
             self.json_response(200, {
                 "service": "greenco-concierge-chat",
-                "configured": bool(os.environ.get("OPENAI_API_KEY", "").strip()) and database.ping(),
+                "configured": os.environ.get("CHAT_ENABLED", "").strip().lower() == "true" and bool(os.environ.get("OPENAI_API_KEY", "").strip()) and database.ping(),
                 "database_connected": database.ping(),
                 "provider_configured": bool(os.environ.get("OPENAI_API_KEY", "").strip()),
                 "enabled": os.environ.get("CHAT_ENABLED", "").strip().lower() == "true",
