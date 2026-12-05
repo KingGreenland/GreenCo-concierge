@@ -26,6 +26,12 @@ input,button,select{font:inherit;border-radius:8px;padding:10px 12px}input{borde
 </section>
 <section class="panel hidden" id="coordinationPanel">
 <div class="row" style="justify-content:space-between"><div><h2>AI coordination and communications</h2><p class="muted">Live queue, adapter configuration and federation status. Runtime is verified only after a real worker heartbeat or dispatch.</p></div><button id="refreshCoordination" type="button">Refresh AI status</button></div>
+<div class="row" style="margin:12px 0">
+ <button id="activateCoordinator" type="button">Activate coordinator</button>
+ <button id="deactivateCoordinator" type="button" style="background:#e6b5ae">Deactivate coordinator</button>
+ <span id="coordinatorControlState" class="muted" role="status">Checking coordinator state…</span>
+</div>
+<p class="muted">Deactivation prevents new work claims. A job already running is allowed to finish. This switch controls only the coordinator worker, not the website or Concierge chat.</p>
 <p id="coordinationMessage" class="muted" role="status">Loading AI coordination status…</p>
 <div id="coordinationDetails"></div>
 </section>
@@ -86,6 +92,15 @@ input,button,select{font:inherit;border-radius:8px;padding:10px 12px}input{borde
 const el=id=>document.getElementById(id);
 async function api(path,options={}){const response=await fetch(path,{...options,credentials:"same-origin",headers:{"Content-Type":"application/json",...(options.headers||{})},cache:"no-store"});let data={};try{data=await response.json()}catch{}if(!response.ok)throw new Error(data.error||("Request failed ("+response.status+")"));return data}
 function showLogin(message,isError=false){el("loginMessage").textContent=message||"";el("loginMessage").className=isError?"error":"muted"}
+async function setCoordinatorActive(active){
+ const state=el("coordinatorControlState");
+ state.textContent=active?"Activating coordinator…":"Deactivating coordinator…";
+ try{
+  const result=await api("/api/admin/coordination/worker-control",{method:"POST",body:JSON.stringify({active})});
+  state.textContent=result.message||("Coordinator "+(active?"activated":"deactivated")+".");
+  await loadCoordinationStatus();
+ }catch(error){state.textContent="Coordinator control failed: "+error.message;state.className="error"}
+}
 async function loadCoordinationStatus(){
  const message=el("coordinationMessage"),details=el("coordinationDetails");
  message.textContent="Checking the coordinator queue and worker registrations…";
@@ -95,6 +110,12 @@ async function loadCoordinationStatus(){
   const worker=data.worker_capabilities||{},federation=data.federation_worker||{},queue=data.queue||{};
   const adapters=Array.isArray(worker.configured_adapter_domains)?worker.configured_adapter_domains:[];
   const counts=queue.status_counts||{};
+  const control=data.coordinator_control||{};
+  const active=control.active===true;
+  el("activateCoordinator").disabled=active;
+  el("deactivateCoordinator").disabled=!active;
+  el("coordinatorControlState").textContent="Coordinator is "+(active?"ACTIVE":"INACTIVE")+" (runtime switch).";
+  el("coordinatorControlState").className=active?"success":"muted";
   const rows=[
    "PostgreSQL work-order queue: "+(worker.durable_postgres_work_order_queue?"configured":"not configured"),
    "In-process coordinator poller: "+(worker.in_process_poller_enabled_by_environment?"enabled by service setting":"disabled by service setting"),
@@ -112,6 +133,8 @@ async function loadCoordinationStatus(){
   message.textContent="AI coordination status retrieved from the service.";
  }catch(error){message.textContent="AI coordination status unavailable: "+error.message;message.className="error"}
 }
+el("activateCoordinator").addEventListener("click",()=>setCoordinatorActive(true));
+el("deactivateCoordinator").addEventListener("click",()=>setCoordinatorActive(false));
 async function load(){
  try{
   const auth=await api("/api/admin/auth-check");
