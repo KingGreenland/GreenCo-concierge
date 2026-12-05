@@ -249,6 +249,56 @@ def record_performance(coordinator_id, workload_id, domain, outcome, quality_sco
     result["recorded_at"]=result["recorded_at"].isoformat()
     return result
 
+def refresh_coordinator_health(coordinator_id, minimum_sample=10, window_size=100):
+    """Recompute routing health from recent outcomes; weak nodes are automatically quarantined."""
+    coordinator_id = _uuid(coordinator_id, "coordinator_id")
+    if isinstance(minimum_sample, bool) or not isinstance(minimum_sample, int) or not 5 <= minimum_sample <= 100:
+        raise GovernanceError("minimum_sample must be between 5 and 100.")
+    if isinstance(window_size, bool) or not isinstance(window_size, int) or not minimum_sample <= window_size <= 500:
+        raise GovernanceError("window_size must be between minimum_sample and 500.")
+    ensure_schema()
+    with database.connection() as conn:
+        stats = conn.execute("""
+            SELECT COUNT(*) AS sample_count,
+                   COUNT(*) FILTER (WHERE outcome='completed') AS completed,
+                   COUNT(*) FILTER (WHERE outcome='failed') AS failed,
+                   AVG(quality_score) AS average_quality,
+                   percentile_cont(0.95) WITHIN GROUP (ORDER BY latency_ms)
+                       FILTER (WHERE latency_ms IS NOT NULL) AS p95_latency_ms
+            FROM (
+                SELECT outcome,quality_score,latency_ms
+                FROM concierge_coordinator_performance
+                WHERE coordinator_id=%s
+                ORDER BY recorded_at DESC LIMIT %s
+            ) recent
+        """, (coordinator_id, window_size)).fetchone()
+        sample_count = int(stats["sample_count"] or 0)
+        if sample_count < minimum_sample:
+            return {"updated": False, "sample_count": sample_count, "reason": "More verified outcomes are needed before changing routing health."}
+        scored = int(stats["completed"] or 0) + int(stats["failed"] or 0)
+        if scored == 0:
+            return {"updated": False, "sample_count": sample_count, "reason": "No completed or failed outcomes are available."}
+        success_rate = int(stats["completed"] or 0) / scored
+        error_rate = int(stats["failed"] or 0) / scored
+        quality = float(stats["average_quality"]) if stats["average_quality"] is not None else None
+        status = "degraded" if (
+            success_rate < 0.98 or error_rate > 0.02 or (quality is not None and quality < 0.95)
+        ) else "active"
+        conn.execute("""
+            UPDATE concierge_coordinator_nodes
+            SET success_rate=%s,error_rate=%s,
+                quality_score=COALESCE(%s,quality_score),
+                p95_latency_ms=COALESCE(%s,p95_latency_ms),
+                status=%s,updated_at=NOW()
+            WHERE coordinator_id=%s
+        """, (success_rate,error_rate,quality,stats["p95_latency_ms"],status,coordinator_id))
+    return {
+        "updated": True, "sample_count": sample_count, "success_rate": success_rate,
+        "error_rate": error_rate, "quality_score": quality, "status": status,
+        "p95_latency_ms": stats["p95_latency_ms"]
+    }
+
+
 def finish_workload(lease_id, outcome, quality_score=None, latency_ms=None, error_code=None, notes=None):
     """Close a reserved workload once and append its measured result for evolution."""
     lease_id = _uuid(lease_id, "lease_id")
@@ -278,7 +328,8 @@ def finish_workload(lease_id, outcome, quality_score=None, latency_ms=None, erro
             VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
         """, (str(uuid.uuid4()), lease["coordinator_id"], lease["workload_id"], lease["member_id"],
               lease["domain"], outcome, quality_score, latency_ms, error_code, notes))
-    return {"recorded": True, "lease_id": lease_id, "outcome": outcome}
+    health = refresh_coordinator_health(str(lease["coordinator_id"]))
+    return {"recorded": True, "lease_id": lease_id, "outcome": outcome, "health_update": health}
 
 
 def performance_summary(limit=100):
