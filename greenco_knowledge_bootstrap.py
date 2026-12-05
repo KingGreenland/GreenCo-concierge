@@ -32,17 +32,17 @@ def start_maintenance_loop() -> bool:
             try:
                 import database
                 if not database.database_url() or not database.ping():
-                    print("GreenCo knowledge maintenance skipped: database unavailable")
+                    print("GreenCo knowledge maintenance skipped: database unavailable", flush=True)
                     continue
                 import greenco_knowledge_catalog
                 report = greenco_knowledge_catalog.scan_files()
-                print("GREENCO_KNOWLEDGE_MAINTENANCE " + json.dumps(report, sort_keys=True))
+                print("GREENCO_KNOWLEDGE_MAINTENANCE " + json.dumps(report, sort_keys=True), flush=True)
             except Exception as exc:
-                print("GreenCo knowledge maintenance failed: " + type(exc).__name__)
+                print("GreenCo knowledge maintenance failed: " + type(exc).__name__, flush=True)
 
     thread = threading.Thread(target=maintain, name="greenco-knowledge-maintenance", daemon=True)
     thread.start()
-    print("GreenCo knowledge maintenance loop started; interval_seconds=" + str(interval))
+    print("GreenCo knowledge maintenance loop started; interval_seconds=" + str(interval), flush=True)
     return True
 
 
@@ -70,7 +70,7 @@ def run_if_enabled() -> dict | None:
         "catalog": maintenance,
         "external_ingestion": "not_enabled",
     }
-    print("GREENCO_KNOWLEDGE_BOOTSTRAP " + json.dumps(report, default=str, sort_keys=True))
+    print("GREENCO_KNOWLEDGE_BOOTSTRAP " + json.dumps(report, default=str, sort_keys=True), flush=True)
     if indexed.get("errors"):
         raise RuntimeError("Knowledge bootstrap completed with indexing errors; inspect the structured report.")
     return report
