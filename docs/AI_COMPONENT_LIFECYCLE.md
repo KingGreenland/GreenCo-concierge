@@ -5,8 +5,9 @@ keep its registry record current.
 
 ## Required first-start behavior
 
-1. Import `greenco_ai_self_reporting.submit`.
-2. Call `submit()` as part of component initialization, before accepting work.
+1. Import `track_activity` and `submit` from `greenco_ai_self_reporting`.
+2. Implement `self_report()` in the component and call it during module initialization
+   (or from the component factory immediately after creation), before accepting work.
 3. Supply registration metadata: stable `ai_id`, display name, role, domain,
    version (when available), module/service location, capabilities, and a plain-language
    `working_as` description that tells the Master Concierge and Administrative AI
@@ -49,6 +50,16 @@ AI_REGISTRATION = {
     "capabilities": ["example_task"],
 }
 
+@track_activity(
+    "greenco-example-agent",
+    registration=AI_REGISTRATION,
+    working_as=AI_REGISTRATION["working_as"],
+    location="greenco_example_agent.py",
+)
+def run_job():
+    # Perform the bounded task here.
+    return "task result"
+
 def initialize():
     return submit(
         "greenco-example-agent",
@@ -60,16 +71,9 @@ def initialize():
         registration=AI_REGISTRATION,
     )
 
-def run_job():
-    report_activity(
-        "greenco-example-agent",
-        operational_state="busy",
-        current_location="greenco_example_agent.py:run_job",
-        current_activity="Processing assigned job",
-        registration=AI_REGISTRATION,
-    )
-    # Perform the bounded task here.
 ```
 
+Call `initialize()` at creation time or call `self_report()` at module load. The
+`track_activity` decorator handles normal busy/idle/error transitions for work functions.
 The database event history is the audit trail. A successful deployment alone does
 not prove that a component registered or that its report was persisted.
