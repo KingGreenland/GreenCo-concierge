@@ -97,6 +97,7 @@ def register_runtime_ai_status():
                 "implementation_state": "partially_functional",
                 "current_location": "Render service greenco-concierge-evolution-test / app.py",
                 "current_activity": "Test web process started; awaiting verified health request and chat round-trip.",
+                "working_as": "Hosts the isolated Concierge development instance for chat, component, and deployment testing.",
                 "evolution_notes": "Isolated test deployment, not a separate model or independent intelligence.",
                 "reported_by": "greenco-concierge-evolution-test",
                 "evidence": "Render service process startup on feature branch",
@@ -107,6 +108,7 @@ def register_runtime_ai_status():
             "implementation_state": "partially_functional",
             "current_location": "app.py + greenco_conversation_ai.py; Render deployment context: " + (service_name or "unknown service"),
             "current_activity": "Parent web application started; chat request execution is not proven by startup alone.",
+            "working_as": "Receives GreenCo requests, coordinates conversation and specialist AI components, and returns the Concierge response while preserving human administrator authority.",
             "evolution_notes": "The production main-branch deployment and isolated feature-branch test deployment are separate release targets.",
             "reported_by": "greenco-master-concierge",
             "evidence": "Application startup self-report",
@@ -135,6 +137,7 @@ def report_deployment_health():
                 "implementation_state": "partially_functional",
                 "current_location": "https://greenco-concierge-evolution-test.onrender.com (Render service) / app.py",
                 "current_activity": "Responded to an HTTP health request; user chat round-trip remains a separate verification.",
+                "working_as": "Hosts the isolated Concierge development instance for chat, component, and deployment testing.",
                 "evolution_notes": "Isolated test deployment, not a separate model or independent intelligence.",
                 "reported_by": "greenco-concierge-evolution-test",
                 "evidence": "Successful /health request handled by this process",
@@ -145,12 +148,40 @@ def report_deployment_health():
             "implementation_state": "partially_functional",
             "current_location": "app.py in Render service " + (service_name or "unknown service"),
             "current_activity": "Web process successfully answered /health; this does not verify the Concierge chat UI or independent agent execution.",
+            "working_as": "Receives GreenCo requests, coordinates conversation and specialist AI components, and returns the Concierge response while preserving human administrator authority.",
             "evolution_notes": "Production main-branch and isolated test-branch deployments must be evaluated separately.",
             "reported_by": "greenco-master-concierge",
             "evidence": "Successful /health request handled by this process",
         })
     except Exception as exc:
         print("GreenCo deployment health self-report unavailable: %s" % type(exc).__name__)
+
+
+def report_master_concierge_activity(operational_state, current_location, current_activity, evidence):
+    """Record the Master Concierge application's own chat lifecycle in the AI registry."""
+    try:
+        from greenco_ai_self_reporting import report_activity
+        return report_activity(
+            "greenco-master-concierge",
+            operational_state=operational_state,
+            evolution_state="evolving",
+            implementation_state="partially_functional",
+            current_location=current_location,
+            current_activity=current_activity,
+            evidence=evidence,
+            registration={
+                "ai_id": "greenco-master-concierge",
+                "name": "GreenCo Master Concierge",
+                "role": "Primary GreenCo user-facing concierge and authority owner",
+                "working_as": "Receives GreenCo requests, coordinates conversation and specialist AI components, and returns the Concierge response while preserving human administrator authority.",
+                "domain": "operations",
+                "module_ref": "app.py + greenco_conversation_ai.py",
+                "capabilities": ["user_conversation", "request_intake", "master_control", "coordination_fallback"],
+            },
+        )
+    except Exception as exc:
+        print("GreenCo Master Concierge activity report unavailable: %s" % type(exc).__name__)
+
 
 ROOT = Path(__file__).resolve().parent
 RATE_WINDOW_SECONDS = 600
@@ -2036,6 +2067,7 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 workload_started = time.monotonic()
                 message = payload.get("message", "")
+                report_master_concierge_activity("busy", "app.py chat request handler", "Processing an authenticated Concierge chat request.", "Chat request accepted by the web handler")
                 history = payload.get("history", payload.get("conversation", []))
                 # The temporary development concierge must run on GreenCo-owned
                 # local intelligence. Do not route this chat through model_gateway
@@ -2092,6 +2124,7 @@ class Handler(BaseHTTPRequestHandler):
                 }
                 reply["provider"] = "greenco_local"
                 reply["external_model_calls"] = 0
+                report_master_concierge_activity("idle", "app.py /api/temporary-concierge/chat", "Completed the temporary Concierge chat request; waiting for the next request.", "Chat response generated and returned")
                 self.json_response(200, reply)
             except concierge_coordination_ai.CoordinationError as exc:
                 self.json_response(400, {"error": str(exc)})
@@ -2123,6 +2156,7 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 workload_started = time.monotonic()
                 message = payload.get("message", "")
+                report_master_concierge_activity("busy", "app.py chat request handler", "Processing an authenticated Concierge chat request.", "Chat request accepted by the web handler")
                 history = payload.get("history", payload.get("conversation", []))
                 # The member Concierge uses the GreenCo-owned local engine, just
                 # like the temporary test Concierge. Do not require a paid provider
@@ -2174,6 +2208,7 @@ class Handler(BaseHTTPRequestHandler):
                 }
                 reply["provider"] = "greenco_local"
                 reply["external_model_calls"] = 0
+                report_master_concierge_activity("idle", "app.py /api/member/concierge/chat", "Completed the member Concierge chat request; waiting for the next request.", "Chat response generated and returned")
                 self.member_json_response(200, reply)
             except concierge_coordination_ai.CoordinationError as exc:
                 self.member_json_response(400, {"error": str(exc)})
@@ -3121,6 +3156,7 @@ class Handler(BaseHTTPRequestHandler):
                 import piggyback_command
                 message = payload.get("message", "")
                 conversation = payload.get("conversation", [])
+                report_master_concierge_activity("busy", "app.py /api/concierge/command", "Processing a Concierge command request.", "Command request accepted by the web handler")
                 piggyback_result = piggyback_command.interpret_piggyback_command(message)
                 if piggyback_result is not None:
                     piggyback_result["adaptive_context"] = {
@@ -3222,10 +3258,12 @@ class Handler(BaseHTTPRequestHandler):
                         "member_profile_accessed": member_profile_accessed,
                     },
                 }
+                report_master_concierge_activity("idle", "app.py /api/concierge/command", "Completed the Concierge command request; waiting for the next request.", "Command response generated and returned")
                 self.json_response(200, result)
             except (concierge_navigation.ConciergeCommandError, ValueError) as exc:
                 self.json_response(400, {"error": str(exc)})
-            except Exception:
+            except Exception as exc:
+                report_master_concierge_activity("degraded", "app.py /api/concierge/command", "Command request failed (%s)." % type(exc).__name__, "Command handler exception")
                 self.json_response(503, {"error": "The concierge could not interpret that request right now."})
             return
         if path == "/api/health/program":
