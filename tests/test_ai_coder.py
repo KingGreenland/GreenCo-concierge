@@ -76,6 +76,16 @@ class CoderTests(unittest.TestCase):
         self.assertFalse(coder.policy.paid_providers_enabled)
         self.assertEqual(coder.policy.max_task_cost_usd, 0.0)
 
+    def test_factory_can_enable_no_cost_compatible_provider(self):
+        import os
+        os.environ["GREENCO_MODEL_PROVIDER_PAID"] = "false"
+        try:
+            coder = build_coder_from_environment()
+            self.assertFalse(coder.provider.capabilities.paid)
+            self.assertFalse(coder.policy.paid_providers_enabled)
+        finally:
+            os.environ.pop("GREENCO_MODEL_PROVIDER_PAID", None)
+
     def test_paid_factory_requires_explicit_positive_ceiling(self):
         import os
         os.environ["GREENCO_MODEL_PAID_ENABLED"] = "true"
