@@ -1272,6 +1272,26 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 self.json_response(503, {"error": "Remote coordinator report could not be processed"})
             return
+        if path == "/api/admin/coordination/commit":
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            try:
+                payload = self.read_json(12000)
+                if not isinstance(payload, dict):
+                    raise concierge_coordination_ai.CoordinationError("A candidate ID and validation report are required.")
+                result = concierge_coordination_ai.commit_child_coordinator(
+                    payload.get("coordinator_id"), "master_concierge", payload.get("validation_report")
+                )
+                self.json_response(200, result)
+            except concierge_coordination_ai.CoordinationError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception:
+                self.json_response(503, {"error": "Candidate coordinator could not be committed"})
+            return
         if path == "/api/admin/coordination/remote-credentials":
             if not self.same_origin_request():
                 self.json_response(403, {"error": "Cross-origin request rejected"})
