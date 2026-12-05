@@ -40,7 +40,7 @@ class MasterConciergeIntegrationTests(unittest.TestCase):
 
     def test_coordinator_domain_boundary_is_enforced(self):
         with self.assertRaises(master_concierge.MasterOrchestrationError):
-            master_concierge._stage("research", "task", "operations", {"x": 1})
+            master_concierge._stage("research", "task", "billing", {"x": 1})
 
 
 if __name__ == "__main__":
