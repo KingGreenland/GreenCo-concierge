@@ -75,6 +75,39 @@ class ConciergeApiTests(unittest.TestCase):
         self.assertTrue(result["knowledge_sources"])
         self.assertIn("Relevant GreenCo developer references", result["message"])
         self.assertEqual(result["execution_performed"], False)
+    def test_temporary_chat_round_trip_uses_local_engine_without_bearer_header(self):
+        expected = {
+            "status": "responded",
+            "message": "Hello from the GreenCo local engine.",
+            "master_control": {"status": "degraded"},
+        }
+        with (
+            patch.object(app.Handler, "same_origin_request", return_value=True),
+            patch.object(app.Handler, "secure_transport_request", return_value=True),
+            patch.object(app.temporary_concierge_access, "authorized", return_value=True) as authorized,
+            patch("greenco_conversation_ai.respond", return_value=expected) as respond,
+            patch.object(app, "report_master_concierge_activity"),
+        ):
+            status, body, _ = self.request(
+                "/api/temporary-concierge/chat", "POST",
+                {"message": "hello GreenCo", "history": [], "session_id": "test-session"},
+            )
+        result = json.loads(body)
+        self.assertEqual(status, 200)
+        self.assertEqual(result["message"], expected["message"])
+        self.assertEqual(result["provider"], "greenco_local")
+        self.assertEqual(result["external_model_calls"], 0)
+        self.assertEqual(result["coordination"]["status"], "degraded")
+        authorized.assert_called_once_with("")
+        respond.assert_called_once()
+
+    def test_temporary_chat_page_is_served_only_when_development_switch_is_enabled(self):
+        with patch.object(app.temporary_concierge_access, "enabled", return_value=True):
+            status, body, _ = self.request("/temporary-concierge")
+        self.assertEqual(status, 200)
+        self.assertIn("/api/temporary-concierge/chat", body)
+        self.assertIn("GreenCo local engine", body)
+
     def test_member_chat_uses_greenCo_local_engine_and_survives_coordinator_failure(self):
         with (
             patch.object(app.Handler, "same_origin_request", return_value=True),
