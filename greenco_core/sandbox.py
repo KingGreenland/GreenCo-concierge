@@ -15,6 +15,7 @@ class CommandResult:
     command: tuple[str, ...]
     exit_code: int
     output: str
+    launched: bool = True
 
 @dataclass(frozen=True)
 class SandboxReport:
@@ -59,11 +60,11 @@ class DockerSandbox:
             completed = subprocess.run(argv, capture_output=True, text=True,
                                        timeout=self.timeout_seconds, check=False)
             output = (completed.stdout + "\n" + completed.stderr)[-12000:]
-            return CommandResult(tuple(command), completed.returncode, output)
+            return CommandResult(tuple(command), completed.returncode, output, completed.returncode != 125)
         except subprocess.TimeoutExpired:
             return CommandResult(tuple(command), 124, "Sandbox command timed out")
         except OSError as exc:
-            return CommandResult(tuple(command), 127, "Sandbox unavailable: " + type(exc).__name__)
+            return CommandResult(tuple(command), 127, "Sandbox unavailable: " + type(exc).__name__, False)
 
     @staticmethod
     def _static_security_scan(files: dict[str, str]) -> CommandResult:
@@ -122,4 +123,5 @@ class DockerSandbox:
             else:
                 dependencies = CommandResult(("dependency-review",), 0,
                     "No dependency changes proposed; no package installation performed")
-            return SandboxReport(True, tests, security, dependencies)
+            isolated = bool(tests) and all(result.launched for result in tests)
+            return SandboxReport(isolated, tests, security, dependencies)
