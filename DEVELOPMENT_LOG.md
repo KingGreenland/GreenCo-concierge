@@ -818,3 +818,10 @@ This section supersedes any older status statements elsewhere in this document t
 - The one Render Postgres instance in the workspace is `greenco_concierge_db`. The test service used its configured `DATABASE_URL`; the URL values are hidden, so separation from the production service's database URL could not be independently verified. Schema changes are additive and no production service code/deployment was changed.
 - External web ingestion, license review, and a large downloaded corpus remain disabled. The indexed 9-document/31-chunk collection is the initial internal developer library, not the complete planned knowledge corpus.
 - CodeQL remains a merge/release blocker: the open draft PR reports seven pre-existing high-severity alerts. The knowledge catalog feature remains on the development branch and is not merged to production.
+
+
+### 2026-12-05 — Owner catalog navigation and retrieval API
+- Added authenticated `GET /api/admin/knowledge/catalog` for the active hierarchy and `GET /api/admin/knowledge/maintenance` for file-health/proposal/event reporting.
+- Upgraded `GET /api/admin/knowledge/search` to use the catalog retrieval engine with optional category and jurisdiction filters.
+- All routes retain existing administrator authentication and database-readiness checks; no public unauthenticated knowledge search was added.
+- These API changes are committed on the evolution feature branch and await CI plus isolated test-service deployment.
