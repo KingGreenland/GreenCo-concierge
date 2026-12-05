@@ -4,6 +4,10 @@ import greenco_conversation_ai as ai
 import greenco_training_engine as training
 
 class ConversationAITests(unittest.TestCase):
+    def test_project_corpus_is_loaded(self):
+        self.assertGreaterEqual(len(ai.PROJECT_CORPUS_EXAMPLES), 100)
+        self.assertGreater(ai.MODEL.trained_examples, len(ai.SEED_EXAMPLES))
+
     def test_greeting_is_understood(self):
         result = ai.respond("Hello there")
         self.assertEqual(result["understanding"]["intent"], "greeting")
