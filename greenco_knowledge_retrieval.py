@@ -47,10 +47,15 @@ def search(query: str, *, limit: int = 3, max_chars: int = 900) -> list[dict]:
         frequencies = {term: body_terms.count(term) for term in terms}
         score = sum(min(count, 5) for count in frequencies.values())
         matched = [term for term, count in frequencies.items() if count]
-        if not matched:
+        metadata_terms = set(_tokens(doc["path"] + " " + doc["title"]))
+        metadata_matches = terms.intersection(metadata_terms)
+        if not matched and not metadata_matches:
             continue
         # Prefer coverage of distinct query concepts over repeated keyword stuffing.
         score += len(matched) * 1.5
+        # Source path/title are strong, explainable relevance signals for domain-specific
+        # references (for example, a security query should retain the security guide).
+        score += len(metadata_matches) * 4
         lines = doc["body"].splitlines()
         best_index = 0
         best_line_score = -1
