@@ -893,7 +893,7 @@ class ConciergeHTTPTests(unittest.TestCase):
             patch.object(app.member_accounts, "initialize"),
             patch.object(app.coordinator_governance, "route_workload", return_value={
                 "assigned": True, "coordinator_id": "00000000-0000-0000-0000-000000000001",
-                "workload_id": "test-package", "master_retains_authority": True
+                "workload_id": "test-package", "lease_id": "00000000-0000-0000-0000-000000000002", "master_retains_authority": True
             }) as route_workload,
             patch.object(app.coordinator_governance, "finish_workload") as finish_workload,
             patch.object(app.model_gateway, "generate_concierge_reply", return_value=expected) as generate,
