@@ -99,6 +99,10 @@ def _store_task(task_id: str, message: str, domain: str, package: dict) -> dict:
                 PRIMARY KEY (task_id, coordinator)
             )
         """)
+        conn.execute("ALTER TABLE master_concierge_task_stages ADD COLUMN IF NOT EXISTS lease_owner VARCHAR(120)")
+        conn.execute("ALTER TABLE master_concierge_task_stages ADD COLUMN IF NOT EXISTS lease_until TIMESTAMPTZ")
+        conn.execute("CREATE INDEX IF NOT EXISTS master_concierge_tasks_status_created_idx ON master_concierge_tasks (status, created_at)")
+        conn.execute("CREATE INDEX IF NOT EXISTS master_concierge_stages_coordinator_status_idx ON master_concierge_task_stages (coordinator, status, lease_until)")
         conn.execute("""
             CREATE TABLE IF NOT EXISTS master_concierge_coordinators (
                 coordinator VARCHAR(32) PRIMARY KEY,
@@ -146,6 +150,21 @@ def claim_next_stage(coordinator: str, worker_id: str, lease_seconds: int = LEAS
         raise MasterOrchestrationError("Durable task storage is not enabled.")
     import database
     with database.connection() as conn:
+        conn.execute("""
+            UPDATE master_concierge_task_stages
+            SET status = 'failed', lease_owner = NULL, lease_until = NULL, updated_at = NOW(),
+                findings = findings || '{"last_error":"worker lease expired after maximum attempts"}'::jsonb
+            WHERE status = 'processing' AND attempts >= %s AND lease_until < NOW()
+        """, (MAX_ATTEMPTS,))
+        conn.execute("""
+            UPDATE master_concierge_tasks AS t
+            SET status = 'needs_review', last_error = 'Coordinator lease expired after maximum attempts',
+                lease_owner = NULL, lease_until = NULL, updated_at = NOW()
+            WHERE t.status = 'processing' AND EXISTS (
+                SELECT 1 FROM master_concierge_task_stages AS s
+                WHERE s.task_id = t.task_id AND s.status = 'failed'
+            )
+        """)
         registry = conn.execute("""
             SELECT workload_limit, enabled FROM master_concierge_coordinators
             WHERE coordinator = %s FOR UPDATE
@@ -353,7 +372,7 @@ def orchestrate(message: str, concierge_result: dict, *, research_evidence=None)
             "live_model_reasoning": False,
             "external_research": False,
             "durable_queue": False,
-            "cross_request_workload_tracking": False,
+            "cross_request_workload_tracking": _database_store_enabled(),
             "external_actions": False,
         },
     }
