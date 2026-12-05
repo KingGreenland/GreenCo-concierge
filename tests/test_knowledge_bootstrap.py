@@ -66,6 +66,7 @@ class KnowledgeBootstrapTests(unittest.TestCase):
             index_local_library=lambda: {"errors": [], "documents_seen": 2, "documents_added": 2, "chunks_added": 4},
             matrix_status=lambda: {"database_schema": "initialized", "documents": 2},
             search=lambda query, limit=5, jurisdiction_code=None: [{"title": "test"}],
+            create_research_task=lambda query, jurisdiction_code=None, requested_by="system", priority=50: {"task_id": "test-task", "status": "queued"},
         )
         catalog = types.SimpleNamespace(
             ensure_schema=lambda: None,
@@ -90,6 +91,9 @@ class KnowledgeBootstrapTests(unittest.TestCase):
         self.assertEqual(result["retrieval_smoke"]["catalog_results"], 1)
         self.assertEqual(result["external_source_metadata"]["sources_registered"], 47)
         self.assertEqual(result["external_source_metadata"]["errors"], [])
+        self.assertEqual(result["research_task_queue"]["tasks_seen"], 21)
+        self.assertEqual(result["research_task_queue"]["created"], 21)
+        self.assertEqual(result["research_task_queue"]["errors"], [])
         self.assertEqual(result["subject_retrieval_smoke"]["total"], 21)
         self.assertEqual(result["subject_retrieval_smoke"]["passed"], 21)
         self.assertEqual(result["agent_drawpoint_smoke"]["total"], 7)
