@@ -25,6 +25,7 @@ import health_evaluation
 import critical_event_detection
 import health_program
 import human_connection_flow
+import master_concierge
 import owner_auth
 import member_accounts
 import access_boundary
@@ -2414,8 +2415,9 @@ class Handler(BaseHTTPRequestHandler):
                         "member_profile_accessed": member_profile_accessed,
                     },
                 }
+                result["master_orchestration"] = master_concierge.orchestrate(message, result)
                 self.json_response(200, result)
-            except (concierge_navigation.ConciergeCommandError, ValueError) as exc:
+            except (concierge_navigation.ConciergeCommandError, ValueError, master_concierge.MasterOrchestrationError) as exc:
                 self.json_response(400, {"error": str(exc)})
             except Exception:
                 self.json_response(503, {"error": "The concierge could not interpret that request right now."})
