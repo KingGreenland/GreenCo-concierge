@@ -55,7 +55,10 @@ import central_federation_worker
 import finance_data
 from dataclasses import asdict
 from program_creation_ai import ProgramRequestError, ProgramSafetyBlock, build_program_request, create_program_plan
-from greenco_core.program_studio_coder import verify_program_source
+from greenco_core.master_program_creation import MasterProgramCreation
+from greenco_core.orchestrator import MasterOrchestrator
+from greenco_core.policy import Policy
+from greenco_core.registry import AgentRegistry
 from greenco_core.render_sandbox_adapter import RenderSandboxAdapter
 
 STARTED_AT = time.time()
@@ -152,16 +155,39 @@ def run_program_sandbox_job(run_id, owner_email, artifact_id, source_text):
         coder_sandbox = RenderSandboxAdapter(
             on_created=persist_sandbox_id, should_cancel=should_cancel
         )
-        coder_run = verify_program_source(
-            source_text, "Program Studio artifact", coder_sandbox
+        coder_registry = AgentRegistry()
+        coder_master = MasterOrchestrator(
+            registry=coder_registry, policy=Policy()
         )
+        program_pipeline = MasterProgramCreation(
+            orchestrator=coder_master,
+            registry=coder_registry,
+            source_generator=lambda _context: source_text,
+            sandbox_adapter=coder_sandbox,
+        )
+        program_pipeline.register_coder()
+        coordinated = program_pipeline.create_and_test(
+            {
+                "title": "Program Studio artifact",
+                "description": "Run the previously generated Python artifact through the owner-approved disposable sandbox test.",
+                "data_sensitivity": "public",
+            },
+            creator_payload={
+                "mode": "from_scratch",
+                "title": "Program Studio test",
+                "description": "Run the generated program in the approved disposable test environment.",
+                "objectives": "Verify behavior and report test evidence.",
+            },
+            explicit_approval=True,
+        )
+        coder_run = coordinated.coder_run
         result = coder_sandbox.last_result or {
             "status": "failed", "exit_code": 127,
-            "output": "Coder verification did not complete in the configured sandbox.",
+            "output": "Master Coder verification did not complete in the configured sandbox.",
             "sandbox_id": None, "deployment": "disabled",
         }
-        verification = coder_run.verification
-        checks_passed = (
+        verification = coder_run.verification if coder_run else None
+        checks_passed = bool(verification) and (
             verification.isolated_execution
             and verification.tests_passed
             and verification.security_scan_passed
