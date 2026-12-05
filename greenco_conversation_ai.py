@@ -219,14 +219,26 @@ def respond(message: str, conversation=None, current_path: str = "/") -> dict:
                          "project_corpus_examples": len(PROJECT_CORPUS_EXAMPLES),
                          "external_model_calls": 0},
         }
-    # Unknown requests are delegated to the existing permission-aware route resolver.
+    # Give unfamiliar requests to the owned reasoning core before the
+    # navigation fallback. Navigation remains permission-aware and unchanged.
     import concierge_navigation
-    result = concierge_navigation.resolve_command(
+    routed = concierge_navigation.resolve_command(
         message, current_path=current_path, conversation=context, permitted_areas=[]
     )
-    result["engine"] = VERSION
-    result["understanding"] = {"intent": "navigation_or_unknown",
-                               "confidence": round(prediction.confidence, 4)}
-    result["training"] = {"method": "multinomial_naive_bayes", "seed_examples": MODEL.trained_examples,
+    if routed.get("status") == "navigate":
+        routed["engine"] = VERSION
+        routed["understanding"] = {"intent": "navigation", "confidence": round(prediction.confidence, 4)}
+        routed["training"] = {"method": "multinomial_naive_bayes", "seed_examples": MODEL.trained_examples,
+                              "project_corpus_examples": len(PROJECT_CORPUS_EXAMPLES),
+                              "external_model_calls": 0}
+        return routed
+
+    import greenco_reasoning_core
+    result = greenco_reasoning_core.analyze(message, conversation=context)
+    result["conversation_engine"] = VERSION
+    result["understanding"] = {"intent": "general_reasoning", "confidence": round(prediction.confidence, 4)}
+    result["training"] = {"method": "rules_plus_symbolic_planning",
+                          "seed_examples": MODEL.trained_examples,
+                          "project_corpus_examples": len(PROJECT_CORPUS_EXAMPLES),
                           "external_model_calls": 0}
     return result
