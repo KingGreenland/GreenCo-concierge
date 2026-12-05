@@ -60,7 +60,7 @@ class DockerSandbox:
             completed = subprocess.run(argv, capture_output=True, text=True,
                                        timeout=self.timeout_seconds, check=False)
             output = (completed.stdout + "\n" + completed.stderr)[-12000:]
-            return CommandResult(tuple(command), completed.returncode, output, completed.returncode != 125)
+            return CommandResult(tuple(command), completed.returncode, output, completed.returncode not in {125, 126, 127})
         except subprocess.TimeoutExpired:
             return CommandResult(tuple(command), 124, "Sandbox command timed out")
         except OSError as exc:
