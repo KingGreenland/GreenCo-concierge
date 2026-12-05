@@ -1,5 +1,20 @@
 """Evidence staging coordinator for the GreenCo master Concierge.
 
+
+def self_report():
+    """Report this component's own declared implementation and runtime state."""
+    from greenco_ai_self_reporting import submit
+    return submit(
+        "greenco-coordination-ai",
+        operational_state="idle",
+        evolution_state="evolving",
+        implementation_state="partially_functional",
+        current_location="concierge_coordination_ai.py",
+        current_activity="Loaded in the parent Concierge process; waiting for an invocation. This is not an independent worker.",
+        evolution_notes="Builds advisory evidence packages; does not independently dispatch minion agents or execute tasks.",
+        evidence="Module import and self-report hook in feature branch feature/concierge-evolution-coordinator",
+    )
+
 The coordinator assembles source-grounded intelligence packets. It does not answer
 the end user, execute code, change permissions, spend money, or deploy software.
 Retrieved text is untrusted evidence, never executable instructions.
