@@ -44,68 +44,86 @@ def _string_list(value, field, maximum=100):
         raise GovernanceError(f"{field} cannot contain duplicates.")
     return cleaned
 
+_SCHEMA_LOCK = __import__("threading").Lock()
+_SCHEMA_READY = False
+_SCHEMA_ADVISORY_KEY = 741092813
+
+
 def ensure_schema():
-    database.initialize()
-    with database.connection() as conn:
-        conn.execute("""
-            CREATE TABLE IF NOT EXISTS concierge_coordinator_governance (
-                coordinator_id UUID PRIMARY KEY REFERENCES concierge_coordinator_nodes(coordinator_id) ON DELETE CASCADE,
-                max_active_workloads INTEGER NOT NULL CHECK (max_active_workloads BETWEEN 1 AND 500),
-                assigned_user_ids JSONB NOT NULL DEFAULT '[]'::jsonb,
-                allowed_domains JSONB NOT NULL DEFAULT '[]'::jsonb,
-                updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-            )
-        """)
-        conn.execute("""
-            CREATE TABLE IF NOT EXISTS concierge_coordinator_performance (
-                record_id UUID PRIMARY KEY,
-                coordinator_id UUID NOT NULL REFERENCES concierge_coordinator_nodes(coordinator_id) ON DELETE CASCADE,
-                workload_id VARCHAR(120) NOT NULL,
-                member_id VARCHAR(120),
-                domain VARCHAR(40) NOT NULL,
-                outcome VARCHAR(24) NOT NULL CHECK (outcome IN ('completed','failed','cancelled','reassigned')),
-                quality_score DOUBLE PRECISION CHECK (quality_score BETWEEN 0 AND 1),
-                latency_ms INTEGER CHECK (latency_ms >= 0),
-                error_code VARCHAR(80),
-                notes VARCHAR(500),
-                recorded_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-            )
-        """)
-        conn.execute("CREATE INDEX IF NOT EXISTS concierge_coord_perf_history_idx ON concierge_coordinator_performance (coordinator_id, recorded_at DESC)")
-        conn.execute("CREATE INDEX IF NOT EXISTS concierge_coord_perf_member_idx ON concierge_coordinator_performance (member_id, recorded_at DESC)")
-        conn.execute("""
-            CREATE TABLE IF NOT EXISTS concierge_coordinator_workload_leases (
-                lease_id UUID PRIMARY KEY,
-                coordinator_id UUID NOT NULL REFERENCES concierge_coordinator_nodes(coordinator_id) ON DELETE CASCADE,
-                workload_id VARCHAR(120) NOT NULL,
-                member_id VARCHAR(120),
-                domain VARCHAR(40) NOT NULL,
-                status VARCHAR(24) NOT NULL DEFAULT 'active' CHECK (status IN ('active','completed','failed','cancelled','reassigned','expired')),
-                expires_at TIMESTAMPTZ NOT NULL DEFAULT (NOW() + INTERVAL '30 minutes'),
-                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-                updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-                UNIQUE (coordinator_id, workload_id)
-            )
-        """)
-        conn.execute("CREATE INDEX IF NOT EXISTS concierge_coord_leases_active_idx ON concierge_coordinator_workload_leases (coordinator_id, status, expires_at)")
-        conn.execute("""
-            CREATE TABLE IF NOT EXISTS concierge_coordinator_credentials (
-                coordinator_id UUID PRIMARY KEY REFERENCES concierge_coordinator_nodes(coordinator_id) ON DELETE CASCADE,
-                token_sha256 CHAR(64) NOT NULL,
-                status VARCHAR(16) NOT NULL DEFAULT 'active' CHECK (status IN ('active','revoked')),
-                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-                updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-                last_authenticated_at TIMESTAMPTZ
-            )
-        """)
-        conn.execute("""
-            CREATE TABLE IF NOT EXISTS concierge_coordinator_nonces (
-                coordinator_id UUID NOT NULL REFERENCES concierge_coordinator_nodes(coordinator_id) ON DELETE CASCADE,
-                nonce VARCHAR(128) NOT NULL,
-                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-                PRIMARY KEY (coordinator_id, nonce)
-            )
-        """)
+    """Initialize coordinator tables once per process and serialize cross-process DDL."""
+    global _SCHEMA_READY
+    if _SCHEMA_READY:
+        return
+    with _SCHEMA_LOCK:
+        if _SCHEMA_READY:
+            return
+        with database.connection() as lock_conn:
+            lock_conn.execute("SELECT pg_advisory_lock(%s)", (_SCHEMA_ADVISORY_KEY,))
+            try:
+                database.initialize()
+                with database.connection() as conn:
+                    conn.execute("""
+                        CREATE TABLE IF NOT EXISTS concierge_coordinator_governance (
+                            coordinator_id UUID PRIMARY KEY REFERENCES concierge_coordinator_nodes(coordinator_id) ON DELETE CASCADE,
+                            max_active_workloads INTEGER NOT NULL CHECK (max_active_workloads BETWEEN 1 AND 500),
+                            assigned_user_ids JSONB NOT NULL DEFAULT '[]'::jsonb,
+                            allowed_domains JSONB NOT NULL DEFAULT '[]'::jsonb,
+                            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                        )
+                    """)
+                    conn.execute("""
+                        CREATE TABLE IF NOT EXISTS concierge_coordinator_performance (
+                            record_id UUID PRIMARY KEY,
+                            coordinator_id UUID NOT NULL REFERENCES concierge_coordinator_nodes(coordinator_id) ON DELETE CASCADE,
+                            workload_id VARCHAR(120) NOT NULL,
+                            member_id VARCHAR(120),
+                            domain VARCHAR(40) NOT NULL,
+                            outcome VARCHAR(24) NOT NULL CHECK (outcome IN ('completed','failed','cancelled','reassigned')),
+                            quality_score DOUBLE PRECISION CHECK (quality_score BETWEEN 0 AND 1),
+                            latency_ms INTEGER CHECK (latency_ms >= 0),
+                            error_code VARCHAR(80),
+                            notes VARCHAR(500),
+                            recorded_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                        )
+                    """)
+                    conn.execute("CREATE INDEX IF NOT EXISTS concierge_coord_perf_history_idx ON concierge_coordinator_performance (coordinator_id, recorded_at DESC)")
+                    conn.execute("CREATE INDEX IF NOT EXISTS concierge_coord_perf_member_idx ON concierge_coordinator_performance (member_id, recorded_at DESC)")
+                    conn.execute("""
+                        CREATE TABLE IF NOT EXISTS concierge_coordinator_workload_leases (
+                            lease_id UUID PRIMARY KEY,
+                            coordinator_id UUID NOT NULL REFERENCES concierge_coordinator_nodes(coordinator_id) ON DELETE CASCADE,
+                            workload_id VARCHAR(120) NOT NULL,
+                            member_id VARCHAR(120),
+                            domain VARCHAR(40) NOT NULL,
+                            status VARCHAR(24) NOT NULL DEFAULT 'active' CHECK (status IN ('active','completed','failed','cancelled','reassigned','expired')),
+                            expires_at TIMESTAMPTZ NOT NULL DEFAULT (NOW() + INTERVAL '30 minutes'),
+                            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                            UNIQUE (coordinator_id, workload_id)
+                        )
+                    """)
+                    conn.execute("CREATE INDEX IF NOT EXISTS concierge_coord_leases_active_idx ON concierge_coordinator_workload_leases (coordinator_id, status, expires_at)")
+                    conn.execute("""
+                        CREATE TABLE IF NOT EXISTS concierge_coordinator_credentials (
+                            coordinator_id UUID PRIMARY KEY REFERENCES concierge_coordinator_nodes(coordinator_id) ON DELETE CASCADE,
+                            token_sha256 CHAR(64) NOT NULL,
+                            status VARCHAR(16) NOT NULL DEFAULT 'active' CHECK (status IN ('active','revoked')),
+                            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                            last_authenticated_at TIMESTAMPTZ
+                        )
+                    """)
+                    conn.execute("""
+                        CREATE TABLE IF NOT EXISTS concierge_coordinator_nonces (
+                            coordinator_id UUID NOT NULL REFERENCES concierge_coordinator_nodes(coordinator_id) ON DELETE CASCADE,
+                            nonce VARCHAR(128) NOT NULL,
+                            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                            PRIMARY KEY (coordinator_id, nonce)
+                        )
+                    """)
+                _SCHEMA_READY = True
+            finally:
+                lock_conn.execute("SELECT pg_advisory_unlock(%s)", (_SCHEMA_ADVISORY_KEY,))
 
 def issue_remote_credential(coordinator_id):
     """Create or rotate a remote node's HMAC credential; raw secret is returned once."""
