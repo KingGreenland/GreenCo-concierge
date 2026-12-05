@@ -12,6 +12,7 @@ from urllib.parse import parse_qs, urlparse
 import database
 import complaint_reporting
 import owner_auth
+import concierge_chat
 from dataclasses import asdict
 from program_creation_ai import ProgramRequestError, ProgramSafetyBlock, create_program_plan
 
@@ -90,7 +91,7 @@ class Handler(BaseHTTPRequestHandler):
             "style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; "
             "base-uri 'self'; form-action 'self' mailto:; frame-ancestors 'none'"
         )
-        self.send_header("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+        self.send_header("Permissions-Policy", "camera=(), microphone=(self), geolocation=()")
         if no_store or content_type == "application/json":
             self.send_header("Cache-Control", "no-store")
         self.end_headers()
@@ -207,7 +208,44 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Set-Cookie", owner_auth.SESSION_COOKIE + "=; Max-Age=0; Path=/; Secure; HttpOnly; SameSite=Strict")
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
-        if path == "/business-development":
+        if path == "/chat":
+            try:
+                concierge_chat.initialize()
+                token, session_hash = concierge_chat.issue_session()
+                cookie = self.headers.get("Cookie", "")
+                if not concierge_chat.session_from_headers(self.headers):
+                    self.send_response(200)
+                    self.send_header("Content-Type", "text/html; charset=utf-8")
+                    self.send_header("Cache-Control", "no-store")
+                    self.send_header("Set-Cookie", concierge_chat.SESSION_COOKIE + "=" + token + "; Max-Age=2592000; Path=/; Secure; HttpOnly; SameSite=Lax")
+                    self.send_header("X-Content-Type-Options", "nosniff")
+                    self.send_header("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; base-uri 'self'; frame-ancestors 'none'")
+                    self.send_header("Permissions-Policy", "camera=(), microphone=(self), geolocation=()")
+                    self.end_headers()
+                    self.wfile.write((ROOT / "concierge-chat.html").read_bytes())
+                else:
+                    page = (ROOT / "concierge-chat.html").read_text(encoding="utf-8")
+                    self.respond(200, "text/html", page, no_store=True)
+            except Exception:
+                self.respond(503, "text/plain", "GreenCo chat storage is not available. Database configuration is required.", no_store=True)
+        elif path == "/api/chat/history":
+            session_hash = concierge_chat.session_from_headers(self.headers)
+            if not session_hash:
+                self.json_response(401, {"error": "Open the chat page to start a secure browser session."})
+            else:
+                try:
+                    self.json_response(200, {"messages": concierge_chat.display_history(session_hash)})
+                except Exception:
+                    self.json_response(503, {"error": "Conversation history is temporarily unavailable."})
+        elif path == "/api/chat/status":
+            self.json_response(200, {
+                "service": "greenco-concierge-chat",
+                "configured": os.environ.get("CHAT_ENABLED", "").strip().lower() == "true" and bool(os.environ.get("OPENAI_API_KEY", "").strip()) and database.ping(),
+                "database_connected": database.ping(),
+                "provider_configured": bool(os.environ.get("OPENAI_API_KEY", "").strip()),
+                "enabled": os.environ.get("CHAT_ENABLED", "").strip().lower() == "true",
+            })
+        elif path == "/business-development":
             # Tier 2 is a separate identity boundary. The existing owner/admin
             # session is not accepted as Tier 2 authentication.
             self.respond(
@@ -436,7 +474,9 @@ class Handler(BaseHTTPRequestHandler):
                 "uptime_seconds": int(time.time() - STARTED_AT),
                 "database_connected": db_connected,
                 "capabilities": {
-                    "website": True, "responsive_navigation": True,
+                    "website": True, "responsive_navigation": True, "chat_interface": True,
+                    "chat_enabled": os.environ.get("CHAT_ENABLED", "").strip().lower() == "true",
+                    "chat_provider_configured": bool(os.environ.get("OPENAI_API_KEY", "").strip()),
                     "service_details": True, "inquiry_draft": True,
                     "inquiry_storage": storage_ready,
                     "admin_queue": storage_ready and owner_auth.configured(),
@@ -463,6 +503,33 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlparse(self.path).path.rstrip("/")
+        if path == "/api/chat":
+            origin = self.headers.get("Origin", "")
+            host = self.headers.get("Host", "")
+            if origin and origin not in ("https://" + host, "http://" + host):
+                self.json_response(403, {"error": "Cross-origin chat requests are not allowed."})
+                return
+            if concierge_chat.rate_limited(self.client_address[0]):
+                self.json_response(429, {"error": "Chat request limit reached. Please wait before sending another message."})
+                return
+            session_hash = concierge_chat.session_from_headers(self.headers)
+            if not session_hash:
+                self.json_response(401, {"error": "Open the chat page to start a secure browser session."})
+                return
+            payload = self.read_json(6000)
+            message = clean_text(payload.get("message"), concierge_chat.MAX_MESSAGE_CHARS) if isinstance(payload, dict) else ""
+            if not message:
+                self.json_response(400, {"error": "Enter a message before sending."})
+                return
+            try:
+                concierge_chat.initialize()
+                answer = concierge_chat.ask(session_hash, message)
+                self.json_response(200, {"reply": answer})
+            except concierge_chat.ChatUnavailable as exc:
+                self.json_response(503, {"error": str(exc)})
+            except Exception:
+                self.json_response(503, {"error": "Chat could not save or process this message. Please try again later."})
+            return
         if path == "/api/complaints":
             if not complaint_intake_enabled():
                 self.json_response(503, {"error": "Complaint intake is not enabled yet. GreenCo has not activated public evidence storage."})

@@ -1,0 +1,9 @@
+FROM python:3.12-slim
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PORT=8080
+WORKDIR /app
+COPY commons_static_host.py ./commons_static_host.py
+COPY commons/hosting ./commons/hosting
+COPY commons/sites ./commons/sites
+EXPOSE 8080
+USER 10001
+CMD ["python", "commons_static_host.py"]
