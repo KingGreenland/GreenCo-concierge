@@ -29,6 +29,12 @@ class FakeRegistryDatabase:
 
     def execute(self, statement, params=None):
         self.executed.append((statement, params))
+        return FakeRegistryCursor()
+
+
+class FakeRegistryCursor:
+    def fetchone(self):
+        return None
 
 
 class GreenCoAIRegistryValidationTests(unittest.TestCase):
