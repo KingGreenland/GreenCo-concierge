@@ -26,7 +26,12 @@ def normalize_host(value):
         raise ValueError("Invalid Host header")
     if any(char in value for char in "/\\@?#") or value.count(":") > 1:
         raise ValueError("Invalid Host header")
-    host = value.rsplit(":", 1)[0] if ":" in value else value
+    if ":" in value:
+        host, port = value.rsplit(":", 1)
+        if not port.isdigit() or not 1 <= int(port) <= 65535:
+            raise ValueError("Invalid Host header")
+    else:
+        host = value
     host = host.rstrip(".").lower()
     if not HOST_RE.fullmatch(host):
         raise ValueError("Invalid Host header")
@@ -108,6 +113,8 @@ class StaticHostHandler(BaseHTTPRequestHandler):
             "frame-ancestors 'none'; form-action 'self'; upgrade-insecure-requests",
         )
         self.send_header("Cache-Control", "public, max-age=300")
+        if status == 405:
+            self.send_header("Allow", "GET, HEAD")
         if self.headers.get("X-Forwarded-Proto", "").split(",")[0].strip().lower() == "https":
             self.send_header("Strict-Transport-Security", "max-age=31536000")
         self.end_headers()
@@ -148,8 +155,7 @@ class StaticHostHandler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         self.send_bytes(405, "text/plain; charset=utf-8", b"Method not allowed")
-        self.send_header("Allow", "GET, HEAD")
-        
+
     def do_PUT(self):
         self.do_POST()
 
