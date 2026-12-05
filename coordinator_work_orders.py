@@ -17,7 +17,7 @@ import database
 
 ALLOWED_DOMAINS = {
     "general", "security", "software", "program_creation", "research",
-    "operations", "video", "member_support", "billing",
+    "operations", "video", "member_support", "billing", "finance",
 }
 STATUSES = {"queued", "processing", "blocked_approval", "completed", "retry_wait", "dead_letter"}
 MAX_PAYLOAD_BYTES = 64_000
@@ -256,6 +256,21 @@ class PostgresWorkOrderStore:
                   _uuid(work_order_id), worker_id)).fetchone()
         return row["status"] if row else "lease_lost"
 
+    def list_recent(self, limit: int = 25) -> list[dict]:
+        """Return a bounded, payload-free view of recent work orders for the admin console."""
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 100:
+            raise WorkOrderError("limit must be an integer from 1 to 100.")
+        with database.connection() as conn:
+            rows = conn.execute("""
+                SELECT work_order_id::text AS work_order_id, domain, objective, priority,
+                       status, attempts, max_attempts, requires_approval, last_error_code,
+                       evidence_ref, result, created_at, updated_at, started_at, completed_at
+                FROM concierge_work_orders
+                ORDER BY created_at DESC
+                LIMIT %s
+            """, (limit,)).fetchall()
+        return [dict(row) for row in rows]
+
     def metrics(self) -> dict:
         with database.connection() as conn:
             counts = conn.execute("""
@@ -400,6 +415,7 @@ def build_default_adapters() -> dict[str, Callable[[dict], dict]]:
 
     import video_worker_client
     import coordinator_training
+    import finance_bot_audit
 
     def train_software_worker(job: dict) -> dict:
         return coordinator_training.run_training_assignment(job)
@@ -408,6 +424,7 @@ def build_default_adapters() -> dict[str, Callable[[dict], dict]]:
         "research": assess_research_job,
         "video": video_worker_client.dispatch_video_job,
         "software": train_software_worker,
+        "finance": finance_bot_audit.run_finance_audit,
     }
 
 
@@ -421,6 +438,11 @@ def capability_report() -> dict:
         "approval_gates": True,
         "explicit_allowlisted_adapters_only": True,
         "supervised_training_example_store": True,
+        "finance_read_only_audit_adapter": True,
+        "finance_live_quotes": False,
+        "finance_brokerage": False,
+        "finance_trading": False,
+        "finance_money_movement": False,
         "model_weight_training": False,
         "continuous_worker_deployed": False,
         "status": "implementation_requires_tests_and_isolated_worker_deployment",
