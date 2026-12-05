@@ -1,19 +1,35 @@
 import base64
 import unittest
+from unittest.mock import patch
 
+import artifact_security
 import complaint_reporting as cr
 
 
 class ComplaintValidationTests(unittest.TestCase):
     def test_evidence_hash_is_calculated_from_original_bytes(self):
         raw = b"original evidence"
-        parsed = cr._evidence_items([{
-            "filename": "receipt.txt",
-            "media_type": "text/plain",
-            "content_base64": base64.b64encode(raw).decode("ascii"),
-        }])
+        with patch("complaint_reporting.artifact_security.scan_with_clamd", return_value="clean"):
+            parsed = cr._evidence_items([{
+                "filename": "receipt.txt",
+                "media_type": "text/plain",
+                "content_base64": base64.b64encode(raw).decode("ascii"),
+            }])
         self.assertEqual(parsed[0][2], raw)
         self.assertEqual(parsed[0][3], __import__("hashlib").sha256(raw).hexdigest())
+
+    def test_evidence_upload_fails_closed_when_scanner_is_unavailable(self):
+        raw = b"evidence"
+        with patch(
+            "complaint_reporting.artifact_security.scan_with_clamd",
+            side_effect=artifact_security.ScannerUnavailable("offline"),
+        ):
+            with self.assertRaisesRegex(cr.ComplaintValidationError, "malware scanning is configured"):
+                cr._evidence_items([{
+                    "filename": "receipt.txt",
+                    "media_type": "text/plain",
+                    "content_base64": base64.b64encode(raw).decode("ascii"),
+                }])
 
     def test_rejects_too_many_files(self):
         with self.assertRaises(cr.ComplaintValidationError):

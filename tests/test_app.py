@@ -1,12 +1,14 @@
 import json
+import app
 import http.client
 import threading
 import unittest
 from http.server import ThreadingHTTPServer
 from urllib.request import urlopen
 from urllib.error import HTTPError
+from unittest.mock import patch
 
-from app import Handler
+from app import Handler, rate_limited
 
 
 class ConciergeHTTPTests(unittest.TestCase):
@@ -26,6 +28,341 @@ class ConciergeHTTPTests(unittest.TestCase):
     def get(self, path):
         with urlopen(self.base_url + path, timeout=3) as response:
             return response.status, response.headers, response.read()
+
+    def test_business_operations_page_exposes_private_project_workspace(self):
+        status, _, body = self.get("/business-operations")
+        page = body.decode("utf-8")
+        self.assertEqual(status, 200)
+        self.assertIn('id="business-project-form"', page)
+        self.assertIn("/api/business/projects", page)
+        self.assertIn("Sign in", page)
+        self.assertIn('id="bo-source-mode"', page)
+        self.assertIn('value="image_reference"', page)
+        self.assertIn('value="cad_design_adaptation"', page)
+        self.assertIn('id="bo-outputs"', page)
+        self.assertIn("image analysis not yet active", page)
+
+    def test_business_project_submission_requires_member_session(self):
+        payload = json.dumps({"business_name": "Example", "description": "Build inventory software"}).encode()
+        with patch.object(app.member_accounts, "initialize"), patch.object(Handler, "member_id", return_value=None), patch("app.rate_limited", return_value=False):
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("POST", "/api/business/projects", body=payload, headers={
+                "Content-Type": "application/json", "Content-Length": str(len(payload)),
+            })
+            response = connection.getresponse()
+            data = json.loads(response.read())
+            self.assertEqual(response.status, 401)
+            self.assertIn("Sign in", data["error"])
+            connection.close()
+
+    def test_business_project_submission_persists_for_authenticated_member(self):
+        member_id = "11111111-1111-4111-8111-111111111111"
+        project = {"project_id": "22222222-2222-4222-8222-222222222222", "status": "submitted", "title": "Inventory"}
+        payload_data = {
+            "business_name": "Example Manufacturing",
+            "title": "Inventory",
+            "description": "Track stock and reorder points",
+            "objectives": "Reduce stockouts",
+            "requested_capabilities": ["Inventory", "Reporting"],
+        }
+        payload = json.dumps(payload_data).encode()
+        with patch.object(app.member_accounts, "initialize"), patch.object(app.business_operations, "initialize"), patch.object(Handler, "member_id", return_value=member_id), patch.object(app.business_operations, "create_project", return_value=project) as create, patch("app.rate_limited", return_value=False):
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("POST", "/api/business/projects", body=payload, headers={
+                "Content-Type": "application/json", "Content-Length": str(len(payload)),
+                "Origin": self.base_url,
+            })
+            response = connection.getresponse()
+            data = json.loads(response.read())
+            self.assertEqual(response.status, 201)
+            self.assertTrue(data["created"])
+            self.assertEqual(data["project"]["status"], "submitted")
+            create.assert_called_once_with(member_id, payload_data)
+            connection.close()
+
+    def test_business_project_list_is_member_scoped(self):
+        member_id = "11111111-1111-4111-8111-111111111111"
+        projects = [{"project_id": "22222222-2222-4222-8222-222222222222", "title": "Private"}]
+        with patch.object(app.member_accounts, "initialize"), patch.object(app.business_operations, "initialize"), patch.object(Handler, "member_id", return_value=member_id), patch.object(app.business_operations, "list_projects", return_value=projects) as listing, patch("app.rate_limited", return_value=False):
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("GET", "/api/business/projects")
+            response = connection.getresponse()
+            data = json.loads(response.read())
+            self.assertEqual(response.status, 200)
+            self.assertEqual(data["projects"], projects)
+            listing.assert_called_once_with(member_id)
+            connection.close()
+
+    def test_business_project_detail_only_returns_owner_scoped_records(self):
+        member_id = "11111111-1111-4111-8111-111111111111"
+        project_id = "22222222-2222-4222-8222-222222222222"
+        project = {"project_id": project_id, "title": "Private", "status": "submitted"}
+        with patch.object(app.member_accounts, "initialize"), patch.object(app.business_operations, "initialize"), patch.object(Handler, "member_id", return_value=member_id), patch.object(app.business_operations, "get_project", return_value=project) as get_project, patch("app.rate_limited", return_value=False):
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("GET", "/api/business/projects/" + project_id)
+            response = connection.getresponse()
+            data = json.loads(response.read())
+            self.assertEqual(response.status, 200)
+            self.assertEqual(data["project"], project)
+            get_project.assert_called_once_with(member_id, project_id)
+            connection.close()
+
+    def test_business_project_api_rejects_cross_origin_submission(self):
+        payload = json.dumps({"business_name": "Example", "description": "Test"}).encode()
+        with patch("app.rate_limited", return_value=False):
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("POST", "/api/business/projects", body=payload, headers={
+                "Content-Type": "application/json", "Content-Length": str(len(payload)),
+                "Origin": "https://attacker.example",
+            })
+            response = connection.getresponse()
+            data = json.loads(response.read())
+            self.assertEqual(response.status, 403)
+            self.assertIn("Cross-origin", data["error"])
+            connection.close()
+
+    def test_federation_peer_registry_requires_owner_authentication(self):
+        with patch.object(Handler, "authorized", return_value=False):
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("GET", "/api/admin/federation/peers")
+            response = connection.getresponse()
+            data = json.loads(response.read())
+            self.assertEqual(response.status, 401)
+            self.assertIn("Administrator", data["error"])
+            connection.close()
+
+    def test_federation_peer_registration_is_owner_only_and_uses_secret_reference(self):
+        peer = {
+            "company_id": "11111111-1111-4111-8111-111111111111",
+            "base_url": "https://peer.example",
+            "allowed_hosts": ["peer.example"],
+            "concierge_id": "bizconcierge-11111111-1111-4111-8111-111111111111",
+        }
+        payload = json.dumps({
+            "company_id": peer["company_id"],
+            "base_url": peer["base_url"],
+            "allowed_hosts": peer["allowed_hosts"],
+        }).encode()
+        with patch.object(Handler, "authorized", return_value=True), patch.object(Handler, "authenticated_email", return_value="owner@greenco.example"), patch.object(app.central_federation_worker, "register_peer", return_value=peer) as register:
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("POST", "/api/admin/federation/peers", body=payload, headers={
+                "Content-Type": "application/json", "Content-Length": str(len(payload)),
+            })
+            response = connection.getresponse()
+            data = json.loads(response.read())
+            self.assertEqual(response.status, 201)
+            self.assertEqual(data["peer"], peer)
+            register.assert_called_once_with(
+                peer["company_id"], peer["base_url"], peer["allowed_hosts"], "owner@greenco.example"
+            )
+            connection.close()
+
+    def test_federation_peer_revocation_is_owner_only(self):
+        company_id = "11111111-1111-4111-8111-111111111111"
+        with patch.object(Handler, "authorized", return_value=True), patch.object(Handler, "authenticated_email", return_value="owner@greenco.example"), patch.object(app.central_federation_worker, "revoke_peer", return_value=True) as revoke:
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("DELETE", "/api/admin/federation/peers/" + company_id, headers={
+                "Origin": self.base_url,
+            })
+            response = connection.getresponse()
+            data = json.loads(response.read())
+            self.assertEqual(response.status, 200)
+            self.assertTrue(data["revoked"])
+            revoke.assert_called_once_with(company_id, "owner@greenco.example")
+            connection.close()
+
+    def test_federation_peer_mutations_reject_wrong_http_methods(self):
+        company_id = "11111111-1111-4111-8111-111111111111"
+        with patch.object(app.central_federation_worker, "register_peer") as register, patch.object(
+            app.central_federation_worker, "enqueue_delivery"
+        ) as enqueue:
+            for method, path in (
+                ("PUT", "/api/admin/federation/peers"),
+                ("DELETE", "/api/admin/federation/peers/" + company_id + "/messages"),
+            ):
+                connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+                connection.request(method, path, body=b"{}", headers={
+                    "Content-Type": "application/json", "Content-Length": "2",
+                })
+                response = connection.getresponse()
+                response.read()
+                self.assertEqual(response.status, 405)
+                connection.close()
+            register.assert_not_called()
+            enqueue.assert_not_called()
+
+    def test_federation_peer_list_returns_only_to_owner(self):
+        peers = [{"company_id": "11111111-1111-4111-8111-111111111111", "status": "active"}]
+        with patch.object(Handler, "authorized", return_value=True), patch.object(app.central_federation_worker, "list_registered_peers", return_value=peers):
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("GET", "/api/admin/federation/peers")
+            response = connection.getresponse()
+            data = json.loads(response.read())
+            self.assertEqual(response.status, 200)
+            self.assertEqual(data["peers"], peers)
+            connection.close()
+
+    def test_federation_message_enqueue_requires_active_owner_approved_peer(self):
+        company_id = "11111111-1111-4111-8111-111111111111"
+        message = {
+            "message_id": "22222222-2222-4222-8222-222222222222",
+            "message_type": "capability_query",
+            "reference_id": "project-1",
+            "summary": "Request a capability summary",
+            "requested_action": "Return approved capability information",
+        }
+        payload = json.dumps(message).encode()
+        with patch.object(Handler, "authorized", return_value=True), patch.object(app.central_federation_worker, "initialize"), patch.object(app.central_federation_worker.DatabasePeerConfigProvider, "list_peers", return_value={company_id: {}}), patch.object(app.central_federation_worker, "enqueue_delivery", return_value={"message_id": message["message_id"], "status": "queued"}) as enqueue:
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("POST", "/api/admin/federation/peers/" + company_id + "/messages", body=payload, headers={
+                "Content-Type": "application/json", "Content-Length": str(len(payload)),
+            })
+            response = connection.getresponse()
+            data = json.loads(response.read())
+            self.assertEqual(response.status, 202)
+            self.assertTrue(data["queued"])
+            enqueue.assert_called_once_with(company_id, message)
+            connection.close()
+
+    def test_federation_queue_status_is_owner_only_and_metadata_only(self):
+        rows = [{"queue_id": 1, "message_id": "22222222-2222-4222-8222-222222222222", "status": "queued", "attempts": 0}]
+        with patch.object(Handler, "authorized", return_value=True), patch.object(app.central_federation_worker, "list_deliveries", return_value=rows) as listing:
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("GET", "/api/admin/federation/queue?status=queued&limit=25")
+            response = connection.getresponse()
+            data = json.loads(response.read())
+            self.assertEqual(response.status, 200)
+            self.assertEqual(data["deliveries"], rows)
+            listing.assert_called_once_with("queued", 25)
+            connection.close()
+
+    def test_federation_dead_letter_retry_requires_owner_and_active_peer(self):
+        company_id = "11111111-1111-4111-8111-111111111111"
+        message_id = "22222222-2222-4222-8222-222222222222"
+        delivery = {"message_id": message_id, "status": "queued"}
+        with patch.object(Handler, "authorized", return_value=True), patch.object(app.central_federation_worker, "retry_dead_letter", return_value=delivery) as retry:
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("POST", "/api/admin/federation/peers/" + company_id + "/messages/" + message_id + "/retry")
+            response = connection.getresponse()
+            data = json.loads(response.read())
+            self.assertEqual(response.status, 200)
+            self.assertEqual(data["delivery"], delivery)
+            retry.assert_called_once_with(company_id, message_id)
+            connection.close()
+
+    def test_creator_studio_page_is_served_with_capability_disclosures(self):
+        status, _, body = self.get("/creator-studio")
+        page = body.decode("utf-8")
+        self.assertEqual(status, 200)
+        self.assertIn("Create from scratch", page)
+        self.assertIn("Picture or drawing to model", page)
+        self.assertIn("AutoCAD", page)
+        self.assertIn("Plant safety boundary", page)
+        self.assertIn("file itself is not uploaded or analyzed", page)
+
+    def test_creator_capability_endpoint_reports_beta_boundaries(self):
+        status, _, body = self.get("/api/creator/capabilities")
+        data = json.loads(body)
+        self.assertEqual(status, 200)
+        self.assertEqual(data["agent"], "greenco-creator-agent")
+        self.assertFalse(data["connected_runtime"]["vision_model"])
+        self.assertFalse(data["connected_runtime"]["live_plant_control"])
+        adapter_ids = {item["adapter_id"] for item in data["integration_adapters"]}
+        self.assertIn("autocad", adapter_ids)
+        self.assertIn("opc_ua", adapter_ids)
+        self.assertFalse(data["integration_status"]["live_plant_writes_enabled"])
+
+    def test_creator_plan_api_returns_from_scratch_plan(self):
+        payload = json.dumps({
+            "mode": "from_scratch",
+            "title": "Factory scheduling",
+            "description": "Create a factory workflow scheduling system.",
+        }).encode()
+        with patch("app.rate_limited", return_value=False):
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("POST", "/api/creator/plan", body=payload, headers={
+                "Content-Type": "application/json", "Content-Length": str(len(payload)),
+            })
+            response = connection.getresponse()
+            data = json.loads(response.read())
+            self.assertEqual(response.status, 200)
+            self.assertEqual(data["plan"]["mode"], "from_scratch")
+            self.assertFalse(data["plan"]["capability_status"]["production_deployment"])
+            connection.close()
+
+    def test_creator_learning_api_requires_opt_in_and_returns_aggregate(self):
+        payload = json.dumps({
+            "mode": "workflow_automation", "outcome": "success",
+            "consent": True, "share_aggregate": True,
+            "learning_tags": ["successful_validation"],
+        }).encode()
+        with patch("app.rate_limited", return_value=False):
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("POST", "/api/creator/learning/observe", body=payload, headers={
+                "Content-Type": "application/json", "Content-Length": str(len(payload)),
+            })
+            response = connection.getresponse()
+            data = json.loads(response.read())
+            self.assertEqual(response.status, 201)
+            self.assertTrue(data["recorded"])
+            self.assertEqual(data["scope"], "anonymous_aggregate")
+            connection.close()
+
+    def test_creator_model_api_returns_openscad_starter(self):
+        payload = json.dumps({
+            "mode": "technical_specs",
+            "title": "Test enclosure",
+            "description": "Create a simple rectangular enclosure blank.",
+            "geometry": "box",
+            "dimensions_mm": {"length": 100, "width": 60, "height": 30},
+        }).encode()
+        with patch("app.rate_limited", return_value=False):
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("POST", "/api/creator/model", body=payload, headers={
+                "Content-Type": "application/json", "Content-Length": str(len(payload)),
+            })
+            response = connection.getresponse()
+            data = json.loads(response.read())
+            self.assertEqual(response.status, 200)
+            self.assertTrue(data["created"])
+            self.assertTrue(data["artifact"]["filename"].endswith(".scad"))
+            self.assertIn("cube([length, width, height]", data["artifact"]["source"])
+            connection.close()
+
+    def test_creator_model_api_blocks_live_plant_writes(self):
+        payload = json.dumps({
+            "mode": "plant_integration",
+            "title": "PLC update",
+            "description": "Plan a plant controller update.",
+            "requested_access": "proposed_write",
+        }).encode()
+        with patch("app.rate_limited", return_value=False):
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("POST", "/api/creator/plan", body=payload, headers={
+                "Content-Type": "application/json", "Content-Length": str(len(payload)),
+            })
+            response = connection.getresponse()
+            data = json.loads(response.read())
+            self.assertEqual(response.status, 403)
+            self.assertIn("not available", data["error"])
+            connection.close()
+
+    def test_creator_api_rejects_cross_origin_request(self):
+        payload = json.dumps({
+            "mode": "from_scratch", "title": "Workflow",
+            "description": "Create a workflow system.",
+        }).encode()
+        with patch("app.rate_limited", return_value=False):
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("POST", "/api/creator/plan", body=payload, headers={
+                "Content-Type": "application/json", "Content-Length": str(len(payload)),
+                "Origin": "https://attacker.example",
+            })
+            response = connection.getresponse()
+            data = json.loads(response.read())
+            self.assertEqual(response.status, 403)
+            self.assertIn("Cross-origin", data["error"])
+            connection.close()
 
     def test_health_endpoint_reports_service_and_version(self):
         status, headers, body = self.get("/health")
@@ -47,21 +384,135 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertFalse(data["capabilities"]["persistent_storage"])
         self.assertFalse(data["capabilities"]["ai_concierge_agent"])
         self.assertFalse(data["capabilities"]["task_management"])
+        self.assertTrue(data["capabilities"]["creator_agent_planning"])
+        self.assertTrue(data["capabilities"]["creator_parametric_openscad_export"])
+        self.assertFalse(data["capabilities"]["creator_vision_model"])
+        self.assertFalse(data["capabilities"]["creator_live_plant_control"])
+        self.assertTrue(data["security"]["artifact_scanner"]["fail_closed"])
+        self.assertFalse(data["security"]["artifact_scanner"]["uploads_allowed_without_scan"])
+        self.assertEqual(data["security"]["evidence_upload_policy"], "fail_closed_scan_before_persist")
         self.assertEqual(headers.get("Cache-Control"), "no-store")
 
     def test_dashboard_is_served_and_warns_against_confidential_data(self):
         status, headers, body = self.get("/")
         page = body.decode("utf-8")
         self.assertEqual(status, 200)
-        self.assertIn("GreenCo Concierge", page)
+        self.assertIn("GREENCO", page)
         self.assertIn("Do not enter confidential information", page)
-        self.assertIn("/api/status", page)
+        self.assertIn("My Concierge", page)
+        self.assertIn("/member", page)
         self.assertIn("text/html", headers.get("Content-Type", ""))
+
+    def test_concierge_launcher_hides_widget_until_opened(self):
+        status, _, body = self.get("/")
+        page = body.decode("utf-8")
+        self.assertEqual(status, 200)
+        self.assertIn('id="greenco-concierge-frame"', page)
+        self.assertIn('style="display:none;position:fixed;right:16px;bottom:16px', page)
+        self.assertIn("greenco-concierge-frame').style.display='block'", page)
+
+    def test_rate_limit_buckets_are_isolated_by_purpose(self):
+        client = "rate-test-isolated-client"
+        self.assertFalse(rate_limited(client, bucket_name="one", maximum=1))
+        self.assertTrue(rate_limited(client, bucket_name="one", maximum=1))
+        self.assertFalse(rate_limited(client, bucket_name="two", maximum=1))
 
     def test_index_alias_serves_dashboard(self):
         status, _, body = self.get("/index.html")
         self.assertEqual(status, 200)
-        self.assertIn(b"Foundation dashboard", body)
+        self.assertIn(b"GREENCO", body)
+        self.assertIn(b"Discover. Connect. Create.", body)
+
+    def test_member_login_reports_five_minute_lockout_after_three_failures(self):
+        payload = json.dumps({"email": "member@example.com", "password": "wrong-password"}).encode()
+        with patch.object(app.member_accounts, "initialize"), patch.object(
+            app.member_accounts, "login_with_lockout",
+            return_value={"member_id": None, "locked": True, "retry_after_seconds": 300}
+        ):
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("POST", "/api/member/login", body=payload, headers={
+                "Content-Type": "application/json", "Content-Length": str(len(payload)),
+                "Host": "127.0.0.1:%s" % self.server.server_address[1],
+            })
+            response = connection.getresponse()
+            data = json.loads(response.read())
+            self.assertEqual(response.status, 429)
+            self.assertEqual(data["retry_after_seconds"], 300)
+            self.assertIn("five-minute", data["error"])
+            connection.close()
+
+    def test_member_login_failure_reports_remaining_attempts(self):
+        payload = json.dumps({"email": "member@example.com", "password": "wrong-password"}).encode()
+        with patch.object(app.member_accounts, "initialize"), patch.object(
+            app.member_accounts, "login_with_lockout",
+            return_value={"member_id": None, "locked": False, "retry_after_seconds": 0, "failed_attempts": 2}
+        ):
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("POST", "/api/member/login", body=payload, headers={
+                "Content-Type": "application/json", "Content-Length": str(len(payload)),
+                "Host": "127.0.0.1:%s" % self.server.server_address[1],
+            })
+            response = connection.getresponse()
+            data = json.loads(response.read())
+            self.assertEqual(response.status, 401)
+            self.assertEqual(data["failed_attempts_remaining"], 1)
+            connection.close()
+
+    def test_member_login_lockout_policy_is_three_attempts_and_five_minutes(self):
+        self.assertEqual(app.member_accounts.LOGIN_MAX_FAILURES, 3)
+        self.assertEqual(app.member_accounts.LOGIN_COOLDOWN_SECONDS, 300)
+
+    def test_member_forgot_password_returns_neutral_message(self):
+        payload = json.dumps({"email": "member@example.com"}).encode()
+        with patch("app.rate_limited", return_value=False), patch.object(
+            app.member_accounts, "initialize"
+        ), patch.object(app.member_accounts, "request_password_reset", return_value=False):
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("POST", "/api/member/password/forgot", body=payload, headers={
+                "Content-Type": "application/json", "Content-Length": str(len(payload)),
+                "Host": "127.0.0.1:%s" % self.server.server_address[1],
+            })
+            response = connection.getresponse()
+            data = json.loads(response.read())
+            self.assertEqual(response.status, 200)
+            self.assertIn("If an account matches", data["message"])
+            connection.close()
+
+    def test_member_password_reset_revokes_sessions_through_service(self):
+        payload = json.dumps({"token": "x" * 64, "password": "a-secure-new-password"}).encode()
+        with patch("app.rate_limited", return_value=False), patch.object(
+            app.member_accounts, "initialize"
+        ), patch.object(app.member_accounts, "reset_password", return_value=True) as reset:
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("POST", "/api/member/password/reset", body=payload, headers={
+                "Content-Type": "application/json", "Content-Length": str(len(payload)),
+                "Host": "127.0.0.1:%s" % self.server.server_address[1],
+            })
+            response = connection.getresponse()
+            data = json.loads(response.read())
+            self.assertEqual(response.status, 200)
+            self.assertTrue(data["password_reset"])
+            reset.assert_called_once()
+            connection.close()
+
+    def test_member_portal_exposes_forgot_password_and_backup_code_recovery(self):
+        status, headers, body = self.get("/member")
+        page = body.decode("utf-8")
+        self.assertEqual(status, 200)
+        self.assertIn('id="forgot-password"', page)
+        self.assertIn('id="backup-recovery"', page)
+        self.assertIn('id="generate-recovery-codes"', page)
+        self.assertIn('content="no-referrer"', page)
+        self.assertIn("/api/member/password/recover", page)
+
+    def test_owner_login_unconfigured_returns_one_clean_response(self):
+        with patch.object(app.owner_auth, "configured", return_value=False):
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+            connection.request("GET", "/auth/login")
+            response = connection.getresponse()
+            self.assertEqual(response.status, 503)
+            self.assertIn(b"Owner sign-in is not configured", response.read())
+            connection.close()
 
     def test_huggingface_shortcut_redirects_to_profile(self):
         connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
@@ -70,7 +521,7 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertEqual(response.status, 302)
         self.assertEqual(response.getheader("Location"), "https://huggingface.co/KingGreenland")
         self.assertEqual(response.getheader("Cache-Control"), "no-store")
-        response.read()
+        self.assertEqual(response.read(), b"")
         connection.close()
 
     def test_programs_page_includes_browser_local_demos(self):
@@ -99,11 +550,63 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertIn("GreenCoConciergeCharacter", page)
         self.assertIn("text/html", headers.get("Content-Type", ""))
 
+    def test_greenmail_is_served_with_greenmail_identity_and_draft_controls(self):
+        status, headers, body = self.get("/email")
+        page = body.decode("utf-8")
+        self.assertEqual(status, 200)
+        self.assertIn("Greenmail", page)
+        self.assertIn("Prepare draft", page)
+        self.assertIn("Insert formal email template", page)
+        self.assertIn("Open in email app", page)
+        self.assertIn("username@greenmail.com", page)
+        self.assertEqual(headers.get("Cache-Control"), "no-store")
+
+    def test_greenmail_canonical_route_serves_same_service(self):
+        status, _, body = self.get("/greenmail")
+        self.assertEqual(status, 200)
+        self.assertIn(b"Greenmail", body)
+        self.assertIn(b"@greenmail.com", body)
+
+    def test_email_status_reports_available_draft_paths_without_claiming_mailbox_access(self):
+        status, _, body = self.get("/api/email/status")
+        data = json.loads(body)
+        self.assertEqual(status, 200)
+        self.assertTrue(data["providers"]["draft_composition"])
+        self.assertEqual(data["service"], "greenmail")
+        self.assertEqual(data["address_format"], "username@greenmail.com")
+        self.assertFalse(data["providers"]["domain_control_verified"])
+        self.assertFalse(data["providers"]["greenmail_mailbox_provisioning_active"])
+        self.assertFalse(data["providers"]["greenmail_inbound_mail_active"])
+        self.assertFalse(data["mailbox_access"])
+        self.assertEqual(data["send_policy"], "owner_authorized_only")
+
+    def test_email_studio_exposes_owner_only_send_control(self):
+        status, _, body = self.get("/email")
+        page = body.decode("utf-8")
+        self.assertEqual(status, 200)
+        self.assertIn("Send through Greenmail (owner only)", page)
+        self.assertIn("/api/email/send", page)
+
+    def test_email_send_api_rejects_unauthenticated_visitors(self):
+        payload = json.dumps({
+            "to": "client@example.com", "subject": "Test", "body": "Test message"
+        }).encode()
+        connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+        connection.request("POST", "/api/email/send", body=payload, headers={
+            "Content-Type": "application/json", "Content-Length": str(len(payload)),
+            "Host": "127.0.0.1:%s" % self.server.server_address[1],
+        })
+        response = connection.getresponse()
+        data = json.loads(response.read())
+        self.assertEqual(response.status, 401)
+        self.assertIn("Administrator authentication required", data["error"])
+        connection.close()
+
     def test_unknown_route_returns_404(self):
         with self.assertRaises(HTTPError) as error:
             urlopen(self.base_url + "/not-a-route", timeout=3)
         self.assertEqual(error.exception.code, 404)
-        self.assertEqual(json.loads(error.exception.read())["error"], "not found")
+        self.assertEqual(error.exception.read().decode("utf-8"), "Page not found")
 
 
 if __name__ == "__main__":

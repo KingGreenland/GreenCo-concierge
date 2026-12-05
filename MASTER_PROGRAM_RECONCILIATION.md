@@ -110,6 +110,7 @@ Do not begin this stage until the master audit completion checklist passes.
 | SEC-05 | CodeQL/Dependabot/secret scanning | Workflow/config docs | Some automation configured; candidate-specific results/history scanning open | Run on consolidated candidate |
 | SEC-06 | Monitoring/recovery/backups | Render monitor and infrastructure spec | Some monitoring tests; full recovery/restore not proven | Verify health, queue recovery, DB restore and alerts |
 | SEC-07 | Render deployment/database durability | Release/development logs | Main/live commit discrepancy previously recorded; health path blank; Free DB expiry previously reported as 2027-01-01 | Refresh current deployment, health path, DB expiry and live routes |
+| GOV-01 | Governed self-improvement and human approval | evolution_governance.py, self_improvement.py, GOVERNED_SELF_EVOLUTION.md and focused tests in consolidated candidate | SOURCE INTEGRATED: evidence/risk/tests/rollback required; distinct authenticated human approval; protected areas blocked; isolated-build approval only. Exact-head CI pending; process-memory only; no sandbox or auto-release | Add persistent records, isolated sandbox build and verified test/rollback pipeline; keep deployment approval separate |
 
 ## 4. Branch and pull-request reconciliation
 Default branch main is now at commit 7494f501ce2e87e6c1a1edf83b70697203ddd441 (the master audit rule/register and README links). Render's latest observed live deployment remains commit adf890145e3d02b17b464e57754a200738d15957. Auto-deploy is configured for commits to main, but the documentation-only commits had not appeared in Render deploy history at the time of this check. This reinforces the deployment-sync discrepancy.
@@ -238,14 +239,115 @@ The reconciliation inventory is materially more complete, but the audit remains 
 - Updated the branch's tests and CodeQL workflow push filters to include feature branches, but GitHub Actions has not reported a run for the latest branch head `819ec6c`. The exact-head verification gap remains open.
 
 
-### FIN-10 follow-up — commission preview calculation
+## December 4 superseding candidate reconciliation — head 7e60aba7
 
-A concrete implementation discrepancy was found in the staged Game Creator commission preview: it had subtracted platform-store and payment-processing fees before calculating 5%, while the approved policy calculates 5% after sales tax, refunds and final chargebacks and discloses store/payment fees separately. The staged `game_release.py` and regression tests have been updated accordingly, including explicit currency-exponent handling. Status: IMPLEMENTED in staged branch; exact-head TESTED status remains unverified pending CI.
+This section supersedes earlier status statements in this register where they describe an older candidate head, PR base, or integration relationship.
+
+### Current branch and PR facts
+
+- Main head: 7a426065820a6cd5f4fe6917f014da4a7e55004b.
+- Consolidated candidate: feature/final-program-readiness-and-central-connector at 7e60aba7dc1761f139fedc4dfff89e65d3fa50a9.
+- PR #33 is draft and clean/mergeable against feature/business-operations-custom-development at 0391d0d0a7545a0c8ed0ba4be2d406b05b961ffd. The candidate is 84 commits ahead, 0 behind, with 29 changed files and 2,817 changed lines relative to that feature base. No merge was made.
+- PR #34 is the same candidate branch proposed directly against main. The comparison is 369 commits ahead, 26 behind, 127 changed files and 15,156 changed lines; GitHub reports PR #34 dirty/unmergeable. Keep it draft; do not merge or automatically rebase.
+- PR #35 was a documentation-only CI-verification attempt based on an older head. It is closed unmerged and is not evidence for the current head.
+- Exact-head test and CodeQL results for 7e60aba7 are not confirmed. Tests #697 and CodeQL #130 apply only to older commit 0a6e845.
+
+### Reconciled creator and plant work
+
+- PR #28 was closed without merge. Its Business Operations intake is a distinct layer from PR #27's Creator Agent. The useful PR #28 requirements—source mode, selected capabilities, target systems and desired export formats—have been recovered in the candidate through automation_capabilities.py, business_operations.py, business-operations.html and focused tests. This creates a deterministic plan only; no image pixels are analyzed and no CAD/workflow/plant adapter executes.
+- PR #29/#30 were merged into their own feature branches, not into the #26 base. Their source is present in the consolidated candidate: business_tenants.py, plant_marketplace.py, business_concierge_federation.py, Business Matrix settings UI/API, documentation and tests. These remain staged and unverified on the exact current head.
+- Creator Agent and Business Operations still have related but separate planning surfaces. The candidate should consolidate capability semantics without inventing duplicate execution runtimes. Visual analysis, native AutoCAD execution, DWG/DXF/STEP/STL exports, live workflow connectors, PLC retrieval and machine control remain unavailable.
+
+### Reconciled federation work
+
+- The earlier owner peer-registration HTTP 404 regression was traced to a misplaced route block and corrected in the current candidate. The exact current head has not yet passed a fresh full regression run.
+- central_federation_worker.py now contains the durable PostgreSQL delivery queue, idempotent enqueue, concurrent-safe claims, stale-lease recovery, bounded exponential retry, dead-letter handling, reply persistence before acknowledgement, owner-managed peer registry, owner-only registration/revocation/message enqueue/queue-status/manual-retry APIs, and an environment-backed secret-provider interface.
+- business_concierge_federation.py is aligned to the UUID company identity used by business_tenants.py and the signed connector. It can convert a validated handoff envelope into the allow-listed transport message; the worker uses the shared handoff-type contract.
+- Worker remains disabled and undeployed. No peer credential or live pairing is configured. Two-company end-to-end testing, DNS/IP egress protection, secret deployment, Render TLS verification and operational alerting remain open.
+
+### Release boundary
+
+The candidate is not production-ready. No main merge, Render deployment, payment activation, vendor settlement, trade execution, or physical machine control is authorized. Financial Page/Investment Platform work remains deferred until the master audit completion checklist passes or the owner explicitly changes the sequence.
 
 
-### December 4 latest checkpoint — staged commission fix and verification blocker
+### December 4 follow-up — governed self-improvement recovery
 
-- Updated the staged Game Creator commission preview to follow the owner-approved 5% basis: deduct sales tax, refunds and final chargebacks; disclose store/processing fees separately; do not deduct those fees from GreenCo's 5%.
-- Added tests for fee treatment, final chargebacks, invalid currency exponent and JPY/KWD precision. API expectation corrected accordingly.
-- Current consolidated PR #34 head is `7e60aba7`. GitHub reports mergeable=false and no exact-head test/CodeQL runs are available. Do not promote the code to TESTED until exact-head CI succeeds.
-- Main has the policy, public terms and README commission-scope updates, plus a non-binding counsel-review platform revenue participation draft. No collection or payout is enabled.
+- PR #11 remains an open, separate direct-to-main proposal and must not be merged independently. Its reusable evolution_governance.py policy module, tests and documentation have now been recovered into the consolidated candidate.
+- self_improvement.py now uses that shared policy: proposal evidence, affected areas, risk level, reversibility, required tests and rollback plan are required; the authenticated human reviewer must be distinct from the agent author; approval requires tests_passed; protected security/payment/privacy/production/legal areas are blocked from this workflow.
+- The application review route passes the authenticated reviewer identity, test result and rationale. Approval is only for an isolated build; deployment_authorized remains false. Canary eligibility is report-only and requires owner pre-authorization, monitoring and rollback verification.
+- This does not implement persistent learning, model training, sandbox execution, a code-generation model, automated canary release or production deployment. Exact-head tests/CodeQL remain pending.
+
+## 2026-12-04 — stacked PR consolidation and continuity checkpoint
+
+The consolidated feature branch is the sole review path for the staged Concierge feature stack. A two-parent merge commit incorporates mainline history while retaining the prior feature-stack ancestry. The branch comparison is 0 commits behind main, and GitHub reports PR #34 as mergeable. PR #34 remains OPEN and DRAFT; do not merge it before exact-head CI and release acceptance.
+
+Redundant PRs closed as superseded by PR #34, with source history preserved: #11, #13, #14, #15, #16, #17, #18, #21, #22, #24, #25, #26, and #33. PRs #19 and #28 were already closed unmerged; #27, #29, #30, #31 and #32 were already merged into the stacked feature ancestry. The governed self-evolution work from #11 is present in the consolidated branch; its proposal documentation is identical, while the consolidated module/tests add credential redaction and additional protected-control coverage. PR #12 remains closed unmerged; its navigation/widget implementation was already recovered in the consolidated source. Dependabot PRs #6, #7, #8, #9 and #23 remain open for separate dependency review and are not part of the product feature stack.
+
+Latest observed PR #34 branch head before this documentation checkpoint: `70b146856d080564c856fb1863f88d662f1a2e98`. The branch includes recent security-governance hardening. The test and CodeQL workflows are configured for feature-branch pushes and manual dispatch. Exact-current-head workflow results are not yet confirmed; historical passing runs do not verify this head. A documentation-only commit is being used to trigger fresh push workflows, then both workflow runs must be checked against the resulting exact SHA.
+
+No production merge, Render deployment, spending, paid activation, payment collection, trading, transfer, procurement, vendor commitment, or physical machine control occurred. Payment/commission collection, production IP release, external plant control, and financial execution remain disabled pending their separate acceptance gates and explicit owner approval. PR #34 remains the only product-feature integration review path.
+
+
+### December 4 source-file verification — requirements recovered, execution still gated
+
+- Concierge navigation and human connection: concierge_navigation.py, human_connection_flow.py, concierge-widget.html and their tests are present in the consolidated candidate. PR #12 is closed without merge; PR #13 remains open. The candidate contains the source, but this does not prove a live, independently running concierge.
+- Emergency profile and handoff: emergency-call.html, member_emergency_profile.py, health_safety.py and tests/test_emergency_handoff.py are present. PR #19 is closed without merge; its statement/handoff requirements are represented in the candidate. There is no verified direct 911 dispatch integration or autonomous emergency response service.
+- Avatar: concierge-avatar.html is present from PR #5. No separate voice-studio implementation was found in the candidate file inventory; avatar UI presence does not establish a production voice/avatar customization service.
+- Game creation and bidding: game_creation.py, game_platforms.py, game_release.py, bidding_engine.py, game-creator.html and advanced-bidding.html are present. No external game-store publishing, live purchase flow or production payout integration is verified.
+- Governed evolution: PR #11's evolution_governance.py and tests are now recovered and integrated with self_improvement.py in the candidate. PR #11 remains open separately; do not merge it independently.
+- The current candidate's code additions after 7e60aba7 include the governed evolution module/integration, API review gate, documentation and manual workflow-dispatch support. The authoritative exact source SHA is the current head of PR #33; no exact-head CI/CodeQL run is confirmed.
+- The main default-branch Tests and CodeQL workflows both expose workflow_dispatch. An owner can manually select feature/final-program-readiness-and-central-connector from Actions to test the exact branch without merging it.
+
+## Authoritative current status — December 4, 2026, 01:00 UTC
+
+This section supersedes any older status statements elsewhere in this document that describe PRs #11 or #13 as open, PR #33 as the current source head, or the prior candidate SHA as current.
+
+- Default branch `main`: `7a426065820a6cd5f4fe6917f014da4a7e55004b`.
+- Consolidated feature branch / PR #34 latest verified head: `ed1f7283441ffae1ea4d0fed30b494cc28b14a25` (source-file audit finding and GOV-01 register entry added).
+- PR #34 base is `main`; comparison is 396 commits ahead, 0 behind; GitHub reports mergeable=true. PR #34 remains OPEN and DRAFT. No merge to main is authorized.
+- Product-feature PRs closed as superseded: #11, #13, #14, #15, #16, #17, #18, #21, #22, #24, #25, #26 and #33. Their commits are retained in the consolidated branch ancestry; PR #11's self-evolution changes are present with extra credential/protected-area hardening. PR #19 and #28 were already closed unmerged; PR #27, #29, #30, #31 and #32 were already merged into the stacked feature ancestry. PR #12 remains closed unmerged with navigation/widget source recovered in the consolidated candidate.
+- Dependabot PRs #6, #7, #8, #9 and #23 remain open for separate dependency review; they are intentionally not mixed into the product feature integration.
+- Exact-head workflow evidence: no GitHub Actions run is currently associated with `ed1f728`; prior successful runs refer to earlier commits only. The candidate cannot be marked tested. The workflow files support branch push, pull-request and manual dispatch events, but manual dispatch is not available through the connected GitHub actions in this session. A local clone/test attempt was blocked because this execution environment could not resolve github.com.
+- Next safe action: run Tests and CodeQL from GitHub Actions against branch `feature/final-program-readiness-and-central-connector`, confirm both runs reference the exact head, resolve any failures, then continue integration/security/runtime acceptance. Keep payments, payouts, financial execution, production IP release and physical machine controls disabled.
+- No production merge, Render deployment, spending or external operational action occurred during this stacking repair.
+
+## Second-pass conversation audit — December 4, 2026
+
+The second-pass conversation audit found requirement groups that needed more explicit stable tracking. See CONVERSATION_TO_PROGRAM_AUDIT_ADDENDUM_2026-12-04.md for source context, current evidence and acceptance criteria. Add these IDs to the controlling register:
+
+- **PROD-01** — Website Concierge plus separately installable/sellable cross-platform standalone Concierge; shared governed core, isolated shells, identities, permissions and customer data.
+- **MEDIA-01** — Full description-to-media suite for both editions (movies, commercials, animation, VFX, documentaries, social media, audio, presentations and editing); current code is planning/feedback only, not rendering.
+- **EMAIL-01** — Greenmail branding and intended @greenmail.com addresses; domain/mailbox ownership and live delivery remain unresolved.
+- **GAME-01** — Game creation and platform-specific export/release preparation, with SDK/licensing/platform branding, fees and customer costs disclosed before commitment; current release checks are not native console builds/certification.
+- **GAME-02** — Advanced bidding as advisory comparison only; every binding bid or financial commitment requires explicit human approval.
+- **SOCIAL-09** — Consent-based, tenant-scoped adaptive learning in social experiences; no pooling of private tenant content.
+- **WEB-01** — One-click page creation from user-designed parameters, with safe plugin compatibility, permissions, preview and rollback; not yet verified as an operational page-builder.
+
+Status for all seven items is DISCOVERED/APPROVED requirement with implementation gaps unless a narrower existing foundation is explicitly identified in the addendum. None is to be marked deployed or live-verified from source/spec presence alone.
+## Financial platform detail check — December 4, 2026
+
+A focused source-tree inspection was performed after the owner asked whether the investment section, financial registration, streaming adjustable market displays, currency converter and currency-moving programs were complete. The findings below refine FIN-01 through FIN-12; they do not authorize live financial services.
+
+| ID | Explicit capability | Verified source evidence | Finding / acceptance gap |
+|---|---|---|---|
+| FIN-13 | Live currency converter | finance_data.py, GET /api/finance/fx, interactive funding.html converter and tests/test_finance_data.py added on the consolidated candidate branch. Frankfurter v2 reference rates, Decimal arithmetic, 6-hour cache, date/source labels and non-executable disclaimer. | IMPLEMENTED IN CANDIDATE SOURCE; exact-head CI and deployed runtime not yet verified. Public commercial launch still requires current data-license/attribution review. |
+| FIN-14 | Streaming, adjustable market displays and analysis | Provider research and fail-closed market_data_status() adapter boundary added. The page explicitly reports the feed inactive. No licensed provider, stream, persistent watchlist, adjustable chart engine or live analysis runtime is connected. | RESEARCH/INTERFACE FOUNDATION ADDED; NOT OPERATIONAL. Obtain commercial redistribution rights and implement feed, cache, stale-data handling, watchlists, configurable charts and sourced analysis. |
+| FIN-15 | Investment-specific user registration/onboarding | Generic member registration/sign-in exists in `member_accounts.py`; the funding page has no investment onboarding flow. No investment eligibility, KYC/AML, jurisdiction screening, risk disclosure acknowledgement, provider account authorization or regulated brokerage onboarding was found. | PARTIAL ONLY. Generic website membership is not investment-account registration. Build only after legal/provider review and use provider-hosted onboarding where required. |
+| FIN-16 | Currency-moving programs (FX execution, transfers or automated money movement) | No FX order execution, transfer, wallet, payment rail or money-movement engine is present. Payment status in `app.py` remains false; the payment policy states live transfers and value-bearing actions are disabled. | NOT BUILT / DISABLED BY POLICY. Do not implement live movement until legal/provider approval, owner authorization, transaction controls, audit, idempotency and reconciliation are complete. |
+| FIN-17 | Market research and analysis engine | `FUNDING_AND_MARKETS_SPEC.md` describes research and validation requirements; `funding.html` contains educational category descriptions and an illustrative strategy-review table only. | SPECIFIED/PROTOTYPED, NOT OPERATIONAL. No connected live data, strategy runtime, backtest engine or paper-trading fleet verified. |
+
+### Direct answer
+
+The financial investment platform remains incomplete. The candidate branch now contains an informational FX reference converter and API, plus provider research and a fail-closed market-feed status boundary. It does not contain live market streaming, adjustable market charts, investment-specific onboarding, brokerage, FX execution or money movement. Payment and transaction-billing remain disabled. Exact-head CI and production runtime are not yet verified.
+
+These findings are source-tree findings only; exact-head automated tests and production runtime remain separately unverified.
+
+## December 4 — program security, browser automation and recovery additions
+
+Three additional requirements were identified from the latest owner instructions and added to the controlling conversation addendum:
+
+- **SEC-02 — Artifact malware protection:** fail-closed file validation, ClamAV integration and SHA-256 integrity are implemented in the staged candidate and wired into complaint evidence intake. Scanner service configuration, live malware tests, quarantine/forensic workflow and production activation remain open.
+- **CREATE-08 — Guarded browser automation:** a provider-neutral browser policy/execution contract and Creator adapter are implemented in the staged candidate. The isolated browser worker/driver, DNS/IP egress enforcement, session isolation and live end-to-end tests remain open; execution is disabled.
+- **CORE-06 — Health and recovery:** existing health/status routes, scheduled monitoring, database connectivity checks and artifact integrity provide partial coverage. A database backup/restore drill, durable artifact recovery, deployment rollback rehearsal, worker/job recovery and incident-alert ownership remain open.
+
+These additions do not change the release order. Continue P0 reliability and release-candidate verification before enabling customer intake, model calls, browser execution, federation workers, IP reviewer, payments or financial operations.

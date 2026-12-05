@@ -2,6 +2,7 @@ import hmac
 import json
 import os
 import re
+import ssl
 import threading
 import time
 from collections import defaultdict, deque
@@ -11,22 +12,52 @@ from urllib.parse import parse_qs, urlparse
 
 import database
 import complaint_reporting
+import adaptive_learning
+import video_evolution
+import health_safety
+import health_monitor
+import health_context
+import health_evaluation
+import critical_event_detection
+import health_program
+import human_connection_flow
 import owner_auth
+import member_accounts
+import concierge_evolution
+import connectivity_suggestions
+import email_service
+import game_creation
+import game_platforms
+import game_release
+import bidding_engine
+import self_improvement
+import business_operations
+import creator_agent
+import creator_integrations
+import plant_marketplace
+import business_concierge_federation
+import business_tenants
+import secure_concierge_transport
+import central_federation_worker
+import finance_data
 from dataclasses import asdict
 from program_creation_ai import ProgramRequestError, ProgramSafetyBlock, create_program_plan
 
 STARTED_AT = time.time()
-VERSION = "0.8.6"
+VERSION = "0.8.9"
 ROOT = Path(__file__).resolve().parent
 RATE_WINDOW_SECONDS = 600
-RATE_MAX_REQUESTS = 5
+# Keep unrelated site APIs from exhausting one shared five-request allowance.
+RATE_MAX_REQUESTS = 60
+AUTH_RATE_MAX_REQUESTS = 10
+COMPLAINT_RATE_MAX_REQUESTS = 5
 RATE_LOCK = threading.Lock()
 RATE_BUCKETS = defaultdict(deque)
 ALLOWED_STATUSES = {"new", "reviewing", "waiting", "accepted", "closed"}
 PARTICIPATION_DISCLOSURE_VERSION = "setup-disclosure-1.2"
 ALLOWED_PARTICIPATION_STATUSES = {"pending", "reviewing", "agreement_required", "approved", "declined"}
 
-PRIVACY = """<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Privacy | GreenCo Concierge</title><body style="font:16px/1.7 system-ui;max-width:760px;margin:60px auto;padding:0 22px;color:#203328"><p><a href="/">← GreenCo Concierge</a></p><h1>Privacy notice</h1><p>This website does not currently provide user accounts or payment processing. Online inquiry storage remains disabled until GreenCo completes configuration, testing and publication of its privacy contact details.</p><h2>When online inquiry intake is enabled</h2><p>GreenCo will collect the name, email address, area of interest and project message that a visitor submits, together with the submission time and inquiry status. This information will be used only to review, respond to and manage the inquiry.</p><p>Inquiry records are retained for 365 days from submission. Records older than 365 days are automatically deleted the next time the inquiry database is accessed; if the system is idle, cleanup may occur later. Status updates do not restart that period. Records may be retained longer only where required by law or necessary to establish, exercise or defend legal claims.</p><p>Before online intake is enabled, GreenCo will publish a privacy contact address for requests to access or delete inquiry information. Until then, the website form only prepares a message in the visitor's email application; the visitor chooses the recipient and sends it. The website does not receive or store that draft. The visitor's email provider may process it under its own privacy terms.</p><h2>Product participation registration</h2><p>When product participation registration is enabled, GreenCo will collect contact details, country, GreenCo product reference and name, optional product URL, sales platform, optional non-secret merchant/account, product/catalog and price/plan references, currency, and acknowledgement records. This information is used to review product eligibility and assess whether a supported transaction integration can be configured. The product's sales/transaction currency is recorded separately from its preferred payout currency. Registration is a setup request only; it does not authorize billing or payouts. An administrator may later record the accepting customer's email, external signature method and document reference, final terms hash, acceptance/effective/expiry timestamps and review note for a separately signed product agreement. A retention schedule and privacy contact covering registration and agreement records will be published before this registration is enabled.</p><p>Do not submit passwords, API keys, bank login details, payment-card details, private keys, sensitive personal information, or confidential materials through this website.</p><p><a href="/">Return to home</a></p></body></html>"""
+PRIVACY = """<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Privacy | GreenCo Concierge</title><body style="font:16px/1.7 system-ui;max-width:760px;margin:60px auto;padding:0 22px;color:#203328"><p><a href="/">← GreenCo Concierge</a></p><h1>Privacy notice</h1><p>The member portal supports individual accounts using password authentication. Member profiles and preferences are stored in the connected GreenCo database. Optional emergency profile details are encrypted with a separately configured server key. Email address verification and MFA are not yet implemented. Password reset links are sent only when GreenCo configures the outbound email service; members may also generate one-time backup recovery codes while signed in. Members can permanently delete their own account after re-entering their current password. Payment processing is not enabled. Online inquiry storage remains disabled until GreenCo completes configuration, testing and publication of its privacy contact details.</p><h2>When online inquiry intake is enabled</h2><p>GreenCo will collect the name, email address, area of interest and project message that a visitor submits, together with the submission time and inquiry status. This information will be used only to review, respond to and manage the inquiry.</p><p>Inquiry records are retained for 365 days from submission. Records older than 365 days are automatically deleted the next time the inquiry database is accessed; if the system is idle, cleanup may occur later. Status updates do not restart that period. Records may be retained longer only where required by law or necessary to establish, exercise or defend legal claims.</p><p>Before online intake is enabled, GreenCo will publish a privacy contact address for requests to access or delete inquiry information. Until then, the website form only prepares a message in the visitor's email application; the visitor chooses the recipient and sends it. The website does not receive or store that draft. The visitor's email provider may process it under its own privacy terms.</p><h2>Product participation registration</h2><p>When product participation registration is enabled, GreenCo will collect contact details, country, GreenCo product reference and name, optional product URL, sales platform, optional non-secret merchant/account, product/catalog and price/plan references, currency, and acknowledgement records. This information is used to review product eligibility and assess whether a supported transaction integration can be configured. The product's sales/transaction currency is recorded separately from its preferred payout currency. Registration is a setup request only; it does not authorize billing or payouts. An administrator may later record the accepting customer's email, external signature method and document reference, final terms hash, acceptance/effective/expiry timestamps and review note for a separately signed product agreement. A retention schedule and privacy contact covering registration and agreement records will be published before this registration is enabled.</p><p>Do not submit passwords, API keys, bank login details, payment-card details, private keys, sensitive personal information, or confidential materials through this website.</p><p><a href="/">Return to home</a></p></body></html>"""
 
 TERMS = """<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Terms | GreenCo Concierge</title><body style="font:16px/1.7 system-ui;max-width:760px;margin:60px auto;padding:0 22px;color:#203328"><p><a href="/">← GreenCo Concierge</a></p><h1>Website terms</h1><p>This website provides general information about GreenCo Concierge and potential service areas. Descriptions are informational and do not constitute an offer, contract, guarantee, or professional legal, financial, medical or engineering advice.</p><p>Specific services, scope, fees, timing and deliverables must be agreed in writing before paid work begins. Research summaries and AI-assisted outputs may contain errors and should be independently checked before consequential use.</p><p>AI systems may support research and coordination but do not independently authorize spending, contracts or consequential external actions.</p><h2>Marketplace and vendor commission</h2><p>GreenCo's intended 5% share applies per transaction to income earned from programs/products created or materially adapted through GreenCo, including verified monetization through outside sales channels, and to sales through or attributable to the GreenCo site, Concierge, marketplace or vendor network, whether produced internally or supplied by an outside vendor. Unrelated and unattributed income is excluded. The exact scope, attribution and reporting duties must be set out in an accepted written agreement. The commission is not currently being collected: checkout, transaction tracking, payment splitting and vendor payouts remain inactive.</p><h2>Product release and intellectual property</h2><p>New products requiring GreenCo production, design or integration work must pass the documented security and intellectual-property release gate before production or public release. An AI reviewer can research and recommend but cannot replace qualified patent counsel or final human approval. The separate reviewer service is not represented as active until it is deployed and tested.</p><p>Online payments are not currently enabled. Do not send payment-card information through this website.</p><p>Use of this website must be lawful. Content may be updated as the business and services develop.</p><p><a href="/">Return to home</a></p></body></html>"""
 
@@ -57,13 +88,15 @@ def independent_ip_guard_token():
 
 
 
-def rate_limited(client_ip):
+def rate_limited(client_ip, *, bucket_name="general", maximum=RATE_MAX_REQUESTS):
+    """Apply isolated per-IP/per-purpose rate limits."""
     now = time.time()
+    key = (str(client_ip), str(bucket_name))
     with RATE_LOCK:
-        bucket = RATE_BUCKETS[client_ip]
+        bucket = RATE_BUCKETS[key]
         while bucket and now - bucket[0] > RATE_WINDOW_SECONDS:
             bucket.popleft()
-        if len(bucket) >= RATE_MAX_REQUESTS:
+        if len(bucket) >= maximum:
             return True
         bucket.append(now)
         return False
@@ -77,20 +110,36 @@ def clean_text(value, maximum):
 
 class Handler(BaseHTTPRequestHandler):
     def respond(self, status, content_type, body, no_store=False):
+        request_path = urlparse(self.path).path
+        private_pages = {"/admin", "/admin/complaints", "/ip-clearance", "/concierge-widget", "/emergency-call", "/member"}
+        if content_type == "text/html" and request_path not in private_pages and "</body>" in body:
+            body = body.replace(
+                "</body>",
+                '<a href="/email" style="position:fixed;left:16px;bottom:16px;z-index:9997;border:1px solid #baf47766;border-radius:24px;padding:11px 15px;background:#102219;color:#baf477;font:700 12px system-ui;text-decoration:none;box-shadow:0 8px 24px #0008">Greenmail</a>'
+                '<div id="greenco-concierge-launcher" style="position:fixed;right:16px;bottom:16px;z-index:9998">'
+                '<button type="button" onclick="document.getElementById(\'greenco-concierge-frame\').style.display=\'block\';this.style.display=\'none\'" '
+                'style="border:0;border-radius:24px;padding:13px 18px;background:#baf477;color:#102016;font-weight:800;box-shadow:0 8px 24px #0008">Ask GreenCo</button></div>'
+                '<iframe id="greenco-concierge-frame" title="GreenCo conversational concierge" src="/concierge-widget" '
+                'style="display:none;position:fixed;right:16px;bottom:16px;width:360px;height:520px;max-width:calc(100vw - 24px);max-height:calc(100vh - 24px);border:0;z-index:9999;background:transparent" '
+                'allow="clipboard-read; clipboard-write"></iframe>'
+                '<script>window.addEventListener("message",function(e){if(e.data&&e.data.type==="greenco-concierge-minimize"){document.getElementById("greenco-concierge-frame").style.display="none";document.getElementById("greenco-concierge-launcher").style.display="block";document.getElementById("greenco-concierge-launcher").querySelector("button").style.display="block";}});</script>'
+                "</body>"
+            )
         data = body.encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", content_type + "; charset=utf-8")
         self.send_header("Content-Length", str(len(data)))
         self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("X-Frame-Options", "SAMEORIGIN" if request_path == "/concierge-widget" else "DENY")
         self.send_header("Referrer-Policy", "strict-origin-when-cross-origin")
         self.send_header(
             "Content-Security-Policy",
             "default-src 'self'; img-src 'self' data:; "
             "style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; "
-            "base-uri 'self'; form-action 'self' mailto:; frame-ancestors 'none'"
+            "base-uri 'self'; form-action 'self' mailto:; "
+            + ("frame-ancestors 'self'" if request_path == "/concierge-widget" else "frame-ancestors 'none'")
         )
-        self.send_header("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+        self.send_header("Permissions-Policy", "camera=(), microphone=(), geolocation=(self)" if request_path == "/emergency-call" else "camera=(), microphone=(), geolocation=()")
         if no_store or content_type == "application/json":
             self.send_header("Cache-Control", "no-store")
         self.end_headers()
@@ -121,6 +170,42 @@ class Handler(BaseHTTPRequestHandler):
     def authorized(self):
         return self.authenticated_email() is not None
 
+    def member_id(self):
+        from http.cookies import SimpleCookie, CookieError
+        try:
+            cookies = SimpleCookie()
+            cookies.load(self.headers.get("Cookie", ""))
+            token = cookies[member_accounts.SESSION_COOKIE].value
+            return member_accounts.resolve_session(token)
+        except (KeyError, CookieError, ValueError):
+            return None
+
+    def member_json_response(self, status, payload, set_cookie=None):
+        data = json.dumps(payload, default=str).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "same-origin")
+        if set_cookie:
+            self.send_header("Set-Cookie", set_cookie)
+        self.end_headers()
+        self.wfile.write(data)
+
+    def same_origin_request(self):
+        origin = self.headers.get("Origin")
+        if not origin:
+            return True
+        host = self.headers.get("Host", "")
+        return origin in ("https://" + host, "http://" + host)
+
+    def secure_transport_request(self):
+        """Trust TLS termination only at the configured HTTPS reverse proxy."""
+        forwarded = self.headers.get("X-Forwarded-Proto", "").split(",")[0].strip().lower()
+        return forwarded == "https" or isinstance(self.connection, ssl.SSLSocket)
+
+
     def independent_guard_authorized(self):
         configured = independent_ip_guard_token()
         supplied = self.headers.get("Authorization", "")
@@ -130,6 +215,49 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urlparse(self.path).path.rstrip("/") or "/"
+        if path == "/api/finance/status":
+            self.json_response(200, {"fx_reference_converter": True, "market_data": finance_data.market_data_status(),
+                                     "brokerage": False, "trading": False, "money_movement": False})
+            return
+        if path == "/api/finance/fx":
+            params = parse_qs(urlparse(self.path).query)
+            try:
+                amount = params.get("amount", [""])[0]
+                base = params.get("base", ["USD"])[0]
+                quote_currency = params.get("quote", ["EUR"])[0]
+                result = finance_data.convert_currency(amount, base, quote_currency)
+                self.json_response(200, result)
+            except finance_data.FinanceDataError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception:
+                self.json_response(503, {"error": "Currency conversion is temporarily unavailable."})
+            return
+        if path == "/api/admin/federation/peers":
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            try:
+                self.json_response(200, {"peers": central_federation_worker.list_registered_peers()})
+            except Exception:
+                self.json_response(503, {"error": "Federation peer registry is temporarily unavailable"})
+            return
+        if path == "/api/admin/federation/queue":
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            query = parse_qs(urlparse(self.path).query)
+            status = query.get("status", [None])[0]
+            try:
+                limit = int(query.get("limit", ["100"])[0])
+                deliveries = central_federation_worker.list_deliveries(status, limit)
+                self.json_response(200, {"deliveries": deliveries})
+            except central_federation_worker.FederationWorkerError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except (TypeError, ValueError):
+                self.json_response(400, {"error": "Queue limit must be a valid integer"})
+            except Exception:
+                self.json_response(503, {"error": "Federation delivery queue is temporarily unavailable"})
+            return
         evidence_file = re.fullmatch(r"/api/admin/complaints/(\d+)/evidence/(\d+)", path)
         evidence_list = re.fullmatch(r"/api/admin/complaints/(\d+)/evidence", path)
         if evidence_file or evidence_list:
@@ -160,6 +288,150 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 self.json_response(503, {"error": "Evidence is temporarily unavailable"})
             return
+        business_project_match = re.fullmatch(r"/api/business/projects/([0-9a-fA-F-]{36})", path)
+        if path == "/api/business/projects" or business_project_match:
+            if not self.same_origin_request():
+                self.member_json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if rate_limited(self.client_address[0], bucket_name="business-projects-read", maximum=30):
+                self.member_json_response(429, {"error": "Business workspace request limit reached"})
+                return
+            try:
+                member_accounts.initialize()
+                member_id = self.member_id()
+                if not member_id:
+                    self.member_json_response(401, {"error": "Sign in to your personal Concierge to access your private business workspace"})
+                    return
+                business_operations.initialize()
+                if business_project_match:
+                    project = business_operations.get_project(member_id, business_project_match.group(1))
+                    if project is None:
+                        self.member_json_response(404, {"error": "Business project not found"})
+                    else:
+                        self.member_json_response(200, {"project": project})
+                else:
+                    self.member_json_response(200, {"projects": business_operations.list_projects(member_id)})
+            except Exception:
+                self.member_json_response(503, {"error": "Business workspace is temporarily unavailable"})
+            return
+        federation_poll_match = re.fullmatch(r"/api/federation/businesses/([0-9a-fA-F-]{36})/messages", path)
+        if federation_poll_match:
+            if not self.secure_transport_request():
+                self.member_json_response(400, {"error": "Secure Concierge communications require HTTPS"})
+                return
+        if federation_poll_match:
+            try:
+                secure_concierge_transport.initialize()
+                limit_values = parse_qs(urlparse(self.path).query).get("limit", ["50"])
+                result = secure_concierge_transport.poll_outbound(
+                    federation_poll_match.group(1), self.headers, "GET", path, b"",
+                    limit=int(limit_values[0])
+                )
+                self.member_json_response(200, {"messages": result})
+            except secure_concierge_transport.SecureCommunicationUnauthorized as exc:
+                self.member_json_response(401, {"error": str(exc)})
+            except secure_concierge_transport.SecureCommunicationError as exc:
+                self.member_json_response(400, {"error": str(exc)})
+            except Exception:
+                self.member_json_response(503, {"error": "Secure Concierge message polling is unavailable"})
+            return
+        business_federation_messages = re.fullmatch(
+            r"/api/business-matrices/([0-9a-fA-F-]{36})/federation/messages", path
+        )
+        if business_federation_messages:
+            if not self.same_origin_request():
+                self.member_json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            try:
+                member_accounts.initialize()
+                member_id = self.member_id()
+                if not member_id:
+                    self.member_json_response(401, {"error": "Sign in to view company Concierge messages"})
+                    return
+                business_tenants.initialize()
+                matrix = business_tenants.get_business(member_id, business_federation_messages.group(1))
+                if not matrix:
+                    self.member_json_response(404, {"error": "Business matrix not found"})
+                    return
+                secure_concierge_transport.initialize()
+                direction = parse_qs(urlparse(self.path).query).get("direction", ["inbound"])[0]
+                messages = secure_concierge_transport.list_company_messages(
+                    member_id, matrix["company_id"], matrix["role"], direction
+                )
+                self.member_json_response(200, {"messages": messages})
+            except secure_concierge_transport.SecureCommunicationError as exc:
+                self.member_json_response(400, {"error": str(exc)})
+            except secure_concierge_transport.SecureCommunicationUnauthorized as exc:
+                self.member_json_response(403, {"error": str(exc)})
+            except Exception:
+                self.member_json_response(503, {"error": "Company Concierge messages are unavailable"})
+            return
+        business_matrix_match = re.fullmatch(r"/api/business-matrices/([0-9a-fA-F-]{36})", path)
+        if path == "/api/business-matrices" or business_matrix_match:
+            if not self.same_origin_request():
+                self.member_json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if rate_limited(self.client_address[0], bucket_name="business-matrices-read", maximum=30):
+                self.member_json_response(429, {"error": "Business matrix request limit reached"})
+                return
+            try:
+                member_accounts.initialize()
+                member_id = self.member_id()
+                if not member_id:
+                    self.member_json_response(401, {"error": "Sign in to access your business matrices"})
+                    return
+                business_tenants.initialize()
+                if business_matrix_match:
+                    matrix = business_tenants.get_business(member_id, business_matrix_match.group(1))
+                    if matrix is None:
+                        self.member_json_response(404, {"error": "Business matrix not found"})
+                    else:
+                        self.member_json_response(200, {"business_matrix": matrix})
+                else:
+                    self.member_json_response(200, {"business_matrices": business_tenants.list_businesses(member_id)})
+            except Exception:
+                self.member_json_response(503, {"error": "Business matrix settings are temporarily unavailable"})
+            return
+        if path in ("/creator-studio", "/creator-studio.html"):
+            try:
+                page = (ROOT / "creator-studio.html").read_text(encoding="utf-8")
+                self.respond(200, "text/html", page, no_store=True)
+            except OSError:
+                self.respond(500, "text/plain", "Creator Studio is unavailable", no_store=True)
+            return
+        if path == "/api/creator/learning/status":
+            self.json_response(200, creator_agent.learning_report())
+            return
+        if path == "/api/creator/capabilities":
+            report = creator_agent.capability_report()
+            report["integration_adapters"] = creator_integrations.list_adapters()
+            report["integration_status"] = creator_integrations.capability_status()
+            self.json_response(200, report)
+            return
+        if path == "/api/plant-automation/capabilities":
+            self.json_response(200, plant_marketplace.capability_report())
+            return
+        if path == "/api/business-concierge-federation/capabilities":
+            report = business_concierge_federation.capability_report()
+            report["secure_transport"] = secure_concierge_transport.capability_report()
+            self.json_response(200, report)
+            return
+        if path == "/api/member/me":
+            if not self.same_origin_request():
+                self.member_json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            try:
+                member_accounts.initialize()
+                member_id = self.member_id()
+                member = member_accounts.get_member(member_id) if member_id else None
+                if not member:
+                    self.member_json_response(401, {"error": "Please sign in to your personal Concierge"})
+                    return
+                emergency = member_accounts.get_emergency_profile(member_id)
+                self.member_json_response(200, {"member": member, "emergency_profile": emergency})
+            except Exception:
+                self.member_json_response(503, {"error": "Member profile service is unavailable"})
+            return
         if path == "/auth/login":
             if not owner_auth.configured():
                 self.respond(503, "text/plain", "Owner sign-in is not configured. Contact the GreenCo administrator.", no_store=True)
@@ -172,8 +444,10 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_header("Set-Cookie", owner_auth.STATE_COOKIE + "=" + state + "." + nonce + "; Max-Age=" + str(owner_auth.STATE_TTL_SECONDS) + "; Path=/auth/callback; Secure; HttpOnly; SameSite=Lax")
                 self.send_header("Cache-Control", "no-store")
                 self.end_headers()
+                return
             except Exception:
                 self.respond(503, "text/plain", "Google owner sign-in is unavailable.", no_store=True)
+                return
         elif path == "/auth/callback":
             query = parse_qs(urlparse(self.path).query)
             state = (query.get("state") or [""])[0]
@@ -197,17 +471,57 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_header("Set-Cookie", owner_auth.STATE_COOKIE + "=; Max-Age=0; Path=/auth/callback; Secure; HttpOnly; SameSite=Lax")
                 self.send_header("Cache-Control", "no-store")
                 self.end_headers()
+                return
             except PermissionError:
                 self.respond(403, "text/plain", "This Google account is not authorized for GreenCo administration.", no_store=True)
+                return
             except Exception:
                 self.respond(400, "text/plain", "Google sign-in could not be verified. Return to the admin page and try again.", no_store=True)
+                return
         elif path == "/auth/logout":
             self.send_response(303)
             self.send_header("Location", "/admin")
             self.send_header("Set-Cookie", owner_auth.SESSION_COOKIE + "=; Max-Age=0; Path=/; Secure; HttpOnly; SameSite=Strict")
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
-        if path == "/business-development":
+            return
+        if path == "/huggingface":
+            self.send_response(302)
+            self.send_header("Location", "https://huggingface.co/KingGreenland")
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            return
+        elif path in ("/email", "/greenmail"):
+            try:
+                page = (ROOT / "email.html").read_text(encoding="utf-8")
+                self.respond(200, "text/html", page, no_store=True)
+            except OSError:
+                self.respond(500, "text/plain", "Greenmail unavailable", no_store=True)
+        elif path == "/member":
+            try:
+                page = (ROOT / "member.html").read_text(encoding="utf-8")
+                self.respond(200, "text/html", page, no_store=True)
+            except OSError:
+                self.respond(500, "text/plain", "Member portal unavailable", no_store=True)
+        elif path == "/emergency-call":
+            try:
+                page = (ROOT / "emergency-call.html").read_text(encoding="utf-8")
+                self.respond(200, "text/html", page, no_store=True)
+            except OSError:
+                self.respond(500, "text/plain", "Emergency call handoff page unavailable", no_store=True)
+        elif path == "/concierge-widget":
+            try:
+                page = (ROOT / "concierge-widget.html").read_text(encoding="utf-8")
+                self.respond(200, "text/html", page, no_store=True)
+            except OSError:
+                self.respond(500, "text/plain", "Concierge interface unavailable", no_store=True)
+        elif path in ("/business-operations", "/business-operations.html"):
+            try:
+                page = (ROOT / "business-operations.html").read_text(encoding="utf-8")
+                self.respond(200, "text/html", page)
+            except OSError:
+                self.respond(500, "text/plain", "Business Operations page unavailable")
+        elif path == "/business-development":
             # Tier 2 is a separate identity boundary. The existing owner/admin
             # session is not accepted as Tier 2 authentication.
             self.respond(
@@ -240,6 +554,18 @@ class Handler(BaseHTTPRequestHandler):
                 self.respond(200, "text/html", page)
             except OSError:
                 self.respond(500, "text/plain", "AI Program Studio page unavailable")
+        elif path in ("/game-creator", "/game-creator.html"):
+            try:
+                page = (ROOT / "game-creator.html").read_text(encoding="utf-8")
+                self.respond(200, "text/html", page, no_store=True)
+            except OSError:
+                self.respond(500, "text/plain", "Game Creator is unavailable", no_store=True)
+        elif path in ("/advanced-bidding", "/advanced-bidding.html"):
+            try:
+                page = (ROOT / "advanced-bidding.html").read_text(encoding="utf-8")
+                self.respond(200, "text/html", page, no_store=True)
+            except OSError:
+                self.respond(500, "text/plain", "Advanced Bidding is unavailable", no_store=True)
         elif path in ("/products", "/products.html"):
             try:
                 page = (ROOT / "products.html").read_text(encoding="utf-8")
@@ -427,6 +753,21 @@ class Handler(BaseHTTPRequestHandler):
                     self.json_response(200, {"inquiries": rows})
                 except Exception:
                     self.json_response(503, {"error": "Inquiry database is temporarily unavailable"})
+        elif path == "/api/agent/evolution/status":
+            self.json_response(200, {"agent": "greenco-code-writer", "learning": self_improvement.capability_report(),
+                "capabilities": {"outcome_learning_signals": True, "capability_gap_analysis": True,
+                "improvement_proposals": True, "model_backed_code_generation": False,
+                "isolated_code_execution": False, "durable_learning_storage": False,
+                "automatic_pull_requests": False, "automatic_deployment": False}})
+        elif path == "/api/admin/agent/evolution/proposals":
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+            else:
+                self.json_response(200, self_improvement.list_proposals())
+        elif path == "/api/email/status":
+            self.json_response(200, {"service": "greenmail", "address_domain": "greenmail.com", "address_format": "username@greenmail.com", "providers": email_service.provider_status(), "send_policy": "owner_authorized_only", "mailbox_access": False})
+        elif path == "/api/games/platforms":
+            self.json_response(200, game_platforms.list_platforms())
         elif path in ("/health", "/api/status"):
             storage_ready = intake_enabled()
             # Minimal read-only query; only a boolean is exposed, never connection details.
@@ -435,13 +776,17 @@ class Handler(BaseHTTPRequestHandler):
                 "status": "ok", "service": "greenco-concierge", "version": VERSION,
                 "uptime_seconds": int(time.time() - STARTED_AT),
                 "database_connected": db_connected,
+                "security": {
+                    "artifact_scanner": complaint_reporting.artifact_security.scanner_status(),
+                    "evidence_upload_policy": "fail_closed_scan_before_persist",
+                },
                 "capabilities": {
-                    "website": True, "responsive_navigation": True,
+                    "website": True, "dashboard": True, "live_process_health": True, "business_project_intake": db_connected, "business_project_persistence": db_connected, "creator_agent_planning": True, "creator_parametric_openscad_export": True, "creator_vision_model": False, "creator_cad_adapters": False, "creator_workflow_connectors": False, "creator_industrial_read_only_connectors": False, "creator_live_plant_control": False, "business_code_generation": False, "business_sandbox_execution": False, "business_production_deployment": False, "authentication": owner_auth.configured() or bool(database.database_url()), "persistent_storage": db_connected, "ai_concierge_agent": False, "task_management": False, "responsive_navigation": True,
                     "service_details": True, "inquiry_draft": True,
                     "inquiry_storage": storage_ready,
                     "admin_queue": storage_ready and owner_auth.configured(),
                     "owner_authentication": owner_auth.configured(),
-                    "accounts": False, "payments": False, "transaction_billing": False, "provider_webhooks": False, "participation_registration": participation_intake_enabled(), "ai_agent_runtime": False, "program_creation_planning": True, "program_code_generation": False, "program_code_execution": False, "program_deployment": False, "ip_clearance_gate": False, "ip_clearance_database_connected": db_connected, "independent_ip_guard_token_configured": bool(independent_ip_guard_token()), "independent_ip_guard_active": False
+                    "accounts": bool(database.database_url()), "member_profile_encryption": bool(os.environ.get("MEMBER_DATA_ENCRYPTION_KEY")), "payments": False, "transaction_billing": False, "provider_webhooks": False, "participation_registration": participation_intake_enabled(), "ai_agent_runtime": False, "program_creation_planning": True, "program_code_generation": False, "program_code_execution": False, "code_agent_learning_signals": True, "code_agent_gap_analysis": True, "code_agent_evolution_proposals": True, "code_agent_model_runtime": False, "code_agent_isolated_execution": False, "code_agent_durable_learning": False, "program_deployment": False, "game_creation_planning": True, "game_starter_template_generation": True, "game_platform_catalog": True, "market_based_game_estimates": True, "game_release_readiness_checks": True, "game_commission_preview": True, "game_marketplace_sales": False, "game_commission_collection": False, "native_platform_adapters": False, "native_platform_builds": False, "platform_brand_assets_licensed": False, "game_source_code_generation": False, "game_builds": False, "game_publishing": False, "bidding_event_planning": True, "advisory_bid_evaluation": True, "live_bid_collection": False, "automated_bid_awards": False, "ip_clearance_gate": False, "ip_clearance_database_connected": db_connected, "independent_ip_guard_token_configured": bool(independent_ip_guard_token()), "independent_ip_guard_active": False
                 },
                 # These flags remain false until each payment rail is integrated,
                 # provider-approved, tested and explicitly enabled for launch.
@@ -461,13 +806,957 @@ class Handler(BaseHTTPRequestHandler):
         else:
             self.respond(404, "text/plain", "Page not found")
 
+    def do_PUT(self):
+        self.do_POST()
+
+    def do_DELETE(self):
+        self.do_POST()
+
     def do_POST(self):
         path = urlparse(self.path).path.rstrip("/")
+        peer_message_match = re.fullmatch(r"/api/admin/federation/peers/([0-9a-fA-F-]{36})/messages", path)
+        peer_revoke_match = re.fullmatch(r"/api/admin/federation/peers/([0-9a-fA-F-]{36})", path)
+        peer_retry_match = re.fullmatch(r"/api/admin/federation/peers/([0-9a-fA-F-]{36})/messages/([0-9a-fA-F-]{36})/retry", path)
+        if path == "/api/admin/federation/peers":
+            if self.command != "POST":
+                self.json_response(405, {"error": "Method not allowed"})
+                return
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            payload = self.read_json(5000)
+            if not isinstance(payload, dict):
+                self.json_response(400, {"error": "A valid federation peer registration is required"})
+                return
+            try:
+                peer = central_federation_worker.register_peer(
+                    payload.get("company_id"), payload.get("base_url"),
+                    payload.get("allowed_hosts"), self.authenticated_email()
+                )
+                self.json_response(201, {"peer": peer})
+            except central_federation_worker.FederationWorkerError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception:
+                self.json_response(503, {"error": "Federation peer could not be registered"})
+            return
+        if peer_message_match and self.command == "POST":
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            payload = self.read_json(4000)
+            if not isinstance(payload, dict):
+                self.json_response(400, {"error": "A valid federation handoff message is required"})
+                return
+            try:
+                company_id = str(__import__("uuid").UUID(peer_message_match.group(1)))
+                central_federation_worker.initialize()
+                if company_id not in central_federation_worker.DatabasePeerConfigProvider().list_peers():
+                    self.json_response(404, {"error": "An active approved peer was not found"})
+                    return
+                queued = central_federation_worker.enqueue_delivery(company_id, payload)
+                self.json_response(202, {"queued": True, "delivery": queued})
+            except (ValueError, TypeError) as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception:
+                self.json_response(503, {"error": "Federation message could not be queued"})
+            return
+        if peer_message_match and self.command != "POST":
+            self.json_response(405, {"error": "Method not allowed"})
+            return
+        if peer_revoke_match and self.command != "DELETE":
+            self.json_response(405, {"error": "Method not allowed"})
+            return
+        if peer_retry_match and self.command != "POST":
+            self.json_response(405, {"error": "Method not allowed"})
+            return
+        if peer_retry_match and self.command == "POST":
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            try:
+                result = central_federation_worker.retry_dead_letter(
+                    peer_retry_match.group(1), peer_retry_match.group(2)
+                )
+                self.json_response(200 if result else 404, {"delivery": result})
+            except central_federation_worker.FederationWorkerError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception:
+                self.json_response(503, {"error": "Federation delivery could not be retried"})
+            return
+        if peer_revoke_match and self.command == "DELETE":
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            try:
+                revoked = central_federation_worker.revoke_peer(
+                    peer_revoke_match.group(1), self.authenticated_email()
+                )
+                self.json_response(200 if revoked else 404, {"revoked": revoked})
+            except central_federation_worker.FederationWorkerError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception:
+                self.json_response(503, {"error": "Federation peer could not be revoked"})
+            return
+        if peer_message_match and self.command == "POST":
+            if self.command != "POST":
+                self.json_response(405, {"error": "Method not allowed"})
+                return
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            payload = self.read_json(4000)
+            if not isinstance(payload, dict):
+                self.json_response(400, {"error": "A valid federation handoff message is required"})
+                return
+            try:
+                company_id = str(__import__("uuid").UUID(peer_message_match.group(1)))
+                central_federation_worker.initialize()
+                if company_id not in central_federation_worker.DatabasePeerConfigProvider().list_peers():
+                    self.json_response(404, {"error": "An active approved peer was not found"})
+                    return
+                queued = central_federation_worker.enqueue_delivery(company_id, payload)
+                self.json_response(202, {"queued": True, "delivery": queued})
+            except (ValueError, TypeError) as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception:
+                self.json_response(503, {"error": "Federation message could not be queued"})
+            return
+        if path == "/api/agent/learning/observe":
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if rate_limited(self.client_address[0], bucket_name="agent-learning", maximum=20):
+                self.json_response(429, {"error": "Learning signal limit reached"})
+                return
+            payload = self.read_json(3000)
+            if not isinstance(payload, dict):
+                self.json_response(400, {"error": "A valid learning event is required"})
+                return
+            try:
+                self.json_response(201, self_improvement.record_outcome(payload))
+            except self_improvement.EvolutionRequestError as exc:
+                self.json_response(400, {"error": str(exc)})
+            return
+        if path in ("/api/admin/agent/evolution/proposals", "/api/admin/agent/evolution/review"):
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            payload = self.read_json(5000)
+            if not isinstance(payload, dict):
+                self.json_response(400, {"error": "A valid proposal request is required"})
+                return
+            try:
+                if path.endswith("/review"):
+                    result = self_improvement.review_proposal(payload.get("proposal_id"), payload.get("decision"))
+                    if result is None:
+                        self.json_response(404, {"error": "Improvement proposal not found"})
+                    else:
+                        self.json_response(200, {"proposal": result})
+                else:
+                    self.json_response(201, {"proposal": self_improvement.propose_improvement(payload)})
+            except self_improvement.EvolutionRequestError as exc:
+                self.json_response(400, {"error": str(exc)})
+            return
+        if path == "/api/admin/bidding/evaluate":
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            if rate_limited(self.client_address[0], bucket_name="bid-evaluation", maximum=10):
+                self.json_response(429, {"error": "Bid evaluation limit reached. Please wait before trying again."})
+                return
+            payload = self.read_json(16000)
+            if not isinstance(payload, dict):
+                self.json_response(400, {"error": "A valid bidding evaluation is required"})
+                return
+            try:
+                self.json_response(200, bidding_engine.evaluate_bids(payload))
+            except bidding_engine.BiddingRequestError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception:
+                self.json_response(500, {"error": "Bid evaluation could not be completed"})
+            return
+        if path in ("/api/games/release-check", "/api/games/revenue-preview"):
+            purpose = "game-release-check" if path.endswith("release-check") else "game-revenue-preview"
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if rate_limited(self.client_address[0], bucket_name=purpose, maximum=8):
+                self.json_response(429, {"error": "Request limit reached. Please wait before trying again."})
+                return
+            payload = self.read_json(8000)
+            if not isinstance(payload, dict):
+                self.json_response(400, {"error": "A valid request is required"})
+                return
+            try:
+                if path.endswith("release-check"):
+                    self.json_response(200, game_release.evaluate_release_readiness(payload))
+                else:
+                    self.json_response(200, game_release.calculate_greenmail_commission(payload))
+            except game_release.GameReleaseError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception:
+                self.json_response(500, {"error": "The game release or revenue check could not be completed"})
+            return
+        if path == "/api/games/quote":
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if rate_limited(self.client_address[0], bucket_name="game-quote", maximum=12):
+                self.json_response(429, {"error": "Quote limit reached. Please wait before trying again."})
+                return
+            payload = self.read_json(8000)
+            if not isinstance(payload, dict):
+                self.json_response(400, {"error": "A valid game scope is required"})
+                return
+            try:
+                self.json_response(200, game_platforms.create_market_quote(payload))
+            except game_platforms.PlatformRequestError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception:
+                self.json_response(500, {"error": "The market estimate could not be created"})
+            return
+        if path in ("/api/games/plan", "/api/bidding/plan"):
+            bucket = "game-plan" if path == "/api/games/plan" else "bidding-plan"
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if rate_limited(self.client_address[0], bucket_name=bucket, maximum=12):
+                self.json_response(429, {"error": "Planning limit reached. Please wait before trying again."})
+                return
+            payload = self.read_json(8000)
+            if not isinstance(payload, dict):
+                self.json_response(400, {"error": "A valid JSON project brief is required"})
+                return
+            try:
+                if path == "/api/games/plan":
+                    quote = game_platforms.create_market_quote(payload)
+                    targets = quote["selected_platforms"]
+                    target_ids = [item["id"] for item in targets]
+                    generic_platform = "cross_platform" if len(target_ids) > 1 else (
+                        "web" if target_ids[0] == "web_html5" else
+                        "windows" if target_ids[0].startswith("windows") or target_ids[0] == "steam_deck" else
+                        "macos" if target_ids[0] == "macos_pc" else
+                        "linux" if target_ids[0] == "linux_pc" or target_ids[0] == "pc_vr_steam" else
+                        "ios" if target_ids[0] == "ios_ipados" else
+                        "android" if target_ids[0] == "android_google_play" else
+                        "console"
+                    )
+                    plan_payload = dict(payload)
+                    plan_payload["platform"] = generic_platform
+                    plan = game_creation.create_game_plan(plan_payload)
+                    plan["platform_targets"] = targets
+                    plan["market_quote"] = quote
+                    if "web_html5" in target_ids:
+                        plan["starter_project"] = game_creation.generate_html5_prototype({**plan_payload, "platform": "web"})
+                    else:
+                        plan["starter_project"] = None
+                        plan["starter_project_note"] = "No downloadable native build is generated yet; platform-specific adapters and authorized SDK access are pending."
+                else:
+                    plan = bidding_engine.create_bidding_plan(payload)
+                self.json_response(200, plan)
+            except (game_creation.GameRequestError, game_platforms.PlatformRequestError, bidding_engine.BiddingRequestError) as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception:
+                self.json_response(500, {"error": "The project plan could not be created"})
+            return
+        if path == "/api/email/send":
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            if rate_limited(self.client_address[0], bucket_name="email-send", maximum=8):
+                self.json_response(429, {"error": "Email sending limit reached. Please wait before sending again."})
+                return
+            payload = self.read_json(16000)
+            if not isinstance(payload, dict):
+                self.json_response(400, {"error": "Invalid email draft"})
+                return
+            try:
+                result = email_service.send_via_smtp(
+                    payload.get("to"), payload.get("subject"), payload.get("body")
+                )
+                self.json_response(200, result)
+            except email_service.EmailValidationError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except RuntimeError as exc:
+                self.json_response(503, {"error": str(exc)})
+            except Exception:
+                self.json_response(502, {"error": "Email could not be delivered through the configured provider"})
+            return
+        if path == "/api/creator/learning/observe":
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if rate_limited(self.client_address[0], bucket_name="creator-learning", maximum=20):
+                self.json_response(429, {"error": "Creator learning signal limit reached"})
+                return
+            payload = self.read_json(3000)
+            try:
+                self.json_response(201, creator_agent.record_job_outcome(payload))
+            except creator_agent.CreatorRequestError as exc:
+                self.json_response(400, {"error": str(exc)})
+            return
+        if path in ("/api/creator/plan", "/api/creator/model"):
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            bucket = "creator-model" if path == "/api/creator/model" else "creator-plan"
+            if rate_limited(self.client_address[0], bucket_name=bucket, maximum=10):
+                self.json_response(429, {"error": "Creator request limit reached. Please wait before trying again."})
+                return
+            payload = self.read_json(20000)
+            if not isinstance(payload, dict):
+                self.json_response(400, {"error": "A valid Creator Agent request is required"})
+                return
+            try:
+                if path == "/api/creator/model":
+                    result = creator_agent.generate_openscad(payload)
+                    self.json_response(200, {"created": True, "artifact": result})
+                else:
+                    plan = creator_agent.create_creator_plan(payload)
+                    self.json_response(200, {"plan": asdict(plan)})
+            except creator_agent.CreatorSafetyBlock as exc:
+                self.json_response(403, {"error": str(exc)})
+            except creator_agent.CreatorRequestError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception:
+                self.json_response(500, {"error": "Creator Agent could not prepare this request"})
+            return
+        inbound_federation_match = re.fullmatch(
+            r"/api/federation/businesses/([0-9a-fA-F-]{36})/messages", path
+        )
+        if inbound_federation_match:
+            if not self.secure_transport_request():
+                self.member_json_response(400, {"error": "Secure Concierge communications require HTTPS"})
+                return
+        if inbound_federation_match:
+            try:
+                try:
+                    length = int(self.headers.get("Content-Length", "0"))
+                except ValueError:
+                    length = 0
+                if length < 1 or length > secure_concierge_transport.MAX_BODY_BYTES:
+                    self.member_json_response(413, {"error": "Signed Concierge message size is invalid"})
+                    return
+                raw_body = self.rfile.read(length)
+                secure_concierge_transport.initialize()
+                result = secure_concierge_transport.receive_inbound(
+                    inbound_federation_match.group(1), self.headers, "POST", path, raw_body
+                )
+                self.member_json_response(200 if result["duplicate"] else 201, result)
+            except secure_concierge_transport.SecureCommunicationUnauthorized as exc:
+                self.member_json_response(401, {"error": str(exc)})
+            except secure_concierge_transport.SecureCommunicationError as exc:
+                self.member_json_response(400, {"error": str(exc)})
+            except Exception:
+                self.member_json_response(503, {"error": "Secure Concierge message could not be received"})
+            return
+        outbound_ack_match = re.fullmatch(
+            r"/api/federation/businesses/([0-9a-fA-F-]{36})/messages/([0-9a-fA-F-]{36})/ack", path
+        )
+        if outbound_ack_match:
+            if not self.secure_transport_request():
+                self.member_json_response(400, {"error": "Secure Concierge communications require HTTPS"})
+                return
+        if outbound_ack_match:
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                if length > 1000:
+                    self.member_json_response(413, {"error": "Acknowledgement body is too large"})
+                    return
+                raw_body = self.rfile.read(length) if length else b""
+                secure_concierge_transport.initialize()
+                result = secure_concierge_transport.acknowledge_outbound(
+                    outbound_ack_match.group(1), outbound_ack_match.group(2),
+                    self.headers, "POST", path, raw_body
+                )
+                self.member_json_response(200, result)
+            except secure_concierge_transport.SecureCommunicationUnauthorized as exc:
+                self.member_json_response(401, {"error": str(exc)})
+            except secure_concierge_transport.SecureCommunicationError as exc:
+                self.member_json_response(400, {"error": str(exc)})
+            except Exception:
+                self.member_json_response(503, {"error": "Secure Concierge acknowledgement could not be recorded"})
+            return
+        matrix_credential_match = re.fullmatch(
+            r"/api/business-matrices/([0-9a-fA-F-]{36})/federation/credential", path
+        )
+        if matrix_credential_match:
+            if not self.same_origin_request():
+                self.member_json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            try:
+                member_accounts.initialize()
+                member_id = self.member_id()
+                if not member_id:
+                    self.member_json_response(401, {"error": "Sign in to manage Concierge credentials"})
+                    return
+                business_tenants.initialize()
+                matrix = business_tenants.get_business(member_id, matrix_credential_match.group(1))
+                if not matrix:
+                    self.member_json_response(404, {"error": "Business matrix not found"})
+                    return
+                secure_concierge_transport.initialize()
+                credential = secure_concierge_transport.create_or_rotate_endpoint(
+                    member_id, matrix["company_id"], matrix["role"]
+                )
+                self.member_json_response(201, {"endpoint": credential})
+            except secure_concierge_transport.SecureCommunicationUnauthorized as exc:
+                self.member_json_response(403, {"error": str(exc)})
+            except Exception:
+                self.member_json_response(503, {"error": "Concierge credential could not be created"})
+            return
+        matrix_revoke_match = re.fullmatch(
+            r"/api/business-matrices/([0-9a-fA-F-]{36})/federation/revoke", path
+        )
+        if matrix_revoke_match:
+            if not self.same_origin_request():
+                self.member_json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            try:
+                member_accounts.initialize()
+                member_id = self.member_id()
+                if not member_id:
+                    self.member_json_response(401, {"error": "Sign in to revoke the Concierge credential"})
+                    return
+                business_tenants.initialize()
+                matrix = business_tenants.get_business(member_id, matrix_revoke_match.group(1))
+                if not matrix:
+                    self.member_json_response(404, {"error": "Business matrix not found"})
+                    return
+                secure_concierge_transport.initialize()
+                revoked = secure_concierge_transport.revoke_endpoint(
+                    member_id, matrix["company_id"], matrix["role"]
+                )
+                self.member_json_response(200, {"revoked": revoked})
+            except secure_concierge_transport.SecureCommunicationUnauthorized as exc:
+                self.member_json_response(403, {"error": str(exc)})
+            except Exception:
+                self.member_json_response(503, {"error": "Concierge credential could not be revoked"})
+            return
+        matrix_reply_match = re.fullmatch(
+            r"/api/business-matrices/([0-9a-fA-F-]{36})/federation/messages/([0-9a-fA-F-]{36})/reply", path
+        )
+        if matrix_reply_match:
+            if not self.same_origin_request():
+                self.member_json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            try:
+                member_accounts.initialize()
+                member_id = self.member_id()
+                if not member_id:
+                    self.member_json_response(401, {"error": "Sign in to reply as this company Concierge"})
+                    return
+                payload = self.read_json(5000)
+                if not isinstance(payload, dict):
+                    self.member_json_response(400, {"error": "A valid Concierge reply is required"})
+                    return
+                business_tenants.initialize()
+                matrix = business_tenants.get_business(member_id, matrix_reply_match.group(1))
+                if not matrix:
+                    self.member_json_response(404, {"error": "Business matrix not found"})
+                    return
+                secure_concierge_transport.initialize()
+                result = secure_concierge_transport.queue_reply(
+                    member_id, matrix["company_id"], matrix["role"],
+                    matrix_reply_match.group(2), payload
+                )
+                self.member_json_response(201, result)
+            except secure_concierge_transport.SecureCommunicationUnauthorized as exc:
+                self.member_json_response(403, {"error": str(exc)})
+            except secure_concierge_transport.SecureCommunicationError as exc:
+                self.member_json_response(400, {"error": str(exc)})
+            except Exception:
+                self.member_json_response(503, {"error": "Concierge reply could not be queued"})
+            return
+        if path == "/api/business-matrices":
+            if not self.same_origin_request():
+                self.member_json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if rate_limited(self.client_address[0], bucket_name="business-matrix-create", maximum=5):
+                self.member_json_response(429, {"error": "Please wait before creating another business matrix"})
+                return
+            try:
+                member_accounts.initialize()
+                member_id = self.member_id()
+                if not member_id:
+                    self.member_json_response(401, {"error": "Sign in before creating a business matrix"})
+                    return
+                payload = self.read_json(5000)
+                if not isinstance(payload, dict):
+                    self.member_json_response(400, {"error": "A valid business matrix request is required"})
+                    return
+                business_tenants.initialize()
+                matrix = business_tenants.create_business(member_id, payload)
+                self.member_json_response(201, {"created": True, "business_matrix": matrix})
+            except business_tenants.BusinessMatrixError as exc:
+                self.member_json_response(400, {"error": str(exc)})
+            except Exception:
+                self.member_json_response(503, {"error": "Business matrix could not be created. Please try again later."})
+            return
+        if path == "/api/business/projects":
+            if not self.same_origin_request():
+                self.member_json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if rate_limited(self.client_address[0], bucket_name="business-project-create", maximum=8):
+                self.member_json_response(429, {"error": "Please wait before submitting another business project"})
+                return
+            try:
+                member_accounts.initialize()
+                member_id = self.member_id()
+                if not member_id:
+                    self.member_json_response(401, {"error": "Sign in to your personal Concierge before saving a business project"})
+                    return
+                payload = self.read_json(20000)
+                if not isinstance(payload, dict):
+                    self.member_json_response(400, {"error": "A valid business project brief is required"})
+                    return
+                business_operations.initialize()
+                project = business_operations.create_project(member_id, payload)
+                self.member_json_response(201, {"created": True, "project": project})
+            except business_operations.BusinessProjectError as exc:
+                self.member_json_response(400, {"error": str(exc)})
+            except Exception:
+                self.member_json_response(503, {"error": "Business project could not be saved. Please try again later."})
+            return
+        if path in ("/api/member/register", "/api/member/login", "/api/member/logout",
+                    "/api/member/password/forgot", "/api/member/password/reset", "/api/member/password/recover",
+                    "/api/member/recovery-codes", "/api/member/evolution/proposals", "/api/member/evolution/approve", "/api/member/connectivity/suggestions"):
+            if rate_limited(self.client_address[0]):
+                self.member_json_response(429, {"error": "Please pause briefly before trying again."})
+                return
+            if path in ("/api/member/register", "/api/member/login", "/api/member/password/forgot", "/api/member/password/reset", "/api/member/password/recover", "/api/member/recovery-codes") and rate_limited(
+                self.client_address[0], bucket_name="member-auth", maximum=AUTH_RATE_MAX_REQUESTS
+            ):
+                self.member_json_response(429, {"error": "Too many sign-in attempts. Please wait before trying again."})
+                return
+            if not self.same_origin_request():
+                self.member_json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            try:
+                member_accounts.initialize()
+                if path == "/api/member/register":
+                    payload = self.read_json(4000)
+                    if not isinstance(payload, dict):
+                        raise ValueError("Invalid account details.")
+                    member_id = member_accounts.register(payload.get("email"), payload.get("password"), payload.get("full_name"))
+                    token = member_accounts.create_session(member_id)
+                    cookie = member_accounts.SESSION_COOKIE + "=" + token + "; Max-Age=" + str(member_accounts.SESSION_TTL_SECONDS) + "; Path=/; Secure; HttpOnly; SameSite=Strict"
+                    self.member_json_response(201, {"created": True}, cookie)
+                    return
+                if path == "/api/member/login":
+                    payload = self.read_json(4000)
+                    if not isinstance(payload, dict):
+                        raise ValueError("Invalid sign-in details.")
+                    login_result = member_accounts.login_with_lockout(
+                        payload.get("email"), payload.get("password")
+                    )
+                    if login_result.get("locked"):
+                        self.member_json_response(429, {
+                            "error": "Too many failed sign-in attempts. Try again after the five-minute security cooldown.",
+                            "retry_after_seconds": login_result["retry_after_seconds"],
+                        })
+                        return
+                    member_id = login_result.get("member_id")
+                    if not member_id:
+                        self.member_json_response(401, {
+                            "error": "Email or password was not accepted",
+                            "failed_attempts_remaining": max(
+                                0, member_accounts.LOGIN_MAX_FAILURES
+                                - int(login_result.get("failed_attempts", 0))
+                            ),
+                        })
+                        return
+                    token = member_accounts.create_session(member_id)
+                    cookie = member_accounts.SESSION_COOKIE + "=" + token + "; Max-Age=" + str(member_accounts.SESSION_TTL_SECONDS) + "; Path=/; Secure; HttpOnly; SameSite=Strict"
+                    self.member_json_response(200, {"signed_in": True}, cookie)
+                    return
+                if path == "/api/member/password/forgot":
+                    payload = self.read_json(4000)
+                    if not isinstance(payload, dict):
+                        raise ValueError("Invalid recovery request.")
+                    try:
+                        member_accounts.request_password_reset(payload.get("email"))
+                    except Exception:
+                        # Do not expose whether the account exists or whether email delivery is configured.
+                        pass
+                    self.member_json_response(200, {
+                        "message": "If an account matches that address, recovery instructions will be sent when recovery email is available."
+                    })
+                    return
+                if path == "/api/member/password/reset":
+                    payload = self.read_json(4000)
+                    if not isinstance(payload, dict):
+                        raise ValueError("Invalid password reset request.")
+                    changed = member_accounts.reset_password(payload.get("token"), payload.get("password"))
+                    if not changed:
+                        self.member_json_response(400, {"error": "This reset link is invalid or expired. Request a new one."})
+                        return
+                    self.member_json_response(200, {"password_reset": True, "message": "Password updated. Please sign in again."})
+                    return
+                if path == "/api/member/password/recover":
+                    payload = self.read_json(4000)
+                    if not isinstance(payload, dict):
+                        raise ValueError("Invalid backup recovery request.")
+                    recovered = member_accounts.recover_password_with_code(
+                        payload.get("email"), payload.get("recovery_code"), payload.get("password")
+                    )
+                    if not recovered:
+                        self.member_json_response(400, {"error": "The email or backup code was not accepted."})
+                        return
+                    self.member_json_response(200, {"password_reset": True, "message": "Account recovered. Please sign in again. All prior sessions were signed out."})
+                    return
+                if path == "/api/member/logout":
+                    from http.cookies import SimpleCookie
+                    cookies = SimpleCookie()
+                    cookies.load(self.headers.get("Cookie", ""))
+                    token = cookies[member_accounts.SESSION_COOKIE].value if member_accounts.SESSION_COOKIE in cookies else ""
+                    member_accounts.revoke_session(token)
+                    cookie = member_accounts.SESSION_COOKIE + "=; Max-Age=0; Path=/; Secure; HttpOnly; SameSite=Strict"
+                    self.member_json_response(200, {"signed_out": True}, cookie)
+                    return
+                member_id = self.member_id()
+                if not member_id:
+                    self.member_json_response(401, {"error": "Sign in to your personal Concierge"})
+                    return
+                payload = self.read_json(12000)
+                if not isinstance(payload, dict):
+                    raise ValueError("Invalid request.")
+                if path == "/api/member/recovery-codes":
+                    codes = member_accounts.generate_recovery_codes(member_id, payload.get("current_password"))
+                    self.member_json_response(200, {
+                        "recovery_codes": codes,
+                        "warning": "These codes are shown once. Store them offline in a secure password manager or printed secure location."
+                    })
+                    return
+                if path == "/api/member/connectivity/suggestions":
+                    member = member_accounts.get_member(member_id)
+                    settings = concierge_evolution.personalization_settings(member["preferences"])
+                    current_connectivity = (member["preferences"] or {}).get("connectivity", {})
+                    generated = connectivity_suggestions.build_connectivity_recommendations(
+                        payload.get("observations"),
+                        suggestions_enabled=settings["connectivity_suggestions_enabled"],
+                        current_connectivity=current_connectivity,
+                    )
+                    proposal = None
+                    if generated["preference_patch"]:
+                        proposal = member_accounts.create_proposal(
+                            member_id, {"connectivity": generated["preference_patch"]}, True
+                        )
+                    self.member_json_response(200, {"recommendations": generated, "proposal": proposal})
+                    return
+                if path == "/api/member/evolution/proposals":
+                    proposal = member_accounts.create_proposal(
+                        member_id, payload.get("feedback"), payload.get("member_confirmed") is True
+                    )
+                    self.member_json_response(201, {"proposal": proposal})
+                    return
+                if path == "/api/member/evolution/approve":
+                    proposal_id = payload.get("proposal_id")
+                    result = member_accounts.approve_proposal(member_id, proposal_id)
+                    if result is None:
+                        self.member_json_response(404, {"error": "Personal evolution proposal not found"})
+                    else:
+                        self.member_json_response(200, {"approved": True, "evolution": result})
+                    return
+            except PermissionError as exc:
+                self.member_json_response(403, {"error": str(exc)})
+            except ValueError as exc:
+                self.member_json_response(400, {"error": str(exc)})
+            except Exception:
+                self.member_json_response(503, {"error": "Member account service is temporarily unavailable"})
+            return
+        if path in ("/api/member/preferences", "/api/member/emergency-profile", "/api/member/account"):
+            if not self.same_origin_request():
+                self.member_json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            try:
+                member_accounts.initialize()
+                member_id = self.member_id()
+                if not member_id:
+                    self.member_json_response(401, {"error": "Sign in to your personal Concierge"})
+                    return
+                if path == "/api/member/preferences" and self.command == "PUT":
+                    payload = self.read_json(12000)
+                    if not isinstance(payload, dict):
+                        raise ValueError("Invalid preferences.")
+                    saved = member_accounts.update_preferences(member_id, payload.get("preferences"))
+                    self.member_json_response(200, {"preferences": saved})
+                    return
+                if path == "/api/member/emergency-profile" and self.command == "PUT":
+                    payload = self.read_json(6000)
+                    if not isinstance(payload, dict):
+                        raise ValueError("Invalid emergency profile.")
+                    saved = member_accounts.save_emergency_profile(
+                        member_id, payload.get("profile"), payload.get("consented") is True
+                    )
+                    self.member_json_response(200, {"saved": saved})
+                    return
+                if path == "/api/member/emergency-profile" and self.command == "DELETE":
+                    member_accounts.delete_emergency_profile(member_id)
+                    self.member_json_response(200, {"deleted": True})
+                    return
+                if path == "/api/member/account" and self.command == "DELETE":
+                    payload = self.read_json(2000)
+                    if not isinstance(payload, dict) or not member_accounts.verify_member_password(member_id, payload.get("password")):
+                        self.member_json_response(403, {"error": "Current password was not accepted"})
+                        return
+                    member_accounts.delete_account(member_id)
+                    cookie = member_accounts.SESSION_COOKIE + "=; Max-Age=0; Path=/; Secure; HttpOnly; SameSite=Strict"
+                    self.member_json_response(200, {"deleted": True}, cookie)
+                    return
+            except PermissionError as exc:
+                self.member_json_response(403, {"error": str(exc)})
+            except ValueError as exc:
+                self.member_json_response(400, {"error": str(exc)})
+            except Exception:
+                self.member_json_response(503, {"error": "Personal profile service is temporarily unavailable"})
+            return
+        if path == "/api/concierge/command":
+            # Stateless, bounded intent routing only. No profile or conversation data is stored.
+            if rate_limited(self.client_address[0]):
+                self.json_response(429, {"error": "Please pause briefly before trying another request."})
+                return
+            payload = self.read_json(8000)
+            if not isinstance(payload, dict):
+                self.json_response(400, {"error": "Send a short request in plain language."})
+                return
+            try:
+                import concierge_navigation
+                import signal_finder
+                import piggyback_command
+                message = payload.get("message", "")
+                conversation = payload.get("conversation", [])
+                piggyback_result = piggyback_command.interpret_piggyback_command(message)
+                if piggyback_result is not None:
+                    piggyback_result["adaptive_context"] = {
+                        "version": "greenco.adaptive-context.v1",
+                        "command": "piggyback",
+                        "input_modes": ["typed_text", "speech_to_text"],
+                        "learning": {"mode": "command_only", "personal_memory_written": False, "shared_training_written": False},
+                    }
+                    self.json_response(200, piggyback_result)
+                    return
+                if video_evolution.is_video_request(message):
+                    preferences = payload.get("video_preferences", {})
+                    result = video_evolution.create_video_project(message, preferences)
+                    result["adaptive_context"] = {
+                        "version": "greenco.adaptive-context.v1",
+                        "tier": "tier1",
+                        "media_intent": "video_production",
+                        "learning": {
+                            "mode": "explicit_project_feedback_only",
+                            "raw_media_shared_training": False,
+                            "automatic_model_or_code_changes": False,
+                        },
+                    }
+                    self.json_response(200, result)
+                    return
+                if signal_finder.is_signal_request(message):
+                    result = signal_finder.interpret_signal_request(message)
+                    from signal_command_contract import build_command_proposal
+                    result["command_proposal"] = build_command_proposal(message, result)
+                    result["adaptive_context"] = {
+                        "version": "greenco.adaptive-context.v1",
+                        "tier": "tier1",
+                        "social_intent": {"intent": "device_or_home_request", "confidence": 1.0,
+                                          "action": "prepare_authorized_workspace"},
+                        "learning": {
+                            "mode": "consent_gated_proposal_only",
+                            "personal_memory_written": False,
+                            "shared_training_written": False,
+                            "member_profile_accessed": False,
+                        },
+                    }
+                    self.json_response(200, result)
+                    return
+                connection_context = isinstance(conversation, list) and any(
+                    isinstance(turn, dict) and turn.get("role") == "assistant"
+                    and "Would you prefer a friendly conversation" in str(turn.get("content", ""))
+                    for turn in conversation[-6:]
+                )
+                if human_connection_flow.is_connection_request(message) or connection_context:
+                    result = human_connection_flow.resolve_connection_flow(message, conversation)
+                else:
+                    result = concierge_navigation.resolve_command(
+                        message,
+                        current_path=payload.get("current_path", "/"),
+                        conversation=conversation,
+                        permitted_areas=payload.get("permitted_areas", []),
+                    )
+
+                # Apply only the signed-in member's own enabled preferences.
+                member_profile_accessed = False
+                member_id = self.member_id()
+                if member_id:
+                    try:
+                        import concierge_evolution
+                        member_record = member_accounts.get_member(member_id)
+                        if member_record:
+                            member_profile_accessed = True
+                            active_preferences = concierge_evolution.effective_preferences(
+                                member_record.get("preferences") or {}
+                            )
+                            result = concierge_navigation.personalize_result(result, active_preferences)
+                    except Exception:
+                        # Personalization failure must not break basic concierge navigation.
+                        pass
+
+                # Platform-wide adaptive intent layer: annotate the existing
+                # concierge response without persisting member content or
+                # granting access. Tier 2 remains protected by its own route.
+                social_intent = adaptive_learning.classify_social_intent(
+                    message,
+                    addressed_to_concierge=payload.get("addressed_to_concierge", True) is True,
+                )
+                lower_message = message.casefold() if isinstance(message, str) else ""
+                tier = "tier2" if any(term in lower_message for term in (
+                    "business development", "business plan", "incubation",
+                    "project workspace", "program creation",
+                )) else "tier1"
+                result["adaptive_context"] = {
+                    "version": "greenco.adaptive-context.v1",
+                    "tier": tier,
+                    "social_intent": social_intent,
+                    "learning": {
+                        "mode": "consent_gated_proposal_only",
+                        "personal_memory_written": False,
+                        "shared_training_written": False,
+                        "member_profile_accessed": member_profile_accessed,
+                    },
+                }
+                self.json_response(200, result)
+            except (concierge_navigation.ConciergeCommandError, ValueError) as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception:
+                self.json_response(503, {"error": "The concierge could not interpret that request right now."})
+            return
+        if path == "/api/health/program":
+            # Unified stateless Health Center coordinator; emergency-first.
+            if rate_limited(self.client_address[0]):
+                self.json_response(429, {"error": "Please pause briefly before trying another request."})
+                return
+            payload = self.read_json(64000)
+            if not isinstance(payload, dict):
+                self.json_response(400, {"error": "Provide a Health Center request object."})
+                return
+            try:
+                result = health_program.run_health_program(payload)
+                self.json_response(200, result)
+            except ValueError as exc:
+                self.json_response(400, {"error": str(exc)})
+            return
+        if path == "/api/health/evaluation":
+            # Structured non-diagnostic review-of-systems intake; stateless.
+            if rate_limited(self.client_address[0]):
+                self.json_response(429, {"error": "Please pause briefly before trying another request."})
+                return
+            payload = self.read_json(64000)
+            if not isinstance(payload, dict):
+                self.json_response(400, {"error": "Provide structured health evaluation information."})
+                return
+            try:
+                result = health_evaluation.evaluate_health_intake(payload)
+                self.json_response(200, result)
+            except ValueError as exc:
+                self.json_response(400, {"error": str(exc)})
+            return
+        if path == "/api/health/context":
+            # Stateless skin/sleep/wake pattern summary; no image or health-data storage.
+            if rate_limited(self.client_address[0]):
+                self.json_response(429, {"error": "Please pause briefly before trying another request."})
+                return
+            payload = self.read_json(64000)
+            if not isinstance(payload, dict):
+                self.json_response(400, {"error": "Provide structured skin observations and/or sleep events."})
+                return
+            try:
+                result = health_context.analyze_context_observations(
+                    payload.get("skin_observations"), payload.get("sleep_events")
+                )
+                self.json_response(200, result)
+            except ValueError as exc:
+                self.json_response(400, {"error": str(exc)})
+            return
+        if path == "/api/health/monitor":
+            # Stateless wellness trend summary; observations are not persisted.
+            if rate_limited(self.client_address[0]):
+                self.json_response(429, {"error": "Please pause briefly before trying another request."})
+                return
+            payload = self.read_json(64000)
+            if not isinstance(payload, dict):
+                self.json_response(400, {"error": "Provide a list of health observations."})
+                return
+            try:
+                result = health_monitor.analyze_health_observations(payload.get("observations"))
+                self.json_response(200, result)
+            except ValueError as exc:
+                self.json_response(400, {"error": str(exc)})
+            return
+        if path == "/api/health/critical-event":
+            # Structured AHA warning-sign screen; not diagnosis or autonomous dispatch.
+            if rate_limited(self.client_address[0]):
+                self.json_response(429, {"error": "Please pause briefly before trying another request."})
+                return
+            payload = self.read_json(8000)
+            if not isinstance(payload, dict):
+                self.json_response(400, {"error": "Provide structured health observations."})
+                return
+            try:
+                result = critical_event_detection.screen_critical_event(payload)
+                self.json_response(200, result)
+            except ValueError as exc:
+                self.json_response(400, {"error": str(exc)})
+            return
+        if path == "/api/health/check":
+            # Self-reported symptom safety routing only; no diagnosis or sensor access.
+            if rate_limited(self.client_address[0]):
+                self.json_response(429, {"error": "Please pause briefly before trying another request."})
+                return
+            payload = self.read_json(8000)
+            if not isinstance(payload, dict):
+                self.json_response(400, {"error": "Send a symptom description for safety guidance."})
+                return
+            try:
+                result = health_safety.assess_reported_symptoms(
+                    payload.get("symptoms", ""),
+                    age_years=payload.get("age_years"),
+                    emergency_location=payload.get("emergency_location"),
+                )
+                self.json_response(200, result)
+            except ValueError as exc:
+                self.json_response(400, {"error": str(exc)})
+            return
         if path == "/api/complaints":
             if not complaint_intake_enabled():
                 self.json_response(503, {"error": "Complaint intake is not enabled yet. GreenCo has not activated public evidence storage."})
                 return
-            if rate_limited(self.client_address[0]):
+            if rate_limited(
+                self.client_address[0], bucket_name="complaint-intake", maximum=COMPLAINT_RATE_MAX_REQUESTS
+            ):
                 self.json_response(429, {"error": "Too many reports from this connection. Please try again later."})
                 return
             payload = self.read_json(7 * 1024 * 1024)
@@ -724,6 +2013,36 @@ class Handler(BaseHTTPRequestHandler):
             self.json_response(503, {"error": "We could not save your inquiry. Please use the email draft instead."})
 
     def do_PATCH(self):
+        business_matrix_match = re.fullmatch(r"/api/business-matrices/([0-9a-fA-F-]{36})", urlparse(self.path).path.rstrip("/"))
+        if business_matrix_match:
+            if not self.same_origin_request():
+                self.member_json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if rate_limited(self.client_address[0], bucket_name="business-matrix-update", maximum=12):
+                self.member_json_response(429, {"error": "Business matrix update limit reached"})
+                return
+            try:
+                member_accounts.initialize()
+                member_id = self.member_id()
+                if not member_id:
+                    self.member_json_response(401, {"error": "Sign in to update this business matrix"})
+                    return
+                payload = self.read_json(5000)
+                if not isinstance(payload, dict):
+                    self.member_json_response(400, {"error": "Provide valid business matrix settings"})
+                    return
+                business_tenants.initialize()
+                matrix = business_tenants.update_settings(member_id, business_matrix_match.group(1), payload)
+                self.member_json_response(200, {"updated": True, "business_matrix": matrix})
+            except business_tenants.BusinessMatrixNotFound:
+                self.member_json_response(404, {"error": "Business matrix not found"})
+            except PermissionError as exc:
+                self.member_json_response(403, {"error": str(exc)})
+            except business_tenants.BusinessMatrixError as exc:
+                self.member_json_response(400, {"error": str(exc)})
+            except Exception:
+                self.member_json_response(503, {"error": "Business matrix settings could not be saved"})
+            return
         complaint_match = re.fullmatch(r"/api/admin/complaints/(\d+)", urlparse(self.path).path.rstrip("/"))
         if complaint_match:
             if not self.authorized():

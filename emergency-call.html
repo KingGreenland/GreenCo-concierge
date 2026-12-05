@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>GreenCo Emergency Call</title>
+<style>
+:root{color-scheme:light}body{font:17px/1.55 system-ui,sans-serif;max-width:680px;margin:0 auto;padding:24px;color:#18251c;background:#f6f8f5}
+main{background:white;border:1px solid #d9e2d8;border-radius:18px;padding:22px}
+h1{font-size:1.55rem;margin-top:0}.urgent{background:#fff0ed;border:1px solid #c92d20;padding:14px;border-radius:12px}
+a.call{display:block;text-align:center;background:#b42318;color:white;font-size:1.3rem;font-weight:800;padding:18px;border-radius:12px;text-decoration:none;margin:18px 0}
+button{font:inherit;font-weight:650;padding:12px 16px;border-radius:10px;border:1px solid #526b58;background:#eef5eb;color:#17251a}
+#location{overflow-wrap:anywhere;background:#f1f4f0;padding:12px;border-radius:10px;min-height:3em}
+.small{font-size:.9rem;color:#47564a}
+input,textarea{box-sizing:border-box;width:100%;font:inherit;padding:10px;border:1px solid #9aa99b;border-radius:8px;margin:4px 0 12px}textarea{min-height:150px}label{font-weight:650;display:block}button.secondary{margin:8px 0}
+</style></head>
+<body><main>
+<h1>Emergency assistance</h1>
+<div class="urgent"><strong>If someone may be having a heart attack, stroke, is unconscious, is not breathing, has severe bleeding, or is in immediate danger: call 911 now.</strong> Do not wait for this page or an AI assessment.</div>
+<a class="call" href="tel:911" aria-label="Call 911 now">Call 911 now</a>
+<h2>Share your current coordinates</h2>
+<p>Location is requested only when you press the button below. This page does not send coordinates to GreenCo, store them, or create a location history. You can call 911 without using this feature.</p>
+<button id="locate" type="button">Get my location for this emergency</button>
+<p id="location" role="status" aria-live="polite">Location has not been requested.</p>
+<p class="small">When you request location, the page automatically fills the coordinates, reported accuracy, and capture time into the dispatcher statement. Coordinates may be approximate and are not a street address. Also provide the verified street address, building, floor, apartment, entrance, and access instructions if known. The page cannot infer those details from GPS coordinates. Stay on the line and follow instructions.</p>
+<h2>Emergency dispatcher call notes</h2><p id="profile-notice" class="small" role="status">If you are signed in, your own saved emergency name and address will be loaded for review. Confirm the person and current location before using them.</p>
+<p class="small">Use this prepared statement only if you are the authorized person actually speaking with 911. GreenCo has not placed a call. Be truthful about who is speaking; do not present the concierge as a human witness or claim a dispatch connection.</p>
+<label for="person">Person needing help</label><input id="person" autocomplete="name" placeholder="Full name">
+<label for="issue">Health Monitor warning signs / observed concern</label><textarea id="issue" placeholder="Describe the warning signs and when they were observed. Say what is known and what is unknown."></textarea>
+<label for="address">Current street address, unit, floor, entrance</label><textarea id="address" placeholder="Street address, apartment or room, floor, building entrance, access instructions"></textarea>
+<label for="callback">Callback number for the person actually calling</label><input id="callback" type="tel" autocomplete="tel" placeholder="Phone number">
+<label for="coords">Coordinates (optional; only enter if obtained for this emergency)</label><input id="coords" placeholder="Latitude, longitude, accuracy">
+<button id="prepare" type="button">Prepare dispatcher statement</button>
+<label for="statement">Statement to read to 911</label>
+<textarea id="statement" readonly aria-live="polite">Fill in the details above, then prepare the statement.</textarea>
+<button id="copy" class="secondary" type="button">Copy statement</button>
+<p class="small">Ask the dispatcher to send help now based on the reported emergency. Do not make dispatch conditional on a callback or wait for the person to answer. Give the caller's callback number and any separate number for the person at risk, if known. Ask for an incident or call reference number only if the dispatcher can provide one; it is not a prerequisite for dispatch. Stay on the line and follow instructions.</p>
+<h2>What this feature can and cannot do</h2>
+<p>This web page opens the device's normal phone dialer. It does not place a call in the background, speak to the dispatcher, transmit coordinates to the dispatcher, or confirm that help has been dispatched. The caller must complete the call and communicate with the dispatcher.</p>
+</main>
+<script>
+(function(){
+ const button=document.getElementById('locate'), output=document.getElementById('location');
+ const prepare=document.getElementById('prepare'), statement=document.getElementById('statement');
+ // Read only this signed-in member's saved profile. No GPS coordinates or health details are sent.
+ fetch("/api/member/me",{credentials:"same-origin"}).then(function(response){
+   if(!response.ok) return null;
+   return response.json();
+ }).then(function(data){
+   if(!data) return;
+   const profile=data.emergency_profile || {};
+   const person=document.getElementById('person');
+   const address=document.getElementById('address');
+   if(!person.value && (profile.full_name || data.member.full_name)) person.value=profile.full_name || data.member.full_name;
+   const parts=['street_address','unit','building','floor','entrance','access_instructions'].map(function(k){return profile[k]||'';}).filter(Boolean);
+   if(!address.value && parts.length) address.value=parts.join(', ');
+   document.getElementById('profile-notice').textContent='Your own saved emergency profile was loaded. Verify that the person and current location are correct; saved address may not be your current location. The caller callback number must be entered by the actual caller.';
+ }).catch(function(){});
+ prepare.addEventListener('click',function(){
+   const person=document.getElementById('person').value.trim() || 'name not known';
+   const issue=document.getElementById('issue').value.trim() || 'specific warning signs not yet confirmed';
+   const address=document.getElementById('address').value.trim() || 'current street address not yet confirmed';
+   const callback=document.getElementById('callback').value.trim() || 'caller callback number not available';
+   const coords=document.getElementById('coords').value.trim();
+   statement.value='I am calling on behalf of '+person+'. I am [state your name and that you are the authorized human caller]. GreenCo Health Monitor identified possible emergency warning signs: '+issue+'. The person may be unable to respond. The reported current location is: '+address+'.'+(coords?' Coordinates, with stated accuracy if known: '+coords+'.':'')+' My callback number is '+callback+'. Please dispatch emergency services now based on this information; please do not delay dispatch while attempting to reach the person. I can provide any further details I know. Please tell me the incident or call reference number if one is available. I will stay on the line and follow your instructions.';
+ });
+ document.getElementById('copy').addEventListener('click',async function(){
+   try{await navigator.clipboard.writeText(statement.value);this.textContent='Copied';}
+   catch(e){statement.focus();statement.select();this.textContent='Select and copy the statement';}
+ });
+ button.addEventListener('click',function(){
+   if(!navigator.geolocation){output.textContent='This browser does not provide location access. Call 911 and state your address or best-known location.';return;}
+   button.disabled=true;output.textContent='Requesting one-time location permission…';
+   navigator.geolocation.getCurrentPosition(function(pos){
+     const c=pos.coords;
+     const captured=new Date(pos.timestamp).toISOString();
+     const coordinateText=c.latitude.toFixed(6)+', '+c.longitude.toFixed(6)+' (reported accuracy '+Math.round(c.accuracy)+' metres; captured '+captured+')';
+     document.getElementById('coords').value=coordinateText;
+     output.textContent='Current device coordinates: '+coordinateText+'. Automatically added to the dispatcher statement. These coordinates may be approximate and not sent to GreenCo or stored.';
+     button.disabled=false;
+   },function(){
+     output.textContent='Location unavailable or permission denied. Call 911 now and provide your street address or best-known location.';
+     button.disabled=false;
+   },{enableHighAccuracy:true,timeout:8000,maximumAge:0});
+ });
+})();
+</script></body></html>
