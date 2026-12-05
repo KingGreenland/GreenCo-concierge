@@ -1,0 +1,89 @@
+"""Authenticated transport from the Master Concierge to the isolated video worker.
+
+No credentials are accepted in work-order payloads. The worker URL and shared
+secret are server-side environment variables. The adapter fails closed if absent.
+"""
+from __future__ import annotations
+
+import hashlib
+import hmac
+import json
+import os
+import time
+import urllib.error
+import urllib.request
+
+
+class VideoWorkerError(RuntimeError):
+    pass
+
+
+def _signature(secret: str, timestamp: str, body: bytes) -> str:
+    return hmac.new(secret.encode("utf-8"), timestamp.encode("ascii") + b"\\n" + body,
+                    hashlib.sha256).hexdigest()
+
+
+def dispatch_video_job(job: dict) -> dict:
+    if not isinstance(job, dict) or not isinstance(job.get("payload"), dict):
+        raise VideoWorkerError("Invalid video work order.")
+    payload = job["payload"]
+    project_id = payload.get("project_id")
+    scenes = payload.get("scenes")
+    profile = payload.get("profile", "preview")
+    if not isinstance(project_id, str) or not project_id or len(project_id) > 80:
+        raise VideoWorkerError("A staged video project_id is required.")
+    if not isinstance(scenes, list) or not 1 <= len(scenes) <= 24:
+        raise VideoWorkerError("A staged scene manifest is required.")
+    if profile not in {"preview", "standard", "cinema"}:
+        raise VideoWorkerError("Unsupported video render profile.")
+    base_url = os.environ.get("GREENCO_VIDEO_WORKER_URL", "").rstrip("/")
+    secret = os.environ.get("GREENCO_VIDEO_WORKER_SECRET", "")
+    if not base_url.startswith("https://") or len(secret) < 32:
+        raise VideoWorkerError("The authenticated video worker connection is not configured.")
+    body = json.dumps({
+        "work_order_id": job["work_order_id"],
+        "project_id": project_id,
+        "scenes": scenes,
+        "profile": profile,
+    }, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    timestamp = str(int(time.time()))
+    signature = _signature(secret, timestamp, body)
+    request = urllib.request.Request(
+        base_url + "/v1/render", data=body, method="POST",
+        headers={
+            "Content-Type": "application/json",
+            "X-GreenCo-Timestamp": timestamp,
+            "X-GreenCo-Signature": signature,
+        },
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=900) as response:
+            response_body = response.read(256_001)
+            response_timestamp = response.headers.get("X-GreenCo-Response-Timestamp", "")
+            response_signature = response.headers.get("X-GreenCo-Response-Signature", "")
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        raise VideoWorkerError("Video worker transport failed.") from exc
+    if len(response_body) > 256_000:
+        raise VideoWorkerError("Video worker response exceeded the size limit.")
+    expected = _signature(secret, response_timestamp, response_body) if response_timestamp.isdigit() else ""
+    if not expected or not hmac.compare_digest(expected, response_signature):
+        raise VideoWorkerError("Video worker response authentication failed.")
+    try:
+        result = json.loads(response_body)
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise VideoWorkerError("Video worker returned invalid JSON.") from exc
+    if result.get("work_order_id") != job["work_order_id"] or result.get("status") != "rendered":
+        raise VideoWorkerError("Video worker did not verify a completed render.")
+    if result.get("quality_report", {}).get("passed") is not True:
+        raise VideoWorkerError("Video render failed its technical quality gate.")
+    return {
+        "verified": True,
+        "completion_kind": "isolated_video_render",
+        "evidence_ref": result["artifact_ref"],
+        "artifact_ref": result["artifact_ref"],
+        "sha256": result["sha256"],
+        "metadata": result["metadata"],
+        "quality_report": result["quality_report"],
+        "renderer_version": result["renderer_version"],
+        "published": False,
+    }
