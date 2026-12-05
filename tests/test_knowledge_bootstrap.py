@@ -37,8 +37,8 @@ class KnowledgeBootstrapTests(unittest.TestCase):
             self.assertFalse(bootstrap.start_maintenance_loop())
 
     def test_bootstrap_runs_only_after_database_readiness(self):
-        topics = matrix.TOPICS
-        jurisdictions = matrix.JURISDICTIONS
+        topics = sys.modules["greenco_knowledge_matrix"].TOPICS
+        jurisdictions = sys.modules["greenco_knowledge_matrix"].JURISDICTIONS
 
         class FakeCursor:
             def fetchone(self):
@@ -55,7 +55,7 @@ class KnowledgeBootstrapTests(unittest.TestCase):
         database = types.SimpleNamespace(
             database_url=lambda: "configured", ping=lambda: True, connection=fake_connection
         )
-        matrix = types.SimpleNamespace(
+        fake_matrix = types.SimpleNamespace(
             TOPICS=topics,
             JURISDICTIONS=jurisdictions,
             ensure_schema=lambda: None,
@@ -72,7 +72,7 @@ class KnowledgeBootstrapTests(unittest.TestCase):
         )
         modules = {
             "database": database,
-            "greenco_knowledge_matrix": matrix,
+            "greenco_knowledge_matrix": fake_matrix,
             "greenco_knowledge_catalog": catalog,
         }
         with patch.dict(os.environ, {"RENDER_SERVICE_ID": bootstrap.TEST_SERVICE_ID, "GREENCO_KNOWLEDGE_BOOTSTRAP": "true"}):
