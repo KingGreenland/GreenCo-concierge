@@ -371,6 +371,7 @@ SCHEMA_STATEMENTS = (
         generation INTEGER NOT NULL DEFAULT 0 CHECK (generation >= 0),
         tested_capacity INTEGER NOT NULL DEFAULT 1 CHECK (tested_capacity >= 1),
         active_workloads INTEGER NOT NULL DEFAULT 0 CHECK (active_workloads >= 0),
+        reported_active_workloads INTEGER NOT NULL DEFAULT 0 CHECK (reported_active_workloads >= 0),
         queued_workloads INTEGER NOT NULL DEFAULT 0 CHECK (queued_workloads >= 0),
         p95_latency_ms INTEGER NOT NULL DEFAULT 0 CHECK (p95_latency_ms >= 0),
         success_rate DOUBLE PRECISION NOT NULL DEFAULT 1.0 CHECK (success_rate BETWEEN 0 AND 1),
@@ -519,7 +520,7 @@ def update_coordinator_metrics(coordinator_id, metrics):
         return conn.execute(
             """
             UPDATE concierge_coordinator_nodes
-            SET tested_capacity = %s, active_workloads = %s, queued_workloads = %s,
+            SET tested_capacity = %s, reported_active_workloads = %s, queued_workloads = %s,
                 p95_latency_ms = %s, success_rate = %s, quality_score = %s,
                 error_rate = %s, status = %s, updated_at = NOW()
             WHERE coordinator_id = %s
