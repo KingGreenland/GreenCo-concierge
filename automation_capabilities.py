@@ -7,6 +7,7 @@ or generate production-ready engineering files.
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import re
 
 MAX_DESCRIPTION = 12000
 MAX_TARGETS = 12
