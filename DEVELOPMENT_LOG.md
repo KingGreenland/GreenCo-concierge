@@ -771,3 +771,11 @@ This section supersedes any older status statements elsewhere in this document t
 - Added `tests/test_knowledge_catalog.py` and `KNOWLEDGE_CATALOG_AND_MAINTENANCE.md`.
 - Commit: `d4224980140bcd330a7274f9a2a05865590d17a5` (feature branch). GitHub Actions regression workflow run #3811 / run ID `47571641614` was queued at log time; test outcome not yet verified.
 - Runtime status: no claim of live database initialization, populated catalog, active worker, or production deployment. Development database initialization, first indexing run, live search, and worker dispatch still require verification. Production remains untouched.
+
+
+### 2026-12-05 — Isolated knowledge bootstrap and deployment
+- Deployed catalog/worker revision `0024e431661a664c149591804aee32984ccfe7d2` to the existing free evolution-test service; Render deploy `dep-dca8615g1s2s73asjreg` reported `live`. The production service was not changed.
+- Added a one-time bootstrap module gated by both the exact evolution-test Render service ID and `GREENCO_KNOWLEDGE_BOOTSTRAP=true`. It initializes the knowledge/catalog schema and indexes only the approved internal repository Markdown set. It does not fetch external websites or run on production.
+- Added tests for the service-ID gate, explicit opt-in, and database-readiness requirement.
+- Next execution requires enabling the bootstrap flag on the evolution-test service, then checking the structured startup report and database counts. The current Render Postgres read-only query tool cannot reach the database because its external IP allowlist is empty; no allowlist change was made.
+- The deployed revision's basic Python test workflow passed and Python analysis passed; other acceptance checks were still running at the last check. CodeQL reported a failure requiring investigation. The bootstrap code and tests are newer than the deployed revision and need a fresh test run/deploy.
