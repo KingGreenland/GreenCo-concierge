@@ -78,9 +78,10 @@ ISSUE_ROUTE_POLICY = {
     "manufacturing": {"route_key": "manufacturing_automation_reviewer", "role": "Manufacturing and plant-systems reviewer", "candidate_ai_id": None, "capabilities": ["process_design", "plant_safety", "automation_review"], "adapter_domain": None},
     "legal": {"route_key": "legal_compliance_reviewer", "role": "Legal and regulatory review", "candidate_ai_id": None, "capabilities": ["jurisdiction_review", "terms_review", "compliance_check"], "adapter_domain": None},
     "testing": {"route_key": "quality_assurance_reviewer", "role": "Quality assurance and test reviewer", "candidate_ai_id": None, "capabilities": ["regression_testing", "acceptance_testing", "evidence_validation"], "adapter_domain": None},
+    "knowledge": {"route_key": "knowledge_matrix_researcher", "role": "Knowledge matrix and source-provenance specialist", "candidate_ai_id": None, "capabilities": ["knowledge_matrix_index", "knowledge_retrieval", "research_task_intake"], "adapter_domain": "knowledge"},
 }
 MASTER_ROUTE_AI_ID = "greenco-master-concierge"
-CONFIGURED_ADAPTER_DOMAINS = {"research", "software", "video"}
+CONFIGURED_ADAPTER_DOMAINS = {"research", "software", "video", "knowledge"}
 
 
 def route_issue(issue):
