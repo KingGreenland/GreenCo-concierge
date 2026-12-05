@@ -89,6 +89,11 @@ class ConciergeCoordinationAITests(unittest.TestCase):
         self.assertEqual(security["specialist_candidate_status"], "not_registered")
         self.assertEqual(security["routing_status"], "master_review_required")
         self.assertEqual(research["dispatch_status"], "not_dispatched")
+        finance = route_issue({"domain": "finance", "source_ids": ["SRC-1"]})
+        self.assertEqual(finance["specialist_candidate_ai_id"], None)
+        self.assertEqual(finance["routing_status"], "master_review_required")
+        self.assertFalse(finance["adapter_configured_in_code"])
+        self.assertEqual(finance["work_order_domain"], "finance")
 
     def test_duplicate_sources_are_not_counted_as_independent_support(self):
         sources = self.base()["sources"]
