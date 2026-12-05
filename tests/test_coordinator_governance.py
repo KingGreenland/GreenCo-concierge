@@ -56,12 +56,17 @@ class CoordinatorGovernanceTests(unittest.TestCase):
             "X-GreenCo-Nonce": nonce, "X-GreenCo-Signature": signature
         }
         conn = MagicMock()
+        used_nonces = set()
         def execute(query, params=None):
             result = MagicMock()
             if "SELECT token_sha256" in query:
                 result.fetchone.return_value = {"token_sha256": hashlib.sha256(token.encode()).hexdigest()}
             elif "INSERT INTO concierge_coordinator_nonces" in query:
-                result.fetchone.return_value = {"nonce": nonce}
+                if nonce not in used_nonces:
+                    used_nonces.add(nonce)
+                    result.fetchone.return_value = {"nonce": nonce}
+                else:
+                    result.fetchone.return_value = None
             return result
         conn.execute.side_effect = execute
         @contextmanager
@@ -71,6 +76,16 @@ class CoordinatorGovernanceTests(unittest.TestCase):
             self.assertTrue(governance.authenticate_remote_report(
                 coordinator_id, headers, "POST", path, body
             ))
+            with self.assertRaises(PermissionError):
+                governance.authenticate_remote_report(coordinator_id, headers, "POST", path, body)
+            tampered = dict(headers)
+            tampered["X-GreenCo-Signature"] = "0" * 64
+            with self.assertRaises(PermissionError):
+                governance.authenticate_remote_report(coordinator_id, tampered, "POST", path, body)
+            stale = dict(headers)
+            stale["X-GreenCo-Timestamp"] = str(int(time.time()) - 301)
+            with self.assertRaises(PermissionError):
+                governance.authenticate_remote_report(coordinator_id, stale, "POST", path, body)
 
     def test_recent_performance_degrades_coordinator_below_quality_threshold(self):
         from contextlib import contextmanager
