@@ -1403,6 +1403,24 @@ class Handler(BaseHTTPRequestHandler):
                     self.json_response(200, greenco_knowledge_matrix.matrix_status())
                 except Exception:
                     self.json_response(503, {"error": "Knowledge matrix status is unavailable"})
+        elif path in ("/api/admin/knowledge/catalog", "/api/admin/knowledge/maintenance"):
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+            elif not database.database_url():
+                self.json_response(503, {"error": "Knowledge matrix database is not configured"})
+            else:
+                try:
+                    import greenco_knowledge_catalog
+                    if path.endswith("/catalog"):
+                        self.json_response(200, {
+                            "version": greenco_knowledge_catalog.VERSION,
+                            "tree": greenco_knowledge_catalog.catalog_tree(include_proposed=False),
+                            "include_proposed_available": True,
+                        })
+                    else:
+                        self.json_response(200, greenco_knowledge_catalog.maintenance_report())
+                except Exception:
+                    self.json_response(503, {"error": "Knowledge catalog service is unavailable"})
         elif path == "/api/admin/knowledge/search":
             if not self.authorized():
                 self.json_response(401, {"error": "Administrator authentication required"})
@@ -1413,12 +1431,20 @@ class Handler(BaseHTTPRequestHandler):
                     params = parse_qs(urlparse(self.path).query)
                     query = params.get("q", [""])[0]
                     jurisdiction = params.get("jurisdiction", [None])[0]
-                    import greenco_knowledge_matrix
-                    self.json_response(200, {"results": greenco_knowledge_matrix.search(query, jurisdiction_code=jurisdiction)})
+                    category = params.get("category", [None])[0]
+                    import greenco_knowledge_catalog
+                    self.json_response(200, {
+                        "results": greenco_knowledge_catalog.search_catalog(
+                            query, jurisdiction_code=jurisdiction, category_slug=category
+                        ),
+                        "search_engine": "postgres_full_text_catalog",
+                        "category": category,
+                        "jurisdiction": jurisdiction,
+                    })
                 except ValueError as exc:
                     self.json_response(400, {"error": str(exc)})
                 except Exception:
-                    self.json_response(503, {"error": "Knowledge matrix search is unavailable"})
+                    self.json_response(503, {"error": "Knowledge catalog search is unavailable"})
         elif path == "/api/admin/coordination/packages":
             if not self.authorized():
                 self.json_response(401, {"error": "Administrator authentication required"})
