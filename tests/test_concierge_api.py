@@ -63,6 +63,20 @@ class ConciergeApiTests(unittest.TestCase):
         self.assertEqual(result["actions"][0]["path"], "/programs")
         self.assertEqual(result["question_count"], 0)
 
+    def test_video_request_routes_to_separate_video_evolution_module(self):
+        status, body, _ = self.request(
+            "/api/concierge/command", "POST",
+            {"message": "Create a 30 second commercial for a reusable water bottle"},
+        )
+        self.assertEqual(status, 200)
+        result = json.loads(body)
+        self.assertEqual(result["status"], "production_plan_only")
+        self.assertEqual(result["version"], "greenco.video-project.v1")
+        self.assertEqual(result["project"]["format"], "commercial")
+        self.assertFalse(result["production"]["rendering_enabled"])
+        self.assertFalse(result["production"]["external_provider_called"])
+        self.assertFalse(result["production"]["publishing_enabled"])
+
     def test_command_api_uses_one_clarification_for_ambiguous_food_request(self):
         status, body, _ = self.request("/api/concierge/command", "POST", {"message": "I'm hungry"})
         self.assertEqual(status, 200)
