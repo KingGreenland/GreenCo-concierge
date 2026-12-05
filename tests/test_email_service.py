@@ -118,6 +118,23 @@ class EmailServiceTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 email_service.send_via_smtp("client@example.com", "Subject", "Body",
                     member_id="member-1", access_grant_id="grant-1", member_confirmed=True)
+ 
+    def test_recipient_validator_rejects_malformed_addresses(self):
+        for address in ("plain-text", "a@@example.com", ".a@example.com",
+                        "a..b@example.com", "a@-example.com", "a@example",
+                        "a@" + ("x" * 260) + ".com"):
+            with self.subTest(address=address):
+                with self.assertRaises(email_service.EmailValidationError):
+                    email_service.validate_recipient(address)
+
+    def test_recipient_validator_handles_adversarial_repeated_punctuation(self):
+        hostile = ("!." * 1000) + "@example.com"
+        with self.assertRaises(email_service.EmailValidationError):
+            email_service.validate_recipient(hostile)
+
+    def test_recipient_validator_accepts_normal_addresses(self):
+        self.assertEqual(email_service.validate_recipient("support+test@example.com"),
+                         "support+test@example.com")
 
 
 if __name__ == "__main__":
