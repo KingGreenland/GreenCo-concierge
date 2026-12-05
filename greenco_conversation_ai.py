@@ -206,29 +206,7 @@ def respond(message: str, conversation=None, current_path: str = "/") -> dict:
                                   "project_corpus_examples": len(PROJECT_CORPUS_EXAMPLES),
                                   "external_model_calls": 0}
             return routed
-    # Developer/build/debug requests should reach the structured reasoning
-    # engine even when the classifier recognizes a generic conversational intent.
-    developer_work = bool(re.search(
-        r"\b(code|coding|developer|development|debug|debugging|bug|fix|repair|"
-        r"build|create|write|program|application|app|api|database|python|javascript|"
-        r"repository|repo|github|test|testing|deploy|deployment|integrate|integration|"
-        r"architecture|module|software|script|function|class|framework)\b",
-        message, flags=re.I
-    ))
-    if developer_work:
-        import greenco_reasoning_core
-        result = greenco_reasoning_core.analyze(message, conversation=context)
-        result["conversation_engine"] = VERSION
-        result["understanding"] = {"intent": "developer_assistance", "confidence": round(prediction.confidence, 4)}
-        result["training"] = {
-            "method": "intent_classification_plus_symbolic_planning_and_local_retrieval",
-            "seed_examples": MODEL.trained_examples,
-            "project_corpus_examples": len(PROJECT_CORPUS_EXAMPLES),
-            "external_model_calls": 0,
-        }
-        return result
-
-    if intent in RESPONSES and not developer_work:
+    if intent in RESPONSES:
         return {
             "status": "answered" if intent not in {"program", "continue", "help", "explain"} else "clarification",
             "message": RESPONSES[intent],
@@ -261,7 +239,15 @@ def respond(message: str, conversation=None, current_path: str = "/") -> dict:
     import greenco_reasoning_core
     result = greenco_reasoning_core.analyze(message, conversation=context)
     result["conversation_engine"] = VERSION
-    result["understanding"] = {"intent": "general_reasoning", "confidence": round(prediction.confidence, 4)}
+    developer_work = bool(re.search(
+        r"\b(code|coding|developer|development|debug|debugging|bug|fix|repair|"
+        r"build|create|write|program|application|app|api|database|python|javascript|"
+        r"repository|repo|github|test|testing|deploy|deployment|integrate|integration|"
+        r"architecture|module|software|script|function|class|framework)\b",
+        message, flags=re.I
+    ))
+    result["understanding"] = {"intent": "developer_assistance" if developer_work else "general_reasoning",
+                               "confidence": round(prediction.confidence, 4)}
     result["training"] = {"method": "rules_plus_symbolic_planning",
                           "seed_examples": MODEL.trained_examples,
                           "project_corpus_examples": len(PROJECT_CORPUS_EXAMPLES),
