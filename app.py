@@ -1404,6 +1404,28 @@ class Handler(BaseHTTPRequestHandler):
                     self.json_response(200, greenco_knowledge_matrix.matrix_status())
                 except Exception:
                     self.json_response(503, {"error": "Knowledge matrix status is unavailable"})
+        elif path == "/api/admin/knowledge/research-tasks":
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+            elif not database.database_url():
+                self.json_response(503, {"error": "Knowledge matrix database is not configured"})
+            else:
+                try:
+                    import greenco_knowledge_matrix
+                    params = parse_qs(parsed.query)
+                    status = params.get("status", [None])[0]
+                    limit_value = params.get("limit", ["50"])[0]
+                    limit = int(limit_value)
+                    tasks = greenco_knowledge_matrix.list_research_tasks(status=status, limit=limit)
+                    self.json_response(200, {
+                        "tasks": tasks,
+                        "task_count": len(tasks),
+                        "worker_status": "not_deployed",
+                    })
+                except (ValueError, greenco_knowledge_matrix.KnowledgeMatrixError):
+                    self.json_response(400, {"error": "Invalid research task filter"})
+                except Exception:
+                    self.json_response(503, {"error": "Research task queue is unavailable"})
         elif path in ("/api/admin/knowledge/catalog", "/api/admin/knowledge/maintenance"):
             if not self.authorized():
                 self.json_response(401, {"error": "Administrator authentication required"})
