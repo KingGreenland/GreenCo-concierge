@@ -7,11 +7,11 @@ A dependency-free Python conversation prototype owned in this repository. The fi
 It is not a transformer/LLM, it does not have broad world knowledge, it does not generate arbitrary fluent prose, and it does not execute tools, code, payments, or deployments. Low-confidence inputs are routed to clarification/navigation rather than fabricated answers.
 
 ## Training design
-- Seed examples live in `greenco_conversation_ai.py`.
+- The starter examples live in `greenco_conversation_ai.py`; an additional checked-in corpus lives at `data/greenco_conversation_seed_v1.json` and is loaded at startup.
 - `greenco_training_engine.py` validates additional examples.
 - Training requires explicit maintainer approval, review, and a non-sensitive flag.
 - Private conversations, passwords, credentials, financial/customer data, health details, and unreviewed material must never be harvested as training data.
-- This initial trainer swaps an in-memory model only; it does not persist a learned model or change production weights.
+- The expanded corpus is project-authored from general language and software-engineering knowledge. It is not a dump of another model's private training database or weights.\n- This initial trainer swaps an in-memory model only; it does not persist a learned model or change production weights. The checked-in seed corpus is reloaded at each process start.
 - `tests/test_greenco_conversation_ai.py` exercises behavior and safety gates.
 
 ## Next research and engineering stages
