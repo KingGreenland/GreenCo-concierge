@@ -1,0 +1,140 @@
+name: GreenCo 24-hour Real-Market Reference Test
+# Second-run revision: preserve the first run as a prior training reference.
+on:
+  push:
+    branches: ["feature/investment-matrix-virtual-market-training"]
+    paths:
+      - "market_data_feed.py"
+      - "trading_costs.py"
+      - "investment_bots.py"
+      - "investment_training.py"
+      - "investment_matrix.py"
+      - "tests/test_trading_costs.py"
+      - "tests/test_market_data_feed.py"
+      - "tests/test_investment_matrix_training.py"
+      - "scripts/run_24h_market_observation.py"
+      - "scripts/compile_24h_market_report.py"
+      - ".github/workflows/investment-matrix-24h.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  segment-1:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python scripts/run_24h_market_observation.py --segment 1 --duration-seconds 17280 --interval-seconds 60
+      - uses: actions/upload-artifact@v4
+        with:
+          name: market-observation-segment-1
+          path: artifacts/market-observation/
+          retention-days: 7
+  segment-2:
+    needs: segment-1
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: market-observation-segment-1
+          path: artifacts/market-observation/
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python scripts/run_24h_market_observation.py --segment 2 --duration-seconds 17280 --interval-seconds 60
+      - uses: actions/upload-artifact@v4
+        with:
+          name: market-observation-segment-2
+          path: artifacts/market-observation/
+          retention-days: 7
+  segment-3:
+    needs: segment-2
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: market-observation-segment-2
+          path: artifacts/market-observation/
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python scripts/run_24h_market_observation.py --segment 3 --duration-seconds 17280 --interval-seconds 60
+      - uses: actions/upload-artifact@v4
+        with:
+          name: market-observation-segment-3
+          path: artifacts/market-observation/
+          retention-days: 7
+  segment-4:
+    needs: segment-3
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: market-observation-segment-3
+          path: artifacts/market-observation/
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python scripts/run_24h_market_observation.py --segment 4 --duration-seconds 17280 --interval-seconds 60
+      - uses: actions/upload-artifact@v4
+        with:
+          name: market-observation-segment-4
+          path: artifacts/market-observation/
+          retention-days: 7
+  segment-5:
+    needs: segment-4
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: market-observation-segment-4
+          path: artifacts/market-observation/
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python scripts/run_24h_market_observation.py --segment 5 --duration-seconds 17280 --interval-seconds 60
+      - uses: actions/upload-artifact@v4
+        with:
+          name: market-observation-segment-5
+          path: artifacts/market-observation/
+          retention-days: 7
+  compile-report:
+    needs: segment-5
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: market-observation-segment-5
+          path: artifacts/market-observation/
+      - name: Download first-run reference data
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: greenco-24-hour-market-report
+          run-id: 47252356312
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: artifacts/prior-run/
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python scripts/compile_24h_market_report.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: greenco-24-hour-market-report
+          path: artifacts/market-observation/24-hour-market-report.json
+          retention-days: 30

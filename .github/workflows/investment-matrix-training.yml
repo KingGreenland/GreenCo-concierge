@@ -1,0 +1,47 @@
+name: GreenCo Investment Matrix Virtual Training
+
+on:
+  workflow_dispatch:
+    inputs:
+      periods:
+        description: "Number of simulated market observations"
+        required: false
+        default: "252"
+  push:
+    branches: ["feature/investment-matrix-virtual-market-training"]
+    paths:
+      - "investment_matrix.py"
+      - "virtual_market.py"
+      - "investment_training.py"
+      - "scripts/run_investment_matrix_training.py"
+      - ".github/workflows/investment-matrix-training.yml"
+  schedule:
+    - cron: "15 12 * * 1-5"
+
+permissions:
+  contents: read
+
+jobs:
+  virtual-training:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out training code
+        uses: actions/checkout@v7
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install project dependencies
+        run: pip install -r requirements.txt
+      - name: Run isolated virtual market training
+        env:
+          PERIODS: ${{ github.event.inputs.periods || '252' }}
+        run: python scripts/run_investment_matrix_training.py --periods "$PERIODS"
+      - name: Publish virtual training report
+        uses: actions/upload-artifact@v4
+        with:
+          name: greenco-investment-matrix-${{ github.run_number }}
+          path: artifacts/investment-matrix/latest.json
+          if-no-files-found: error
+          retention-days: 30

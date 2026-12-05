@@ -11,6 +11,7 @@ from dataclasses import asdict, dataclass
 from math import isfinite, sqrt
 from statistics import mean, pstdev
 from typing import Iterable
+from trading_costs import TradingCostModel
 
 
 BOT_ROLES = (
@@ -117,6 +118,7 @@ def run_paper_backtest(
     strategy: str = "sma_crossover",
     starting_cash: float = 10000.0,
     limits: RiskLimits | None = None,
+    cost_model: TradingCostModel | None = None,
 ) -> dict:
     """Run a long-only, single-instrument, close-to-close paper simulation."""
     if strategy not in STRATEGIES:
@@ -139,6 +141,10 @@ def run_paper_backtest(
     trades = []
     equity_curve = []
     cost_rate = (limits.fee_bps + limits.slippage_bps) / 10000.0
+    cost_totals = {"commission": 0.0, "spread": 0.0, "slippage": 0.0, "sec_section31": 0.0, "finra_trading_activity": 0.0, "fixed_ticket": 0.0}
+    if cost_model is not None:
+        cost_model.validate()
+        cost_rate = (cost_model.commission_bps + cost_model.spread_bps / 2.0 + cost_model.slippage_bps) / 10000.0
 
     for index, bar in enumerate(data):
         price = bar["close"]
@@ -153,27 +159,52 @@ def run_paper_backtest(
         target_shares = target_value / price
         delta = target_shares - shares
         if abs(delta) > 1e-12:
-            notional = abs(delta) * price
-            fee = notional * cost_rate
             if delta > 0:
-                affordable = max(0.0, cash / (price * (1.0 + cost_rate)))
+                if cost_model is None:
+                    affordable = max(0.0, cash / (price * (1.0 + cost_rate)))
+                else:
+                    low, high = 0.0, min(delta, cash / price)
+                    for _ in range(48):
+                        candidate = (low + high) / 2.0
+                        candidate_notional = candidate * price
+                        candidate_fee = cost_model.estimate_order(
+                            notional=candidate_notional, quantity=candidate, side="BUY"
+                        )["total"]
+                        if candidate_notional + candidate_fee <= cash:
+                            low = candidate
+                        else:
+                            high = candidate
+                    affordable = low
                 delta = min(delta, affordable)
-                notional = delta * price
-                fee = notional * cost_rate
-                cash -= notional + fee
-                shares += delta
-                side = "BUY"
+                if delta > 1e-12:
+                    notional = delta * price
+                    side = "BUY"
+                    parts = cost_model.estimate_order(notional=notional, quantity=delta, side=side) if cost_model else {"total": notional * cost_rate}
+                    fee = parts["total"]
+                    cash -= notional + fee
+                    shares += delta
+                else:
+                    parts = {"total": 0.0}
+                    fee = 0.0
+                    side = None
             else:
                 delta = max(delta, -shares)
                 notional = abs(delta) * price
-                fee = notional * cost_rate
+                side = "SELL"
+                parts = cost_model.estimate_order(notional=notional, quantity=abs(delta), side=side) if cost_model else {"total": notional * cost_rate}
+                fee = parts["total"]
                 cash += notional - fee
                 shares += delta
-                side = "SELL"
-            total_fees += fee
-            trades.append({"timestamp": bar["timestamp"], "side": side,
-                           "quantity": round(abs(delta), 8), "price": price,
-                           "estimated_cost": round(fee, 6), "simulated_only": True})
+            if side is not None:
+                total_fees += fee
+                if cost_model is not None:
+                    for component in cost_totals:
+                        cost_totals[component] += parts.get(component, 0.0)
+                trades.append({"timestamp": bar["timestamp"], "side": side,
+                               "quantity": round(abs(delta), 8), "price": price,
+                               "estimated_cost": round(fee, 6),
+                               "cost_breakdown": {key: round(value, 6) for key, value in parts.items()},
+                               "simulated_only": True})
         equity = cash + shares * price
         peak_equity = max(peak_equity, equity)
         current_drawdown = 0.0 if peak_equity <= 0 else (peak_equity - equity) / peak_equity
@@ -181,7 +212,10 @@ def run_paper_backtest(
                              "cash": round(cash, 6), "position_value": round(shares * price, 6),
                              "drawdown_fraction": round(current_drawdown, 8)})
 
-    final_equity = cash + shares * data[-1]["close"]
+    gross_final_equity = cash + shares * data[-1]["close"]
+    transfer_cost = cost_model.withdrawal_cost() if cost_model is not None else 0.0
+    final_equity = gross_final_equity - transfer_cost
+    total_fees += transfer_cost
     returns = [equity_curve[i]["equity"] / equity_curve[i - 1]["equity"] - 1
                for i in range(1, len(equity_curve)) if equity_curve[i - 1]["equity"] > 0]
     max_drawdown = max((point["drawdown_fraction"] for point in equity_curve), default=0.0)
@@ -196,6 +230,10 @@ def run_paper_backtest(
         "annualized_volatility_estimate": round(volatility, 8),
         "maximum_drawdown_fraction": round(max_drawdown, 8),
         "estimated_transaction_costs": round(total_fees, 6),
+        "gross_ending_equity_before_transfer": round(gross_final_equity, 6),
+        "estimated_transfer_costs": round(transfer_cost, 6),
+        "cost_model": cost_model.as_dict() if cost_model is not None else {"name": "legacy aggregate fee_bps/slippage_bps", "fee_bps": limits.fee_bps, "slippage_bps": limits.slippage_bps},
+        "cost_component_totals": {key: round(value, 6) for key, value in cost_totals.items()},
         "trade_count": len(trades),
         "halted_by_drawdown_limit": halted,
         "risk_limits": asdict(limits),
