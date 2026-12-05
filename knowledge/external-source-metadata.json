@@ -939,6 +939,47 @@
         "rights_review": "pending",
         "purpose": "official subject reference"
       }
+    },
+    {
+      "canonical_url": "https://www.nist.gov/publications/nistsematech-engineering-statistics-handbook-chapter-2-measurement-process",
+      "title": "NIST/SEMATECH Engineering Statistics Handbook: Measurement Process Characterization",
+      "publisher": "NIST",
+      "source_type": "technical_reference",
+      "authority_level": "official_guidance",
+      "jurisdiction_code": "US",
+      "version_label": "updated-2017-02-17",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "research_science",
+        "product_engineering"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-05",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "official subject reference"
+      }
+    },
+    {
+      "canonical_url": "https://www.osha.gov/laws-regs/regulations/standardnumber/1910/1910.212/",
+      "title": "General Requirements for All Machines",
+      "publisher": "OSHA",
+      "source_type": "primary_regulation",
+      "authority_level": "primary",
+      "jurisdiction_code": "US",
+      "version_label": "29-CFR-1910.212",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "safety_quality_environment"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-05",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "official subject reference"
+      }
     }
   ]
 }
