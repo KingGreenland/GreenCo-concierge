@@ -10,7 +10,7 @@ from greenco_core.registry import AgentRegistry
 
 
 class TestDisposableSandboxRunner:
-    """Deterministic test double; executes only the fixed, safe fixture source."""
+    """Local fixture harness; executes only fixed safe test source, never claims isolation."""
     class SandboxUnavailable(RuntimeError):
         pass
     class SandboxExecutionError(RuntimeError):
@@ -28,7 +28,7 @@ class TestDisposableSandboxRunner:
         if should_cancel and should_cancel():
             return {"status": "cancelled", "exit_code": None, "output": "",
                     "network_policy": "deny-all", "guest_received_render_api_key": False,
-                    "sandbox_id": "disposable-fixture-sandbox", "deployment": "disabled"}
+                    "sandbox_id": None, "deployment": "disabled"}
         output = io.StringIO()
         try:
             # Execute the known, test-owned fixture (never arbitrary model output).
@@ -79,8 +79,8 @@ class MasterProgramCreationTests(unittest.TestCase):
     def test_master_coordinates_creator_coder_and_executes_disposable_program(self):
         pipeline, runner, registry = self.build_pipeline()
         result = pipeline.create_and_test(self.brief())
-        self.assertEqual(result.task_result.status, "completed")
-        self.assertIn("disposable test artifact", result.task_result.summary)
+        self.assertEqual(result.task_result.status, "staged")
+        self.assertIn("isolated sandbox execution is unverified", result.task_result.summary)
         self.assertEqual(result.program_plan.status, "draft_for_review")
         self.assertEqual(result.creator_plan.mode, "from_scratch")
         self.assertIn("GreenCo disposable program test: PASS", runner.source)
@@ -88,7 +88,7 @@ class MasterProgramCreationTests(unittest.TestCase):
         self.assertTrue(result.coder_run.verification.tests_passed)
         self.assertTrue(result.coder_run.verification.security_scan_passed)
         self.assertTrue(result.coder_run.verification.dependency_review_passed)
-        self.assertTrue(result.coder_run.verification.isolated_execution)
+        self.assertFalse(result.coder_run.verification.isolated_execution)
         self.assertTrue(runner.terminated)
         self.assertEqual(registry.eligible("software-development", "code.propose")[0].agent_id,
                          CODER_AGENT_ID)
@@ -140,7 +140,7 @@ class MasterProgramCreationTests(unittest.TestCase):
         )
         # The Master task is explicitly low-risk for this synthetic test; this assertion
         # verifies the pipeline did not invoke an external provider or deployment.
-        self.assertEqual(result.task_result.status, "completed")
+        self.assertEqual(result.task_result.status, "staged")
         self.assertEqual(called, [True])
 
 
