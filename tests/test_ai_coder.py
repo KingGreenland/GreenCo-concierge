@@ -1,0 +1,62 @@
+import unittest
+from unittest.mock import Mock
+from greenco_core.coder import CodeProposal, VerificationReport, evaluate_code_proposal
+from greenco_core.coder_service import AICoder
+from greenco_core.policy import Policy
+from greenco_core.sandbox import DockerSandbox, CommandResult, SandboxReport
+from greenco_core.providers.openai_compatible import OpenAICompatibleProvider, ProviderConfigurationError
+
+class CoderTests(unittest.TestCase):
+    def test_provider_is_dormant_without_credentials(self):
+        provider = OpenAICompatibleProvider(base_url="", api_key="", model="")
+        with self.assertRaises(ProviderConfigurationError):
+            provider.generate(instructions="x", input_data={})
+
+    def test_policy_denies_paid_model_before_provider_call(self):
+        provider = Mock()
+        coder = AICoder(provider=provider, sandbox=Mock(), policy=Policy())
+        with self.assertRaises(PermissionError):
+            coder.create_proposal(objective="Implement a feature", repository_context={}, budget_estimate_usd=0.01)
+        provider.generate.assert_not_called()
+
+    def test_proposal_rejects_secret_paths_and_traversal(self):
+        for path in ("../outside.py", "/tmp/a.py", ".env", "config/.env.production", ".git/config"):
+            with self.subTest(path=path), self.assertRaises(ValueError):
+                CodeProposal("p", "task", {path: "x"}, ("python -m unittest",))
+
+    def test_proposal_rejects_empty_test_commands(self):
+        with self.assertRaises(ValueError):
+            CodeProposal("p", "task", {"module.py": "x=1"}, ())
+
+    def test_review_gate_requires_all_checks_and_human(self):
+        proposal = CodeProposal("p", "task", {"module.py": "x=1"}, ("python -m unittest",))
+        failed = VerificationReport(True, False, True, True)
+        self.assertFalse(evaluate_code_proposal(proposal, failed, human_review_approved=True).accepted_for_human_review)
+        passed = VerificationReport(True, True, True, True, test_exit_codes=(0,))
+        decision = evaluate_code_proposal(proposal, passed)
+        self.assertFalse(decision.accepted_for_human_review)
+        self.assertIn("human", " ".join(decision.reasons))
+
+    def test_sandbox_requires_pinned_image_before_execution(self):
+        sandbox = DockerSandbox(image="python:3.12")
+        with self.assertRaises(RuntimeError):
+            sandbox.verify({"a.py": "print(1)"}, ("python a.py",))
+
+    def test_sandbox_runs_are_fail_closed_on_missing_docker(self):
+        sandbox = DockerSandbox(image="python:3.12@sha256:" + "a"*64, docker_binary="/no/such/docker")
+        report = sandbox.verify({"a.py": "print(1)"}, ("python a.py",))
+        self.assertTrue(report.isolated)
+        self.assertFalse(report.tests_passed)
+        self.assertEqual(report.test_results[0].exit_code, 127)
+
+    def test_provider_response_contract_builds_proposal(self):
+        provider = Mock()
+        provider.generate.return_value = {"objective":"Create module","files":{"src/new.py":"VALUE=1"},
+                                          "test_commands":["python -m unittest"],"risk":"low"}
+        coder = AICoder(provider=provider, sandbox=Mock(), policy=Policy())
+        proposal = coder.create_proposal(objective="Create module", repository_context={})
+        self.assertEqual(proposal.files["src/new.py"], "VALUE=1")
+        provider.generate.assert_called_once()
+
+if __name__ == "__main__":
+    unittest.main()
