@@ -41,6 +41,10 @@ class ConversationAITests(unittest.TestCase):
         self.assertTrue(result["context_used"])
         self.assertLessEqual(len(ai._context([{"role":"user","content":"x"*2000}])), 1)
 
+    def test_classifier_does_not_overstate_confidence_for_unknown_vocabulary(self):
+        result = ai.MODEL.classify("qzxv blorpt flarn glip")
+        self.assertLess(result.confidence, ai.MIN_CONFIDENCE)
+
     def test_empty_and_oversize_messages_rejected(self):
         self.assertEqual(ai.respond(" ")["status"], "invalid")
         self.assertEqual(ai.respond("x"*1201)["status"], "invalid")
