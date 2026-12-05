@@ -118,7 +118,7 @@ def load_project_corpus() -> list[tuple[str, str]]:
     clean = []
     for row in rows:
         if (isinstance(row, list) and len(row) == 2
-                and isinstance(row[0], str) and row[0] in RESPONSES | {"navigation"}
+                and isinstance(row[0], str) and row[0] in {"greeting","capabilities","identity","status","program","explain","continue","thanks","goodbye","help","navigation"}
                 and isinstance(row[1], str) and row[1].strip()):
             clean.append((row[0], row[1].strip()[:500]))
     return clean
