@@ -142,6 +142,7 @@ SUBJECT_SMOKE_QUERIES = [
     ("database_information", "PostgreSQL full text search indexes query plans", None),
     ("business_administration", "value proposition target customers", "US"),
     ("law_compliance", "jurisdiction parties facts date", "US"),
+    ("law_compliance", "Pennsylvania corporation annual report state environmental permit NPDES", "US-PA"),
     ("intellectual_property", "patents trademarks copyright trade secrets", "US"),
     ("product_engineering", "design for manufacturing assembly", None),
     ("safety_quality_environment", "hierarchy controls eliminate substitute", "US"),
