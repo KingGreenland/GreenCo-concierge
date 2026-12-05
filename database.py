@@ -496,12 +496,12 @@ def create_coordinator_node(node):
             INSERT INTO concierge_coordinator_nodes (
                 coordinator_id, parent_id, display_name, domain, status, runtime_mode,
                 generation, tested_capacity, assigned_scopes, created_by
-            ) VALUES (%s, %s, %s, %s, 'active', 'logical_shared_process', %s, %s, %s::jsonb, %s)
+            ) VALUES (%s, %s, %s, %s, %s, 'logical_shared_process', %s, %s, %s::jsonb, %s)
             RETURNING *
             """,
             (node["coordinator_id"], node.get("parent_id"), node["display_name"], node["domain"],
-             node["generation"], node["tested_capacity"], json.dumps(node["assigned_scopes"]),
-             node["created_by"]),
+             node.get("status", "active"), node["generation"], node["tested_capacity"],
+             json.dumps(node["assigned_scopes"]), node["created_by"]),
         ).fetchone()
 
 
@@ -522,7 +522,7 @@ def update_coordinator_metrics(coordinator_id, metrics, remote_authenticated=Fal
             UPDATE concierge_coordinator_nodes
             SET tested_capacity = %s, reported_active_workloads = %s, queued_workloads = %s,
                 p95_latency_ms = %s, success_rate = %s, quality_score = %s,
-                error_rate = %s, status = %s,
+                error_rate = %s, status = CASE WHEN status = 'paused' THEN 'paused' ELSE %s END,
                 runtime_mode = CASE WHEN %s THEN 'remote_connected' ELSE runtime_mode END,
                 updated_at = NOW()
             WHERE coordinator_id = %s
@@ -531,6 +531,23 @@ def update_coordinator_metrics(coordinator_id, metrics, remote_authenticated=Fal
             (metrics["tested_capacity"], metrics["active_workloads"], metrics["queued_workloads"],
              metrics["p95_latency_ms"], metrics["success_rate"], metrics["quality_score"],
              metrics["error_rate"], metrics["status"], remote_authenticated, coordinator_id),
+        ).fetchone()
+
+
+def commit_coordinator_node(coordinator_id, metrics):
+    """Activate a paused candidate only after the master-level validation gate."""
+    with connection() as conn:
+        return conn.execute(
+            """
+            UPDATE concierge_coordinator_nodes
+            SET tested_capacity=%s, reported_active_workloads=0, queued_workloads=0,
+                p95_latency_ms=%s, success_rate=%s, quality_score=%s, error_rate=%s,
+                status='active', updated_at=NOW()
+            WHERE coordinator_id=%s AND status='paused' AND parent_id IS NOT NULL
+            RETURNING *
+            """,
+            (metrics["tested_capacity"], metrics["p95_latency_ms"], metrics["success_rate"],
+             metrics["quality_score"], metrics["error_rate"], coordinator_id),
         ).fetchone()
 
 
