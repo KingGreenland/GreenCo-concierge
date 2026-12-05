@@ -2,6 +2,8 @@ import os
 import sys
 import types
 import unittest
+import uuid
+from contextlib import contextmanager
 from unittest.mock import patch
 
 import greenco_knowledge_bootstrap as bootstrap
@@ -35,12 +37,32 @@ class KnowledgeBootstrapTests(unittest.TestCase):
             self.assertFalse(bootstrap.start_maintenance_loop())
 
     def test_bootstrap_runs_only_after_database_readiness(self):
-        database = types.SimpleNamespace(database_url=lambda: "configured", ping=lambda: True)
+        topics = matrix.TOPICS
+        jurisdictions = matrix.JURISDICTIONS
+
+        class FakeCursor:
+            def fetchone(self):
+                return None
+
+        class FakeConnection:
+            def execute(self, *args, **kwargs):
+                return FakeCursor()
+
+        @contextmanager
+        def fake_connection():
+            yield FakeConnection()
+
+        database = types.SimpleNamespace(
+            database_url=lambda: "configured", ping=lambda: True, connection=fake_connection
+        )
         matrix = types.SimpleNamespace(
+            TOPICS=topics,
+            JURISDICTIONS=jurisdictions,
             ensure_schema=lambda: None,
+            register_source=lambda **kwargs: {"source_id": str(uuid.uuid4())},
             index_local_library=lambda: {"errors": [], "documents_seen": 2, "documents_added": 2, "chunks_added": 4},
             matrix_status=lambda: {"database_schema": "initialized", "documents": 2},
-            search=lambda query, limit=5: [{"title": "test"}],
+            search=lambda query, limit=5, jurisdiction_code=None: [{"title": "test"}],
         )
         catalog = types.SimpleNamespace(
             ensure_schema=lambda: None,
@@ -63,6 +85,8 @@ class KnowledgeBootstrapTests(unittest.TestCase):
         self.assertEqual(result["taxonomy"]["category_count"], 1)
         self.assertEqual(result["retrieval_smoke"]["matrix_results"], 1)
         self.assertEqual(result["retrieval_smoke"]["catalog_results"], 1)
+        self.assertEqual(result["external_source_metadata"]["sources_registered"], 47)
+        self.assertEqual(result["external_source_metadata"]["errors"], [])
         self.assertEqual(result["external_ingestion"], "not_enabled")
 
 
