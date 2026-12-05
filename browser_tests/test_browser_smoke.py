@@ -150,7 +150,7 @@ class BrowserSmokeTests(unittest.TestCase):
         self.page.locator("#fx-base").select_option("USD")
         self.page.locator("#fx-quote").select_option("EUR")
         self.page.locator("#fx-convert").click()
-        self.page.wait_for_function("document.getElementById('fx-result').textContent.includes('92.00')")
+        expect(self.page.locator("#fx-result")).to_contain_text("92.00")
         self.assertIn("EUR", self.page.locator("#fx-result").inner_text())
         self.assertIn("No funds move", self.page.locator("#fx-meta").inner_text())
 
@@ -245,9 +245,29 @@ class BrowserSmokeTests(unittest.TestCase):
         )
         self.assertGreaterEqual(status_calls["count"], 2)
         self.assertEqual(cancel_calls["count"], 1)
-        self.assertTrue(self.page.locator("#gc-cancel-test").is_hidden())
+        expect(self.page.locator("#gc-cancel-test")).to_be_hidden(timeout=5000)
         self.assertTrue(self.page.locator("#gc-test-source").is_enabled())
 
+    def test_standalone_concierge_interface_routes_a_request(self):
+        self.page.route(
+            "**/api/concierge/command",
+            lambda route: route.fulfill(
+                status=200,
+                content_type="application/json",
+                body=json.dumps({
+                    "status": "navigate",
+                    "message": "I can organize that request.",
+                    "actions": [{"path": "/programs", "label": "Program Studio"}],
+                }),
+            ),
+        )
+        response = self.page.goto(BASE_URL + "/concierge", wait_until="networkidle")
+        self.assertEqual(response.status, 200)
+        self.assertTrue(self.page.get_by_role("heading", name="GreenCo Concierge").is_visible())
+        self.page.locator("#message").fill("Help me create a program.")
+        self.page.locator("#send-button").click()
+        expect(self.page.locator("#messages")).to_contain_text("I can organize that request.")
+        expect(self.page.locator("#messages a[href='/programs']")).to_be_visible()
     def test_mobile_viewport_has_no_horizontal_overflow(self):
         self.page.set_viewport_size({"width": 390, "height": 844})
         self.page.goto(BASE_URL, wait_until="networkidle")
