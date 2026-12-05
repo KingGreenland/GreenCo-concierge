@@ -78,6 +78,7 @@ def register_external_source_metadata(matrix=None) -> dict:
         import greenco_knowledge_matrix as matrix
     sources = load_external_source_manifest()
     valid_topics = {key for key, _title in matrix.TOPICS}
+    valid_jurisdictions = {code for code, _name, _kind in matrix.JURISDICTIONS}
     out = {"sources_seen": len(sources), "sources_registered": 0,
            "topic_links_added": 0, "errors": []}
     for item in sources:
@@ -85,6 +86,8 @@ def register_external_source_metadata(matrix=None) -> dict:
             topics = [key for key in item["topics"] if key in valid_topics]
             if not topics:
                 raise ValueError("No recognized topic keys.")
+            if item["jurisdiction_code"] not in valid_jurisdictions:
+                raise ValueError("Unregistered jurisdiction code.")
             record = matrix.register_source(
                 canonical_url=item["canonical_url"],
                 title=item["title"],
