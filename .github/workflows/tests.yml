@@ -5,7 +5,7 @@ on:
   push:
     branches: ['main', 'feature/video-evolution-isolated-development']
   pull_request:
-    branches: ['main', 'integration/**', 'feature/concierge-evolution-coordinator', 'feature/video-evolution-isolated-development']
+    branches: ['main', 'integration/**', 'feature/concierge-evolution-coordinator', 'feature/video-evolution-isolated-development', 'feature/video-production-package-v2']
     types: [opened, synchronize, reopened]
 
 concurrency:
