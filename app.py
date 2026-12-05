@@ -12,6 +12,7 @@ from urllib.parse import parse_qs, urlparse
 import database
 import complaint_reporting
 import owner_auth
+import secrets
 from dataclasses import asdict
 from program_creation_ai import ProgramRequestError, ProgramSafetyBlock, create_program_plan
 
@@ -130,6 +131,21 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urlparse(self.path).path.rstrip("/") or "/"
+        if path == "/api/founder/authority":
+            email = self.authenticated_email()
+            if not email or not owner_auth.is_founder(email):
+                self.json_response(403 if email else 401, {"error": "Founder authentication required"})
+                return
+            if not database.database_url():
+                self.json_response(503, {"error": "Founder authority audit database is not configured"})
+                return
+            try:
+                database.initialize()
+                events = database.list_founder_authority_events()
+                self.json_response(200, {"founder": "Cory Greenland", "founder_identity": "King Greenland", "authenticated_email": email, "authority": "founder", "override_available": True, "execution_status": "audit_and_command_queue_only", "runtime_enforcement": False, "recent_commands": events})
+            except Exception:
+                self.json_response(503, {"error": "Founder authority records are temporarily unavailable"})
+            return
         evidence_file = re.fullmatch(r"/api/admin/complaints/(\d+)/evidence/(\d+)", path)
         evidence_list = re.fullmatch(r"/api/admin/complaints/(\d+)/evidence", path)
         if evidence_file or evidence_list:
@@ -463,6 +479,33 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlparse(self.path).path.rstrip("/")
+        if path == "/api/founder/override":
+            email = self.authenticated_email()
+            if not email or not owner_auth.is_founder(email):
+                self.json_response(403 if email else 401, {"error": "Founder authentication required"})
+                return
+            payload = self.read_json(5000)
+            allowed_commands = {"pause", "resume", "stop", "restart", "revoke_permissions", "grant_scope", "override_decision"}
+            if not isinstance(payload, dict):
+                self.json_response(400, {"error": "Provide a valid Founder command."})
+                return
+            command = clean_text(payload.get("command"), 40)
+            target = clean_text(payload.get("target"), 180)
+            scope = clean_text(payload.get("scope") or "master_concierge", 120)
+            reason = clean_text(payload.get("reason"), 1000)
+            if command not in allowed_commands or not target or not reason:
+                self.json_response(400, {"error": "A supported command, target, and reason are required."})
+                return
+            if not database.database_url():
+                self.json_response(503, {"error": "Founder authority audit database is not configured; command was not accepted."})
+                return
+            try:
+                database.initialize()
+                event = database.record_founder_authority_event(email, target, command, scope, reason, "FND-" + secrets.token_hex(12))
+                self.json_response(202, {"status": "pending_runtime", "command": event, "message": "Founder command authenticated and durably recorded. No agent action is claimed: runtime command consumers are not yet connected."})
+            except Exception:
+                self.json_response(503, {"error": "Founder command could not be durably recorded."})
+            return
         if path == "/api/complaints":
             if not complaint_intake_enabled():
                 self.json_response(503, {"error": "Complaint intake is not enabled yet. GreenCo has not activated public evidence storage."})
