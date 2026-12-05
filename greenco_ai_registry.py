@@ -18,6 +18,9 @@ def _database():
 
 VERSION = "greenco-ai-registry/0.1.0"
 AVAILABILITY_STATES = {"unknown", "available", "busy", "offline", "degraded", "restricted"}
+OPERATIONAL_STATES = {"unknown", "active", "idle", "busy", "offline", "degraded", "restricted"}
+EVOLUTION_STATES = {"unknown", "new", "evolving", "stable", "paused", "retired"}
+IMPLEMENTATION_STATES = {"unknown", "functional", "partially_functional", "non_functional", "planned", "fictional"}
 MAX_CAPABILITIES = 40
 
 
@@ -81,7 +84,8 @@ def ensure_schema():
                 availability_note VARCHAR(500),
                 created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
                 updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-                last_seen_at TIMESTAMPTZ
+                last_seen_at TIMESTAMPTZ,
+                current_status JSONB NOT NULL DEFAULT '{}'::jsonb
             )
         """)
         conn.execute("""
@@ -93,9 +97,14 @@ def ensure_schema():
                 previous_availability VARCHAR(24),
                 new_availability VARCHAR(24),
                 note VARCHAR(500),
+                report_payload JSONB NOT NULL DEFAULT '{}'::jsonb,
                 recorded_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
             )
         """)
+        conn.execute("ALTER TABLE greenco_ai_registry ADD COLUMN IF NOT EXISTS current_status JSONB NOT NULL DEFAULT '{}'::jsonb")
+        conn.execute("ALTER TABLE greenco_ai_registry_events ADD COLUMN IF NOT EXISTS report_payload JSONB NOT NULL DEFAULT '{}'::jsonb")
+        conn.execute("ALTER TABLE greenco_ai_registry_events DROP CONSTRAINT IF EXISTS greenco_ai_registry_events_event_type_check")
+        conn.execute("""ALTER TABLE greenco_ai_registry_events ADD CONSTRAINT greenco_ai_registry_events_event_type_check CHECK (event_type IN ('created','availability_changed','details_updated','heartbeat','self_report'))""")
         conn.execute("CREATE INDEX IF NOT EXISTS greenco_ai_registry_events_ai_idx ON greenco_ai_registry_events (ai_id, recorded_at DESC)")
 
 
@@ -189,6 +198,55 @@ def record_heartbeat(ai_id, note=None):
                 (ai_id,event_type,previous_availability,new_availability,note)
             VALUES (%s,'heartbeat',%s,%s,%s)
         """, (ai_id, row["availability"], row["availability"], note))
+    return get_ai(ai_id)
+
+
+
+def report_self_status(ai_id, report):
+    """Persist a component's own bounded lifecycle/status report and audit event."""
+    ai_id = _ai_id(ai_id)
+    if not isinstance(report, dict):
+        raise AIRegistryError("Self-report must be an object.")
+    operational = _text(report.get("operational_state", "unknown"), "operational_state", 24)
+    evolution = _text(report.get("evolution_state", "unknown"), "evolution_state", 24)
+    implementation = _text(report.get("implementation_state", "unknown"), "implementation_state", 32)
+    if operational not in OPERATIONAL_STATES:
+        raise AIRegistryError("Unsupported operational state.")
+    if evolution not in EVOLUTION_STATES:
+        raise AIRegistryError("Unsupported evolution state.")
+    if implementation not in IMPLEMENTATION_STATES:
+        raise AIRegistryError("Unsupported implementation state.")
+    current_status = {
+        "operational_state": operational,
+        "evolution_state": evolution,
+        "implementation_state": implementation,
+        "current_location": _text(report.get("current_location", "unknown"), "current_location", 240),
+        "current_activity": _text(report.get("current_activity", "not reported"), "current_activity", 500),
+        "evolution_notes": _text(report.get("evolution_notes", ""), "evolution_notes", 500, required=False) or "",
+        "reported_by": _text(report.get("reported_by", ai_id), "reported_by", 80),
+        "evidence": _text(report.get("evidence", "module self-report"), "evidence", 240),
+    }
+    availability = {
+        "active": "available", "idle": "available", "busy": "busy",
+        "offline": "offline", "degraded": "degraded", "restricted": "restricted",
+        "unknown": "unknown",
+    }[operational]
+    note = current_status["current_activity"][:500]
+    with _database().connection() as conn:
+        row = conn.execute("SELECT availability FROM greenco_ai_registry WHERE ai_id=%s FOR UPDATE", (ai_id,)).fetchone()
+        if not row:
+            raise AIRegistryError("AI is not registered.")
+        conn.execute("""
+            UPDATE greenco_ai_registry
+            SET availability=%s, availability_note=%s, current_status=%s::jsonb,
+                updated_at=NOW(), last_seen_at=NOW()
+            WHERE ai_id=%s
+        """, (availability, note, json.dumps(current_status), ai_id))
+        conn.execute("""
+            INSERT INTO greenco_ai_registry_events
+                (ai_id,event_type,previous_availability,new_availability,note,report_payload)
+            VALUES (%s,'self_report',%s,%s,%s,%s::jsonb)
+        """, (ai_id, row["availability"], availability, note, json.dumps(current_status)))
     return get_ai(ai_id)
 
 
