@@ -695,8 +695,12 @@ def release_workload(lease_id, outcome="completed", quality_score=None, latency_
 
 
 def build_chat_package(message, history=None):
-    """Build an ephemeral, non-persistent evidence envelope for the member chat turn."""
-    message = _text(message, "message", 6000)
+    """Give the coordinator a bounded consultation with the same local conversation AI.
+
+    The consultation is advisory context for the master Concierge. It cannot issue
+    the user-facing answer, authorize actions, or override the Concierge.
+    """
+    message = _text(message, "message", 1200)
     history = history or []
     if not isinstance(history, list) or len(history) > 10:
         raise CoordinationError("Conversation history must contain at most 10 entries.")
@@ -704,21 +708,60 @@ def build_chat_package(message, history=None):
         "id": "CURRENT-REQUEST", "type": "member_request", "title": "Current member request",
         "content": message, "reliability": 3
     }]
+    bounded_history = []
     for index, item in enumerate(history):
         if not isinstance(item, dict) or item.get("role") not in {"user", "assistant"}:
             raise CoordinationError("Conversation history contains an unsupported entry.")
         content = _text(item.get("content"), "history content", 2000)
+        bounded_history.append({"role": item["role"], "content": content})
         sources.append({
             "id": f"HISTORY-{index + 1}", "type": "member_report",
             "title": f"Conversation context ({item['role']})",
             "content": content, "reliability": 2
         })
-    return assemble_package({
+
+    # Consult the same GreenCo-owned conversation engine used by the Concierge.
+    import greenco_conversation_ai
+    consultation = greenco_conversation_ai.respond(
+        message, conversation=bounded_history, current_path="/"
+    )
+    consultation_summary = {
+        "engine": consultation.get("engine") or consultation.get("conversation_engine") or greenco_conversation_ai.VERSION,
+        "status": consultation.get("status", "unknown"),
+        "understanding": consultation.get("understanding", {}),
+        "message": str(consultation.get("message", ""))[:2000],
+        "context_used": bool(consultation.get("context_used", bool(bounded_history))),
+        "external_model_calls": 0
+    }
+    specialist_findings = [{
+        "id": "CONVERSATION-AI-CONSULT",
+        "specialist": "shared_greenco_conversation_ai",
+        "finding": json.dumps(consultation_summary, ensure_ascii=False, sort_keys=True),
+        "confidence": 3,
+        "source_ids": ["CURRENT-REQUEST"],
+        "limitations": (
+            "Advisory coordinator consultation using the same bounded conversation context. "
+            "Not a final answer; the master Concierge retains final synthesis and user-facing authority."
+        )
+    }]
+    package = assemble_package({
         "task": message[:240],
-        "objective": "Prepare the current member request and bounded conversation context for the master Concierge.",
+        "objective": "Prepare the current member request, shared conversation-AI consultation, and bounded conversation context for the master Concierge.",
         "scope": "member_concierge_chat",
         "sources": sources,
         "issues": [],
         "claims": [],
-        "specialist_findings": []
+        "specialist_findings": specialist_findings
     })
+    package["conversation_ai_access"] = {
+        "enabled": True,
+        "engine": consultation_summary["engine"],
+        "shared_context_turns": len(bounded_history),
+        "coordinator_consultation": consultation_summary,
+        "final_answer_authority": "master_concierge"
+    }
+    package["integrity_sha256"] = hashlib.sha256(
+        json.dumps({key: value for key, value in package.items() if key != "integrity_sha256"},
+                   sort_keys=True, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
+    return package
