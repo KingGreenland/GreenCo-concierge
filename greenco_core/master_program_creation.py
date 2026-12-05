@@ -19,6 +19,7 @@ from .contracts import AgentProfile, Task, TaskResult
 from .orchestrator import MasterOrchestrator
 from .registry import AgentRegistry
 from .program_studio_coder import verify_program_source
+from .risk import classify_program_risk
 
 
 CODER_AGENT_ID = "greenco.ai-coder"
@@ -56,7 +57,8 @@ class MasterProgramCreation:
 
     def create_and_test(self, brief: Mapping[str, Any], *,
                         creator_payload: Mapping[str, Any] | None = None,
-                        budget_estimate_usd: float = 0.0) -> CoordinatedProgramRun:
+                        budget_estimate_usd: float = 0.0,
+                        explicit_approval: bool = False) -> CoordinatedProgramRun:
         # Both planning layers screen and normalize the request before code generation.
         program_plan = create_program_plan(dict(brief))
         creator_input = dict(creator_payload or {})
@@ -71,7 +73,12 @@ class MasterProgramCreation:
             domain="software-development",
             objective=program_plan.request["description"],
             required_scope="code.propose",
-            risk="low",
+            risk=classify_program_risk(
+                description=program_plan.request["description"],
+                data_sensitivity=program_plan.request["data_sensitivity"],
+                creator_mode=creator_plan.mode,
+                requested_integrations=program_plan.request["requested_integrations"],
+            ),
             budget_limit_usd=budget_estimate_usd,
             metadata={"program_category": program_plan.request["category"],
                       "creator_job_id": creator_plan.job_id},
@@ -115,6 +122,7 @@ class MasterProgramCreation:
         result = self.orchestrator.run_with(
             task, CODER_AGENT_ID, execute,
             estimated_cost_usd=budget_estimate_usd,
+            explicit_approval=explicit_approval,
         )
         return CoordinatedProgramRun(
             task_result=result,
