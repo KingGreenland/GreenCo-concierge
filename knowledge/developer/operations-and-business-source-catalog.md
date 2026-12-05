@@ -8,7 +8,7 @@
 
 This catalog seeds the existing checked-in knowledge retrieval library with authoritative starting points for administration, web design and programming, system and server administration, networking and IP configuration, business operations, legal and intellectual-property research, product licensing, writing, accounting, records management, and AI-assisted problem solving.
 
-The current system indexes reviewed Markdown files from `knowledge/developer/` into PostgreSQL chunks and catalog records, and the master Concierge queries that database with bounded full-text retrieval. A local Markdown retriever remains as a fail-open fallback. The initial development index contains 9 internal documents and 31 chunks. This catalog does **not** download the linked publications, authorize storage of copyrighted material, train model weights, or activate external web ingestion; those remain separate stages.
+The current system indexes reviewed Markdown files from `knowledge/developer/` into PostgreSQL chunks and catalog records, and the master Concierge queries that database with bounded full-text retrieval. A local Markdown retriever remains as a fail-open fallback. The latest verified development index contains 10 database documents and 50 chunks across 9 registered internal files, with 9 approved source records. This catalog does **not** download the linked publications, authorize storage of copyrighted material, train model weights, or activate external web ingestion; those remain separate stages.
 
 ## Source admission and handling rules
 
