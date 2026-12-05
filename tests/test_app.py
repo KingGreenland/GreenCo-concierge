@@ -63,6 +63,40 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertEqual(result["worker_capabilities"], worker_status)
         self.assertEqual(result["federation_worker"], federation_status)
 
+    def test_health_is_degraded_when_database_is_up_but_master_registry_is_missing(self):
+        with (
+            patch.object(app, "report_deployment_health"),
+            patch.object(app.database, "database_url", return_value="postgresql://configured"),
+            patch.object(app.database, "ping", return_value=True),
+            patch("greenco_ai_registry.get_ai", return_value=None),
+            patch.object(app.artifact_security, "scanner_status", return_value={"reachable": False}),
+            patch.object(app.model_gateway, "provider_status", return_value={"configured": False, "source_generation_enabled": False}),
+            patch.object(app.sandbox_runner, "status", return_value={"configured": False, "execution_enabled": False}),
+        ):
+            status, _, body = self.get("/health")
+        result = json.loads(body)
+        self.assertEqual(status, 503)
+        self.assertFalse(result["ready"])
+        self.assertTrue(result["database_connected"])
+        self.assertFalse(result["ai_registry_ready"])
+
+    def test_health_is_ready_when_database_and_master_registry_are_reachable(self):
+        with (
+            patch.object(app, "report_deployment_health"),
+            patch.object(app.database, "database_url", return_value="postgresql://configured"),
+            patch.object(app.database, "ping", return_value=True),
+            patch("greenco_ai_registry.get_ai", return_value={"ai_id": "greenco-master-concierge"}),
+            patch.object(app.artifact_security, "scanner_status", return_value={"reachable": False}),
+            patch.object(app.model_gateway, "provider_status", return_value={"configured": False, "source_generation_enabled": False}),
+            patch.object(app.sandbox_runner, "status", return_value={"configured": False, "execution_enabled": False}),
+        ):
+            status, _, body = self.get("/health")
+        result = json.loads(body)
+        self.assertEqual(status, 200)
+        self.assertTrue(result["ready"])
+        self.assertTrue(result["database_connected"])
+        self.assertTrue(result["ai_registry_ready"])
+
     def test_ai_status_log_requires_admin_authentication(self):
         with (
             patch.object(Handler, "same_origin_request", return_value=True),
