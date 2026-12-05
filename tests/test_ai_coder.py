@@ -6,8 +6,15 @@ from greenco_core.policy import Policy
 from greenco_core.sandbox import DockerSandbox, SandboxReport, CommandResult
 from greenco_core.providers.openai_compatible import OpenAICompatibleProvider, ProviderConfigurationError
 from greenco_core.coder_factory import build_coder_from_environment
+from greenco_core.redaction import sanitize_context
 
 class CoderTests(unittest.TestCase):
+    def test_context_redacts_sensitive_keys_and_token_patterns(self):
+        safe = sanitize_context({"api_key": "secret-value", "nested": ["token=abc123", "sk-" + "a"*24]})
+        self.assertEqual(safe["api_key"], "[REDACTED]")
+        self.assertIn("[REDACTED]", safe["nested"][0])
+        self.assertEqual(safe["nested"][1], "[REDACTED]")
+
     def test_provider_is_dormant_without_credentials(self):
         provider = OpenAICompatibleProvider(base_url="", api_key="", model="")
         with self.assertRaises(ProviderConfigurationError):
