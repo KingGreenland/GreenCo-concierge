@@ -38,7 +38,7 @@ intelligence, successful task execution, or a live worker.
 ## Example
 
 ```python
-from greenco_ai_self_reporting import submit, report_activity
+from greenco_ai_self_reporting import submit, track_activity
 
 AI_REGISTRATION = {
     "name": "GreenCo Example Agent",
