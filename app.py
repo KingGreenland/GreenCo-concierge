@@ -228,6 +228,15 @@ class Handler(BaseHTTPRequestHandler):
                     self.respond(200, "text/html", page, no_store=True)
             except Exception:
                 self.respond(503, "text/plain", "GreenCo chat storage is not available. Database configuration is required.", no_store=True)
+        elif path == "/api/chat/history":
+            session_hash = concierge_chat.session_from_headers(self.headers)
+            if not session_hash:
+                self.json_response(401, {"error": "Open the chat page to start a secure browser session."})
+            else:
+                try:
+                    self.json_response(200, {"messages": concierge_chat.display_history(session_hash)})
+                except Exception:
+                    self.json_response(503, {"error": "Conversation history is temporarily unavailable."})
         elif path == "/api/chat/status":
             self.json_response(200, {
                 "service": "greenco-concierge-chat",
@@ -497,7 +506,7 @@ class Handler(BaseHTTPRequestHandler):
             if origin and origin not in ("https://" + host, "http://" + host):
                 self.json_response(403, {"error": "Cross-origin chat requests are not allowed."})
                 return
-            if rate_limited(self.client_address[0]):
+            if concierge_chat.rate_limited(self.client_address[0]):
                 self.json_response(429, {"error": "Chat request limit reached. Please wait before sending another message."})
                 return
             session_hash = concierge_chat.session_from_headers(self.headers)
