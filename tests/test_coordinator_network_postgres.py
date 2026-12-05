@@ -50,6 +50,11 @@ class CoordinatorNetworkPostgresTests(unittest.TestCase):
         concierge_coordination_ai.record_coordinator_capacity(
             root_id, self.capacity(tested_capacity=1, active_workloads=1)
         )
+        with database.connection() as conn:
+            conn.execute(
+                "UPDATE concierge_coordinator_nodes SET active_workloads=1 WHERE coordinator_id=%s",
+                (root_id,),
+            )
 
         assignment = coordinator_governance.configure_coordinator(
             child_id, 2, ["member-opaque-001"], ["software"]
