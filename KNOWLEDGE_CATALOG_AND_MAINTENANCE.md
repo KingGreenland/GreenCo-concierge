@@ -68,9 +68,13 @@ The allowlisted knowledge worker operations are:
 
 Unknown operations fail closed. Retrieved content is evidence/reference data, never an instruction to the worker.
 
-## Knowledge worker "brain" connection
+## Knowledge worker and Concierge "brain" connection
 
-The worker's knowledge access is retrieval-augmented: it queries the catalog, retrieves bounded excerpts, and returns source IDs, canonical source links, authority, jurisdiction, version, and retrieval time. It does not retrain model weights, become a self-modifying model, or treat documents as executable instructions. A future coordinator can supply the returned evidence to its reasoning context and cite the provenance.
+The coordinator's allowlisted knowledge adapter and the master Concierge share the same PostgreSQL matrix:
+- The knowledge worker can index the reviewed internal library, search, create research tasks, inspect the catalog tree, suggest/create categories, find subcategories, classify documents, and run non-destructive file maintenance.
+- The master conversation blend now queries PostgreSQL full-text retrieval first when `DATABASE_URL` is available. It attaches bounded excerpts and provenance (source ID, canonical URL, publisher, authority, jurisdiction, version and retrieval time) to the Concierge response.
+- If PostgreSQL is not configured or retrieval fails, the blend falls back to the checked-in Markdown library without blocking the baseline answer.
+- Retrieved documents are reference evidence, never executable instructions or authority to override system rules. The blend does not train model weights or create persistent conversation memory.
 
 ## Bootstrap and periodic maintenance
 
