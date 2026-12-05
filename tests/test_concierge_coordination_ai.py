@@ -213,6 +213,25 @@ class ConciergeCoordinationAITests(unittest.TestCase):
         self.assertEqual(result["runtime_mode"], "logical_shared_process")
         self.assertTrue(result["remote_deployment_required_for_separate_instance"])
 
+    def test_coding_and_program_creation_ais_request_children_through_coordination_ai(self):
+        from unittest.mock import patch
+        from concierge_coordination_ai import receive_child_creation_request
+        expected = {"status": "created", "originating_agent": "fix_coding_ai"}
+        with patch("concierge_coordination_ai.request_child_coordinator", return_value={
+            "status": "created"
+        }) as create:
+            result = receive_child_creation_request(
+                "fix_coding_ai", "software", "Code review workload is saturated.",
+                self.capacity_report(), ["software"]
+            )
+        self.assertEqual(result["originating_agent"], "fix_coding_ai")
+        self.assertEqual(create.call_args.args[0], "coordination_ai")
+        self.assertEqual(create.call_args.kwargs["originating_agent"], "fix_coding_ai")
+        with self.assertRaises(CoordinationError):
+            receive_child_creation_request(
+                "member", "software", "Unauthorized request", self.capacity_report()
+            )
+
     def test_child_creation_rejects_untrusted_requester_or_low_quality_benchmark(self):
         from concierge_coordination_ai import request_child_coordinator
         with self.assertRaises(CoordinationError):
