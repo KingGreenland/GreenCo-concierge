@@ -38,6 +38,16 @@ class KnowledgeCatalogTests(unittest.TestCase):
                 results = catalog.category_suggestions(text)
                 self.assertTrue(any(item["category"] == expected for item in results))
 
+    def test_long_document_classification_keeps_opening_and_closing_sections(self):
+        text = "database information " + ("x" * 25000) + " networking dns"
+        sample = catalog._classification_sample(text)
+        self.assertLessEqual(len(sample), catalog.MAX_CLASSIFICATION_TEXT)
+        self.assertIn("database information", sample)
+        self.assertIn("networking dns", sample)
+
+    def test_json_metadata_is_a_supported_catalog_file_kind(self):
+        self.assertIn("json", catalog.SUPPORTED_FILE_KINDS)
+
     def test_category_engine_handles_empty_and_invalid_input(self):
         self.assertEqual(catalog.category_suggestions(""), [])
         self.assertEqual(catalog.category_suggestions(None), [])
