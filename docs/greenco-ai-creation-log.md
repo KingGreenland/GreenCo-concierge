@@ -21,6 +21,24 @@ this log. It is not asserted to be the original creation date of each component;
 original creation timestamps were not consistently recorded in the available
 development history.
 
+## Current status and location log
+
+These are implementation classifications based on code and deployment evidence inspected on 2026-12-05. Runtime values refresh through self-report hooks after the updated feature branch is deployed. A module in the same web process is not an independent AI process.
+
+| Log ID | Operational state | Evolution state | Implementation state | Current location | Current activity / limitation |
+| --- | --- | --- | --- | --- | --- |
+| GC-AI-001 Master Concierge | Startup: idle; active only after successful /health report | evolving | partially_functional | app.py + greenco_conversation_ai.py; production Render service greenco-concierge on main; test copy on greenco-concierge-evolution-test | Parent web app; health response is not proof the chat widget or authenticated chat round-trip works. Production remains on its older main-branch deployment until separately released. |
+| GC-AI-002 Concierge Evolution Test | Startup: idle; active after successful /health report | new | partially_functional | Render test service greenco-concierge-evolution-test; feature branch feature/concierge-evolution-coordinator | Isolated test instance; not a separate model. A successful health check does not prove chat round-trip. |
+| GC-AI-003 Conversation AI | idle in parent process | evolving | partially_functional | greenco_conversation_ai.py | Local Naive Bayes intent classifier and authored response policies; not a general-purpose LLM. Invoked by the Concierge when handling chat. |
+| GC-AI-004 Reasoning Core | idle in parent process | evolving | partially_functional | greenco_reasoning_core.py | Deterministic symbolic decomposition, constraints, risk flags and verification planning; no external actions. |
+| GC-AI-005 Conversation Blend | idle in parent process | evolving | partially_functional | greenco_conversation_blend.py | Optional additive composition of conversation, local knowledge and symbolic reasoning; preserves baseline response. |
+| GC-AI-006 Coordination AI | idle in parent process | evolving | partially_functional | concierge_coordination_ai.py | Builds advisory evidence packages and suggested specialist routes; no verified independent minion dispatch or result collection. |
+| GC-AI-007 Master Control | idle in parent process | evolving | partially_functional | greenco_master_control.py | Produces advisory coordination metadata and retains master authority; specialist execution and child activation are disabled. |
+
+Runtime evidence observed before this update: the isolated test Render service had a live deployment for commit 64a419d9b6b96f90d2f657950769a59461a57af8. Render logs showed GET /health returning 200 at 2026-12-05T19:27:07Z. That is a historical health observation, not verification of the new self-report code or a live chat session. The production Render service's latest live deployment observed was commit adf890145e3d02b17b464e57754a200738d15957 on 2026-12-03. Production was not modified by this work.
+
+Current status API: owner-authenticated GET /api/admin/ai-status on the updated feature-branch test deployment. It returns current status records and append-only event history. It becomes available only after the feature branch is deployed and the database is reachable.
+
 ## Not counted as created AI agents
 
 The following were discussed or prototyped, but the available record does not
