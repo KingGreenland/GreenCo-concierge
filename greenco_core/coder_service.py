@@ -36,6 +36,11 @@ class AICoder:
 
     def create_proposal(self, *, objective: str, repository_context: Mapping[str, Any],
                         budget_estimate_usd: float = 0.0) -> CodeProposal:
+        capabilities = self.provider.capabilities
+        if capabilities.paid and not self.policy.paid_providers_enabled:
+            raise PermissionError("Paid model provider is disabled by GreenCo policy")
+        if capabilities.paid and budget_estimate_usd <= 0:
+            raise PermissionError("Paid model calls require a positive per-task cost estimate")
         decision = self.policy.authorize(risk="medium", scope="code.propose",
                                          estimated_cost_usd=budget_estimate_usd)
         if not decision.allowed:
