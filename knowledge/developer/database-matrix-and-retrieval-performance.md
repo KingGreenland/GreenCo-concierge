@@ -76,3 +76,18 @@ Define RPO/RTO. Keep encrypted backups separate from primary service. Test resto
 
 ## GreenCo current-state boundary
 The test branch has PostgreSQL lexical full-text catalog, taxonomy, file registry, bounded search endpoint, local Markdown fallback and an in-process daily maintenance loop. It does not yet have vector/semantic retrieval, durable external ingestion queue, large-scale extraction adapters, separate worker process or verified production rollout.
+
+
+## Current PostgreSQL retrieval and performance references
+
+PostgreSQL 19 is the current major release as of this research snapshot (2026-12-05). The official documentation covers full-text parsing and ranking, index strategies, query planning, and execution plans. Use the version appropriate to the deployed server rather than assuming that the local documentation's `current` alias matches the service's installed version.
+
+For tuning:
+- Use EXPLAIN to inspect planner choices and EXPLAIN ANALYZE only when actually executing the statement is safe; ANALYZE adds profiling overhead and executes the statement.
+- Keep planner statistics current. PostgreSQL documentation notes that autovacuum normally handles routine analysis, but large data changes may justify an explicit ANALYZE.
+- Benchmark real workload patterns and bound search results. Query speed, retrieval relevance, provenance, and answer correctness are separate measurements.
+
+Official references:
+- Full-text search: https://www.postgresql.org/docs/current/textsearch.html
+- EXPLAIN and query plans: https://www.postgresql.org/docs/current/using-explain.html
+- Indexes: https://www.postgresql.org/docs/current/indexes.html
