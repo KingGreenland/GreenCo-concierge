@@ -7,7 +7,7 @@ on:
       - "tests/test_greenco_core.py"
       - ".github/workflows/greenco-core.yml"
   pull_request:
-    branches: [greenco-global-core-v1]
+    branches: [feature/concierge-evolution-coordinator]
 jobs:
   core-tests:
     runs-on: ubuntu-latest
