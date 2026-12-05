@@ -1,0 +1,693 @@
+{
+  "schema_version": "1.0",
+  "generated_on": "2026-12-05",
+  "sources": [
+    {
+      "canonical_url": "https://html.spec.whatwg.org/multipage/",
+      "title": "HTML Living Standard",
+      "publisher": "WHATWG",
+      "source_type": "official_documentation",
+      "authority_level": "standards",
+      "jurisdiction_code": "GLOBAL",
+      "version_label": "2026-12-04",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "web_design",
+        "software_engineering"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-05",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "official subject reference"
+      }
+    },
+    {
+      "canonical_url": "https://developer.mozilla.org/",
+      "title": "MDN Web Docs",
+      "publisher": "Mozilla / MDN contributors",
+      "source_type": "official_documentation",
+      "authority_level": "official_guidance",
+      "jurisdiction_code": "GLOBAL",
+      "version_label": "accessed-2026-12-05",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "web_design",
+        "software_engineering"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-05",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "official subject reference"
+      }
+    },
+    {
+      "canonical_url": "https://www.w3.org/TR/WCAG22/",
+      "title": "Web Content Accessibility Guidelines (WCAG) 2.2",
+      "publisher": "W3C",
+      "source_type": "technical_standard",
+      "authority_level": "standards",
+      "jurisdiction_code": "GLOBAL",
+      "version_label": "WCAG-2.2",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "web_design"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-05",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "official subject reference"
+      }
+    },
+    {
+      "canonical_url": "https://asvs.owasp.org/",
+      "title": "Application Security Verification Standard",
+      "publisher": "OWASP",
+      "source_type": "technical_standard",
+      "authority_level": "standards",
+      "jurisdiction_code": "GLOBAL",
+      "version_label": "ASVS-5.0",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "security_privacy",
+        "web_design",
+        "software_engineering"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-05",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "official subject reference"
+      }
+    },
+    {
+      "canonical_url": "https://api-security.owasp.org/",
+      "title": "OWASP API Security Top 10",
+      "publisher": "OWASP",
+      "source_type": "official_guidance",
+      "authority_level": "official_guidance",
+      "jurisdiction_code": "GLOBAL",
+      "version_label": "API-Top-10-2023",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "security_privacy",
+        "software_engineering"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-05",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "official subject reference"
+      }
+    },
+    {
+      "canonical_url": "https://docs.python.org/3/",
+      "title": "Python Documentation",
+      "publisher": "Python Software Foundation",
+      "source_type": "official_documentation",
+      "authority_level": "official_guidance",
+      "jurisdiction_code": "GLOBAL",
+      "version_label": "current-2026-12-05",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "software_engineering",
+        "ai_agent_engineering"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-05",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "official subject reference"
+      }
+    },
+    {
+      "canonical_url": "https://packaging.python.org/en/latest/",
+      "title": "Python Packaging User Guide",
+      "publisher": "Python Packaging Authority",
+      "source_type": "official_documentation",
+      "authority_level": "official_guidance",
+      "jurisdiction_code": "GLOBAL",
+      "version_label": "latest-2026-12-05",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "software_engineering"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-05",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "official subject reference"
+      }
+    },
+    {
+      "canonical_url": "https://csrc.nist.gov/pubs/sp/800/218/final",
+      "title": "Secure Software Development Framework (SSDF)",
+      "publisher": "NIST",
+      "source_type": "technical_standard",
+      "authority_level": "standards",
+      "jurisdiction_code": "US",
+      "version_label": "SP-800-218-v1.1",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "software_engineering",
+        "security_privacy"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-05",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "official subject reference"
+      }
+    },
+    {
+      "canonical_url": "https://www.nist.gov/itl/ai-risk-management-framework",
+      "title": "AI Risk Management Framework",
+      "publisher": "NIST",
+      "source_type": "official_guidance",
+      "authority_level": "official_guidance",
+      "jurisdiction_code": "US",
+      "version_label": "AI-RMF-1.0",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "ai_agent_engineering",
+        "security_privacy"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-05",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "official subject reference"
+      }
+    },
+    {
+      "canonical_url": "https://www.nist.gov/itl/ai-risk-management-framework/generative-artificial-intelligence",
+      "title": "Generative AI Profile",
+      "publisher": "NIST",
+      "source_type": "official_guidance",
+      "authority_level": "official_guidance",
+      "jurisdiction_code": "US",
+      "version_label": "NIST-AI-600-1",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "ai_agent_engineering",
+        "security_privacy"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-05",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "official subject reference"
+      }
+    },
+    {
+      "canonical_url": "https://www.nist.gov/cyberframework",
+      "title": "Cybersecurity Framework",
+      "publisher": "NIST",
+      "source_type": "technical_standard",
+      "authority_level": "standards",
+      "jurisdiction_code": "US",
+      "version_label": "CSF-2.0",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "security_privacy",
+        "operations_reliability"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-05",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "official subject reference"
+      }
+    },
+    {
+      "canonical_url": "https://www.postgresql.org/docs/current/",
+      "title": "PostgreSQL Documentation",
+      "publisher": "PostgreSQL Global Development Group",
+      "source_type": "official_documentation",
+      "authority_level": "official_guidance",
+      "jurisdiction_code": "GLOBAL",
+      "version_label": "current-2026-12-05",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "database_information",
+        "records_cataloging"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-05",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "official subject reference"
+      }
+    },
+    {
+      "canonical_url": "https://www.postgresql.org/docs/current/backup.html",
+      "title": "PostgreSQL Backup and Restore",
+      "publisher": "PostgreSQL Global Development Group",
+      "source_type": "official_documentation",
+      "authority_level": "official_guidance",
+      "jurisdiction_code": "GLOBAL",
+      "version_label": "current-2026-12-05",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "database_information",
+        "operations_reliability"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-05",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "official subject reference"
+      }
+    },
+    {
+      "canonical_url": "https://www.postgresql.org/docs/current/textsearch.html",
+      "title": "PostgreSQL Full Text Search",
+      "publisher": "PostgreSQL Global Development Group",
+      "source_type": "official_documentation",
+      "authority_level": "official_guidance",
+      "jurisdiction_code": "GLOBAL",
+      "version_label": "current-2026-12-05",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "database_information",
+        "records_cataloging"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-05",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "official subject reference"
+      }
+    },
+    {
+      "canonical_url": "https://ubuntu.com/server/docs",
+      "title": "Ubuntu Server Documentation",
+      "publisher": "Canonical",
+      "source_type": "official_documentation",
+      "authority_level": "official_guidance",
+      "jurisdiction_code": "GLOBAL",
+      "version_label": "current-2026-12-05",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "system_administration",
+        "cloud_server_operations"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-05",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "official subject reference"
+      }
+    },
+    {
+      "canonical_url": "https://www.freedesktop.org/software/systemd/man/latest/",
+      "title": "systemd Manual Pages",
+      "publisher": "freedesktop.org",
+      "source_type": "official_documentation",
+      "authority_level": "official_guidance",
+      "jurisdiction_code": "GLOBAL",
+      "version_label": "latest-2026-12-05",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "system_administration",
+        "operations_reliability"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-05",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "official subject reference"
+      }
+    },
+    {
+      "canonical_url": "https://nginx.org/en/docs/",
+      "title": "NGINX Documentation",
+      "publisher": "F5 / NGINX",
+      "source_type": "official_documentation",
+      "authority_level": "official_guidance",
+      "jurisdiction_code": "GLOBAL",
+      "version_label": "current-2026-12-05",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "cloud_server_operations",
+        "web_design"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-05",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "official subject reference"
+      }
+    },
+    {
+      "canonical_url": "https://letsencrypt.org/docs/",
+      "title": "Let's Encrypt Documentation",
+      "publisher": "Internet Security Research Group",
+      "source_type": "official_documentation",
+      "authority_level": "official_guidance",
+      "jurisdiction_code": "GLOBAL",
+      "version_label": "current-2026-12-05",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "cloud_server_operations",
+        "security_privacy"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-05",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "official subject reference"
+      }
+    },
+    {
+      "canonical_url": "https://www.rfc-editor.org/rfc/rfc791.html",
+      "title": "Internet Protocol (IPv4)",
+      "publisher": "IETF",
+      "source_type": "technical_standard",
+      "authority_level": "standards",
+      "jurisdiction_code": "GLOBAL",
+      "version_label": "RFC-791",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "networking"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-05",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "official subject reference"
+      }
+    },
+    {
+      "canonical_url": "https://www.rfc-editor.org/rfc/rfc8200.html",
+      "title": "Internet Protocol, Version 6 (IPv6)",
+      "publisher": "IETF",
+      "source_type": "technical_standard",
+      "authority_level": "standards",
+      "jurisdiction_code": "GLOBAL",
+      "version_label": "RFC-8200",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "networking"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-05",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "official subject reference"
+      }
+    },
+    {
+      "canonical_url": "https://www.rfc-editor.org/rfc/rfc1034.html",
+      "title": "Domain Names — Concepts and Facilities",
+      "publisher": "IETF",
+      "source_type": "technical_standard",
+      "authority_level": "standards",
+      "jurisdiction_code": "GLOBAL",
+      "version_label": "RFC-1034",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "networking"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-05",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "official subject reference"
+      }
+    },
+    {
+      "canonical_url": "https://www.rfc-editor.org/rfc/rfc2131.html",
+      "title": "Dynamic Host Configuration Protocol",
+      "publisher": "IETF",
+      "source_type": "technical_standard",
+      "authority_level": "standards",
+      "jurisdiction_code": "GLOBAL",
+      "version_label": "RFC-2131",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "networking"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-05",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "official subject reference"
+      }
+    },
+    {
+      "canonical_url": "https://www.arin.net/resources/",
+      "title": "ARIN Number Resource Policy and Operational Resources",
+      "publisher": "American Registry for Internet Numbers",
+      "source_type": "official_guidance",
+      "authority_level": "official_guidance",
+      "jurisdiction_code": "US",
+      "version_label": "accessed-2026-12-05",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "networking"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-05",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "official subject reference"
+      }
+    },
+    {
+      "canonical_url": "https://www.sba.gov/business-guide",
+      "title": "Business Guide",
+      "publisher": "U.S. Small Business Administration",
+      "source_type": "official_guidance",
+      "authority_level": "official_guidance",
+      "jurisdiction_code": "US",
+      "version_label": "accessed-2026-12-05",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "business_administration",
+        "customer_delivery"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-05",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "official subject reference"
+      }
+    },
+    {
+      "canonical_url": "https://www.irs.gov/publications/p583",
+      "title": "Starting a Business and Keeping Records",
+      "publisher": "Internal Revenue Service",
+      "source_type": "official_guidance",
+      "authority_level": "official_guidance",
+      "jurisdiction_code": "US",
+      "version_label": "Publication-583-2024-12",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "accounting_ledger",
+        "business_administration"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-05",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "official subject reference"
+      }
+    },
+    {
+      "canonical_url": "https://www.uspto.gov/patents/basics/patent-process-overview",
+      "title": "Patent Process Overview",
+      "publisher": "United States Patent and Trademark Office",
+      "source_type": "official_guidance",
+      "authority_level": "official_guidance",
+      "jurisdiction_code": "US",
+      "version_label": "accessed-2026-12-05",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "intellectual_property",
+        "law_compliance"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-05",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "official subject reference"
+      }
+    },
+    {
+      "canonical_url": "https://www.uspto.gov/trademarks/basics",
+      "title": "Trademark Basics",
+      "publisher": "United States Patent and Trademark Office",
+      "source_type": "official_guidance",
+      "authority_level": "official_guidance",
+      "jurisdiction_code": "US",
+      "version_label": "accessed-2026-12-05",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "intellectual_property",
+        "law_compliance"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-05",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "official subject reference"
+      }
+    },
+    {
+      "canonical_url": "https://www.copyright.gov/circs/circ61.pdf",
+      "title": "Circular 61: Copyright Registration of Computer Programs",
+      "publisher": "U.S. Copyright Office",
+      "source_type": "official_guidance",
+      "authority_level": "official_guidance",
+      "jurisdiction_code": "US",
+      "version_label": "Circular-61-accessed-2026-12-05",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "intellectual_property",
+        "software_engineering"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-05",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "official subject reference"
+      }
+    },
+    {
+      "canonical_url": "https://spdx.org/licenses/",
+      "title": "SPDX License List",
+      "publisher": "SPDX Project / Linux Foundation",
+      "source_type": "official_registry",
+      "authority_level": "official_guidance",
+      "jurisdiction_code": "GLOBAL",
+      "version_label": "SPDX-3.29-2026-09-16",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "intellectual_property",
+        "software_engineering"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-05",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "official subject reference"
+      }
+    },
+    {
+      "canonical_url": "https://opensource.org/licenses",
+      "title": "OSI Approved Licenses",
+      "publisher": "Open Source Initiative",
+      "source_type": "official_registry",
+      "authority_level": "official_guidance",
+      "jurisdiction_code": "GLOBAL",
+      "version_label": "accessed-2026-12-05",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "intellectual_property",
+        "software_engineering"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-05",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "official subject reference"
+      }
+    },
+    {
+      "canonical_url": "https://www.wipo.int/",
+      "title": "World Intellectual Property Organization",
+      "publisher": "WIPO",
+      "source_type": "official_guidance",
+      "authority_level": "official_guidance",
+      "jurisdiction_code": "GLOBAL",
+      "version_label": "accessed-2026-12-05",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "intellectual_property",
+        "law_compliance"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-05",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "official subject reference"
+      }
+    },
+    {
+      "canonical_url": "https://www.cisa.gov/securebydesign",
+      "title": "Secure by Design",
+      "publisher": "Cybersecurity and Infrastructure Security Agency",
+      "source_type": "official_guidance",
+      "authority_level": "official_guidance",
+      "jurisdiction_code": "US",
+      "version_label": "accessed-2026-12-05",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "security_privacy",
+        "software_engineering"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-05",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "official subject reference"
+      }
+    },
+    {
+      "canonical_url": "https://render.com/docs",
+      "title": "Render Documentation",
+      "publisher": "Render",
+      "source_type": "official_documentation",
+      "authority_level": "official_guidance",
+      "jurisdiction_code": "GLOBAL",
+      "version_label": "current-2026-12-05",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "cloud_server_operations",
+        "system_administration"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-05",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "official subject reference"
+      }
+    }
+  ]
+}
