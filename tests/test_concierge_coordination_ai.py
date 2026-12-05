@@ -183,7 +183,7 @@ class ConciergeCoordinationAITests(unittest.TestCase):
             "understanding": {"intent": "explain", "confidence": 0.8},
             "context_used": True
         }
-        with patch("greenco_conversation_ai.respond", return_value=consultation) as shared_ai:
+        with patch("greenco_conversation_ai._respond_base", return_value=consultation) as shared_ai:
             package = build_chat_package("Why did the chat stop?", history)
         shared_ai.assert_called_once_with(
             "Why did the chat stop?", conversation=history, current_path="/"
