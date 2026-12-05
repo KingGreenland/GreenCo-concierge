@@ -66,6 +66,88 @@ from program_creation_ai import ProgramRequestError, ProgramSafetyBlock, build_p
 
 STARTED_AT = time.time()
 VERSION = "0.8.10"
+
+_LAST_AI_STATUS_REPORT_AT = 0
+
+def register_runtime_ai_status():
+    """Seed known components and collect one self-report from each loaded module."""
+    try:
+        import greenco_ai_registry
+        greenco_ai_registry.register_core_components()
+        component_modules = (
+            "greenco_conversation_ai",
+            "greenco_reasoning_core",
+            "greenco_conversation_blend",
+            "concierge_coordination_ai",
+            "greenco_master_control",
+        )
+        for module_name in component_modules:
+            try:
+                module = __import__(module_name)
+                module.self_report()
+            except Exception as exc:
+                print("GreenCo AI self-report unavailable for %s: %s" % (module_name, type(exc).__name__))
+        service_name = os.environ.get("RENDER_SERVICE_NAME", "").strip()
+        if service_name == "greenco-concierge-evolution-test":
+            greenco_ai_registry.report_self_status("greenco-concierge-evolution-test", {
+                "operational_state": "idle",
+                "evolution_state": "new",
+                "implementation_state": "partially_functional",
+                "current_location": "Render service greenco-concierge-evolution-test / app.py",
+                "current_activity": "Test web process started; awaiting verified health request and chat round-trip.",
+                "evolution_notes": "Isolated test deployment, not a separate model or independent intelligence.",
+                "reported_by": "greenco-concierge-evolution-test",
+                "evidence": "Render service process startup on feature branch",
+            })
+        greenco_ai_registry.report_self_status("greenco-master-concierge", {
+            "operational_state": "idle",
+            "evolution_state": "evolving",
+            "implementation_state": "partially_functional",
+            "current_location": "app.py + greenco_conversation_ai.py; Render deployment context: " + (service_name or "unknown service"),
+            "current_activity": "Parent web application started; chat request execution is not proven by startup alone.",
+            "evolution_notes": "The production main-branch deployment and isolated feature-branch test deployment are separate release targets.",
+            "reported_by": "greenco-master-concierge",
+            "evidence": "Application startup self-report",
+        })
+        print("GreenCo AI self-registration completed")
+    except Exception as exc:
+        print("GreenCo AI self-registration deferred: %s" % type(exc).__name__)
+
+
+def report_deployment_health():
+    """Record a throttled positive health observation for the running web deployment."""
+    global _LAST_AI_STATUS_REPORT_AT
+    now = time.time()
+    if now - _LAST_AI_STATUS_REPORT_AT < 60:
+        return
+    _LAST_AI_STATUS_REPORT_AT = now
+    try:
+        import greenco_ai_registry
+        service_name = os.environ.get("RENDER_SERVICE_NAME", "").strip()
+        if service_name == "greenco-concierge-evolution-test":
+            greenco_ai_registry.report_self_status("greenco-concierge-evolution-test", {
+                "operational_state": "active",
+                "evolution_state": "new",
+                "implementation_state": "partially_functional",
+                "current_location": "https://greenco-concierge-evolution-test.onrender.com (Render service) / app.py",
+                "current_activity": "Responded to an HTTP health request; user chat round-trip remains a separate verification.",
+                "evolution_notes": "Isolated test deployment, not a separate model or independent intelligence.",
+                "reported_by": "greenco-concierge-evolution-test",
+                "evidence": "Successful /health request handled by this process",
+            })
+        greenco_ai_registry.report_self_status("greenco-master-concierge", {
+            "operational_state": "active",
+            "evolution_state": "evolving",
+            "implementation_state": "partially_functional",
+            "current_location": "app.py in Render service " + (service_name or "unknown service"),
+            "current_activity": "Web process successfully answered /health; this does not verify the Concierge chat UI or independent agent execution.",
+            "evolution_notes": "Production main-branch and isolated test-branch deployments must be evaluated separately.",
+            "reported_by": "greenco-master-concierge",
+            "evidence": "Successful /health request handled by this process",
+        })
+    except Exception as exc:
+        print("GreenCo deployment health self-report unavailable: %s" % type(exc).__name__)
+
 ROOT = Path(__file__).resolve().parent
 RATE_WINDOW_SECONDS = 600
 # Keep unrelated site APIs from exhausting one shared five-request allowance.
@@ -324,6 +406,24 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urlparse(self.path).path.rstrip("/") or "/"
+        if path == "/api/admin/ai-status":
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            try:
+                import greenco_ai_registry
+                greenco_ai_registry.ensure_schema()
+                self.json_response(200, {
+                    "ais": greenco_ai_registry.list_ais(limit=200),
+                    "events": greenco_ai_registry.list_events(limit=200),
+                    "status_semantics": "Self-reports are component claims; runtime health evidence is identified separately. Code presence does not prove independent execution."
+                })
+            except Exception:
+                self.json_response(503, {"error": "AI status register is temporarily unavailable"})
+            return
         artifact_match = re.fullmatch(r"/api/member/artifacts/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})", path)
         if path == "/api/member/artifacts" or artifact_match:
             if not self.same_origin_request():
@@ -1239,6 +1339,8 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/api/games/platforms":
             self.json_response(200, game_platforms.list_platforms())
         elif path in ("/health", "/api/status"):
+            if path == "/health":
+                report_deployment_health()
             storage_ready = intake_enabled()
             # Minimal read-only query; only a boolean is exposed, never connection details.
             db_connected = database.ping()
@@ -4002,6 +4104,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
+    register_runtime_ai_status()
     if os.environ.get("GREENCO_COORDINATOR_WORKER_ENABLED", "").strip().lower() == "true":
         worker = coordinator_work_orders.CoordinatorWorker(
             adapters=coordinator_work_orders.build_default_adapters()
