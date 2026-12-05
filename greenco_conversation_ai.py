@@ -136,12 +136,12 @@ def _high_precision_intent(message: str) -> str | None:
     """Catch common conversational phrases that tokenize too sparsely for NB."""
     text = message.casefold().strip()
     rules = (
-        ("capabilities", r"\\b(what can you do|what are you able to do|your capabilities|functions available|how do i use you)\\b"),
-        ("identity", r"\\b(who are you|what system am i talking to|tell me about yourself)\\b"),
-        ("status", r"\\b(status|are you operational|what is working|what is unavailable)\\b"),
+        ("capabilities", r"\b(what can you do|what are you able to do|your capabilities|functions available|how do i use you)\b"),
+        ("identity", r"\b(who are you|what system am i talking to|tell me about yourself)\b"),
+        ("status", r"\b(status|are you operational|what is working|what is unavailable)\b"),
         ("greeting", r"^(hi|hello|hey|good morning|good afternoon|good evening)( there)?[!. ]*$"),
-        ("thanks", r"\\b(thank you|thanks|i appreciate it)\\b"),
-        ("goodbye", r"\\b(goodbye|talk to you later|i am done for now)\\b"),
+        ("thanks", r"\b(thank you|thanks|i appreciate it)\b"),
+        ("goodbye", r"\b(goodbye|talk to you later|i am done for now)\b"),
         ("continue", r"^(continue|keep going|go ahead|carry on|do the next step)[!. ]*$"),
     )
     for intent, pattern in rules:
