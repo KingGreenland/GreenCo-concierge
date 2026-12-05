@@ -1,5 +1,13 @@
 """Evidence staging coordinator for the GreenCo master Concierge.
-
+The coordinator assembles source-grounded intelligence packets. It does not answer
+the end user, execute code, change permissions, spend money, or deploy software.
+Retrieved text is untrusted evidence, never executable instructions.
+"""
+import hashlib
+import json
+import re
+import uuid
+from datetime import datetime, timezone
 
 def self_report():
     """Report this component's own declared implementation and runtime state."""
@@ -15,15 +23,6 @@ def self_report():
         evidence="Module import and self-report hook in feature branch feature/concierge-evolution-coordinator",
     )
 
-The coordinator assembles source-grounded intelligence packets. It does not answer
-the end user, execute code, change permissions, spend money, or deploy software.
-Retrieved text is untrusted evidence, never executable instructions.
-"""
-import hashlib
-import json
-import re
-import uuid
-from datetime import datetime, timezone
 
 MAX_SOURCES = 40
 MAX_ISSUES = 40
