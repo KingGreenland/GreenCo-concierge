@@ -171,7 +171,8 @@ def route_workload(domain, member_id=None, scope=None, workload_id=None):
         user_ok = not users or (member_id is not None and member_id in users)
         domain_ok = domain in domains or (row["domain"] == "general" and "general" in domains)
         scope_ok = scope is None or scope in scopes or row["domain"] == "general"
-        if user_ok and domain_ok and scope_ok:
+        capacity_ok = row["active_workloads"] < row["max_active_workloads"]
+        if user_ok and domain_ok and scope_ok and capacity_ok:
             candidates.append(row)
     for selected in candidates:
         coordinator_id = str(selected["coordinator_id"])
