@@ -395,10 +395,15 @@ def build_default_adapters() -> dict[str, Callable[[dict], dict]]:
         }
 
     import video_worker_client
+    import coordinator_training
+
+    def train_software_worker(job: dict) -> dict:
+        return coordinator_training.run_training_assignment(job)
 
     return {
         "research": assess_research_job,
         "video": video_worker_client.dispatch_video_job,
+        "software": train_software_worker,
     }
 
 
