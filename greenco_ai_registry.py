@@ -372,7 +372,7 @@ CORE_AI_COMPONENTS = (
 
 
 def register_core_components():
-    """Seed known GreenCo AI components as unverified/unknown, without claiming they run."""
+    """Seed core identities without overwriting live state or mislabeling refreshes as creations."""
     ensure_schema()
     inserted = []
     with _database().connection() as conn:
@@ -382,9 +382,7 @@ def register_core_components():
                     (ai_id,name,role,working_as,domain,version,module_ref,capabilities,availability,availability_note)
                 VALUES (%s,%s,%s,%s,%s,%s,%s,%s::jsonb,'unknown',
                         'Catalogued from repository code; runtime availability not yet verified.')
-                ON CONFLICT (ai_id) DO UPDATE
-                    SET role=EXCLUDED.role, working_as=EXCLUDED.working_as,
-                        updated_at=NOW()
+                ON CONFLICT (ai_id) DO NOTHING
                 RETURNING ai_id
             """, (
                 item["ai_id"], item["name"], item["role"], item["working_as"],
@@ -395,7 +393,19 @@ def register_core_components():
                     INSERT INTO greenco_ai_registry_events
                         (ai_id,event_type,new_availability,note)
                     VALUES (%s,'created','unknown',
-                            'Initial code inventory entry; runtime availability not verified.')
+                            'Initial code inventory entry; runtime availability not yet verified.')
                 """, (item["ai_id"],))
                 inserted.append(item["ai_id"])
+            else:
+                # Refresh descriptive catalog fields only; preserve live reports and event history.
+                conn.execute("""
+                    UPDATE greenco_ai_registry
+                    SET name=%s, role=%s, working_as=%s, domain=%s, version=%s,
+                        module_ref=%s, capabilities=%s::jsonb, updated_at=NOW()
+                    WHERE ai_id=%s
+                """, (
+                    item["name"], item["role"], item["working_as"], item["domain"],
+                    item.get("version"), item["module_ref"], json.dumps(item["capabilities"]),
+                    item["ai_id"],
+                ))
     return {"registered": [item["ai_id"] for item in CORE_AI_COMPONENTS], "new_entries": inserted}
