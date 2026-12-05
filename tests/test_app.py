@@ -65,7 +65,7 @@ class ConciergeHTTPTests(unittest.TestCase):
 
     def test_health_is_degraded_when_database_is_up_but_master_registry_is_missing(self):
         with (
-            patch.object(app, "report_deployment_health"),
+            patch.object(app, "report_deployment_health", return_value=True),
             patch.object(app.database, "database_url", return_value="postgresql://configured"),
             patch.object(app.database, "ping", return_value=True),
             patch("greenco_ai_registry.get_ai", return_value=None),
@@ -79,6 +79,7 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertFalse(result["ready"])
         self.assertTrue(result["database_connected"])
         self.assertFalse(result["ai_registry_ready"])
+        self.assertFalse(result["ai_registry_write_ready"])
 
     def test_health_is_ready_when_database_and_master_registry_are_reachable(self):
         with (
@@ -96,6 +97,7 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertTrue(result["ready"])
         self.assertTrue(result["database_connected"])
         self.assertTrue(result["ai_registry_ready"])
+        self.assertTrue(result["ai_registry_write_ready"])
 
     def test_ai_status_log_requires_admin_authentication(self):
         with (
