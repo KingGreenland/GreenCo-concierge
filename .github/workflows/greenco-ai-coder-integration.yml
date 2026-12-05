@@ -33,6 +33,8 @@ jobs:
       - name: Test Creator to Coder to sandbox integration
         run: |
           python -m unittest discover -s tests -p "test_creator_coder_integration.py" -v
+          python -m unittest discover -s tests -p "test_creator_coder_service.py" -v
+          python -m unittest discover -s tests -p "test_master_program_creation.py" -v
           python -m unittest discover -s tests -p "test_program_studio_coder.py" -v
       - name: Run complete Concierge regression suite
         run: python -m unittest discover -s tests -v
