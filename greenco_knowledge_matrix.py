@@ -134,17 +134,22 @@ VALUES(%s::uuid,%s::uuid,%s,%s,%s,%s) ON CONFLICT(document_id,chunk_index) DO UP
     return {"document_id":did,"content_sha256":digest,"chunks_added":len(chunks)}
 
 def index_local_library():
-    ensure_schema(); out={"documents_seen":0,"documents_added":0,"chunks_added":0,"errors":[]}
-    if not KNOWLEDGE_DIR.exists(): return out
-    for path in sorted(KNOWLEDGE_DIR.glob("*.md")):
-        out["documents_seen"]+=1
-        try:
-            content=path.read_text(encoding="utf-8"); rel=path.relative_to(ROOT).as_posix()
-            url="https://github.com/KingGreenland/GreenCo-concierge/blob/feature/knowledge-matrix-build/"+rel
-            src=register_source(canonical_url=url,title=path.stem.replace("-"," ").replace("_"," "),publisher="GreenCo Global",source_type="internal_repository",license_status="internal",review_status="approved",version_label="working-tree",metadata={"repository_path":rel,"sha256":hashlib.sha256(content.encode()).hexdigest()})
-            result=ingest_document(src["source_id"],content,title=path.stem,metadata={"repository_path":rel})
-            out["documents_added"]+=1; out["chunks_added"]+=result["chunks_added"]
-        except Exception as exc: out["errors"].append({"path":path.name,"error_code":type(exc).__name__})
+    ensure_schema(); run_id=str(uuid.uuid4())
+    out={"run_id":run_id,"documents_seen":0,"documents_added":0,"chunks_added":0,"errors":[]}
+    with database.connection() as c:
+        c.execute("INSERT INTO knowledge_ingestion_runs(run_id,status) VALUES(%s::uuid,'running')",(run_id,))
+    if KNOWLEDGE_DIR.exists():
+        for path in sorted(KNOWLEDGE_DIR.glob("*.md")):
+            out["documents_seen"]+=1
+            try:
+                content=path.read_text(encoding="utf-8"); rel=path.relative_to(ROOT).as_posix()
+                url="https://github.com/KingGreenland/GreenCo-concierge/blob/feature/knowledge-matrix-build/"+rel
+                src=register_source(canonical_url=url,title=path.stem.replace("-"," ").replace("_"," "),publisher="GreenCo Global",source_type="internal_repository",license_status="internal",review_status="approved",version_label="working-tree",metadata={"repository_path":rel,"sha256":hashlib.sha256(content.encode()).hexdigest()})
+                result=ingest_document(src["source_id"],content,title=path.stem,metadata={"repository_path":rel})
+                out["documents_added"]+=1; out["chunks_added"]+=result["chunks_added"]
+            except Exception as exc: out["errors"].append({"path":path.name,"error_code":type(exc).__name__})
+    with database.connection() as c:
+        c.execute("UPDATE knowledge_ingestion_runs SET status=%s,documents_seen=%s,documents_added=%s,chunks_added=%s,error_code=%s,completed_at=NOW() WHERE run_id=%s::uuid",("partial" if out["errors"] else "completed",out["documents_seen"],out["documents_added"],out["chunks_added"],"ingestion_errors" if out["errors"] else None,run_id))
     return out
 
 def search(query,*,limit=5,jurisdiction_code=None):
