@@ -972,6 +972,15 @@ class Handler(BaseHTTPRequestHandler):
                 self.respond(200, "image/svg+xml", icon, no_store=True)
             except OSError:
                 self.respond(500, "text/plain", "Owner app icon unavailable", no_store=True)
+        elif path == "/dev-workspace":
+            if os.environ.get("GREENCO_DEV_WORKSPACE_ENABLED", "").strip().lower() != "true":
+                self.respond(404, "text/plain", "Development workspace is disabled", no_store=True)
+            else:
+                try:
+                    page = (ROOT / "dev-workspace.html").read_text(encoding="utf-8")
+                    self.respond(200, "text/html", page, no_store=True)
+                except OSError:
+                    self.respond(500, "text/plain", "Development workspace unavailable", no_store=True)
         elif path == "/admin":
             try:
                 page = (ROOT / "admin.html").read_text(encoding="utf-8")
