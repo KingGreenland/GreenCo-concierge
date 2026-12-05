@@ -146,3 +146,14 @@ Ten additional official source metadata records were added to the manifest, incr
 The bootstrap code was corrected so the Pennsylvania-specific `US-PA` jurisdiction is accepted when registering source metadata. A Pennsylvania legal/compliance retrieval smoke query was added. The original 21-case smoke suite had 20/21 passing in the prior checkpoint; the database-information case returned no result. The new Pennsylvania case has not yet been executed.
 
 **Important:** The new files and manifest changes are repository commits only. The target PostgreSQL matrix has not yet been re-indexed with them. Do not mark these new sections indexed or retrievable until the isolated test service has run the updated bootstrap and reports matching counts, zero indexing errors, and relevant source-backed retrieval results.
+
+
+## AI librarian draw integration checkpoint — 2026-12-05
+
+- All seven registered core AI IDs now have distinct, declared knowledge draw points marked available on demand through the librarian worker.
+- The worker adapter now exposes `agent_knowledge_draw`; missing coverage queues a research task when PostgreSQL is reachable.
+- External source metadata can be registered as pending/link-only. Research content ingestion requires an owner-approved work-order reference and a storage-permitting license state; stored material is linked to topic keys, passed through catalog classification, and recorded in the audit trail.
+- Added `knowledge/developer/ai-librarian-research-lifecycle.md` describing discovery, review, indexing, categorization, storage, retrieval and refresh.
+- Added unit assertions for draw availability, missing-coverage queueing, and research-ingestion approval/license/topic boundaries.
+- **Not yet verified:** latest changes have no reported CI runs; live PostgreSQL indexing, work-order dispatch, external research fetching, and end-to-end retrieval are not confirmed. The PR remains open and unmerged; no Render deployment or coordinator activation occurred.
+- **Important boundary:** Internet discovery/fetching is still a separate approved research step. The librarian stores external content only after review; it does not autonomously crawl arbitrary sites.
