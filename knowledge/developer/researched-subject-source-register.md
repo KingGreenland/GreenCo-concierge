@@ -289,3 +289,79 @@ A subject is not complete because it has a source list or a document. It must pa
 - Agent-specific test cases and measured retrieval quality for all seven core agents.
 
 No unsupported subject should be marked fully complete while these source gaps remain relevant to the work being attempted.
+
+
+## 15. Verified research additions — Pennsylvania, industrial safety, database operations, accessibility, and small-business security
+
+Research checked against official pages on 2026-12-05. These are source-backed summaries, not legal, engineering, or regulatory determinations for a specific facility.
+
+### Pennsylvania corporation administration
+
+- Pennsylvania's Department of State describes a Pennsylvania business corporation as a state-law legal entity and identifies Articles of Incorporation and a docketing statement as part of the formation filing path for a for-profit domestic corporation.
+- GreenCo's user-provided status as a Pennsylvania corporation must be verified against its actual filed records before any legal or tax workflow assumes a particular entity status, registered office, officers, tax accounts, or good standing.
+- Corporate filings, annual reports, registered office/agent obligations, tax registrations, local permits, and foreign qualification are distinct compliance tracks. A filing with one agency does not automatically satisfy the others.
+- Official starting point: https://www.pa.gov/agencies/dos/programs/business/types-of-filings-and-registrations/pennsylvania-business-corporations
+
+### Pennsylvania business tax registration
+
+- Pennsylvania Department of Revenue directs businesses to myPATH for Pennsylvania tax registration. The service lists multiple tax account types; the correct registrations depend on the entity's actual activities, employees, products, sales, and tax obligations.
+- A corporation's tax registrations are not a substitute for federal EIN, federal tax classification, local tax registration, employer accounts, or any product-specific licenses.
+- Do not infer sales-tax collection requirements solely from a website sale or a payment processor. Determine the actual product/service, nexus, exemptions, sourcing rules, and current state guidance with qualified tax support.
+- Official starting point: https://www.pa.gov/services/revenue/register-my-business-for-taxes
+
+### Pennsylvania industrial water permitting and federal NPDES
+
+- Pennsylvania DEP's clean-water permitting program states that the Clean Streams Law requires permits for proposed pollutant discharges to waters of the Commonwealth. Pennsylvania DEP administers the NPDES program under delegated authority.
+- DEP materials identify industrial process and non-process wastewater, certain industrial stormwater, sewage treatment discharges, and other categories as activities that may require NPDES coverage. Water Quality Management permits can apply to sewage/industrial-waste treatment or conveyance infrastructure and certain groundwater discharges.
+- EPA's NPDES guidance explains that point-source pollutant discharges to waters of the United States generally require NPDES authorization; discharges to municipal sanitary sewer systems instead require attention to municipal pretreatment and local authority requirements. Stormwater and other discharge scenarios require case-specific analysis.
+- Permit conditions may specify discharge limits, monitoring, sampling, reporting, and operating controls. A permit is facility- and discharge-specific; this guide cannot decide whether a hypothetical GreenCo site or process is covered.
+- Official sources:
+  - https://gis.dep.pa.gov/IRStorymap2020/pdfs/PermittingProgram.pdf
+  - https://www.epa.gov/npdes/npdes-permit-basics
+  - https://www.epa.gov/npdes/industrial-wastewater
+
+### Industrial machine guarding and hazardous-energy control
+
+- OSHA 29 CFR 1910.147 applies to covered servicing and maintenance where unexpected energization, startup, or release of stored energy could injure employees. It requires an energy-control program, machine-specific procedures where applicable, training, periodic inspections, and verification of isolation.
+- Energy sources can include electrical, mechanical, hydraulic, pneumatic, chemical, thermal, and other stored energy. A control-panel stop button is not itself an energy-isolating device under the regulation.
+- The sequence must be designed for the actual machine and hazards: prepare for shutdown, orderly shutdown, physically isolate energy sources, apply lockout/tagout, address stored energy, and verify isolation before work. Release and restart controls also require checks and employee notification.
+- Machine guarding under 29 CFR 1910.212 and other standards remains a separate obligation. A robot cell requires a task- and hazard-specific risk assessment, safeguarding design, validation, and qualified review; a generic software interlock is not a substitute for physical safeguards or required energy control.
+- Official sources:
+  - https://www.osha.gov/laws-regs/regulations/standardnumber/1910/1910.147
+  - https://www.osha.gov/etools/machine-guarding/introduction/general-requirements
+  - https://www.osha.gov/control-hazardous-energy/standards
+
+### PostgreSQL query planning and retrieval performance
+
+- PostgreSQL's EXPLAIN documentation describes how the planner chooses scans, joins, sorts, and other plan nodes. EXPLAIN output is evidence about the chosen plan, not a guarantee of production latency.
+- EXPLAIN ANALYZE executes the statement and adds profiling overhead; use it thoughtfully, especially for write statements or costly queries. Planner estimates depend on statistics, so ANALYZE and autovacuum health matter.
+- Full-text search supports parsing, query processing, ranking, highlighting, dictionaries, and indexes. A knowledge system should measure relevance and source provenance separately from raw database query speed.
+- For GreenCo, tune only from measured query patterns: inspect query plans, bound result count and excerpt size, keep indexes matched to the actual predicate/order, and record latency, rows scanned, and memory. Do not increase database load with repeated broad searches per conversation turn.
+- Official sources:
+  - https://www.postgresql.org/docs/current/textsearch.html
+  - https://www.postgresql.org/docs/current/using-explain.html
+  - https://www.postgresql.org/docs/current/indexes.html
+
+### WCAG 2.2 and accessible website acceptance
+
+- W3C identifies WCAG 2.2 as the latest WCAG 2 standard and recommends adopting the latest version as a conformance target. WCAG 2.2 adds success criteria including focus visibility, target size, dragging alternatives, consistent help, redundant entry, and accessible authentication.
+- GreenCo's web acceptance suite should test keyboard navigation, focus not obscured, target size, accessible authentication, labels and errors, non-text alternatives, contrast, reflow, and screen-reader semantics. A page that passes an automated scanner is not thereby certified conformant.
+- Official sources:
+  - https://www.w3.org/TR/WCAG22/
+  - https://www.w3.org/WAI/standards-guidelines/wcag/
+
+### Small-business cybersecurity current reference
+
+- NIST CSWP 50, published November 2, 2026, is a small-business cybersecurity guide tailored to non-employer firms and based on the NIST Cybersecurity Framework 2.0. NIST notes that implementation depends on sector, size, resources, contractual terms, and regulatory requirements.
+- This is especially useful as a plain-language maturity path, but it is not a substitute for a threat model, security testing, or sector-specific obligations.
+- Official source: https://csrc.nist.gov/pubs/cswp/50/small-business-cybersecurity-non-employer-firms/final
+
+### Patent provisional timing reminder
+
+- USPTO explains that a provisional application is not examined and automatically abandons 12 months after its filing date. A later nonprovisional filing must be made within the applicable 12-month period to claim the benefit of the provisional, and the later claims receive that benefit only where the provisional adequately supports the claimed subject matter.
+- A provisional filing does not itself establish that an invention is patentable, guarantee a patent, or replace counsel's advice on disclosure, inventorship, ownership, foreign filing, and deadlines.
+- Official source: https://www.uspto.gov/patents/basics/apply
+
+### Source status
+
+All URLs in this section are registered as external source metadata only. Unless a separate ingestion record says otherwise, no external full-text body has been copied into the GreenCo database. This section is an original summary and points back to official sources for verification.
