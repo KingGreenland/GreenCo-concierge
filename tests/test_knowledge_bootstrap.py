@@ -16,6 +16,12 @@ class KnowledgeBootstrapTests(unittest.TestCase):
         with patch.dict(os.environ, {"RENDER_SERVICE_ID": bootstrap.TEST_SERVICE_ID, "GREENCO_KNOWLEDGE_BOOTSTRAP": "false"}):
             self.assertIsNone(bootstrap.run_if_enabled())
 
+    def test_maintenance_loop_requires_test_service_and_explicit_switch(self):
+        with patch.dict(os.environ, {"RENDER_SERVICE_ID": "production", "GREENCO_KNOWLEDGE_MAINTENANCE_ENABLED": "true"}):
+            self.assertFalse(bootstrap.start_maintenance_loop())
+        with patch.dict(os.environ, {"RENDER_SERVICE_ID": bootstrap.TEST_SERVICE_ID, "GREENCO_KNOWLEDGE_MAINTENANCE_ENABLED": "false"}):
+            self.assertFalse(bootstrap.start_maintenance_loop())
+
     def test_bootstrap_runs_only_after_database_readiness(self):
         database = types.SimpleNamespace(database_url=lambda: "configured", ping=lambda: True)
         matrix = types.SimpleNamespace(
