@@ -243,6 +243,7 @@ class Handler(BaseHTTPRequestHandler):
                 "configured": bool(os.environ.get("OPENAI_API_KEY", "").strip()) and database.ping(),
                 "database_connected": database.ping(),
                 "provider_configured": bool(os.environ.get("OPENAI_API_KEY", "").strip()),
+                "enabled": os.environ.get("CHAT_ENABLED", "").strip().lower() == "true",
             })
         elif path == "/business-development":
             # Tier 2 is a separate identity boundary. The existing owner/admin
@@ -473,7 +474,9 @@ class Handler(BaseHTTPRequestHandler):
                 "uptime_seconds": int(time.time() - STARTED_AT),
                 "database_connected": db_connected,
                 "capabilities": {
-                    "website": True, "responsive_navigation": True,
+                    "website": True, "responsive_navigation": True, "chat_interface": True,
+                    "chat_enabled": os.environ.get("CHAT_ENABLED", "").strip().lower() == "true",
+                    "chat_provider_configured": bool(os.environ.get("OPENAI_API_KEY", "").strip()),
                     "service_details": True, "inquiry_draft": True,
                     "inquiry_storage": storage_ready,
                     "admin_queue": storage_ready and owner_auth.configured(),
