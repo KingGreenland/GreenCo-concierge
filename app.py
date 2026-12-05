@@ -46,6 +46,7 @@ import business_operations
 import creator_agent
 import creator_integrations
 import model_gateway
+import temporary_concierge_access
 import fix_coding_ai
 import sandbox_runner
 import plant_marketplace
@@ -648,6 +649,34 @@ class Handler(BaseHTTPRequestHandler):
                 self.member_json_response(200, {"tasks": database.list_concierge_tasks(member_id)})
             except Exception:
                 self.member_json_response(503, {"error": "Your task list is temporarily unavailable"})
+            return
+        if path in ("/temporary-concierge", "/temporary-concierge.html"):
+            if not temporary_concierge_access.enabled():
+                self.respond(503, "text/plain", "Temporary development chat is disabled", no_store=True)
+                return
+            try:
+                page = (ROOT / "temporary-concierge.html").read_text(encoding="utf-8")
+                self.respond(200, "text/html", page, no_store=True)
+            except OSError:
+                self.respond(500, "text/plain", "Temporary development chat is unavailable", no_store=True)
+            return
+        if path == "/api/temporary-concierge/status":
+            if not self.same_origin_request() or not self.secure_transport_request():
+                self.json_response(403, {"error": "Temporary chat access requires same-origin HTTPS"})
+                return
+            supplied = self.headers.get("Authorization", "")
+            token = supplied[7:] if supplied.startswith("Bearer ") else ""
+            if not temporary_concierge_access.authorized(token):
+                self.json_response(401, {"error": "Temporary chat access was not accepted"})
+                return
+            provider = model_gateway.provider_status()
+            self.json_response(200, {
+                "connected": True,
+                "model_ready": bool(provider.get("configured")),
+                "chat_scope": "development_clone_master_concierge_only",
+                "history_persistence": False,
+                "admin_actions_enabled": False
+            })
             return
         if path in ("/concierge-chat", "/concierge-chat.html"):
             try:
@@ -1854,6 +1883,68 @@ class Handler(BaseHTTPRequestHandler):
                         self.member_json_response(200, {"task": task})
             except Exception:
                 self.member_json_response(503, {"error": "Task storage is temporarily unavailable"})
+            return
+        if path == "/api/temporary-concierge/chat":
+            if not self.same_origin_request() or not self.secure_transport_request():
+                self.json_response(403, {"error": "Temporary chat access requires same-origin HTTPS"})
+                return
+            supplied = self.headers.get("Authorization", "")
+            token = supplied[7:] if supplied.startswith("Bearer ") else ""
+            if not temporary_concierge_access.authorized(token):
+                self.json_response(401, {"error": "Temporary chat access was not accepted"})
+                return
+            if rate_limited(self.client_address[0], bucket_name="temporary-concierge-chat", maximum=8):
+                self.json_response(429, {"error": "Temporary chat message limit reached; please wait"})
+                return
+            try:
+                payload = self.read_json(12000)
+                if not isinstance(payload, dict):
+                    self.json_response(400, {"error": "A valid concierge message is required"})
+                    return
+                workload_started = time.monotonic()
+                coordination_package = concierge_coordination_ai.build_chat_package(
+                    payload.get("message", ""), payload.get("history", [])
+                )
+                coordinator_assignment = concierge_coordination_ai.route_workload(
+                    "member_support", member_id=None,
+                    workload_id=coordination_package["package_id"]
+                )
+                try:
+                    reply = model_gateway.generate_concierge_reply(
+                        payload, coordination_package=coordination_package
+                    )
+                except (model_gateway.ModelNotConfigured, model_gateway.ModelGatewayError):
+                    if coordinator_assignment.get("assigned"):
+                        coordinator_governance.finish_workload(
+                            coordinator_assignment["lease_id"], "failed",
+                            latency_ms=max(0, int((time.monotonic() - workload_started) * 1000)),
+                            error_code="temporary_master_model_gateway_unavailable"
+                        )
+                    raise
+                if coordinator_assignment.get("assigned"):
+                    coordinator_governance.finish_workload(
+                        coordinator_assignment["lease_id"], "completed",
+                        latency_ms=max(0, int((time.monotonic() - workload_started) * 1000))
+                    )
+                reply["coordination"] = {
+                    "package_id": coordination_package["package_id"],
+                    "status": coordination_package["status"],
+                    "source_count": coordination_package["executive_brief"]["source_count"],
+                    "ephemeral": True,
+                    "coordinator_assignment": coordinator_assignment,
+                    "master_remains_final_answer_authority": True
+                }
+                self.json_response(200, reply)
+            except concierge_coordination_ai.CoordinationError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except PermissionError as exc:
+                self.json_response(403, {"error": str(exc)})
+            except model_gateway.ModelNotConfigured as exc:
+                self.json_response(503, {"error": str(exc)})
+            except model_gateway.ModelGatewayError as exc:
+                self.json_response(502, {"error": str(exc)})
+            except Exception:
+                self.json_response(503, {"error": "Temporary concierge service is unavailable"})
             return
         if path == "/api/member/concierge/chat":
             if not self.same_origin_request():
