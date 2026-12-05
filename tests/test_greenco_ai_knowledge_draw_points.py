@@ -23,6 +23,19 @@ class AgentKnowledgeDrawPointTests(unittest.TestCase):
             self.assertEqual(point["ai_id"], ai_id)
             self.assertTrue(point["topics"])
             self.assertTrue(point["starter_queries"])
+            self.assertEqual(point["knowledge_state"], "available_on_demand_through_librarian_worker")
+
+    def test_missing_knowledge_is_queued_for_librarian_when_database_is_available(self):
+        fake_database = types.SimpleNamespace(database_url=lambda: "postgres://test", ping=lambda: True)
+        fake_matrix = types.SimpleNamespace(
+            search=lambda *args, **kwargs: [],
+            create_research_task=lambda *args, **kwargs: {"task_id": "research-1", "status": "queued"},
+        )
+        with patch.dict(sys.modules, {"database": fake_database, "greenco_knowledge_matrix": fake_matrix}):
+            result = draw.get_agent_knowledge("greenco-master-concierge", "uncovered specialist topic")
+        self.assertEqual(result["availability"], "on_demand")
+        self.assertEqual(result["research_status"], "queued_for_librarian")
+        self.assertEqual(result["research_task"]["task_id"], "research-1")
 
     def test_unknown_agent_fails_closed(self):
         with self.assertRaises(draw.UnknownAgentDrawPoint):
