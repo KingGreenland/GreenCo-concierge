@@ -23,6 +23,7 @@ class FixCodingAITests(unittest.TestCase):
             "file_manifest": ["main.py"]
         })
         self.assertTrue(any(x["code"] == "EMPTY_IMPLEMENTATION" for x in result["findings"]))
+        self.assertFalse(any(x["code"] == "MISSING_FINAL_NEWLINE" for x in result["findings"]))
 
     def test_clean_source_is_not_claimed_as_runtime_verified(self):
         result = fix_coding_ai.review_source({
