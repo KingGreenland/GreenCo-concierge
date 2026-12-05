@@ -71,6 +71,14 @@ class ConciergeApiTests(unittest.TestCase):
         self.assertEqual(result["status"], "restricted")
         self.assertEqual(result["actions"], [])
 
+    def test_standalone_concierge_page_is_served(self):
+        status, body, headers = self.request("/concierge")
+        self.assertEqual(status, 200)
+        self.assertIn("GreenCo Concierge", body)
+        self.assertIn('id="messages"', body)
+        self.assertIn("/api/concierge/command", body)
+        self.assertIn("no-store", headers.get("Cache-Control", ""))
+
 
 if __name__ == "__main__":
     unittest.main()

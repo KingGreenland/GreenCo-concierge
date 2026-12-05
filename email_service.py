@@ -19,7 +19,6 @@ from email.utils import parseaddr
 MAX_SUBJECT_LENGTH = 180
 MAX_BODY_LENGTH = 12000
 MAX_RECIPIENT_LENGTH = 254
-EMAIL_RE = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
 
 
 class EmailValidationError(ValueError):
@@ -35,10 +34,37 @@ def _single_line(value, field, maximum):
     return value
 
 
+def _valid_email_address(address):
+    """Validate one ASCII email address using bounded, linear-time checks."""
+    if not isinstance(address, str) or len(address) > MAX_RECIPIENT_LENGTH:
+        return False
+    if address.count("@") != 1:
+        return False
+    local, domain = address.split("@", 1)
+    if (not local or len(local) > 64 or local.startswith(".") or
+            local.endswith(".") or ".." in local):
+        return False
+    allowed = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.!#$%&'*+/=?^_`{|}~-")
+    if any(ch not in allowed for ch in local):
+        return False
+    if not domain or len(domain) > 253 or "." not in domain:
+        return False
+    labels = domain.split(".")
+    if len(labels) < 2:
+        return False
+    for label in labels:
+        if (not label or len(label) > 63 or label.startswith("-") or
+                label.endswith("-")):
+            return False
+        if any(not (ch.isascii() and (ch.isalnum() or ch == "-")) for ch in label):
+            return False
+    return len(labels[-1]) >= 2
+
+
 def validate_recipient(value):
     recipient = _single_line(value, "Recipient", MAX_RECIPIENT_LENGTH)
     display, address = parseaddr(recipient)
-    if display or address != recipient or not EMAIL_RE.fullmatch(address):
+    if display or address != recipient or not _valid_email_address(address):
         raise EmailValidationError("Enter one valid recipient email address.")
     return address
 

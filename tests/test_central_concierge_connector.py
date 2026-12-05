@@ -129,16 +129,21 @@ class CentralConnectorTests(unittest.TestCase):
         self.assertEqual([], opener.requests)
 
     def test_send_message_rejects_unhashable_message_type(self):
-        connector = self.connector()
+        opener = FakeOpener()
+        connector = CentralConciergeConnector(
+            "https://plant.example.com", TOKEN,
+            allowed_hosts={"plant.example.com"}, opener=opener,
+        )
         message = {
-            "message_id": str(uuid.uuid4()),
+            "message_id": "55555555-5555-4555-8555-555555555555",
             "message_type": [],
             "reference_id": "ref-1",
             "summary": "Review request",
             "requested_action": "Return a proposal",
         }
-        with self.assertRaises(connector_module.ConnectorError):
-            connector.send_message(self.company_id, self.concierge_id, message)
+        with self.assertRaises(ConnectorError):
+            connector.send_message(COMPANY, CONCIERGE, message)
+        self.assertEqual([], opener.requests)
 
     def test_poll_and_ack_use_signed_get_and_post(self):
         opener = FakeOpener({"messages": [{"message_id": "33333333-3333-4333-8333-333333333333", "summary": "Quote ready"}]})

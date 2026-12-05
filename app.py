@@ -197,7 +197,7 @@ def start_program_sandbox_job(run_id, owner_email, artifact_id, source_text):
 class Handler(BaseHTTPRequestHandler):
     def respond(self, status, content_type, body, no_store=False):
         request_path = urlparse(self.path).path
-        private_pages = {"/admin", "/admin/complaints", "/ip-clearance", "/concierge-widget", "/emergency-call", "/member"}
+        private_pages = {"/admin", "/admin/complaints", "/ip-clearance", "/concierge", "/concierge-widget", "/emergency-call", "/member"}
         if content_type == "text/html" and request_path not in private_pages and "</body>" in body:
             body = body.replace(
                 "</body>",
@@ -812,12 +812,18 @@ class Handler(BaseHTTPRequestHandler):
                 self.respond(200, "text/html", page, no_store=True)
             except OSError:
                 self.respond(500, "text/plain", "Emergency call handoff page unavailable", no_store=True)
+        elif path == "/concierge":
+            try:
+                page = (ROOT / "concierge.html").read_text(encoding="utf-8")
+                self.respond(200, "text/html", page, no_store=True)
+            except OSError:
+                self.respond(500, "text/plain", "Concierge interface unavailable", no_store=True)
         elif path == "/concierge-widget":
             try:
                 page = (ROOT / "concierge-widget.html").read_text(encoding="utf-8")
                 self.respond(200, "text/html", page, no_store=True)
             except OSError:
-                self.respond(500, "text/plain", "Concierge interface unavailable", no_store=True)
+                self.respond(500, "text/plain", "Concierge widget unavailable", no_store=True)
         elif path in ("/business-operations", "/business-operations.html"):
             try:
                 page = (ROOT / "business-operations.html").read_text(encoding="utf-8")
