@@ -891,6 +891,11 @@ class ConciergeHTTPTests(unittest.TestCase):
             patch.object(Handler, "same_origin_request", return_value=True),
             patch.object(Handler, "member_id", return_value="member-test"),
             patch.object(app.member_accounts, "initialize"),
+            patch.object(app.coordinator_governance, "route_workload", return_value={
+                "assigned": True, "coordinator_id": "00000000-0000-0000-0000-000000000001",
+                "workload_id": "test-package", "master_retains_authority": True
+            }) as route_workload,
+            patch.object(app.coordinator_governance, "record_performance") as record_performance,
             patch.object(app.model_gateway, "generate_concierge_reply", return_value=expected) as generate,
             patch("app.rate_limited", return_value=False),
         ):
@@ -901,6 +906,10 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertTrue(result["coordination"]["ephemeral"])
         self.assertEqual(result["coordination"]["source_count"], 2)
         self.assertEqual(generate.call_args.kwargs["coordination_package"]["scope"], "member_concierge_chat")
+        route_workload.assert_called_once()
+        self.assertEqual(route_workload.call_args.kwargs["member_id"], "member-test")
+        self.assertTrue(result["coordination"]["master_remains_final_answer_authority"])
+        record_performance.assert_called_once()
 
     def test_admin_can_run_coordinator_with_specialist_handoff(self):
         package = {"package_id": "coord-test", "kind": "greenco_master_concierge_intelligence_package"}
