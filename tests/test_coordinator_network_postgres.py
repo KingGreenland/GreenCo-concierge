@@ -43,6 +43,24 @@ class CoordinatorNetworkPostgresTests(unittest.TestCase):
         self.assertEqual(result["status"], "created")
         child_id = result["coordinator"]["coordinator_id"]
         self.assertEqual(result["runtime_mode"], "logical_shared_process")
+        self.assertEqual(result["activation_status"], "paused_pending_training_validation_and_master_commit")
+        self.assertEqual(result["coordinator"]["status"], "paused")
+        with database.connection() as conn:
+            candidate = conn.execute(
+                "SELECT status FROM concierge_coordinator_nodes WHERE coordinator_id=%s",
+                (child_id,),
+            ).fetchone()
+        self.assertEqual(candidate["status"], "paused")
+
+        committed = concierge_coordination_ai.commit_child_coordinator(
+            child_id, "master_concierge", {
+                "training_complete": True,
+                "validation_suite_passed": True,
+                "capacity_report": self.capacity(),
+            }
+        )
+        self.assertEqual(committed["status"], "committed")
+        self.assertEqual(committed["coordinator"]["status"], "active")
 
         network = concierge_coordination_ai.evaluate_coordination_network()
         self.assertEqual(network["coordinator_count"], 2)
