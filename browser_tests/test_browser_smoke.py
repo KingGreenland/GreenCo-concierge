@@ -293,7 +293,7 @@ class BrowserSmokeTests(unittest.TestCase):
         def chat(route):
             calls["count"] += 1
             route.fulfill(status=200, content_type="application/json", body=json.dumps({
-                "message": "I can help with that.", "provider": "greenco_local",
+                "message": "Reply " + str(calls["count"]), "provider": "greenco_local",
                 "external_model_calls": 0, "conversation_persisted": False,
             }))
         self.page.route("**/api/member/concierge/chat", chat)
@@ -304,7 +304,7 @@ class BrowserSmokeTests(unittest.TestCase):
         self.assertEqual(calls["count"], 0)
         self.page.locator("#public-data-consent").check()
         self.page.get_by_role("button", name="Send message").click()
-        expect(self.page.locator("#messages")).to_contain_text("I can help with that.", timeout=5000)
+        expect(self.page.locator("#messages")).to_contain_text("Reply 1", timeout=5000)
         self.assertEqual(calls["count"], 1)
         self.assertFalse(self.page.locator("#public-data-consent").is_checked())
         self.assertFalse(self.page.locator("#provider-consent").count())
@@ -315,6 +315,7 @@ class BrowserSmokeTests(unittest.TestCase):
         self.page.locator("#public-data-consent").check()
         self.page.get_by_role("button", name="Send message").click()
         self.assertEqual(calls["count"], 2)
+        expect(self.page.locator("#messages")).to_contain_text("Reply 2", timeout=5000)
         self.assertFalse(self.page.locator("#public-data-consent").is_checked())
 
     def test_health_and_status_endpoints_are_available(self):
