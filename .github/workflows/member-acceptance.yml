@@ -71,5 +71,9 @@ jobs:
         run: python -m unittest discover -s tests -p 'test_member_artifacts_postgres.py' -v
       - name: Run PostgreSQL coordinator governance tests
         run: python -m unittest discover -s tests -p 'test_coordinator_governance_postgres.py' -v
+      - name: Run PostgreSQL AI registry persistence tests
+        run: python -m unittest discover -s tests -p 'test_greenco_ai_registry_postgres.py' -v
+      - name: Run PostgreSQL coordinator work-order capability tests
+        run: python -m unittest discover -s tests -p 'test_coordinator_work_orders_postgres.py' -v
       - name: Run member acceptance scenarios
         run: python -m unittest discover -s browser_acceptance -v
