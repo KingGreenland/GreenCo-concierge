@@ -1539,6 +1539,35 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(200, {"coordinator_control": coordinator_worker_control_status(),
                                          "message": "Coordinator deactivated; no new work will be claimed. Any current job may finish."})
             return
+        if path == "/api/admin/coordination/work-orders/approve":
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            if not database.database_url():
+                self.json_response(503, {"error": "Coordinator work-order database is not configured"})
+                return
+            if rate_limited(self.client_address[0], bucket_name="coordination-work-order-approval", maximum=10):
+                self.json_response(429, {"error": "Work-order approval limit reached"})
+                return
+            payload = self.read_json(2000)
+            if not isinstance(payload, dict) or not isinstance(payload.get("work_order_id"), str):
+                self.json_response(400, {"error": "A work_order_id is required"})
+                return
+            try:
+                approved = coordinator_work_orders.PostgresWorkOrderStore().approve(payload["work_order_id"])
+                if not approved:
+                    self.json_response(404, {"error": "No approval-blocked work order matched that ID"})
+                else:
+                    self.json_response(200, {"approved": True, "work_order_id": payload["work_order_id"],
+                                             "message": "Work order approved and queued; execution still requires an active worker."})
+            except coordinator_work_orders.WorkOrderError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception:
+                self.json_response(503, {"error": "Work-order approval could not be recorded"})
+            return
         if path == "/api/admin/coordination/work-orders":
             if not self.same_origin_request():
                 self.json_response(403, {"error": "Cross-origin request rejected"})
