@@ -148,8 +148,8 @@ def create_category(title: str, *, parent_slug: str | None = None, description: 
             (parent_id, _slug(title)),
         ).fetchone()
         if existing:
-            conn.execute("UPDATE knowledge_catalog_nodes SET title=%s,description=%s,updated_at=NOW() WHERE node_id=%s::uuid",
-                         (title.strip(), description, existing["node_id"]))
+            conn.execute("UPDATE knowledge_catalog_nodes SET title=%s,description=%s,status=%s,updated_at=NOW() WHERE node_id=%s::uuid",
+                         (title.strip(), description, "active" if approve else existing["status"], existing["node_id"]))
             row = dict(existing, title=title.strip())
         else:
             row = conn.execute(
@@ -304,8 +304,10 @@ def scan_files() -> dict:
             if any(row["relative_path"].startswith(root.relative_to(ROOT).as_posix() + "/") for root in MANAGED_ROOTS) and row["relative_path"] not in seen:
                 conn.execute("UPDATE knowledge_file_registry SET file_status='missing' WHERE file_id=%s::uuid", (row["file_id"],))
                 _event(conn, "file_missing", row["relative_path"], {}, "warning")
+        # Recompute duplicate flags from the current scan so changed files can recover.
+        conn.execute("UPDATE knowledge_file_registry SET file_status='indexed',duplicate_of=NULL WHERE file_status='duplicate'")
         duplicates = conn.execute(
-            "SELECT sha256,COUNT(*) AS n FROM knowledge_file_registry WHERE file_status IN ('indexed','duplicate') "
+            "SELECT sha256,COUNT(*) AS n FROM knowledge_file_registry WHERE file_status='indexed' "
             "GROUP BY sha256 HAVING COUNT(*)>1"
         ).fetchall()
         for group in duplicates:
