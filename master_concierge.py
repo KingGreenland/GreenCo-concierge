@@ -352,8 +352,9 @@ def orchestrate(message: str, concierge_result: dict, *, research_evidence=None)
     if not isinstance(research_evidence, list) or len(research_evidence) > 20:
         raise MasterOrchestrationError("Research evidence must be a list of at most 20 items.")
     for item in research_evidence:
-        if not isinstance(item, dict) or not isinstance(item.get("summary", ""), str):
-            raise MasterOrchestrationError("Each research evidence item must be a structured summary.")
+        if (not isinstance(item, dict) or not isinstance(item.get("summary"), str)
+                or not item.get("summary", "").strip()):
+            raise MasterOrchestrationError("Each research evidence item must include a non-empty structured summary.")
         if len(item.get("summary", "")) > MAX_FINDING_CHARS:
             raise MasterOrchestrationError("A research evidence summary exceeds the size limit.")
         for field in ("claim_key", "claim_value"):
