@@ -15,4 +15,4 @@ jobs:
         with:
           python-version: "3.12"
       - name: Run conversation engine tests
-        run: python -m unittest discover -s tests -p 'test_greenco_conversation_ai.py' -v
+        run: python -m unittest discover -s tests -p 'test_greenco_*.py' -v
