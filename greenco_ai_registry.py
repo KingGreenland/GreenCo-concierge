@@ -240,6 +240,22 @@ def list_events(ai_id=None, limit=200):
 
 CORE_AI_COMPONENTS = (
     {
+        "ai_id": "greenco-master-concierge",
+        "name": "GreenCo Master Concierge",
+        "role": "Primary GreenCo user-facing concierge and authority owner",
+        "domain": "operations",
+        "module_ref": "app.py + greenco_conversation_ai.py",
+        "capabilities": ["user_conversation", "request_intake", "master_control", "coordination_fallback"],
+    },
+    {
+        "ai_id": "greenco-concierge-evolution-test",
+        "name": "GreenCo Concierge Evolution Test",
+        "role": "Isolated test deployment of the Concierge for development and verification",
+        "domain": "testing",
+        "module_ref": "Render service greenco-concierge-evolution-test",
+        "capabilities": ["isolated_chat_testing", "deployment_verification"],
+    },
+    {
         "ai_id": "greenco-conversation-ai",
         "name": "GreenCo Conversation AI",
         "role": "GreenCo-owned conversational intent and response engine",
