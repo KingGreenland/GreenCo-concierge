@@ -45,7 +45,7 @@ class CoderTests(unittest.TestCase):
     def test_sandbox_runs_fail_closed_when_docker_is_missing(self):
         sandbox = DockerSandbox(image="python:3.12@sha256:" + "a"*64, docker_binary="/no/such/docker")
         report = sandbox.verify({"a.py": "print(1)"}, ("python a.py",))
-        self.assertTrue(report.isolated)
+        self.assertFalse(report.isolated)
         self.assertFalse(report.tests_passed)
         self.assertEqual(report.test_results[0].exit_code, 127)
         self.assertTrue(report.security_passed)
