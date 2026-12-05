@@ -33,7 +33,31 @@ _INITIALIZED_DATABASE_URL = None
 _INITIALIZE_ADVISORY_KEY = 741092813
 
 
+_SCHEMA_LOCK = threading.Lock()
+_SCHEMA_READY_URL = None
+_SCHEMA_ADVISORY_KEY = 741092816
+
+
 def initialize():
+    """Initialize business project schema once per process and serialize DDL across instances."""
+    global _SCHEMA_READY_URL
+    current_url = database.database_url()
+    if _SCHEMA_READY_URL == current_url:
+        return
+    with _SCHEMA_LOCK:
+        if _SCHEMA_READY_URL == current_url:
+            return
+        database.initialize_once()
+        with database.connection() as lock_conn:
+            lock_conn.execute("SELECT pg_advisory_lock(%s)", (_SCHEMA_ADVISORY_KEY,))
+            try:
+                _initialize_unlocked()
+            finally:
+                lock_conn.execute("SELECT pg_advisory_unlock(%s)", (_SCHEMA_ADVISORY_KEY,))
+        _SCHEMA_READY_URL = current_url
+
+
+def _initialize_unlocked():
     """Create business project tables once per process and serialize DDL across instances."""
     global _INITIALIZED_DATABASE_URL
     current_url = database.database_url()
