@@ -143,9 +143,14 @@ def index_local_library():
             out["documents_seen"]+=1
             try:
                 content=path.read_text(encoding="utf-8"); rel=path.relative_to(ROOT).as_posix()
-                url="https://github.com/KingGreenland/GreenCo-concierge/blob/feature/knowledge-matrix-build/"+rel
+                url="https://github.com/KingGreenland/GreenCo-concierge/blob/feature/concierge-evolution-coordinator/"+rel
                 src=register_source(canonical_url=url,title=path.stem.replace("-"," ").replace("_"," "),publisher="GreenCo Global",source_type="internal_repository",license_status="internal",review_status="approved",version_label="working-tree",metadata={"repository_path":rel,"sha256":hashlib.sha256(content.encode()).hexdigest()})
                 result=ingest_document(src["source_id"],content,title=path.stem,metadata={"repository_path":rel})
+                try:
+                    import greenco_knowledge_catalog
+                    greenco_knowledge_catalog.classify_document(result["document_id"], content)
+                except Exception as exc:
+                    out["errors"].append({"path":path.name,"error_code":"catalog_"+type(exc).__name__})
                 out["documents_added"]+=1; out["chunks_added"]+=result["chunks_added"]
             except Exception as exc: out["errors"].append({"path":path.name,"error_code":type(exc).__name__})
     with database.connection() as c:
