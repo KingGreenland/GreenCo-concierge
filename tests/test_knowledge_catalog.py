@@ -30,6 +30,13 @@ class KnowledgeCatalogTests(unittest.TestCase):
         self.assertEqual(result["completion_kind"], "knowledge_catalog_category_suggestions")
         self.assertTrue(result["result"])
 
+    def test_worker_routes_subcategory_discovery(self):
+        job = {"work_order_id": "catalog-subcategory-test", "payload": {"operation": "find_subcategories", "query": "network"}}
+        with patch.object(catalog, "find_subcategories", return_value=[{"slug": "networking"}]):
+            result = matrix.build_worker_adapter()(job)
+        self.assertTrue(result["verified"])
+        self.assertEqual(result["result"][0]["slug"], "networking")
+
     def test_worker_keeps_unknown_operations_closed(self):
         with self.assertRaises(matrix.KnowledgeMatrixError):
             matrix.build_worker_adapter()({"work_order_id": "bad", "payload": {"operation": "delete_all_files"}})
