@@ -225,9 +225,12 @@ def respond(message: str, conversation=None, current_path: str = "/") -> dict:
     routed = concierge_navigation.resolve_command(
         message, current_path=current_path, conversation=context, permitted_areas=[]
     )
-    if routed.get("status") == "navigate":
+    # Preserve every explicit navigation, restricted-access, and domain-specific
+    # clarification decision. The reasoner is only for genuinely unclassified input.
+    nav_intent = concierge_navigation._intent(message)
+    if routed.get("status") != "clarification" or nav_intent != "unknown":
         routed["engine"] = VERSION
-        routed["understanding"] = {"intent": "navigation", "confidence": round(prediction.confidence, 4)}
+        routed["understanding"] = {"intent": nav_intent, "confidence": round(prediction.confidence, 4)}
         routed["training"] = {"method": "multinomial_naive_bayes", "seed_examples": MODEL.trained_examples,
                               "project_corpus_examples": len(PROJECT_CORPUS_EXAMPLES),
                               "external_model_calls": 0}
