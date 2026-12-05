@@ -46,7 +46,7 @@ These are separate gates. A source list is not a full knowledge package; a docum
 
 ## Source register
 
-The external-source metadata manifest currently contains 47 official references across programming, AI, web standards, security, databases, networking, operations, business, law/IP, science, manufacturing, safety, and environment.
+The external-source metadata manifest currently contains 63 official references across programming, AI, web standards, security, databases, networking, operations, business, law/IP, science, manufacturing, safety, and environment.
 
 All external entries are deliberately marked:
 - `license_status=link_only`
@@ -124,3 +124,25 @@ No paid service, plan upgrade, purchase, legal filing, customer charge, or produ
 The taxonomy seed now defines two domain-specific subcategory lanes under each of the 80 starter categories: 160 active subcategory nodes across the 20 domains. The first lane emphasizes concepts, standards, and design foundations; the second emphasizes implementation, verification, operations, and lifecycle practice, with wording tailored to each domain.
 
 These are navigational starter nodes, not proof that every subject has been fully researched. New categories and subcategories discovered from documents remain proposed until reviewed. Bootstrap reporting now exposes domain, category, and subcategory counts separately.
+
+
+## Repository-wide gap audit — 2026-12-05
+
+The feature branch was scanned recursively at commit `221d9cf985016b753612d8e7d4ca3e77776f4ea9` before the gap-fill changes. The scan found:
+- 20 top-level domains;
+- 80 starter categories and 160 starter subcategory nodes;
+- 27 pre-existing Markdown guides in `knowledge/developer`;
+- one external-source JSON manifest;
+- 53 source metadata records at the start of this audit.
+
+The taxonomy had no missing top-level domain nodes, but the audit identified thin supporting material in AI evaluation, database persistence, Python engineering, deployment/operations, testing/debugging, web/API security, and architecture/change safety. These are now expanded in `advanced-subject-gap-fill-2026-12-05.md`. Pennsylvania business administration, industrial/robotics safety, OT cybersecurity, aerospace-style systems engineering, and WCAG 2.2 accessibility were also expanded with official reference links.
+
+Two new knowledge files were added:
+- `advanced-subject-gap-fill-2026-12-05.md` — substantive cross-domain gap-fill and sourced operating guidance.
+- `knowledge-domain-acceptance-cases-2026-12-05.md` — 60 case specifications (beginner, operational, boundary) across all 20 domains. These are test specifications, not passing results.
+
+Ten additional official source metadata records were added to the manifest, increasing it from 53 to 63 after URL de-duplication. All 63 remain `link_only`, `pending`, and `content_stored=false`. The new sources are not full-text ingested.
+
+The bootstrap code was corrected so the Pennsylvania-specific `US-PA` jurisdiction is accepted when registering source metadata. A Pennsylvania legal/compliance retrieval smoke query was added. The original 21-case smoke suite had 20/21 passing in the prior checkpoint; the database-information case returned no result. The new Pennsylvania case has not yet been executed.
+
+**Important:** The new files and manifest changes are repository commits only. The target PostgreSQL matrix has not yet been re-indexed with them. Do not mark these new sections indexed or retrievable until the isolated test service has run the updated bootstrap and reports matching counts, zero indexing errors, and relevant source-backed retrieval results.
