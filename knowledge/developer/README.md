@@ -23,7 +23,7 @@ The concierge retrieves short passages by keyword relevance and returns their so
 - `networking-ip-configuration-and-operations.md`: IPv4/IPv6, CIDR, DHCP, DNS, routing, firewalls, and IPAM.
 - `business-management-administration-and-controls.md`: strategy, accounting, purchasing, projects, vendors, and governance.
 - `legal-compliance-ip-patents-and-product-licensing.md`: jurisdiction-aware legal research, patents, copyright, trademarks, and licensing.
-- `knowledge-coverage-and-acceptance-matrix.md`: requested-subject coverage and indexing/retrieval acceptance criteria.
+- `knowledge-coverage-and-acceptance-matrix.md`: requested-subject coverage and indexing/retrieval acceptance criteria.\n- `researched-subject-source-register.md`: curated official source register and researched baseline across all requested domains.\n- `ai-agent-knowledge-draw-points.md`: seven core AI roles, subject assignments, evolution tasks, and completion gates.\n- Runtime helper: `greenco_ai_knowledge_draw_points.py` provides bounded, agent-specific retrieval; tests are in `tests/test_greenco_ai_knowledge_draw_points.py`.
 
 ## Limits
 This library is a practical starting point, not a substitute for current primary documentation, code inspection, security review, or domain-expert validation.
