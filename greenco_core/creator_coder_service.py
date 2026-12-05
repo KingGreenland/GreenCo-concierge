@@ -43,7 +43,8 @@ class ProgramCreatorCoderService:
         ))
 
     def create_and_test(self, payload: Mapping[str, Any], *,
-                        budget_estimate_usd: float = 0.0) -> CreatorCoderResult:
+                        budget_estimate_usd: float = 0.0,
+                        explicit_approval: bool = False) -> CreatorCoderResult:
         if not isinstance(payload, Mapping):
             raise ValueError("Creator request must be a mapping")
         creator_payload = {
