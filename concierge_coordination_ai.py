@@ -15,7 +15,7 @@ MAX_ISSUES = 40
 MAX_CLAIMS = 100
 MAX_TEXT = 12000
 ALLOWED_SOURCE_TYPES = {
-    "web", "document", "database", "member_report", "program_diagnostic",
+    "web", "document", "database", "member_report", "member_request", "program_diagnostic",
     "specialist_ai", "system_status", "test_result", "other"
 }
 ALLOWED_SEVERITIES = {"critical", "high", "medium", "low", "informational"}
@@ -260,3 +260,32 @@ def list_packages(limit=25):
     import database
     database.initialize()
     return {"packages": database.list_coordination_packages(limit), "persistence": True}
+
+def build_chat_package(message, history=None):
+    """Build an ephemeral, non-persistent evidence envelope for the member chat turn."""
+    message = _text(message, "message", 6000)
+    history = history or []
+    if not isinstance(history, list) or len(history) > 10:
+        raise CoordinationError("Conversation history must contain at most 10 entries.")
+    sources = [{
+        "id": "CURRENT-REQUEST", "type": "member_request", "title": "Current member request",
+        "content": message, "reliability": 3
+    }]
+    for index, item in enumerate(history):
+        if not isinstance(item, dict) or item.get("role") not in {"user", "assistant"}:
+            raise CoordinationError("Conversation history contains an unsupported entry.")
+        content = _text(item.get("content"), "history content", 2000)
+        sources.append({
+            "id": f"HISTORY-{index + 1}", "type": "member_report",
+            "title": f"Conversation context ({item['role']})",
+            "content": content, "reliability": 2
+        })
+    return assemble_package({
+        "task": message[:240],
+        "objective": "Prepare the current member request and bounded conversation context for the master Concierge.",
+        "scope": "member_concierge_chat",
+        "sources": sources,
+        "issues": [],
+        "claims": [],
+        "specialist_findings": []
+    })
