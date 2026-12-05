@@ -1262,7 +1262,7 @@ class Handler(BaseHTTPRequestHandler):
                 if not isinstance(payload, dict) or set(payload) != {"metrics"}:
                     raise coordinator_governance.GovernanceError("Remote report must contain only a metrics object.")
                 node = concierge_coordination_ai.record_coordinator_capacity(
-                    coordinator_id, payload["metrics"]
+                    coordinator_id, payload["metrics"], remote_authenticated=True
                 )
                 self.json_response(200, {"accepted": True, "coordinator": node})
             except PermissionError as exc:
