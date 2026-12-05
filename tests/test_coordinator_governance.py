@@ -91,6 +91,42 @@ class CoordinatorGovernanceTests(unittest.TestCase):
         self.assertFalse(denied_user["assigned"])
         self.assertFalse(denied_capacity["assigned"])
 
+    def test_master_general_coordinator_is_fallback_for_specialist_scope(self):
+        from contextlib import contextmanager
+        from unittest.mock import MagicMock, patch
+        coordinator_id = "00000000-0000-0000-0000-000000000001"
+        lease_id = "00000000-0000-0000-0000-000000000002"
+        row = {
+            "coordinator_id": coordinator_id, "domain": "general", "status": "active",
+            "tested_capacity": 10, "active_workloads": 0, "queued_workloads": 0,
+            "p95_latency_ms": 100, "quality_score": 1.0, "max_active_workloads": 10,
+            "assigned_user_ids": [], "allowed_domains": ["general"],
+            "assigned_scopes": ["master_matrix"]
+        }
+        conn = MagicMock()
+        def execute(query, params=None):
+            result = MagicMock()
+            if "SELECT n.coordinator_id" in query:
+                result.fetchall.return_value = [row]
+            elif "SELECT coordinator_id FROM concierge_coordinator_nodes" in query:
+                result.fetchone.return_value = {"coordinator_id": coordinator_id}
+            elif "SELECT COUNT(*) AS active_count" in query:
+                result.fetchone.return_value = {"active_count": 0}
+            elif "INSERT INTO concierge_coordinator_workload_leases" in query:
+                result.fetchone.return_value = {"lease_id": lease_id}
+            return result
+        conn.execute.side_effect = execute
+        @contextmanager
+        def fake_connection():
+            yield conn
+        with patch.object(governance, "ensure_schema"), patch("database.connection", fake_connection):
+            result = governance.route_workload(
+                "software", member_id="member-opaque-1", scope="software", workload_id="work-1"
+            )
+        self.assertTrue(result["assigned"])
+        self.assertEqual(result["coordinator_id"], coordinator_id)
+        self.assertEqual(result["lease_id"], lease_id)
+
     def test_member_id_is_opaque_and_never_an_email_field(self):
         self.assertEqual(governance._string_list(["member-opaque-123"], "member_id", 1), ["member-opaque-123"])
         self.assertNotIn("email", governance._string_list(["member-opaque-123"], "member_id", 1)[0].lower())
