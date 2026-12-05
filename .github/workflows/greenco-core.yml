@@ -22,3 +22,5 @@ jobs:
         run: python -m unittest discover -s tests -p "test_greenco_core.py" -v
       - name: Run AI Coder tests
         run: python -m unittest discover -s tests -p "test_ai_coder.py" -v
+      - name: Run Program Creator integration tests
+        run: python -m unittest discover -s tests -p "test_creator_coder_link.py" -v
