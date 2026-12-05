@@ -878,38 +878,49 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertIn("signed-in member account is required", data["error"])
         connection.close()
 
-    def test_member_chat_builds_ephemeral_coordination_package_for_master(self):
+    def test_member_chat_uses_local_conversation_ai_and_advisory_master_control(self):
         payload = {
             "message": "Research this reported service issue.",
             "history": [{"role": "user", "content": "It began yesterday."}],
-            "data_sensitivity": "public",
-            "provider_processing_approved": True,
-            "model_usage_cost_approved": True,
         }
-        expected = {"reply": "I will review the evidence.", "conversation_persisted": False}
+        expected = {
+            "reply": "I will review the evidence.",
+            "status": "ok",
+            "master_control": {
+                "status": "ready",
+                "package_id": "test-package",
+                "evidence_summary": {"source_count": 2},
+            },
+        }
         with (
             patch.object(Handler, "same_origin_request", return_value=True),
             patch.object(Handler, "member_id", return_value="member-test"),
             patch.object(app.member_accounts, "initialize"),
+            patch("greenco_conversation_ai.respond", return_value=expected) as local_respond,
             patch.object(app.concierge_coordination_ai, "route_workload", return_value={
                 "assigned": True, "coordinator_id": "00000000-0000-0000-0000-000000000001",
-                "workload_id": "test-package", "lease_id": "00000000-0000-0000-0000-000000000002", "master_retains_authority": True
+                "workload_id": "test-package", "lease_id": "00000000-0000-0000-0000-000000000002",
+                "master_retains_authority": True
             }) as route_workload,
             patch.object(app.coordinator_governance, "finish_workload") as finish_workload,
-            patch.object(app.model_gateway, "generate_concierge_reply", return_value=expected) as generate,
+            patch.object(app.model_gateway, "generate_concierge_reply") as generate,
             patch("app.rate_limited", return_value=False),
         ):
             status, _, body = self.post("/api/member/concierge/chat", payload)
         result = json.loads(body)
         self.assertEqual(status, 200)
         self.assertEqual(result["reply"], expected["reply"])
+        self.assertEqual(result["provider"], "greenco_local")
+        self.assertEqual(result["external_model_calls"], 0)
         self.assertTrue(result["coordination"]["ephemeral"])
         self.assertEqual(result["coordination"]["source_count"], 2)
-        self.assertEqual(generate.call_args.kwargs["coordination_package"]["scope"], "member_concierge_chat")
+        self.assertEqual(local_respond.call_args.args[0], payload["message"])
+        self.assertEqual(local_respond.call_args.kwargs["conversation"], payload["history"])
         route_workload.assert_called_once()
         self.assertEqual(route_workload.call_args.kwargs["member_id"], "member-test")
         self.assertTrue(result["coordination"]["master_remains_final_answer_authority"])
         finish_workload.assert_called_once()
+        generate.assert_not_called()
 
     def test_admin_can_run_coordinator_with_specialist_handoff(self):
         package = {"package_id": "coord-test", "kind": "greenco_master_concierge_intelligence_package"}
