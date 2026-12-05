@@ -3021,11 +3021,14 @@ class Handler(BaseHTTPRequestHandler):
                 if human_connection_flow.is_connection_request(message) or connection_context:
                     result = human_connection_flow.resolve_connection_flow(message, conversation)
                 else:
-                    result = concierge_navigation.resolve_command(
+                    # GreenCo-owned conversation intelligence baseline. The model is
+                    # local, deterministic, and provider-free; it delegates unknown
+                    # navigation intents to the existing permission-aware resolver.
+                    import greenco_conversation_ai
+                    result = greenco_conversation_ai.respond(
                         message,
-                        current_path=payload.get("current_path", "/"),
                         conversation=conversation,
-                        permitted_areas=payload.get("permitted_areas", []),
+                        current_path=payload.get("current_path", "/"),
                     )
 
                 # Apply only the signed-in member's own enabled preferences.
