@@ -17,7 +17,7 @@ class MasterConciergeIntegrationTests(unittest.TestCase):
         self.assertEqual(len(package["coordinators"]), 4)
         self.assertEqual(package["master_package"]["concierge_result"], result)
         self.assertEqual(package["master_package"]["master_decision"],
-                         "return_existing_concierge_result")
+                         "awaiting_master_reasoning_provider")
         self.assertFalse(package["capabilities"]["external_actions"])
 
     def test_safety_coordinator_blocks_external_authority(self):
