@@ -332,6 +332,10 @@ class CoordinatorWorker:
         while True:
             try:
                 initialize()
+                if os.environ.get("GREENCO_COORDINATOR_TRAINING_ENABLED", "").strip().lower() == "true":
+                    import coordinator_training
+                    order = coordinator_training.seed_baseline_training_order()
+                    print("Coordinator supervised training order: " + str(order.get("status", "unknown")))
                 self.run_once()
             except Exception as exc:
                 # Keep the poller alive through transient database/adapter failures;
