@@ -242,6 +242,15 @@ class Handler(BaseHTTPRequestHandler):
     def json_response(self, status, payload):
         self.respond(status, "application/json", json.dumps(payload, default=str), no_store=True)
 
+    def read_raw_body(self, max_bytes=16000):
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            return None
+        if length < 1 or length > max_bytes:
+            return None
+        return self.rfile.read(length)
+
     def read_json(self, max_bytes=16000):
         try:
             length = int(self.headers.get("Content-Length", "0"))
@@ -1232,6 +1241,54 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(400, {"error": str(exc)})
             except Exception:
                 self.json_response(503, {"error": "Coordination run could not be completed"})
+            return
+        remote_coordinator_match = re.fullmatch(
+            r"/api/coordination/remote/([0-9a-fA-F-]{36})/report", path
+        )
+        if remote_coordinator_match:
+            if not self.secure_transport_request():
+                self.json_response(403, {"error": "Remote coordinator reports require HTTPS"})
+                return
+            raw_body = self.read_raw_body(12000)
+            if raw_body is None:
+                self.json_response(400, {"error": "A bounded remote capacity report is required"})
+                return
+            coordinator_id = remote_coordinator_match.group(1)
+            try:
+                coordinator_governance.authenticate_remote_report(
+                    coordinator_id, self.headers, "POST", path, raw_body
+                )
+                payload = json.loads(raw_body.decode("utf-8"))
+                if not isinstance(payload, dict) or set(payload) != {"metrics"}:
+                    raise coordinator_governance.GovernanceError("Remote report must contain only a metrics object.")
+                node = concierge_coordination_ai.record_coordinator_capacity(
+                    coordinator_id, payload["metrics"]
+                )
+                self.json_response(200, {"accepted": True, "coordinator": node})
+            except PermissionError as exc:
+                self.json_response(401, {"error": str(exc)})
+            except (ValueError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception:
+                self.json_response(503, {"error": "Remote coordinator report could not be processed"})
+            return
+        if path == "/api/admin/coordination/remote-credentials":
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            try:
+                payload = self.read_json(4000)
+                if not isinstance(payload, dict):
+                    raise coordinator_governance.GovernanceError("Coordinator ID is required.")
+                credential = coordinator_governance.issue_remote_credential(payload.get("coordinator_id"))
+                self.json_response(201, credential)
+            except coordinator_governance.GovernanceError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception:
+                self.json_response(503, {"error": "Remote coordinator credential could not be issued"})
             return
         if path == "/api/admin/coordination/assignments":
             if not self.same_origin_request():
