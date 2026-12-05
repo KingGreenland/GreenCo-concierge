@@ -42,7 +42,7 @@ The concierge retrieves short passages by keyword relevance and returns source p
 - `ai-agent-knowledge-draw-points.md`: seven core AI roles, subject assignments, evolution tasks, and completion gates.
 - `operations-and-business-source-catalog.md`: source pointers for operations and business topics.
 - External metadata manifest: `knowledge/external-source-metadata.json` (47 official references; link-only, pending rights review; no external source bodies stored).
-- Runtime helper: `greenco_ai_knowledge_draw_points.py` provides bounded, agent-specific retrieval; tests are in `tests/test_greenco_ai_knowledge_draw_points.py`.
+- Runtime helper: `greenco_ai_knowledge_draw_points.py` provides bounded, agent-specific retrieval; tests are in `tests/test_greenco_ai_knowledge_draw_points.py`.\n- `knowledge-population-checkpoint-2026-12-05.md`: durable recovery point with exact verification evidence, outstanding gaps, and next steps.
 
 ## Limits
 This library is a practical, evolving reference baseline—not an exhaustive encyclopedia, professional certification, legal opinion, engineering approval, or substitute for current primary documentation, code inspection, security review, and domain-expert validation.
