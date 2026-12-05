@@ -7,6 +7,20 @@ claim to execute work, activate child agents, spend funds, or change permissions
 from __future__ import annotations
 
 VERSION = "greenco-master-control/0.1.0"
+
+def self_report():
+    """Report this component's own declared implementation and runtime state."""
+    from greenco_ai_self_reporting import submit
+    return submit(
+        "greenco-master-control",
+        operational_state="idle",
+        evolution_state="evolving",
+        implementation_state="partially_functional",
+        current_location="greenco_master_control.py",
+        current_activity="Loaded in the parent Concierge process; waiting for an invocation. This is not an independent worker.",
+        evolution_notes="Creates advisory coordination packets and preserves master authority; specialist execution remains disabled.",
+        evidence="Module import and self-report hook in feature branch feature/concierge-evolution-coordinator",
+    )
 MAX_HISTORY = 10
 
 
