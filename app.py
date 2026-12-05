@@ -4337,6 +4337,11 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     register_runtime_ai_status()
+    try:
+        import greenco_knowledge_bootstrap
+        greenco_knowledge_bootstrap.run_if_enabled()
+    except Exception as exc:
+        print("GreenCo knowledge bootstrap failed: " + type(exc).__name__)
     threading.Thread(
         target=coordinator_worker_loop,
         name="greenco-master-coordinator-worker",
