@@ -9,14 +9,27 @@ class InvestmentMatrixTrainingTests(unittest.TestCase):
         self.assertEqual(len(matrix["agents"]),6)
         self.assertEqual(len({a["market_choice"] for a in matrix["agents"]}),6)
         self.assertFalse(matrix["live_execution_enabled"])
+        roles={a["role"]:a for a in matrix["agents"]}
+        self.assertIsNone(roles["data_quality"]["strategy"])
+        self.assertIsNone(roles["risk_control"]["strategy"])
 
     def test_synthetic_matrix_training_is_deterministic_and_isolated(self):
         first=run_investment_matrix_training(periods=45,seed=77)
         second=run_investment_matrix_training(periods=45,seed=77)
         self.assertEqual(first,second)
         self.assertEqual(first["agent_count"],6)
+        self.assertEqual(first["research_agent_count"],4)
+        self.assertEqual(first["oversight_agent_count"],2)
+        self.assertTrue(first["portfolio_reset"])
         self.assertFalse(first["live_order_execution"])
-        self.assertTrue(all(r["simulation"]["mode"]=="paper_only" for r in first["results"]))
+        for result in first["results"]:
+            if result["role"] in {"data_quality","risk_control"}:
+                self.assertEqual(result["simulation"]["mode"],"oversight_only")
+                self.assertEqual(result["simulation"]["trade_count"],0)
+            else:
+                self.assertEqual(result["simulation"]["mode"],"paper_only")
+        self.assertEqual(first["manager_review"]["oversight_agents_trade_count"],0)
+        self.assertEqual(first["manager_review"]["research_agent_count"],4)
         self.assertTrue(all(r["market_provenance"]=="synthetic_random_walk_no_live_market_data" for r in first["results"]))
 
     def test_reference_history_is_mirrored_as_transformed_virtual_market(self):

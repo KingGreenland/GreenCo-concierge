@@ -1,6 +1,5 @@
 name: GreenCo 24-hour Real-Market Reference Test
-# Cost-model revision: itemized fees, transfer deductions and fee-aware order sizing
-
+# Second-run revision: preserve the first run as a prior training reference.
 on:
   push:
     branches: ["feature/investment-matrix-virtual-market-training"]
@@ -12,6 +11,7 @@ on:
       - "investment_matrix.py"
       - "tests/test_trading_costs.py"
       - "tests/test_market_data_feed.py"
+      - "tests/test_investment_matrix_training.py"
       - "scripts/run_24h_market_observation.py"
       - "scripts/compile_24h_market_report.py"
       - ".github/workflows/investment-matrix-24h.yml"
@@ -121,6 +121,14 @@ jobs:
         with:
           name: market-observation-segment-5
           path: artifacts/market-observation/
+      - name: Download first-run reference data
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: greenco-24-hour-market-report
+          run-id: 47252356312
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: artifacts/prior-run/
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
