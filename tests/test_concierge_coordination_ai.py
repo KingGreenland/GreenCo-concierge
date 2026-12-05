@@ -13,7 +13,7 @@ class ConciergeCoordinationAITests(unittest.TestCase):
                  "url": "https://example.test/status", "retrieved_at": "2026-12-04T12:00:00Z",
                  "content": "Service reports operational.", "reliability": 5},
                 {"id": "SRC-2", "type": "member_report", "title": "Member report",
-                 "content": "Member reports a failed login.", "reliability": 3}
+                 "retrieved_at": "2026-12-04T12:05:00Z", "content": "Member reports a failed login.", "reliability": 3}
             ],
             "issues": [
                 {"id": "ISS-1", "title": "Login issue", "detail": "A member cannot sign in.",
@@ -51,6 +51,19 @@ class ConciergeCoordinationAITests(unittest.TestCase):
         self.assertEqual(package["status"], "ready_with_conflicts")
         self.assertEqual(len(package["contradictions"]), 1)
         self.assertEqual(package["contradictions"][0]["resolution"], "unresolved_needs_master_review")
+
+    def test_routes_issues_to_master_selected_specialist_roles(self):
+        issues = self.base()["issues"]
+        issues[0]["domain"] = "security"
+        package = assemble_package(self.base(issues=issues))
+        self.assertEqual(package["recommended_specialist_routes"], ["security_reviewer"])
+
+    def test_duplicate_sources_are_not_counted_as_independent_support(self):
+        sources = self.base()["sources"]
+        sources[1]["content"] = sources[0]["content"]
+        package = assemble_package(self.base(sources=sources))
+        self.assertEqual(package["duplicate_evidence_groups"], [["SRC-1", "SRC-2"]])
+        self.assertGreater(package["executive_brief"]["missing_evidence_count"], 0)
 
     def test_rejects_unknown_evidence_references(self):
         claims = [{"key": "deployment", "value": "live", "source_ids": ["NOT-FOUND"]}]
