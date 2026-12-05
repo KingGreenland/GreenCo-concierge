@@ -18,6 +18,8 @@ class KnowledgeCatalogTests(unittest.TestCase):
     def test_seed_taxonomy_covers_every_knowledge_domain(self):
         self.assertEqual(set(catalog.SEED_CATEGORIES), {key for key, _ in matrix.TOPICS})
         self.assertTrue(all(len(categories) >= 3 for categories in catalog.SEED_CATEGORIES.values()))
+        self.assertEqual(set(catalog.SEED_SUBCATEGORY_PAIRS), {key for key, _ in matrix.TOPICS})
+        self.assertTrue(all(len(pair) >= 2 for pair in catalog.SEED_SUBCATEGORY_PAIRS.values()))
 
     def test_knowledge_catalog_terms_have_a_records_category(self):
         results = catalog.category_suggestions("knowledge catalog metadata and retention")
