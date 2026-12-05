@@ -68,6 +68,7 @@ STARTED_AT = time.time()
 VERSION = "0.8.10"
 
 _LAST_AI_STATUS_REPORT_AT = 0
+_LAST_AI_STATUS_REPORT_SUCCESS = None
 
 def register_runtime_ai_status():
     """Seed known components and collect one self-report from each loaded module."""
@@ -119,17 +120,22 @@ def register_runtime_ai_status():
 
 
 def report_deployment_health():
-    """Record a throttled positive health observation for the running web deployment."""
-    global _LAST_AI_STATUS_REPORT_AT
+    """Persist a throttled positive health observation and return write status."""
+    global _LAST_AI_STATUS_REPORT_AT, _LAST_AI_STATUS_REPORT_SUCCESS
     now = time.time()
     if now - _LAST_AI_STATUS_REPORT_AT < 60:
-        return
+        return _LAST_AI_STATUS_REPORT_SUCCESS is True
     _LAST_AI_STATUS_REPORT_AT = now
     try:
         import greenco_ai_registry
         service_name = os.environ.get("RENDER_SERVICE_NAME", "").strip()
         service_id = os.environ.get("RENDER_SERVICE_ID", "").strip()
         is_test_deployment = service_name == "greenco-concierge-evolution-test" or service_id == "srv-dc9j8jou01pc73a9sa10"
+        # Recover a missing registry row after a transient startup/database outage.
+        if greenco_ai_registry.get_ai("greenco-master-concierge") is None:
+            greenco_ai_registry.register_core_components()
+        if is_test_deployment and greenco_ai_registry.get_ai("greenco-concierge-evolution-test") is None:
+            greenco_ai_registry.register_core_components()
         if is_test_deployment:
             greenco_ai_registry.report_self_status("greenco-concierge-evolution-test", {
                 "operational_state": "active",
@@ -153,8 +159,12 @@ def report_deployment_health():
             "reported_by": "greenco-master-concierge",
             "evidence": "Successful /health request handled by this process",
         })
+        _LAST_AI_STATUS_REPORT_SUCCESS = True
+        return True
     except Exception as exc:
+        _LAST_AI_STATUS_REPORT_SUCCESS = False
         print("GreenCo deployment health self-report unavailable: %s" % type(exc).__name__)
+        return False
 
 
 def report_master_concierge_activity(operational_state, current_location, current_activity, evidence):
@@ -1379,8 +1389,7 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/api/games/platforms":
             self.json_response(200, game_platforms.list_platforms())
         elif path in ("/health", "/api/status"):
-            if path == "/health":
-                report_deployment_health()
+            registry_write_ready = report_deployment_health() if path == "/health" else None
             storage_ready = intake_enabled()
             # Minimal read-only query; only a boolean is exposed, never connection details.
             db_connected = database.ping()
@@ -1401,7 +1410,7 @@ class Handler(BaseHTTPRequestHandler):
                 and scanner_status["reachable"]
             )
             ready = (not db_configured or db_connected) and (
-                not db_configured or ai_registry_ready
+                not db_configured or (ai_registry_ready and registry_write_ready is True)
             )
             body = {
                 "status": "ok" if ready else "degraded", "ready": ready,
@@ -1409,6 +1418,7 @@ class Handler(BaseHTTPRequestHandler):
                 "uptime_seconds": int(time.time() - STARTED_AT),
                 "database_connected": db_connected,
                 "ai_registry_ready": ai_registry_ready if db_configured else None,
+                "ai_registry_write_ready": registry_write_ready if db_configured and path == "/health" else None,
                 "security": {
                     "artifact_scanner": scanner_status,
                     "evidence_upload_policy": "fail_closed_scan_before_persist",
