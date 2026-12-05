@@ -33,6 +33,7 @@ def submit(
     metadata.setdefault("ai_id", ai_id)
     metadata.setdefault("name", ai_id.replace("-", " ").replace("_", " ").title())
     metadata.setdefault("role", "GreenCo AI component; role metadata pending")
+    metadata.setdefault("working_as", metadata["role"])
     metadata.setdefault("domain", "general")
     metadata.setdefault("module_ref", current_location if current_location != "unknown" else "not yet declared")
     metadata.setdefault("capabilities", [])
@@ -47,6 +48,7 @@ def submit(
         "implementation_state": implementation_state,
         "current_location": current_location,
         "current_activity": current_activity,
+        "working_as": metadata["working_as"],
         "evolution_notes": evolution_notes,
         "reported_by": ai_id,
         "evidence": evidence,
