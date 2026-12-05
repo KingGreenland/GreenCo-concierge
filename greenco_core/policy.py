@@ -1,5 +1,6 @@
 """Central authorization and spend policy. Safe defaults are deny-by-default."""
 from dataclasses import dataclass
+import math
 
 @dataclass(frozen=True)
 class PolicyDecision:
@@ -17,7 +18,7 @@ class Policy:
 
     def authorize(self, *, risk: str, scope: str, estimated_cost_usd: float = 0.0,
                   explicit_approval: bool = False) -> PolicyDecision:
-        if estimated_cost_usd < 0:
+        if not math.isfinite(estimated_cost_usd) or estimated_cost_usd < 0:
             return PolicyDecision(False, "Negative cost estimate rejected")
         if estimated_cost_usd > 0 and not self.paid_providers_enabled:
             return PolicyDecision(False, "Paid providers are disabled by default")
