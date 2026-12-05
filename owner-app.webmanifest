@@ -1,0 +1,20 @@
+{
+  "id": "/owner-app",
+  "name": "GreenCo Owner Console",
+  "short_name": "GreenCo Owner",
+  "description": "Secure owner access to the GreenCo development concierge.",
+  "start_url": "/owner-app",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#09150e",
+  "theme_color": "#102219",
+  "icons": [
+    {
+      "src": "/owner-app-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
