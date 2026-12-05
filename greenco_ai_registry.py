@@ -10,7 +10,11 @@ import json
 import re
 from datetime import datetime, timezone
 
-import database
+
+def _database():
+    # Keep registry validation/import independent of the optional database driver.
+    import database
+    return database
 
 VERSION = "greenco-ai-registry/0.1.0"
 AVAILABILITY_STATES = {"unknown", "available", "busy", "offline", "degraded", "restricted"}
@@ -61,8 +65,8 @@ def _availability(value):
 
 def ensure_schema():
     """Create the AI register and append-only event history."""
-    database.initialize_once()
-    with database.connection() as conn:
+    _database().initialize_once()
+    with _database().connection() as conn:
         conn.execute("""
             CREATE TABLE IF NOT EXISTS greenco_ai_registry (
                 ai_id VARCHAR(80) PRIMARY KEY,
@@ -108,7 +112,7 @@ def register_ai(item):
     capabilities = _capabilities(item.get("capabilities", []))
     availability = _availability(item.get("availability", "unknown"))
     note = _text(item.get("availability_note"), "availability_note", 500, required=False)
-    with database.connection() as conn:
+    with _database().connection() as conn:
         existing = conn.execute(
             "SELECT ai_id, availability FROM greenco_ai_registry WHERE ai_id = %s FOR UPDATE",
             (ai_id,),
