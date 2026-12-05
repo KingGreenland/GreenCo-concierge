@@ -9,6 +9,8 @@ import re
 import uuid
 from datetime import datetime, timezone
 
+from greenco_ai_self_reporting import track_activity
+
 def self_report():
     """Report this component's own declared implementation and runtime state."""
     from greenco_ai_self_reporting import submit
@@ -21,6 +23,12 @@ def self_report():
         current_activity="Loaded in the parent Concierge process; waiting for an invocation. This is not an independent worker.",
         evolution_notes="Builds advisory evidence packages; does not independently dispatch minion agents or execute tasks.",
         evidence="Module import and self-report hook in feature branch feature/concierge-evolution-coordinator",
+        registration={
+            "ai_id": "greenco-coordination-ai", "name": "GreenCo Coordination AI",
+            "role": "Evidence staging and advisory coordination for the master Concierge", "working_as": "Stages evidence, checks claims and discrepancies, builds advisory coordination packages, and routes governed workloads without taking authority from the Master Concierge.",
+            "domain": "operations", "version": "0.1.0",
+            "module_ref": "concierge_coordination_ai.py", "capabilities": ["evidence_staging","conflict_detection","advisory_coordination","workload_routing"],
+        },
     )
 
 
@@ -307,6 +315,17 @@ def _source_refs(value, known_ids):
     return value
 
 
+@track_activity(
+    "greenco-coordination-ai",
+    registration={
+        "ai_id": "greenco-coordination-ai", "name": "GreenCo Coordination AI",
+        "role": "Evidence staging and advisory coordination for the master Concierge", "working_as": "Stages evidence, checks claims and discrepancies, builds advisory coordination packages, and routes governed workloads without taking authority from the Master Concierge.",
+        "domain": "operations", "version": "0.1.0",
+        "module_ref": "concierge_coordination_ai.py", "capabilities": ["evidence_staging","conflict_detection","advisory_coordination","workload_routing"],
+    },
+    working_as="Stages evidence, checks claims and discrepancies, builds advisory coordination packages, and routes governed workloads without taking authority from the Master Concierge.",
+    location="concierge_coordination_ai.py",
+)
 def coordinate_request(payload, *, persist=True):
     """Run bounded local specialist analyses, then assemble their findings for the master."""
     if not isinstance(payload, dict):
@@ -708,6 +727,17 @@ def release_workload(lease_id, outcome="completed", quality_score=None, latency_
         raise CoordinationError(str(exc)) from None
 
 
+@track_activity(
+    "greenco-coordination-ai",
+    registration={
+        "ai_id": "greenco-coordination-ai", "name": "GreenCo Coordination AI",
+        "role": "Evidence staging and advisory coordination for the master Concierge", "working_as": "Stages evidence, checks claims and discrepancies, builds advisory coordination packages, and routes governed workloads without taking authority from the Master Concierge.",
+        "domain": "operations", "version": "0.1.0",
+        "module_ref": "concierge_coordination_ai.py", "capabilities": ["evidence_staging","conflict_detection","advisory_coordination","workload_routing"],
+    },
+    working_as="Stages evidence, checks claims and discrepancies, builds advisory coordination packages, and routes governed workloads without taking authority from the Master Concierge.",
+    location="concierge_coordination_ai.py",
+)
 def build_chat_package(message, history=None):
     """Give the coordinator a bounded consultation with the same local conversation AI.
 
@@ -781,3 +811,10 @@ def build_chat_package(message, history=None):
                    sort_keys=True, separators=(",", ":")).encode("utf-8")
     ).hexdigest()
     return package
+
+
+# Self-register immediately when this AI component is created/loaded.
+try:
+    self_report()
+except Exception as _registration_error:
+    print("GreenCo AI initial registration failed for greenco-coordination-ai: %s" % type(_registration_error).__name__)
