@@ -15,6 +15,9 @@ class KnowledgeBootstrapTests(unittest.TestCase):
         self.assertTrue(all(item["review_status"] == "pending" for item in sources))
         self.assertTrue(all(item["metadata"]["content_stored"] is False for item in sources))
         self.assertTrue(all("content" not in item for item in sources))
+        self.assertTrue(all(item["jurisdiction_code"] in {"GLOBAL", "US"} for item in sources))
+        valid_topics = {key for key, _title in matrix.TOPICS}
+        self.assertTrue(all(set(item["topics"]).issubset(valid_topics) for item in sources))
 
     def test_bootstrap_is_disabled_outside_exact_test_service(self):
         with patch.dict(os.environ, {"RENDER_SERVICE_ID": "production", "GREENCO_KNOWLEDGE_BOOTSTRAP": "true"}):
