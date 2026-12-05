@@ -49,12 +49,10 @@ button{border:0;border-radius:99px;background:var(--lime);color:#102016;padding:
 </section>
 <div id="messages" aria-live="polite"><div class="message assistant">Welcome. Sign in to your member account, then send a public, non-sensitive request.</div></div>
 <form id="chat-form">
-<label><input id="provider-consent" type="checkbox"> I approve sending this message and recent chat context to GreenCo's configured external AI provider.</label>
-<label><input id="cost-consent" type="checkbox"> I approve any provider usage charges for this request.</label>
 <label><input id="public-data-consent" type="checkbox"> I confirm this message and recent chat context contain only public, non-sensitive information.</label>
 <p class="warning">Do not include passwords, API keys, payment details, private customer records, medical/financial data, or confidential designs. Chat history is not saved by this page.</p>
 <textarea id="message" maxlength="6000" placeholder="What would you like your Concierge to help with?" required></textarea>
-<div class="row"><span class="muted">Each message requires both approvals.</span><button id="send" type="submit">Send message</button></div>
+<div class="row"><span class="muted">Member sign-in and public, non-sensitive content confirmation are required.</span><button id="send" type="submit">Send message</button></div>
 </form>
 </section></main>
 <script>
@@ -96,19 +94,20 @@ finally{handoffSend.disabled=false;}
 });
 function add(role,text){const el=document.createElement("div");el.className="message "+role;el.textContent=text;messages.appendChild(el);messages.scrollTop=messages.scrollHeight;}
 fetch("/api/status",{cache:"no-store"}).then(r=>r.json()).then(data=>{
-const caps=data.capabilities||{},provider=caps.ai_concierge_agent;
-status.textContent=provider?"AI provider configured. Sign-in and per-message consent are still required.":"External chat replies are disabled until GreenCo configures provider credentials and approves usage costs. The local Program Creation AI and Fix Coding AI handoff tools remain available below.";
+const caps=data.capabilities||{},localEngine=caps.local_conversation_engine===true&&caps.ai_concierge_agent===true;
+status.textContent=localEngine?"GreenCo local conversation engine is ready. Sign-in is required. This chat does not call an external AI provider or incur provider usage charges.":"GreenCo local conversation engine is not currently available. The local Program Creation AI and Fix Coding AI handoff tools remain listed below.";
 }).catch(()=>{status.textContent="Service status is unavailable. Please try again later.";});
 form.addEventListener("submit",async event=>{
 event.preventDefault();const message=input.value.trim();if(!message)return;
-if(!document.getElementById("provider-consent").checked||!document.getElementById("cost-consent").checked||!document.getElementById("public-data-consent").checked){add("assistant","Please approve external processing, any usage cost, and confirm that the message and recent context are public and non-sensitive.");return;}
+if(!document.getElementById("public-data-consent").checked){add("assistant","Please confirm that the message and recent context contain only public, non-sensitive information.");return;}
 send.disabled=true;add("user",message);input.value="";
 try{
-const response=await fetch("/api/member/concierge/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({message,history:history.slice(-10),data_sensitivity:document.getElementById("public-data-consent").checked?"public":"unknown",provider_processing_approved:true,model_usage_cost_approved:true})});
+const response=await fetch("/api/member/concierge/chat",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({message,history:history.slice(-10),data_sensitivity:"public"})});
 const data=await response.json();if(!response.ok)throw new Error(data.error||"Concierge request failed.");
-add("assistant",data.reply);history.push({role:"user",content:message},{role:"assistant",content:data.reply});history.splice(0,Math.max(0,history.length-10));
+const assistantText=typeof data.message==="string"?data.message:(typeof data.response==="string"?data.response:(typeof data.reply==="string"?data.reply:"The Concierge returned no message."));
+add("assistant",assistantText);history.push({role:"user",content:message},{role:"assistant",content:assistantText});history.splice(0,Math.max(0,history.length-10));
 }catch(error){add("assistant",error.message);}
-finally{send.disabled=false;document.getElementById("provider-consent").checked=false;document.getElementById("cost-consent").checked=false;document.getElementById("public-data-consent").checked=false;}
+finally{send.disabled=false;document.getElementById("public-data-consent").checked=false;}
 });
 })();
 </script>
