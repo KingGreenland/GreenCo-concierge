@@ -100,3 +100,39 @@ Resume from this file and the latest Git commit. Check the test service health a
 3. Wait for the complete bootstrap report. Verify 53 external sources, 21 queued tasks with status counts, 0 uncategorized active docs, 0 unsupported JSON metadata files, 21/21 subject retrieval, 7/7 draw-point profiles, and zero indexing errors.
 4. Save `GREENCO_KNOWLEDGE_BOOTSTRAP=false` without deploying, then perform one controlled test restart and verify no bootstrap-stage logs.
 5. Update this checkpoint with the exact report and live deployment ID. Do not merge or deploy production.
+
+
+## Final controlled test pass — 2026-12-05 23:35 UTC
+
+### Verified latest full report
+- Test deployment: `dep-dca9s4e8bjmc739d9on0`, commit `00c627fb7dc156f1c563069c72ff3e97b9ee3d5f`.
+- Matrix totals: 82 sources, 45 document records, 287 chunks, 21 research tasks.
+- Approved internal sources: 29. Pending external metadata-only sources: 53.
+- Taxonomy: 20 domains, 80 categories, 160 subcategories.
+- File catalog: 30 files, 0 duplicates, 0 missing, 0 unsupported.
+- Active uncategorized documents: 0.
+- Proposed categories: 3, still inactive and awaiting human review.
+- Indexing pass: 29 documents added, 171 chunks added, 0 indexing errors.
+- Subject retrieval: 21/21 passed.
+- Draw-point retrieval: 7/7 profiles passed (six AI components plus one test-service profile).
+- Research queue: 21 already queued; status counts `queued:21`; no duplicate tasks created; worker status explicitly `not_deployed`.
+- External full-text ingestion remains disabled; 53 external sources remain link-only and pending rights review.
+
+### Bootstrap shutdown and service state
+- Bootstrap flag set to `false`.
+- Clean restart completed: deployment `dep-dca9upbm8hqs73ao4jp0`, same code commit `00c627fb7dc156f1c563069c72ff3e97b9ee3d5f`.
+- No bootstrap-stage logs appeared after the clean restart.
+- Render service remains the isolated test service with health path `/health`; production was not modified.
+- Render's built-in health check is the confirmed monitor. The separate daily knowledge maintenance loop was not confirmed in the final restart logs, so it is **not** claimed as active.
+- Latest docs/status log commit: `d47e4e2b800a9d090975742885dece45e0b2cd6e`. The service is still running the code commit above; the latest commit only updates documentation.
+
+### Remaining work before calling the entire knowledge project complete
+1. Deploy the latest docs-only commit only if a new test run is desired; no code change is required for the verified state.
+2. Add a protected research-task listing/status endpoint so the founder can inspect the 21 queued work orders.
+3. Deploy a durable, low-concurrency research worker only after its source/search provider, rights policy, and resource limits are approved. It is not present today.
+4. Complete the 21 research assignments using authoritative source content and original summaries; current 53 external records are metadata pointers, not downloaded full-text knowledge.
+5. Wire the shared draw-point helper into each AI's task path on demand and run role-specific supervised task evaluations.
+6. Review the three proposed categories and keep all approvals human-controlled.
+7. Maintain a checkpoint after each research batch. Do not change production, spend money, enable customer billing, or merge the draft PR without separate authorization.
+
+**Status:** Initial matrix population, taxonomy, source metadata registration, retrieval smoke tests, and draw-point smoke tests are verified. The full research program and agent evolution tests are **not complete**.
