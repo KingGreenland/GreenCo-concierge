@@ -34,6 +34,13 @@ class GreenCoAIRegistryValidationTests(unittest.TestCase):
         with self.assertRaises(registry.AIRegistryError):
             registry.list_events(limit=0)
 
+    def test_core_inventory_is_seeded_as_unverified_components(self):
+        ids = {item["ai_id"] for item in registry.CORE_AI_COMPONENTS}
+        self.assertIn("greenco-master-control", ids)
+        self.assertIn("greenco-coordination-ai", ids)
+        self.assertIn("greenco-conversation-ai", ids)
+        self.assertTrue(all(item["module_ref"] for item in registry.CORE_AI_COMPONENTS))
+
     def test_availability_states_are_explicit_and_conservative(self):
         self.assertEqual(
             registry.AVAILABILITY_STATES,
