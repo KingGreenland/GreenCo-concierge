@@ -1,0 +1,105 @@
+module_id: language-conversation-programming
+version: 1.0.0
+prepared: 2026-12-05
+status: research_catalogued_download_not_yet_verified_in_runtime
+records:
+  - id: w3c-dmpl
+    title: Dialogue Manager Programming Language (DMPL) Community Group Report
+    publisher: W3C
+    url: https://w3c-cg.github.io/dmpl/
+    kind: specification
+    languages: [en]
+    license_or_terms: W3C Community Final Specification Agreement; review terms before redistribution
+    acquisition: reference_link
+    review: pending
+    relevance: Formal dialogue states, actions, utility, and separation of dialogue representation from execution
+  - id: nltk-book
+    title: Natural Language Processing with Python
+    publisher: NLTK Project
+    url: https://www.nltk.org/book/
+    kind: tutorial_and_reference
+    languages: [en]
+    license_or_terms: Verify book and code licenses separately before copying or redistribution
+    acquisition: reference_link
+    review: pending
+    relevance: Tokenization, tagging, parsing, semantics, corpora, evaluation, and dialogue-system pipeline
+  - id: rasa
+    title: Rasa open-source conversational AI framework
+    publisher: Rasa
+    url: https://github.com/RasaHQ/rasa
+    kind: source_repository
+    languages: [python]
+    license_or_terms: Apache-2.0 stated by repository; verify selected release and dependency licenses
+    acquisition: official_release_only
+    review: pending
+    relevance: NLU, dialogue management, text and voice assistants
+  - id: espnet
+    title: ESPnet end-to-end speech processing toolkit
+    publisher: ESPnet contributors
+    url: https://github.com/espnet/espnet
+    kind: source_repository
+    languages: [python, c++, shell]
+    license_or_terms: Verify repository license, model licenses, and dataset terms for exact release
+    acquisition: official_release_only
+    review: pending
+    relevance: ASR, TTS, speech translation, diarization, spoken-language understanding
+  - id: gf
+    title: Grammatical Framework
+    publisher: Grammatical Framework project
+    url: https://www.grammaticalframework.org/
+    kind: language_toolkit
+    languages: [haskell, javascript, java]
+    license_or_terms: GPL program; LGPL and BSD libraries per project site; assess component-by-component
+    acquisition: official_release_only
+    review: pending
+    relevance: Multilingual grammars, translation, natural-language interfaces, dialogue systems
+  - id: itu-f746-5
+    title: ITU-T F.746.5 — Framework for language learning system based on speech and NLP technology
+    publisher: International Telecommunication Union
+    url: https://www.itu.int/rec/T-REC-F.746.5/en
+    kind: technical_recommendation
+    languages: [en]
+    license_or_terms: ITU publication terms; reference use only until redistribution terms reviewed
+    acquisition: reference_link
+    review: pending
+    relevance: Speech recognition, NLP, synthesis, dialogue processing, evaluation architecture
+  - id: itu-f746-10
+    title: ITU-T F.746.10 — Architecture for spontaneous dialogue processing system
+    publisher: International Telecommunication Union
+    url: https://www.itu.int/rec/T-REC-F.746.10/en
+    kind: technical_recommendation
+    languages: [en]
+    license_or_terms: ITU publication terms; reference use only until redistribution terms reviewed
+    acquisition: reference_link
+    review: pending
+    relevance: ASR, NLU, system/user dialogue management, dialogue generation
+  - id: google-dialogflow-language
+    title: Dialogflow CX language reference
+    publisher: Google Cloud
+    url: https://docs.cloud.google.com/dialogflow/cx/docs/reference/language
+    kind: vendor_documentation
+    languages: [en]
+    license_or_terms: Google documentation terms; do not mirror vendor text
+    acquisition: reference_link
+    review: pending
+    relevance: Language coverage and feature-specific limitations for text, ASR, TTS, and NLU
+  - id: microsoft-speech-sdk
+    title: Microsoft Speech SDK overview
+    publisher: Microsoft
+    url: https://learn.microsoft.com/en-us/azure/ai-services/speech-service/speech-sdk
+    kind: vendor_documentation
+    languages: [en]
+    license_or_terms: SDK license and third-party notices apply; binaries not redistributed
+    acquisition: reference_link
+    review: pending
+    relevance: Speech SDK programming language and platform support
+  - id: worldlang
+    title: WorldLang multilingual programming language
+    publisher: WorldLang maintainers
+    url: https://github.com/ZiadRabea/WorldLang
+    kind: experimental_source_repository
+    languages: [python, multilingual]
+    license_or_terms: Verify repository license, dependencies, and maintenance before use
+    acquisition: review_before_download
+    review: pending
+    relevance: Native-language keywords, lexer/parser/runtime, code translation and language detection
