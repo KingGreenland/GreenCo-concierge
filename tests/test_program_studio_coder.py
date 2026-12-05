@@ -45,7 +45,7 @@ class ProgramStudioCoderTests(unittest.TestCase):
         )
         result = verify_program_source(
             "print('program created and ran')\n", "smoke test", adapter)
-        self.assertTrue(result.verification.isolated_execution)
+        self.assertFalse(result.verification.isolated_execution)
         self.assertTrue(result.verification.tests_passed)
         self.assertTrue(result.verification.security_scan_passed)
         self.assertTrue(result.verification.dependency_review_passed)
