@@ -18,6 +18,12 @@ class CoordinatorGovernanceTests(unittest.TestCase):
         with self.assertRaises(governance.GovernanceError):
             governance._string_list([""], "assigned_user_ids")
 
+    def test_rejects_email_as_member_assignment_and_unknown_domain(self):
+        with self.assertRaises(governance.GovernanceError):
+            governance._member_ids(["person@example.com"])
+        with self.assertRaises(governance.GovernanceError):
+            governance.configure_coordinator("00000000-0000-0000-0000-000000000001", 1, ["member-1"], ["unregistered_domain"])
+
     def test_rejects_invalid_coordinator_id(self):
         with self.assertRaises(governance.GovernanceError):
             governance._uuid("not-a-uuid", "coordinator_id")
