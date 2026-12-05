@@ -11,6 +11,8 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass
 import math
 import re
+import json
+from pathlib import Path
 from typing import Iterable
 
 VERSION = "greenco-conversation-ai/0.1.0"
@@ -105,7 +107,25 @@ class NaiveBayesIntentModel:
         winner = max(probabilities, key=probabilities.get)
         return Classification(winner, probabilities[winner], probabilities)
 
-MODEL = NaiveBayesIntentModel().fit(SEED_EXAMPLES)
+def load_project_corpus() -> list[tuple[str, str]]:
+    """Load only the checked-in, project-owned seed corpus; ignore malformed rows."""
+    path = Path(__file__).parent / "data" / "greenco_conversation_seed_v1.json"
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        rows = payload.get("examples", [])
+    except (OSError, ValueError, AttributeError):
+        rows = []
+    clean = []
+    for row in rows:
+        if (isinstance(row, list) and len(row) == 2
+                and isinstance(row[0], str) and row[0] in RESPONSES | {"navigation"}
+                and isinstance(row[1], str) and row[1].strip()):
+            clean.append((row[0], row[1].strip()[:500]))
+    return clean
+
+PROJECT_CORPUS_EXAMPLES = load_project_corpus()
+BASE_TRAINING_EXAMPLES = list(SEED_EXAMPLES) + PROJECT_CORPUS_EXAMPLES
+MODEL = NaiveBayesIntentModel().fit(BASE_TRAINING_EXAMPLES)
 
 RESPONSES = {
     "greeting": "Hello. I’m GreenCo’s locally built concierge prototype. Tell me what you want to accomplish and I’ll help with the capabilities currently connected.",
@@ -179,7 +199,7 @@ def respond(message: str, conversation=None, current_path: str = "/") -> dict:
             "engine": VERSION,
             "understanding": {"intent": intent, "confidence": round(prediction.confidence, 4)},
             "context_used": bool(context),
-            "training": {"method": "multinomial_naive_bayes", "seed_examples": MODEL.trained_examples,
+            "training": {"method": "multinomial_naive_bayes", "seed_examples": MODEL.trained_examples,\n                         "project_corpus_examples": len(PROJECT_CORPUS_EXAMPLES),
                          "external_model_calls": 0},
         }
     # Unknown requests are delegated to the existing permission-aware route resolver.
