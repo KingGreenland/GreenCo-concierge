@@ -152,7 +152,7 @@ def route_workload(domain, member_id=None, scope=None):
         domains = row["allowed_domains"] if isinstance(row["allowed_domains"],list) else json.loads(row["allowed_domains"])
         scopes = row["assigned_scopes"] if isinstance(row["assigned_scopes"],list) else json.loads(row["assigned_scopes"])
         user_ok = not users or (member_id is not None and member_id in users)
-        domain_ok = domain in domains
+        domain_ok = domain in domains or (row["domain"] == "general" and "general" in domains)
         scope_ok = scope is None or scope in scopes
         capacity_ok = row["active_workloads"] < row["max_active_workloads"]
         if user_ok and domain_ok and scope_ok and capacity_ok:
