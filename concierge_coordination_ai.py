@@ -722,7 +722,9 @@ def build_chat_package(message, history=None):
 
     # Consult the same GreenCo-owned conversation engine used by the Concierge.
     import greenco_conversation_ai
-    consultation = greenco_conversation_ai.respond(
+    # Use the non-orchestrating baseline here to prevent recursive coordinator
+    # consultations when the master Concierge invokes this package.
+    consultation = greenco_conversation_ai._respond_base(
         message, conversation=bounded_history, current_path="/"
     )
     consultation_summary = {
