@@ -64,3 +64,25 @@ At the latest completed bootstrap:
 3. Turn bootstrap off and verify a clean restart with no bootstrap stages.
 4. Wire the shared retrieval helper into each AI's task path on demand, without adding unnecessary per-message database load.
 5. Run role-specific supervised task tests, record scores and failure cases, and only then begin an approved evolution cycle.
+
+
+## Latest re-index verification — 2026-12-05 23:31 UTC
+
+The later controlled bootstrap on commit `00c627fb7dc156f1c563069c72ff3e97b9ee3d5f` supersedes the earlier counts above:
+
+- Render deployment: `dep-dca9s4e8bjmc739d9on0`.
+- Matrix: 82 sources, 45 document records, 287 chunks, 21 research tasks.
+- Sources: 29 approved internal sources and 53 pending external source metadata records.
+- Taxonomy: 20 domains, 80 categories, 160 subcategories.
+- File catalog: 30 files; zero duplicates, zero missing files, zero unsupported files.
+- Current active documents: zero uncategorized.
+- Three proposed categories remain inactive for review.
+- Indexing pass: 29 documents added, 171 chunks added, zero errors.
+- Subject retrieval: 21/21 passed.
+- Draw-point retrieval: 7/7 registered profiles passed. This is six AI components plus one test-service profile.
+- Research queue: 0 newly created, 21 already queued; status counts show 21 queued. Worker status remains `not_deployed`.
+- External source ingestion remains disabled; all 53 external records are metadata-only, link-only, and pending rights review.
+
+The bootstrap flag was then set to false and a clean restart completed on deployment `dep-dca9upbm8hqs73ao4jp0`, still on commit `00c627fb7dc156f1c563069c72ff3e97b9ee3d5f`. No bootstrap-stage logs appeared after that restart.
+
+Render's configured `/health` health-check path remains the platform monitor. A separate daily knowledge maintenance thread was not confirmed in the final restart logs, so it is not claimed as active. The durable recovery record is maintained in `knowledge-population-checkpoint-2026-12-05.md`.
