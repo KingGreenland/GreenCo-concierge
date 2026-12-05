@@ -175,7 +175,7 @@ class ConciergeCoordinationAITests(unittest.TestCase):
         self.assertEqual(result["recommendations"][0]["action"], "request_specialist_created_child")
         self.assertEqual(result["policy"]["maximum_coordinators"], 24)
 
-    def test_program_creation_ai_can_create_benchmarked_logical_child(self):
+    def test_coordination_ai_can_create_paused_worker_candidate(self):
         from unittest.mock import patch
         from concierge_coordination_ai import request_child_coordinator
         root = {
@@ -190,8 +190,8 @@ class ConciergeCoordinationAITests(unittest.TestCase):
             "domain": "program_creation", "generation": 1, "tested_capacity": 20,
             "active_workloads": 0, "queued_workloads": 0, "p95_latency_ms": 850,
             "success_rate": 0.995, "quality_score": 0.99, "error_rate": 0.005,
-            "assigned_scopes": ["program_creation"], "created_by": "program_creation_ai",
-            "status": "active", "runtime_mode": "logical_shared_process"
+            "assigned_scopes": ["program_creation"], "created_by": "coordination_ai",
+            "status": "paused", "runtime_mode": "logical_shared_process"
         }
         with (
             patch("database.initialize"),
@@ -203,10 +203,12 @@ class ConciergeCoordinationAITests(unittest.TestCase):
             patch("database.complete_coordinator_scale_request"),
         ):
             result = request_child_coordinator(
-                "program_creation_ai", "program_creation", "Program creation queue exceeded safe capacity.",
+                "coordination_ai", "program_creation", "User workload queue exceeded safe capacity.",
                 self.capacity_report(), ["program_creation", "program_testing"]
             )
         self.assertEqual(result["status"], "created")
+        self.assertEqual(result["coordinator"]["status"], "paused")
+        self.assertEqual(result["activation_status"], "paused_pending_training_validation_and_master_commit")
         self.assertEqual(result["coordinator"]["generation"], 1)
         self.assertEqual(result["runtime_mode"], "logical_shared_process")
         self.assertTrue(result["remote_deployment_required_for_separate_instance"])
@@ -217,30 +219,17 @@ class ConciergeCoordinationAITests(unittest.TestCase):
             request_child_coordinator("member", "software", "Need capacity", self.capacity_report())
         with self.assertRaises(CoordinationError):
             request_child_coordinator(
-                "fix_coding_ai", "software", "Need capacity",
+                "fix_coding_ai", "software", "Need capacity", self.capacity_report()
+            )
+        with self.assertRaises(CoordinationError):
+            request_child_coordinator(
+                "program_creation_ai", "software", "Need capacity", self.capacity_report()
+            )
+        with self.assertRaises(CoordinationError):
+            request_child_coordinator(
+                "coordination_ai", "software", "Need capacity",
                 self.capacity_report(quality_score=0.80)
             )
-
-    def test_fix_coding_ai_and_program_creation_ai_have_direct_scale_request_hooks(self):
-        from unittest.mock import patch
-        import fix_coding_ai
-        import program_creation_ai
-        expected = {"status": "created", "coordinator": {"coordinator_id": "child"}}
-        report = self.capacity_report()
-        with patch("concierge_coordination_ai.request_child_coordinator", return_value=expected) as request:
-            self.assertEqual(
-                fix_coding_ai.request_coordinator_capacity("software", "Code review queue is full.", report),
-                expected
-            )
-            self.assertEqual(
-                program_creation_ai.request_coordinator_capacity(
-                    "program_creation", "Program planning queue is full.", report
-                ),
-                expected
-            )
-        self.assertEqual(request.call_count, 2)
-        self.assertEqual(request.call_args_list[0].args[0], "fix_coding_ai")
-        self.assertEqual(request.call_args_list[1].args[0], "program_creation_ai")
 
     def test_workload_routing_delegates_member_and_scope_checks_to_governance(self):
         from unittest.mock import patch
