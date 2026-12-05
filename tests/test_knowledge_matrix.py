@@ -64,6 +64,33 @@ class KnowledgeMatrixUnitTests(unittest.TestCase):
     def test_worker_rejects_unknown_operation(self):
         with self.assertRaises(matrix.KnowledgeMatrixError):
             matrix.build_worker_adapter()({"work_order_id":"x","payload":{"operation":"execute_shell"}})
+    def test_research_capture_requires_owner_approval_reference(self):
+        with self.assertRaises(matrix.KnowledgeMatrixError):
+            matrix.store_approved_research(
+                canonical_url="https://example.org/research", title="Research",
+                content="Evidence text", publisher="Example", authority_level="secondary",
+                license_status="approved_storage", topic_keys=["research_science"],
+                approval_ref=None,
+            )
+
+    def test_research_capture_rejects_non_storable_license(self):
+        with self.assertRaises(matrix.KnowledgeMatrixError):
+            matrix.store_approved_research(
+                canonical_url="https://example.org/research", title="Research",
+                content="Evidence text", publisher="Example", authority_level="secondary",
+                license_status="link_only", topic_keys=["research_science"],
+                approval_ref="approved-work-order-1",
+            )
+
+    def test_research_capture_rejects_unknown_topic(self):
+        with self.assertRaises(matrix.KnowledgeMatrixError):
+            matrix.store_approved_research(
+                canonical_url="https://example.org/research", title="Research",
+                content="Evidence text", publisher="Example", authority_level="secondary",
+                license_status="approved_storage", topic_keys=["made_up_topic"],
+                approval_ref="approved-work-order-1",
+            )
+
     def test_worker_search_returns_verified_structured_result(self):
         adapter=matrix.build_worker_adapter()
         with patch.object(matrix,"search",return_value=[{"title":"DNS"}]):
