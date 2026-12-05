@@ -277,7 +277,7 @@ def create_report(data):
         raise ComplaintValidationError("Invalid complaint report")
     name = _text(data, "reporter_name", 120, True)
     email = _text(data, "reporter_email", 180, True).lower()
-    if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
+    if not email_validation.is_valid_email(email):
         raise ComplaintValidationError("Enter a valid contact email")
     incident_type = data.get("incident_type")
     if not isinstance(incident_type, str) or incident_type not in ALLOWED_TYPES:
