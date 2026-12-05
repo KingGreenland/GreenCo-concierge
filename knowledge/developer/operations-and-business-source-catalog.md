@@ -2,13 +2,13 @@
 **Catalog version:** 0.1.0  
 **Prepared:** 2026-12-05  
 **Intended consumer:** GreenCo Master Concierge and specialist modules  
-**Status:** Curated source register; not yet deployed or connected to a live database
+**Status:** Curated source register; indexed in the development knowledge matrix. External source acquisition and legal/license review remain separate work.
 
 ## Purpose
 
 This catalog seeds the existing checked-in knowledge retrieval library with authoritative starting points for administration, web design and programming, system and server administration, networking and IP configuration, business operations, legal and intellectual-property research, product licensing, writing, accounting, records management, and AI-assisted problem solving.
 
-The current `greenco_knowledge_retrieval.py` implementation loads Markdown files from `knowledge/developer/` when the Python process starts and performs bounded lexical retrieval. Adding this file makes its contents eligible for local retrieval after a deployment/restart that includes this commit. It does **not** download the linked publications, create a Postgres knowledge database, train model weights, or activate live web search. Those are separate implementation stages.
+The current system indexes reviewed Markdown files from `knowledge/developer/` into PostgreSQL chunks and catalog records, and the master Concierge queries that database with bounded full-text retrieval. A local Markdown retriever remains as a fail-open fallback. The initial development index contains 9 internal documents and 31 chunks. This catalog does **not** download the linked publications, authorize storage of copyrighted material, train model weights, or activate external web ingestion; those remain separate stages.
 
 ## Source admission and handling rules
 
@@ -246,7 +246,7 @@ Each jurisdiction entry should name the official legislature, regulator, IP offi
 
 ## Current limitations and acceptance criteria
 
-This catalog is a seed reference document, not a complete legal library or technical manual. It is not proof of compliance, patentability, licensing, security, or operational readiness. The current local retrieval module is lexical and file-based; it does not yet provide embeddings, semantic retrieval, source ingestion, web search, database persistence, user-specific permissions, or model fine-tuning.
+This catalog is a seed reference document, not a complete legal library or technical manual. It is not proof of compliance, patentability, licensing, security, or operational readiness. The current database retrieval is lexical PostgreSQL full-text search with provenance and category/jurisdiction filters; the local Markdown retriever is only a fallback. Embeddings/vector search, external web ingestion, automated source-license review, user-specific knowledge permissions, and model fine-tuning are not enabled.
 
 The next engineering acceptance gate is to demonstrate that:
 - this file is loaded by the retrieval module after restart;
