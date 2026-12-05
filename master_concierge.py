@@ -134,82 +134,6 @@ def _store_task(task_id: str, message: str, domain: str, package: dict) -> dict:
     return {"enabled": True, "persisted": True, "store": "postgresql"}
 
 
-def claim_next_task(worker_id: str, lease_seconds: int = LEASE_SECONDS):
-    """Atomically lease one staged or expired task; worker identity is bounded."""
-    if not isinstance(worker_id, str) or not worker_id.strip() or len(worker_id) > 120:
-        raise MasterOrchestrationError("A valid worker identifier is required.")
-    if not isinstance(lease_seconds, int) or not 10 <= lease_seconds <= 600:
-        raise MasterOrchestrationError("Lease duration must be between 10 and 600 seconds.")
-    if not _database_store_enabled():
-        raise MasterOrchestrationError("Durable task storage is not enabled.")
-    import database
-    with database.connection() as conn:
-        row = conn.execute("""
-            SELECT task_id, request_text, domain, package, attempts
-            FROM master_concierge_tasks
-            WHERE attempts < %s AND (
-                status = 'staged' OR
-                (status = 'processing' AND lease_until < NOW())
-            )
-            ORDER BY created_at ASC
-            LIMIT 1 FOR UPDATE SKIP LOCKED
-        """, (MAX_ATTEMPTS,)).fetchone()
-        if not row:
-            return None
-        conn.execute("""
-            UPDATE master_concierge_tasks
-            SET status = 'processing', attempts = attempts + 1,
-                lease_owner = %s, lease_until = NOW() + (%s * INTERVAL '1 second'),
-                updated_at = NOW()
-            WHERE task_id = %s
-        """, (worker_id.strip(), lease_seconds, row["task_id"]))
-        return dict(row)
-
-
-def complete_task(task_id: str, worker_id: str, result: dict) -> bool:
-    if not isinstance(result, dict):
-        raise MasterOrchestrationError("Task result must be a structured object.")
-    if not _database_store_enabled():
-        raise MasterOrchestrationError("Durable task storage is not enabled.")
-    import database
-    with database.connection() as conn:
-        row = conn.execute("""
-            UPDATE master_concierge_tasks
-            SET status = 'completed', package = package || %s::jsonb,
-                lease_owner = NULL, lease_until = NULL, updated_at = NOW()
-            WHERE task_id = %s AND status = 'processing' AND lease_owner = %s
-            RETURNING task_id
-        """, (json.dumps({"worker_result": result}, ensure_ascii=False), task_id, worker_id)).fetchone()
-        if row:
-            conn.execute("""
-                UPDATE master_concierge_task_stages
-                SET status = 'completed', lease_owner = NULL, lease_until = NULL, updated_at = NOW()
-                WHERE task_id = %s AND status IN ('staged','processing')
-            """, (task_id,))
-        return row is not None
-
-
-def fail_task(task_id: str, worker_id: str, error: str) -> str:
-    """Requeue recoverable failures; send exhausted tasks to human review."""
-    if not _database_store_enabled():
-        raise MasterOrchestrationError("Durable task storage is not enabled.")
-    safe_error = str(error)[:500]
-    import database
-    with database.connection() as conn:
-        row = conn.execute("""
-            UPDATE master_concierge_tasks
-            SET status = CASE WHEN attempts >= %s THEN 'needs_review' ELSE 'staged' END,
-                last_error = %s, lease_owner = NULL, lease_until = NULL,
-                updated_at = NOW()
-            WHERE task_id = %s AND status = 'processing' AND lease_owner = %s
-            RETURNING status
-        """, (MAX_ATTEMPTS, safe_error, task_id, worker_id)).fetchone()
-        if not row:
-            raise MasterOrchestrationError("Task lease is missing, expired, or owned by another worker.")
-        return row["status"]
-
-
-
 def claim_next_stage(coordinator: str, worker_id: str, lease_seconds: int = LEASE_SECONDS):
     """Lease one coordinator stage while enforcing its shared in-flight limit."""
     if coordinator not in COORDINATORS:
@@ -327,6 +251,31 @@ def fail_stage(task_id: str, coordinator: str, worker_id: str, error: str) -> st
                 WHERE task_id = %s AND status = 'processing'
             """, (task_id,))
         return row["status"]
+
+
+def get_task(task_id: str) -> dict | None:
+    """Return a durable task and its stage records for authorized internal tooling."""
+    if not isinstance(task_id, str) or len(task_id) != 24:
+        raise MasterOrchestrationError("Invalid task identifier.")
+    if not _database_store_enabled():
+        raise MasterOrchestrationError("Durable task storage is not enabled.")
+    import database
+    with database.connection() as conn:
+        task = conn.execute("""
+            SELECT task_id, request_text, domain, status, package, attempts,
+                   last_error, created_at, updated_at
+            FROM master_concierge_tasks WHERE task_id = %s
+        """, (task_id,)).fetchone()
+        if not task:
+            return None
+        stages = conn.execute("""
+            SELECT coordinator, domain, status, findings, attempts, updated_at
+            FROM master_concierge_task_stages
+            WHERE task_id = %s ORDER BY coordinator
+        """, (task_id,)).fetchall()
+        result = dict(task)
+        result["stages"] = [dict(stage) for stage in stages]
+        return result
 
 
 def orchestrate(message: str, concierge_result: dict, *, research_evidence=None) -> dict:
