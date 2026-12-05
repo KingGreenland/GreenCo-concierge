@@ -1,0 +1,52 @@
+# GreenCo Knowledge Population Checkpoint
+
+**Work order:** GKG-2026-12-05-DEV-001  
+**Checkpoint time:** 2026-12-05 23:15 UTC  
+**Branch:** `feature/concierge-evolution-coordinator`  
+**Latest code revision at checkpoint:** `5fb4557878acf9d940cd3bde15006dd645f19673`  
+**Target:** isolated Render test service only  
+**Production:** untouched
+
+## Verified before this checkpoint
+
+- Isolated test service: `greenco-concierge-evolution-test`, service ID `srv-dc9j8jou01pc73a9sa10`.
+- Render health requests returned HTTP 200.
+- A controlled bootstrap run indexed 27 internal Markdown guides, adding 146 chunks with zero indexing errors.
+- Matrix report after that run: 74 sources, 32 documents, 193 chunks, 27 approved sources, 47 pending sources.
+- External source manifest: 47 official-source metadata records registered; all remain `link_only`, `pending`, and `content_stored=false`. No external source bodies were downloaded.
+- Taxonomy: 20 domains and 80 starter categories.
+- Agent draw-point smoke: 7/7 registered identities returned bounded results. The test deployment identity is a test environment role, not an independent model or worker.
+- Subject retrieval smoke: 20/21 passed. Database engineering returned zero results and requires a better acceptance query or content coverage.
+- Catalog diagnostics: 4 uncategorized document records, 3 proposed categories, 1 JSON metadata file marked unsupported by the text-file registry. No files were deleted or moved.
+- Bootstrap was subsequently switched off. The daily maintenance scan is a best-effort thread inside the web-service process, not a separate always-on monitor service.
+
+## Current code additions
+
+- `researched-subject-source-register.md`: original GreenCo subject baseline across web research, software/AI engineering, web design, system administration, networking, databases, business, law/IP/licensing, safety, research, and GreenCo manufacturing.
+- `external-source-metadata.json`: 47 rights-gated official source pointers.
+- `greenco_ai_knowledge_draw_points.py`: seven registered AI identities, topic assignments, starter queries, and bounded reference retrieval.
+- `ai-agent-knowledge-draw-points.md`: role assignments and evolution acceptance gates.
+- `tests/test_greenco_ai_knowledge_draw_points.py`: draw-point and safe-fallback tests.
+- `greenco_knowledge_bootstrap.py`: metadata registration without external downloads; corrected database retrieval probe; now also includes an idempotent 21-item subject research queue.
+- `tests/test_knowledge_bootstrap.py`: tests for rights-gated source metadata and research queue setup.
+
+## CI evidence
+
+- Revision `584ab903afab937e6226ab52ae577dc87bebb48d`: regression suite passed after fixing a test-adapter compatibility failure; conversation AI suite passed.
+- Revision `98ece30abb360ad5fa40c41cc0f2bbeb5fd00cd2`: regression suite and conversation AI suite passed; disposable member acceptance and PR CodeQL/browser checks were still running at last check.
+- Revisions `fb7fc3e...` and `5fb4557...` add the research queue; their CI results are pending at checkpoint time.
+
+## Next steps after interruption
+
+1. Check push and PR CI for `5fb4557878acf9d940cd3bde15006dd645f19673`; fix any failures before deploying.
+2. Deploy only to the isolated test service after CI passes.
+3. Enable the one-time bootstrap only on the exact test service, verify that 21 subject tasks are created idempotently, verify 21/21 subject retrieval probes, then disable bootstrap again.
+4. Review the four uncategorized documents and three proposed categories; correct duplicate/old-version records without deleting source evidence.
+5. Add agent-specific retrieval acceptance tests and, if safe, wire each draw point into the appropriate AI module on demand. Do not multiply per-message database queries unnecessarily.
+6. Continue subject research in small batches. The 21 database tasks are queued for a future worker; no durable research worker has yet been verified as running.
+7. External downloads remain disabled until rights, source terms, allowlist, file validation, malware quarantine, and isolated parsing are implemented and reviewed.
+8. Production deployment, purchases, paid upgrades, legal filings, customer charges, and payouts remain outside this work order.
+
+## Interruption recovery
+
+Resume from this file and the latest Git commit. Check the test service health and latest deployment before continuing. Do not rerun bootstrap until the exact test service and explicit switch are confirmed. Do not claim full subject completion until sourced content, indexing, retrieval, agent task tests, and runtime access are all evidenced.
