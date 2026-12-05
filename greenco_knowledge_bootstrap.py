@@ -120,6 +120,101 @@ def register_external_source_metadata(matrix=None) -> dict:
     return out
 
 
+
+SUBJECT_SMOKE_QUERIES = [
+    ("web_research", "canonical URL publisher title", None),
+    ("software_engineering", "unit integration contract tests", None),
+    ("ai_agent_engineering", "least privilege tool allowlists", None),
+    ("web_design", "semantic HTML progressive enhancement", None),
+    ("system_administration", "service units scheduled tasks", None),
+    ("cloud_server_operations", "reverse proxies TLS certificates", None),
+    ("networking", "IPv4 CIDR IPv6", None),
+    ("database_information", "primary foreign keys unique constraints", None),
+    ("business_administration", "value proposition target customers", "US"),
+    ("law_compliance", "jurisdiction parties facts date", "US"),
+    ("intellectual_property", "patents trademarks copyright trade secrets", "US"),
+    ("product_engineering", "design for manufacturing assembly", None),
+    ("safety_quality_environment", "hierarchy controls eliminate substitute", "US"),
+    ("accounting_ledger", "debits credits assets liabilities equity", "US"),
+    ("writing_communication", "plain language short sections concrete terms", None),
+    ("records_cataloging", "source document version chunk topic", None),
+    ("research_science", "independent variable dependent variable controlled variables", None),
+    ("security_privacy", "asset inventory data classification threat models", "US"),
+    ("operations_reliability", "metrics logs traces", None),
+    ("customer_delivery", "scope included excluded assumptions", None),
+    ("greenco_domain", "campus planning assumptions", None),
+]
+
+
+def run_subject_retrieval_smoke(matrix) -> dict:
+    """Run one bounded PostgreSQL retrieval probe for every taxonomy domain."""
+    cases = []
+    for topic, query, jurisdiction in SUBJECT_SMOKE_QUERIES:
+        try:
+            hits = matrix.search(query, limit=3, jurisdiction_code=jurisdiction)
+            cases.append({
+                "topic": topic, "query": query, "passed": bool(hits),
+                "result_count": len(hits),
+                "top_titles": [item.get("title", "") for item in hits[:2]],
+            })
+        except Exception as exc:
+            cases.append({
+                "topic": topic, "query": query, "passed": False,
+                "result_count": 0, "error_code": type(exc).__name__,
+            })
+    passed = sum(1 for item in cases if item["passed"])
+    return {"total": len(cases), "passed": passed, "failed": len(cases) - passed, "cases": cases}
+
+
+def run_agent_drawpoint_smoke() -> dict:
+    """Verify each registered core AI can retrieve a bounded starting excerpt."""
+    try:
+        from greenco_ai_knowledge_draw_points import AGENT_DRAW_POINTS, get_agent_knowledge
+    except Exception as exc:
+        return {"total": 0, "passed": 0, "failed": 0,
+                "error_code": type(exc).__name__, "agents": []}
+    agents = []
+    for ai_id, point in AGENT_DRAW_POINTS.items():
+        try:
+            result = get_agent_knowledge(ai_id, point["starter_queries"][0], limit=3)
+            count = int(result.get("result_count", 0))
+            agents.append({
+                "ai_id": ai_id, "passed": count > 0, "result_count": count,
+                "retrieval_mode": result.get("retrieval_mode", "unknown"),
+            })
+        except Exception as exc:
+            agents.append({"ai_id": ai_id, "passed": False, "result_count": 0,
+                           "error_code": type(exc).__name__})
+    passed = sum(1 for item in agents if item["passed"])
+    return {"total": len(agents), "passed": passed, "failed": len(agents) - passed, "agents": agents}
+
+
+def catalog_diagnostics() -> dict:
+    """Return titles/paths for uncategorized docs and names of pending categories/files."""
+    import database
+    with database.connection() as conn:
+        uncategorized = conn.execute(
+            """SELECT d.document_id::text AS document_id,d.title,
+                      d.metadata->>'repository_path' AS repository_path
+               FROM knowledge_documents d
+               WHERE d.document_status='active' AND NOT EXISTS (
+                 SELECT 1 FROM knowledge_catalog_document_links l WHERE l.document_id=d.document_id
+               )
+               ORDER BY d.title LIMIT 50"""
+        ).fetchall()
+        proposed = conn.execute(
+            "SELECT title,slug,description FROM knowledge_catalog_nodes WHERE status='proposed' ORDER BY title LIMIT 50"
+        ).fetchall()
+        unsupported = conn.execute(
+            "SELECT relative_path,file_kind FROM knowledge_file_registry WHERE file_status='unsupported' ORDER BY relative_path LIMIT 50"
+        ).fetchall()
+    return {
+        "uncategorized_documents": [dict(row) for row in uncategorized],
+        "proposed_categories": [dict(row) for row in proposed],
+        "unsupported_files": [dict(row) for row in unsupported],
+    }
+
+
 def run_if_enabled() -> dict | None:
     if os.environ.get("RENDER_SERVICE_ID", "").strip() != TEST_SERVICE_ID:
         return None
@@ -144,6 +239,9 @@ def run_if_enabled() -> dict | None:
     maintenance = catalog.maintenance_report(limit=20)
     matrix_hits = matrix.search("knowledge catalog", limit=5)
     catalog_hits = catalog.search_catalog("knowledge catalog", limit=5)
+    subject_smoke = run_subject_retrieval_smoke(matrix)
+    agent_smoke = run_agent_drawpoint_smoke()
+    diagnostics = catalog_diagnostics()
     tree = catalog.catalog_tree()
     report = {
         "service": "greenco-concierge-evolution-test",
@@ -159,6 +257,9 @@ def run_if_enabled() -> dict | None:
             "matrix_results": len(matrix_hits),
             "catalog_results": len(catalog_hits),
         },
+        "subject_retrieval_smoke": subject_smoke,
+        "agent_drawpoint_smoke": agent_smoke,
+        "catalog_diagnostics": diagnostics,
         "external_source_metadata": source_metadata,
         "external_ingestion": "not_enabled",
     }
@@ -176,6 +277,12 @@ def run_if_enabled() -> dict | None:
         "catalog_counts": maintenance.get("counts", {}),
         "taxonomy": report["taxonomy"],
         "retrieval_smoke": report["retrieval_smoke"],
+        "subject_retrieval_smoke": {
+            "total": subject_smoke["total"], "passed": subject_smoke["passed"],
+            "failed": subject_smoke["failed"], "cases": subject_smoke["cases"],
+        },
+        "agent_drawpoint_smoke": agent_smoke,
+        "catalog_diagnostics": diagnostics,
         "external_source_metadata": report["external_source_metadata"],
         "external_ingestion": report["external_ingestion"],
     }
