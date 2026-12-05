@@ -1,0 +1,23 @@
+name: GreenCo Chat v2 tests
+on:
+  pull_request:
+    branches:
+      - feature/digital-commons-control-plane
+    paths:
+      - "greenco_chat_v2/**"
+      - ".github/workflows/greenco-chat-v2.yml"
+  push:
+    branches:
+      - feature/greenco-chat-rebuild
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile standalone service
+        run: python -m compileall -q greenco_chat_v2
+      - name: Run standalone chat tests
+        run: python -m unittest -v greenco_chat_v2.test_server
