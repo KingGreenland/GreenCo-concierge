@@ -1,0 +1,101 @@
+import json
+import os
+import unittest
+from unittest.mock import patch
+
+import video_worker_client as client
+
+
+class FakeResponse:
+    def __init__(self, body, headers):
+        self.body = body
+        self.headers = headers
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        return False
+
+    def read(self, limit):
+        return self.body[:limit]
+
+
+class VideoWorkerClientTests(unittest.TestCase):
+    def setUp(self):
+        self.env = patch.dict(os.environ, {
+            "GREENCO_VIDEO_WORKER_URL": "https://video-worker.example",
+            "GREENCO_VIDEO_WORKER_SECRET": "x" * 48,
+        })
+        self.env.start()
+
+    def tearDown(self):
+        self.env.stop()
+
+    def test_dispatch_sends_signed_request_and_verifies_signed_result(self):
+        job = {
+            "work_order_id": "11111111-1111-4111-8111-111111111111",
+            "payload": {"project_id": "project-1", "scenes": [
+                {"image_path": "scene.ppm", "duration_seconds": 2, "usage_rights_confirmed": True}
+            ], "profile": "preview"},
+        }
+        result = {
+            "work_order_id": job["work_order_id"], "status": "rendered",
+            "artifact_ref": "video-worker://project-1/job.mp4", "sha256": "a" * 64,
+            "metadata": {"video_codec": "h264"},
+            "quality_report": {"passed": True}, "renderer_version": "greenco.ffmpeg-renderer.v1",
+            "published": False,
+        }
+        body = json.dumps(result, sort_keys=True, separators=(",", ":")).encode()
+        timestamp = "1893456000"
+        signature = client._signature("x" * 48, timestamp, body)
+        response = FakeResponse(body, {
+            "X-GreenCo-Response-Timestamp": timestamp,
+            "X-GreenCo-Response-Signature": signature,
+        })
+        with patch("video_worker_client.time.time", return_value=1893456000), \
+             patch("video_worker_client.urllib.request.urlopen", return_value=response) as open_url:
+            actual = client.dispatch_video_job(job)
+        self.assertTrue(actual["verified"])
+        self.assertEqual(actual["artifact_ref"], result["artifact_ref"])
+        request = open_url.call_args.args[0]
+        self.assertEqual(request.full_url, "https://video-worker.example/v1/render")
+        self.assertTrue(request.get_header("X-greenco-signature"))
+
+    def test_missing_connection_fails_closed(self):
+        with patch.dict(os.environ, {"GREENCO_VIDEO_WORKER_URL": "", "GREENCO_VIDEO_WORKER_SECRET": ""}):
+            with self.assertRaises(client.VideoWorkerError):
+                client.dispatch_video_job({
+                    "work_order_id": "11111111-1111-4111-8111-111111111111",
+                    "payload": {"project_id": "p", "scenes": [{}]},
+                })
+
+    def test_insecure_worker_url_is_rejected(self):
+        with patch.dict(os.environ, {"GREENCO_VIDEO_WORKER_URL": "http://video-worker.example"}):
+            with self.assertRaises(client.VideoWorkerError):
+                client.dispatch_video_job({
+                    "work_order_id": "11111111-1111-4111-8111-111111111111",
+                    "payload": {"project_id": "p", "scenes": [{}]},
+                })
+
+    def test_unverified_quality_result_is_rejected(self):
+        job = {
+            "work_order_id": "11111111-1111-4111-8111-111111111111",
+            "payload": {"project_id": "p", "scenes": [{}]},
+        }
+        result = {"work_order_id": job["work_order_id"], "status": "rendered",
+                  "artifact_ref": "ref", "quality_report": {"passed": False}}
+        body = json.dumps(result, sort_keys=True, separators=(",", ":")).encode()
+        timestamp = "1893456000"
+        response = FakeResponse(body, {
+            "X-GreenCo-Response-Timestamp": timestamp,
+            "X-GreenCo-Response-Signature": client._signature("x" * 48, timestamp, body),
+        })
+        with patch("video_worker_client.time.time", return_value=1893456000), \
+             patch("video_worker_client.urllib.request.urlopen", return_value=response):
+            with self.assertRaises(client.VideoWorkerError):
+                client.dispatch_video_job(job)
+
+
+if __name__ == "__main__":
+    unittest.main()
