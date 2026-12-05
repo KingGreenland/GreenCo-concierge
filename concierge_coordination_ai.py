@@ -700,7 +700,7 @@ def build_chat_package(message, history=None):
     The consultation is advisory context for the master Concierge. It cannot issue
     the user-facing answer, authorize actions, or override the Concierge.
     """
-    message = _text(message, "message", 1200)
+    message = _text(message, "message", 6000)
     history = history or []
     if not isinstance(history, list) or len(history) > 10:
         raise CoordinationError("Conversation history must contain at most 10 entries.")
