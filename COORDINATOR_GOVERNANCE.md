@@ -7,7 +7,7 @@ The coordinator family is a governed workload-routing layer beneath the Master C
 - The Master Concierge is the root authority. It retains final answer, prioritization, escalation, and worker-commit authority.
 - The Coordination AI validates incoming research, diagnostics, member reports, claims, and specialist findings; it packages evidence for the Master Concierge and may stage bounded capacity requests.
 - Fix Coding AI and Program Creation AI may request additional specialist capacity through the Coordination AI. They cannot create or activate coordinator nodes directly.
-- A newly requested worker is a paused candidate. It is not eligible for normal workload routing until training is marked complete, validation passes, quality/reliability gates pass, and the Master Concierge explicitly commits it.
+- A newly requested worker is a paused candidate. It is not eligible for normal workload routing until training is marked complete, validation passes, quality/reliability gates pass, and a genuine Master Concierge approval is received. The internal master-runtime approval/tool path is not yet implemented, so candidates remain paused; no administrator or member can substitute for that approval.
 - The runtime currently models coordinator nodes in the shared application process. A node is not a separately deployed service merely because it exists in the registry. A node is marked `remote_connected` only after a valid authenticated remote capacity report is received.
 - The Coordination AI's worker-creation authority is limited to scaling user-workload capacity. Other duties require separate assignment by the Master Concierge.
 
@@ -62,7 +62,7 @@ All administrator endpoints require administrator authentication. Mutating reque
 - `POST /api/admin/coordination/metrics`: record administrator-supplied coordinator metrics.
 - `POST /api/admin/coordination/remote-credentials`: issue or rotate a remote HMAC credential; raw credential is shown once.
 - `POST /api/admin/coordination/remote-credentials/revoke`: revoke a remote HMAC credential.
-- `POST /api/admin/coordination/commit`: commit a trained and validated paused worker candidate as the Master Concierge.
+- `POST /api/admin/coordination/commit`: intentionally returns HTTP 409. Administrator authentication is not Master Concierge authority. The internal `commit_child_coordinator` function is reserved for a future authenticated Master Concierge runtime; that runtime approval path is not yet implemented.
 - `POST /api/coordination/remote/{coordinator_id}/report`: submit an authenticated remote capacity report.
 
 ## Verification and release boundary
