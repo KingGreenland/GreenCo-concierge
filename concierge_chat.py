@@ -116,6 +116,8 @@ def save_message(session_hash, role, content):
 
 
 def ask(session_hash, message):
+    if os.environ.get("CHAT_ENABLED", "").strip().lower() != "true":
+        raise ChatUnavailable("GreenCo chat is not enabled by its administrator yet.")
     api_key = os.environ.get("OPENAI_API_KEY", "").strip()
     if not api_key:
         raise ChatUnavailable("AI provider is not configured yet. GreenCo must add its model API key privately in Render.")
