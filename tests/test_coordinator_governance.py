@@ -91,6 +91,32 @@ class CoordinatorGovernanceTests(unittest.TestCase):
         self.assertFalse(denied_user["assigned"])
         self.assertFalse(denied_capacity["assigned"])
 
+    def test_finishing_workload_records_performance_and_closes_lease_once(self):
+        from contextlib import contextmanager
+        from unittest.mock import MagicMock, patch
+        lease_id = "00000000-0000-0000-0000-000000000002"
+        coordinator_id = "00000000-0000-0000-0000-000000000001"
+        conn = MagicMock()
+        def execute(query, params=None):
+            result = MagicMock()
+            if "UPDATE concierge_coordinator_workload_leases" in query:
+                result.fetchone.return_value = {
+                    "coordinator_id": coordinator_id, "workload_id": "work-1",
+                    "member_id": "member-opaque-1", "domain": "software"
+                }
+            return result
+        conn.execute.side_effect = execute
+        @contextmanager
+        def fake_connection():
+            yield conn
+        with patch.object(governance, "ensure_schema"), patch("database.connection", fake_connection):
+            result = governance.finish_workload(
+                lease_id, "completed", quality_score=0.99, latency_ms=300
+            )
+        self.assertTrue(result["recorded"])
+        self.assertEqual(result["outcome"], "completed")
+        self.assertEqual(conn.execute.call_count, 2)
+
     def test_master_general_coordinator_is_fallback_for_specialist_scope(self):
         from contextlib import contextmanager
         from unittest.mock import MagicMock, patch
