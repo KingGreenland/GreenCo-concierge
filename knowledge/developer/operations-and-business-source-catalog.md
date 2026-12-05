@@ -256,3 +256,39 @@ The next engineering acceptance gate is to demonstrate that:
 - legal/regulated queries require jurisdiction and date and abstain when evidence is missing;
 - sandbox-generated programs cannot access production systems or secrets;
 - tests and rollback are recorded before any human-approved release.
+
+
+## Additional modern engineering and AI coding sources (2026-12-05)
+
+| Source | Coverage | Handling |
+|---|---|---|
+| Python asyncio documentation — https://docs.python.org/3/library/asyncio.html | Async I/O, concurrency, network operations and task orchestration | Official Python docs; match deployed interpreter version |
+| Python unittest documentation — https://docs.python.org/3/library/unittest.html | Unit testing and test discovery | Official Python docs; match runtime version |
+| FastAPI tutorial — https://fastapi.tiangolo.com/tutorial/ | API routing, validation, dependencies, security and testing | Official framework docs; record installed version |
+| Git documentation — https://git-scm.com/doc | Branching, commits, merges and repository history | Official Git documentation |
+| GitHub Actions — https://docs.github.com/en/actions | CI workflows, build/test automation and deployment gates | Official platform documentation |
+| GitHub supply-chain security — https://docs.github.com/en/code-security/concepts/supply-chain-security | Dependency review, vulnerability alerts, provenance and artifact integrity | Official platform documentation |
+| NIST SSDF SP 800-218 — https://csrc.nist.gov/pubs/sp/800/218/final | Secure development lifecycle | Government publication; record revision and date |
+| OWASP Secure Application Development — https://cheatsheetseries.owasp.org/cheatsheets/Secure_Application_Development_Cheat_Sheet.html | Security practices throughout the software lifecycle | Open guidance; verify latest revision |
+| OWASP ASVS 5.0.0 — https://asvs.owasp.org/ | Security requirements and verification for web applications | Stable release published 2025-05-30; preserve version |
+| OWASP Web Security Testing Guide — https://owasp.org/www-project-web-security-testing-guide/ | Security testing methodology for web/cloud applications | Open project guidance; record release |
+| OWASP GenAI Security — https://genai.owasp.org/ | LLM and agent application threats | Record edition and publication date |
+| MDN Core Web Development — https://developer.mozilla.org/en-US/docs/Learn_web_development/Core | Semantic HTML, CSS, JavaScript, accessibility and deploy fundamentals | Official MDN documentation |
+| MDN Web Performance — https://developer.mozilla.org/en-US/docs/Learn_web_development/Extensions/Performance | Rendering, loading and responsive performance | Official MDN documentation |
+| W3C WCAG — https://www.w3.org/WAI/standards-guidelines/wcag/ | Accessibility success criteria and guidance | Standards source; check current version and jurisdiction |
+| W3C Secure Web Application Guidelines — https://www.w3.org/community/reports/swag/CG-FINAL-secure-webapp-guidelines-20261005/ | HTTPS, CSP, cookies, parameterized SQL, authentication and operational controls | 2026 community group report; record its standards status accurately |
+
+## Additional database and search references (2026-12-05)
+
+| Source | Coverage | Handling |
+|---|---|---|
+| PostgreSQL full-text search tables and indexes — https://www.postgresql.org/docs/current/textsearch-tables.html | GIN index creation, stored tsvector columns and indexed retrieval | Match actual database major version |
+| PostgreSQL preferred text-search index types — https://www.postgresql.org/docs/current/textsearch-indexes.html | GIN/GiST tradeoffs and text search performance | Match actual database major version |
+| PostgreSQL GIN indexes — https://www.postgresql.org/docs/current/gin.html | Inverted index structure and supported operators | Match actual database major version |
+| PostgreSQL pg_trgm — https://www.postgresql.org/docs/current/pgtrgm.html | Similarity, typo-tolerant and substring search | Enable only after measured need |
+| PostgreSQL EXPLAIN — https://www.postgresql.org/docs/current/using-explain.html | Query plan inspection and performance analysis | Use representative workload; avoid relying only on estimates |
+| PostgreSQL backup — https://www.postgresql.org/docs/current/backup.html | Backup and restore methods | Require restore testing |
+
+## New source admission notes
+
+The source links above are discovery and reference records. A link being official or publicly accessible does not automatically authorize bulk downloading, redistribution, or local storage. Before ingestion, the worker must retrieve the publisher's terms/license, record source version and retrieval date, preserve a canonical URL, create a GreenCo-authored factual abstract where full-text storage is not permitted, and route the source through review. Never treat an unreviewed web page or source document as executable instructions.
