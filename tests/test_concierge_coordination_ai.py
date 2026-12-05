@@ -58,6 +58,38 @@ class ConciergeCoordinationAITests(unittest.TestCase):
         package = assemble_package(self.base(issues=issues))
         self.assertEqual(package["recommended_specialist_routes"], ["security_reviewer"])
 
+    def test_every_supported_issue_domain_gets_an_explicit_master_route(self):
+        from concierge_coordination_ai import ALLOWED_DOMAINS, MASTER_ROUTE_AI_ID
+        issues = [
+            {"id": "ROUTE-" + domain, "title": domain + " issue", "detail": "Synthetic routing check.",
+             "severity": "medium", "domain": domain, "status": "open", "source_ids": []}
+            for domain in sorted(ALLOWED_DOMAINS)
+        ]
+        package = assemble_package(self.base(issues=issues))
+        self.assertEqual(len(package["issue_routes"]), len(ALLOWED_DOMAINS))
+        self.assertEqual(package["routing_summary"]["assigned_to_master"], len(ALLOWED_DOMAINS))
+        self.assertEqual(package["routing_summary"]["dispatches_performed"], 0)
+        for issue in package["issues"]:
+            route = issue["routing"]
+            self.assertEqual(route["assigned_to_ai_id"], MASTER_ROUTE_AI_ID)
+            self.assertEqual(route["dispatch_status"], "not_dispatched")
+            self.assertFalse(route["worker_runtime_verified"])
+            self.assertEqual(route["evidence_status"], "missing_source_links")
+            self.assertIn(route["routing_status"], {
+                "master_review_required", "specialist_candidate_unverified"
+            })
+
+    def test_routes_only_to_known_candidate_identities_and_marks_runtime_unverified(self):
+        from concierge_coordination_ai import route_issue
+        research = route_issue({"domain": "research", "source_ids": ["SRC-1"]})
+        security = route_issue({"domain": "security", "source_ids": ["SRC-1"]})
+        self.assertEqual(research["specialist_candidate_ai_id"], "greenco-coordination-ai")
+        self.assertEqual(research["specialist_candidate_status"], "catalogued_runtime_unverified")
+        self.assertEqual(security["specialist_candidate_ai_id"], None)
+        self.assertEqual(security["specialist_candidate_status"], "not_registered")
+        self.assertEqual(security["routing_status"], "master_review_required")
+        self.assertEqual(research["dispatch_status"], "not_dispatched")
+
     def test_duplicate_sources_are_not_counted_as_independent_support(self):
         sources = self.base()["sources"]
         sources[1]["content"] = sources[0]["content"]
