@@ -343,6 +343,25 @@ class BrowserSmokeTests(unittest.TestCase):
                 )
                 self.assertTrue(self.page.get_by_role("button", name="Ask GreenCo").is_visible())
 
+    def test_concierge_widget_sends_request_and_displays_local_response(self):
+        captured = {}
+        def command(route):
+            captured["payload"] = route.request.post_data_json
+            route.fulfill(status=200, content_type="application/json", body=json.dumps({
+                "status": "responded", "message": "Local Concierge routing responded.",
+                "actions": [], "external_model_calls": 0,
+            }))
+        self.page.route("**/api/concierge/command", command)
+        self.page.goto(BASE_URL, wait_until="networkidle")
+        self.page.get_by_role("button", name="Ask GreenCo").click()
+        frame = self.page.frame_locator("#greenco-concierge-frame")
+        frame.get_by_role("textbox", name="Your request").fill("Help me find the right project area")
+        frame.get_by_role("button", name="Send").click()
+        expect(frame.locator("#messages")).to_contain_text("Local Concierge routing responded.", timeout=5000)
+        self.assertEqual(captured["payload"]["message"], "Help me find the right project area")
+        self.assertEqual(captured["payload"]["current_path"], "/")
+        self.assertEqual(captured["payload"]["conversation"][0]["role"], "user")
+
     def test_concierge_widget_opens_and_fits_small_phone(self):
         self.page.set_viewport_size({"width": 320, "height": 568})
         self.page.goto(BASE_URL, wait_until="networkidle")
