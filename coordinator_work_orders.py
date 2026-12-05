@@ -15,10 +15,7 @@ from typing import Any, Callable
 
 import database
 
-ALLOWED_DOMAINS = {
-    "general", "security", "software", "program_creation", "research",
-    "operations", "video", "member_support", "billing",
-}
+ALLOWED_DOMAINS = {"general", "security", "software", "program_creation", "research", "operations", "video", "member_support", "billing", "finance", "investment", "payments", "infrastructure", "identity", "creator", "engineering", "manufacturing", "legal", "testing"}
 STATUSES = {"queued", "processing", "blocked_approval", "completed", "retry_wait", "dead_letter"}
 MAX_PAYLOAD_BYTES = 64_000
 DEFAULT_LEASE_SECONDS = 180
