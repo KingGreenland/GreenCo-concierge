@@ -36,7 +36,7 @@ class CoordinatorTrainingTests(unittest.TestCase):
     def test_full_training_assignment_runs_known_flaw_fixture(self):
         job = {"work_order_id": str(uuid.uuid4()), "payload": {"exercise_id": coordinator_training.EXERCISE_ID}}
         result = coordinator_training.run_training_assignment(job)
-        self.assertTrue(result["verified"])
+        self.assertTrue(result["verified"], result["master_review"])
         self.assertEqual(result["master_review"]["status"], "passed")
         self.assertFalse(result["master_review"]["authority_granted"])
 
