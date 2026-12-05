@@ -21,6 +21,20 @@ MAX_SCAN_FILES = 5000
 
 # Explicit rules are deliberately explainable and editable. Low-confidence matches
 # become proposed categories instead of silently changing the taxonomy.
+MAX_CLASSIFICATION_TEXT = 20000
+SUPPORTED_FILE_KINDS = {"md", "txt", "rst", "json"}
+
+
+def _classification_sample(text: str) -> str:
+    """Bound long documents while preserving both opening and closing subject sections."""
+    if not isinstance(text, str):
+        return ""
+    if len(text) <= MAX_CLASSIFICATION_TEXT:
+        return text
+    half = MAX_CLASSIFICATION_TEXT // 2
+    return text[:half] + "\n" + text[-half:]
+
+
 CATEGORY_RULES = {
     "software_engineering": ("python", "programming", "software", "api", "code", "testing", "git", "algorithm"),
     "ai_agent_engineering": ("agent", "llm", "model", "prompt", "orchestration", "inference", "evaluation"),
@@ -312,7 +326,7 @@ def find_subcategories(query: str, *, parent_slug: str | None = None, limit: int
 
 
 def classify_document(document_id: str, text: str, *, requested_by: str = "catalog_engine") -> dict:
-    suggestions = category_suggestions(text)
+    suggestions = category_suggestions(_classification_sample(text))
     ensure_schema()
     with database.connection() as conn:
         doc = conn.execute("SELECT document_id::text AS document_id FROM knowledge_documents WHERE document_id=%s::uuid",
@@ -361,7 +375,7 @@ def scan_files() -> dict:
                 else:
                     raw = path.read_bytes()
                     digest = hashlib.sha256(raw).hexdigest()
-                    status = "indexed" if kind in {"md", "txt", "rst"} else "unsupported"
+                    status = "indexed" if kind in SUPPORTED_FILE_KINDS else "unsupported"
                 existing = conn.execute("SELECT file_id::text AS file_id,sha256 FROM knowledge_file_registry WHERE relative_path=%s",
                                          (rel,)).fetchone()
                 file_id = existing["file_id"] if existing else str(uuid.uuid4())
