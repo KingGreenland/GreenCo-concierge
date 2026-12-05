@@ -67,6 +67,30 @@ SEED_CATEGORIES = {
     "greenco_domain": ("GreenCo Global platform", "Recycling and material recovery", "Robotics and manufacturing campus", "Space systems and settlement research"),
 }
 
+
+SEED_SUBCATEGORY_PAIRS = {
+    "web_design": ("User research, content, and interaction design", "Frontend implementation, accessibility, and testing"),
+    "software_engineering": ("Programming foundations, languages, and architecture", "Implementation, testing, packaging, and release"),
+    "ai_agent_engineering": ("Models, prompts, tools, and retrieval", "Evaluation, safety, orchestration, and governance"),
+    "system_administration": ("Hosts, identities, permissions, and configuration", "Services, monitoring, backup, and recovery"),
+    "cloud_server_operations": ("Cloud platforms, hosting, and deployment", "TLS, observability, scaling, and resilience"),
+    "networking": ("Addressing, DNS, routing, and switching", "Firewalls, VPNs, diagnostics, and change control"),
+    "database_information": ("Data modeling, SQL, and transactions", "Indexes, retrieval, performance, and recovery"),
+    "business_administration": ("Strategy, governance, and organization", "Finance, procurement, operations, and delivery"),
+    "law_compliance": ("Jurisdiction, rights, and regulatory duties", "Contracts, filings, compliance, and legal review"),
+    "intellectual_property": ("Invention, authorship, ownership, and clearance", "Patent filing, licensing, and commercialization"),
+    "product_engineering": ("Requirements, design, materials, and prototyping", "Manufacturing, robotics, quality, and lifecycle"),
+    "safety_quality_environment": ("Hazard identification, safeguards, and training", "Permits, monitoring, audits, and corrective action"),
+    "accounting_ledger": ("Bookkeeping, ledgers, and financial statements", "Budgets, taxes, reconciliation, and internal controls"),
+    "writing_communication": ("Audience, structure, style, and plain language", "Technical documentation, review, and publishing"),
+    "records_cataloging": ("Taxonomy, metadata, provenance, and discovery", "Versioning, retention, deduplication, and maintenance"),
+    "research_science": ("Questions, hypotheses, methods, and measurement", "Analysis, reproducibility, validation, and peer review"),
+    "security_privacy": ("Identity, architecture, prevention, and privacy", "Detection, incident response, assurance, and recovery"),
+    "operations_reliability": ("Monitoring, objectives, capacity, and change", "Incidents, continuity, recovery, and improvement"),
+    "customer_delivery": ("Discovery, scope, requirements, and acceptance", "Onboarding, support, service levels, and feedback"),
+    "greenco_domain": ("Recycling, materials, energy, and process engineering", "Robotics, manufacturing, campus, and settlement systems"),
+}
+
 DDL = (
 """CREATE TABLE IF NOT EXISTS knowledge_catalog_nodes(
  node_id UUID PRIMARY KEY, parent_id UUID REFERENCES knowledge_catalog_nodes(node_id) ON DELETE RESTRICT,
@@ -160,6 +184,28 @@ def ensure_schema():
                     "VALUES(%s::uuid,%s::uuid,%s,%s) ON CONFLICT(normalized_alias) DO NOTHING",
                     (str(uuid.uuid4()), category["node_id"], category_title, category_slug),
                 )
+                # Seed a small, domain-specific second layer under each category.
+                # These are active starter nodes; future AI-discovered additions remain proposed.
+                for subcategory_title in SEED_SUBCATEGORY_PAIRS.get(key, ()):
+                    subcategory_slug = _slug(subcategory_title)
+                    subcategory = conn.execute(
+                        "SELECT node_id::text AS node_id FROM knowledge_catalog_nodes "
+                        "WHERE parent_id=%s::uuid AND slug=%s LIMIT 1",
+                        (category["node_id"], subcategory_slug),
+                    ).fetchone()
+                    if not subcategory:
+                        subcategory = conn.execute(
+                            "INSERT INTO knowledge_catalog_nodes(node_id,parent_id,node_type,slug,title,description,status,created_by) "
+                            "VALUES(%s::uuid,%s::uuid,'subcategory',%s,%s,%s,'active','taxonomy_seed') "
+                            "RETURNING node_id::text AS node_id",
+                            (str(uuid.uuid4()), category["node_id"], subcategory_slug,
+                             subcategory_title, subcategory_title),
+                        ).fetchone()
+                    conn.execute(
+                        "INSERT INTO knowledge_catalog_aliases(alias_id,node_id,alias,normalized_alias) "
+                        "VALUES(%s::uuid,%s::uuid,%s,%s) ON CONFLICT(normalized_alias) DO NOTHING",
+                        (str(uuid.uuid4()), subcategory["node_id"], subcategory_title, subcategory_slug),
+                    )
 
 def category_suggestions(text: str, *, limit: int = 3) -> list[dict]:
     if not isinstance(text, str) or len(text) > 20000:
