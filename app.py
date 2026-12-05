@@ -73,7 +73,8 @@ _LAST_AI_STATUS_REPORT_SUCCESS = None
 # Runtime switch for the in-process work-order coordinator. Disabling prevents
 # new claims; a job already executing is allowed to finish safely.
 _COORDINATOR_WORKER_ENABLED = threading.Event()
-if os.environ.get("GREENCO_COORDINATOR_WORKER_ENABLED", "").strip().lower() == "true":
+if (os.environ.get("GREENCO_COORDINATOR_WORKER_ENABLED", "").strip().lower() == "true"
+        and database.database_url()):
     _COORDINATOR_WORKER_ENABLED.set()
 
 
@@ -1368,6 +1369,7 @@ class Handler(BaseHTTPRequestHandler):
                     "persistence": "not_configured",
                     "worker_capabilities": {
                         **coordinator_work_orders.capability_report(),
+                        "durable_postgres_work_order_queue": False,
                         "in_process_poller_enabled_by_environment": _COORDINATOR_WORKER_ENABLED.is_set(),
                     },
                     "coordinator_control": coordinator_worker_control_status(),
