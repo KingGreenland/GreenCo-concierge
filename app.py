@@ -128,6 +128,7 @@ def report_deployment_health():
     _LAST_AI_STATUS_REPORT_AT = now
     try:
         import greenco_ai_registry
+        greenco_ai_registry.ensure_schema()
         service_name = os.environ.get("RENDER_SERVICE_NAME", "").strip()
         service_id = os.environ.get("RENDER_SERVICE_ID", "").strip()
         is_test_deployment = service_name == "greenco-concierge-evolution-test" or service_id == "srv-dc9j8jou01pc73a9sa10"
