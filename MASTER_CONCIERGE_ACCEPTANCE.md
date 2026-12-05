@@ -9,7 +9,7 @@ This is a test-clone implementation on `master-coordinator-activation`. It is no
 1. **Master orchestration:** `master_concierge.py` creates a bounded request package and preserves Master-only authority.
 2. **Coordinator management:** the coordinator registry records domains, enabled state, and per-coordinator in-flight workload limits. Stage leases enforce the limit under a PostgreSQL row lock.
 3. **Research staging:** submitted evidence is size-bounded, source-labelled, and staged separately from the existing Concierge result. No external search is falsely represented as completed.
-4. **Durable task lifecycle:** optional PostgreSQL tables persist idempotent tasks and stage records. Worker leases expire; failed stages are requeued; exhausted stages require human review.
+4. **Durable task lifecycle:** optional PostgreSQL tables persist idempotent tasks and stage records. Worker leases expire; failed stages are requeued; expired or exhausted stages require human review. Structured conflicting claims are flagged for Master review.
 5. **API integration:** standard Concierge command requests are staged through the Master. Existing video requests retain their separate early-return path.
 6. **End-to-end tests:** API tests cover request routing and Master package presence; service tests cover boundaries, idempotency, evidence staging, storage gating, and worker behavior.
 7. **Security and acceptance:** no payment, purchase, email, deployment, or other external action is authorized by the Master worker. The existing route-level access checks remain authoritative.
@@ -36,7 +36,7 @@ For a one-cycle check:
 python master_worker.py --once
 ```
 
-The included worker performs deterministic validation and packaging only. It does not provide LLM reasoning or fresh web research. A separately configured, explicitly approved research/model provider is still required for those capabilities. Do not set provider usage or costs to enabled without owner approval.
+The included worker performs deterministic validation and packaging only. It records coordinator completion/failure metrics in PostgreSQL. It does not provide LLM reasoning or fresh web research. A separately configured, explicitly approved research/model provider is still required for those capabilities. Do not set provider usage or costs to enabled without owner approval.
 
 ## Acceptance status
 
