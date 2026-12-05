@@ -180,6 +180,43 @@ def catalog_tree(*, include_proposed: bool = False) -> list[dict]:
         (parent["children"] if parent else roots).append(node)
     return roots
 
+def find_subcategories(query: str, *, parent_slug: str | None = None, limit: int = 10) -> list[dict]:
+    """Find existing category/subcategory nodes by title, slug, description or aliases."""
+    if not isinstance(query, str) or not query.strip() or len(query) > 1000:
+        return []
+    terms = set(_slug(query).split("-"))
+    if not terms:
+        return []
+    limit = max(1, min(int(limit), 25))
+    ensure_schema()
+    with database.connection() as conn:
+        rows = conn.execute(
+            "SELECT n.node_id::text AS node_id,n.parent_id::text AS parent_id,n.node_type,n.slug,n.title,n.description,"
+            "p.slug AS parent_slug FROM knowledge_catalog_nodes n "
+            "LEFT JOIN knowledge_catalog_nodes p ON p.node_id=n.parent_id "
+            "WHERE n.status='active' AND n.node_type IN ('category','subcategory','topic') "
+            "AND (%s IS NULL OR p.slug=%s OR n.slug=%s)",
+            (parent_slug, parent_slug, parent_slug),
+        ).fetchall()
+        aliases = conn.execute(
+            "SELECT a.node_id::text AS node_id,a.normalized_alias FROM knowledge_catalog_aliases a"
+        ).fetchall()
+    alias_map = {}
+    for alias in aliases:
+        alias_map.setdefault(alias["node_id"], []).append(alias["normalized_alias"])
+    ranked = []
+    for row in rows:
+        searchable = set(_slug(" ".join(filter(None, [row["slug"], row["title"], row["description"]]))).split("-"))
+        for alias in alias_map.get(row["node_id"], []):
+            searchable.update(alias.split("-"))
+        overlap = terms & searchable
+        if overlap:
+            score = len(overlap) / max(1, len(terms))
+            ranked.append({**dict(row), "score": round(score, 4), "matched_terms": sorted(overlap)})
+    ranked.sort(key=lambda item: (-item["score"], item["title"]))
+    return ranked[:limit]
+
+
 def classify_document(document_id: str, text: str, *, requested_by: str = "catalog_engine") -> dict:
     suggestions = category_suggestions(text)
     ensure_schema()
@@ -327,6 +364,9 @@ def handle_operation(job: dict) -> dict:
                                  description=payload.get("description", ""),
                                  requested_by=payload.get("requested_by", "coordinator"),
                                  approve=bool(payload.get("approve", False)))
+    elif op == "find_subcategories":
+        result = find_subcategories(payload.get("query", ""), parent_slug=payload.get("parent_slug"),
+                                    limit=payload.get("limit", 10))
     elif op == "classify_document":
         result = classify_document(payload.get("document_id", ""), payload.get("text", ""),
                                    requested_by=payload.get("requested_by", "catalog_engine"))
