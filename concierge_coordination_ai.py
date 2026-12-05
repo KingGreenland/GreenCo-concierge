@@ -553,41 +553,30 @@ def request_child_coordinator(requested_by, domain, reason, capacity_report, ass
     }
 
 
-def route_workload(domain, scope=None):
-    """Choose the least-loaded healthy logical coordinator with tested spare capacity."""
+def route_workload(domain, scope=None, member_id=None, workload_id=None):
+    """Delegate member/domain/scope routing to the governance layer and reserve a lease."""
     network = evaluate_coordination_network()
-    candidates = [
-        node for node in network["nodes"]
-        if node["status"] == "active"
-        and (node["domain"] in {domain, "general"})
-        and (scope is None or scope in node["assigned_scopes"] or node["domain"] == "general")
-        and max(node["active_workloads"], node.get("reported_active_workloads", 0)) < node["tested_capacity"]
-    ]
-    if not candidates:
-        return {"assigned": False, "reason": "No healthy coordinator has verified spare capacity.", "master_coordinator_id": network["master_coordinator_id"]}
-    candidates.sort(key=lambda node: (
-        max(node["active_workloads"], node.get("reported_active_workloads", 0)) / max(1, node["tested_capacity"]),
-        node["p95_latency_ms"], -node["quality_score"]
-    ))
-    import database
-    for selected in candidates:
-        reservation = database.reserve_coordinator_workload(
-            selected["coordinator_id"], domain, scope
+    import coordinator_governance
+    try:
+        assignment = coordinator_governance.route_workload(
+            domain, member_id=member_id, scope=scope, workload_id=workload_id
         )
-        if reservation is not None:
-            return {
-                "assigned": True, "coordinator_id": selected["coordinator_id"],
-                "reservation_id": str(reservation["reservation_id"]),
-                "domain": selected["domain"], "tested_capacity": selected["tested_capacity"],
-                "available_capacity": max(0, selected["tested_capacity"] - max(selected["active_workloads"], selected.get("reported_active_workloads", 0)) - 1),
-                "master_coordinator_id": network["master_coordinator_id"],
-                "lease_status": "active"
-            }
-    return {
-        "assigned": False,
-        "reason": "Capacity changed during routing; retry after the network refreshes its measurements.",
-        "master_coordinator_id": network["master_coordinator_id"]
-    }
+    except coordinator_governance.GovernanceError as exc:
+        raise CoordinationError(str(exc)) from None
+    assignment["master_coordinator_id"] = network["master_coordinator_id"]
+    assignment["master_retains_authority"] = True
+    return assignment
+
+
+def release_workload(lease_id, outcome="completed", quality_score=None, latency_ms=None, error_code=None, notes=None):
+    """Close the delegated workload and feed its verified outcome into coordinator evolution."""
+    import coordinator_governance
+    try:
+        return coordinator_governance.finish_workload(
+            lease_id, outcome, quality_score, latency_ms, error_code, notes
+        )
+    except coordinator_governance.GovernanceError as exc:
+        raise CoordinationError(str(exc)) from None
 
 
 def release_workload(reservation_id):
