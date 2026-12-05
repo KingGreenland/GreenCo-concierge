@@ -7,7 +7,7 @@ The Coder is a provider-independent workflow with four stages: (1) generate a st
 The implementation is deliberately dormant until an operator configures:
 - `GREENCO_MODEL_BASE_URL`, `GREENCO_MODEL_API_KEY`, `GREENCO_MODEL_NAME` for an OpenAI-compatible chat-completions endpoint.
 - `GREENCO_CODER_SANDBOX_IMAGE` set to a reviewed image pinned by `@sha256:<digest>`, containing Python and approved security/dependency tools.
-- An explicit GreenCo policy allowing the estimated model cost. Defaults deny paid calls and set the cost ceiling to zero.
+- An explicit GreenCo policy allowing the estimated model cost. Defaults deny paid calls and set the cost ceiling to zero. For an approved no-cost OpenAI-compatible endpoint, set `GREENCO_MODEL_PROVIDER_PAID=false`; paid endpoints remain blocked unless `GREENCO_MODEL_PAID_ENABLED=true` and a positive `GREENCO_MODEL_MAX_COST_USD` ceiling are configured.
 
 Credentials belong in the hosting platform's secret manager, never source control. The Coder redacts common secret-key fields and common token formats from repository context before provider submission; this is a defensive filter, not a guarantee, so callers must still exclude secrets. No credentials or paid service have been provisioned by this change.
 
