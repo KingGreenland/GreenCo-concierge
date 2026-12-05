@@ -50,3 +50,16 @@
 ## Interruption recovery
 
 Resume from this file and the latest Git commit. Check the test service health and latest deployment before continuing. Do not rerun bootstrap until the exact test service and explicit switch are confirmed. Do not claim full subject completion until sourced content, indexing, retrieval, agent task tests, and runtime access are all evidenced.
+
+
+## Later continuation update — 2026-12-05 23:13 UTC
+
+- Expanded the official source manifest from 47 to 53 records with Pennsylvania corporation/tax, Pennsylvania DEP clean-water, EPA NPDES, OSHA 29 CFR 1910.147, PostgreSQL EXPLAIN, and NIST CSWP 50 (November 2026) sources. These remain metadata-only, link-only, pending rights review.
+- Added verified source-backed research notes to the main register and to the business administration, legal/IP, industrial safety/environmental, and database performance guides.
+- Added a 21-item idempotent subject research queue to the test-only bootstrap code, including a Pennsylvania-specific legal research task. This queue has **not yet been populated in the live database**; the next approved bootstrap run must verify it.
+- Corrected the database subject smoke query to target PostgreSQL full-text search, indexes, and query plans.
+- Regression CI on the 02f6 revision failed only because the test expected 47 sources after the manifest had been expanded to 53. The assertion was corrected. No other failure was reported in that run.
+- Added non-destructive source-document version handling: older content hashes from the same source are marked superseded, not deleted; re-ingesting a prior hash reactivates that version. Added a unit test.
+- Latest branch head: `cade65eca95ae8f8318c8d152810f41dc03c88dd`.
+- Latest push CI for that head was queued at the time of this update. Do not deploy until the regression suite passes.
+- Latest verified Render metrics before these code-only changes showed approximately 0.45% CPU and about 94 MB memory on the sampled test instance; health requests were returning 200. These are point-in-time observations, not a continuous alerting guarantee.
