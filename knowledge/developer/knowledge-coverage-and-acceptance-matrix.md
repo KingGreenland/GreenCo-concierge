@@ -117,3 +117,10 @@ Each case must record query, expected topic, expected source/document, required 
 ## Governance and boundaries
 
 No paid service, plan upgrade, purchase, legal filing, customer charge, or production deployment is authorized by this work order. Test-only approval does not authorize production changes. Unknown facts, rights, or regulatory applicability remain pending and must be escalated rather than auto-approved.
+
+
+## Starter subcategory layer
+
+The taxonomy seed now defines two domain-specific subcategory lanes under each of the 80 starter categories: 160 active subcategory nodes across the 20 domains. The first lane emphasizes concepts, standards, and design foundations; the second emphasizes implementation, verification, operations, and lifecycle practice, with wording tailored to each domain.
+
+These are navigational starter nodes, not proof that every subject has been fully researched. New categories and subcategories discovered from documents remain proposed until reviewed. Bootstrap reporting now exposes domain, category, and subcategory counts separately.
