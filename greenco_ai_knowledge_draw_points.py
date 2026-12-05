@@ -108,8 +108,10 @@ def get_agent_knowledge(ai_id: str, task: str, *, limit: int = 5,
         try:
             import greenco_knowledge_retrieval
             results = greenco_knowledge_retrieval.search(query, limit=min(limit, 5))
+            retrieval_mode = "local_markdown_fallback"
         except Exception:
             results = []
+            retrieval_mode = "no_results_or_unavailable"
     return {
         "ai_id": ai_id,
         "draw_point": point,
