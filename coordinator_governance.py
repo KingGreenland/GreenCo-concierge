@@ -152,6 +152,24 @@ def issue_remote_credential(coordinator_id):
     }
 
 
+def revoke_remote_credential(coordinator_id):
+    """Revoke the active remote HMAC credential without exposing or retaining its raw value."""
+    coordinator_id = _uuid(coordinator_id, "coordinator_id")
+    ensure_schema()
+    with database.connection() as conn:
+        row = conn.execute("""
+            UPDATE concierge_coordinator_credentials
+            SET status='revoked',updated_at=NOW()
+            WHERE coordinator_id=%s AND status='active'
+            RETURNING coordinator_id,status
+        """,(coordinator_id,)).fetchone()
+    return {
+        "coordinator_id": coordinator_id,
+        "revoked": row is not None,
+        "status": row["status"] if row is not None else "not_active_or_missing"
+    }
+
+
 def sign_remote_report(token, method, path, timestamp, nonce, raw_body=b""):
     """Reference signing helper for remote Concierge coordinator clients."""
     canonical = str(timestamp).encode() + b"\n" + nonce.encode() + b"\n" + method.upper().encode() + b"\n" + path.encode() + b"\n" + raw_body
