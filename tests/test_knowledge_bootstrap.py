@@ -5,6 +5,7 @@ import unittest
 from unittest.mock import patch
 
 import greenco_knowledge_bootstrap as bootstrap
+import greenco_knowledge_matrix as matrix
 
 
 class KnowledgeBootstrapTests(unittest.TestCase):
