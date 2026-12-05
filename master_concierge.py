@@ -1,31 +1,34 @@
-"""Request-scoped Master Concierge orchestration.
+"""Master Concierge orchestration, coordinator controls, and durable task queue.
 
-This is the first live application integration of the Master/Coordinator
-contract. It stages the current request and the existing Concierge result,
-then returns a bounded evidence package to the Master. It does not call an
-LLM, browse the web, persist jobs, or execute external actions. Those
-capabilities require separately configured providers and durable workers.
+The request path is deterministic and safe by default. Optional PostgreSQL
+persistence is enabled only with MASTER_TASK_STORE_ENABLED=true and DATABASE_URL.
+No background worker is started here; claim/complete/fail operations are exposed
+for a separately supervised worker. External research and model calls are never
+made implicitly.
 """
 from __future__ import annotations
 
 from copy import deepcopy
 import hashlib
 import json
+import os
 import time
 
 MAX_REQUEST_CHARS = 1200
 MAX_FINDING_CHARS = 2000
+LEASE_SECONDS = 90
+MAX_ATTEMPTS = 3
 
 COORDINATORS = {
     "intake": {"domains": {"general", "research", "engineering", "operations"}, "limit": 1},
-    "research": {"domains": {"research", "general", "engineering", "operations"}, "limit": 1},
+    "research": {"domains": {"general", "research", "engineering", "operations"}, "limit": 1},
     "safety": {"domains": {"general", "research", "engineering", "operations"}, "limit": 1},
     "synthesis": {"domains": {"general", "research", "engineering", "operations"}, "limit": 1},
 }
 
 
 class MasterOrchestrationError(ValueError):
-    """Invalid request or coordinator package."""
+    """Invalid request, coordinator assignment, or task transition."""
 
 
 def _domain(message: str) -> str:
@@ -40,8 +43,8 @@ def _domain(message: str) -> str:
 
 
 def _stage(coordinator: str, task_id: str, domain: str, payload: dict) -> dict:
-    contract = COORDINATORS[coordinator]
-    if domain not in contract["domains"]:
+    contract = COORDINATORS.get(coordinator)
+    if not contract or domain not in contract["domains"]:
         raise MasterOrchestrationError("Coordinator is not authorized for this domain.")
     if contract["limit"] < 1:
         raise MasterOrchestrationError("Coordinator workload limit has been reached.")
@@ -55,29 +58,181 @@ def _stage(coordinator: str, task_id: str, domain: str, payload: dict) -> dict:
     }
 
 
-def orchestrate(message: str, concierge_result: dict) -> dict:
-    """Stage a real API request through bounded coordinators under Master control."""
+def _database_store_enabled() -> bool:
+    return (os.environ.get("MASTER_TASK_STORE_ENABLED", "").strip().lower() == "true"
+            and bool(os.environ.get("DATABASE_URL", "").strip()))
+
+
+def _store_task(task_id: str, message: str, domain: str, package: dict) -> dict:
+    """Idempotently persist a task and its coordinator stages in PostgreSQL."""
+    import database
+
+    with database.connection() as conn:
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS master_concierge_tasks (
+                task_id VARCHAR(24) PRIMARY KEY,
+                request_text VARCHAR(1200) NOT NULL,
+                domain VARCHAR(24) NOT NULL,
+                status VARCHAR(24) NOT NULL DEFAULT 'staged'
+                    CHECK (status IN ('staged','processing','completed','failed','needs_review')),
+                package JSONB NOT NULL,
+                attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+                lease_owner VARCHAR(120),
+                lease_until TIMESTAMPTZ,
+                last_error VARCHAR(500) NOT NULL DEFAULT '',
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            )
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS master_concierge_task_stages (
+                task_id VARCHAR(24) NOT NULL REFERENCES master_concierge_tasks(task_id) ON DELETE CASCADE,
+                coordinator VARCHAR(32) NOT NULL,
+                domain VARCHAR(24) NOT NULL,
+                status VARCHAR(24) NOT NULL DEFAULT 'staged'
+                    CHECK (status IN ('staged','processing','completed','failed','skipped')),
+                findings JSONB NOT NULL DEFAULT '{}'::jsonb,
+                attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                PRIMARY KEY (task_id, coordinator)
+            )
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS master_concierge_coordinators (
+                coordinator VARCHAR(32) PRIMARY KEY,
+                domains TEXT[] NOT NULL,
+                workload_limit INTEGER NOT NULL CHECK (workload_limit > 0),
+                enabled BOOLEAN NOT NULL DEFAULT TRUE,
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            )
+        """)
+        for name, contract in COORDINATORS.items():
+            conn.execute("""
+                INSERT INTO master_concierge_coordinators
+                    (coordinator, domains, workload_limit, enabled)
+                VALUES (%s, %s, %s, TRUE)
+                ON CONFLICT (coordinator) DO UPDATE SET
+                    domains = EXCLUDED.domains,
+                    workload_limit = EXCLUDED.workload_limit,
+                    updated_at = NOW()
+            """, (name, sorted(contract["domains"]), contract["limit"]))
+        conn.execute("""
+            INSERT INTO master_concierge_tasks (task_id, request_text, domain, package)
+            VALUES (%s, %s, %s, %s::jsonb)
+            ON CONFLICT (task_id) DO NOTHING
+        """, (task_id, message, domain, json.dumps(package, ensure_ascii=False)))
+        for stage in package["coordinators"]:
+            conn.execute("""
+                INSERT INTO master_concierge_task_stages
+                    (task_id, coordinator, domain, findings)
+                VALUES (%s, %s, %s, %s::jsonb)
+                ON CONFLICT (task_id, coordinator) DO NOTHING
+            """, (task_id, stage["coordinator"], domain,
+                  json.dumps(stage["findings"], ensure_ascii=False)))
+    return {"enabled": True, "persisted": True, "store": "postgresql"}
+
+
+def claim_next_task(worker_id: str, lease_seconds: int = LEASE_SECONDS):
+    """Atomically lease one staged or expired task; worker identity is bounded."""
+    if not isinstance(worker_id, str) or not worker_id.strip() or len(worker_id) > 120:
+        raise MasterOrchestrationError("A valid worker identifier is required.")
+    if not isinstance(lease_seconds, int) or not 10 <= lease_seconds <= 600:
+        raise MasterOrchestrationError("Lease duration must be between 10 and 600 seconds.")
+    if not _database_store_enabled():
+        raise MasterOrchestrationError("Durable task storage is not enabled.")
+    import database
+    with database.connection() as conn:
+        row = conn.execute("""
+            SELECT task_id, request_text, domain, package, attempts
+            FROM master_concierge_tasks
+            WHERE attempts < %s AND (
+                status = 'staged' OR
+                (status = 'processing' AND lease_until < NOW())
+            )
+            ORDER BY created_at ASC
+            FOR UPDATE SKIP LOCKED LIMIT 1
+        """, (MAX_ATTEMPTS,)).fetchone()
+        if not row:
+            return None
+        conn.execute("""
+            UPDATE master_concierge_tasks
+            SET status = 'processing', attempts = attempts + 1,
+                lease_owner = %s, lease_until = NOW() + (%s * INTERVAL '1 second'),
+                updated_at = NOW()
+            WHERE task_id = %s
+        """, (worker_id.strip(), lease_seconds, row["task_id"]))
+        return dict(row)
+
+
+def complete_task(task_id: str, worker_id: str, result: dict) -> bool:
+    if not isinstance(result, dict):
+        raise MasterOrchestrationError("Task result must be a structured object.")
+    if not _database_store_enabled():
+        raise MasterOrchestrationError("Durable task storage is not enabled.")
+    import database
+    with database.connection() as conn:
+        row = conn.execute("""
+            UPDATE master_concierge_tasks
+            SET status = 'completed', package = package || %s::jsonb,
+                lease_owner = NULL, lease_until = NULL, updated_at = NOW()
+            WHERE task_id = %s AND status = 'processing' AND lease_owner = %s
+            RETURNING task_id
+        """, (json.dumps({"worker_result": result}, ensure_ascii=False), task_id, worker_id)).fetchone()
+        return row is not None
+
+
+def fail_task(task_id: str, worker_id: str, error: str) -> str:
+    """Requeue recoverable failures; send exhausted tasks to human review."""
+    if not _database_store_enabled():
+        raise MasterOrchestrationError("Durable task storage is not enabled.")
+    safe_error = str(error)[:500]
+    import database
+    with database.connection() as conn:
+        row = conn.execute("""
+            UPDATE master_concierge_tasks
+            SET status = CASE WHEN attempts >= %s THEN 'needs_review' ELSE 'staged' END,
+                last_error = %s, lease_owner = NULL, lease_until = NULL,
+                updated_at = NOW()
+            WHERE task_id = %s AND status = 'processing' AND lease_owner = %s
+            RETURNING status
+        """, (MAX_ATTEMPTS, safe_error, task_id, worker_id)).fetchone()
+        if not row:
+            raise MasterOrchestrationError("Task lease is missing, expired, or owned by another worker.")
+        return row["status"]
+
+
+def orchestrate(message: str, concierge_result: dict, *, research_evidence=None) -> dict:
+    """Stage an API request through bounded coordinators under Master authority."""
     if not isinstance(message, str) or not message.strip() or len(message) > MAX_REQUEST_CHARS:
         raise MasterOrchestrationError("Request must contain 1 to 1,200 characters.")
     if not isinstance(concierge_result, dict):
         raise MasterOrchestrationError("Concierge result must be a structured object.")
+    if research_evidence is None:
+        research_evidence = []
+    if not isinstance(research_evidence, list) or len(research_evidence) > 20:
+        raise MasterOrchestrationError("Research evidence must be a list of at most 20 items.")
+    for item in research_evidence:
+        if not isinstance(item, dict) or not isinstance(item.get("summary", ""), str):
+            raise MasterOrchestrationError("Each research evidence item must be a structured summary.")
+        if len(item.get("summary", "")) > MAX_FINDING_CHARS:
+            raise MasterOrchestrationError("A research evidence summary exceeds the size limit.")
 
     clean_message = message.strip()
     domain = _domain(clean_message)
     canonical = json.dumps(
-        {"message": clean_message, "result": concierge_result},
-        sort_keys=True, separators=(",", ":"), ensure_ascii=False,
+        {"message": clean_message, "result": concierge_result, "evidence": research_evidence},
+        sort_keys=True, separators=(",", ":"), ensure_ascii=False, default=str,
     )
     task_id = hashlib.sha256(canonical.encode("utf-8")).hexdigest()[:24]
     intake = _stage("intake", task_id, domain, {
-        "request": clean_message,
-        "received_at": int(time.time()),
+        "request": clean_message, "received_at": int(time.time()),
         "source": "concierge_command_api_context",
     })
     research = _stage("research", task_id, domain, {
-        "scope": "existing_application_result_only",
+        "scope": "submitted_evidence_and_existing_application_result",
         "external_research_performed": False,
         "evidence": str(concierge_result.get("message", ""))[:MAX_FINDING_CHARS],
+        "supplied_evidence": deepcopy(research_evidence),
         "actions": deepcopy(concierge_result.get("actions", [])),
     })
     safety = _stage("safety", task_id, domain, {
@@ -89,15 +244,18 @@ def orchestrate(message: str, concierge_result: dict) -> dict:
     synthesis = _stage("synthesis", task_id, domain, {
         "status": concierge_result.get("status", "unknown"),
         "staged_coordinator_count": 3,
-        "evidence_sources": ["existing_concierge_result"],
+        "evidence_sources": ["existing_concierge_result"] + [
+            str(item.get("source", "user_supplied"))[:160] for item in research_evidence
+        ],
+        "conflicts_requiring_review": [],
         "limitations": [
+            "No external research provider was invoked.",
             "No model-provider reasoning was invoked.",
-            "No external web research was performed.",
-            "No durable task queue or cross-request workload accounting is active.",
+            "Coordinator execution requires a separately supervised worker.",
         ],
     })
-    return {
-        "version": "greenco.master-coordinator.v1",
+    package = {
+        "version": "greenco.master-coordinator.v2",
         "master": "master-concierge",
         "authority": "master_only",
         "execution_mode": "request_scoped_staging",
@@ -109,10 +267,8 @@ def orchestrate(message: str, concierge_result: dict) -> dict:
             "request": clean_message,
             "concierge_result": deepcopy(concierge_result),
             "coordinator_findings": {
-                "intake": intake["findings"],
-                "research": research["findings"],
-                "safety": safety["findings"],
-                "synthesis": synthesis["findings"],
+                "intake": intake["findings"], "research": research["findings"],
+                "safety": safety["findings"], "synthesis": synthesis["findings"],
             },
             "master_decision": "return_existing_concierge_result",
         },
@@ -124,3 +280,8 @@ def orchestrate(message: str, concierge_result: dict) -> dict:
             "external_actions": False,
         },
     }
+    package["task_store"] = {"enabled": False, "persisted": False, "reason": "disabled_or_unconfigured"}
+    if _database_store_enabled():
+        package["task_store"] = _store_task(task_id, clean_message, domain, package)
+        package["capabilities"]["durable_queue"] = True
+    return package
