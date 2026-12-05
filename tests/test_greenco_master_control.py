@@ -23,7 +23,7 @@ class MasterControlTests(unittest.TestCase):
         self.assertTrue(result["master_controls"]["coordinator_is_advisory"])
         self.assertFalse(result["master_controls"]["specialist_execution"])
         self.assertFalse(result["master_controls"]["external_actions"])
-        self.assertEqual(result["conversation_ai_access"]["shared_context_turns"], 1)
+        # The coordinator counts both the supplied prior turn and the current request.\n        self.assertEqual(result["conversation_ai_access"]["shared_context_turns"], 2)
 
     def test_public_concierge_response_survives_coordinator_failure(self):
         with patch("greenco_master_control.coordinate_chat", side_effect=RuntimeError("coordinator unavailable")):
