@@ -514,7 +514,7 @@ def list_coordinator_nodes():
         return [dict(row) for row in rows]
 
 
-def update_coordinator_metrics(coordinator_id, metrics):
+def update_coordinator_metrics(coordinator_id, metrics, remote_authenticated=False):
     import json
     with connection() as conn:
         return conn.execute(
@@ -522,13 +522,15 @@ def update_coordinator_metrics(coordinator_id, metrics):
             UPDATE concierge_coordinator_nodes
             SET tested_capacity = %s, reported_active_workloads = %s, queued_workloads = %s,
                 p95_latency_ms = %s, success_rate = %s, quality_score = %s,
-                error_rate = %s, status = %s, updated_at = NOW()
+                error_rate = %s, status = %s,
+                runtime_mode = CASE WHEN %s THEN 'remote_connected' ELSE runtime_mode END,
+                updated_at = NOW()
             WHERE coordinator_id = %s
             RETURNING *
             """,
             (metrics["tested_capacity"], metrics["active_workloads"], metrics["queued_workloads"],
              metrics["p95_latency_ms"], metrics["success_rate"], metrics["quality_score"],
-             metrics["error_rate"], metrics["status"], coordinator_id),
+             metrics["error_rate"], metrics["status"], remote_authenticated, coordinator_id),
         ).fetchone()
 
 
