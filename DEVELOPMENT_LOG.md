@@ -738,3 +738,15 @@ This section supersedes any older status statements elsewhere in this document t
 - Aligned email tests with the explicit cost-approval gate; aligned the license audit assertion with the generated license UUID returned by the service.
 - Corrected recovery-code reuse acceptance to expect the generic 400 rejection (one-time code is consumed; no account/code enumeration) and replaced CSP-blocked string evaluation in the browser test with Playwright locator assertion.
 - These are test corrections, not changes to loosen security or enable real email, provider, sandbox, or production actions. Exact-head CI and DB-backed tenant isolation verification remain pending.
+
+## 2026-12-05 — Coordinator authority, worker lifecycle, and clone acceptance
+
+- Restricted child-worker creation to the Coordination AI and master Concierge. Specialist Coding and Program Creation AIs may submit capacity requests only through the Coordination AI; they cannot create child nodes directly.
+- New child workers are persisted as `paused` candidates. They remain ineligible for routing until training completion, validation-suite success, quality/reliability thresholds, and explicit master Concierge commitment are recorded.
+- Added the protected same-origin administrator commit endpoint and database transition from paused candidate to active worker. Remote capacity reports cannot automatically activate paused candidates.
+- Routed member chat through the Coordination AI network wrapper so the master coordinator is bootstrapped before governed workload reservation.
+- Fixed concurrent business-workspace/business-matrix schema initialization with per-process locks and PostgreSQL advisory locks after the member acceptance suite exposed duplicate DDL/type creation under concurrent sessions.
+- Validation: 805 regression tests passed (21 skipped); browser smoke passed; CodeQL passed; PostgreSQL coordinator network and governance acceptance passed; 10 member acceptance scenarios passed.
+- Test clone deployment: Render deployment `dep-dc9ltk7lk1mc73fnh5cg` live on commit `6bbbe8109f2f39ae875496a62571a85d26d7e570`.
+- Scope boundary: child coordinator nodes are currently logical shared-process candidates. Separate AI runtime provisioning, queue-backed background workers, and true horizontal capacity are not yet enabled. No paid infrastructure or production merge was authorized.
+- PR #82 remains open against `integration/unified-product-acceptance`; production remains unchanged.
