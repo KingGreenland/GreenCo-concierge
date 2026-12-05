@@ -10,18 +10,22 @@ from .sandbox import CommandResult, DockerSandbox, SandboxReport
 
 
 class RenderSandboxAdapter:
-    def __init__(self, runner_module=None):
+    def __init__(self, runner_module=None, *, on_created=None, should_cancel=None):
         if runner_module is None:
             import sandbox_runner as runner_module
         self.runner = runner_module
+        self.on_created = on_created
+        self.should_cancel = should_cancel
+        self.last_result = None
 
     def verify(self, files, test_commands, *, dependency_changes=()):
+        self.last_result = None
         if set(files) != {"main.py"}:
             raise ValueError("Initial Concierge Coder integration accepts exactly one main.py file")
         if tuple(test_commands) != ("python main.py",):
             raise ValueError("Initial Concierge Coder integration uses the fixed python main.py test")
         security = DockerSandbox._static_security_scan(dict(files))
-        if not security.exit_code == 0:
+        if security.exit_code != 0:
             return SandboxReport(
                 False,
                 (CommandResult(("python", "main.py"), 126, "Blocked by static security scan", False),),
@@ -37,7 +41,10 @@ class RenderSandboxAdapter:
                               "Dependency changes require independent version, license and lockfile review"),
             )
         try:
-            result = self.runner.execute_python(files["main.py"])
+            result = self.runner.execute_python(
+                files["main.py"], on_created=self.on_created,
+                should_cancel=self.should_cancel,
+            )
         except (self.runner.SandboxUnavailable, self.runner.SandboxExecutionError) as exc:
             message = type(exc).__name__ + ": " + str(exc)
             return SandboxReport(
@@ -48,6 +55,7 @@ class RenderSandboxAdapter:
             )
         if not isinstance(result, dict):
             raise TypeError("Render sandbox runner returned an invalid result")
+        self.last_result = result
         exit_code = result.get("exit_code")
         if not isinstance(exit_code, int) or isinstance(exit_code, bool):
             exit_code = 127
