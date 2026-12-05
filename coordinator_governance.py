@@ -136,7 +136,7 @@ def issue_remote_credential(coordinator_id):
 
 def sign_remote_report(token, method, path, timestamp, nonce, raw_body=b""):
     """Reference signing helper for remote Concierge coordinator clients."""
-    canonical = str(timestamp).encode() + b"\\n" + nonce.encode() + b"\\n" + method.upper().encode() + b"\\n" + path.encode() + b"\\n" + raw_body
+    canonical = str(timestamp).encode() + b"\n" + nonce.encode() + b"\n" + method.upper().encode() + b"\n" + path.encode() + b"\n" + raw_body
     return hmac.new(token.encode("utf-8"), canonical, hashlib.sha256).hexdigest()
 
 
@@ -152,7 +152,7 @@ def authenticate_remote_report(coordinator_id, headers, method, path, raw_body):
     timestamp = headers.get("X-GreenCo-Timestamp", "")
     nonce = headers.get("X-GreenCo-Nonce", "")
     signature = headers.get("X-GreenCo-Signature", "")
-    if not re.fullmatch(r"\\d{10}", timestamp) or abs(int(time.time()) - int(timestamp)) > 300:
+    if not re.fullmatch(r"\d{10}", timestamp) or abs(int(time.time()) - int(timestamp)) > 300:
         raise PermissionError("Remote coordinator report timestamp is invalid or expired.")
     if not re.fullmatch(r"[A-Za-z0-9_-]{16,128}", nonce):
         raise PermissionError("Remote coordinator report nonce is invalid.")
@@ -168,7 +168,7 @@ def authenticate_remote_report(coordinator_id, headers, method, path, raw_body):
             row["token_sha256"], hashlib.sha256(token.encode("utf-8")).hexdigest()
         ):
             raise PermissionError("Remote coordinator credential was not accepted.")
-        canonical = timestamp.encode() + b"\\n" + nonce.encode() + b"\\n" + method.upper().encode() + b"\\n" + path.encode() + b"\\n" + raw_body
+        canonical = timestamp.encode() + b"\n" + nonce.encode() + b"\n" + method.upper().encode() + b"\n" + path.encode() + b"\n" + raw_body
         expected = hmac.new(token.encode("utf-8"), canonical, hashlib.sha256).hexdigest()
         if not hmac.compare_digest(expected, signature):
             raise PermissionError("Remote coordinator report integrity check failed.")
