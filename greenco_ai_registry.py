@@ -379,14 +379,16 @@ def register_core_components():
         for item in CORE_AI_COMPONENTS:
             row = conn.execute("""
                 INSERT INTO greenco_ai_registry
-                    (ai_id,name,role,domain,version,module_ref,capabilities,availability,availability_note)
-                VALUES (%s,%s,%s,%s,%s,%s,%s::jsonb,'unknown',
+                    (ai_id,name,role,working_as,domain,version,module_ref,capabilities,availability,availability_note)
+                VALUES (%s,%s,%s,%s,%s,%s,%s,%s::jsonb,'unknown',
                         'Catalogued from repository code; runtime availability not yet verified.')
-                ON CONFLICT (ai_id) DO NOTHING
+                ON CONFLICT (ai_id) DO UPDATE
+                    SET role=EXCLUDED.role, working_as=EXCLUDED.working_as,
+                        updated_at=NOW()
                 RETURNING ai_id
             """, (
-                item["ai_id"], item["name"], item["role"], item["domain"],
-                item.get("version"), item["module_ref"], json.dumps(item["capabilities"]),
+                item["ai_id"], item["name"], item["role"], item["working_as"],
+                item["domain"], item.get("version"), item["module_ref"], json.dumps(item["capabilities"]),
             )).fetchone()
             if row:
                 conn.execute("""
