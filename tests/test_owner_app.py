@@ -13,29 +13,47 @@ class OwnerAppPwaTests(unittest.TestCase):
         self.assertTrue(manifest["icons"])
 
     def test_owner_console_uses_existing_owner_auth(self):
-        page = (ROOT / "owner-app.html").read_text()
+        page = (ROOT / "owner-console.html").read_text()
         self.assertIn("/api/admin/auth-check", page)
         self.assertIn("/auth/login", page)
         self.assertIn("/auth/logout", page)
-        self.assertNotIn("TEMP_CONCIERGE_CHAT_TOKEN", page)
+        self.assertIn('credentials:"same-origin"', page)
+        self.assertIn('cache:"no-store"', page)
 
-    def test_owner_console_links_to_development_concierge_functions(self):
-        page = (ROOT / "owner-app.html").read_text()
+    def test_console_exposes_real_concierge_and_coordinator_interfaces(self):
+        page = (ROOT / "owner-console.html").read_text()
         for path in (
             "/concierge-chat", "/temporary-concierge", "/admin",
-            "/api/admin/coordination/governance",
+            "/api/status", "/api/admin/coordination/governance",
             "/api/admin/coordination/network",
             "/api/admin/coordination/assignments",
             "/api/admin/coordination/performance",
             "/api/admin/coordination/work-orders",
             "/api/admin/coordination/packages",
+            "/api/admin/coordination/coordinate",
+            "/api/admin/coordination/route",
+            "/api/admin/coordination/scale-request",
+            "/api/agent/evolution/status",
+            "/api/admin/agent/evolution/proposals",
         ):
             self.assertIn(path, page)
 
-    def test_app_does_not_cache_private_pages(self):
-        page = (ROOT / "owner-app.html").read_text()
-        self.assertIn("Deliberately no service worker", page)
+    def test_console_posts_only_to_existing_protected_routes(self):
+        page = (ROOT / "owner-console.html").read_text()
+        for path in (
+            "/api/admin/coordination/work-orders",
+            "/api/admin/coordination/coordinate",
+            "/api/admin/coordination/route",
+            "/api/admin/coordination/packages",
+            "/api/admin/coordination/assignments",
+            "/api/admin/coordination/scale-request",
+        ):
+            self.assertIn('data-post="' + path + '"', page)
+
+    def test_app_does_not_cache_private_admin_responses(self):
+        page = (ROOT / "owner-console.html").read_text()
         self.assertIn('cache:"no-store"', page)
+        self.assertIn('credentials:"same-origin"', page)
 
     def test_icon_is_svg(self):
         icon = (ROOT / "owner-app-icon.svg").read_text()

@@ -1,13 +1,15 @@
-"""Temporary, owner-token access gate for the development concierge."""
-import hmac
+"""Development-only access switch for the isolated concierge clone.
+
+When TEMP_CONCIERGE_CHAT_ENABLED=true, the temporary chat is available without
+an owner token. This is intentionally limited to the disposable development
+service; it must never be enabled on production.
+"""
 import os
 
 def enabled() -> bool:
-    token = os.environ.get("TEMP_CONCIERGE_CHAT_TOKEN", "").strip()
-    return os.environ.get("TEMP_CONCIERGE_CHAT_ENABLED", "").strip().lower() == "true" and len(token) >= 32
+    return os.environ.get("TEMP_CONCIERGE_CHAT_ENABLED", "").strip().lower() == "true"
 
-def authorized(supplied: str) -> bool:
-    configured = os.environ.get("TEMP_CONCIERGE_CHAT_TOKEN", "").strip()
-    if not enabled() or not isinstance(supplied, str) or not supplied:
-        return False
-    return hmac.compare_digest(supplied.encode('utf-8'), configured.encode('utf-8'))
+def authorized(supplied: str = "") -> bool:
+    # Development clone is intentionally open during supervised testing.
+    # HTTPS, same-origin checks and per-IP request throttling remain in app.py.
+    return enabled()

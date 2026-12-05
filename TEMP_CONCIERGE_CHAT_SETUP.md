@@ -1,35 +1,28 @@
 # Temporary development concierge chat setup
 
-This app is for the isolated `greenco-concierge-evolution-test` service only.
+This is for the isolated `greenco-concierge-evolution-test` service only.
 
 ## App address after deployment
 
 `https://greenco-concierge-evolution-test.onrender.com/temporary-concierge`
 
-## Required private Render environment variables
+## Development access switch
 
-On the existing development clone service, add:
+Set this private Render environment variable on the development clone only:
 
 - `TEMP_CONCIERGE_CHAT_ENABLED=true`
-- `TEMP_CONCIERGE_CHAT_TOKEN=<a randomly generated secret of at least 32 characters>`
 
-Generate the token in a password manager or another trusted local random-secret generator. Do not paste it into GitHub, source code, a support ticket, or a ChatGPT message. Keep it private. Anyone who obtains it can use the temporary chat endpoint while it is enabled.
+The temporary chat then opens without a member account, owner login, or bearer token. Set it to `false` (or remove it) to disable the page and its API.
 
-To turn the temporary app off, set `TEMP_CONCIERGE_CHAT_ENABLED=false` or remove the token. The page and API then fail closed.
+**Exposure warning:** the Render URL is internet-reachable. Token-free mode means anyone who knows or discovers the URL can reach the chat endpoint while enabled. Use only for a short, supervised development window. Never enable this flag on production. Same-origin HTTPS checks and per-IP rate limiting remain active; this is not a private network boundary.
 
-## Deployment
+## Model-provider and cost controls
 
-The development Render service has automatic deployment disabled. After the code checks pass and the two environment variables are configured privately, deploy the latest commit of `feature/concierge-evolution-coordinator` to the existing development clone service only. Do not deploy to the commercial service.
-
-## Model-provider gate
-
-The chat calls the clone's existing `model_gateway.generate_concierge_reply` function. It does not add or configure a provider credential and does not turn on `MODEL_USAGE_ENABLED`. Each message requires explicit in-app approval for external processing, any provider usage cost, and confirmation that the message/context is public and non-sensitive. If the provider is not configured and enabled, the app will report that it cannot produce a live model reply.
+The chat calls the clone's existing `model_gateway.generate_concierge_reply`. It does not add provider credentials or enable model usage. The UI still requires explicit approval for external provider processing, any usage charges, and confirmation that the submitted content is public and non-sensitive. If the model provider is not configured and enabled, the UI can open but cannot generate a live model reply.
 
 ## Boundaries
 
-- Temporary chat access is not a member login or administrator login.
-- It exposes only the conversational endpoint; it does not grant admin API, customer records, project files, payment, deployment, code execution, or system-control access.
-- Messages are not persisted by this app. The browser holds only the current tab's short rolling context.
-- Requests require same-origin HTTPS, a constant-time checked bearer token, and an IP rate limit.
-- The master coordinator assignment is attempted with no member identity; if no eligible coordinator is available, the master reply path may still run if the model gateway is configured.
-- The temporary token is a bridge for development testing, not production authentication. Rotate or disable it after testing.
+- This is a temporary development chat, not owner authentication.
+- It exposes only the conversation endpoint, not admin APIs, customer records, project files, payments, deployments, code execution, or system-control endpoints.
+- Messages are not persisted by this app; short context stays in the browser tab.
+- Disable the flag after testing. Do not use this mode for customer or confidential data.
