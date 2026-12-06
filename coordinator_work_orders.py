@@ -948,7 +948,7 @@ def active_work_order_for_ai(ai_id: str) -> str | None:
         row = conn.execute("""
             SELECT work_order_id::text AS work_order_id
             FROM concierge_work_orders
-            WHERE status='processing' AND payload->>'ai_id'=%s
+            WHERE status='processing' AND COALESCE(payload->>'ai_id',payload->>'recipient_ai_id')=%s
             ORDER BY started_at DESC NULLS LAST
             LIMIT 1
         """, (ai_id,)).fetchone()
