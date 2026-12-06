@@ -171,7 +171,7 @@ def register_runtime_ai_status():
                         interval_seconds=120,
                         activity_provider=lambda status=_status: {
                             "current_activity": "AI module loaded and self-report verified; available for Concierge coordination",
-                            "active_work_order_id": "none",
+                            "active_work_order_id": coordinator_work_orders.active_work_order_for_ai(ai_id) or "none",
                             "availability": "available",
                             "evolution_state": status.get("evolution_state", "unknown"),
                         },
@@ -4523,7 +4523,7 @@ if __name__ == "__main__":
             activity_provider=lambda: {
                 "current_activity": "Master Concierge process online; coordinator worker "
                     + ("enabled" if _COORDINATOR_WORKER_ENABLED.is_set() else "waiting for authorization"),
-                "active_work_order_id": "none",
+                "active_work_order_id": coordinator_work_orders.active_work_order_for_ai("greenco-master-concierge") or "none",
                 "availability": "available",
                 "evolution_state": "stable",
             },
