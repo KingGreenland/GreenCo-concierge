@@ -119,19 +119,21 @@ class UnknownAgentDrawPoint(ValueError):
     pass
 
 
-def draw_point_for(ai_id: str) -> dict:
-    """Return a copy of an agent's stable starting knowledge assignment."""
+def draw_point_for(ai_id: str, *, include_operating_contract: bool = False) -> dict:
+    """Return a bounded knowledge assignment; include the full contract only on explicit request."""
     if not isinstance(ai_id, str) or ai_id not in AGENT_DRAW_POINTS:
         raise UnknownAgentDrawPoint("No verified draw point is registered for this AI ID.")
     item = AGENT_DRAW_POINTS[ai_id]
-    return {
+    result = {
         "ai_id": ai_id,
         "name": item["name"],
         "topics": list(item["topics"]),
         "starter_queries": list(item["starter_queries"]),
         "knowledge_state": "assigned_in_code_not_yet_runtime_wired",
-        "operating_contract": __import__("greenco_ai_logic_framework").build_operating_contract(ai_id),
     }
+    if include_operating_contract:
+        result["operating_contract"] = greenco_ai_logic_framework.build_operating_contract(ai_id)
+    return result
 
 
 @greenco_ai_logic_framework.with_operating_contract("greenco-dynamic-knowledge-draw")
@@ -191,7 +193,6 @@ def get_agent_knowledge(ai_id: str, task: str, *, limit: int = 5,
 
     return {
         "ai_id": ai_id,
-        "operating_contract": __import__("greenco_ai_logic_framework").build_operating_contract(ai_id),
         "draw_point": point,
         "task": task,
         "retrieval_mode": retrieval_mode,
