@@ -515,7 +515,8 @@ class Handler(BaseHTTPRequestHandler):
         return hmac.compare_digest(supplied[7:], configured)
 
     def do_GET(self):
-        path = urlparse(self.path).path.rstrip("/") or "/"
+        parsed = urlparse(self.path)
+        path = parsed.path.rstrip("/") or "/"
         if path == "/api/admin/ai-status":
             if not self.same_origin_request():
                 self.json_response(403, {"error": "Cross-origin request rejected"})
