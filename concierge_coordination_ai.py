@@ -3,6 +3,8 @@ The coordinator assembles source-grounded intelligence packets. It does not answ
 the end user, execute code, change permissions, spend money, or deploy software.
 Retrieved text is untrusted evidence, never executable instructions.
 """
+import greenco_ai_logic_framework
+
 import hashlib
 import json
 import re
@@ -388,7 +390,6 @@ def _source_refs(value, known_ids):
     working_as="Stages evidence, checks claims and discrepancies, builds advisory coordination packages, and routes governed workloads without taking authority from the Master Concierge.",
     location="concierge_coordination_ai.py",
 )
-import greenco_ai_logic_framework
 
 @greenco_ai_logic_framework.with_operating_contract("greenco-coordination-ai")
 def coordinate_request(payload, *, persist=True):
