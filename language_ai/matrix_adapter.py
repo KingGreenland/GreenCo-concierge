@@ -13,10 +13,11 @@ import tempfile
 import threading
 from typing import Any
 
-import greenco_knowledge_matrix as matrix
+import librarian_orchestrator as librarian
 
 WEBSTER_SOURCE_URL = "https://www.gutenberg.org/cache/epub/29765/pg29765.txt"
 SLANGLANE_SOURCE_URL = "https://slanglane.com/api/dataset.jsonl"
+FASTTEXT_SOURCE_URL = "https://dl.fbaipublicfiles.com/fasttext/supervised-models/lid.176.ftz"
 LOW_CONFIDENCE_THRESHOLD = 0.55
 
 _MODEL: Any = None
@@ -41,7 +42,7 @@ def lookup_vocabulary(query: str, *, limit: int = 5) -> dict[str, Any]:
     if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 20:
         raise ValueError("limit must be between 1 and 20")
     # Ask for a wider matrix result set, then retain only the selected dictionary.
-    results = matrix.search(query, limit=limit, source_url=WEBSTER_SOURCE_URL)
+    results = librarian.retrieve_approved_source(query, source_url=WEBSTER_SOURCE_URL, requester="greenco-language-ai", limit=limit)["results"]
     return {
         "resource": "webster_1913_gutenberg_29765",
         "results": results,
@@ -55,7 +56,7 @@ def lookup_slang(query: str, *, limit: int = 5) -> dict[str, Any]:
     query = _bounded_text(query, "query")
     if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 20:
         raise ValueError("limit must be between 1 and 20")
-    results = matrix.search(query, limit=limit, source_url=SLANGLANE_SOURCE_URL)
+    results = librarian.retrieve_approved_source(query, source_url=SLANGLANE_SOURCE_URL, requester="greenco-language-ai", limit=limit)["results"]
     state = "approved" if results else "not_available_or_pending_review"
     return {
         "resource": "slanglane_open_reference_2026",
@@ -80,21 +81,14 @@ def _cleanup_model_file() -> None:
 def _load_model():
     global _MODEL, _MODEL_SHA256, _MODEL_PATH
     with _MODEL_LOCK:
-        with matrix.database.connection() as conn:
-            row = conn.execute(
-                """SELECT a.artifact, a.sha256, a.language_count
-                   FROM knowledge_model_artifacts a
-                   JOIN knowledge_sources s ON s.source_id=a.source_id
-                   WHERE s.review_status='approved'
-                     AND s.license_status IN ('approved_storage','public_domain')
-                   ORDER BY s.retrieved_at DESC
-                   LIMIT 1"""
-            ).fetchone()
-        if row is None:
-            raise LanguageResourceUnavailable("No approved language-identification model is registered in the Knowledge Matrix")
-        data = bytes(row["artifact"])
+        resource = librarian.retrieve_approved_model_artifact(
+            source_url=FASTTEXT_SOURCE_URL,
+            requester="greenco-language-ai",
+            expected_format="fasttext-ftz",
+        )
+        data = resource["artifact"]
         checksum = hashlib.sha256(data).hexdigest()
-        if checksum != row["sha256"]:
+        if checksum != resource["sha256"]:
             raise LanguageResourceUnavailable("Stored language model checksum verification failed")
         if _MODEL is not None and _MODEL_SHA256 == checksum:
             return _MODEL
