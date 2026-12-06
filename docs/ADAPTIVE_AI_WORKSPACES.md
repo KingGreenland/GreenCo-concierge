@@ -1,0 +1,35 @@
+# Adaptive AI Workspaces and Master Concierge Capacity Control
+
+## Purpose
+Every registered AI receives a stable logical workspace for its own assignments, notes, progress, evidence references, and work history. The Master Concierge owns coordination and may create bounded temporary burst workspaces when the Evolver's fresh monitoring proves there is queued demand and sufficient site/database headroom.
+
+## Storage model
+This is a shared PostgreSQL database with row-scoped workspaces, not one physical SQL table or database per AI. The normalized tables are:
+- `greenco_ai_workspaces`: one permanent workspace per registered AI plus temporary burst workspaces.
+- `greenco_ai_work_items`: structured assignments and task state.
+- `greenco_ai_work_notes`: append-only notes, handoffs, progress and result evidence.
+- `greenco_ai_workspace_events`: lifecycle audit.
+- `greenco_ai_capacity_state` and `greenco_ai_capacity_events`: Master Concierge capacity decisions.
+
+The existing coordinator work-order queue remains the authoritative assignment/lease queue. Workspace notes supplement it; they do not replace work-order ownership or approval gates.
+
+## Master Concierge authority
+Only `greenco-master-concierge` may request capacity reconciliation. Requests are accepted only on the isolated development service, with the founder runtime guard allowing execution. The manager can create logical workspace/slot records and adjust bounded in-process concurrency. It cannot create a cloud service, spend money, change permissions, run arbitrary code, or register new AI identities.
+
+## Telemetry and scaling policy
+Scaling requires a fresh Evolver sample (maximum age 180 seconds) containing HTTP p95 request latency, database latency, queue depth, processing count, dead-letter count and health state. Missing/stale telemetry always means hold.
+
+Scale-up: queued work >=20, average queue wait >=60 seconds, HTTP p95 <=400 ms, DB latency <=150 ms, healthy monitor state, and zero dead letters. Increase concurrency by one, up to four, and create one bounded burst workspace for the most-loaded registered AI.
+
+Protective scale-down: if the service is degraded, has dead letters, HTTP p95 >=1500 ms, or DB latency >=500 ms, reduce concurrency by one to a floor of one and do not create burst workspaces.
+
+Idle scale-down: only after at least 15 minutes of low load, zero processing work, HTTP p95 <=250 ms, and DB latency <=100 ms. Burst workspaces are archived, not dropped.
+
+## Cleanup and retention
+Permanent per-AI workspaces, notes, work-order history and audit events are never deleted by autoscaling. Idle burst workspaces are archived. Expired completed transient work items may be archived. Physical deletion of history is intentionally not automatic; it requires a separately reviewed retention policy and backup/data-rights checks.
+
+## Important limitations
+The Evolver currently has no HTTP request latency metric in its performance table. The companion request-metrics instrumentation must be enabled before automatic scale-up is possible. Until fresh site p95 telemetry is available, the manager fails closed and holds capacity. The manager's logical burst workspace is not an independent AI process or a new cloud server. Real process/service provisioning requires a separate owner-approved architecture and cost review.
+
+## Rollout
+This change is development source only. Do not deploy or run its schema creation against GreenCo's existing database. Before any test deployment, provision and verify a separate disposable PostgreSQL database, verify service/database identity without exposing secrets, and run isolated migrations and acceptance tests.
