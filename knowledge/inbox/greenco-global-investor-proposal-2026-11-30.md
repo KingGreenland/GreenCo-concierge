@@ -1,6 +1,6 @@
 # GreenCo Global — Investor Business Proposal & Development Package
 
-> Recovered from Library PDF `GreenCo_Global_Investor_Proposal.pdf` (Library file `file_00000000bee48212905a5f6cb506f6e7`, version 1). The matching DOCX is also present in the Library; this is one logical document, not two knowledge copies. The PDF and DOCX extraction are compared above; if formatting causes text differences, retain this PDF as the canonical imported version and keep the DOCX as a source attachment only.
+> Recovered from Library PDF `GreenCo_Global_Investor_Proposal.pdf` (Library file `file_00000000bee48212905a5f6cb506f6e7`, version 1). A DOCX with the same title is also present in the Library. Its extracted text was not identical to the PDF extraction, so equivalence remains unverified. Only this PDF-derived version is staged for Matrix filing; the DOCX is not separately imported pending comparison.
 
 <PARSED TEXT FOR PAGE: 1 / 6>
                                      GREENCO GLOBAL
