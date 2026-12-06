@@ -786,7 +786,7 @@ def route_workload(domain, scope=None, member_id=None, workload_id=None):
     return assignment
 
 
-@greenco_ai_logic_framework.with_operating_contract("greenco-coordination-ai")
+@greenco_ai_logic_framework.with_operating_contract("greenco-coordination-ai", attach_to_result=True)
 def release_workload(lease_id, outcome="completed", quality_score=None, latency_ms=None, error_code=None, notes=None):
     """Close the delegated workload and feed its verified outcome into coordinator evolution."""
     import coordinator_governance
