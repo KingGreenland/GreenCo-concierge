@@ -186,3 +186,34 @@ def propose_video_adaptation(feedback: dict) -> dict:
         "shared_training_written": False,
         "model_or_code_changed": False,
     }
+
+
+def self_report():
+    """Register this specialist with truthful capability and execution boundaries."""
+    from greenco_ai_self_reporting import submit
+    return submit(
+        "greenco-video-evolution-ai",
+        operational_state="idle",
+        evolution_state="evolving",
+        implementation_state="partially_functional",
+        current_location="video_evolution.py / loaded Concierge runtime",
+        current_activity="Loaded; awaiting an approved video assignment.",
+        evolution_notes="Builds video production briefs and bounded revision proposals from approved feedback; it does not render media, call paid providers, train models or publish content.",
+        evidence="Module self-report during application startup",
+        registration={
+            "ai_id": "greenco-video-evolution-ai",
+            "name": "GreenCo Video Evolution AI",
+            "role": "Video production planning and feedback-governed revision proposals",
+            "working_as": "Builds video production briefs and bounded revision proposals from approved feedback; it does not render media, call paid providers, train models or publish content.",
+            "domain": "video",
+            "version": "greenco-video-evolution-ai/0.1.0",
+            "module_ref": "video_evolution.py",
+            "capabilities": ["video_request_detection","production_brief_planning","feedback_revision_proposals"],
+        },
+    )
+
+
+try:
+    self_report()
+except Exception as _registration_error:
+    print("GreenCo AI initial registration failed for greenco-video-evolution-ai: %s" % type(_registration_error).__name__)
