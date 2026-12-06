@@ -73,13 +73,22 @@ The following accessible Library items were copied as source-attributed Markdown
 |---|---|
 | `greenco-global-investor-proposal-2026-11-30.md` | Library PDF `GreenCo_Global_Investor_Proposal.pdf`, file ID `file_00000000bee48212905a5f6cb506f6e7`, version 1 |
 | `greenco-global-investor-financial-plan-2026-11-30.md` | Library PDF `GreenCo_Global_Investor_Financial_Plan.pdf`, file ID `file_000000000f1c8212ae1f39efb0f01537`, version 1 |
+| `greenco-global-investor-proposal-docx-variant-2026-11-30.md` | Library DOCX proposal, file ID `file_00000000f0b08212871bcd83fbe3d350`, version 1 |
+| `greenco-global-investor-financial-plan-docx-variant-2026-11-30.md` | Library DOCX financial plan, file ID `file_00000000fac08212ac755612704f5b4a`, version 1 |
 | `open-discovery-ai-monitoring-handoff-2026-10-16.md` | Library Markdown `Open_Discovery_Initiative_AI_Monitoring_Handoff.md`, file ID `file_000000009d0481f5a0ebd4b71c17da1c`, version 1 |
 | `open-discovery-recovery-and-outreach-2026-10-16.md` | Library Markdown `Open_Discovery_Initiative_Recovery_and_Outreach.md`, file ID `file_00000000d76481f8a1766a94d453d8df`, version 1 |
 | `open-discovery-homepage-draft-markup.md` | Library `Pasted markdown.md`, file ID `file_00000000eb5481f59b11db2d8fc3df57`, version 1 |
+| `open-discovery-monitoring-log-template.md` | Library JSONL monitoring template, file ID `file_00000000d84481f493f3c556b7fc5ae9`, version 1 |
+| `dra-final-hybrid-design-recommendation-2026-11-29.md` | Library engineering recommendation, file ID `file_000000002e8c8212b47118cc68f300eb`, version 1 |
+| `unified-frequency-energy-hypothesis-2026-10-12.md` | Library research manuscript, file ID `file_00000000e538820eb2a331b4fc32f46f`, version 1 |
+| `unified-frequency-energy-hypothesis-pdf-archive-2026-10-12-a.md` | Library PDF archive A, file ID `file_0000000039ac81f5b050a97a193a18af`, version 1 |
+| `unified-frequency-energy-hypothesis-pdf-archive-2026-10-12-b.md` | Library PDF archive B, file ID `file_000000001fbc820cb631476d64c32b35`, version 1 |
+| `unified-frequency-energy-publication-launch-kit-2026-10-12.md` | Library publication launch kit, file ID `file_000000006a9481f49c8d1ae499f0e094`, version 1 |
+| `pennsylvania-property-tax-constitutional-research-2026-10-31.md` | Library legal-research packet, file ID `file_000000007da4820d9f9dada764324919`, version 1 |
 
 The Concierge preview HTML was also recovered into `design-archive/greenco-concierge-preview-2026-12-02.html`. It is preserved as a source/design artifact, not treated as an indexable knowledge document. The Open Discovery recovery/outreach document exists twice in the Library; both extracted texts matched exactly, so one canonical copy was staged. The Library also contains DOCX variants of the investor proposal and financial plan. Their extracted text differs from the corresponding PDF versions; only the PDF versions were staged and the DOCX records remain version/duplicate candidates pending comparison.
 
-Other temporary-looking assets (such as the Concierge preview HTML and temporary access helper) are application/source artifacts, not knowledge documents. They remain source-controlled and are not copied into the knowledge corpus. Passwords, access tokens, secrets, and raw private session data must never be ingested as knowledge.
+Other temporary-looking assets (such as the Concierge preview HTML, access-app ZIP, concierge source ZIP, browser E2E report ZIP, DRA design-package ZIPs, and preview/DRA image variants) are application, QA, or visual source artifacts. They remain preserved in the Library; the browser QA results are summarized in this audit, while code/images are not converted into false factual text records. Passwords, access tokens, secrets, and raw private session data must never be ingested as knowledge.
 
 **Important:** these three documents are staged in the repository inbox. They have not yet been ingested into the live PostgreSQL Matrix because the database target/isolation has not been independently verified and direct read-only SQL access is blocked by the empty external IP allowlist.
 
