@@ -73,6 +73,23 @@ CRITICAL_INCIDENT_MODE = {
     "stand_down": ["Matrix routing and retrieval pass end-to-end verification.", "Durable persistence and receipts reconcile with source identity and provenance.", "Incomplete scans and pending/unknown records are accounted for.", "Duplicate conflicts are resolved or retained as open exceptions; no uncertain deletion.", "Tenant isolation and authorization tests pass.", "QA records independent acceptance and Operations confirms stable service.", "Concierge publishes a final incident report and assigns follow-ups."],
 }
 
+# Closed incident records are historical evidence, not active incident triggers.
+INCIDENT_HISTORY_LIFECYCLE = {
+    "record_state": "HISTORICAL_CLOSED",
+    "closure_preconditions": [
+        "repair and applicable end-to-end recovery checks pass",
+        "independent QA and Operations verification are recorded",
+        "event timeline and final report have a filing receipt, or a documented filing exception",
+    ],
+    "concierge_handoff": "After verified recovery, the Coordinator submits the immutable incident record and final report to the Librarian/Knowledge Matrix, then makes the historical record available to the Concierge for inspection and future incident comparison.",
+    "classification_rule": "A historical incident record is reference evidence only. Its existence, title, prior severity, or old alert must never reactivate emergency mode.",
+    "new_incident_rule": "Declare a new emergency only from fresh current telemetry or newly observed evidence meeting the current trigger. Compare current symptoms, affected scope, timestamps, recurrence indicators, and previous repair/verification evidence against history.",
+    "recurrence_rule": "If fresh evidence matches a previously closed incident, classify as POSSIBLE_RECURRENCE and verify whether the prior repair regressed or the same failure returned. Do not suppress a genuine recurrence; escalate to active critical mode when current trigger conditions are independently met.",
+    "uncertainty_rule": "If current evidence is incomplete, stale, or contradictory, mark status UNKNOWN/INVESTIGATING and gather safe read-only evidence; do not reactivate solely because a historical record was retrieved.",
+    "immutability": "Preserve the original closed event timeline. Add later recurrence links, annotations, and follow-up records as new append-only events rather than rewriting history.",
+    "authority_boundary": "Historical records inform diagnosis only; they do not grant permissions, authorize repairs, or override current safety and approval requirements.",
+}
+
 # These are operating responsibilities, not IAM grants. Runtime authorization
 # remains enforced by the existing registry, adapters, database, and work-order
 # approval gates.
@@ -320,6 +337,7 @@ def build_operating_contract(ai_id: str, *, role_name: str | None = None,
         "universal_sight": deepcopy(UNIVERSAL_SIGHT),
         "stop_and_continuity": deepcopy(UNIVERSAL_STOP_AND_CONTINUITY),
         "critical_incident_mode": deepcopy(CRITICAL_INCIDENT_MODE),
+        "incident_history_lifecycle": deepcopy(INCIDENT_HISTORY_LIFECYCLE),
         "safety_role_profile": deepcopy(
             SAFETY_ROLE_PROFILES.get(
                 ROLE_SAFETY_ASSIGNMENTS.get(ai_id) or _resolve_safety_role(profile["role"]),
