@@ -93,23 +93,10 @@ def plan_request(payload: dict, *, work_order_id: str) -> dict:
     research = []
     for subject in subjects:
         query = f"{subject}: {objective}"
-        # Matrix-level idempotency is implemented by checking active requests before insertion.
-        with matrix.database.connection() as conn:
-            existing = conn.execute(
-                """SELECT task_id::text AS task_id,query_text,jurisdiction_code,requested_by,
-                          status,priority,created_at,updated_at
-                   FROM knowledge_research_tasks
-                   WHERE query_text=%s AND jurisdiction_code IS NOT DISTINCT FROM %s AND status IN ('queued','researching','awaiting_review')
-                   ORDER BY created_at ASC LIMIT 1""",
-                (query, jurisdiction),
-            ).fetchone()
-        if existing:
-            research.append({"subject": subject, "task": dict(existing), "created": False})
-        else:
-            task = matrix.create_research_task(
-                query, jurisdiction_code=jurisdiction, requested_by=requested_by, priority=priority
-            )
-            research.append({"subject": subject, "task": task, "created": True})
+        item = matrix.create_or_get_research_task(
+            query, jurisdiction_code=jurisdiction, requested_by=requested_by, priority=priority
+        )
+        research.append({"subject": subject, "task": item["task"], "created": item["created"]})
 
     index_order = coordinator_work_orders.enqueue_work_order({
         "source": "specialist_module", "domain": "knowledge",
