@@ -237,7 +237,7 @@ def _follow_up_type(message: str, state: dict) -> str | None:
     return None
 
 
-def _respond_base(message: str, conversation=None, current_path: str = "/") -> dict:
+def _respond_base(message: str, conversation=None, current_path: str = "/", knowledge_context=None) -> dict:
     """Interpret a message and return a bounded conversational response."""
     if not isinstance(message, str) or not message.strip() or len(message) > MAX_MESSAGE_CHARS:
         return {"status": "invalid", "message": "Please send a message of 1,200 characters or fewer.",
@@ -278,7 +278,10 @@ def _respond_base(message: str, conversation=None, current_path: str = "/") -> d
     # prompt or accidentally route the user back to a workspace landing page.
     if follow_up == "continuation" and state["last_user_message"]:
         import greenco_reasoning_core
-        result = greenco_reasoning_core.analyze(state["last_user_message"], conversation=context)
+        result = greenco_reasoning_core.analyze(
+            state["last_user_message"], conversation=context,
+            knowledge_context=knowledge_context,
+        )
         result["message"] = (
             "Continuing from your previous request: " + state["last_user_message"] +
             "\\n\\n" + result.get("message", "")
@@ -350,7 +353,9 @@ def _respond_base(message: str, conversation=None, current_path: str = "/") -> d
         return routed
 
     import greenco_reasoning_core
-    result = greenco_reasoning_core.analyze(message, conversation=context)
+    result = greenco_reasoning_core.analyze(
+        message, conversation=context, knowledge_context=knowledge_context
+    )
     result["conversation_engine"] = VERSION
     result["conversation_state"] = state
     result["follow_up"] = follow_up
@@ -385,7 +390,23 @@ def _respond_base(message: str, conversation=None, current_path: str = "/") -> d
 )
 def respond(message: str, conversation=None, current_path: str = "/") -> dict:
     """Public additive blend: preserve the baseline answer and attach local intelligence layers."""
-    result = _respond_base(message, conversation=conversation, current_path=current_path)
+    knowledge_context = None
+    if isinstance(message, str) and 12 <= len(message.strip()) <= MAX_MESSAGE_CHARS:
+        try:
+            import greenco_knowledge_client
+            knowledge_context = greenco_knowledge_client.context_for_module(
+                "conversation", message[:MAX_MESSAGE_CHARS], payload={},
+                requested_ai_id="greenco-conversation-ai", limit=3,
+                queue_gaps=len(message.strip()) >= 40,
+            )
+        except Exception:
+            knowledge_context = None
+    result = _respond_base(
+        message, conversation=conversation, current_path=current_path,
+        knowledge_context=knowledge_context,
+    )
+    if isinstance(knowledge_context, dict):
+        result["conversation_knowledge_context"] = knowledge_context
     try:
         import greenco_conversation_blend
         result = greenco_conversation_blend.enrich(
