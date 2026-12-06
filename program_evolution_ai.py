@@ -398,7 +398,7 @@ def _escalate_to_master_concierge(observations):
             if result.get("status") in ("blocked_approval", "queued"):
                 created += 1
         except Exception as exc:
-            print("Program Evolution AI Master escalation deferred: " + type(exc).__name__, flush=True)
+            print("Program Evolution AI Master escalation deferred: " + _safe_error_summary(exc), flush=True)
     return {"approval_gated_requests": created}
 
 
@@ -440,7 +440,7 @@ def _queue_librarian_followups(observations):
             if result.get("status") in ("queued", "blocked_approval"):
                 queued += 1
         except Exception as exc:
-            print("Program Evolution AI Librarian intake deferred: " + type(exc).__name__, flush=True)
+            print("Program Evolution AI Librarian intake deferred: " + _safe_error_summary(exc), flush=True)
     return {"queued": queued, "candidates": min(len(candidates), 3)}
 
 
@@ -724,7 +724,7 @@ def run_cycle() -> dict:
         import greenco_ai_evolution_campaign
         summary["ai_evolution_campaign"] = greenco_ai_evolution_campaign.run_campaign_cycle()
     except Exception as exc:
-        summary["ai_evolution_campaign"] = {"status": "deferred", "error_type": type(exc).__name__}
+        summary["ai_evolution_campaign"] = {"status": "deferred", "error": _safe_error_summary(exc)}
     # Independently re-run the deterministic cross-sector logic baseline after each cycle.
     try:
         summary["logic_assessment"] = _run_cycle_logic_assessment()
@@ -747,7 +747,7 @@ def run_cycle() -> dict:
                     evidence=logic_observation[4],
                 )
     except Exception as exc:
-        summary["logic_assessment"] = {"status": "deferred", "error_type": type(exc).__name__}
+        summary["logic_assessment"] = {"status": "deferred", "error": _safe_error_summary(exc)}
     # Deliver the complete cycle summary and every observation to the Master Concierge.
     # This is an informational work order, not an authorization or execution request.
     try:
@@ -771,7 +771,7 @@ def run_cycle() -> dict:
         )
     except Exception as exc:
         summary["concierge_handoff"] = {
-            "status": "deferred", "error_type": type(exc).__name__,
+            "status": "deferred", "error": _safe_error_summary(exc),
             "cycle_id": cycle_id,
         }
     # Persist the complete post-cycle report, including specialist campaign,
@@ -815,7 +815,7 @@ def maintenance_loop(stop_event=None):
                 result = run_cycle()
                 print("GreenCo Program Evolution AI cycle: " + json.dumps(result, default=str), flush=True)
             except Exception as exc:
-                print("GreenCo Program Evolution AI cycle failed: " + type(exc).__name__, flush=True)
+                print("GreenCo Program Evolution AI cycle failed: " + _safe_error_summary(exc), flush=True)
         stop_event.wait(interval)
 
 
