@@ -545,12 +545,14 @@ class CoordinatorWorker:
             "software": {"supervised_training", "code_diagnostics", "code_repair_proposal"},
             "video": {"video_quality_analysis", "render_validation"},
             "knowledge": {"knowledge_matrix_index", "knowledge_retrieval", "research_task_intake"},
+            "operations": {"master_coordination", "authority_boundaries"},
         }
         self.minimum_adapter_capabilities = {
             "research": {"discrepancy_assessment"},
             "software": set(),
             "video": {"video_quality_analysis", "render_validation"},
             "knowledge": {"knowledge_matrix_index", "knowledge_retrieval", "research_task_intake"},
+            "operations": {"master_coordination", "authority_boundaries"},
         }
         self.adapter_capabilities = {
             domain: set(values)
@@ -737,7 +739,24 @@ def build_default_adapters() -> dict[str, Callable[[dict], dict]]:
             "completion_kind": "advisory_assessment_only",
         }
 
-    adapters = {"research": assess_research_job}
+    def operations_advisory_worker(job: dict) -> dict:
+        payload = job.get("payload") if isinstance(job.get("payload"), dict) else {}
+        operation = payload.get("operation")
+        if operation not in {"evolution_cycle_advisory_handoff", "evolution_startup_advisory_handoff"}:
+            raise WorkOrderError("Unsupported operations worker operation.")
+        import greenco_evolution_handoff
+        context = greenco_evolution_handoff.concierge_context(payload.get("packet"))
+        return {
+            "verified": True,
+            "completion_kind": "validated_evolution_advisory_intake",
+            "evidence_ref": "evolution-advisory-intake:" + job["work_order_id"],
+            "concierge_context": context,
+            "next_step": "Master Concierge may retrieve and use this advisory context for specialist coordination.",
+            "authority_granted": False,
+            "execution_performed": False,
+        }
+
+    adapters = {"research": assess_research_job, "operations": operations_advisory_worker}
 
     # Knowledge operations are limited to reviewed-library indexing, lexical retrieval,
     # research-task intake and status. This adapter does not fetch arbitrary URLs.
@@ -779,6 +798,7 @@ def capability_report() -> dict:
     configured = {
         "research": ["evidence_staging", "conflict_detection", "discrepancy_assessment"],
         "knowledge": ["knowledge_matrix_index", "knowledge_retrieval", "research_task_intake"],
+        "operations": ["master_coordination", "authority_boundaries"],
         "software": ["supervised_training", "code_diagnostics", "code_repair_proposal"],
     }
     if os.environ.get("GREENCO_COORDINATOR_TRAINING_ENABLED", "").strip().lower() == "true":
