@@ -278,10 +278,11 @@ def _diagnose_ai_runtime_errors(conn, observations):
                     priority=85,
                     idempotency_key="evolution-code-diagnostic:" + stable,
                     required_capabilities=["code_diagnostics", "code_repair_proposal"],
-                    requires_approval=True,
+                    requires_approval=False,
                     payload={"operation": "diagnose_and_propose_repair",
-                             "reported_by": AI_ID, "worker": item,
-                             "policy": "diagnosis and patch proposal only; Master approval required for changes"}
+                             "reported_by": AI_ID, "recipient_ai_id": "greenco-fix-coding-ai",
+                             "worker": item,
+                             "policy": "Fix Coding AI may diagnose and prepare a Program Creation AI handoff; Master approval is required before applying any patch"}
                 )
                 if result.get("status") in ("blocked_approval", "queued"):
                     requests += 1
