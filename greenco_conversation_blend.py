@@ -71,6 +71,9 @@ def _bounded_context(conversation: Any) -> dict:
     working_as="Adds bounded context, local knowledge references, and symbolic reasoning metadata to the baseline Concierge response.",
     location="greenco_conversation_blend.py",
 )
+import greenco_ai_logic_framework
+
+@greenco_ai_logic_framework.with_operating_contract("greenco-conversation-blend")
 def enrich(*, message: str, conversation: Any, response: dict) -> dict:
     """Attach optional local analysis while preserving baseline response semantics."""
     if not isinstance(response, dict):
