@@ -60,7 +60,7 @@ Seven explicit role safety charters are available for Programmer, Coder, Master 
 These charters describe expected behavior. They do not grant permissions, replace IAM or service authorization, or authorize production changes. Unknown roles must ask for role assignment and authority rather than infer them.
 
 ## Implementation boundary
-The contract is exposed by `build_operating_contract(ai_id)` and embedded in each registered agent's `draw_point_for(ai_id)` result. It is a shared machine-readable operating specification, not an IAM policy engine, LLM prompt injection defense by itself, or proof that every model invocation obeys it. Existing runtime authorization, adapter allowlists, tenant checks, approval gates, and isolated database guards remain authoritative.
+The contract is exposed by `build_operating_contract(ai_id)`, embedded in each registered agent's `draw_point_for(ai_id)` result, and injected into decorated worker execution through `current_operating_contract()`. Structured worker results also carry a detached contract for downstream orchestration. Newly created workers receive the constrained generic profile immediately; their package can later receive a reviewed specialization without delaying bounded generic work. It is a shared machine-readable operating specification, not an IAM policy engine, LLM prompt injection defense by itself, or proof that every model invocation obeys it. Existing runtime authorization, adapter allowlists, tenant checks, approval gates, and isolated database guards remain authoritative.
 
 The live Matrix migration, database-backed end-to-end validation, merge, and public deployment are separate approval-gated stages.
 
