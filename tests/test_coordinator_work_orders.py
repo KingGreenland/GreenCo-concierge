@@ -482,7 +482,7 @@ class CoordinatorWorkerTests(unittest.TestCase):
         self.assertEqual(observed["top_level"], context)
         self.assertEqual(observed["payload"], context)
         retrieve.assert_called_once_with(
-            "software", "synthetic test", payload={}, requested_ai_id=None, limit=5,
+            "software", "synthetic test", payload={"synthetic": True}, requested_ai_id=None, limit=5,
         )
         self.assertNotIn("knowledge_draw_work_order", store.rows[0]["result"])
 
