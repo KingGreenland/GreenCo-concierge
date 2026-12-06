@@ -85,3 +85,29 @@ Progress is earned per sector and scenario family. Passing one test does not cer
 - Tests cover sector mapping, lifecycle stages, spending/production gates, provenance, psychology guardrails, unknown domains, bounded input, scenario assessment, curriculum intake, and Evolution-to-Concierge handoff validation.
 
 This is a symbolic reasoning scaffold and supervised curriculum intake. It does not train model weights, establish general intelligence, prove legal mastery, or imply the service is running. Runtime activation and end-to-end acceptance remain separate release steps.
+
+
+## Registered-AI evolution campaign
+
+```text
+Program Evolution AI
+  -> AI registry inventory (bounded batches)
+  -> per-AI role/domain/capability curriculum
+  -> Librarian research-task intake and approved-library indexing
+  -> implementation-specific practice and acceptance-test requirements
+  -> reviewed evidence and lifecycle status update
+```
+
+The campaign scheduler is implemented in `greenco_ai_evolution_campaign.py`.
+It enumerates registered AIs, excludes explicitly paused or retired entries,
+and queues an idempotent, role-specific curriculum through the Librarian. It
+runs at Evolution startup and once per maintenance cycle, so repeated cycles
+can continue the campaign without duplicating identical curriculum requests.
+The current batch limit is eight AIs per cycle.
+
+A queued curriculum is not evidence that an AI has learned, evolved, or passed
+its subsystem. Completion requires implementation-specific acceptance tests,
+evidence review, and an explicit lifecycle status update. The scheduler does
+not alter model weights, source code, permissions, deployments, spending, or
+external systems. Research ingestion and worker execution remain dependent on
+their separately configured and verified services.
