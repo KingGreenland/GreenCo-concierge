@@ -5,6 +5,8 @@ External source acquisition remains a separate, policy-gated adapter.
 """
 from __future__ import annotations
 
+import greenco_ai_logic_framework
+
 import hashlib
 import re
 from typing import Any
@@ -42,7 +44,6 @@ def normalize_subjects(subjects: list[str]) -> list[str]:
     return output
 
 
-import greenco_ai_logic_framework
 
 @greenco_ai_logic_framework.with_operating_contract("greenco-librarian")
 def submit_request(*, objective: str, subjects: list[str], requested_by: str = "master_concierge",
