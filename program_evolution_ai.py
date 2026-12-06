@@ -621,6 +621,9 @@ def _run_cycle_logic_assessment() -> dict:
 
 
 def run_cycle() -> dict:
+    import founder_runtime_guard
+    founder_runtime_guard.ensure_schema()
+    founder_runtime_guard.assert_execution_allowed()
     ensure_schema()
     cycle_id = str(uuid.uuid4())
     cycle_key = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M")
@@ -768,6 +771,12 @@ def maintenance_loop(stop_event=None):
 def start():
     if not _enabled():
         return {"started": False, "reason": "feature flag off, wrong service, or database unavailable"}
+    import founder_runtime_guard
+    try:
+        founder_runtime_guard.ensure_schema()
+        founder_runtime_guard.assert_execution_allowed()
+    except Exception:
+        return {"started": False, "reason": "founder runtime control is HOLD or unavailable"}
     import greenco_system_monitor
     import greenco_ai_registry
     curriculum = None
