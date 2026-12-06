@@ -1389,13 +1389,16 @@ class Handler(BaseHTTPRequestHandler):
                         "in_process_poller_enabled_by_environment": _COORDINATOR_WORKER_ENABLED.is_set(),
                     },
                     "coordinator_control": coordinator_worker_control_status(),
+                    "runtime_monitor": {"state": "not_configured", "last_checkpoint_at": None},
+                    "recent_runtime_events": [],
                     "federation_worker": central_federation_worker.capability_report(),
                     "queue_error": "Coordinator work-order database is not configured",
                 })
             else:
                 try:
                     coordinator_work_orders.initialize()
-                    metrics = coordinator_work_orders.PostgresWorkOrderStore().metrics()
+                    store = coordinator_work_orders.PostgresWorkOrderStore()
+                    metrics = store.metrics()
                     self.json_response(200, {
                         "queue": metrics,
                         "persistence": "postgres",
@@ -1404,6 +1407,8 @@ class Handler(BaseHTTPRequestHandler):
                             "in_process_poller_enabled_by_environment": _COORDINATOR_WORKER_ENABLED.is_set(),
                         },
                         "coordinator_control": coordinator_worker_control_status(),
+                        "runtime_monitor": store.runtime_status(),
+                        "recent_runtime_events": store.runtime_events(limit=20),
                         "federation_worker": central_federation_worker.capability_report(),
                     })
                 except Exception:
