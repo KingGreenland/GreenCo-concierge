@@ -83,3 +83,15 @@ Candidate documentation: https://argos-translate.readthedocs.io/en/latest/
 - Install or otherwise provide a compatible fastText runtime in the isolated test environment, then test short, long, mixed-language and low-confidence inputs.
 - Wire the adapter into the Language AI runtime only after resource import and detector tests pass.
 - Select translation language pairs and validate quality on human-reviewed examples before enabling translation.
+
+
+## Canonical Librarian route — 2026-12-06
+
+Language AI resource access now uses the shared Librarian interface rather than calling Knowledge Matrix text search directly:
+
+- `librarian_orchestrator.retrieve_approved_source()` performs source-scoped text retrieval and writes an access-audit event.
+- `librarian_orchestrator.retrieve_approved_model_artifact()` retrieves binary model artifacts only when the linked source is approved, storage-licensed, and checksum-valid; access is audited.
+- `language_ai/matrix_adapter.py` delegates Webster/slang retrieval and fastText artifact access through those Librarian methods.
+- Agent task retrieval continues through `librarian_orchestrator.draw_for_task()`, which uses the existing agent draw-point rules and creates an idempotent knowledge-gap request when no approved result is found.
+
+These changes establish the logical route in source and add unit tests. They do not prove live database import, fastText inference, or a live Concierge chat integration. The new interface must pass CI and isolated integration tests before release.
