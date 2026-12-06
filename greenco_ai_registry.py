@@ -269,9 +269,19 @@ def start_presence_heartbeat(ai_id, *, service_id, current_location, capabilitie
     def pulse():
         while not stop_event.is_set():
             try:
-                activity = activity_provider() if callable(activity_provider) else {}
-                if not isinstance(activity, dict):
-                    activity = {}
+                try:
+                    activity = activity_provider() if callable(activity_provider) else {}
+                    if not isinstance(activity, dict):
+                        activity = {}
+                except Exception as provider_error:
+                    # Optional activity enrichment must never suppress the core find-me
+                    # heartbeat. Preserve the signal and mark the activity snapshot degraded.
+                    activity = {
+                        "current_activity": "Presence active; activity lookup unavailable (" + type(provider_error).__name__ + ")",
+                        "active_work_order_id": "unknown",
+                        "availability": "degraded",
+                        "evolution_state": "unknown",
+                    }
                 presence = {
                     "service_id": service_id,
                     "current_location": current_location,
