@@ -6,6 +6,8 @@ code, write to live controllers, or actuate physical equipment.
 """
 from __future__ import annotations
 
+import greenco_ai_logic_framework
+
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 import re
@@ -148,7 +150,6 @@ def _dimensions(value: Any) -> dict[str, float]:
     return result
 
 
-import greenco_ai_logic_framework
 
 @greenco_ai_logic_framework.with_operating_contract("greenco-creator-agent")
 def create_creator_plan(payload: dict[str, Any]) -> CreatorPlan:
