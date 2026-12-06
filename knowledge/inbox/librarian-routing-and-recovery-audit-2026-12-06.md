@@ -37,6 +37,9 @@ This branch changes the ingestion contract:
 - Verifies stored document SHA-256, character count, and exact chunk count before issuing a successful receipt.
 - Reports a run as incomplete/partial if any document is not verified or any error is recorded.
 - Uses a source URL and version label tied to the configured repository revision instead of always claiming the source is on `main`.
+- The worker adapter now reports indexing as verified only when the indexer's explicit `complete` flag is true; a run with missing read-back receipts cannot pass merely because its error list is empty.
+- Research intake responses explicitly say `knowledge_stored=false` and `storage_state=pending_indexing` until the follow-on index job proves storage.
+- The catalog maintenance report now checks exact duplicate documents across different sources and exact duplicate chunks across active documents. These are reported as candidates and are never automatically deleted.
 
 ## 3. Catalog scanner repair
 
