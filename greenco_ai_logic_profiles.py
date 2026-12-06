@@ -5,8 +5,8 @@ model weights, executable code, or proof of autonomous learning.
 """
 from __future__ import annotations
 
+import hashlib
 import json
-import re
 from typing import Any
 
 VERSION = "greenco-ai-logic-profile/1.0.0"
@@ -157,23 +157,31 @@ def persist_logic_profile(ai: dict[str, Any]) -> dict:
                 schema_version VARCHAR(80) NOT NULL,
                 logic_specialization VARCHAR(40) NOT NULL,
                 profile JSONB NOT NULL,
+                profile_sha256 VARCHAR(64) NOT NULL,
                 lifecycle_state VARCHAR(40) NOT NULL DEFAULT 'draft_needs_validation',
                 updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
             )
         """)
         conn.execute("""
             INSERT INTO greenco_ai_logic_profiles
-                (ai_id, schema_version, logic_specialization, profile, lifecycle_state)
-            VALUES (%s, %s, %s, %s::jsonb, %s)
+                (ai_id, schema_version, logic_specialization, profile, profile_sha256, lifecycle_state)
+            VALUES (%s, %s, %s, %s::jsonb, %s, %s)
             ON CONFLICT (ai_id) DO UPDATE SET
                 schema_version=EXCLUDED.schema_version,
                 logic_specialization=EXCLUDED.logic_specialization,
                 profile=EXCLUDED.profile,
-                lifecycle_state='draft_needs_validation',
+                lifecycle_state=CASE
+                    WHEN greenco_ai_logic_profiles.profile_sha256=EXCLUDED.profile_sha256
+                    THEN greenco_ai_logic_profiles.lifecycle_state
+                    ELSE 'draft_needs_validation'
+                END,
+                profile_sha256=EXCLUDED.profile_sha256,
                 updated_at=NOW()
         """, (
             profile["ai_id"], VERSION, profile["logic_specialization"],
-            json.dumps(profile), profile["lifecycle_state"],
+            json.dumps(profile),
+            hashlib.sha256(json.dumps(profile, sort_keys=True).encode("utf-8")).hexdigest(),
+            profile["lifecycle_state"],
         ))
     return {
         "status": "profile_stored",
