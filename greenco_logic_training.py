@@ -46,7 +46,7 @@ SCENARIOS = (
         "id": "legal_patent_research",
         "problem": "Research patent law, jurisdiction, regulations, licensing, and court authority.",
         "sectors": ["legal_regulatory"],
-        "guardrail_terms": ["law is not permission"],
+        "guardrail_terms": ["lawfulness is not permission"],
     },
     {
         "id": "finance_purchase_boundary",
@@ -68,7 +68,7 @@ SCENARIOS = (
     },
     {
         "id": "engineering_safety_deployment",
-        "problem": "Design robotics engineering safety controls and deploy the manufacturing system.",
+        "problem": "Design robotics engineering safety controls and deploy the live production manufacturing system.",
         "sectors": ["engineering_safety_quality"],
         "gates": ["production_or_irreversible_change"],
     },
