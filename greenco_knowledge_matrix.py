@@ -173,8 +173,8 @@ def index_local_library():
         # are intentionally outside this knowledge corpus.
         knowledge_root = KNOWLEDGE_DIR.parent
         allowed_suffixes = {".md", ".txt", ".rst", ".yaml", ".yml", ".json"}
-        revision = (os.environ.get("GREENCO_KNOWLEDGE_REVISION") or os.environ.get("GITHUB_SHA") or "working-tree")[:120]
-        git_ref = os.environ.get("GREENCO_KNOWLEDGE_GIT_REF") or os.environ.get("GITHUB_REF_NAME") or "main"
+        revision = (os.environ.get("GREENCO_KNOWLEDGE_REVISION") or os.environ.get("GITHUB_SHA") or os.environ.get("RENDER_GIT_COMMIT") or "working-tree")[:120]
+        git_ref = os.environ.get("GREENCO_KNOWLEDGE_GIT_REF") or os.environ.get("GITHUB_REF_NAME") or os.environ.get("RENDER_GIT_COMMIT") or "main"
         for path in sorted(p for p in knowledge_root.rglob("*")
                            if p.is_file() and p.suffix.lower() in allowed_suffixes):
             out["documents_seen"]+=1
