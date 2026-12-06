@@ -13,6 +13,12 @@ CHUNK_CHARS=1800
 CHUNK_OVERLAP=240
 TOKEN_RE=re.compile(r"[a-z0-9_+#.-]+", re.I)
 STOP={"a","an","the","is","are","to","for","of","in","on","it","this","that","with","and","or","be","we","our","how","what","why","when","where"}
+SENSITIVE_NOTE_RE=re.compile(
+    r"(?i)(?:\\b(?:sk_live|sk_test|rk_live|rk_test)_[A-Za-z0-9]{12,}\\b|"
+    r"\\bgh[pousr]_[A-Za-z0-9]{20,}\\b|\\bAKIA[0-9A-Z]{16}\\b|"
+    r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|"
+    r"\\b(?:password|passwd|api[_ -]?key|access[_ -]?token|secret)\\s*[:=]\\s*\\S+)"
+)
 TOPICS=(
 ("web_design","Web design, UX and accessibility"),("software_engineering","Programming and software engineering"),
 ("ai_agent_engineering","AI systems and agent engineering"),("system_administration","System administration"),
@@ -86,7 +92,16 @@ def ensure_schema():
 """CREATE TABLE IF NOT EXISTS knowledge_research_tasks(task_id UUID PRIMARY KEY,query_text TEXT NOT NULL,jurisdiction_code VARCHAR(40) REFERENCES knowledge_jurisdictions(jurisdiction_code),requested_by VARCHAR(160) NOT NULL DEFAULT 'system',status VARCHAR(24) NOT NULL DEFAULT 'queued' CHECK(status IN ('queued','researching','awaiting_review','completed','blocked','failed')),priority SMALLINT NOT NULL DEFAULT 50 CHECK(priority BETWEEN 0 AND 100),result_summary TEXT,evidence JSONB NOT NULL DEFAULT '[]'::jsonb,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())""",
 """CREATE TABLE IF NOT EXISTS knowledge_ingestion_runs(run_id UUID PRIMARY KEY,source_id UUID REFERENCES knowledge_sources(source_id) ON DELETE RESTRICT,status VARCHAR(24) NOT NULL,documents_seen INTEGER NOT NULL DEFAULT 0,documents_added INTEGER NOT NULL DEFAULT 0,chunks_added INTEGER NOT NULL DEFAULT 0,error_code VARCHAR(80),started_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),completed_at TIMESTAMPTZ)""",
 """CREATE TABLE IF NOT EXISTS knowledge_access_audit(audit_id BIGSERIAL PRIMARY KEY,actor VARCHAR(160) NOT NULL,action VARCHAR(80) NOT NULL,object_type VARCHAR(32) NOT NULL,object_ref VARCHAR(240),details JSONB NOT NULL DEFAULT '{}'::jsonb,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())""",
-"""CREATE TABLE IF NOT EXISTS knowledge_test_cases(test_case_id UUID PRIMARY KEY,topic_key VARCHAR(80) REFERENCES knowledge_topics(topic_key),question TEXT NOT NULL,expected_source_ids JSONB NOT NULL DEFAULT '[]'::jsonb,expected_terms JSONB NOT NULL DEFAULT '[]'::jsonb,status VARCHAR(24) NOT NULL DEFAULT 'active' CHECK(status IN ('active','retired')),created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())"""
+"""CREATE TABLE IF NOT EXISTS knowledge_test_cases(test_case_id UUID PRIMARY KEY,topic_key VARCHAR(80) REFERENCES knowledge_topics(topic_key),question TEXT NOT NULL,expected_source_ids JSONB NOT NULL DEFAULT '[]'::jsonb,expected_terms JSONB NOT NULL DEFAULT '[]'::jsonb,status VARCHAR(24) NOT NULL DEFAULT 'active' CHECK(status IN ('active','retired')),created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())""",
+"""CREATE TABLE IF NOT EXISTS knowledge_agent_note_staging(
+note_id UUID PRIMARY KEY,ai_id VARCHAR(80) NOT NULL,workspace_id UUID,work_order_id UUID,
+note_type VARCHAR(24) NOT NULL,note_text TEXT,evidence JSONB NOT NULL DEFAULT '{}'::jsonb,
+content_sha256 CHAR(64) NOT NULL,status VARCHAR(24) NOT NULL DEFAULT 'pending_review'
+CHECK(status IN ('pending_review','quarantined','approved','rejected')),
+quarantine_reason VARCHAR(120),created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())""",
+"""CREATE INDEX IF NOT EXISTS knowledge_agent_note_staging_status_idx
+ON knowledge_agent_note_staging(status,created_at)"""
         ]
         for sql in statements: c.execute(sql)
         for sql in ("CREATE INDEX IF NOT EXISTS knowledge_sources_review_idx ON knowledge_sources(review_status,authority_level)","CREATE INDEX IF NOT EXISTS knowledge_documents_source_idx ON knowledge_documents(source_id,document_status)","CREATE INDEX IF NOT EXISTS knowledge_chunks_document_idx ON knowledge_chunks(document_id,chunk_index)","CREATE INDEX IF NOT EXISTS knowledge_research_tasks_due_idx ON knowledge_research_tasks(status,priority DESC,created_at)","CREATE INDEX IF NOT EXISTS knowledge_audit_created_idx ON knowledge_access_audit(created_at DESC)","CREATE INDEX IF NOT EXISTS knowledge_chunks_fts_idx ON knowledge_chunks USING GIN (to_tsvector('english', chunk_text))"): c.execute(sql)
@@ -160,6 +175,55 @@ VALUES(%s::uuid,%s::uuid,%s,%s,%s,%s) ON CONFLICT(document_id,chunk_index) DO UP
     return {"document_id":did,"content_sha256":digest,"chunks_seen":len(chunks),
             "chunks_added":chunks_added,"chunks_reused":len(chunks)-chunks_added,
             "document_created":existing is None,"document_reused":existing is not None,"verified":True}
+
+def stage_agent_note(*, note_id, ai_id, workspace_id, work_order_id=None,
+                     note_type="progress", note_text, evidence=None):
+    """Durably stage an AI workspace note in the Matrix without making it searchable.
+
+    Notes remain pending human review. Potential credentials/secrets are quarantined
+    without copying the sensitive body into the Matrix staging table; the original
+    remains in the access-controlled AI workspace for authorized review.
+    """
+    try:
+        note_id=str(uuid.UUID(str(note_id)))
+        workspace_id=str(uuid.UUID(str(workspace_id))) if workspace_id else None
+        work_order_id=str(uuid.UUID(str(work_order_id))) if work_order_id else None
+    except (TypeError,ValueError,AttributeError):
+        raise KnowledgeMatrixError("Agent note identifiers must be valid UUIDs.") from None
+    ai_id=_text(ai_id,"ai_id",80)
+    note_type=_text(note_type,"note_type",24)
+    if note_type not in {"self_report","assignment","progress","result","handoff","observation","decision"}:
+        raise KnowledgeMatrixError("Unsupported agent note type.")
+    note_text=_text(note_text,"note_text",12000)
+    if not isinstance(evidence or {},dict):
+        raise KnowledgeMatrixError("Agent note evidence must be an object.")
+    evidence_json=json.dumps(evidence or {},sort_keys=True,separators=(",",":"),default=str)
+    digest=hashlib.sha256((note_text+"\\n"+evidence_json).encode("utf-8")).hexdigest()
+    sensitive=bool(SENSITIVE_NOTE_RE.search(note_text+"\\n"+evidence_json))
+    status="quarantined" if sensitive else "pending_review"
+    stored_text=None if sensitive else note_text
+    stored_evidence={"quarantine_reason":"potential_secret_detected"} if sensitive else (evidence or {})
+    reason="potential_secret_detected" if sensitive else None
+    ensure_schema()
+    with database.connection() as c:
+        row=c.execute("""INSERT INTO knowledge_agent_note_staging
+(note_id,ai_id,workspace_id,work_order_id,note_type,note_text,evidence,content_sha256,status,quarantine_reason)
+VALUES(%s::uuid,%s,%s::uuid,%s::uuid,%s,%s,%s::jsonb,%s,%s,%s)
+ON CONFLICT(note_id) DO UPDATE SET updated_at=NOW()
+WHERE knowledge_agent_note_staging.content_sha256=EXCLUDED.content_sha256
+RETURNING note_id::text AS note_id,content_sha256,status,quarantine_reason""",
+            (note_id,ai_id,workspace_id,work_order_id,note_type,stored_text,
+             json.dumps(stored_evidence,sort_keys=True,separators=(",",":"),default=str),
+             digest,status,reason)).fetchone()
+        if not row:
+            raise KnowledgeMatrixError("Agent note ID already exists with different content; reconciliation required.")
+        c.execute("INSERT INTO knowledge_access_audit(actor,action,object_type,object_ref,details) "
+                  "VALUES('greenco-librarian','agent_note_stage','agent_note',%s,%s::jsonb)",
+                  (note_id,json.dumps({"ai_id":ai_id,"status":row["status"],"sha256":digest},sort_keys=True)))
+    return {"note_id":note_id,"content_sha256":digest,"status":row["status"],
+            "verified":True,"searchable":row["status"]=="approved",
+            "quarantine_reason":row["quarantine_reason"]}
+
 
 def index_local_library():
     ensure_schema(); run_id=str(uuid.uuid4())
