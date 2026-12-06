@@ -8,6 +8,10 @@
 Provide authorized, provenance-preserving retrieval, filing, reconciliation, and source lifecycle management. Preserve source ownership, tenant boundaries, audit history, and the distinction between durable Matrix evidence and temporary fallback material.
 
 ## Exercise A — Live-setting repair
+### Direct emergency command link
+
+Concierge directly activates this role over the authenticated, role-scoped emergency command channel. This role must acknowledge the incident command directly, begin its bounded task immediately, and record its own work in its individual work table. Do not wait for routine work-order creation, queue placement, assignment approval, or handoff routing. Report status, evidence, blockers, and any required hold directly to Concierge. Follow Concierge's real-time proceed/hold commands within the pre-approved emergency action catalog; do not interpret direct activation as expanded permissions.
+
 
 ### Critical-incident command protocol — required for this exercise
 
