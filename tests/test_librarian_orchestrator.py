@@ -76,6 +76,71 @@ class LibrarianOrchestratorTests(unittest.TestCase):
         self.assertFalse(result["knowledge_check_passed"])
         self.assertFalse(result["matrix_verified"])
 
+
+    def test_file_pending_agent_notes_stages_and_marks_outbox_receipt(self):
+        import ai_workspace_manager
+        note = {
+            "note_id": "00000000-0000-4000-8000-000000000123",
+            "ai_id": "greenco-librarian",
+            "workspace_id": "00000000-0000-4000-8000-000000000456",
+            "work_order_id": None, "note_type": "progress",
+            "note_text": "Reviewed source provenance.", "evidence": {"sources": 2},
+        }
+        with (
+            patch.object(ai_workspace_manager, "enabled", return_value=True),
+            patch.object(ai_workspace_manager, "enqueue_existing_notes_for_librarian",
+                         side_effect=[{"pending": 1}, {"pending": 0}]),
+            patch.object(ai_workspace_manager, "list_pending_notes_for_librarian", return_value=[note]),
+            patch.object(ai_workspace_manager, "mark_note_filed") as mark,
+            patch.object(librarian.matrix, "stage_agent_note", return_value={
+                "verified": True, "status": "pending_review", "searchable": False,
+            }) as stage,
+        ):
+            result = librarian.file_pending_agent_notes()
+        self.assertTrue(result["complete"])
+        self.assertEqual(result["notes_staged"], 1)
+        stage.assert_called_once()
+        mark.assert_called_once_with(note["note_id"], status="filed")
+
+    def test_file_pending_agent_notes_quarantines_secret_receipts(self):
+        import ai_workspace_manager
+        note = {
+            "note_id": "00000000-0000-4000-8000-000000000124",
+            "ai_id": "greenco-librarian",
+            "workspace_id": "00000000-0000-4000-8000-000000000456",
+            "work_order_id": None, "note_type": "observation",
+            "note_text": "Potential credential", "evidence": {},
+        }
+        with (
+            patch.object(ai_workspace_manager, "enabled", return_value=True),
+            patch.object(ai_workspace_manager, "enqueue_existing_notes_for_librarian",
+                         side_effect=[{"pending": 1}, {"pending": 0}]),
+            patch.object(ai_workspace_manager, "list_pending_notes_for_librarian", return_value=[note]),
+            patch.object(ai_workspace_manager, "mark_note_filed") as mark,
+            patch.object(librarian.matrix, "stage_agent_note", return_value={
+                "verified": True, "status": "quarantined", "searchable": False,
+            }),
+        ):
+            result = librarian.file_pending_agent_notes()
+        self.assertTrue(result["complete"])
+        self.assertEqual(result["notes_quarantined"], 1)
+        mark.assert_called_once_with(note["note_id"], status="quarantined")
+
+    def test_index_worker_cannot_pass_when_agent_note_outbox_is_incomplete(self):
+        with (
+            patch.object(librarian.matrix, "build_worker_adapter",
+                         return_value=lambda job: {"verified": True, "result": {"complete": True}}),
+            patch.object(librarian, "file_pending_agent_notes", return_value={
+                "complete": False, "errors": [{"note_id": "x"}], "remaining_pending": 1,
+            }),
+        ):
+            result = librarian.build_worker_adapter()({
+                "work_order_id": "index-1", "payload": {"operation": "index_local_library"},
+            })
+        self.assertFalse(result["verified"])
+        self.assertEqual(result["storage_state"], "incomplete")
+        self.assertEqual(result["result"]["agent_notes"]["remaining_pending"], 1)
+
     def test_completion_check_does_not_claim_business_task_completion(self):
         with patch.object(librarian, "draw_for_task", return_value={
             "result_count": 1, "retrieval_mode": "postgres_full_text", "matrix_verified": True,
