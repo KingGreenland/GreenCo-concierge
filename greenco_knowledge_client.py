@@ -37,6 +37,8 @@ DOMAIN_AGENT_DEFAULTS = {
     "member_support": "greenco-master-concierge",
     "business": "greenco-master-concierge",
     "general": "greenco-master-concierge",
+    "conversation": "greenco-conversation-ai",
+    "conversation_blend": "greenco-conversation-blend",
 }
 
 
