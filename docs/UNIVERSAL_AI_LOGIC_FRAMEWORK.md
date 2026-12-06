@@ -25,10 +25,10 @@ All agents may receive authorized system metadata needed to coordinate: register
 
 This is not unrestricted content access. Full record contents remain subject to source ownership, tenant isolation, purpose limitation, requester authorization, and least privilege. Secrets, credentials, private payment data, and restricted personal data are excluded from universal summaries. Status without a fresh observation time must be marked stale or unknown, never healthy by assumption.
 
-Each AI keeps its own work table. Cross-agent sharing is through bounded, authenticated, provenance-preserving Librarian handoffs. Visibility never grants permission to execute, change another agent's workspace, grant access, approve spending, or alter protected infrastructure.
+Each AI is intended to keep its own work table. At this checkpoint, persistent assignments still flow through the shared coordinator queue; dedicated per-agent work-table persistence and Librarian read/write routing remain an implementation gate. Cross-agent sharing must use bounded, authenticated, provenance-preserving Librarian handoffs. Visibility never grants permission to execute, change another agent's workspace, grant access, approve spending, or alter protected infrastructure.
 
 ## Role profiles
-The executable role map is maintained in `greenco_ai_logic_framework.py` and covers all 13 current registered knowledge draw-point identities:
+The executable role map is maintained in `greenco_ai_logic_framework.py` and covers all 15 current registered knowledge draw-point identities:
 - Master Concierge: intake, prioritization, delegation, system overview, escalation.
 - Concierge Evolution Test: test strategy, regression, release readiness, rollback.
 - Conversation AI: intent, clarification, conversational state, user communication.
@@ -41,6 +41,8 @@ The executable role map is maintained in `greenco_ai_logic_framework.py` and cov
 - Program Creation AI: requirements, architecture, implementation, licensing.
 - Librarian: retrieval, filing, indexing, provenance, duplicate review and retention safeguards.
 - Creator Agent: product/engineering design, constraints, hazards, prototype review.
+- Business Operations AI: business processes, administrative controls, compliance research, and operational reporting.
+- Game Creation AI: game design, architecture, validation, and release-readiness planning.
 - Video Evolution AI: media planning, rendering, accessibility, rights and review.
 
 Unregistered/dynamically created specialist identities receive a constrained generic profile immediately. When their declared role matches a known specialization—including the Creator Agent's requirements, design, CAD, workflow, integration, automation, validation, and industrial-planning packages—the matching role-specific mission, focus, scope, and prohibitions are applied while the identity remains unregistered. Unknown role names receive a bounded generic mission. A profile does not grant registry membership or runtime capabilities.
@@ -60,7 +62,7 @@ Seven explicit role safety charters are available for Programmer, Coder, Master 
 These charters describe expected behavior. They do not grant permissions, replace IAM or service authorization, or authorize production changes. Unknown roles must ask for role assignment and authority rather than infer them.
 
 ## Implementation boundary
-The contract is exposed by `build_operating_contract(ai_id)`, embedded in each registered agent's `draw_point_for(ai_id)` result, and injected into decorated worker execution through `current_operating_contract()`. Structured worker results also carry a detached contract for downstream orchestration. Newly created workers receive the constrained generic profile immediately; their package can later receive a reviewed specialization without delaying bounded generic work. It is a shared machine-readable operating specification, not an IAM policy engine, LLM prompt injection defense by itself, or proof that every model invocation obeys it. Existing runtime authorization, adapter allowlists, tenant checks, approval gates, and isolated database guards remain authoritative.
+The contract is exposed by `build_operating_contract(ai_id)`, embedded in each registered agent's `draw_point_for(ai_id)` result, and injected into decorated worker execution through `current_operating_contract()`. Where explicitly enabled, structured worker results carry a detached contract for downstream orchestration; ordinary results remain compact unless the caller requests the contract. Newly created workers receive the constrained generic profile immediately; their package can later receive a reviewed specialization without delaying bounded generic work. It is a shared machine-readable operating specification, not an IAM policy engine, LLM prompt injection defense by itself, or proof that every model invocation obeys it. Existing runtime authorization, adapter allowlists, tenant checks, approval gates, and isolated database guards remain authoritative.
 
 The live Matrix migration, database-backed end-to-end validation, merge, and public deployment are separate approval-gated stages.
 
