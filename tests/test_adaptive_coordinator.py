@@ -4,7 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from adaptive_coordinator import (
     AdaptiveCoordinator, ConciergePolicy, CoordinatorError, TaskSpec,
-    TaskState, WorkerState, BUILTIN_WORKER_PROFILES,
+    TaskState, WorkerState, BUILTIN_WORKER_PROFILES, execute_ready,
 )
 
 
@@ -272,6 +272,34 @@ class AdaptiveCoordinatorTests(unittest.TestCase):
     def test_worker_id_cannot_be_rebound_to_another_role(self):
         with self.assertRaises(CoordinatorError):
             self.coordinator.register_worker("librarian", "code-1")
+
+
+    def test_execute_ready_runs_multiple_delegated_tasks_in_parallel(self):
+        c = self.coordinator
+        for index in (2, 3):
+            wid = f"parallel-{index}"
+            c.register_worker("code_writer", wid)
+            c.activate_worker(wid)
+        for index in range(3):
+            c.enqueue(spec(f"parallel task {index}", run_nonce=f"parallel-{index}"))
+        result = execute_ready(
+            c,
+            {"code_writer": lambda task: {"verified": True, "task_ref": task.task_id}},
+            ["code-1", "parallel-2", "parallel-3"],
+            max_batch=3,
+        )
+        self.assertEqual(result, {"claimed": 3, "completed": 3, "failed": 0})
+        self.assertEqual(c.snapshot()["tasks"]["completed"], 3)
+
+    def test_adaptive_concurrency_increases_after_stable_success(self):
+        c = self.coordinator
+        c._parallel_limit = 2
+        for index in range(4):
+            task, _ = c.enqueue(spec(f"successful task {index}", run_nonce=f"success-{index}"))
+            c.claim("code-1")
+            c.complete("code-1", task.task_id, {"verified": True})
+        self.assertEqual(c.snapshot()["parallel_limit"], 3)
+        self.assertLessEqual(c.snapshot()["parallel_limit"], c.policy.max_parallel_tasks)
 
     def test_events_capture_worker_task_and_duplicate_lifecycle(self):
         task, _ = self.coordinator.enqueue(spec())
