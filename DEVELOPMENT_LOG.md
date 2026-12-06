@@ -898,3 +898,11 @@ This section supersedes any older status statements elsewhere in this document t
 - No OAuth secrets were created or changed, no Render environment variables were modified, and no deployment or live database write occurred.
 - Remaining owner action: create/confirm the Google OAuth web client and enter the three missing Google variables in Render for production (and the five required names on the test service if owner sign-in is needed there). Do not paste secrets into chat.
 - Communication remains a separate capability gap: the local chat routes intentionally do not use the external model gateway. OPENAI_API_KEY and OPENAI_MODEL are not configured, and MODEL_USAGE_ENABLED is not an approval to spend by itself. The model gateway requires explicit per-request external-processing and cost approval and accepts public/non-sensitive text only. No general-purpose LLM conversation or audio speech capability is currently proven.
+
+
+### 2026-12-06 — Knowledge and owner-auth upgrade merged to development
+- PR #123 was squash-merged into feature/concierge-evolution-coordinator as commit 11f5fea743045270ef1465111994a41f05b448c6. This is a development-branch merge only; it was not merged to main and was not deployed.
+- Latest PR validation passed: 1,027 regression tests (27 skipped), Conversation-AI tests, CodeQL, and disposable PostgreSQL acceptance.
+- Disposable PostgreSQL acceptance verified the 66-book / 31,102-verse KJV import and Genesis retrieval; four official SBA/IRS sources; 38 local knowledge files indexed into 234 chunks with zero errors and zero duplicates; business and moral-guide retrieval; Librarian work-order adapter; coordinator and AI-registry PostgreSQL tests.
+- Owner-auth status reporting and setup documentation are included. Live Google OAuth remains unconfigured until the owner adds the missing Google client variables in Render.
+- No live Render database writes, deployment, public release, paid resource creation, or billing change occurred. Live matrix seeding and queue recovery remain paused pending an isolated Render database or an approved secure in-network execution path.
