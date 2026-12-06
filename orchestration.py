@@ -112,7 +112,7 @@ class WorkerCandidate:
 
 
 def validate_capabilities(values: Iterable[str]) -> list[str]:
-    if isinstance(values, (str, bytes)):
+    if isinstance(values, (str, bytes)) or not isinstance(values, (list, tuple, set)):
         raise OrchestrationError("Capabilities must be a list of names.")
     cleaned = []
     for value in values:
@@ -370,6 +370,39 @@ def heartbeat(component_id, tenant_id, component_type, status="healthy", details
             """,
             (component_id, tenant_id, component_type, status, json.dumps(details or {})),
         )
+        if component_type == "worker":
+            conn.execute(
+                """
+                UPDATE gc_workers
+                SET heartbeat_at=NOW(),
+                    status=CASE WHEN status='degraded' AND active_tasks < max_concurrency
+                                THEN 'active' ELSE status END,
+                    updated_at=NOW()
+                WHERE worker_id=%s AND tenant_id=%s
+                """,
+                (component_id, tenant_id),
+            )
+
+
+def monitor_stale_workers(tenant_id, stale_after_seconds=90):
+    """Mark workers degraded when their heartbeat expires; never reassign silently."""
+    with database.connection() as conn:
+        rows = conn.execute(
+            """
+            UPDATE gc_workers
+            SET status='degraded', updated_at=NOW()
+            WHERE tenant_id=%s AND status IN ('active','busy')
+              AND (heartbeat_at IS NULL OR heartbeat_at < NOW() - (%s * INTERVAL '1 second'))
+            RETURNING worker_id
+            """,
+            (tenant_id, stale_after_seconds),
+        ).fetchall()
+        for row in rows:
+            conn.execute(
+                "INSERT INTO gc_runtime_heartbeats (component_id, tenant_id, component_type, status, details, heartbeat_at) VALUES (%s,%s,'worker','degraded',%s::jsonb,NOW()) ON CONFLICT (component_id) DO UPDATE SET status='degraded', details=EXCLUDED.details, heartbeat_at=NOW()",
+                (row["worker_id"], tenant_id, json.dumps({"reason": "heartbeat_timeout"})),
+            )
+        return [row["worker_id"] for row in rows]
 
 
 def recovery_target_status(attempts, max_attempts):
