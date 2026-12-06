@@ -3,6 +3,8 @@
 This module stores customer briefs only. It does not generate code, execute jobs,
 authorize spending, or deploy changes.
 """
+import greenco_ai_logic_framework
+
 import json
 import re
 import threading
@@ -178,7 +180,6 @@ def validate_project(data):
 
 
 
-import greenco_ai_logic_framework
 
 @greenco_ai_logic_framework.with_operating_contract("greenco-business-operations-ai")
 def build_development_plan(clean):
