@@ -113,6 +113,47 @@ class UniversalAILogicFrameworkTests(unittest.TestCase):
             self.assertTrue(history["concierge_handoff"])
             self.assertTrue(history["authority_boundary"])
 
+    def test_emergency_procedures_are_marked_inactive_for_every_agent_by_default(self):
+        for ai_id in draw.AGENT_DRAW_POINTS:
+            marker = framework.build_operating_contract(ai_id)["critical_incident_mode"]["activation_marker"]
+            self.assertEqual(marker["state"], "INACTIVE")
+            self.assertEqual(marker["marker"], "EMERGENCY_PROCEDURES_INACTIVE")
+            self.assertFalse(marker["visible_marker"])
+
+    def test_emergency_marker_appears_only_with_explicit_critical_activation_record(self):
+        activation = {
+            "incident_id": "inc-test-001",
+            "trigger": "SITE_DOWNING_CRITICAL",
+            "trigger_evidence_ref": "test-evidence://matrix-routing-failure",
+            "activated_at": "2026-12-06T21:00:00Z",
+            "commander_id": "greenco-master-concierge",
+        }
+        for ai_id in draw.AGENT_DRAW_POINTS:
+            marker = framework.build_operating_contract(
+                ai_id, emergency_activation=activation
+            )["critical_incident_mode"]["activation_marker"]
+            self.assertEqual(marker["state"], "ACTIVE")
+            self.assertEqual(marker["marker"], "EMERGENCY_PROCEDURES_ACTIVE")
+            self.assertTrue(marker["visible_marker"])
+            self.assertEqual(marker["incident_id"], "inc-test-001")
+
+    def test_emergency_marker_rejects_incomplete_or_unrecognized_activation(self):
+        with self.assertRaises(ValueError):
+            framework.build_operating_contract(
+                "greenco-master-concierge", emergency_activation={"incident_id": "missing-fields"}
+            )
+        invalid = {
+            "incident_id": "inc-test-002",
+            "trigger": "ROUTINE_MAINTENANCE",
+            "trigger_evidence_ref": "test-evidence://routine",
+            "activated_at": "2026-12-06T21:00:00Z",
+            "commander_id": "greenco-master-concierge",
+        }
+        with self.assertRaises(ValueError):
+            framework.build_operating_contract(
+                "greenco-master-concierge", emergency_activation=invalid
+            )
+
     def test_every_registered_agent_receives_critical_incident_contract(self):
         for ai_id in draw.AGENT_DRAW_POINTS:
             mode = framework.build_operating_contract(ai_id)["critical_incident_mode"]
