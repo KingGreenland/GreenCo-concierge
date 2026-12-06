@@ -252,3 +252,8 @@ The repository now includes `cross_specialization.py`, a fail-closed preparation
 Packages cannot inject executable code, secrets, permissions, identity, approval rules or system policy. The candidate records the exact evolved baseline and package digest for audit/rollback. It is marked `validated_candidate_not_promoted`; it does not activate a worker or replace a live specialist. Runtime promotion requires the agent registry, persistent Librarian storage, model/runtime integration, validation exercises and explicit release controls, none of which are yet verified as active.
 
 Regression tests are in `tests/test_cross_specialization.py`. Exact-head CI must pass before this module is described as tested. This is source code only; it has not been deployed to Render.
+
+
+### Persistent cross-specialization staging
+
+The cross-specialization workflow now has a database-backed staging bridge in `cross_specialization_store.py`. It stores capability packages as pending until explicitly approved, reads only approved versions, compares them against a registered active specialist's current evolved profile, verifies the package digest, and saves a candidate record without applying it. PostgreSQL schema is added for the package catalogue, specialist registry and candidate history. Regression tests cover the staging safeguards. This is not yet a live external Librarian connector or AI runtime; no live specialist is trained or changed.
