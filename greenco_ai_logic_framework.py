@@ -42,6 +42,9 @@ UNIVERSAL_RULES = [
 
 # Matrix/Librarian loss of dependable retrieval or filing is a site-downing incident.
 CRITICAL_INCIDENT_MODE = {
+    "activation_state": "ACTIVATION_ONLY",
+    "active_by_default": False,
+    "activation_requires_fresh_trigger": True,
     "trigger": "SITE_DOWNING_CRITICAL: Matrix/Librarian routing, retrieval, filing, or integrity failure makes dependable knowledge service unavailable or unsafe.",
     "activation": "Concierge immediately declares the incident, becomes incident commander, opens the direct emergency command channel, and directly activates all six specialist roles in parallel. Do not create, queue, approve, or wait for routine work orders or a maintenance window before activation.",
     "clearance_model": {
