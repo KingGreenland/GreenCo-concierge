@@ -193,20 +193,103 @@ def _registry_and_funding_reports(conn, cycle_key, observations):
 
 
 def _unfinished_task_metrics(conn, observations):
-    if not _table_exists(conn, "concierge_tasks"):
+    if not _table_exists(conn, "concierge_work_orders"):
         return {"available": False}
     rows = conn.execute("""
         SELECT status, COUNT(*)::int AS count,
-               MIN(updated_at) FILTER (WHERE status IN ('open','in_progress','blocked')) AS oldest_unfinished_update
-        FROM concierge_tasks GROUP BY status
+               MIN(created_at) FILTER (WHERE status IN ('queued','processing','blocked_approval','retry_wait')) AS oldest_unfinished
+        FROM concierge_work_orders GROUP BY status
     """).fetchall()
     metrics = {r["status"]: int(r["count"]) for r in rows}
-    active = metrics.get("open", 0) + metrics.get("in_progress", 0) + metrics.get("blocked", 0)
+    active = sum(metrics.get(s, 0) for s in ("queued", "processing", "blocked_approval", "retry_wait"))
     if active:
-        observations.append(("low", "continuity", "Unfinished Concierge tasks remain",
-                             "Existing tasks were detected. The Evolution AI records them for Master review and will not reassign or close them automatically.",
+        observations.append(("low", "continuity", "Unfinished coordinator work remains",
+                             "Existing queued, processing, approval-blocked or retry work was detected. Preserve ownership and leases; do not reassign automatically.",
                              {"by_status": metrics, "unfinished_count": active}))
     return {"available": True, "by_status": metrics}
+
+
+def _system_performance_metrics(conn, observations):
+    if not _table_exists(conn, "greenco_system_performance_log"):
+        observations.append(("medium", "monitoring", "System performance log not initialized",
+                             "The dedicated system monitor has not yet recorded a sample on this database.", {}))
+        return {"available": False}
+    row = conn.execute("""
+        SELECT sampled_at, database_latency_ms, process_cpu_seconds, process_max_rss_kb,
+               load_average_1m, queued_work_orders, processing_work_orders,
+               retry_work_orders, dead_letter_work_orders, completed_24h,
+               avg_queue_wait_seconds, avg_processing_seconds, p95_processing_seconds,
+               network_checks, health_state
+        FROM greenco_system_performance_log
+        WHERE service_id=%s ORDER BY sampled_at DESC LIMIT 1
+    """, (SERVICE_ID,)).fetchone()
+    if not row:
+        return {"available": True, "sample_present": False}
+    sample = dict(row)
+    if sample.get("health_state") == "degraded":
+        observations.append(("high", "performance", "System monitor reports degraded health",
+                             "Inspect the latest measured database, worker queue, process and configured network probe metrics.",
+                             {"sampled_at": sample.get("sampled_at"),
+                              "database_latency_ms": sample.get("database_latency_ms"),
+                              "dead_letter_work_orders": sample.get("dead_letter_work_orders"),
+                              "network_checks": sample.get("network_checks")}))
+    if sample.get("p95_processing_seconds") is not None and sample["p95_processing_seconds"] > 300:
+        observations.append(("medium", "efficiency", "Work-order processing time is elevated",
+                             "The 24-hour p95 work-order duration exceeds five minutes. Research bottlenecks before changing worker concurrency.",
+                             {"p95_processing_seconds": sample["p95_processing_seconds"],
+                              "avg_queue_wait_seconds": sample.get("avg_queue_wait_seconds")}))
+    return {"available": True, "sample_present": True, "sampled_at": sample.get("sampled_at"),
+            "health_state": sample.get("health_state"),
+            "database_latency_ms": sample.get("database_latency_ms"),
+            "avg_queue_wait_seconds": sample.get("avg_queue_wait_seconds"),
+            "avg_processing_seconds": sample.get("avg_processing_seconds"),
+            "p95_processing_seconds": sample.get("p95_processing_seconds"),
+            "completed_24h": sample.get("completed_24h")}
+
+
+def _diagnose_ai_runtime_errors(conn, observations):
+    if not _table_exists(conn, "concierge_coordinator_runtime_state"):
+        return {"available": False, "coding_assistance_requests": 0}
+    rows = conn.execute("""
+        SELECT worker_id, service_id, state, last_error_code, last_work_order_id,
+               last_heartbeat_at,
+               EXTRACT(EPOCH FROM (NOW()-last_heartbeat_at))::int AS heartbeat_age_seconds
+        FROM concierge_coordinator_runtime_state
+        WHERE service_id=%s AND (last_error_code IS NOT NULL OR state='paused')
+        ORDER BY updated_at DESC LIMIT 20
+    """, (SERVICE_ID,)).fetchall()
+    requests = 0
+    if rows:
+        evidence = [dict(r) for r in rows]
+        observations.append(("high", "ai_diagnostics", "AI worker runtime errors or paused workers detected",
+                             "Worker runtime records contain an error code or paused state. Preserve logs and request coding-AI diagnosis; no source change is authorized.",
+                             {"workers": evidence}))
+        try:
+            import coordinator_work_orders
+            import hashlib as _hashlib
+            for item in evidence[:5]:
+                stable = _hashlib.sha256((item["worker_id"] + "|" + str(item.get("last_error_code")) + "|" + str(item.get("last_work_order_id"))).encode()).hexdigest()
+                result = coordinator_work_orders.enqueue_work_order(
+                    source="specialist_module", domain="software",
+                    objective=("Coding AI assistance requested: diagnose and propose a bounded repair for worker "
+                               + item["worker_id"] + "; error=" + str(item.get("last_error_code"))
+                               + "; preserve current task state and provide regression tests.")[:500],
+                    priority=85,
+                    idempotency_key="evolution-code-diagnostic:" + stable,
+                    required_capabilities=["code_diagnostics", "code_repair_proposal"],
+                    requires_approval=True,
+                    payload={"operation": "diagnose_and_propose_repair",
+                             "reported_by": AI_ID, "worker": item,
+                             "policy": "diagnosis and patch proposal only; Master approval required for changes"}
+                )
+                if result.get("status") in ("blocked_approval", "queued"):
+                    requests += 1
+        except Exception as exc:
+            observations.append(("medium", "ai_diagnostics", "Coding AI assistance could not be queued",
+                                 "The runtime diagnosis was recorded, but the coding-assistance request could not be submitted.",
+                                 {"error_type": type(exc).__name__}))
+    return {"available": True, "runtime_error_records": len(rows),
+            "coding_assistance_requests": requests}
 
 
 def _stage_upgrade_research(conn, observations):
@@ -317,6 +400,8 @@ def run_cycle() -> dict:
             summary["work_orders"] = _work_order_metrics(conn, observations)
             summary["runtime"] = _runtime_metrics(conn, observations)
             summary["unfinished_tasks"] = _unfinished_task_metrics(conn, observations)
+            summary["system_performance"] = _system_performance_metrics(conn, observations)
+            summary["ai_diagnostics"] = _diagnose_ai_runtime_errors(conn, observations)
             summary["librarian_queue"] = _librarian_queue_metrics(conn, observations)
             summary["network"] = _network_needs(observations)
             summary["funding_reports_created"] = _registry_and_funding_reports(conn, cycle_key, observations)
@@ -351,8 +436,8 @@ def run_cycle() -> dict:
             "implementation_state": "partially_functional",
             "current_location": "program_evolution_ai.py / isolated development service",
             "current_activity": "Completed an observability and coordination cycle.",
-            "working_as": "Monitors system performance and workflow continuity, records upgrade findings, maps network needs, and reports resource requirements to registered AI creators.",
-            "evolution_notes": "Advisory-only. It does not modify code, permissions, deployments, spending, or existing work orders.",
+            "working_as": "Diagnoses AI runtime and workflow problems, requests coding-AI repair proposals, monitors system/network performance and efficiency, coordinates Librarian-driven upgrades, and reports resource requirements to the Master Concierge.",
+            "evolution_notes": "Collects measured system performance and timing logs. Coding assistance is a proposal request with Master approval required. No autonomous code edits, permission changes, deployments, spending, or reassignment of existing work.",
             "reported_by": AI_ID,
             "evidence": "cycle_id=" + cycle_id,
         })
@@ -377,9 +462,11 @@ def maintenance_loop(stop_event=None):
 def start():
     if not _enabled():
         return {"started": False, "reason": "feature flag off, wrong service, or database unavailable"}
+    import greenco_system_monitor
+    monitor_result = greenco_system_monitor.start()
     thread = threading.Thread(target=maintenance_loop, name="greenco-program-evolution-ai", daemon=True)
     thread.start()
-    return {"started": True, "interval_seconds": max(60, min(int(os.environ.get("GREENCO_PROGRAM_EVOLUTION_INTERVAL_SECONDS", DEFAULT_INTERVAL)), 3600))}
+    return {"started": True, "system_monitor": monitor_result, "interval_seconds": max(60, min(int(os.environ.get("GREENCO_PROGRAM_EVOLUTION_INTERVAL_SECONDS", DEFAULT_INTERVAL)), 3600))}
 
 
 if __name__ == "__main__":
