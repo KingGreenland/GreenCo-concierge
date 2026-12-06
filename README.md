@@ -240,3 +240,15 @@ The complaint-report section is available at `/report`. It accepts reports of sc
 Financial-loss reports receive high triage priority; immediate-risk reports receive critical priority. Priority is not a finding of guilt. Reporters can consent to lawful authority disclosure. The admin workflow records authority, legal basis and approving reviewer, but **does not automatically transmit reports or evidence to any agency**. Human review, verified authority, lawful basis, minimization and audit are required. The reporter is given FBI IC3 and financial-provider guidance.
 
 The feature requires `DATABASE_URL` and `COMPLAINT_INTAKE_ENABLED=true`; the flag defaults to false and public evidence storage remains closed until explicit owner activation. It creates its complaint tables on first use. It has not been enabled or tested against the live Render database. A production privacy/retention policy, durable storage, malware scanning/quarantine for uploaded files, distributed rate limiting, operational alerting and independent security review remain launch gates.
+
+
+## Two-stage cross-specialization capability preparation
+
+The repository now includes `cross_specialization.py`, a fail-closed preparation module for the planned specialist runtime. It implements the two servings:
+
+1. **Librarian package stage:** validate an approved, tested, metadata-only capability package and its specialty compatibility.
+2. **Evolved-specialist alignment stage:** compare the package against the specialist's current evolved capability baseline, retain existing capabilities, identify additions, and produce a digest-backed candidate record.
+
+Packages cannot inject executable code, secrets, permissions, identity, approval rules or system policy. The candidate records the exact evolved baseline and package digest for audit/rollback. It is marked `validated_candidate_not_promoted`; it does not activate a worker or replace a live specialist. Runtime promotion requires the agent registry, persistent Librarian storage, model/runtime integration, validation exercises and explicit release controls, none of which are yet verified as active.
+
+Regression tests are in `tests/test_cross_specialization.py`. Exact-head CI must pass before this module is described as tested. This is source code only; it has not been deployed to Render.
