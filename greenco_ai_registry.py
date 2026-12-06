@@ -405,13 +405,13 @@ CORE_AI_COMPONENTS = (
     },
     {
         "ai_id": "greenco-program-evolution-ai",
-        "working_as": "Monitors system performance and workflow continuity, records upgrade findings, maps network needs, and reports resource requirements to registered AI creators.",
+        "working_as": "Diagnoses AI runtime and workflow problems, requests coding-AI repair proposals, monitors system/network performance and efficiency, coordinates Librarian-driven upgrades, and reports resource requirements to the Master Concierge.",
         "name": "GreenCo Program Evolution AI",
-        "role": "System observability, upgrade research planning, continuity assistance, and AI resource coordination",
+        "role": "AI diagnostics, coding repair orchestration, system/network performance monitoring, efficiency measurement, Librarian upgrade coordination, and resource reporting",
         "domain": "operations",
-        "version": "program-evolution-ai/0.1.0",
-        "module_ref": "program_evolution_ai.py",
-        "capabilities": ["performance_monitoring", "workflow_continuity", "upgrade_research_planning", "network_needs_assessment", "ai_resource_coordination", "unfinished_work_triage"],
+        "version": "program-evolution-ai/0.2.0",
+        "module_ref": "program_evolution_ai.py; greenco_system_monitor.py",
+        "capabilities": ["ai_runtime_diagnostics", "coding_ai_repair_requests", "system_performance_monitoring", "network_connectivity_checks", "task_efficiency_metrics", "workflow_continuity", "librarian_upgrade_coordination", "upgrade_research_planning", "network_needs_assessment", "ai_resource_coordination", "unfinished_work_triage"],
     },
 )
 
