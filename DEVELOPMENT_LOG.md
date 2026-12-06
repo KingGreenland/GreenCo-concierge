@@ -952,3 +952,11 @@ This section supersedes any older status statements elsewhere in this document t
 - PR #125 remains open and draft; no merge or Render deployment was performed.
 - CI for this exact commit was queued/in progress at the time of this entry. Earlier commit's regression, CodeQL, and disposable member-acceptance checks passed; that does not substitute for rerunning checks on this newer commit.
 - Runtime verification remains blocked: the Render development service is still on `feature/concierge-evolution-coordinator` with auto-deploy disabled, while the recovery branch is not deployed. The listed Render Postgres instance has an empty IP allowlist, so read-only database verification from the connected tools is not available. No allowlist changes, live DB writes, public tests, or production changes were made.
+
+
+### 2026-12-06 — Verified duplicate cleanup gate
+- Removed automatic document superseding from the file scanner. Matching SHA-256 values now create candidates and audit events only; a scan cannot remove knowledge from active retrieval.
+- Added a separate Librarian catalog operation, `cleanup_verified_duplicate_files`. It reads both complete files, checks byte-for-byte equality, verifies matching file kinds and registry hashes, confirms the canonical copy exists within managed roots, and refuses deletion when either file has Matrix document/source provenance.
+- Deletion is disabled by default. Physical removal occurs only when the explicit `delete_verified=true` option is passed to this operation and the comparison succeeds; the registry tombstone and audit event are retained. Comparison-only mode is the default.
+- Added tests for exact byte equality, differing content/revision, read failures, operation routing, and scanner non-destructiveness.
+- This remains repository code only. No Render database, live queue, deployed service, or public-facing service was changed. Exact-head CI and disposable PostgreSQL acceptance must pass before this recovery branch can be considered validated.
