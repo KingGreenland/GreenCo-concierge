@@ -321,6 +321,16 @@ def run_campaign_cycle(*, limit: int = MAX_AIS_PER_CYCLE) -> dict:
         )
         key = "ai-evolution-curriculum:v1:" + hashlib.sha256(ai_id.encode("utf-8")).hexdigest()
         source_review = _inspect_ai_source(ai)
+        try:
+            import greenco_ai_logic_profiles
+            logic_profile = greenco_ai_logic_profiles.persist_logic_profile(ai)
+        except Exception as exc:
+            logic_profile = {
+                "status": "deferred",
+                "error_type": type(exc).__name__,
+                "validated": False,
+                "source_code_modified": False,
+            }
         import greenco_ai_evolution_gate
         source_files = source_review.get("files", [])
         source_review_passed = bool(source_files) and source_review.get("syntax_ok") is True and all(
@@ -352,6 +362,7 @@ def run_campaign_cycle(*, limit: int = MAX_AIS_PER_CYCLE) -> dict:
             results.append({
                 "ai": ai, "status": "curriculum_queued", "work_order": queued,
                 "source_review": source_review,
+                "logic_profile": logic_profile,
                 "completion_gate": completion_gate,
             })
         except Exception as exc:
