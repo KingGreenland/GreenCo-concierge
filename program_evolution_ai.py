@@ -690,6 +690,14 @@ def start():
     except Exception as exc:
         logic_curriculum_error = type(exc).__name__
         print("Concierge cross-sector logic curriculum intake deferred: " + logic_curriculum_error, flush=True)
+    logic_assessment = None
+    logic_assessment_error = None
+    try:
+        import greenco_logic_training
+        logic_assessment = greenco_logic_training.run_baseline()
+    except Exception as exc:
+        logic_assessment_error = type(exc).__name__
+        print("Concierge logic baseline assessment deferred: " + logic_assessment_error, flush=True)
     monitor_result = greenco_system_monitor.start()
     service_id = os.environ.get("RENDER_SERVICE_ID", "unknown")
     presence = greenco_ai_registry.start_presence_heartbeat(
@@ -708,7 +716,7 @@ def start():
     )
     thread = threading.Thread(target=maintenance_loop, name="greenco-program-evolution-ai", daemon=True)
     thread.start()
-    return {"started": True, "priority_objective": "master_concierge_cross_sector_reasoning_and_administrative_knowledge", "administration_curriculum": curriculum, "administration_curriculum_error": curriculum_error, "logic_curriculum": logic_curriculum, "logic_curriculum_error": logic_curriculum_error, "system_monitor": monitor_result, "presence": {k:v for k,v in presence.items() if k not in {"thread", "stop_event"}}, "interval_seconds": max(60, min(int(os.environ.get("GREENCO_PROGRAM_EVOLUTION_INTERVAL_SECONDS", DEFAULT_INTERVAL)), 3600))}
+    return {"started": True, "priority_objective": "master_concierge_cross_sector_reasoning_and_administrative_knowledge", "administration_curriculum": curriculum, "administration_curriculum_error": curriculum_error, "logic_curriculum": logic_curriculum, "logic_curriculum_error": logic_curriculum_error, "logic_assessment": logic_assessment, "logic_assessment_error": logic_assessment_error, "system_monitor": monitor_result, "presence": {k:v for k,v in presence.items() if k not in {"thread", "stop_event"}}, "interval_seconds": max(60, min(int(os.environ.get("GREENCO_PROGRAM_EVOLUTION_INTERVAL_SECONDS", DEFAULT_INTERVAL)), 3600))}
 
 
 if __name__ == "__main__":
