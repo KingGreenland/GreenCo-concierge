@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from dataclasses import asdict
 import fix_coding_ai
-from program_creation_ai import create_program_plan
+from program_creation_ai import create_program_plan, generate_program_source
 
 
 class ConciergeHandoffError(ValueError):
@@ -33,6 +33,15 @@ def dispatch_handoff(payload: dict) -> dict:
         return {
             "handoff": "program_creation_ai",
             "result": asdict(plan),
+            "source_written": False,
+            "execution_enabled": False,
+            "deployment_enabled": False,
+        }
+    if handoff_type == "program_generate":
+        artifact = generate_program_source(payload)
+        return {
+            "handoff": "program_creation_ai",
+            "result": artifact,
             "source_written": False,
             "execution_enabled": False,
             "deployment_enabled": False,
