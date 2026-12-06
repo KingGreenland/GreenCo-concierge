@@ -13,6 +13,7 @@ from datetime import datetime, timezone
 
 from greenco_ai_self_reporting import track_activity
 
+@greenco_ai_logic_framework.with_operating_contract("greenco-coordination-ai")
 def self_report():
     """Report this component's own declared implementation and runtime state."""
     from greenco_ai_self_reporting import submit
@@ -785,6 +786,7 @@ def route_workload(domain, scope=None, member_id=None, workload_id=None):
     return assignment
 
 
+@greenco_ai_logic_framework.with_operating_contract("greenco-coordination-ai")
 def release_workload(lease_id, outcome="completed", quality_score=None, latency_ms=None, error_code=None, notes=None):
     """Close the delegated workload and feed its verified outcome into coordinator evolution."""
     import coordinator_governance
@@ -807,6 +809,7 @@ def release_workload(lease_id, outcome="completed", quality_score=None, latency_
     working_as="Stages evidence, checks claims and discrepancies, builds advisory coordination packages, and routes governed workloads without taking authority from the Master Concierge.",
     location="concierge_coordination_ai.py",
 )
+@greenco_ai_logic_framework.with_operating_contract("greenco-coordination-ai")
 def build_chat_package(message, history=None):
     """Give the coordinator a bounded consultation with the same local conversation AI.
 
