@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import math
 import re
+import threading
 import uuid
 from typing import Any
 
@@ -46,6 +47,11 @@ EMERGENCY_ACTION_CATALOG = {
 
 class IncidentRecorderError(ValueError):
     """Invalid incident, command, or clearance request."""
+
+
+_LOCAL_EVENT_LOCK = threading.RLock()
+_LOCAL_EVENT_CHECKPOINTS = []
+_MAX_LOCAL_EVENT_CHECKPOINTS = 500
 
 
 def _text(value: Any, field: str, maximum: int = 500, *, required: bool = True) -> str:
@@ -179,6 +185,21 @@ def ensure_schema() -> None:
             )
         """)
         conn.execute("""
+            CREATE TABLE IF NOT EXISTS greenco_incident_event_outbox (
+                event_id UUID PRIMARY KEY,
+                incident_id UUID NOT NULL REFERENCES greenco_critical_incidents(incident_id) ON DELETE RESTRICT,
+                idempotency_key VARCHAR(200) NOT NULL,
+                event_type VARCHAR(64) NOT NULL,
+                actor_id VARCHAR(160) NOT NULL,
+                actor_role VARCHAR(32) NOT NULL DEFAULT 'system',
+                target_ai_id VARCHAR(80),
+                target_role VARCHAR(32),
+                payload JSONB NOT NULL DEFAULT '{}'::jsonb,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                UNIQUE (incident_id, idempotency_key)
+            )
+        """)
+        conn.execute("""
             CREATE INDEX IF NOT EXISTS greenco_emergency_commands_target_state_idx
             ON greenco_emergency_commands (target_ai_id, status, created_at)
         """)
@@ -214,17 +235,77 @@ def ensure_schema() -> None:
         """)
 
 
-def _append_event(conn, incident_id: str, event_type: str, actor_id: str,
+def _record_event(incident_id: str, event_type: str, actor_id: str,
                   actor_role: str, payload: dict, idempotency_key: str,
-                  target_ai_id: str | None = None, target_role: str | None = None) -> None:
-    conn.execute("""
-        INSERT INTO greenco_critical_incident_events (
-            event_id, incident_id, idempotency_key, event_type, actor_id,
-            actor_role, target_ai_id, target_role, payload
-        ) VALUES (%s::uuid,%s::uuid,%s,%s,%s,%s,%s,%s,%s::jsonb)
-        ON CONFLICT (incident_id,idempotency_key) DO NOTHING
-    """, (str(uuid.uuid4()), incident_id, idempotency_key, event_type,
-          actor_id, actor_role, target_ai_id, target_role, _json(payload)))
+                  target_ai_id: str | None = None, target_role: str | None = None) -> str:
+    """Persist a timeline event without making it a command-dispatch gate."""
+    event = {
+        "event_id": str(uuid.uuid4()), "incident_id": incident_id,
+        "idempotency_key": idempotency_key, "event_type": event_type,
+        "actor_id": actor_id, "actor_role": actor_role,
+        "target_ai_id": target_ai_id, "target_role": target_role,
+        "payload": payload,
+    }
+    values = (event["event_id"],incident_id,idempotency_key,event_type,actor_id,
+              actor_role,target_ai_id,target_role,_json(payload))
+    try:
+        with database.connection() as conn:
+            conn.execute("""
+                INSERT INTO greenco_critical_incident_events (
+                    event_id,incident_id,idempotency_key,event_type,actor_id,
+                    actor_role,target_ai_id,target_role,payload
+                ) VALUES (%s::uuid,%s::uuid,%s,%s,%s,%s,%s,%s,%s::jsonb)
+                ON CONFLICT (incident_id,idempotency_key) DO NOTHING
+            """, values)
+        return "durable"
+    except Exception:
+        try:
+            with database.connection() as conn:
+                conn.execute("""
+                    INSERT INTO greenco_incident_event_outbox (
+                        event_id,incident_id,idempotency_key,event_type,actor_id,
+                        actor_role,target_ai_id,target_role,payload
+                    ) VALUES (%s::uuid,%s::uuid,%s,%s,%s,%s,%s,%s,%s::jsonb)
+                    ON CONFLICT (incident_id,idempotency_key) DO NOTHING
+                """, values)
+            return "pending_outbox"
+        except Exception:
+            with _LOCAL_EVENT_LOCK:
+                if len(_LOCAL_EVENT_CHECKPOINTS) >= _MAX_LOCAL_EVENT_CHECKPOINTS:
+                    return "local_checkpoint_full"
+                _LOCAL_EVENT_CHECKPOINTS.append(event)
+            return "pending_local_checkpoint"
+
+
+def flush_pending_events(limit: int = 100) -> int:
+    """Move durable outbox events into the immutable timeline; never edits timeline rows."""
+    if isinstance(limit,bool) or not isinstance(limit,int) or not 1 <= limit <= 500:
+        raise IncidentRecorderError("limit must be between 1 and 500.")
+    ensure_schema()
+    moved = 0
+    with database.connection() as conn:
+        rows = conn.execute("""
+            SELECT event_id::text AS event_id,incident_id::text AS incident_id,
+                   idempotency_key,event_type,actor_id,actor_role,target_ai_id,
+                   target_role,payload
+            FROM greenco_incident_event_outbox
+            ORDER BY created_at,event_id
+            LIMIT %s FOR UPDATE SKIP LOCKED
+        """, (limit,)).fetchall()
+        for row in rows:
+            conn.execute("""
+                INSERT INTO greenco_critical_incident_events (
+                    event_id,incident_id,idempotency_key,event_type,actor_id,
+                    actor_role,target_ai_id,target_role,payload
+                ) VALUES (%s::uuid,%s::uuid,%s,%s,%s,%s,%s,%s,%s::jsonb)
+                ON CONFLICT (incident_id,idempotency_key) DO NOTHING
+            """, (row["event_id"],row["incident_id"],row["idempotency_key"],
+                  row["event_type"],row["actor_id"],row["actor_role"],
+                  row["target_ai_id"],row["target_role"],_json(row["payload"])))
+            conn.execute("DELETE FROM greenco_incident_event_outbox WHERE event_id=%s::uuid",
+                         (row["event_id"],))
+            moved += 1
+    return moved
 
 
 def activate_critical_incident(*, title: str, scope: dict, evidence_refs: list,
