@@ -74,8 +74,50 @@ class KnowledgeCatalogTests(unittest.TestCase):
         with self.assertRaises(matrix.KnowledgeMatrixError):
             matrix.build_worker_adapter()({"work_order_id": "bad", "payload": {"operation": "delete_all_files"}})
 
+    def test_duplicate_comparison_reads_and_compares_full_file_contents(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        with TemporaryDirectory() as directory:
+            canonical = Path(directory) / "canonical.md"
+            duplicate = Path(directory) / "duplicate.md"
+            canonical.write_bytes(b"same complete source content")
+            duplicate.write_bytes(b"same complete source content")
+            exact = catalog._compare_files_exact(canonical, duplicate)
+            self.assertTrue(exact["verified"])
+            self.assertEqual(exact["reason"], "exact_byte_match")
+            duplicate.write_bytes(b"same prefix but a different revision")
+            different = catalog._compare_files_exact(canonical, duplicate)
+            self.assertFalse(different["verified"])
+            self.assertEqual(different["reason"], "content_differs")
+
+    def test_duplicate_comparison_read_failure_is_not_verified(self):
+        from pathlib import Path
+        result = catalog._compare_files_exact(Path("/missing/canonical"), Path("/missing/duplicate"))
+        self.assertFalse(result["verified"])
+        self.assertEqual(result["reason"], "read_failed")
+
+    def test_catalog_routes_verified_duplicate_cleanup_as_separate_operation(self):
+        job = {"work_order_id": "catalog-cleanup-test",
+               "payload": {"operation": "cleanup_verified_duplicate_files", "delete_verified": False}}
+        with patch.object(catalog, "cleanup_verified_duplicate_files", return_value={
+            "complete": True, "verified_duplicates": 1, "deleted_files": 0,
+        }) as cleanup:
+            result = matrix.build_worker_adapter()(job)
+        self.assertTrue(result["verified"])
+        cleanup.assert_called_once_with(limit=100, delete_verified=False)
+
+    def test_scan_only_flags_hash_candidates_without_superseding_documents(self):
+        from pathlib import Path
+        import inspect
+        source = inspect.getsource(catalog.scan_files)
+        self.assertIn("exact_duplicate_candidate_detected", source)
+        self.assertNotIn("UPDATE knowledge_documents SET document_status='superseded'", source)
+        self.assertIn("comparison_required", source)
+
     def test_maintenance_is_explicitly_non_destructive(self):
         self.assertIn("never deletes", catalog.__doc__.lower())
+
 
 
 if __name__ == "__main__":
