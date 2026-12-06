@@ -12,6 +12,23 @@ class SharedKnowledgeClientTests(unittest.TestCase):
         self.assertEqual(client.resolve_agent_id("video"), "greenco-video-evolution-ai")
         self.assertEqual(client.resolve_agent_id("knowledge"), "greenco-librarian")
 
+    def test_resolves_all_coordinator_domains_to_existing_agents(self):
+        expected = {
+            "billing": "greenco-master-control",
+            "finance": "greenco-master-control",
+            "investment": "greenco-reasoning-core",
+            "payments": "greenco-master-control",
+            "infrastructure": "greenco-coordination-ai",
+            "identity": "greenco-master-control",
+            "legal": "greenco-reasoning-core",
+            "engineering": "greenco-creator-agent",
+            "manufacturing": "greenco-creator-agent",
+            "member_support": "greenco-master-concierge",
+        }
+        for domain, ai_id in expected.items():
+            with self.subTest(domain=domain):
+                self.assertEqual(client.resolve_agent_id(domain), ai_id)
+
     def test_unknown_domain_falls_back_to_master_concierge(self):
         self.assertEqual(client.resolve_agent_id("unlisted-domain"), "greenco-master-concierge")
 
