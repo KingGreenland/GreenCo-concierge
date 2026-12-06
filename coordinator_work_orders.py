@@ -927,7 +927,12 @@ def capability_report() -> dict:
         "in_process_poller_enabled_by_environment": worker_enabled,
         "worker_runtime_verified": False,
         "standalone_worker_service_deployed": False,
-        "status": "capability-filtered queue; runtime heartbeat and adapter-specific health still require verification",
+        "per_ai_logical_workspaces": True,
+        "per_ai_append_only_work_notes": True,
+        "master_concierge_capacity_manager": "isolated_development_only",
+        "telemetry_gated_worker_concurrency": {"minimum": 1, "default": 2, "maximum": 4},
+        "cloud_worker_or_database_provisioning": False,
+        "status": "capability-filtered queue with per-AI workspaces and bounded telemetry-governed logical capacity; runtime verification remains required",
     }
 
 if __name__ == "__main__":
