@@ -26,6 +26,30 @@ class ConciergeAIBridgeTests(unittest.TestCase):
         self.assertFalse(result["execution_enabled"])
         self.assertFalse(result["deployment_enabled"])
 
+    def test_program_generate_handoff_calls_supervised_program_creator(self):
+        expected = {
+            "kind": "greenco_program_source_artifact",
+            "status": "generated_for_review",
+            "source_written": False,
+            "execution_enabled": False,
+            "deployment_enabled": False,
+        }
+        with patch("concierge_ai_bridge.generate_program_source", return_value=expected) as generate:
+            result = concierge_ai_bridge.dispatch_handoff({
+                "handoff_type": "program_generate",
+                "title": "Safe tool",
+                "description": "Create a small safe Python helper.",
+                "data_sensitivity": "public",
+                "provider_processing_approved": True,
+                "model_usage_cost_approved": True,
+            })
+        generate.assert_called_once()
+        self.assertEqual(result["handoff"], "program_creation_ai")
+        self.assertEqual(result["result"], expected)
+        self.assertFalse(result["source_written"])
+        self.assertFalse(result["execution_enabled"])
+        self.assertFalse(result["deployment_enabled"])
+
     def test_code_review_handoff_calls_fix_coding_ai(self):
         expected = {"findings": [], "repair_needed": False}
         with patch(
