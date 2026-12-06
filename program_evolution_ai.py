@@ -513,10 +513,26 @@ def start():
     if not _enabled():
         return {"started": False, "reason": "feature flag off, wrong service, or database unavailable"}
     import greenco_system_monitor
+    import greenco_ai_registry
     monitor_result = greenco_system_monitor.start()
+    service_id = os.environ.get("RENDER_SERVICE_ID", "unknown")
+    presence = greenco_ai_registry.start_presence_heartbeat(
+        AI_ID,
+        service_id=service_id,
+        current_location="program_evolution_ai.py / isolated development service",
+        capabilities=["ai_runtime_diagnostics", "system_performance_monitoring",
+                      "workflow_continuity", "librarian_upgrade_coordination"],
+        interval_seconds=120,
+        activity_provider=lambda: {
+            "current_activity": "Monitoring AI health, performance, work queues and upgrade proposals",
+            "active_work_order_id": "none",
+            "availability": "available",
+            "evolution_state": "evolving",
+        },
+    )
     thread = threading.Thread(target=maintenance_loop, name="greenco-program-evolution-ai", daemon=True)
     thread.start()
-    return {"started": True, "system_monitor": monitor_result, "interval_seconds": max(60, min(int(os.environ.get("GREENCO_PROGRAM_EVOLUTION_INTERVAL_SECONDS", DEFAULT_INTERVAL)), 3600))}
+    return {"started": True, "system_monitor": monitor_result, "presence": {k:v for k,v in presence.items() if k not in {"thread", "stop_event"}}, "interval_seconds": max(60, min(int(os.environ.get("GREENCO_PROGRAM_EVOLUTION_INTERVAL_SECONDS", DEFAULT_INTERVAL)), 3600))}
 
 
 if __name__ == "__main__":
