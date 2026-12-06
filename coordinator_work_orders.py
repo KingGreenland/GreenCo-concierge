@@ -639,8 +639,19 @@ class CoordinatorWorker:
                 if self.store.complete(job["work_order_id"], self.worker_id, result):
                     stats["completed"] = 1
             except Exception as exc:
-                print("Coordinator work-order adapter failed for domain=%s: %s" %
-                      (job.get("domain", "unknown"), type(exc).__name__), flush=True)
+                # Include a bounded exception message and work-order reference so
+                # adapter defects can be diagnosed without logging the payload.
+                error_detail = " ".join(str(exc).split())[:240]
+                print(
+                    "Coordinator work-order adapter failed: domain=%s work_order_id=%s error_type=%s detail=%s"
+                    % (
+                        job.get("domain", "unknown"),
+                        str(job.get("work_order_id", "unknown"))[:80],
+                        type(exc).__name__,
+                        error_detail or "no_exception_message",
+                    ),
+                    flush=True,
+                )
                 code = "adapter_error_" + hashlib.sha256(type(exc).__name__.encode()).hexdigest()[:12]
                 final = self.store.fail(job["work_order_id"], self.worker_id, job["attempts"], job["max_attempts"], code)
                 stats["dead_lettered" if final == "dead_letter" else "retried"] += 1
