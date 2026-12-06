@@ -1,6 +1,7 @@
 """Disposable PostgreSQL integration tests for capability-aware coordinator claims."""
 import unittest
 import uuid
+from unittest.mock import patch
 
 import database
 import coordinator_work_orders as work_orders
@@ -50,7 +51,9 @@ class CoordinatorWorkOrdersPostgresTests(unittest.TestCase):
                 "evidence_ref": "synthetic-postgres-capability-test:" + job["work_order_id"],
             }},
         )
-        result = worker.run_once(batch_size=10)
+        # This test isolates capability filtering; founder HOLD is tested separately.
+        with patch("founder_runtime_guard.assert_execution_allowed"):
+            result = worker.run_once(batch_size=10)
         self.assertEqual(result["claimed"], 1)
         self.assertEqual(result["completed"], 1)
         with database.connection() as conn:
