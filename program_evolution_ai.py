@@ -195,7 +195,11 @@ def _registry_and_funding_reports(conn, cycle_key, observations):
 def _network_needs(observations):
     required = {
         "DATABASE_URL": "durable PostgreSQL access",
-        "GREENCO_OWNER_OIDC_CLIENT_ID": "owner authentication configuration",
+        "GOOGLE_CLIENT_ID": "owner authentication configuration",
+        "GOOGLE_CLIENT_SECRET": "owner authentication secret",
+        "GOOGLE_REDIRECT_URI": "owner sign-in callback",
+        "OWNER_EMAILS": "authorized owner identity list",
+        "OWNER_SESSION_SECRET": "owner session signing key",
     }
     missing = [name for name in required if not os.environ.get(name, "").strip()]
     # Report only variable names and capability gaps; never expose secret values.
