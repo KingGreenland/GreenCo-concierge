@@ -1,0 +1,1 @@
+<!-- PLACEHOLDER ONLY — Inventory every direct and transitive dependency, bundled asset, model, dataset, and copied/derived component. Add exact license texts and required notices before distribution. -->
