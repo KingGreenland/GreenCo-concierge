@@ -178,6 +178,9 @@ def validate_project(data):
 
 
 
+import greenco_ai_logic_framework
+
+@greenco_ai_logic_framework.with_operating_contract("greenco-business-operations-ai")
 def build_development_plan(clean):
     """Create a reviewable deterministic plan; this is not a model-backed AI build."""
     payload = {
@@ -203,6 +206,7 @@ def build_development_plan(clean):
         raise BusinessProjectError(str(exc)) from exc
 
 
+@greenco_ai_logic_framework.with_operating_contract("greenco-business-operations-ai")
 def create_project(member_id, data):
     try:
         owner_id = uuid.UUID(str(member_id))
