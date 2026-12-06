@@ -55,6 +55,8 @@ jobs:
         run: |
           pip install -r requirements.txt
           pip install -r requirements-browser.txt
+      - name: Run PostgreSQL knowledge matrix acceptance tests
+        run: python -m unittest discover -s tests -p 'test_knowledge_matrix_postgres.py' -v
       - name: Create disposable encryption key
         run: |
           python -c "from cryptography.fernet import Fernet; print('MEMBER_DATA_ENCRYPTION_KEY=' + Fernet.generate_key().decode())" >> "$GITHUB_ENV"
@@ -62,8 +64,6 @@ jobs:
           python -c "from cryptography.fernet import Fernet; print('MEMBER_ARTIFACT_ENCRYPTION_KEY=' + Fernet.generate_key().decode())" >> "$GITHUB_ENV"
       - name: Install Chromium
         run: python -m playwright install --with-deps chromium
-      - name: Run PostgreSQL knowledge matrix acceptance tests
-        run: python -m unittest discover -s tests -p 'test_knowledge_matrix_postgres.py' -v
       - name: Run PostgreSQL project persistence tests
         run: python -m unittest discover -s tests -p 'test_member_projects_postgres.py' -v
       - name: Run PostgreSQL coordinator network acceptance tests
