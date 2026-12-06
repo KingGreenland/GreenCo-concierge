@@ -3,6 +3,8 @@
 This module creates structured plans only. It does not generate executable game
 code, download assets, run builds, publish games, or access external accounts.
 """
+import greenco_ai_logic_framework
+
 import html
 import json
 import re
@@ -24,7 +26,6 @@ def _clean(value, maximum):
     return re.sub(r"\s+", " ", value).strip()[:maximum]
 
 
-import greenco_ai_logic_framework
 
 @greenco_ai_logic_framework.with_operating_contract("greenco-game-creation-ai")
 def create_game_plan(payload):
