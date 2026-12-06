@@ -561,7 +561,9 @@ class PostgresWorkOrderStore:
                                 'event_type', recent.event_type,
                                 'worker_id', recent.worker_id,
                                 'service_id', recent.service_id,
-                                'details', recent.details,
+                                'status', recent.details->>'status',
+                                'error_code', recent.details->>'error_code',
+                                'retry_delay_seconds', recent.details->>'retry_delay_seconds',
                                 'created_at', recent.created_at
                             ) ORDER BY recent.created_at DESC
                         )
