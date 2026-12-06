@@ -1604,6 +1604,47 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlparse(self.path).path.rstrip("/")
+        if path == "/api/admin/knowledge/librarian/request":
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            if not database.database_url():
+                self.json_response(503, {"error": "Knowledge matrix database is not configured"})
+                return
+            if rate_limited(self.client_address[0], bucket_name="librarian-request", maximum=10):
+                self.json_response(429, {"error": "Librarian request limit reached"})
+                return
+            payload = self.read_json(12000)
+            if not isinstance(payload, dict):
+                self.json_response(400, {"error": "A structured Librarian request is required"})
+                return
+            allowed = {"objective", "subjects", "jurisdiction_code", "priority"}
+            if set(payload) - allowed:
+                self.json_response(400, {"error": "Unsupported Librarian request fields"})
+                return
+            try:
+                import librarian_orchestrator
+                result = librarian_orchestrator.submit_request(
+                    objective=payload.get("objective"),
+                    subjects=payload.get("subjects"),
+                    requested_by="administrator",
+                    jurisdiction_code=payload.get("jurisdiction_code"),
+                    priority=payload.get("priority", 60),
+                    source="administrator",
+                    requires_approval=False,
+                )
+                self.json_response(202, {
+                    "request": result,
+                    "message": "Librarian request queued. Local indexing runs only when the coordinator worker is enabled; external research remains gated for review."
+                })
+            except librarian_orchestrator.LibrarianRequestError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception:
+                self.json_response(503, {"error": "Librarian request could not be queued"})
+            return
         if path == "/api/admin/knowledge/index-local-library":
             if not self.same_origin_request():
                 self.json_response(403, {"error": "Cross-origin request rejected"})
@@ -1668,7 +1709,9 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(400, {"error": "A work_order_id is required"})
                 return
             try:
-                approved = coordinator_work_orders.PostgresWorkOrderStore().approve(payload["work_order_id"])
+                approved = coordinator_work_orders.PostgresWorkOrderStore().approve(
+                    payload["work_order_id"], approved_by=self.authenticated_email()
+                )
                 if not approved:
                     self.json_response(404, {"error": "No approval-blocked work order matched that ID"})
                 else:

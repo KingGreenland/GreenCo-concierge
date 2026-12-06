@@ -90,15 +90,19 @@ class ConciergeHTTPTests(unittest.TestCase):
     def test_owner_can_approve_blocked_work_order(self):
         with (
             patch.object(Handler, "authorized", return_value=True),
+            patch.object(Handler, "authenticated_email", return_value="owner@example.test"),
             patch.object(Handler, "same_origin_request", return_value=True),
             patch.object(app.database, "database_url", return_value="postgresql://configured"),
-            patch.object(app.coordinator_work_orders.PostgresWorkOrderStore, "approve", return_value=True),
+            patch.object(app.coordinator_work_orders.PostgresWorkOrderStore, "approve", return_value=True) as approve,
         ):
             status, _, body = self.post("/api/admin/coordination/work-orders/approve", {
                 "work_order_id": "00000000-0000-4000-8000-000000000001"
             })
         self.assertEqual(status, 200)
         self.assertTrue(json.loads(body)["approved"])
+        approve.assert_called_once_with(
+            "00000000-0000-4000-8000-000000000001", approved_by="owner@example.test"
+        )
 
     def test_owner_can_read_knowledge_matrix_status(self):
         expected = {"version": "greenco-knowledge-matrix/0.1.0", "database_schema": "initialized", "sources": 0}
@@ -124,6 +128,41 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(json.loads(body)["indexing"], expected)
         self.assertEqual(app._COORDINATOR_WORKER_ENABLED.is_set(), original_state)
+
+    def test_admin_can_queue_bounded_librarian_request(self):
+        expected = {"work_order_id": "work-1", "status": "queued"}
+        payload = {
+            "objective": "Prepare networking administration knowledge",
+            "subjects": ["DNS", "IP configuration"],
+            "jurisdiction_code": "US",
+            "priority": 70,
+        }
+        with (
+            patch.object(Handler, "authorized", return_value=True),
+            patch.object(Handler, "same_origin_request", return_value=True),
+            patch.object(app.database, "database_url", return_value="postgresql://configured"),
+            patch("app.rate_limited", return_value=False),
+            patch("librarian_orchestrator.submit_request", return_value=expected) as submit,
+        ):
+            status, _, body = self.post("/api/admin/knowledge/librarian/request", payload)
+        self.assertEqual(status, 202)
+        self.assertEqual(json.loads(body)["request"], expected)
+        submit.assert_called_once_with(
+            objective=payload["objective"], subjects=payload["subjects"],
+            requested_by="administrator", jurisdiction_code="US", priority=70,
+            source="administrator", requires_approval=False,
+        )
+
+    def test_librarian_request_rejects_unknown_fields(self):
+        payload = {"objective": "Research", "subjects": ["DNS"], "url": "https://example.org"}
+        with (
+            patch.object(Handler, "authorized", return_value=True),
+            patch.object(Handler, "same_origin_request", return_value=True),
+            patch.object(app.database, "database_url", return_value="postgresql://configured"),
+        ):
+            status, _, body = self.post("/api/admin/knowledge/librarian/request", payload)
+        self.assertEqual(status, 400)
+        self.assertIn("Unsupported", json.loads(body)["error"])
 
     def test_health_is_degraded_when_database_is_up_but_master_registry_is_missing(self):
         with (

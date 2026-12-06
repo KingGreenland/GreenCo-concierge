@@ -31,6 +31,30 @@ def submit_master_work_order(request: dict) -> dict:
     unknown = set(request) - allowed
     if unknown:
         raise WorkOrderIntakeError("Unsupported work-order fields: " + ", ".join(sorted(unknown)))
+    # The Librarian has a dedicated bounded auto-execution path: subject
+    # decomposition, research-task registration and approved local indexing.
+    # It cannot fetch arbitrary URLs or ingest unapproved external material.
+    if request.get("domain") == "knowledge":
+        payload = request.get("payload", {})
+        if not isinstance(payload, dict) or payload.get("operation") != "orchestrate_request":
+            raise WorkOrderIntakeError("Knowledge work orders must use the Librarian orchestrate_request operation.")
+        allowed_payload = {"operation", "subjects", "requested_by", "jurisdiction_code"}
+        if set(payload) - allowed_payload:
+            raise WorkOrderIntakeError("Unsupported Librarian payload fields.")
+        import librarian_orchestrator
+        try:
+            return librarian_orchestrator.submit_request(
+                objective=request.get("objective"),
+                subjects=payload.get("subjects"),
+                requested_by=payload.get("requested_by", "master_concierge"),
+                jurisdiction_code=payload.get("jurisdiction_code"),
+                priority=request.get("priority", 60),
+                source=request.get("source", "master_concierge"),
+                idempotency_key=request.get("idempotency_key"),
+                requires_approval=request.get("requires_approval", False),
+            )
+        except librarian_orchestrator.LibrarianRequestError as exc:
+            raise WorkOrderIntakeError(str(exc)) from None
     source = request.get("source", "master_concierge")
     if not isinstance(source, str) or source not in _ALLOWED_SOURCES:
         raise WorkOrderIntakeError("Unsupported work-order source.")

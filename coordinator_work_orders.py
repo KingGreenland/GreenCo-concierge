@@ -92,6 +92,17 @@ def initialize() -> None:
         conn.execute("CREATE INDEX IF NOT EXISTS concierge_work_orders_due_idx ON concierge_work_orders (status, next_attempt_at, priority DESC, created_at)")
         conn.execute("CREATE INDEX IF NOT EXISTS concierge_work_orders_lease_idx ON concierge_work_orders (status, lease_expires_at)")
         conn.execute("""
+            CREATE TABLE IF NOT EXISTS concierge_work_order_approval_audit (
+                approval_id BIGSERIAL PRIMARY KEY,
+                work_order_id UUID NOT NULL REFERENCES concierge_work_orders(work_order_id) ON DELETE RESTRICT,
+                approved_by VARCHAR(254) NOT NULL,
+                action VARCHAR(24) NOT NULL CHECK (action IN ('approved')),
+                approval_note TEXT,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            )
+        """)
+        conn.execute("CREATE INDEX IF NOT EXISTS concierge_work_order_approval_audit_idx ON concierge_work_order_approval_audit (work_order_id, created_at DESC)")
+        conn.execute("""
             CREATE TABLE IF NOT EXISTS concierge_coordinator_training_examples (
                 example_id BIGSERIAL PRIMARY KEY,
                 work_order_id UUID REFERENCES concierge_work_orders(work_order_id) ON DELETE SET NULL,
@@ -157,8 +168,11 @@ class PostgresWorkOrderStore:
             )).fetchone()
         return dict(row)
 
-    def approve(self, work_order_id: str) -> bool:
+    def approve(self, work_order_id: str, approved_by: str, note: str | None = None) -> bool:
+        """Approve one blocked work order and write an immutable approver/time audit row."""
         work_id = _uuid(work_order_id)
+        actor = _clean_text(approved_by, "approved_by", 254)
+        approval_note = _clean_text(note or "", "approval_note", 1000, required=False)
         with database.connection() as conn:
             row = conn.execute("""
                 UPDATE concierge_work_orders
@@ -166,6 +180,12 @@ class PostgresWorkOrderStore:
                 WHERE work_order_id = %s::uuid AND status = 'blocked_approval'
                 RETURNING work_order_id
             """, (work_id,)).fetchone()
+            if row is not None:
+                conn.execute("""
+                    INSERT INTO concierge_work_order_approval_audit
+                        (work_order_id, approved_by, action, approval_note)
+                    VALUES (%s::uuid, %s, 'approved', %s)
+                """, (work_id, actor, approval_note or None))
         return row is not None
 
     def claim_next(self, worker_id: str, domains: list[str], lease_seconds: int = DEFAULT_LEASE_SECONDS,
@@ -319,6 +339,31 @@ class CoordinatorWorker:
             result = handler(dict(job))
             if not isinstance(result, dict) or result.get("verified") is not True:
                 raise WorkOrderError("Adapter did not return a verified structured result.")
+            # Every non-knowledge work-order completion schedules an
+            # asynchronous Librarian evidence draw. The task worker never waits
+            # on retrieval or research; the idempotent knowledge job owns that work.
+            if job["domain"] != "knowledge":
+                try:
+                    payload = job.get("payload") if isinstance(job.get("payload"), dict) else {}
+                    ai_id = payload.get("ai_id", "greenco-master-concierge")
+                    librarian_job = enqueue_work_order(
+                        source="specialist_module", domain="knowledge",
+                        objective="Librarian completion evidence draw: " + job.get("objective", "completed work order")[:430],
+                        priority=50,
+                        idempotency_key="task-knowledge-draw:" + job["work_order_id"],
+                        required_capabilities=["knowledge_matrix_index", "knowledge_retrieval", "research_task_intake"],
+                        requires_approval=False,
+                        payload={
+                            "operation": "completion_draw",
+                            "ai_id": ai_id,
+                            "task": job.get("objective", "completed work order"),
+                        },
+                    )
+                    result["knowledge_draw_work_order"] = librarian_job
+                except Exception as exc:
+                    result["knowledge_draw_work_order"] = {
+                        "status": "queue_failed", "error_code": type(exc).__name__,
+                    }
             if self.store.complete(job["work_order_id"], self.worker_id, result):
                 stats["completed"] = 1
         except Exception as exc:
@@ -440,8 +485,8 @@ def build_default_adapters() -> dict[str, Callable[[dict], dict]]:
 
     # Knowledge operations are limited to reviewed-library indexing, lexical retrieval,
     # research-task intake and status. This adapter does not fetch arbitrary URLs.
-    import greenco_knowledge_matrix
-    adapters["knowledge"] = greenco_knowledge_matrix.build_worker_adapter()
+    import librarian_orchestrator
+    adapters["knowledge"] = librarian_orchestrator.build_worker_adapter()
 
     # The software adapter is a narrowly scoped synthetic training worker,
     # not a general code-repair executor.

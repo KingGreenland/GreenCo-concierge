@@ -145,21 +145,26 @@ def index_local_library():
     out={"run_id":run_id,"documents_seen":0,"documents_added":0,"chunks_added":0,"errors":[]}
     with database.connection() as c:
         c.execute("INSERT INTO knowledge_ingestion_runs(run_id,status) VALUES(%s::uuid,'running')",(run_id,))
-    if KNOWLEDGE_DIR.exists():
-        for path in sorted(KNOWLEDGE_DIR.glob("*.md")):
+    if KNOWLEDGE_DIR.parent.exists():
+        # Index every supported knowledge artifact under knowledge/, not just
+        # developer/*.md. This includes subject guides and source registers.
+        knowledge_root = KNOWLEDGE_DIR.parent
+        allowed_suffixes = {".md", ".txt", ".rst", ".yaml", ".yml", ".json"}
+        for path in sorted(p for p in knowledge_root.rglob("*")
+                           if p.is_file() and p.suffix.lower() in allowed_suffixes):
             out["documents_seen"]+=1
             try:
                 content=path.read_text(encoding="utf-8"); rel=path.relative_to(ROOT).as_posix()
-                url="https://github.com/KingGreenland/GreenCo-concierge/blob/feature/concierge-evolution-coordinator/"+rel
+                url="https://github.com/KingGreenland/GreenCo-concierge/blob/main/"+rel
                 src=register_source(canonical_url=url,title=path.stem.replace("-"," ").replace("_"," "),publisher="GreenCo Global",source_type="internal_repository",license_status="internal",review_status="approved",version_label="working-tree",metadata={"repository_path":rel,"sha256":hashlib.sha256(content.encode()).hexdigest()})
                 result=ingest_document(src["source_id"],content,title=path.stem,metadata={"repository_path":rel})
                 try:
                     import greenco_knowledge_catalog
                     greenco_knowledge_catalog.classify_document(result["document_id"], path.stem + "\n" + content)
                 except Exception as exc:
-                    out["errors"].append({"path":path.name,"error_code":"catalog_"+type(exc).__name__})
+                    out["errors"].append({"path":rel,"error_code":"catalog_"+type(exc).__name__})
                 out["documents_added"]+=1; out["chunks_added"]+=result["chunks_added"]
-            except Exception as exc: out["errors"].append({"path":path.name,"error_code":type(exc).__name__})
+            except Exception as exc: out["errors"].append({"path":rel,"error_code":type(exc).__name__})
     with database.connection() as c:
         c.execute("UPDATE knowledge_ingestion_runs SET status=%s,documents_seen=%s,documents_added=%s,chunks_added=%s,error_code=%s,completed_at=NOW() WHERE run_id=%s::uuid",("partial" if out["errors"] else "completed",out["documents_seen"],out["documents_added"],out["chunks_added"],"ingestion_errors" if out["errors"] else None,run_id))
     try:
@@ -205,6 +210,47 @@ def create_research_task(query,*,jurisdiction_code=None,requested_by="system",pr
         row=c.execute("INSERT INTO knowledge_research_tasks(task_id,query_text,jurisdiction_code,requested_by,priority) VALUES(%s::uuid,%s,%s,%s,%s) RETURNING task_id::text AS task_id,status,created_at",(tid,query,jurisdiction_code,requested_by,priority)).fetchone()
         c.execute("INSERT INTO knowledge_access_audit(actor,action,object_type,object_ref,details) VALUES(%s,'research_task_create','research_task',%s,%s::jsonb)",(requested_by,tid,json.dumps({"jurisdiction_code":jurisdiction_code,"priority":priority})))
     return dict(row)
+
+def create_or_get_research_task(query,*,jurisdiction_code=None,requested_by="system",priority=50):
+    """Atomically reuse an active equivalent task or create exactly one new task.
+
+    A transaction-scoped advisory lock serializes requests with the same normalized
+    query and jurisdiction. Hash collisions only cause harmless extra serialization.
+    """
+    query=_text(query,"query",2000); requested_by=_text(requested_by,"requested_by",160)
+    if isinstance(priority,bool) or not isinstance(priority,int) or not 0<=priority<=100:
+        raise KnowledgeMatrixError("priority must be between 0 and 100.")
+    ensure_schema()
+    lock_key="greenco-research-task:"+query.casefold().strip()+":"+str(jurisdiction_code or "")
+    with database.connection() as c:
+        c.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s,0))",(lock_key,))
+        existing=c.execute(
+            """SELECT task_id::text AS task_id,query_text,jurisdiction_code,requested_by,
+                      status,priority,created_at,updated_at
+               FROM knowledge_research_tasks
+               WHERE lower(trim(query_text))=lower(trim(%s))
+                 AND jurisdiction_code IS NOT DISTINCT FROM %s
+                 AND status IN ('queued','researching','awaiting_review')
+               ORDER BY created_at ASC LIMIT 1""",
+            (query,jurisdiction_code),
+        ).fetchone()
+        if existing:
+            return {"task":dict(existing),"created":False}
+        tid=str(uuid.uuid4())
+        row=c.execute(
+            """INSERT INTO knowledge_research_tasks
+               (task_id,query_text,jurisdiction_code,requested_by,priority)
+               VALUES(%s::uuid,%s,%s,%s,%s)
+               RETURNING task_id::text AS task_id,query_text,jurisdiction_code,requested_by,
+                         status,priority,created_at,updated_at""",
+            (tid,query,jurisdiction_code,requested_by,priority),
+        ).fetchone()
+        c.execute(
+            """INSERT INTO knowledge_access_audit(actor,action,object_type,object_ref,details)
+               VALUES(%s,'research_task_create','research_task',%s,%s::jsonb)""",
+            (requested_by,tid,json.dumps({"jurisdiction_code":jurisdiction_code,"priority":priority,"idempotent":True})),
+        )
+        return {"task":dict(row),"created":True}
 
 
 RESEARCH_TASK_STATUSES = {"queued", "researching", "awaiting_review", "completed", "blocked", "failed"}

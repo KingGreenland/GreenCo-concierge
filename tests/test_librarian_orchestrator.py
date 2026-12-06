@@ -1,0 +1,91 @@
+import unittest
+from unittest.mock import patch
+
+import librarian_orchestrator as librarian
+
+
+class LibrarianOrchestratorTests(unittest.TestCase):
+    def test_subjects_are_normalized_and_deduplicated(self):
+        self.assertEqual(
+            librarian.normalize_subjects([" Language ", "language", "Conversation"]),
+            ["Language", "Conversation"],
+        )
+
+    def test_subject_limit_and_empty_subject_are_rejected(self):
+        with self.assertRaises(librarian.LibrarianRequestError):
+            librarian.normalize_subjects([])
+        with self.assertRaises(librarian.LibrarianRequestError):
+            librarian.normalize_subjects([" "])
+        with self.assertRaises(librarian.LibrarianRequestError):
+            librarian.normalize_subjects(["subject"] * 41)
+
+    @patch.object(librarian.coordinator_work_orders, "enqueue_work_order")
+    def test_submit_request_queues_bounded_knowledge_work(self, enqueue):
+        enqueue.return_value = {"work_order_id": "abc", "status": "queued"}
+        result = librarian.submit_request(
+            objective="Build conversation programming knowledge",
+            subjects=["language", "dialogue systems"],
+        )
+        self.assertEqual(result["status"], "queued")
+        item = enqueue.call_args.kwargs
+        self.assertEqual(item["domain"], "knowledge")
+        self.assertFalse(item["requires_approval"])
+        self.assertEqual(item["payload"]["operation"], "orchestrate_request")
+        self.assertIn("knowledge_matrix_index", item["required_capabilities"])
+
+    @patch.object(librarian, "get_agent_knowledge")
+    @patch.object(librarian, "submit_request")
+    def test_empty_draw_automatically_queues_gap(self, submit, draw):
+        draw.return_value = {"result_count": 0, "results": [], "retrieval_mode": "no_results_or_unavailable"}
+        submit.return_value = {"work_order_id": "abc", "status": "queued"}
+        result = librarian.draw_for_task("greenco-conversation-ai", "dialogue state management")
+        self.assertEqual(result["knowledge_state"], "research_gap_queued")
+        submit.assert_called_once()
+        self.assertEqual(submit.call_args.kwargs["subjects"], librarian.AGENT_DRAW_POINTS["greenco-conversation-ai"]["topics"])
+
+    @patch.object(librarian, "get_agent_knowledge")
+    @patch.object(librarian, "submit_request")
+    def test_existing_knowledge_does_not_queue_duplicate_gap(self, submit, draw):
+        draw.return_value = {"result_count": 2, "results": [{"title": "Guide"}], "retrieval_mode": "postgres_full_text"}
+        result = librarian.draw_for_task("greenco-conversation-ai", "dialogue state management")
+        self.assertEqual(result["knowledge_state"], "drawn")
+        submit.assert_not_called()
+
+    def test_completion_check_does_not_claim_business_task_completion(self):
+        with patch.object(librarian, "draw_for_task", return_value={
+            "result_count": 1, "retrieval_mode": "postgres_full_text",
+            "results": [{"title": "Guide", "source": "https://example.org", "source_id": "s", "chunk_id": "c"}],
+            "gap_request": None,
+        }):
+            result = librarian.complete_task_knowledge_check("greenco-master-concierge", "task")
+        self.assertTrue(result["knowledge_check_passed"])
+        self.assertIn("not proof", result["note"])
+
+    @patch.object(librarian.coordinator_work_orders, "enqueue_work_order")
+    @patch.object(librarian.matrix, "create_or_get_research_task")
+    @patch.object(librarian.matrix, "ensure_schema")
+    def test_plan_request_uses_atomic_research_task_deduplication(self, ensure, create_or_get, enqueue):
+        create_or_get.return_value = {
+            "task": {"task_id": "task-1", "status": "queued"},
+            "created": False,
+        }
+        enqueue.return_value = {"work_order_id": "index-1", "status": "queued"}
+        result = librarian.plan_request(
+            {
+                "operation": "orchestrate_request",
+                "objective": "Build networking knowledge",
+                "subjects": ["DNS", "IP routing"],
+                "requested_by": "administrator",
+                "jurisdiction_code": "US",
+                "priority": 70,
+            },
+            work_order_id="plan-1",
+        )
+        self.assertEqual(create_or_get.call_count, 2)
+        self.assertEqual(result["subjects_registered"], 2)
+        self.assertFalse(result["research_tasks"][0]["created"])
+        self.assertEqual(result["index_work_order"]["work_order_id"], "index-1")
+
+
+if __name__ == "__main__":
+    unittest.main()
