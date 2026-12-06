@@ -43,12 +43,12 @@ UNIVERSAL_RULES = [
 # Matrix/Librarian loss of dependable retrieval or filing is a site-downing incident.
 CRITICAL_INCIDENT_MODE = {
     "trigger": "SITE_DOWNING_CRITICAL: Matrix/Librarian routing, retrieval, filing, or integrity failure makes dependable knowledge service unavailable or unsafe.",
-    "activation": "Concierge immediately declares the incident, becomes incident commander, activates all seven roles in parallel, opens one parent incident, and starts a timestamped status board. Do not wait for routine triage or a maintenance window.",
+    "activation": "Concierge immediately declares the incident, becomes incident commander, opens the direct emergency command channel, and directly activates all six specialist roles in parallel. Do not create, queue, approve, or wait for routine work orders or a maintenance window before activation.",
     "clearance_model": {
-        "concierge_authority": "Issue real-time scoped clearances and proceed/hold commands for actions explicitly listed in the pre-approved emergency action catalog and within recorded incident scope.",
+        "concierge_authority": "Issue real-time scoped clearances and proceed/hold commands over the direct emergency channel for actions explicitly listed in the pre-approved emergency action catalog and within recorded incident scope.",
         "required_record": ["incident_id", "action_id", "target_scope", "authorized_role", "clearance_time", "preconditions", "expected_effect", "stop_threshold", "rollback_or_recovery", "evidence_reference"],
-        "no_delay_rule": "If an in-catalog action has verified preconditions, Concierge clearance is immediate and execution proceeds without routine PRWO or maintenance-window delay.",
-        "out_of_catalog": "Hold only the specific action requiring new privilege, protected/destructive change, uncertain data outcome, or unapproved cost. All safe parallel work continues.",
+        "no_delay_rule": "Direct specialist activation and command-link establishment bypass all routine work-order protocols. If an in-catalog action has verified preconditions, Concierge clearance is immediate and execution proceeds without PRWO, queue, assignment-approval, handoff-cycle, or maintenance-window delay.",
+        "out_of_catalog": "Hold only the specific action requiring new privilege, protected/destructive change, uncertain data outcome, or unapproved cost. All safe parallel work continues over the direct emergency channel.",
     },
     "parallel_roles": {
         "concierge": "Incident command; issue scoped real-time clearances/proceed/hold commands; prioritize customer impact; resolve conflicts; publish status.",
@@ -60,11 +60,12 @@ CRITICAL_INCIDENT_MODE = {
         "evolver": "Provide live metrics, capacity forecasts, and recurrence analysis as advisory input only.",
     },
     "execution_rules": [
-        "Start all seven roles concurrently with distinct owned tasks and separate work tables.",
-        "Concierge creates one parent incident and bounded child work orders; independent diagnosis, monitoring, source protection, and test preparation run in parallel.",
+        "Concierge directly activates the six specialist roles concurrently over the emergency command channel; no routine work-order protocol, queue, approval, or handoff is on the activation path.",
+        "Use direct, authenticated, role-scoped task messages and acknowledgements; each specialist records its activity in its own work table. The incident timeline is the shared command record, not a routine work-order queue.",
+        "Concierge maintains one incident command record and directly assigns bounded tasks; do not create routine parent/child work orders for this emergency path. Independent diagnosis, monitoring, source protection, and test preparation run in parallel.",
         "Proceed immediately on verified actions in the pre-approved emergency action catalog and record each clearance and result.",
-        "Maintain a live status cadence with owner, state, impact, next checkpoint, blockers, and evidence freshness.",
-        "Expand workers/workspaces only within pre-approved capacity, cost, security, and lifecycle limits.",
+        "Maintain a live status cadence with role owner, acknowledgement, state, impact, next checkpoint, blockers, and evidence freshness.",
+        "Expand workers/workspaces only within pre-approved capacity, cost, security, and lifecycle limits; direct activation does not authorize new privileges or spending.",
         "Do not represent degraded or fallback knowledge as healthy Matrix service.",
         "Stand down only after verified routing, durable persistence, reconciled receipts, accounted scan coverage, provenance, tenant checks, QA acceptance, and Operations stability.",
     ],
@@ -80,8 +81,8 @@ ROLE_PROFILES = {
         "role": "Master Concierge / chief administrator",
         "mission": "Own user request intake, priority, coordination, and final reporting across GreenCo.",
         "focus": ["request_intake", "task_decomposition", "delegation", "customer_delivery", "system_status_overview", "human_escalation"],
-        "admin_scope": ["view_authorized_system_health", "view_work_order_metadata", "coordinate_registered_agents", "request_bounded_workspace_capacity"],
-        "must_not": ["grant_permissions", "bypass_approval", "read_restricted_payloads_without_authorization", "spend_or_deploy_without_human_approval"],
+        "admin_scope": ["view_authorized_system_health", "view_work_order_metadata", "directly_activate_registered_specialists_for_site_downing_incident", "issue_scoped_emergency_clearances_for_preapproved_actions", "coordinate_registered_agents", "request_bounded_workspace_capacity"],
+        "must_not": ["grant_permissions", "bypass_required_protected_action_approval", "read_restricted_payloads_without_authorization", "spend_or_deploy_without_human_approval"],
     },
     "greenco-concierge-evolution-test": {
         "role": "Concierge Evolution Test / quality and release validation",
