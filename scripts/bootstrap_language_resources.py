@@ -1,28 +1,32 @@
 #!/usr/bin/env python3
-"""Explicit bootstrap for GreenCo Language AI reference resources.
+"""Import language resources into GreenCo's existing shared Knowledge Matrix.
 
-Run against the intended development PostgreSQL database:
-    DATABASE_URL='...' python scripts/bootstrap_language_resources.py
+Run only in the isolated development runtime with its existing DATABASE_URL:
+    python scripts/bootstrap_language_resources.py
 
-This stores Webster as searchable corpus chunks, slang as separate unreviewed
-records, and the compact language-ID model as a database binary artifact.
-It does not install translation models or train model weights.
+Webster is ingested as ordinary, provenance-linked matrix documents/chunks.
+SlangLane is downloaded and staged inside the matrix but remains pending human
+source/quality review, so it is not searchable by agents yet. The fastText
+binary is stored as a versioned model artifact linked to a matrix source.
+No second database, paid API, model training, or production deployment is used.
 """
 from __future__ import annotations
 
 import hashlib
 import json
-import os
 import re
 import sys
 import urllib.request
 from datetime import datetime, timezone
 from typing import Any
 
+import greenco_knowledge_matrix as matrix
+
 MAX_WEBSTER = 45 * 1024 * 1024
 MAX_SLANG = 8 * 1024 * 1024
 MAX_MODEL = 3 * 1024 * 1024
-CHUNK_SIZE = 7000
+MAX_MATRIX_DOCUMENT_CHARS = 1_400_000
+USER_AGENT = "GreenCo-LanguageAI/0.2 shared-knowledge-matrix-import"
 
 SOURCES = {
     "webster": {
@@ -30,24 +34,27 @@ SOURCES = {
         "title": "Webster's Unabridged Dictionary (1913-era text)",
         "url": "https://www.gutenberg.org/cache/epub/29765/pg29765.txt",
         "page": "https://www.gutenberg.org/ebooks/29765",
+        "publisher": "Project Gutenberg",
         "kind": "dictionary_corpus",
-        "license": "Public domain in the United States; retain Project Gutenberg notices",
+        "license": "Public domain in the United States; retain Project Gutenberg notices and verify jurisdiction before redistribution.",
     },
     "slang": {
         "id": "slanglane_open_reference_2026",
         "title": "SlangLane Open Reference Dataset",
         "url": "https://slanglane.com/api/dataset.jsonl",
         "page": "https://slanglane.com/data",
+        "publisher": "SlangLane",
         "kind": "slang_lexicon",
-        "license": "CC BY 4.0 as stated by publisher; attribution required",
+        "license": "Publisher-stated CC BY 4.0; attribution and release metadata must be retained.",
     },
     "lid": {
         "id": "fasttext_lid_176_ftz",
         "title": "fastText lid.176.ftz compact language identifier",
         "url": "https://dl.fbaipublicfiles.com/fasttext/supervised-models/lid.176.ftz",
         "page": "https://fasttext.cc/docs/en/language-identification",
+        "publisher": "fastText / Facebook Research",
         "kind": "language_identifier_model",
-        "license": "CC BY-SA 3.0",
+        "license": "Creative Commons Attribution-ShareAlike 3.0 Unported (CC BY-SA 3.0).",
     },
 }
 
@@ -57,44 +64,43 @@ def digest(data: bytes) -> str:
 
 
 def fetch(url: str, limit: int) -> bytes:
-    req = urllib.request.Request(
-        url, headers={"User-Agent": "GreenCo-LanguageAI/0.1 resource-ingestion"}
-    )
-    with urllib.request.urlopen(req, timeout=45) as response:
+    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    with urllib.request.urlopen(request, timeout=60) as response:
         declared = response.headers.get("Content-Length")
         if declared and int(declared) > limit:
             raise ValueError("Resource exceeds configured download limit")
         data = response.read(limit + 1)
     if not data or len(data) > limit:
         raise ValueError("Empty download or configured download limit exceeded")
-    if data[:100].lstrip().lower().startswith((b"<!doctype", b"<html")):
-        raise ValueError("Source returned an HTML error page, not the expected artifact")
+    if data[:200].lstrip().lower().startswith((b"<!doctype", b"<html")):
+        raise ValueError("Source returned an HTML error page, not the expected resource")
     return data
 
 
-def split_chunks(text: str, limit: int = CHUNK_SIZE) -> list[str]:
-    paragraphs = [p.strip() for p in re.split(r"\n\s*\n", text) if p.strip()]
+def split_documents(content: str, limit: int = MAX_MATRIX_DOCUMENT_CHARS) -> list[str]:
+    """Split a large source into matrix-sized documents without dropping text."""
+    if not content:
+        return []
+    if limit < 1000 or limit > matrix.MAX_DOCUMENT_CHARS:
+        raise ValueError("Document split limit is outside Knowledge Matrix limits")
     output: list[str] = []
-    current = ""
-    for paragraph in paragraphs:
-        while len(paragraph) > limit:
-            if current:
-                output.append(current)
-                current = ""
-            output.append(paragraph[:limit])
-            paragraph = paragraph[limit:]
-        candidate = (current + "\n\n" + paragraph).strip() if current else paragraph
-        if len(candidate) > limit and current:
-            output.append(current)
-            current = paragraph
-        else:
-            current = candidate
-    if current:
-        output.append(current)
+    start = 0
+    while start < len(content):
+        end = min(start + limit, len(content))
+        if end < len(content):
+            boundary = content.rfind("\n", start + limit // 2, end)
+            if boundary > start:
+                end = boundary + 1
+        if end <= start:
+            raise ValueError("Unable to make forward progress while splitting source")
+        output.append(content[start:end])
+        start = end
+    if "".join(output) != content:
+        raise AssertionError("Document splitting did not preserve the source text")
     return output
 
 
-def normalize_slang(item: dict[str, Any]) -> dict[str, str] | None:
+def normalize_slang(item: dict[str, Any]) -> dict[str, Any] | None:
     term = item.get("term") or item.get("name") or item.get("slug") or item.get("word")
     definition = item.get("summary") or item.get("definition") or item.get("description") or item.get("meaning")
     if not isinstance(term, str) or not term.strip():
@@ -107,176 +113,223 @@ def normalize_slang(item: dict[str, Any]) -> dict[str, str] | None:
     return {
         "term": term.strip()[:240],
         "definition": definition.strip()[:6000],
-        "aliases": json.dumps([str(x)[:240] for x in aliases[:100]], ensure_ascii=False),
+        "aliases": [str(value)[:240] for value in aliases[:100]],
         "category": str(item.get("category") or "")[:120],
         "register": str(item.get("register") or "")[:120],
         "maturity": str(item.get("maturity") or "")[:80],
         "region": str(item.get("region") or item.get("regions") or "")[:240],
         "checked_date": str(item.get("checked_date") or "")[:40],
-        "source_record": json.dumps(item, ensure_ascii=False)[:12000],
     }
 
 
-def parse_slang(data: bytes) -> list[dict[str, str]]:
+def parse_slang(data: bytes) -> list[dict[str, Any]]:
     records = []
-    for line in data.decode("utf-8-sig").splitlines():
+    for line_number, line in enumerate(data.decode("utf-8-sig").splitlines(), start=1):
         if not line.strip():
             continue
-        value = json.loads(line)
-        if isinstance(value, dict):
-            normalized = normalize_slang(value)
-            if normalized:
-                records.append(normalized)
+        try:
+            value = json.loads(line)
+        except json.JSONDecodeError as error:
+            raise ValueError(f"Slang JSONL is malformed on line {line_number}") from error
+        if not isinstance(value, dict):
+            raise ValueError(f"Slang JSONL line {line_number} is not an object")
+        normalized = normalize_slang(value)
+        if normalized:
+            records.append(normalized)
+    if not records:
+        raise ValueError("Slang dataset contained no usable dictionary entries")
     return records
 
 
-def database():
-    url = os.environ.get("DATABASE_URL")
-    if not url:
-        raise RuntimeError("DATABASE_URL is required; no database changes were made")
-    import psycopg
-    return psycopg.connect(url, connect_timeout=10)
+def source_version(data: bytes) -> str:
+    return "sha256:" + digest(data)[:20]
 
 
-def create_schema(conn) -> None:
-    sql = [
-        """CREATE TABLE IF NOT EXISTS language_resource_registry (
-        resource_id TEXT PRIMARY KEY, title TEXT NOT NULL, resource_kind TEXT NOT NULL,
-        source_url TEXT NOT NULL, source_page TEXT NOT NULL, license TEXT NOT NULL,
-        sha256 TEXT NOT NULL, byte_count BIGINT NOT NULL, record_count BIGINT NOT NULL DEFAULT 0,
-        imported_at TIMESTAMPTZ NOT NULL, status TEXT NOT NULL, notes TEXT NOT NULL DEFAULT '')""",
-        """CREATE TABLE IF NOT EXISTS language_corpus_chunks (
-        resource_id TEXT NOT NULL REFERENCES language_resource_registry(resource_id) ON DELETE CASCADE,
-        chunk_index INTEGER NOT NULL, content TEXT NOT NULL,
-        PRIMARY KEY(resource_id, chunk_index))""",
-        """CREATE INDEX IF NOT EXISTS language_corpus_chunks_search_idx
-        ON language_corpus_chunks USING GIN(to_tsvector('english', content))""",
-        """CREATE TABLE IF NOT EXISTS language_slang_entries (
-        resource_id TEXT NOT NULL REFERENCES language_resource_registry(resource_id) ON DELETE CASCADE,
-        term_key TEXT NOT NULL, term TEXT NOT NULL, definition TEXT NOT NULL,
-        aliases JSONB NOT NULL DEFAULT '[]'::jsonb, category TEXT NOT NULL DEFAULT '',
-        register_label TEXT NOT NULL DEFAULT '', maturity TEXT NOT NULL DEFAULT '',
-        region TEXT NOT NULL DEFAULT '', checked_date TEXT NOT NULL DEFAULT '',
-        source_record JSONB NOT NULL DEFAULT '{}'::jsonb,
-        review_status TEXT NOT NULL DEFAULT 'unreviewed',
-        PRIMARY KEY(resource_id, term_key))""",
-        """CREATE INDEX IF NOT EXISTS language_slang_entries_term_idx
-        ON language_slang_entries(lower(term))""",
-        """CREATE TABLE IF NOT EXISTS language_model_artifacts (
-        resource_id TEXT PRIMARY KEY REFERENCES language_resource_registry(resource_id) ON DELETE CASCADE,
-        model_format TEXT NOT NULL, artifact BYTEA NOT NULL, sha256 TEXT NOT NULL,
-        language_count INTEGER NOT NULL, license TEXT NOT NULL)""",
-    ]
-    with conn.cursor() as cur:
-        for statement in sql:
-            cur.execute(statement)
-    conn.commit()
+def register_matrix_source(key: str, data: bytes, *, review_status: str,
+                           license_status: str, extra: dict[str, Any] | None = None) -> dict:
+    source = SOURCES[key]
+    metadata = {
+        "resource_id": source["id"],
+        "resource_kind": source["kind"],
+        "sha256": digest(data),
+        "byte_count": len(data),
+        "retrieved_at": datetime.now(timezone.utc).isoformat(),
+        "ingestion_pipeline": "greenco-language-matrix-bootstrap/0.2",
+        **(extra or {}),
+    }
+    return matrix.register_source(
+        canonical_url=source["url"],
+        title=source["title"],
+        publisher=source["publisher"],
+        source_type=source["kind"],
+        authority_level="community" if key == "slang" else "secondary",
+        version_label=source_version(data),
+        license_status=license_status,
+        review_status=review_status,
+        metadata=metadata,
+    )
 
 
-def register(conn, source: dict[str, str], data: bytes, count: int, status: str, notes: str) -> None:
-    with conn.cursor() as cur:
-        cur.execute(
-            """INSERT INTO language_resource_registry
-            (resource_id,title,resource_kind,source_url,source_page,license,sha256,
-             byte_count,record_count,imported_at,status,notes)
-            VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
-            ON CONFLICT(resource_id) DO UPDATE SET title=EXCLUDED.title,
-             source_url=EXCLUDED.source_url, source_page=EXCLUDED.source_page,
-             license=EXCLUDED.license, sha256=EXCLUDED.sha256, byte_count=EXCLUDED.byte_count,
-             record_count=EXCLUDED.record_count, imported_at=EXCLUDED.imported_at,
-             status=EXCLUDED.status, notes=EXCLUDED.notes""",
-            (source["id"], source["title"], source["kind"], source["url"], source["page"],
-             source["license"], digest(data), len(data), count, datetime.now(timezone.utc),
-             status, notes),
+def ensure_matrix_resource_tables() -> None:
+    """Add resource-specific artifact/staging tables inside the shared matrix DB."""
+    matrix.ensure_schema()
+    with matrix.database.connection() as conn:
+        conn.execute(
+            """CREATE TABLE IF NOT EXISTS knowledge_model_artifacts (
+                source_id UUID PRIMARY KEY REFERENCES knowledge_sources(source_id) ON DELETE RESTRICT,
+                model_format VARCHAR(80) NOT NULL,
+                artifact BYTEA NOT NULL,
+                sha256 CHAR(64) NOT NULL,
+                language_count INTEGER NOT NULL,
+                license_text TEXT NOT NULL,
+                metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            )"""
+        )
+        conn.execute(
+            """CREATE TABLE IF NOT EXISTS knowledge_resource_staging (
+                source_id UUID PRIMARY KEY REFERENCES knowledge_sources(source_id) ON DELETE RESTRICT,
+                resource_format VARCHAR(80) NOT NULL,
+                raw_content BYTEA NOT NULL,
+                content_sha256 CHAR(64) NOT NULL,
+                record_count INTEGER NOT NULL DEFAULT 0,
+                review_state VARCHAR(24) NOT NULL DEFAULT 'awaiting_review'
+                    CHECK (review_state IN ('awaiting_review','approved','rejected')),
+                metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            )"""
+        )
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS knowledge_resource_staging_review_idx ON knowledge_resource_staging(review_state, created_at)"
         )
 
 
-def ingest_webster(conn, data: bytes) -> int:
-    source = SOURCES["webster"]
-    chunks = split_chunks(data.decode("utf-8-sig", errors="replace"))
-    register(conn, source, data, len(chunks), "importing",
-             "Historical searchable corpus; source text stored as chunks, not modern normalized headword records.")
-    with conn.cursor() as cur:
-        cur.execute("DELETE FROM language_corpus_chunks WHERE resource_id=%s", (source["id"],))
-        for index, chunk in enumerate(chunks):
-            cur.execute(
-                "INSERT INTO language_corpus_chunks(resource_id,chunk_index,content) VALUES (%s,%s,%s)",
-                (source["id"], index, chunk),
-            )
-    register(conn, source, data, len(chunks), "imported",
-             "Historical searchable corpus; source text stored as chunks, not modern normalized headword records.")
-    conn.commit()
-    return len(chunks)
+def ingest_webster(data: bytes) -> dict[str, Any]:
+    text = data.decode("utf-8-sig")
+    pieces = split_documents(text)
+    source = register_matrix_source(
+        "webster", data, review_status="approved", license_status="public_domain",
+        extra={"historical_reference": True, "jurisdiction_note": "Public domain in the United States; verify before redistribution elsewhere."},
+    )
+    documents = []
+    for index, piece in enumerate(pieces):
+        result = matrix.ingest_document(
+            source["source_id"], piece,
+            title=f"{SOURCES['webster']['title']} — segment {index + 1}",
+            language_code="en",
+            metadata={
+                "resource_id": SOURCES["webster"]["id"],
+                "segment_index": index,
+                "segment_count": len(pieces),
+                "source_sha256": digest(data),
+                "historical_reference": True,
+            },
+        )
+        documents.append(result)
+    return {
+        "source_id": source["source_id"],
+        "documents": len(documents),
+        "chunks": sum(item["chunks_added"] for item in documents),
+        "characters": len(text),
+        "sha256": digest(data),
+    }
 
 
-def ingest_slang(conn, data: bytes) -> int:
-    source = SOURCES["slang"]
+def stage_slang(data: bytes) -> dict[str, Any]:
     entries = parse_slang(data)
-    register(conn, source, data, len(entries), "importing",
-             "Publisher-stated CC BY 4.0 corpus; all slang entries remain unreviewed and contextual.")
-    with conn.cursor() as cur:
-        cur.execute("DELETE FROM language_slang_entries WHERE resource_id=%s", (source["id"],))
-        for entry in entries:
-            key = re.sub(r"\s+", " ", entry["term"].casefold()).strip()
-            cur.execute(
-                """INSERT INTO language_slang_entries
-                (resource_id,term_key,term,definition,aliases,category,register_label,
-                 maturity,region,checked_date,source_record,review_status)
-                VALUES (%s,%s,%s,%s,%s::jsonb,%s,%s,%s,%s,%s,%s::jsonb,'unreviewed')""",
-                (source["id"], key, entry["term"], entry["definition"], entry["aliases"],
-                 entry["category"], entry["register"], entry["maturity"], entry["region"],
-                 entry["checked_date"], entry["source_record"]),
-            )
-    register(conn, source, data, len(entries), "imported_unreviewed",
-             "Publisher-stated CC BY 4.0 corpus; all slang entries remain unreviewed and contextual.")
-    conn.commit()
-    return len(entries)
-
-
-def ingest_lid(conn, data: bytes) -> str:
-    source = SOURCES["lid"]
-    checksum = digest(data)
-    register(conn, source, data, 1, "importing",
-             "Compact 176-language identification model. It detects language; it does not translate.")
-    with conn.cursor() as cur:
-        cur.execute(
-            """INSERT INTO language_model_artifacts
-            (resource_id,model_format,artifact,sha256,language_count,license)
-            VALUES (%s,'fasttext-ftz',%s,%s,176,%s)
-            ON CONFLICT(resource_id) DO UPDATE SET artifact=EXCLUDED.artifact,
-            sha256=EXCLUDED.sha256, language_count=EXCLUDED.language_count,
-            license=EXCLUDED.license""",
-            (source["id"], data, checksum, source["license"]),
+    source = register_matrix_source(
+        "slang", data, review_status="pending", license_status="approved_storage",
+        extra={
+            "publisher_stated_license": "CC BY 4.0",
+            "release": "daily-2026-12-05",
+            "entry_count": len(entries),
+            "review_required": True,
+            "attribution": "SlangLane — Internet English, decoded. Summary dataset, release daily-2026-12-05. CC BY 4.0. https://slanglane.com",
+        },
+    )
+    with matrix.database.connection() as conn:
+        conn.execute(
+            """INSERT INTO knowledge_resource_staging
+               (source_id,resource_format,raw_content,content_sha256,record_count,
+                review_state,metadata)
+               VALUES (%s::uuid,'jsonl',%s,%s,%s,'awaiting_review',%s::jsonb)
+               ON CONFLICT(source_id) DO UPDATE SET
+                 raw_content=EXCLUDED.raw_content,
+                 content_sha256=EXCLUDED.content_sha256,
+                 record_count=EXCLUDED.record_count,
+                 review_state='awaiting_review',
+                 metadata=EXCLUDED.metadata,
+                 updated_at=NOW()""",
+            (
+                source["source_id"], data, digest(data), len(entries),
+                json.dumps({
+                    "resource_id": SOURCES["slang"]["id"],
+                    "publisher_stated_license": "CC BY 4.0",
+                    "release": "daily-2026-12-05",
+                    "entry_count": len(entries),
+                    "attribution": "SlangLane — Internet English, decoded. Summary dataset, release daily-2026-12-05. CC BY 4.0. https://slanglane.com",
+                }),
+            ),
         )
-    register(conn, source, data, 1, "imported",
-             "Compact 176-language identification model. It detects language; it does not translate.")
-    conn.commit()
-    return checksum
+    return {
+        "source_id": source["source_id"],
+        "entries_validated": len(entries),
+        "review_state": "awaiting_review",
+        "searchable_by_agents": False,
+        "sha256": digest(data),
+    }
+
+
+def ingest_language_identifier(data: bytes) -> dict[str, Any]:
+    checksum = digest(data)
+    source = register_matrix_source(
+        "lid", data, review_status="approved", license_status="approved_storage",
+        extra={"language_count": 176, "model_format": "fasttext-ftz"},
+    )
+    with matrix.database.connection() as conn:
+        conn.execute(
+            """INSERT INTO knowledge_model_artifacts
+               (source_id,model_format,artifact,sha256,language_count,license_text,metadata)
+               VALUES (%s::uuid,'fasttext-ftz',%s,%s,176,%s,%s::jsonb)
+               ON CONFLICT(source_id) DO UPDATE SET
+                 artifact=EXCLUDED.artifact,sha256=EXCLUDED.sha256,
+                 language_count=EXCLUDED.language_count,license_text=EXCLUDED.license_text,
+                 metadata=EXCLUDED.metadata,updated_at=NOW()""",
+            (
+                source["source_id"], data, checksum, SOURCES["lid"]["license"],
+                json.dumps({"resource_id": SOURCES["lid"]["id"], "model_page": SOURCES["lid"]["page"]}),
+            ),
+        )
+    return {"source_id": source["source_id"], "sha256": checksum, "bytes": len(data), "languages": 176}
 
 
 def main() -> int:
-    print("Downloading Webster, slang reference data and compact language identifier...")
+    print("Preparing shared GreenCo Knowledge Matrix resource import...")
     webster = fetch(SOURCES["webster"]["url"], MAX_WEBSTER)
     slang = fetch(SOURCES["slang"]["url"], MAX_SLANG)
     model = fetch(SOURCES["lid"]["url"], MAX_MODEL)
-    print(f"Downloaded {len(webster):,} + {len(slang):,} + {len(model):,} bytes.")
-    conn = database()
-    try:
-        create_schema(conn)
-        chunks = ingest_webster(conn, webster)
-        slang_count = ingest_slang(conn, slang)
-        model_hash = ingest_lid(conn, model)
-    finally:
-        conn.close()
+    slang_records = parse_slang(slang)
+    print(
+        f"Downloads verified: Webster {len(webster):,} bytes; "
+        f"SlangLane {len(slang_records):,} valid entries; fastText {len(model):,} bytes."
+    )
+    ensure_matrix_resource_tables()
+    webster_result = ingest_webster(webster)
+    slang_result = stage_slang(slang)
+    model_result = ingest_language_identifier(model)
+    status = matrix.matrix_status()
     print(json.dumps({
-        "status": "imported",
-        "webster_searchable_chunks": chunks,
-        "slang_entries_unreviewed": slang_count,
-        "language_identifier": "fastText lid.176.ftz",
-        "language_identifier_sha256": model_hash,
+        "status": "matrix_import_completed",
+        "webster": webster_result,
+        "slang": slang_result,
+        "language_identifier": model_result,
+        "knowledge_matrix": status,
         "translation_engine": "not installed",
-        "paid_services_or_model_training": False
-    }, indent=2))
+        "paid_services_or_model_training": False,
+        "production_changed": False,
+    }, indent=2, default=str))
     return 0
 
 
@@ -284,5 +337,5 @@ if __name__ == "__main__":
     try:
         raise SystemExit(main())
     except Exception as error:
-        print(f"Language resource bootstrap failed: {error}", file=sys.stderr)
+        print(f"Language resource import failed: {type(error).__name__}: {error}", file=sys.stderr)
         raise
