@@ -89,8 +89,8 @@ class AdaptiveCoordinatorTests(unittest.TestCase):
         c.activate_worker("code-3")
         tasks = [c.enqueue(spec(f"task-{i}"))[0] for i in range(4)]
         claimed = [c.claim(wid) for wid in ("code-1", "code-2", "code-3")]
-        self.assertEqual(sum(x is not None for x in claimed), 2)
-        self.assertEqual(sum(t.state == TaskState.RUNNING for t in tasks), 2)
+        self.assertEqual(sum(x is not None for x in claimed), 3)
+        self.assertEqual(sum(t.state == TaskState.RUNNING for t in tasks), 3)
 
     def test_resource_key_prevents_conflicting_parallel_claims(self):
         c = self.coordinator
