@@ -245,3 +245,54 @@ def review_source(payload):
             "machine_validation_required": True
         },
     }
+
+def diagnose_runtime_failure(payload):
+    """Convert bounded runtime evidence into a coding-AI diagnosis and repair handoff.
+
+    This is diagnostic assistance only: it does not read repositories, modify code,
+    execute commands, or authorize a deployment.
+    """
+    if not isinstance(payload, dict) or payload.get("operation") != "diagnose_and_propose_repair":
+        raise FixCodingRequestError("A supported runtime diagnosis request is required.")
+    worker = payload.get("worker") or {}
+    if not isinstance(worker, dict):
+        raise FixCodingRequestError("worker evidence must be an object.")
+    worker_id = _clean(worker.get("worker_id"), "worker_id", 180, required=True)
+    error_code = _clean(worker.get("last_error_code"), "last_error_code", 80)
+    state = _clean(worker.get("state"), "state", 16)
+    work_order_id = _clean(worker.get("last_work_order_id"), "last_work_order_id", 80)
+    if not error_code and state != "paused":
+        raise FixCodingRequestError("A runtime error code or paused worker state is required.")
+    likely_causes = {
+        "TimeoutError": ["adapter execution exceeded its expected time", "dependency or network latency", "insufficient worker capacity"],
+        "ConnectionError": ["database or service connectivity interruption", "DNS or TLS configuration", "remote dependency unavailable"],
+        "RuntimeError": ["application invariant or adapter failure", "unhandled runtime condition", "stale or inconsistent worker state"],
+        "KeyError": ["unexpected payload shape", "missing required adapter field", "schema/version mismatch"],
+        "ValueError": ["invalid work-order data", "configuration or serialization mismatch"],
+    }
+    cause = next((name for name in likely_causes if error_code.endswith(name)), None)
+    return {
+        "kind": "greenco_fix_coding_runtime_diagnosis",
+        "status": "diagnosis_prepared",
+        "worker_id": worker_id,
+        "work_order_id": work_order_id or None,
+        "error_code": error_code or "worker_paused_without_error_code",
+        "state": state,
+        "likely_causes": likely_causes.get(cause, [
+            "inspect the worker's sanitized exception trace and last checkpoint",
+            "verify adapter input schema and dependency health",
+            "reproduce the failure in an isolated test before proposing a patch"
+        ]),
+        "coding_handoff": {
+            "recipient": "program_creation_ai",
+            "task": "investigate_runtime_defect_and_propose_reversible_patch",
+            "evidence": {"worker_id": worker_id, "work_order_id": work_order_id or None,
+                         "error_code": error_code or None, "state": state},
+            "required_outputs": ["root_cause", "complete_patch_proposal", "regression_test", "rollback_plan"],
+            "execution_authorized": False,
+            "deployment_authorized": False,
+        },
+        "controls": {"source_modified": False, "commands_executed": False,
+                     "production_changed": False, "approval_required_for_patch": True},
+    }
+
