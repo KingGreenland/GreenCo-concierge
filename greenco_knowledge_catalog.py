@@ -361,7 +361,10 @@ def scan_files() -> dict:
     for root in MANAGED_ROOTS:
         if root.exists():
             candidates.extend(p for p in root.rglob("*") if p.is_file())
-    candidates = sorted(candidates)[:MAX_SCAN_FILES]
+    candidates = sorted(candidates)
+    scan_truncated = len(candidates) > MAX_SCAN_FILES
+    candidates = candidates[:MAX_SCAN_FILES]
+    stats["scan_truncated"] = scan_truncated
     with database.connection() as conn:
         for path in candidates:
             rel = path.relative_to(ROOT).as_posix()
@@ -386,7 +389,7 @@ def scan_files() -> dict:
                     "ON CONFLICT(relative_path) DO UPDATE SET file_name=EXCLUDED.file_name,file_kind=EXCLUDED.file_kind,"
                     "sha256=EXCLUDED.sha256,size_bytes=EXCLUDED.size_bytes,modified_at=EXCLUDED.modified_at,"
                     "file_status=EXCLUDED.file_status,last_seen_at=NOW()",
-                    (file_id, rel, path.name, kind, digest, len(raw), stat.st_mtime, status),
+                    (file_id, rel, path.name, kind, digest, stat.st_size, stat.st_mtime, status),
                 )
                 doc = conn.execute(
                     "SELECT document_id::text AS document_id FROM knowledge_documents "
@@ -407,12 +410,16 @@ def scan_files() -> dict:
                     stats["new_or_updated"] += 1
             except (OSError, ValueError) as exc:
                 stats["errors"].append({"path": rel, "error": type(exc).__name__})
-        # Mark missing only inside the managed roots; never delete or move anything.
-        registered = conn.execute("SELECT file_id::text AS file_id,relative_path FROM knowledge_file_registry").fetchall()
-        for row in registered:
-            if any(row["relative_path"].startswith(root.relative_to(ROOT).as_posix() + "/") for root in MANAGED_ROOTS) and row["relative_path"] not in seen:
-                conn.execute("UPDATE knowledge_file_registry SET file_status='missing' WHERE file_id=%s::uuid", (row["file_id"],))
-                _event(conn, "file_missing", row["relative_path"], {}, "warning")
+        # Mark missing only after a complete scan. A capped/partial scan must
+        # never mislabel files beyond the cap as deleted or missing.
+        if not scan_truncated:
+            registered = conn.execute("SELECT file_id::text AS file_id,relative_path FROM knowledge_file_registry").fetchall()
+            for row in registered:
+                if any(row["relative_path"].startswith(root.relative_to(ROOT).as_posix() + "/") for root in MANAGED_ROOTS) and row["relative_path"] not in seen:
+                    conn.execute("UPDATE knowledge_file_registry SET file_status='missing' WHERE file_id=%s::uuid", (row["file_id"],))
+                    _event(conn, "file_missing", row["relative_path"], {}, "warning")
+        else:
+            stats["missing_marking_skipped"] = True
         # Recompute duplicate flags from the current scan so changed files can recover.
         conn.execute("UPDATE knowledge_file_registry SET file_status='indexed',duplicate_of=NULL WHERE file_status='duplicate'")
         duplicates = conn.execute(
