@@ -241,6 +241,25 @@ def flush_pending_events(limit: int = 100) -> int:
         raise IncidentRecorderError("limit must be between 1 and 500.")
     ensure_schema()
     moved = 0
+    with _LOCAL_EVENT_LOCK:
+        local_pending = list(_LOCAL_EVENT_CHECKPOINTS)
+    if local_pending:
+        with database.connection() as conn:
+            for event in local_pending:
+                conn.execute("""
+                    INSERT INTO greenco_incident_event_outbox (
+                        event_id,incident_id,idempotency_key,event_type,actor_id,
+                        actor_role,target_ai_id,target_role,payload
+                    ) VALUES (%s::uuid,%s::uuid,%s,%s,%s,%s,%s,%s,%s::jsonb)
+                    ON CONFLICT (incident_id,idempotency_key) DO NOTHING
+                """, (event["event_id"],event["incident_id"],event["idempotency_key"],
+                      event["event_type"],event["actor_id"],event["actor_role"],
+                      event["target_ai_id"],event["target_role"],_json(event["payload"])))
+        local_ids = {event["event_id"] for event in local_pending}
+        with _LOCAL_EVENT_LOCK:
+            _LOCAL_EVENT_CHECKPOINTS[:] = [
+                event for event in _LOCAL_EVENT_CHECKPOINTS if event["event_id"] not in local_ids
+            ]
     with database.connection() as conn:
         rows = conn.execute("""
             SELECT event_id::text AS event_id,incident_id::text AS incident_id,
@@ -558,6 +577,8 @@ def stand_down_incident(*, incident_id: str, final_report: dict, closed_by: str)
             {"final_report":final_report,"specialist_states":states},
             "stand-down:" + incident_id
         )
+        if event_status == "local_checkpoint_full":
+            raise IncidentRecorderError("Stand-down held because the local event checkpoint is full.")
     result = get_incident(incident_id)
     result["stand_down_event_persistence"] = event_status
     return result
