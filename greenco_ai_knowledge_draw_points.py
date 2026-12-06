@@ -136,7 +136,7 @@ def draw_point_for(ai_id: str, *, include_operating_contract: bool = False) -> d
     return result
 
 
-@greenco_ai_logic_framework.with_operating_contract("greenco-dynamic-knowledge-draw")
+@greenco_ai_logic_framework.with_operating_contract("greenco-librarian")
 def get_agent_knowledge(ai_id: str, task: str, *, limit: int = 5,
                         jurisdiction_code: str | None = None) -> dict:
     """Fetch bounded excerpts for an AI's draw point, with local fallback."""
