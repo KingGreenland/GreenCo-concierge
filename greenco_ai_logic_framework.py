@@ -10,7 +10,7 @@ from __future__ import annotations
 from copy import deepcopy
 from typing import Any
 
-VERSION = "greenco-universal-ai-logic/1.1.0"
+VERSION = "greenco-universal-ai-logic/1.2.0"
 
 UNIVERSAL_STAGES = [
     {"number": 1, "name": "receive", "requirement": "Understand the request, authority, intended outcome, and restrictions."},
@@ -366,8 +366,43 @@ FIND_ME_DATABASE_CONTRACT = {
     "authority_boundary": "This is an operating contract, not a database connection, credential, network route, IAM grant, or proof of deployed runtime behavior. Owner confirmation of the exact Find Me database and isolated connection is required before database integration or migration.",
 }
 
+def _emergency_activation_marker(activation: dict[str, Any] | None) -> dict[str, Any]:
+    """Return an auditable marker; emergency procedures are inactive by default.
+
+    This marker records a validated activation assertion. It is not an
+    authentication token, permission grant, or substitute for runtime checks.
+    """
+    inactive = {
+        "state": "INACTIVE",
+        "marker": "EMERGENCY_PROCEDURES_INACTIVE",
+        "visible_marker": False,
+        "reason": "Emergency procedures are reference-only unless a fresh qualifying incident is explicitly activated.",
+    }
+    if activation is None:
+        return inactive
+    if not isinstance(activation, dict):
+        raise ValueError("emergency_activation must be a mapping.")
+    required = ("incident_id", "trigger", "trigger_evidence_ref", "activated_at", "commander_id")
+    if any(not isinstance(activation.get(key), str) or not activation[key].strip() for key in required):
+        raise ValueError("Emergency activation requires incident_id, trigger, trigger_evidence_ref, activated_at, and commander_id.")
+    if activation["trigger"] != "SITE_DOWNING_CRITICAL":
+        raise ValueError("Emergency activation trigger is not a recognized critical trigger.")
+    return {
+        "state": "ACTIVE",
+        "marker": "EMERGENCY_PROCEDURES_ACTIVE",
+        "visible_marker": True,
+        "incident_id": activation["incident_id"][:160],
+        "trigger": activation["trigger"],
+        "trigger_evidence_ref": activation["trigger_evidence_ref"][:500],
+        "activated_at": activation["activated_at"][:80],
+        "commander_id": activation["commander_id"][:160],
+        "note": "Marker denotes recorded activation only; every action still requires runtime authorization and its own scoped clearance.",
+    }
+
+
 def build_operating_contract(ai_id: str, *, role_name: str | None = None,
-                             role_description: str | None = None) -> dict[str, Any]:
+                             role_description: str | None = None,
+                             emergency_activation: dict[str, Any] | None = None) -> dict[str, Any]:
     """Build a detached universal + role-specific operating contract."""
     if not isinstance(ai_id, str) or not ai_id.strip() or len(ai_id) > 160:
         raise ValueError("ai_id must be non-empty text of at most 160 characters.")
@@ -376,6 +411,8 @@ def build_operating_contract(ai_id: str, *, role_name: str | None = None,
         profile["role"] = role_name[:160]
     if role_description and isinstance(role_description, str):
         profile["mission"] = role_description[:500]
+    incident_mode = deepcopy(CRITICAL_INCIDENT_MODE)
+    incident_mode["activation_marker"] = _emergency_activation_marker(emergency_activation)
     return {
         "framework_version": VERSION,
         "ai_id": ai_id,
@@ -386,7 +423,7 @@ def build_operating_contract(ai_id: str, *, role_name: str | None = None,
         "universal_sight": deepcopy(UNIVERSAL_SIGHT),
         "find_me_database": deepcopy(FIND_ME_DATABASE_CONTRACT),
         "stop_and_continuity": deepcopy(UNIVERSAL_STOP_AND_CONTINUITY),
-        "critical_incident_mode": deepcopy(CRITICAL_INCIDENT_MODE),
+        "critical_incident_mode": incident_mode,
         "incident_history_lifecycle": deepcopy(INCIDENT_HISTORY_LIFECYCLE),
         "safety_role_profile": deepcopy(
             SAFETY_ROLE_PROFILES.get(
