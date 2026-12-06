@@ -620,6 +620,9 @@ def _run_cycle_logic_assessment() -> dict:
     }
 
 
+import greenco_ai_logic_framework
+
+@greenco_ai_logic_framework.with_operating_contract("greenco-program-evolution-ai")
 def run_cycle() -> dict:
     ensure_schema()
     cycle_id = str(uuid.uuid4())
