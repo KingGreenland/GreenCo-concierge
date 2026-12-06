@@ -533,6 +533,28 @@ class PostgresWorkOrderStore:
             """, (service, service, limit)).fetchall()
         return [dict(row) for row in rows]
 
+    def recent_evolution_handoffs(self, limit: int = 5) -> list[dict]:
+        """Return bounded Evolver handoff evidence and any completed Master determinations."""
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 20:
+            raise WorkOrderError("limit must be between 1 and 20.")
+        with database.connection() as conn:
+            rows = conn.execute("""
+                SELECT work_order_id::text AS work_order_id, status,
+                       created_at::text AS created_at, updated_at::text AS updated_at,
+                       payload->'packet' AS packet,
+                       result->'master_directives' AS master_directives,
+                       result->>'completion_kind' AS completion_kind,
+                       last_error_code
+                FROM concierge_work_orders
+                WHERE payload->>'operation' IN (
+                    'evolution_cycle_advisory_handoff',
+                    'evolution_startup_advisory_handoff'
+                )
+                ORDER BY created_at DESC
+                LIMIT %s
+            """, (limit,)).fetchall()
+        return [dict(row) for row in rows]
+
     def metrics(self) -> dict:
         with database.connection() as conn:
             counts = conn.execute("""
