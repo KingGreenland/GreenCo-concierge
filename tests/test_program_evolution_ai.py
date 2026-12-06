@@ -25,6 +25,18 @@ class ProgramEvolutionAITests(unittest.TestCase):
             with patch.object(evolution.database, "database_url", return_value=""):
                 self.assertFalse(evolution._enabled())
 
+    def test_evolver_start_is_blocked_by_founder_hold(self):
+        with patch.dict(os.environ, {"GREENCO_PROGRAM_EVOLUTION_ENABLED": "true",
+                                    "RENDER_SERVICE_ID": evolution.SERVICE_ID}, clear=True):
+            with patch.object(evolution.database, "database_url", return_value="postgresql://test"):
+                with patch("founder_runtime_guard.ensure_schema"), patch(
+                    "founder_runtime_guard.assert_execution_allowed",
+                    side_effect=RuntimeError("held")
+                ):
+                    result = evolution.start()
+        self.assertFalse(result["started"])
+        self.assertIn("founder runtime control", result["reason"])
+
     def test_network_report_lists_missing_names_not_secret_values(self):
         secret = "do-not-disclose-this-secret"
         with patch.dict(os.environ, {"DATABASE_URL": "postgresql://user:" + secret + "@host/db"}, clear=True):
