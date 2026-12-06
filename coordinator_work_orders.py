@@ -697,10 +697,15 @@ class CoordinatorWorker:
         totals = {"claimed": 0, "completed": 0, "retried": 0, "dead_lettered": 0, "unhandled": 0}
         if not domains:
             return totals
+        import founder_runtime_guard
+        # Durable founder HOLD is checked before every batch. Missing/unavailable
+        # control state blocks claims rather than allowing the worker to proceed.
+        founder_runtime_guard.assert_execution_allowed()
         jobs = []
         # Claim with SKIP LOCKED before dispatch so a retry cannot be reclaimed
         # repeatedly in the same polling cycle. Multiple worker processes remain safe.
         for _ in range(min(batch_size, self.max_concurrency)):
+            founder_runtime_guard.assert_execution_allowed()
             capabilities_by_domain = {
                 domain: sorted(self.adapter_capabilities.get(domain, set()))
                 for domain in domains
