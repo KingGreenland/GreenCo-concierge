@@ -236,6 +236,8 @@ def ingest_slang(conn, data: bytes) -> int:
 def ingest_lid(conn, data: bytes) -> str:
     source = SOURCES["lid"]
     checksum = digest(data)
+    register(conn, source, data, 1, "importing",
+             "Compact 176-language identification model. It detects language; it does not translate.")
     with conn.cursor() as cur:
         cur.execute(
             """INSERT INTO language_model_artifacts
