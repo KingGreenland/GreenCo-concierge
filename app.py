@@ -1412,6 +1412,7 @@ class Handler(BaseHTTPRequestHandler):
                     coordinator_work_orders.initialize()
                     store = coordinator_work_orders.PostgresWorkOrderStore()
                     metrics = store.metrics()
+                    runtime_service_id = os.environ.get("RENDER_SERVICE_ID") or os.environ.get("RENDER_SERVICE_NAME")
                     self.json_response(200, {
                         "queue": metrics,
                         "persistence": "postgres",
@@ -1420,8 +1421,8 @@ class Handler(BaseHTTPRequestHandler):
                             "in_process_poller_enabled_by_environment": _COORDINATOR_WORKER_ENABLED.is_set(),
                         },
                         "coordinator_control": coordinator_worker_control_status(),
-                        "runtime_monitor": store.runtime_status(),
-                        "recent_runtime_events": store.runtime_events(limit=20),
+                        "runtime_monitor": store.runtime_status(service_id=runtime_service_id),
+                        "recent_runtime_events": store.runtime_events(limit=20, service_id=runtime_service_id),
                         "federation_worker": central_federation_worker.capability_report(),
                     })
                 except Exception:
