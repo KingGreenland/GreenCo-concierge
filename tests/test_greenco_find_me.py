@@ -80,5 +80,98 @@ class FindMeProfileTests(unittest.TestCase):
         register.assert_not_called()
 
 
+@unittest.skipUnless(
+    directory.configuration_status()["configured"],
+    "Dedicated Find Me database is not configured for this test run",
+)
+class FindMePostgresAcceptanceTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        directory.ensure_schema()
+
+    def setUp(self):
+        import uuid
+        self.ai_id = "greenco-findme-test-" + uuid.uuid4().hex
+        self.service_id = "srv-findme-acceptance"
+        self.tenant = "greenco-findme-acceptance"
+        self.channel = "internal-findme-acceptance"
+
+    def test_register_heartbeat_discover_and_revoke(self):
+        created = directory.register_agent(
+            ai_id=self.ai_id,
+            display_name="Find Me Acceptance Worker",
+            role_name="Acceptance Worker",
+            module_ref="tests/test_greenco_find_me.py",
+            service_id=self.service_id,
+            tenant_scope=self.tenant,
+            approved_channel_id=self.channel,
+            declared_capabilities=["acceptance_test"],
+        )
+        self.assertTrue(created["created"])
+        heartbeat = directory.record_heartbeat(
+            ai_id=self.ai_id,
+            authenticated_service_id=self.service_id,
+            tenant_scope=self.tenant,
+            correlation_id="heartbeat-" + self.ai_id,
+        )
+        self.assertTrue(heartbeat["accepted"])
+        found = directory.discover_agents(tenant_scope=self.tenant)
+        self.assertTrue(any(row["ai_id"] == self.ai_id for row in found))
+        revoked = directory.revoke_agent(ai_id=self.ai_id, note="Acceptance test complete")
+        self.assertTrue(revoked["revoked"])
+        found_after_revoke = directory.discover_agents(tenant_scope=self.tenant)
+        self.assertFalse(any(row["ai_id"] == self.ai_id for row in found_after_revoke))
+
+    def test_identity_conflict_is_rejected_without_overwriting_existing_owner(self):
+        directory.register_agent(
+            ai_id=self.ai_id,
+            display_name="Original Worker",
+            role_name="Acceptance Worker",
+            module_ref="tests/test_greenco_find_me.py",
+            service_id=self.service_id,
+            tenant_scope=self.tenant,
+            approved_channel_id=self.channel,
+            declared_capabilities=["acceptance_test"],
+        )
+        with self.assertRaisesRegex(directory.FindMeError, "Identity conflict quarantined"):
+            directory.register_agent(
+                ai_id=self.ai_id,
+                display_name="Spoofed Worker",
+                role_name="Different Role",
+                module_ref="untrusted.py",
+                service_id="srv-untrusted",
+                tenant_scope=self.tenant,
+                approved_channel_id=self.channel,
+                declared_capabilities=["admin"],
+            )
+        with directory._connect() as conn:
+            row = conn.execute(
+                "SELECT display_name, role_name, service_id FROM find_me_agents WHERE ai_id=%s",
+                (self.ai_id,),
+            ).fetchone()
+        self.assertEqual(row["display_name"], "Original Worker")
+        self.assertEqual(row["service_id"], self.service_id)
+        self.assertEqual(row["role_name"], "Acceptance Worker")
+
+    def test_heartbeat_rejects_service_identity_mismatch(self):
+        directory.register_agent(
+            ai_id=self.ai_id,
+            display_name="Heartbeat Worker",
+            role_name="Acceptance Worker",
+            module_ref="tests/test_greenco_find_me.py",
+            service_id=self.service_id,
+            tenant_scope=self.tenant,
+            approved_channel_id=self.channel,
+            declared_capabilities=["acceptance_test"],
+        )
+        with self.assertRaisesRegex(directory.FindMeError, "identity or tenant scope mismatch"):
+            directory.record_heartbeat(
+                ai_id=self.ai_id,
+                authenticated_service_id="srv-spoofed",
+                tenant_scope=self.tenant,
+                correlation_id="spoofed-heartbeat",
+            )
+
+
 if __name__ == "__main__":
     unittest.main()
