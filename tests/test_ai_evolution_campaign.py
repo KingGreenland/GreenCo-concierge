@@ -74,7 +74,7 @@ class EvolutionCampaignTests(unittest.TestCase):
         with patch.dict("sys.modules", {
             "greenco_ai_registry": registry,
             "librarian_orchestrator": librarian,
-        }):
+        }), patch.object(campaign, "_next_batch_offset", return_value=0):
             result = campaign.run_campaign_cycle(limit=1)
         self.assertEqual(result["results"][0]["status"], "curriculum_queued")
         self.assertIn("not evolved or complete", result["completion_policy"])
