@@ -27,6 +27,9 @@ def _text(value, limit, field):
         raise EvolutionRequestError(f"{field} contains unsupported characters.")
     return value
 
+import greenco_ai_logic_framework
+
+@greenco_ai_logic_framework.with_operating_contract("greenco-coordination-ai")
 def assess_discrepancies(payload):
     if not isinstance(payload, dict):
         raise EvolutionRequestError("Provide a discrepancy assessment.")
