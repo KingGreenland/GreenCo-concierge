@@ -120,7 +120,20 @@ Run only against a disposable PostgreSQL database and mock or test-only authenti
 - QA test results, Operations stability evidence, recovery receipt, and final incident report.
 - Cleanup receipt proving only disposable test records were removed.
 
-## 8. Implementation gates and current status
+## 8. Emergency-procedure activation marker
+
+Emergency procedures are present in every agent's operating contract as dormant reference instructions. They are **not active merely because an agent loads its contract**.
+
+- Default contract state: `INACTIVE`, marker `EMERGENCY_PROCEDURES_INACTIVE`, and `visible_marker=false`.
+- Active state: marker `EMERGENCY_PROCEDURES_ACTIVE` is emitted only when the caller supplies a complete activation record for the recognized `SITE_DOWNING_CRITICAL` trigger.
+- The activation record must include incident ID, trigger, evidence reference, activation timestamp, and incident commander identity.
+- Incomplete or unrecognized activation records are rejected. Routine maintenance, ordinary errors, historical incidents, and stale telemetry cannot emit the active marker.
+- The marker is an audit/status signal only. It is not authentication, IAM, a direct messaging route, or permission to execute any action. Each specialist still verifies its own authority and each emergency action still requires scoped clearance.
+- The marker and incident identity are propagated consistently to every registered agent's operating contract. The normal contract remains inactive unless the incident is explicitly activated.
+
+The framework version is now `greenco-universal-ai-logic/1.2.0`. Regression tests cover default-inactive behavior for every registered identity, active propagation after a complete critical activation record, and rejection of incomplete or routine activation attempts.
+
+## 9. Implementation gates and current status
 
 | Gate | Status |
 | --- | --- |
