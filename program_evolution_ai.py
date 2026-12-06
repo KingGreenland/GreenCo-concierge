@@ -606,6 +606,20 @@ def seed_concierge_logic_curriculum() -> dict:
     )
 
 
+def _run_cycle_logic_assessment() -> dict:
+    """Run the deterministic cross-sector logic baseline after each evolution cycle."""
+    import greenco_logic_training
+    result = greenco_logic_training.run_baseline()
+    if not isinstance(result, dict):
+        raise TypeError("Logic assessment must return a structured result.")
+    return {
+        **result,
+        "test_scope": "Master Concierge cross-sector logic baseline",
+        "source_execution": False,
+        "external_provider_calls": False,
+    }
+
+
 def run_cycle() -> dict:
     ensure_schema()
     cycle_id = str(uuid.uuid4())
@@ -657,6 +671,29 @@ def run_cycle() -> dict:
         summary["ai_evolution_campaign"] = greenco_ai_evolution_campaign.run_campaign_cycle()
     except Exception as exc:
         summary["ai_evolution_campaign"] = {"status": "deferred", "error_type": type(exc).__name__}
+    # Independently re-run the deterministic cross-sector logic baseline after each cycle.
+    try:
+        summary["logic_assessment"] = _run_cycle_logic_assessment()
+        if int(summary["logic_assessment"].get("failed", 0)) > 0:
+            severity = "critical" if int(summary["logic_assessment"].get("failed", 0)) >= 3 else "high"
+            logic_observation = (
+                severity, "logic_regression",
+                "Cross-sector logic baseline regression detected",
+                "The post-cycle Concierge logic assessment did not pass all scenarios.",
+                summary["logic_assessment"],
+            )
+            observations.append(logic_observation)
+            with database.connection() as conn:
+                key = hashlib.sha256(
+                    ("logic_regression|" + logic_observation[2]).encode("utf-8")
+                ).hexdigest()
+                _record_observation(
+                    conn, key=key, severity=severity, category="logic_regression",
+                    title=logic_observation[2], detail=logic_observation[3],
+                    evidence=logic_observation[4],
+                )
+    except Exception as exc:
+        summary["logic_assessment"] = {"status": "deferred", "error_type": type(exc).__name__}
     # Deliver the complete cycle summary and every observation to the Master Concierge.
     # This is an informational work order, not an authorization or execution request.
     try:
