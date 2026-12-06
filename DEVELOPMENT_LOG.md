@@ -143,3 +143,12 @@ At the start of future GreenCo Concierge development sessions:
 - The public Concierge remains read-only; authentication, durable task storage, and live agent orchestration remain unimplemented.
 - Next integration requirement: obtain/attach the database's internal connection string through Render's supported service/database linking mechanism or a user-controlled secret entry, then add authenticated session handling, CSRF protection, input validation, task CRUD, audit events, and end-to-end tests before enabling writes.
 - The temporary free database must be migrated or replaced before its expiry; do not treat it as durable production storage.
+
+
+### 2026-12-06 — Nine-role staffing consolidation and reserve roster
+- Added AI_STAFFING_AND_RESERVE_ROSTER.md defining nine retained target responsibilities and nine numbered Ready for Action reserve slots.
+- Consolidated overlapping architecture functions: concierge/project direction; operations control/routing; research/information; requirements/planning; architecture/API discovery; programming/product creation; independent QA/security/compliance; integration/deployment; delivery/customer support.
+- Cross-checked the repository's current release audit and Render service inventory. The release audit says the specialist-agent runtime is not implemented/verified; Render lists web/static application services, not nine independent AI workers.
+- Therefore this pass records the target staffing structure but does not claim that any actual agent instance was deactivated or moved. No Render service was suspended, no running process was stopped, and no database records were changed.
+- Nine reserve slots are created as unassigned placeholders. No agent IDs or code versions were available to assign safely.
+- Next gate: implement/inspect a persistent agent registry and runtime inventory; identify real instance IDs, active tasks, dependencies, permissions, work tables and rollback versions; only then move confirmed redundant instances to reserve and verify the result.
