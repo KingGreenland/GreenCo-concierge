@@ -442,6 +442,11 @@ def run_campaign_cycle(*, limit: int = MAX_AIS_PER_CYCLE) -> dict:
         ),
         "results": results,
         "conversation_language_expansion": conversation_track,
+        "speech_communication_track": speech_communication_track,
+        "speech_communication_policy": (
+            "One idempotent speech curriculum is queued for every eligible registered AI each cycle; "
+            "queued work is not proof of speech capability, provider activation, audio capture, or model training."
+        ),
         "completion_policy": (
             "curriculum_queued is not evolved or complete; completion requires implementation-specific "
             "acceptance tests, evidence review, and an explicit lifecycle status update"
