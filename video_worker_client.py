@@ -23,6 +23,9 @@ def _signature(secret: str, timestamp: str, body: bytes) -> str:
                     hashlib.sha256).hexdigest()
 
 
+import greenco_ai_logic_framework
+
+@greenco_ai_logic_framework.with_operating_contract("greenco-video-evolution-ai")
 def dispatch_video_job(job: dict) -> dict:
     if not isinstance(job, dict) or not isinstance(job.get("payload"), dict):
         raise VideoWorkerError("Invalid video work order.")
