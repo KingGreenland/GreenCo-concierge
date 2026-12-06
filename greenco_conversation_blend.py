@@ -14,6 +14,7 @@ VERSION = "greenco-conversation-blend/0.2.0"
 
 from greenco_ai_self_reporting import track_activity
 
+@greenco_ai_logic_framework.with_operating_contract("greenco-conversation-blend")
 def self_report():
     """Report this component's own declared implementation and runtime state."""
     from greenco_ai_self_reporting import submit
