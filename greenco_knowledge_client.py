@@ -204,11 +204,14 @@ def context_for_module(domain: str, task: str, *, payload: dict[str, Any] | None
         if not isinstance(item, dict):
             continue
         matched_terms = item.get("matched_terms", [])
+        score = item.get("score")
+        if score is not None and not isinstance(score, (bool, int, float, str)):
+            score = str(score)[:80]
         bounded.append({
             "title": str(item.get("title") or "Untitled reference")[:240],
             "source": str(item.get("source") or item.get("source_id") or "")[:500],
             "excerpt": str(item.get("excerpt") or "")[:1200],
-            "score": item.get("score"),
+            "score": score,
             "authority_level": str(item.get("authority_level") or "")[:80] or None,
             "source_id": str(item.get("source_id") or "")[:160] or None,
             "chunk_id": str(item.get("chunk_id") or "")[:160] or None,
