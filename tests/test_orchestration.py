@@ -47,6 +47,11 @@ class WorkerRoutingTests(unittest.TestCase):
         with self.assertRaises(OrchestrationError):
             validate_capabilities("python")
 
+    def test_registered_worker_without_executor_is_not_dispatchable(self):
+        worker = self.worker("logical-only", active=0, maximum=1)
+        object.__setattr__(worker, "executor_enabled", False)
+        self.assertIsNone(choose_worker([worker], "greenco", ["python"]))
+
     def test_lease_recovery_retries_then_fails_at_limit(self):
         self.assertEqual(recovery_target_status(0, 3), "queued")
         self.assertEqual(recovery_target_status(1, 3), "queued")
