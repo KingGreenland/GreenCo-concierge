@@ -36,7 +36,7 @@ class ConversationBlendKnowledgeTests(unittest.TestCase):
                 response=dict(self.response),
             )
         draw.assert_called_once_with(
-            "greenco-master-concierge",
+            "greenco-conversation-blend",
             "Find the network administration reference",
             jurisdiction_code=None,
             limit=3,
