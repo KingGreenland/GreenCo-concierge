@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "generated_on": "2026-12-05",
+  "generated_on": "2026-12-06",
   "sources": [
     {
       "canonical_url": "https://html.spec.whatwg.org/multipage/",
@@ -1108,6 +1108,126 @@
         "content_stored": false,
         "rights_review": "pending",
         "purpose": "Current small-business cybersecurity implementation reference"
+      }
+    },
+    {
+      "canonical_url": "https://developer.mozilla.org/en-US/curriculum/",
+      "title": "MDN Curriculum",
+      "publisher": "Mozilla / MDN contributors",
+      "source_type": "official_guidance",
+      "authority_level": "official_guidance",
+      "jurisdiction_code": "GLOBAL",
+      "version_label": "accessed-2026-12-06",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "web_design"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-06",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "official web design and accessibility reference"
+      }
+    },
+    {
+      "canonical_url": "https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/CSS_layout/Responsive_Design",
+      "title": "Responsive web design",
+      "publisher": "Mozilla / MDN contributors",
+      "source_type": "official_documentation",
+      "authority_level": "official_guidance",
+      "jurisdiction_code": "GLOBAL",
+      "version_label": "accessed-2026-12-06",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "web_design"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-06",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "official web design and accessibility reference"
+      }
+    },
+    {
+      "canonical_url": "https://www.w3.org/WAI/ARIA/apg/",
+      "title": "ARIA Authoring Practices Guide",
+      "publisher": "W3C Web Accessibility Initiative",
+      "source_type": "technical_guidance",
+      "authority_level": "official_guidance",
+      "jurisdiction_code": "GLOBAL",
+      "version_label": "accessed-2026-12-06",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "web_design"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-06",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "official web design and accessibility reference"
+      }
+    },
+    {
+      "canonical_url": "https://www.w3.org/WAI/tutorials/forms/labels/",
+      "title": "Labeling Controls",
+      "publisher": "W3C Web Accessibility Initiative",
+      "source_type": "technical_guidance",
+      "authority_level": "official_guidance",
+      "jurisdiction_code": "GLOBAL",
+      "version_label": "accessed-2026-12-06",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "web_design"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-06",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "official web design and accessibility reference"
+      }
+    },
+    {
+      "canonical_url": "https://web.dev/performance/",
+      "title": "Web performance",
+      "publisher": "Google web.dev",
+      "source_type": "official_guidance",
+      "authority_level": "official_guidance",
+      "jurisdiction_code": "GLOBAL",
+      "version_label": "accessed-2026-12-06",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "web_design"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-06",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "official web design and accessibility reference"
+      }
+    },
+    {
+      "canonical_url": "https://web.dev/articles/defining-core-web-vitals-thresholds",
+      "title": "How the Core Web Vitals metrics thresholds were defined",
+      "publisher": "Google web.dev",
+      "source_type": "official_guidance",
+      "authority_level": "official_guidance",
+      "jurisdiction_code": "GLOBAL",
+      "version_label": "updated-2025-05-07",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "web_design"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-06",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "official web design and accessibility reference"
       }
     }
   ]
