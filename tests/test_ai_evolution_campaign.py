@@ -46,6 +46,24 @@ class EvolutionCampaignTests(unittest.TestCase):
         self.assertIn("acceptance tests", self.queued[0]["objective"])
         self.assertTrue(self.queued[0]["idempotency_key"].startswith("ai-evolution-curriculum:v1:"))
 
+    def test_successive_cycles_advance_through_registered_ai_directory(self):
+        rows = self.rows[:2]
+        registry = types.SimpleNamespace(list_ais=lambda limit: rows)
+        assigned = []
+        def submit_request(**kwargs):
+            assigned.append(kwargs["objective"].split("registered AI ", 1)[1].split(".", 1)[0])
+            return {"status": "queued"}
+        librarian = types.SimpleNamespace(submit_request=submit_request)
+        with patch.dict("sys.modules", {
+            "greenco_ai_registry": registry,
+            "librarian_orchestrator": librarian,
+        }), patch.object(campaign, "_next_batch_offset", side_effect=[0, 1]):
+            first = campaign.run_campaign_cycle(limit=1)
+            second = campaign.run_campaign_cycle(limit=1)
+        self.assertEqual(first["results"][0]["ai"]["ai_id"], "ai-alpha")
+        self.assertEqual(second["results"][0]["ai"]["ai_id"], "ai-beta")
+        self.assertEqual(len(assigned), 2)
+
     def test_rejects_unbounded_batch_size(self):
         with self.assertRaises(ValueError):
             campaign.run_campaign_cycle(limit=26)
