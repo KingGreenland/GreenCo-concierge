@@ -176,3 +176,12 @@ At the start of future GreenCo Concierge development sessions:
 - Draft PR #114 remains open and unmerged: https://github.com/KingGreenland/GreenCo-concierge/pull/114.
 - No merge, Render environment change, public deployment, paid provisioning, or external service commitment was made. `ORCHESTRATION_ENABLED` remains off by default.
 - Remaining operational work: real worker runtime and authenticated machine identity; model/tool/sandbox adapters; owner admin UI; backup/restore and migration plan before the existing free PostgreSQL database expiry; staging end-to-end and restart tests; owner release approval.
+
+
+### 2026-12-06 — Final candidate verification
+- Exact candidate commit `8e9ec244`: GitHub Actions regression suite passed — 144 discovered tests, 7 PostgreSQL-only tests skipped in the unit job as intended.
+- Exact candidate commit `8e9ec244`: disposable PostgreSQL 16 integration job passed — 7 tests, all passing.
+- Exact candidate commit `8e9ec244`: CodeQL analysis passed.
+- The PostgreSQL tests exercised actual SQL schema and transactions, including worker workspace registration, capacity reservation, capability routing, task history, tenant isolation, concurrent dispatch and capacity limits, lease retries, and worker heartbeat recovery.
+- The test results verify the development implementation, not live Render operation. No production deployment, merge, feature-flag activation, or worker execution adapter was enabled.
+- PR #114 remains draft/open/unmerged. Owner review is still required before merge or any runtime activation.
