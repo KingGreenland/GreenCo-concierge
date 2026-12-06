@@ -940,3 +940,15 @@ This section supersedes any older status statements elsewhere in this document t
 - Added automatic continuation for bounded batches of AI workspace notes, with a regression test ensuring notes beyond the 500-record pass are not stranded.
 - Render log review found two curriculum intake `LibrarianRequestError` events (02:40 UTC) whose messages were omitted by the old logger; later five administration curriculum work orders covering 54 subjects were queued at 02:43 UTC. Cross-sector logic intake entered `retry_wait`. Master escalation separately logged repeated `WorkOrderError` events. The recovery branch now captures sanitized error details, isolates each curriculum chunk so one failure cannot discard later jurisdictions, and returns partial success/failure counts. These fixes are code-only and require exact-head CI plus an authorized development deployment before runtime verification.
 - Captured Render backlog trend and degraded-health samples in `knowledge/inbox/librarian-routing-and-recovery-audit-2026-12-06.md`. No queue records were retried, cleared, reassigned, or deleted.
+
+
+## 2026-12-06 — Librarian receipt and duplicate-maintenance hardening
+
+- Recovery branch: `feature/librarian-routing-reconciliation-2026-12-06`.
+- Commit: `431095f1bd77196e64eccbb05467e84bd8626f2d` (current at log update).
+- `librarian_orchestrator.py` now requires a durable Matrix staging receipt with `verified=true`, matching `note_id`, and an allowed staging status before marking a workspace outbox item filed or quarantined. Invalid/missing receipts return the note to retry and keep the batch incomplete.
+- Added a regression test for an unverified receipt remaining retryable.
+- `greenco_knowledge_catalog.py` now flags byte-identical managed files as duplicates and soft-removes any linked duplicate document from active retrieval by setting `document_status='superseded'`. It retains the original files, source/document/chunk rows and provenance; no irreversible filesystem or database deletion occurs.
+- PR #125 remains open and draft; no merge or Render deployment was performed.
+- CI for this exact commit was queued/in progress at the time of this entry. Earlier commit's regression, CodeQL, and disposable member-acceptance checks passed; that does not substitute for rerunning checks on this newer commit.
+- Runtime verification remains blocked: the Render development service is still on `feature/concierge-evolution-coordinator` with auto-deploy disabled, while the recovery branch is not deployed. The listed Render Postgres instance has an empty IP allowlist, so read-only database verification from the connected tools is not available. No allowlist changes, live DB writes, public tests, or production changes were made.
