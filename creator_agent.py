@@ -256,8 +256,6 @@ def create_creator_plan(payload: dict[str, Any]) -> CreatorPlan:
         specialist_contracts[specialist] = build_operating_contract(
             "greenco-dynamic-" + slug,
             role_name=specialist.replace("_", " ").title(),
-            role_description="Complete the assigned " + specialist.replace("_", " ") +
-                " specialization using GreenCo universal logic and the bounded specialist scope.",
         )
     return CreatorPlan(
         job_id="creator-" + __import__("uuid").uuid4().hex,
