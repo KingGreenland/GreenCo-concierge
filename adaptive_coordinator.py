@@ -1,0 +1,445 @@
+"""Adaptive, permission-bounded coordinator core (v2).
+
+This module is an orchestration kernel, not an autonomous authority. The Master
+Concierge supplies the policy snapshot; this module can schedule only subordinate
+work explicitly delegated to it. It cannot create permissions or mutate Concierge
+work orders. Production persistence/AI adapters are injected at the boundary.
+"""
+from __future__ import annotations
+
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from dataclasses import dataclass, field
+from enum import Enum
+import hashlib
+import json
+import threading
+import time
+import uuid
+from typing import Any, Callable, Iterable
+
+
+class CoordinatorError(ValueError):
+    pass
+
+
+class TaskState(str, Enum):
+    QUEUED = "queued"
+    RUNNING = "running"
+    HANDOFF_PENDING = "handoff_pending"
+    COMPLETED = "completed"
+    BLOCKED_APPROVAL = "blocked_approval"
+    RETRY_WAIT = "retry_wait"
+    FAILED = "failed"
+    CANCELLED = "cancelled"
+
+
+class WorkerState(str, Enum):
+    REGISTERED = "registered"
+    ACTIVE = "active"
+    DRAINING = "draining"
+    PAUSED = "paused"
+    STOPPED = "stopped"
+
+
+@dataclass(frozen=True)
+class ConciergePolicy:
+    """Immutable authority snapshot issued by the Master Concierge."""
+    policy_version: str
+    allowed_roles: frozenset[str]
+    allowed_capabilities: frozenset[str]
+    allowed_permissions: frozenset[str]
+    max_parallel_tasks: int = 8
+    concierge_reserved_slots: int = 2
+    adaptation_enabled: bool = True
+    min_parallel_tasks: int = 1
+    max_worker_instances: int = 24
+
+    def __post_init__(self):
+        if not self.policy_version:
+            raise CoordinatorError("A Concierge policy version is required.")
+        if not 1 <= self.min_parallel_tasks <= self.max_parallel_tasks <= 64:
+            raise CoordinatorError("Invalid concurrency bounds.")
+        if not 0 <= self.concierge_reserved_slots < self.max_parallel_tasks:
+            raise CoordinatorError("Reserved Concierge slots must be below total capacity.")
+        if not 1 <= self.max_worker_instances <= 128:
+            raise CoordinatorError("Invalid worker instance limit.")
+
+
+@dataclass(frozen=True)
+class WorkerProfile:
+    role: str
+    capabilities: frozenset[str]
+    permissions: frozenset[str]
+
+
+# These are software worker profiles, not independent model instances.
+BUILTIN_WORKER_PROFILES = {
+    "code_writer": WorkerProfile("code_writer", frozenset({"code_write", "code_review", "test_authoring"}), frozenset({"repo_read", "branch_write"})),
+    "program_designer": WorkerProfile("program_designer", frozenset({"architecture_design", "interface_design", "schema_design"}), frozenset({"repo_read"})),
+    "research": WorkerProfile("research", frozenset({"research_synthesis", "source_assessment"}), frozenset({"knowledge_read"})),
+    "quality_assurance": WorkerProfile("quality_assurance", frozenset({"test_execution", "regression_analysis"}), frozenset({"repo_read", "test_run"})),
+    "librarian": WorkerProfile("librarian", frozenset({"knowledge_index", "knowledge_retrieval"}), frozenset({"knowledge_read", "knowledge_write"})),
+    "operations": WorkerProfile("operations", frozenset({"runtime_observation", "health_diagnostics"}), frozenset({"metrics_read", "logs_read"})),
+}
+
+
+@dataclass
+class WorkerRecord:
+    worker_id: str
+    role: str
+    state: WorkerState
+    capabilities: frozenset[str]
+    permissions: frozenset[str]
+    created_at: float
+    last_seen_at: float
+    active_task_id: str | None = None
+    generation: int = 1
+
+
+@dataclass(frozen=True)
+class TaskSpec:
+    objective: str
+    domain: str
+    source: str
+    requester: str
+    priority: int = 50
+    required_capabilities: frozenset[str] = frozenset()
+    requested_permissions: frozenset[str] = frozenset()
+    payload: dict[str, Any] = field(default_factory=dict)
+    idempotency_key: str | None = None
+    run_nonce: str | None = None
+    requires_approval: bool = False
+    parent_task_id: str | None = None
+    resource_key: str | None = None
+    lane: str = "delegated"
+
+
+@dataclass
+class TaskRecord:
+    task_id: str
+    spec: TaskSpec
+    dedupe_key: str
+    state: TaskState
+    policy_version: str
+    assigned_worker_id: str | None = None
+    attempts: int = 0
+    result: dict[str, Any] | None = None
+    error_code: str | None = None
+    created_at: float = field(default_factory=time.time)
+    updated_at: float = field(default_factory=time.time)
+
+
+@dataclass
+class HandoffRecord:
+    handoff_id: str
+    parent_task_id: str
+    child_task_id: str
+    recipient_role: str
+    contract_hash: str
+    state: str = "pending"
+    created_at: float = field(default_factory=time.time)
+    acknowledged_at: float | None = None
+
+
+def _canonical(value: Any) -> str:
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, default=str)
+
+
+def _fingerprint(spec: TaskSpec) -> str:
+    # Explicit nonce allows an intentional repeat without weakening default deduplication.
+    material = {
+        "requester": spec.requester,
+        "source": spec.source,
+        "domain": spec.domain,
+        "objective": " ".join(spec.objective.casefold().split()),
+        "payload": spec.payload,
+        "parent_task_id": spec.parent_task_id,
+        "run_nonce": spec.run_nonce,
+    }
+    return hashlib.sha256(_canonical(material).encode()).hexdigest()
+
+
+class AdaptiveCoordinator:
+    """Bounded scheduler, worker registry, handoff tracker and append-only audit log."""
+
+    def __init__(self, policy: ConciergePolicy, profiles: dict[str, WorkerProfile] | None = None,
+                 clock: Callable[[], float] = time.time):
+        self.policy = policy
+        self.profiles = dict(profiles or BUILTIN_WORKER_PROFILES)
+        self.clock = clock
+        self._lock = threading.RLock()
+        self.tasks: dict[str, TaskRecord] = {}
+        self.dedupe: dict[str, str] = {}
+        self.workers: dict[str, WorkerRecord] = {}
+        self.handoffs: dict[str, HandoffRecord] = {}
+        self.events: list[dict[str, Any]] = []
+        self._resource_locks: set[str] = set()
+        self._parallel_limit = policy.max_parallel_tasks
+        self._recent_outcomes: list[bool] = []
+
+    def _event(self, kind: str, **details):
+        self.events.append({"event_id": str(uuid.uuid4()), "at": self.clock(),
+                            "type": kind, "details": details})
+
+    def refresh_policy(self, policy: ConciergePolicy) -> None:
+        """Replace authority only with a new Concierge-issued policy snapshot."""
+        with self._lock:
+            old = self.policy
+            # A refresh may tighten authority. It cannot silently broaden it.
+            if not policy.allowed_roles <= old.allowed_roles:
+                raise CoordinatorError("Policy refresh cannot add worker roles; Concierge re-authorization required.")
+            if not policy.allowed_capabilities <= old.allowed_capabilities:
+                raise CoordinatorError("Policy refresh cannot add capabilities; Concierge re-authorization required.")
+            if not policy.allowed_permissions <= old.allowed_permissions:
+                raise CoordinatorError("Policy refresh cannot add permissions; Concierge re-authorization required.")
+            if policy.max_parallel_tasks > old.max_parallel_tasks:
+                raise CoordinatorError("Policy refresh cannot raise concurrency; Concierge re-authorization required.")
+            self.policy = policy
+            self._parallel_limit = min(self._parallel_limit, policy.max_parallel_tasks)
+            self._event("policy_refreshed", old_version=old.policy_version,
+                        new_version=policy.policy_version)
+
+    def register_worker(self, role: str, worker_id: str | None = None) -> WorkerRecord:
+        with self._lock:
+            profile = self.profiles.get(role)
+            if profile is None or role not in self.policy.allowed_roles:
+                raise CoordinatorError("Worker role is not authorized by the Concierge.")
+            if len(self.workers) >= self.policy.max_worker_instances:
+                raise CoordinatorError("Worker instance ceiling reached.")
+            if not profile.capabilities <= self.policy.allowed_capabilities:
+                raise CoordinatorError("Worker profile exceeds Concierge capability grant.")
+            if not profile.permissions <= self.policy.allowed_permissions:
+                raise CoordinatorError("Worker profile exceeds Concierge permission grant.")
+            wid = worker_id or role + "-" + uuid.uuid4().hex[:12]
+            if wid in self.workers:
+                return self.workers[wid]
+            now = self.clock()
+            record = WorkerRecord(wid, role, WorkerState.REGISTERED,
+                                  profile.capabilities, profile.permissions, now, now)
+            self.workers[wid] = record
+            self._event("worker_registered", worker_id=wid, role=role)
+            return record
+
+    def activate_worker(self, worker_id: str) -> WorkerRecord:
+        with self._lock:
+            worker = self.workers.get(worker_id)
+            if worker is None or worker.state in {WorkerState.STOPPED, WorkerState.PAUSED}:
+                raise CoordinatorError("Worker is unavailable for activation.")
+            worker.state = WorkerState.ACTIVE
+            worker.last_seen_at = self.clock()
+            self._event("worker_activated", worker_id=worker_id, role=worker.role)
+            return worker
+
+    def pause_worker(self, worker_id: str, drain: bool = True) -> None:
+        with self._lock:
+            worker = self.workers[worker_id]
+            worker.state = WorkerState.DRAINING if drain and worker.active_task_id else WorkerState.PAUSED
+            self._event("worker_pause_requested", worker_id=worker_id, drain=drain)
+
+    def enqueue(self, spec: TaskSpec) -> tuple[TaskRecord, bool]:
+        with self._lock:
+            if spec.lane != "delegated":
+                raise CoordinatorError("Coordinator may only accept delegated-lane work; Concierge lane is immutable.")
+            if not spec.objective.strip() or not spec.requester.strip() or not spec.source.strip():
+                raise CoordinatorError("Task objective, requester and source are required.")
+            if not 0 <= spec.priority <= 100:
+                raise CoordinatorError("Priority must be 0..100.")
+            if not spec.required_capabilities <= self.policy.allowed_capabilities:
+                raise CoordinatorError("Task requests capabilities outside Concierge policy.")
+            if not spec.requested_permissions <= self.policy.allowed_permissions:
+                raise CoordinatorError("Task requests permissions outside Concierge policy.")
+            if len(_canonical(spec.payload).encode()) > 64000:
+                raise CoordinatorError("Task payload exceeds 64 KB.")
+            key = spec.idempotency_key or _fingerprint(spec)
+            if key in self.dedupe:
+                existing = self.tasks[self.dedupe[key]]
+                self._event("duplicate_task_suppressed", existing_task_id=existing.task_id, idempotency_key=key)
+                return existing, False
+            task_id = str(uuid.uuid4())
+            state = TaskState.BLOCKED_APPROVAL if spec.requires_approval else TaskState.QUEUED
+            task = TaskRecord(task_id, spec, key, state, self.policy.policy_version)
+            self.tasks[task_id] = task
+            self.dedupe[key] = task_id
+            self._event("task_created", task_id=task_id, domain=spec.domain,
+                        priority=spec.priority, state=state.value, lane=spec.lane)
+            return task, True
+
+    def create_handoff(self, parent_task_id: str, child_spec: TaskSpec, recipient_role: str) -> HandoffRecord:
+        with self._lock:
+            parent = self.tasks.get(parent_task_id)
+            if parent is None or parent.state not in {TaskState.RUNNING, TaskState.HANDOFF_PENDING}:
+                raise CoordinatorError("Handoff parent must be an active coordinator task.")
+            if recipient_role not in self.policy.allowed_roles:
+                raise CoordinatorError("Handoff recipient role is not Concierge-authorized.")
+            if child_spec.parent_task_id not in (None, parent_task_id):
+                raise CoordinatorError("Handoff child cannot be attached to another parent.")
+            child_spec = TaskSpec(**{**child_spec.__dict__, "parent_task_id": parent_task_id})
+            child, created = self.enqueue(child_spec)
+            contract = {"parent": parent_task_id, "child": child.task_id,
+                        "recipient_role": recipient_role, "policy_version": self.policy.policy_version,
+                        "capabilities": sorted(child_spec.required_capabilities)}
+            handoff = HandoffRecord(str(uuid.uuid4()), parent_task_id, child.task_id,
+                                    recipient_role, hashlib.sha256(_canonical(contract).encode()).hexdigest(),
+                                    state="pending" if created else "duplicate_reused")
+            self.handoffs[handoff.handoff_id] = handoff
+            parent.state = TaskState.HANDOFF_PENDING
+            parent.updated_at = self.clock()
+            self._event("handoff_created", handoff_id=handoff.handoff_id,
+                        parent_task_id=parent_task_id, child_task_id=child.task_id,
+                        duplicate_reused=not created)
+            return handoff
+
+    def acknowledge_handoff(self, handoff_id: str, worker_id: str) -> None:
+        with self._lock:
+            handoff = self.handoffs[handoff_id]
+            worker = self.workers.get(worker_id)
+            if worker is None or worker.role != handoff.recipient_role or worker.state != WorkerState.ACTIVE:
+                raise CoordinatorError("Only an active worker of the designated role can acknowledge handoff.")
+            handoff.state = "acknowledged"
+            handoff.acknowledged_at = self.clock()
+            self._event("handoff_acknowledged", handoff_id=handoff_id, worker_id=worker_id)
+
+    def claim(self, worker_id: str) -> TaskRecord | None:
+        with self._lock:
+            worker = self.workers.get(worker_id)
+            if worker is None or worker.state != WorkerState.ACTIVE or worker.active_task_id:
+                return None
+            active = sum(t.state == TaskState.RUNNING for t in self.tasks.values())
+            # Reserve capacity for the Concierge's own scheduler; delegated work never takes those slots.
+            if active >= max(0, self._parallel_limit - self.policy.concierge_reserved_slots):
+                return None
+            candidates = sorted((t for t in self.tasks.values()
+                                 if t.state == TaskState.QUEUED
+                                 and t.spec.required_capabilities <= worker.capabilities
+                                 and t.spec.requested_permissions <= worker.permissions
+                                 and (not t.spec.resource_key or t.spec.resource_key not in self._resource_locks)),
+                                key=lambda t: (-t.spec.priority, t.created_at))
+            if not candidates:
+                return None
+            task = candidates[0]
+            task.state = TaskState.RUNNING
+            task.assigned_worker_id = worker_id
+            task.attempts += 1
+            task.updated_at = self.clock()
+            worker.active_task_id = task.task_id
+            worker.last_seen_at = self.clock()
+            if task.spec.resource_key:
+                self._resource_locks.add(task.spec.resource_key)
+            self._event("task_claimed", task_id=task.task_id, worker_id=worker_id, attempt=task.attempts)
+            return task
+
+    def complete(self, worker_id: str, task_id: str, result: dict[str, Any]) -> None:
+        with self._lock:
+            task = self.tasks[task_id]
+            worker = self.workers[worker_id]
+            if task.state != TaskState.RUNNING or task.assigned_worker_id != worker_id or worker.active_task_id != task_id:
+                raise CoordinatorError("Completion rejected: worker does not hold the task lease.")
+            if not isinstance(result, dict) or result.get("verified") is not True:
+                raise CoordinatorError("Completion requires a verified structured result.")
+            task.result = result
+            task.state = TaskState.COMPLETED
+            task.updated_at = self.clock()
+            self._release(worker, task)
+            self._recent_outcomes.append(True)
+            self._adapt()
+            self._event("task_completed", task_id=task_id, worker_id=worker_id)
+
+    def fail(self, worker_id: str, task_id: str, error_code: str, retry: bool = True) -> None:
+        with self._lock:
+            task = self.tasks[task_id]
+            worker = self.workers[worker_id]
+            if task.state != TaskState.RUNNING or task.assigned_worker_id != worker_id:
+                raise CoordinatorError("Failure rejected: worker does not hold the task lease.")
+            task.error_code = error_code[:80]
+            task.state = TaskState.RETRY_WAIT if retry else TaskState.FAILED
+            task.updated_at = self.clock()
+            self._release(worker, task)
+            self._recent_outcomes.append(False)
+            self._adapt()
+            self._event("task_failed", task_id=task_id, worker_id=worker_id,
+                        error_code=task.error_code, retry=retry)
+
+    def _release(self, worker: WorkerRecord, task: TaskRecord):
+        if task.spec.resource_key:
+            self._resource_locks.discard(task.spec.resource_key)
+        worker.active_task_id = None
+        worker.last_seen_at = self.clock()
+        if worker.state == WorkerState.DRAINING:
+            worker.state = WorkerState.PAUSED
+        task.assigned_worker_id = None
+
+    def retry(self, task_id: str) -> None:
+        with self._lock:
+            task = self.tasks[task_id]
+            if task.state != TaskState.RETRY_WAIT:
+                raise CoordinatorError("Only retry-wait tasks can be requeued.")
+            task.state = TaskState.QUEUED
+            task.updated_at = self.clock()
+            self._event("task_requeued", task_id=task_id)
+
+    def _adapt(self):
+        if not self.policy.adaptation_enabled or len(self._recent_outcomes) < 4:
+            return
+        sample = self._recent_outcomes[-8:]
+        success_rate = sum(sample) / len(sample)
+        old = self._parallel_limit
+        if success_rate >= 0.9:
+            self._parallel_limit = min(self.policy.max_parallel_tasks, self._parallel_limit + 1)
+        elif success_rate < 0.6:
+            self._parallel_limit = max(self.policy.min_parallel_tasks, self._parallel_limit - 1)
+        if old != self._parallel_limit:
+            self._event("concurrency_adapted", old_limit=old, new_limit=self._parallel_limit,
+                        success_rate=success_rate, policy_version=self.policy.policy_version)
+
+    def snapshot(self) -> dict[str, Any]:
+        with self._lock:
+            return {
+                "policy_version": self.policy.policy_version,
+                "parallel_limit": self._parallel_limit,
+                "concierge_reserved_slots": self.policy.concierge_reserved_slots,
+                "tasks": {state.value: sum(t.state == state for t in self.tasks.values()) for state in TaskState},
+                "workers": {state.value: sum(w.state == state for w in self.workers.values()) for state in WorkerState},
+                "handoffs": {state: sum(h.state == state for h in self.handoffs.values())
+                             for state in ("pending", "acknowledged", "duplicate_reused")},
+                "event_count": len(self.events),
+            }
+
+
+def execute_ready(coordinator: AdaptiveCoordinator, adapters: dict[str, Callable[[TaskRecord], dict]],
+                  worker_ids: Iterable[str], max_batch: int = 16) -> dict[str, int]:
+    """Run one bounded batch; adapters are explicit functions, never payload code."""
+    if not 1 <= max_batch <= 64:
+        raise CoordinatorError("max_batch must be 1..64.")
+    claimed: list[tuple[str, TaskRecord]] = []
+    for wid in worker_ids:
+        task = coordinator.claim(wid)
+        if task is None:
+            continue
+        worker = coordinator.workers[wid]
+        adapter = adapters.get(worker.role)
+        if adapter is None:
+            coordinator.fail(wid, task.task_id, "adapter_unavailable", retry=True)
+        else:
+            claimed.append((wid, task))
+        if len(claimed) >= max_batch:
+            break
+
+    def run_one(pair):
+        wid, task = pair
+        try:
+            result = adapters[coordinator.workers[wid].role](task)
+            coordinator.complete(wid, task.task_id, result)
+            return "completed"
+        except Exception as exc:
+            try:
+                coordinator.fail(wid, task.task_id, "adapter_" + type(exc).__name__, retry=True)
+            except CoordinatorError:
+                pass
+            return "failed"
+
+    totals = {"claimed": len(claimed), "completed": 0, "failed": 0}
+    if claimed:
+        with ThreadPoolExecutor(max_workers=min(len(claimed), coordinator._parallel_limit)) as pool:
+            for future in as_completed([pool.submit(run_one, item) for item in claimed]):
+                totals[future.result()] += 1
+    return totals
