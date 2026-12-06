@@ -157,7 +157,8 @@ def _registry_and_funding_reports(conn, cycle_key, observations):
         return 0
     agents = conn.execute("""
         SELECT ai_id, name, role, domain, availability, availability_note,
-               current_location, current_activity
+               current_status->>'current_location' AS current_location,
+               current_status->>'current_activity' AS current_activity
         FROM greenco_ai_registry ORDER BY ai_id LIMIT %s
     """, (MAX_REPORT_ROWS,)).fetchall()
     created = 0
