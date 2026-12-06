@@ -579,7 +579,8 @@ class CoordinatorWorker:
                                 "task": job.get("objective", "completed work order"),
                             },
                         )
-                        result["knowledge_draw_work_order"] = librarian_job
+                        # Enqueue returns database timestamps; normalize the row before JSONB persistence.
+                        result["knowledge_draw_work_order"] = json.loads(json.dumps(librarian_job, default=str))
                     except Exception as exc:
                         result["knowledge_draw_work_order"] = {
                             "status": "queue_failed", "error_code": type(exc).__name__,
