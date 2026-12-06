@@ -27,7 +27,7 @@ class LibrarianOrchestratorTests(unittest.TestCase):
             subjects=["language", "dialogue systems"],
         )
         self.assertEqual(result["status"], "queued")
-        item = enqueue.call_args.args[0]
+        item = enqueue.call_args.kwargs
         self.assertEqual(item["domain"], "knowledge")
         self.assertFalse(item["requires_approval"])
         self.assertEqual(item["payload"]["operation"], "orchestrate_request")
