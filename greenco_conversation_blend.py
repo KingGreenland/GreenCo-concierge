@@ -106,6 +106,7 @@ def enrich(*, message: str, conversation: Any, response: dict) -> dict:
                 payload={},
                 requested_ai_id="greenco-master-concierge",
                 limit=3,
+                queue_gaps=len(message.strip()) >= 40,
             )
             knowledge = knowledge_result.get("results", [])
             knowledge_backend = knowledge_result.get("retrieval_mode", "none")
