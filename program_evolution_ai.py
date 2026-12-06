@@ -210,6 +210,23 @@ def _unfinished_task_metrics(conn, observations):
     return {"available": True, "by_status": metrics}
 
 
+def _concierge_task_metrics(conn, observations):
+    if not _table_exists(conn, "concierge_tasks"):
+        return {"available": False}
+    rows = conn.execute("""
+        SELECT status, COUNT(*)::int AS count,
+               MIN(updated_at) FILTER (WHERE status IN ('open','in_progress','blocked')) AS oldest_unfinished
+        FROM concierge_tasks GROUP BY status
+    """).fetchall()
+    metrics = {r["status"]: int(r["count"]) for r in rows}
+    unfinished = sum(metrics.get(s, 0) for s in ("open", "in_progress", "blocked"))
+    if unfinished:
+        observations.append(("low", "continuity", "Unfinished Concierge tasks detected",
+                             "Open, in-progress or blocked Concierge tasks remain. The Evolution AI records them for Master review without changing ownership or status.",
+                             {"by_status": metrics, "unfinished_count": unfinished}))
+    return {"available": True, "by_status": metrics}
+
+
 def _system_performance_metrics(conn, observations):
     if not _table_exists(conn, "greenco_system_performance_log"):
         observations.append(("medium", "monitoring", "System performance log not initialized",
@@ -318,7 +335,7 @@ def _stage_upgrade_research(conn, observations):
             ON CONFLICT (proposal_id) DO NOTHING
             RETURNING proposal_id
         """, (proposal_id, ("Evolution research: " + title)[:140], domain, rationale,
-              proposed, json.dumps(protected), json.dumps(protected))).fetchone()
+              proposed, json.dumps(protected), json.dumps([]))).fetchone()
         if row:
             staged += 1
     return staged
@@ -431,6 +448,7 @@ def run_cycle() -> dict:
             summary["work_orders"] = _work_order_metrics(conn, observations)
             summary["runtime"] = _runtime_metrics(conn, observations)
             summary["unfinished_tasks"] = _unfinished_task_metrics(conn, observations)
+            summary["concierge_tasks"] = _concierge_task_metrics(conn, observations)
             summary["system_performance"] = _system_performance_metrics(conn, observations)
             summary["ai_diagnostics"] = _diagnose_ai_runtime_errors(conn, observations)
             summary["librarian_queue"] = _librarian_queue_metrics(conn, observations)
