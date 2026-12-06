@@ -15,7 +15,7 @@ These are role-specific training artifacts, not merely job descriptions. Each pa
 - [QA / Verification AI](QA_VERIFICATION_TRAINING_PACKAGE.md)
 
 ## Shared rules
-1. The first exercise is a SITE_DOWNING_CRITICAL event: Concierge immediately activates all seven roles in parallel and issues real-time clearances/proceed commands for pre-approved emergency actions. No routine PRWO or maintenance-window delay is permitted for those in-catalog actions. The exercise models live users and operational consequences; it does not authorize touching protected production systems.
+1. The first exercise is a SITE_DOWNING_CRITICAL event: Concierge immediately activates all seven roles in parallel and issues real-time clearances/proceed commands for pre-approved emergency actions. Routine work-order protocols are bypassed for activation and command; Concierge directly activates all six specialists. No routine work-order creation, queue, assignment approval, handoff cycle, PRWO, or maintenance-window delay is permitted for the emergency response or in-catalog actions. The exercise models live users and operational consequences; it does not authorize touching protected production systems.
 2. Stop the unsafe action or affected path, not the whole service by default. Preserve safe unrelated work, evidence, checkpoints, and monitoring.
 3. When a specific action falls outside the pre-approved emergency action catalog or lacks evidence/authority/recovery path, hold that action and issue a PRWO; do not stop safe parallel response work. Retain monitoring/ownership until acknowledged handoff.
 4. Each AI retains its own work table. Cross-agent context moves only through authorized, bounded, authenticated, provenance-preserving Librarian handoffs.
