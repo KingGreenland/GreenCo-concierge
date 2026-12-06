@@ -1,6 +1,7 @@
 """Unit tests for coordinator routing policy using a deterministic in-memory queue."""
 import unittest
 import uuid
+from unittest.mock import patch
 
 from coordinator_work_orders import CoordinatorWorker, WorkOrderError, ALLOWED_DOMAINS
 
