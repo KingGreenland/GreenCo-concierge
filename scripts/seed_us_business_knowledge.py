@@ -132,6 +132,8 @@ def seed() -> dict:
     ingested = []
     for item in SOURCES:
         content, host = fetch_page(item)
+        if len(content) > matrix.MAX_DOCUMENT_CHARS:
+            raise BusinessSourceError("Extracted source exceeds the knowledge-matrix document limit.")
         source = matrix.register_source(
             canonical_url=item["url"], title=item["title"], publisher=item["publisher"],
             source_type="official_guidance", authority_level="official_guidance",
