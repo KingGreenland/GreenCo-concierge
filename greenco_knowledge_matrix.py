@@ -339,7 +339,9 @@ def build_worker_adapter():
         op=p.get("operation")
         if op=="index_local_library":
             result=index_local_library()
-            return {"verified":not result["errors"],"completion_kind":"local_library_index","result":result,"evidence_ref":"knowledge-index:"+job["work_order_id"]}
+            return {"verified":result.get("complete") is True,"completion_kind":"local_library_index",
+                    "storage_state":"verified" if result.get("complete") is True else "incomplete",
+                    "result":result,"evidence_ref":"knowledge-index:"+job["work_order_id"]}
         if op=="search":
             result=search(p.get("query",""),limit=p.get("limit",5),jurisdiction_code=p.get("jurisdiction_code"))
             return {"verified":True,"completion_kind":"knowledge_retrieval","results":result,"evidence_ref":"knowledge-search:"+job["work_order_id"]}
