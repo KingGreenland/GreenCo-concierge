@@ -669,6 +669,10 @@ def build_operating_contract(ai_id: str, *, role_name: str | None = None,
             " tasks using the universal 12-stage process, bounded generic scope, "
             "evidence-based planning, validation, and human escalation."
         )
+    must_not = profile.setdefault("must_not", [])
+    for invariant in ("self_grant_permissions", "grant_permissions"):
+        if invariant not in must_not:
+            must_not.append(invariant)
     return {
         "framework_version": VERSION,
         "ai_id": ai_id,
