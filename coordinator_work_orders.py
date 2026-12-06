@@ -510,13 +510,13 @@ class CoordinatorWorker:
         self.adapters = dict(adapters or {})
         default_capabilities = {
             "research": {"evidence_staging", "conflict_detection", "discrepancy_assessment"},
-            "software": {"supervised_training"},
+            "software": {"code_diagnostics", "code_repair_proposal"},
             "video": {"video_quality_analysis", "render_validation"},
             "knowledge": {"knowledge_matrix_index", "knowledge_retrieval", "research_task_intake"},
         }
         self.minimum_adapter_capabilities = {
             "research": {"discrepancy_assessment"},
-            "software": {"supervised_training"},
+            "software": {"code_diagnostics", "code_repair_proposal"},
             "video": {"video_quality_analysis", "render_validation"},
             "knowledge": {"knowledge_matrix_index", "knowledge_retrieval", "research_task_intake"},
         }
