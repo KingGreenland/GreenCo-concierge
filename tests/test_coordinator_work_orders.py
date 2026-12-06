@@ -388,7 +388,11 @@ class CoordinatorWorkerTests(unittest.TestCase):
             report = capability_report()
         self.assertTrue(report["required_capabilities_enforced_before_claim"])
         self.assertTrue(report["adapter_minimum_capabilities_enforced"])
-        self.assertEqual(report["configured_adapter_domains"], ["knowledge", "research"])
+        self.assertEqual(report["configured_adapter_domains"], ["knowledge", "research", "software"])
+        self.assertEqual(
+            report["adapter_capabilities"]["software"],
+            ["supervised_training", "code_diagnostics", "code_repair_proposal"],
+        )
         self.assertEqual(
             report["adapter_capabilities"]["research"],
             ["evidence_staging", "conflict_detection", "discrepancy_assessment"],
