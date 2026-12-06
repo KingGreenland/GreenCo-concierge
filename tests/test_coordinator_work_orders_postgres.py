@@ -62,9 +62,10 @@ class CoordinatorWorkOrdersPostgresTests(unittest.TestCase):
         status = {row["work_order_id"]: row["status"] for row in rows}
         by_id = {row["work_order_id"]: row for row in rows}
         self.assertEqual(status[supported["work_order_id"]], "completed")
-        handoff = by_id[supported["work_order_id"]]["result"]["knowledge_draw_work_order"]
-        self.assertEqual(handoff["status"], "queued")
-        self.assertIsInstance(handoff["created_at"], str)
+        # The shared Librarian context is injected directly; no duplicate follow-up
+        # work order is created unless the original task explicitly opts in.
+        self.assertNotIn("knowledge_draw_work_order", by_id[supported["work_order_id"]]["result"])
+        self.assertNotIn("knowledge_followup_work_order", by_id[supported["work_order_id"]]["result"])
         self.assertEqual(status[unsupported["work_order_id"]], "queued")
         self.assertEqual(status[empty["work_order_id"]], "queued")
 
