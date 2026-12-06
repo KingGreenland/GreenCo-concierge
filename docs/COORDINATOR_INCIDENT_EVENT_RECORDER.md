@@ -61,3 +61,36 @@ When current symptoms resemble a closed incident, the Concierge compares current
 
 The original event timeline remains immutable. Recurrence observations and later annotations are appended as linked records. Historical material is diagnostic reference only; it grants no permissions and authorizes no action.
 
+
+
+## Runtime implementation in the integration candidate
+
+The implementation is now present in `coordinator_incident_recorder.py` and wired into the owner-authenticated application routes. The earlier design-only status above is superseded for source-code availability; live deployment and live-agent acknowledgement remain separate acceptance gates.
+
+### Explicit activation and direct specialist mailbox
+
+- `POST /api/admin/emergency/activate` requires owner authentication, same-origin validation, an idempotency key, incident scope/evidence, and the exact confirmation phrase `GREENCO: ACTIVATE CRITICAL INCIDENT`.
+- No health check, log message, AI inference, or routine queue condition automatically activates an incident.
+- Activation creates one direct command and one individual emergency work record for each of six registered specialist identities. It does not create routine coordinator work orders.
+- The six current role-to-identity assignments are programmer → `greenco-program-creation-ai`, coder → `greenco-fix-coding-ai`, librarian → `greenco-librarian`, operations → `greenco-coordination-ai`, QA → `greenco-reasoning-core`, and evolver → `greenco-program-evolution-ai`.
+- Commands remain pending until the addressed AI calls `claim_commands(ai_id)`. A claim records acknowledgement and a registry heartbeat. The AI can inspect only its own records through `list_agent_emergency_work_items(ai_id)` and report progress through `record_command_result(...)`.
+- A command being created or routed is not proof that the AI received it. Acknowledgement and completion are separate recorded states.
+
+### Append-only incident timeline and event recovery
+
+- `greenco_critical_incident_events` is protected by a database trigger that rejects UPDATE and DELETE.
+- Every event has an idempotency key. The event outbox stores events that cannot currently be written to the immutable timeline; `flush_pending_events()` reconciles them later.
+- A bounded in-process checkpoint records events if both the timeline and outbox are unavailable. The API exposes pending outbox/local-checkpoint counts rather than claiming those events are durable.
+- Event-sink failure is isolated with a database savepoint, so specialist command creation, acknowledgement, and progress updates are not rolled back merely because the timeline insert fails.
+- Incident closure requires all six specialist roles to be completed or have a documented blocker, with both QA and Operations marked completed.
+
+### Scoped clearance and stand-down
+
+- `POST /api/admin/emergency/clearance` accepts only the fixed safe action catalog. Each clearance records role, target scope, preconditions, expected effect, stop threshold, rollback/recovery, and evidence reference.
+- Clearances are records only; the recorder never executes the action. The current catalog is limited to read-only inspection, test-only, proposal-only, and advisory actions. It does not authorize shell execution, data deletion, database migration, permission changes, deployments, branch merges, paid resources, or irreversible operations.
+- `POST /api/admin/emergency/stand-down` requires independent QA and Operations completion plus a terminal record for every specialist.
+- `GET /api/admin/emergency/incidents` and `GET /api/admin/emergency/incidents/{incident_id}` expose the timeline and each specialist's status.
+
+### Verification boundary
+
+PostgreSQL acceptance tests cover six-way direct dispatch, role-scoped claim/result, per-AI work records, append-only event protection, outbox recovery, clearance restrictions, idempotency, and stand-down gates. These are source/CI guarantees. The running Render clone has not yet been deployed to this revision, and the six real agent tool nodes have not yet been connected; those are required before calling emergency response live-operational.
