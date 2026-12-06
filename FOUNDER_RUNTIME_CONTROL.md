@@ -14,7 +14,7 @@ Already-running adapter work may finish. A hold is checked before each new claim
 
 ## Founder identity and authentication
 
-The application must authenticate the request through the existing Google OIDC owner session. A state change is then accepted only when that verified session email exactly matches the separately configured `GREENCO_FOUNDER_EMAIL` environment variable.
+The application must authenticate the request through the existing Google OIDC owner session. A state change is then accepted only when that verified session email exactly matches the separately configured `GREENCO_FOUNDER_EMAIL` environment variable. Resume and retirement requests additionally require a recently issued signed session (10-minute age limit); the Google authorization request asks the identity provider to enforce a maximum authentication age of five minutes. Legacy sessions without a signed issue time cannot authorize those sensitive transitions.
 
 The founder email is deliberately not hard-coded in source. The setting is not configured by this change. Until the owner confirms the intended Google account and an operator configures the exact email in the isolated test service, mutations are denied. The configured address must also be permitted by the existing `OWNER_EMAILS` allowlist.
 
