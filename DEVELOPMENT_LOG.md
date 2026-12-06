@@ -960,3 +960,15 @@ This section supersedes any older status statements elsewhere in this document t
 - Deletion is disabled by default. Physical removal occurs only when the explicit `delete_verified=true` option is passed to this operation and the comparison succeeds; the registry tombstone and audit event are retained. Comparison-only mode is the default.
 - Added tests for exact byte equality, differing content/revision, read failures, operation routing, and scanner non-destructiveness.
 - This remains repository code only. No Render database, live queue, deployed service, or public-facing service was changed. Exact-head CI and disposable PostgreSQL acceptance must pass before this recovery branch can be considered validated.
+
+
+### 2026-12-06 — Librarian completion-draw verification gate
+
+- Root defect: the Librarian `completion_draw` worker adapter returned `verified=true` unconditionally, allowing a failed Matrix-backed knowledge coverage check to be accepted as a verified work-order result.
+- Corrected the adapter so `verified` is true only when `knowledge_check_passed is True`.
+- Added regression tests for both sides of the gate: fallback/failed Matrix coverage remains unverified; successful Matrix-backed coverage is verified.
+- Validation on PR head `0643120b2a97155d47aab77ac14ecb9678f62d24`: Python compilation passed; regression suite **1,120 passed, 26 skipped**; CodeQL passed; disposable PostgreSQL/member acceptance workflow passed, including Knowledge Matrix ingestion/retrieval, duplicate auditing and guarded cleanup, project persistence, coordinator networking/work orders, complaint evidence, member artifacts, governance, AI registry, and browser/member acceptance scenarios.
+- The 26 skips in the standalone regression job require database integration configuration; the separate disposable PostgreSQL workflow supplied that environment and passed its acceptance steps. This is not proof of the Render database or deployed runtime.
+- Runtime remains unverified: the Render development service still points to `feature/concierge-evolution-coordinator` with auto-deploy disabled; the sole listed Render PostgreSQL instance has an empty IP allowlist and has not been proven isolated from protected production data. The public Concierge service remains user-suspended.
+- Direct emergency command activation, specialist acknowledgements/work-table execution, and Coordinator incident-recorder filing remain design/documentation only, not runtime-integrated capabilities.
+- No Render deployment, database write/migration, allowlist change, merge, public release, purchase, or paid resource was performed.
