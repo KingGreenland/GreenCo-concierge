@@ -129,9 +129,7 @@ def draw_point_for(ai_id: str) -> dict:
         "topics": list(item["topics"]),
         "starter_queries": list(item["starter_queries"]),
         "knowledge_state": "assigned_to_shared_librarian_client_matrix_runtime_pending",
-        "operating_contract": greenco_ai_logic_framework.build_operating_contract(
-            ai_id, role_name=item["name"]
-        ),
+        "operating_contract": greenco_ai_logic_framework.build_operating_contract(ai_id),
     }
 
 
