@@ -433,6 +433,41 @@ def _network_needs(observations):
             "remote_worker_provisioning": "not_enabled"}
 
 
+# Priority curriculum for improving the Master Concierge before broader evolution.
+ADMINISTRATION_CURRICULUM = [
+    "Federal and Pennsylvania business law: statutes, regulations, agency guidance, and court decisions",
+    "Pennsylvania corporation governance, records, registered office, annual filings, and officer authority",
+    "Regulatory compliance: agency identification, obligations, deadlines, exemptions, and enforcement",
+    "Patent administration: invention disclosures, prior art, patentability workflow, prosecution, maintenance, assignments",
+    "Trademark, copyright, trade-secret ownership, registration, licensing, and enforcement",
+    "Intellectual-property licensing: scope, territory, field of use, royalties, sublicensing, and termination",
+    "Contract administration: authority, obligations, deliverables, renewals, breach, and dispute escalation",
+    "Business administration: policies, delegation, approvals, procurement, vendors, and internal controls",
+    "Employment and contractor administration, classification, agreements, payroll, and records",
+    "Federal and Pennsylvania tax and accounting administration for corporations",
+    "Privacy and data protection: inventory, notices, retention, access requests, and breach response",
+    "Cybersecurity and information governance: identity, least privilege, incident response, change control",
+    "Insurance, risk management, workplace safety, and environmental compliance",
+    "Government licensing, permits, registrations, renewals, and regulated-business workflows",
+    "Administrative project management: intake, decomposition, dependencies, scheduling, work orders, closeout",
+    "Evidence-based legal research: authority, source dates, jurisdiction, exceptions, confidence, conflicts",
+    "Legal research limitations and escalation to qualified counsel or licensed professionals",
+]
+
+def seed_concierge_administration_curriculum() -> dict:
+    """Queue idempotent Concierge-first learning tasks in the knowledge matrix."""
+    import librarian_orchestrator
+    return librarian_orchestrator.submit_request(
+        objective=("Priority 1: build the Master Concierge administrative knowledge matrix. Decompose each subject into jurisdiction-tagged research tasks. Capture authoritative source, URL or document ID, publication/effective date, jurisdiction, rule, applicability, exceptions, confidence, conflicts, and review date. Separate law from guidance and commentary. Flag missing sources. Return coverage and gaps to the Master Concierge; do not represent this research as legal advice."),
+        subjects=ADMINISTRATION_CURRICULUM,
+        requested_by=AI_ID,
+        jurisdiction_code="US-PA",
+        priority=98,
+        source="specialist_module",
+        idempotency_key="program-evolution:concierge-administration-curriculum:v1",
+        requires_approval=False,
+    )
+
 def run_cycle() -> dict:
     ensure_schema()
     cycle_id = str(uuid.uuid4())
@@ -514,6 +549,13 @@ def start():
         return {"started": False, "reason": "feature flag off, wrong service, or database unavailable"}
     import greenco_system_monitor
     import greenco_ai_registry
+    curriculum = None
+    curriculum_error = None
+    try:
+        curriculum = seed_concierge_administration_curriculum()
+    except Exception as exc:
+        curriculum_error = type(exc).__name__
+        print("Concierge administration curriculum intake deferred: " + curriculum_error, flush=True)
     monitor_result = greenco_system_monitor.start()
     service_id = os.environ.get("RENDER_SERVICE_ID", "unknown")
     presence = greenco_ai_registry.start_presence_heartbeat(
@@ -532,7 +574,7 @@ def start():
     )
     thread = threading.Thread(target=maintenance_loop, name="greenco-program-evolution-ai", daemon=True)
     thread.start()
-    return {"started": True, "system_monitor": monitor_result, "presence": {k:v for k,v in presence.items() if k not in {"thread", "stop_event"}}, "interval_seconds": max(60, min(int(os.environ.get("GREENCO_PROGRAM_EVOLUTION_INTERVAL_SECONDS", DEFAULT_INTERVAL)), 3600))}
+    return {"started": True, "priority_objective": "master_concierge_administrative_knowledge_matrix", "administration_curriculum": curriculum, "administration_curriculum_error": curriculum_error, "system_monitor": monitor_result, "presence": {k:v for k,v in presence.items() if k not in {"thread", "stop_event"}}, "interval_seconds": max(60, min(int(os.environ.get("GREENCO_PROGRAM_EVOLUTION_INTERVAL_SECONDS", DEFAULT_INTERVAL)), 3600))}
 
 
 if __name__ == "__main__":
