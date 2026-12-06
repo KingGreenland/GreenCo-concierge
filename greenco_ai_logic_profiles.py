@@ -115,14 +115,14 @@ def _domain_key(ai: dict[str, Any]) -> str:
         return "coordination"
     if "test" in ai_id or "test" in role or "qa" in domain:
         return "testing"
-    if "evolution" in ai_id or "evolution" in role:
-        return "evolution"
     if "program-creation" in ai_id or "program creation" in role:
         return "program_creation"
     if "creator-agent" in ai_id or "creator" in role or domain == "creator":
         return "creator"
     if "video-evolution" in ai_id or domain == "video" or "video" in role:
         return "video"
+    if "evolution" in ai_id or "evolution" in role:
+        return "evolution"
     if "coding" in ai_id or "code" in role or "software" in domain:
         return "coding"
     if "librarian" in ai_id or "knowledge" in domain:
