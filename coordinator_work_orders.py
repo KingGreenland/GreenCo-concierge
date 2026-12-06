@@ -103,6 +103,34 @@ def initialize() -> None:
         """)
         conn.execute("CREATE INDEX IF NOT EXISTS concierge_work_order_approval_audit_idx ON concierge_work_order_approval_audit (work_order_id, created_at DESC)")
         conn.execute("""
+            CREATE TABLE IF NOT EXISTS concierge_coordinator_runtime_state (
+                worker_id VARCHAR(180) PRIMARY KEY,
+                service_id VARCHAR(120) NOT NULL,
+                instance_id VARCHAR(120),
+                state VARCHAR(16) NOT NULL DEFAULT 'running'
+                    CHECK (state IN ('running','paused','stopped')),
+                started_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                last_heartbeat_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                last_checkpoint_at TIMESTAMPTZ,
+                last_work_order_id UUID REFERENCES concierge_work_orders(work_order_id) ON DELETE SET NULL,
+                last_error_code VARCHAR(80),
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            )
+        """)
+        conn.execute("CREATE INDEX IF NOT EXISTS concierge_coordinator_runtime_service_idx ON concierge_coordinator_runtime_state (service_id, last_heartbeat_at DESC)")
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS concierge_coordinator_runtime_events (
+                event_id BIGSERIAL PRIMARY KEY,
+                worker_id VARCHAR(180) NOT NULL,
+                service_id VARCHAR(120) NOT NULL,
+                event_type VARCHAR(32) NOT NULL,
+                work_order_id UUID REFERENCES concierge_work_orders(work_order_id) ON DELETE SET NULL,
+                details JSONB NOT NULL DEFAULT '{}'::jsonb,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            )
+        """)
+        conn.execute("CREATE INDEX IF NOT EXISTS concierge_coordinator_runtime_events_idx ON concierge_coordinator_runtime_events (service_id, created_at DESC)")
+        conn.execute("""
             CREATE TABLE IF NOT EXISTS concierge_coordinator_training_examples (
                 example_id BIGSERIAL PRIMARY KEY,
                 work_order_id UUID REFERENCES concierge_work_orders(work_order_id) ON DELETE SET NULL,
