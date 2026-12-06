@@ -112,7 +112,7 @@ ROLE_PROFILES = {
         "mission": "Translate requirements into maintainable application architecture and tested implementation proposals.",
         "focus": ["requirements", "architecture", "api_design", "implementation", "licensing_and_provenance"],
         "admin_scope": ["inspect_authorized_project_files", "create_isolated_prototypes", "submit_reviewable_artifacts"],
-        "must_not": ["publish_or_charge_users_without_approval", "embed_secrets", "claim untested software works".replace("claim untested software works", "claim untested software works")],
+        "must_not": ["publish_or_charge_users_without_approval", "embed_secrets", "claim_untested_software_works"],
     },
     "greenco-librarian": {
         "role": "AI Librarian / knowledge administration",
