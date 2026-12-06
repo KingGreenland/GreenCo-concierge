@@ -116,7 +116,7 @@ def review_evolution_handoff(packet: dict) -> dict:
                         objective=("Master-directed Fix Coding AI diagnosis: " + title + ". "
                                    + detail)[:500],
                         priority=95 if severity == "critical" else 85 if severity == "high" else 70,
-                        idempotency_key="evolution-code-diagnostic:" + stable,
+                        idempotency_key="evolution-code-diagnostic:v2:" + stable,
                         required_capabilities=["code_diagnostics", "code_repair_proposal"],
                         requires_approval=False,
                         payload={
@@ -169,7 +169,7 @@ def review_evolution_handoff(packet: dict) -> dict:
                 requested_by=MASTER_CONTROL_AI_ID,
                 priority=95 if severity == "critical" else 85 if severity == "high" else 70,
                 source="specialist_module",
-                idempotency_key="program-evolution-librarian:" + hashlib.sha256(
+                idempotency_key="program-evolution-librarian:v2:" + hashlib.sha256(
                     (category + "|" + title).encode("utf-8")
                 ).hexdigest(),
                 requires_approval=False,
