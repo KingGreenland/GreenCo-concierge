@@ -8,9 +8,9 @@ Provide vocabulary, slang context and language identification to the Language AI
 
 | Resource | Use | Source/license | State and limitation |
 |---|---|---|---|
-| Webster's Unabridged Dictionary, Project Gutenberg #29765 | Historical English vocabulary, spelling and definitions | Project Gutenberg states public domain in the USA; retain notices and verify jurisdiction | Imported as approved, provenance-linked matrix documents/chunks when the bootstrap runs. Historical text, not a modern dictionary. |
-| SlangLane Open Reference Dataset | Contemporary slang, aliases, register, region and maturity metadata where supplied | Publisher states CC BY 4.0; retain attribution and release metadata | Downloaded, validated and staged as pending review; not searchable by agents until human approval. |
-| fastText lid.176.ftz | Compact language identification | Official fastText terms: CC BY-SA 3.0 | Stored as a model artifact linked to a matrix source; runtime inference still needs a compatible fastText package and tests. |
+| Webster's Unabridged Dictionary, Project Gutenberg #29765 | Historical English vocabulary, spelling and definitions | Project Gutenberg states public domain in the USA; retain notices and verify jurisdiction | Importer is prepared to register it as approved, provenance-linked matrix documents/chunks. Historical text, not a modern dictionary. |
+| SlangLane Open Reference Dataset | Contemporary slang, aliases, register, region and maturity metadata where supplied | Publisher states CC BY 4.0; retain attribution and release metadata | Importer validates and stages it as pending review; not searchable by agents until human approval. No live import is yet confirmed. |
+| fastText lid.176.ftz | Compact language identification | Official fastText terms: CC BY-SA 3.0 | Importer stores it as a model artifact linked to a matrix source; runtime inference requires the compatible fastText package and verified import. |
 
 Sources:
 - https://www.gutenberg.org/ebooks/29765
@@ -30,15 +30,26 @@ There is one GreenCo knowledge database, not a separate Language AI database.
 
 Large Gutenberg text is split into documents below the Knowledge Matrix per-document size limit. The matrix performs its existing chunking, full-text indexing, provenance and audit logging. The importer does not create separate dictionary, slang, or language-ID databases.
 
+## Language AI matrix adapter
+
+`language_ai/matrix_adapter.py` provides:
+- `lookup_vocabulary()`: uses the shared matrix search and retains Webster source results.
+- `lookup_slang()`: uses the same matrix search and retains SlangLane source results; pending slang material remains invisible to search.
+- `detect_language()`: loads the approved, checksum-verified fastText artifact from the same database and returns language-code candidates with confidence. It explicitly does not translate or infer identity/location.
+
+The detector requires the compatible Python fastText runtime package. That package is not yet enabled as a production dependency, and no inference result is claimed until the model has been imported and runtime tests pass. This adapter is a library component; wiring it into a live Concierge/Language AI conversation route remains a later integration step.
+
 ## Bootstrap
 
-Run only inside the isolated development runtime using its existing `DATABASE_URL`:
+Run only inside an isolated development runtime using its intended database connection:
 
     python scripts/bootstrap_language_resources.py
 
 The script downloads resources with per-resource size limits, validates the slang JSONL shape, initializes the existing Knowledge Matrix schema, and writes only to that database. It does not accept database credentials as command-line arguments, print secrets, install a paid provider, train model weights, or change production.
 
-The SlangLane dataset is staged as `awaiting_review`. The publisher's page states CC BY 4.0 and describes 1,320 entries in the current listed release; the dataset's linked external source material is not automatically relicensed. Human review must verify the release, attribution, schema and contextual quality before the resource is promoted into searchable documents.
+Before running it, verify that the target database is isolated from production. The existing Render test service and production service both have a `DATABASE_URL` variable, and the available read-only database query interface is blocked by the database's empty external IP allowlist. The database identity/separation is therefore not yet independently verified; no import should be run until this is resolved or a separately isolated schema/database is established and checked.
+
+The SlangLane dataset is staged as `awaiting_review`. The publisher's page states CC BY 4.0 and describes 1,320 entries in the listed daily release; linked external source material is not automatically relicensed. Human review must verify release, attribution, schema and contextual quality before the resource is promoted into searchable documents.
 
 ## Translation architecture
 
@@ -66,9 +77,9 @@ Candidate documentation: https://argos-translate.readthedocs.io/en/latest/
 
 ## Verification still required
 
-- Execute the importer inside the isolated development service and confirm the target database is the development matrix.
+- Execute the importer only after development/production database separation is confirmed.
 - Confirm Webster document/chunk counts and run sample full-text searches.
 - Confirm the SlangLane staging record, release metadata, checksum and pending review state. Promote only after human review.
-- Load the fastText artifact in an isolated test using a compatible runtime package; test short, long, mixed-language and low-confidence inputs.
-- Add the Language AI adapter only after import and detector tests pass.
+- Install or otherwise provide a compatible fastText runtime in the isolated test environment, then test short, long, mixed-language and low-confidence inputs.
+- Wire the adapter into the Language AI runtime only after resource import and detector tests pass.
 - Select translation language pairs and validate quality on human-reviewed examples before enabling translation.
