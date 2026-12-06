@@ -40,6 +40,8 @@ jobs:
         run: python -m unittest discover -s tests -p 'test_coordinator_*_postgres.py' -v
       - name: Run AI registry PostgreSQL acceptance tests
         run: python -m unittest discover -s tests -p 'test_greenco_ai_registry_postgres.py' -v
+      - name: Run per-agent work-table PostgreSQL acceptance tests
+        run: python -m unittest discover -s tests -p 'test_agent_work_tables_postgres.py' -v
       - name: Create isolated Find Me acceptance database
         env:
           PGPASSWORD: greenco_test
