@@ -45,6 +45,18 @@ class ProgramEvolutionAITests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 evolution.run_cycle()
 
+    def test_evolver_draws_shared_operational_knowledge(self):
+        expected = {
+            "ai_id": "greenco-program-evolution-ai", "knowledge_state": "drawn",
+            "retrieval_mode": "postgres_full_text", "results": [],
+            "result_count": 0, "authority": "reference_only",
+        }
+        with patch("greenco_knowledge_client.context_for_module", return_value=expected) as retrieve:
+            result = evolution._evolution_knowledge_context()
+        retrieve.assert_called_once()
+        self.assertEqual(retrieve.call_args.args[0], "program_evolution")
+        self.assertEqual(result, expected)
+
     def test_network_report_lists_missing_names_not_secret_values(self):
         secret = "do-not-disclose-this-secret"
         with patch.dict(os.environ, {"DATABASE_URL": "postgresql://user:" + secret + "@host/db"}, clear=True):
