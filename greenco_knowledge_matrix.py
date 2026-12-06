@@ -417,7 +417,7 @@ def build_worker_adapter():
             return {"verified":True,"completion_kind":"research_task_registered","task":task,"evidence_ref":"knowledge-task:"+task["task_id"]}
         if op=="matrix_status":
             return {"verified":True,"completion_kind":"knowledge_matrix_status","result":matrix_status(),"evidence_ref":"knowledge-status:"+job["work_order_id"]}
-        if op in {"catalog_tree","create_category","find_subcategories","classify_document","scan_files","maintenance_report","catalog_search","category_suggestions"}:
+        if op in {"catalog_tree","create_category","find_subcategories","classify_document","scan_files","maintenance_report","catalog_search","category_suggestions","cleanup_verified_duplicate_files"}:
             import greenco_knowledge_catalog
             return greenco_knowledge_catalog.handle_operation(job)
         raise KnowledgeMatrixError("Unsupported knowledge operation.")
