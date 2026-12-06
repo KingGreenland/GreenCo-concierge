@@ -134,7 +134,7 @@ def classify_sectors(problem: str, extra_context: Any = None) -> list[dict]:
     for sector, spec in SECTORS.items():
         matches = [
             term for term in spec["terms"]
-            if re.search(r"(?<!\\w)" + re.escape(term) + r"(?!\\w)", text)
+            if re.search(r"(?<!\w)" + re.escape(term) + r"(?!\w)", text)
         ]
         if matches:
             found.append({
