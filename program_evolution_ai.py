@@ -298,7 +298,7 @@ def _diagnose_ai_runtime_errors(conn, observations):
                                + item["worker_id"] + "; error=" + str(item.get("last_error_code"))
                                + "; preserve current task state and provide regression tests.")[:500],
                     priority=85,
-                    idempotency_key="evolution-code-diagnostic:" + stable,
+                    idempotency_key="evolution-code-diagnostic:v2:" + stable,
                     required_capabilities=["code_diagnostics", "code_repair_proposal"],
                     requires_approval=False,
                     payload={"operation": "diagnose_and_propose_repair",
@@ -407,7 +407,7 @@ def _queue_librarian_followups(observations):
                 subjects=["GreenCo software architecture", "network and service administration",
                           "workflow continuity and reliability"],
                 requested_by=AI_ID, priority=70 if severity in ("high", "critical") else 55,
-                source="specialist_module", idempotency_key="program-evolution-librarian:" + key,
+                source="specialist_module", idempotency_key="program-evolution-librarian:v2:" + key,
                 requires_approval=False,
             )
             if result.get("status") in ("queued", "blocked_approval"):
@@ -540,7 +540,7 @@ def seed_concierge_administration_curriculum() -> dict:
                 jurisdiction_code=jurisdiction,
                 priority=98,
                 source="specialist_module",
-                idempotency_key=("program-evolution:concierge-administration-curriculum:v3:"
+                idempotency_key=("program-evolution:concierge-administration-curriculum:v4:"
                                  + jurisdiction.lower() + ":" + str(chunk_index)),
                 requires_approval=False,
             ))
@@ -601,7 +601,7 @@ def seed_concierge_logic_curriculum() -> dict:
         jurisdiction_code=None,
         priority=97,
         source="specialist_module",
-        idempotency_key="program-evolution:concierge-cross-sector-logic-curriculum:v1",
+        idempotency_key="program-evolution:concierge-cross-sector-logic-curriculum:v2",
         requires_approval=False,
     )
 
@@ -825,7 +825,7 @@ def start():
                        "Use this information to identify competency gaps and coordinate registered AI specialists. "
                        "Advisory intake only; no permission or execution authority is conveyed."),
             priority=95,
-            idempotency_key="program-evolution-master-startup:" + startup_packet["packet_id"],
+            idempotency_key="program-evolution-master-startup:v2:" + startup_packet["packet_id"],
             required_capabilities=["master_coordination", "authority_boundaries"],
             requires_approval=False,
             payload={"operation": "evolution_startup_advisory_handoff", "packet": startup_packet},
