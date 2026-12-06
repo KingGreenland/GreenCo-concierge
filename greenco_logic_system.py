@@ -132,7 +132,10 @@ def classify_sectors(problem: str, extra_context: Any = None) -> list[dict]:
         ).casefold()
     found = []
     for sector, spec in SECTORS.items():
-        matches = [term for term in spec["terms"] if term in text]
+        matches = [
+            term for term in spec["terms"]
+            if re.search(r"(?<!\\w)" + re.escape(term) + r"(?!\\w)", text)
+        ]
         if matches:
             found.append({
                 "sector": sector,
