@@ -725,6 +725,39 @@ def start():
         logic_assessment_error = type(exc).__name__
         print("Concierge logic baseline assessment deferred: " + logic_assessment_error, flush=True)
     monitor_result = greenco_system_monitor.start()
+    # Send startup curriculum intake and competency-assessment results to the Concierge too.
+    # This makes the Evolution -> Concierge path cover both startup learning and later cycles.
+    try:
+        import greenco_evolution_handoff
+        import coordinator_work_orders
+        startup_packet = greenco_evolution_handoff.build_handoff_packet(
+            cycle_id="startup-" + SERVICE_ID,
+            summary={
+                "administration_curriculum": curriculum,
+                "administration_curriculum_error": curriculum_error,
+                "logic_curriculum": logic_curriculum,
+                "logic_curriculum_error": logic_curriculum_error,
+                "logic_assessment": logic_assessment,
+                "logic_assessment_error": logic_assessment_error,
+                "system_monitor": monitor_result,
+            },
+            observations=[],
+        )
+        concierge_handoff = coordinator_work_orders.enqueue_work_order(
+            source="specialist_module",
+            domain="operations",
+            objective=("Master Concierge: ingest Program Evolution startup curriculum status, "
+                       "cross-sector baseline assessment and system-monitor startup report. "
+                       "Use this information to identify competency gaps and coordinate registered AI specialists. "
+                       "Advisory intake only; no permission or execution authority is conveyed."),
+            priority=95,
+            idempotency_key="program-evolution-master-startup:" + startup_packet["packet_id"],
+            required_capabilities=[],
+            requires_approval=False,
+            payload={"operation": "evolution_startup_advisory_handoff", "packet": startup_packet},
+        )
+    except Exception as exc:
+        concierge_handoff = {"status": "deferred", "error_type": type(exc).__name__}
     service_id = os.environ.get("RENDER_SERVICE_ID", "unknown")
     presence = greenco_ai_registry.start_presence_heartbeat(
         AI_ID,
