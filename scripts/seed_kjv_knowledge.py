@@ -111,7 +111,7 @@ def seed() -> dict:
         )
         source_ids.append(source["source_id"])
         result = matrix.ingest_document(
-            source["source_id"], "\\n".join(verses),
+            source["source_id"], "\n".join(verses),
             title=f"King James Bible — {book}", language_code="en",
             metadata={
                 "collection": "King James Bible", "book": book,
