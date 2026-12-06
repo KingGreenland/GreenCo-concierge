@@ -35,7 +35,7 @@ class ConversationLanguageTrackTests(unittest.TestCase):
         self.assertTrue(any(x.startswith("Multilingual readiness") for x in language["subjects"]))
         self.assertTrue(any(x.startswith("Dataset governance") for x in language["subjects"]))
         self.assertFalse(language["requires_approval"])
-        self.assertEqual(language["idempotency_key"], "conversation-language-expansion:v1:greenco-conversation-ai")
+        self.assertEqual(language["idempotency_key"], "conversation-language-expansion:v2:greenco-conversation-ai")
 
 
 if __name__ == "__main__":
