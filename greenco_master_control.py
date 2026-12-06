@@ -6,6 +6,8 @@ claim to execute work, activate child agents, spend funds, or change permissions
 """
 from __future__ import annotations
 
+import greenco_ai_logic_framework
+
 import hashlib
 import json
 
@@ -269,7 +271,6 @@ def review_evolution_handoff(packet: dict) -> dict:
     working_as="Builds advisory coordination packets for the Master Concierge while preserving its final response authority and preventing unauthorized execution.",
     location="greenco_master_control.py",
 )
-import greenco_ai_logic_framework
 
 @greenco_ai_logic_framework.with_operating_contract("greenco-master-control")
 def coordinate_chat(message, history=None):
