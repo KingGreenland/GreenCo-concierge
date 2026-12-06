@@ -36,6 +36,9 @@ class AISelfRegistrationTests(unittest.TestCase):
         self.assertEqual(registered["working_as"], "Runs the example task and reports the result to the coordinator.")
         self.assertEqual(report.call_args.args[1]["working_as"], registered["working_as"])
         report.assert_called_once()
+        self.assertEqual(report.call_args.args[1]["logic_contract_version"], "greenco-universal-ai-logic/1.1.0")
+        self.assertEqual(report.call_args.args[1]["logic_role"], "Example worker")
+        self.assertIn("assigned_specialty", report.call_args.args[1]["logic_specialization"])
         self.assertEqual(result["ai_id"], "new-worker")
 
     @patch("greenco_ai_registry.report_self_status", return_value={"ai_id": "known-worker"})
