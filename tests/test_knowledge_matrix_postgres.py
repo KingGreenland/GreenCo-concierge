@@ -129,6 +129,44 @@ class KnowledgeMatrixPostgresAcceptanceTests(unittest.TestCase):
             ).fetchone()["n"]
         self.assertEqual(stored, 2)
 
+
+    def test_agent_workspace_notes_are_staged_for_review_and_secrets_quarantined(self):
+        import uuid
+        safe_id = str(uuid.uuid4())
+        workspace_id = str(uuid.uuid4())
+        safe = matrix.stage_agent_note(
+            note_id=safe_id, ai_id="greenco-librarian", workspace_id=workspace_id,
+            note_type="progress", note_text="Completed a source review and recorded provenance.",
+            evidence={"source_count": 3},
+        )
+        self.assertTrue(safe["verified"])
+        self.assertEqual(safe["status"], "pending_review")
+        self.assertFalse(safe["searchable"])
+
+        secret_id = str(uuid.uuid4())
+        secret = matrix.stage_agent_note(
+            note_id=secret_id, ai_id="greenco-librarian", workspace_id=workspace_id,
+            note_type="observation", note_text="Temporary credential: sk_live_1234567890abcdefghijkl",
+            evidence={"detail": "private"},
+        )
+        self.assertTrue(secret["verified"])
+        self.assertEqual(secret["status"], "quarantined")
+        self.assertFalse(secret["searchable"])
+        with database.connection() as conn:
+            stored_safe = conn.execute(
+                "SELECT note_text,status FROM knowledge_agent_note_staging WHERE note_id=%s::uuid",
+                (safe_id,),
+            ).fetchone()
+            stored_secret = conn.execute(
+                "SELECT note_text,evidence,status FROM knowledge_agent_note_staging WHERE note_id=%s::uuid",
+                (secret_id,),
+            ).fetchone()
+        self.assertIn("source review", stored_safe["note_text"])
+        self.assertEqual(stored_safe["status"], "pending_review")
+        self.assertIsNone(stored_secret["note_text"])
+        self.assertEqual(stored_secret["status"], "quarantined")
+        self.assertEqual(stored_secret["evidence"]["quarantine_reason"], "potential_secret_detected")
+
     def test_link_only_source_cannot_store_document_body(self):
         source = self._source(license_status="link_only", review_status="approved")
         with self.assertRaises(matrix.KnowledgeMatrixError):
