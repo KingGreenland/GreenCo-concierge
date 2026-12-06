@@ -79,3 +79,14 @@ The shared client currently maps work-order domains to existing registered agent
 This is an application-level pipeline, not proof that all agents are independent processes or continuously active. Exact-head full regression, PostgreSQL/member acceptance, browser smoke, CodeQL, live Render verification, queue throughput and agent-by-agent handoff tests are still required.
 
 The current Render deployment has not been updated by this checkpoint. No public production activation, paid external provider, external research crawler, or automatic infrastructure provisioning is enabled.
+
+
+## Dedicated per-agent work tables
+
+greenco_agent_work_tables.py creates a separate physical PostgreSQL table for each registered AI identity. The table name is derived deterministically from the registered ai_id; unknown identities are rejected. Tables are created lazily when that agent receives its first work order, and the PostgreSQL acceptance suite provisions and verifies all 15 registered AI tables.
+
+CoordinatorWorker mirrors each assignment into the selected agent's own table, records the processing state, and writes a bounded completion or retry/dead-letter receipt. The shared coordinator queue remains authoritative for leases, dispatch, retries, and canonical task payloads. The agent table stores task metadata, evidence references, result summaries, and agent-authored notes; it deliberately does not duplicate raw payloads, credentials, or private customer content. If the work table cannot be created or updated before execution, the assignment is not dispatched.
+
+The Librarian exposes the read_agent_work_table operation through retrieve_agent_work_notes(). The owning agent, Librarian, and Master Concierge may read bounded metadata and notes; other specialists cannot inspect another agent's table. Returned records are reference_only and link back to the canonical work-order ID. The Librarian does not silently widen access to the original payload.
+
+This is a per-agent persistence layer, not 15 independent worker processes. The agents remain modules in the shared application process until separately deployed and authenticated. The dedicated Find Me database and authenticated challenge/ack channel are separate requirements and are not activated by work-table creation.
