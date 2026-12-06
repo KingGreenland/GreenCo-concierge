@@ -102,7 +102,7 @@ class CoordinatorWorkOrdersPostgresTests(unittest.TestCase):
                 """,
                 (
                     str(uuid.uuid4()), work_id, "work_order_dead_lettered",
-                    json.dumps({"error_type": "TypeError", "synthetic": True}),
+                    json.dumps({"status": "dead_letter", "error_code": "synthetic_type_error", "retry_delay_seconds": 120}),
                 ),
             )
         rows = work_orders.PostgresWorkOrderStore().recent_dead_letter_work_orders(limit=5)
@@ -111,7 +111,7 @@ class CoordinatorWorkOrdersPostgresTests(unittest.TestCase):
         self.assertEqual(match["attempts"], 3)
         self.assertEqual(match["max_attempts"], 3)
         self.assertEqual(match["recent_events"][0]["event_type"], "work_order_dead_lettered")
-        self.assertEqual(match["recent_events"][0]["details"]["error_type"], "TypeError")
+        self.assertEqual(match["recent_events"][0]["error_code"], "synthetic_type_error")
 
     def test_dead_letter_review_limit_is_bounded(self):
         with self.assertRaises(work_orders.WorkOrderError):
