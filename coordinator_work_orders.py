@@ -61,6 +61,9 @@ def _json_object(value: Any, field: str) -> dict:
 
 def initialize() -> None:
     database.initialize_once()
+    # The AI registry is required to enforce per-AI lifecycle and concurrency policy.
+    import greenco_ai_registry
+    greenco_ai_registry.ensure_schema()
     with database.connection() as conn:
         conn.execute("""
             CREATE TABLE IF NOT EXISTS concierge_work_orders (
@@ -227,6 +230,18 @@ class PostgresWorkOrderStore:
             raise WorkOrderError("Worker must declare supported work-order domains.")
         worker = _clean_text(worker_id, "worker_id", 120)
         with database.connection() as conn:
+            # Serialize claims for all not-yet-evolved AIs in a stable order.
+            # The following claim statement gets a fresh READ COMMITTED snapshot
+            # after locks are held, preventing two workers starting two jobs for
+            # the same new AI at once.
+            ai_rows = conn.execute("""
+                SELECT ai_id FROM greenco_ai_registry
+                WHERE COALESCE(current_status->>'evolution_state','new') <> 'evolved'
+                ORDER BY ai_id
+            """).fetchall()
+            for ai_row in ai_rows:
+                conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))",
+                             ("greenco-ai-work-order:" + ai_row["ai_id"],))
             # Expired leases are made eligible again; attempts remain recorded.
             conn.execute("""
                 UPDATE concierge_work_orders
@@ -246,6 +261,22 @@ class PostgresWorkOrderStore:
                       AND q.required_capabilities <@ COALESCE(%s::jsonb -> q.domain, '[]'::jsonb)
                       AND q.required_capabilities @> COALESCE(%s::jsonb -> q.domain, '[]'::jsonb)
                       AND NOT q.requires_approval
+                      AND (
+                        q.payload->>'ai_id' IS NULL
+                        OR EXISTS (
+                            SELECT 1 FROM greenco_ai_registry ai
+                            WHERE ai.ai_id = q.payload->>'ai_id'
+                              AND (
+                                ai.current_status->>'evolution_state' = 'evolved'
+                                OR NOT EXISTS (
+                                    SELECT 1 FROM concierge_work_orders active
+                                    WHERE active.status = 'processing'
+                                      AND active.payload->>'ai_id' = q.payload->>'ai_id'
+                                      AND active.work_order_id <> q.work_order_id
+                                )
+                              )
+                        )
+                      )
                       AND NOT EXISTS (
                         SELECT 1 FROM jsonb_array_elements_text(q.dependencies) dep(id)
                         LEFT JOIN concierge_work_orders d ON d.work_order_id::text = dep.id
