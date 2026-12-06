@@ -52,7 +52,7 @@ class LibrarianResourceAccessTests(unittest.TestCase):
             source_url="https://example.org/model", requester="language-ai"
         )
         self.assertEqual(result["artifact"], b"model-bytes")
-        self.assertIn("review_status='approved'", conn.sql)
+        self.assertRegex(conn.sql, r"s\\.review_status\\s*=\\s*'approved'")
         self.assertIn("approved_storage", conn.sql)
         audit.assert_called_once()
 
