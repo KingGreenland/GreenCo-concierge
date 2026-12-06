@@ -1,6 +1,8 @@
 import unittest
+from unittest.mock import patch
 
 from program_creation_ai import (
+    generate_program_source,
     ProgramRequestError,
     ProgramSafetyBlock,
     build_program_request,
@@ -68,6 +70,40 @@ class ProgramCreationAITests(unittest.TestCase):
                         "description": "Create a safe workflow application.",
                         field: invalid,
                     })
+
+    def test_generation_hands_reviewable_source_to_fix_coding_ai_without_execution(self):
+        generated = {
+            "title": "Safe tool", "language": "python", "model": "test-model",
+            "source": "def main():\\n    return 'ok'\\n", "provider": "openai",
+            "execution_enabled": False, "deployment_enabled": False,
+            "human_review_required": True,
+        }
+        reviewed = {
+            "status": "static_review_passed", "repair_required": False,
+            "findings": [], "validation_level": "parser_validated",
+        }
+        with patch("model_gateway.generate_source", return_value=generated) as provider, \\
+             patch("fix_coding_ai.review_source", return_value=reviewed) as coding:
+            result = generate_program_source({
+                "title": "Safe tool",
+                "description": "Create a small safe Python helper.",
+                "category": "custom",
+                "language": "python",
+                "data_sensitivity": "public",
+                "provider_processing_approved": True,
+                "model_usage_cost_approved": True,
+                "constraints": ["Use standard library"],
+            })
+        provider.assert_called_once()
+        self.assertTrue(provider.call_args.args[0]["provider_processing_approved"])
+        self.assertTrue(provider.call_args.args[0]["model_usage_cost_approved"])
+        coding.assert_called_once()
+        self.assertEqual(result["status"], "generated_for_review")
+        self.assertEqual(result["artifact"]["filename"], "main.py")
+        self.assertFalse(result["source_written"])
+        self.assertFalse(result["execution_enabled"])
+        self.assertFalse(result["deployment_enabled"])
+        self.assertTrue(result["human_review_required"])
 
     def test_rejects_control_characters_in_brief_and_lists(self):
         for description in ("bad\x00brief", "bad\x01brief", "bad\x7fbrief"):
