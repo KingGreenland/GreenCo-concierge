@@ -22,11 +22,18 @@ class EvolutionAdvisoryDispatchTests(unittest.TestCase):
                 "packet": {"schema_version": "test"},
             },
         }
-        with patch("greenco_evolution_handoff.concierge_context", return_value=expected):
+        management = {
+            "status": "directives_issued", "directives_issued": 1,
+            "authority_granted": False, "execution_performed": False,
+        }
+        with patch("greenco_evolution_handoff.concierge_context", return_value=expected), \
+             patch("greenco_master_control.review_evolution_handoff", return_value=management) as review:
             result = handler(job)
         self.assertTrue(result["verified"])
-        self.assertEqual(result["completion_kind"], "validated_evolution_advisory_intake")
+        self.assertEqual(result["completion_kind"], "master_directed_evolution_specialist_routing")
         self.assertEqual(result["concierge_context"], expected)
+        self.assertEqual(result["master_directives"], management)
+        review.assert_called_once_with(job["payload"]["packet"])
         self.assertFalse(result["authority_granted"])
         self.assertFalse(result["execution_performed"])
 
