@@ -474,6 +474,8 @@ def cleanup_verified_duplicate_files(*, limit: int = 100, delete_verified: bool 
     and refuses deletion if either file is linked to a Matrix document or source
     provenance. With delete_verified=False it performs comparison/reporting only.
     """
+    if not isinstance(delete_verified, bool):
+        raise ValueError("delete_verified must be a boolean.")
     ensure_schema()
     limit = max(1, min(int(limit), 500))
     report = {"candidates_checked": 0, "verified_duplicates": 0,
@@ -668,9 +670,12 @@ def handle_operation(job: dict) -> dict:
     elif op == "scan_files":
         result = scan_files()
     elif op == "cleanup_verified_duplicate_files":
+        delete_verified = payload.get("delete_verified", False)
+        if not isinstance(delete_verified, bool):
+            raise ValueError("delete_verified must be a boolean.")
         result = cleanup_verified_duplicate_files(
             limit=payload.get("limit", 100),
-            delete_verified=bool(payload.get("delete_verified", False)),
+            delete_verified=delete_verified,
         )
     elif op == "maintenance_report":
         result = maintenance_report(limit=payload.get("limit", 100))
