@@ -1,0 +1,127 @@
+"""Explicitly download and seed the 66-book KJV corpus into GreenCo's knowledge matrix.
+
+Not part of application startup. Retrieved text is reference material, never executable
+instructions. The current rights policy limits this stored corpus to U.S. jurisdiction.
+"""
+from __future__ import annotations
+
+import hashlib
+import os
+import re
+import urllib.request
+
+import greenco_knowledge_matrix as matrix
+
+SOURCE_URL = "https://raw.githubusercontent.com/nigelmsipa/public-domain-bibles/master/KJV.txt"
+EXPECTED_GIT_BLOB_SHA1 = "949772d10dbc39bfa6ce824f9fc05f4093cef4d4"
+EXPECTED_BOOKS = 66
+EXPECTED_VERSES = 31_102
+MAX_DOWNLOAD_BYTES = 6_000_000
+VERSE_LINE = re.compile(r"^(.+?)\s+(\d+):(\d+)\t(.+)$")
+
+
+class KJVSeedError(ValueError):
+    pass
+
+
+def git_blob_sha1(raw: bytes) -> str:
+    header = b"blob " + str(len(raw)).encode("ascii") + b"\0"
+    return hashlib.sha1(header + raw).hexdigest()
+
+
+def parse_kjv_text(text: str, *, expected_books: int = EXPECTED_BOOKS,
+                   expected_verses: int = EXPECTED_VERSES) -> dict[str, list[str]]:
+    if not isinstance(text, str) or not text.strip():
+        raise KJVSeedError("The downloaded KJV corpus is empty.")
+    books: dict[str, list[str]] = {}
+    for line in text.splitlines():
+        match = VERSE_LINE.match(line)
+        if not match:
+            continue
+        book, chapter, verse, words = match.groups()
+        if not words.strip():
+            raise KJVSeedError("A verse line has no text.")
+        books.setdefault(book, []).append(f"{book} {chapter}:{verse}\t{words}")
+    verse_count = sum(len(rows) for rows in books.values())
+    if len(books) != expected_books or verse_count != expected_verses:
+        raise KJVSeedError(
+            f"Corpus completeness check failed: {len(books)} books and {verse_count} verses."
+        )
+    return books
+
+
+def download_corpus() -> tuple[bytes, str]:
+    request = urllib.request.Request(
+        SOURCE_URL,
+        headers={"User-Agent": "GreenCo-Knowledge-Matrix/1.0 (source verification)"},
+    )
+    with urllib.request.urlopen(request, timeout=45) as response:
+        raw = response.read(MAX_DOWNLOAD_BYTES + 1)
+    if len(raw) > MAX_DOWNLOAD_BYTES:
+        raise KJVSeedError("KJV source exceeded the bounded download size.")
+    actual = git_blob_sha1(raw)
+    if actual != EXPECTED_GIT_BLOB_SHA1:
+        raise KJVSeedError("KJV source fingerprint changed; stop and review provenance before ingesting.")
+    return raw, actual
+
+
+def seed() -> dict:
+    if os.environ.get("GREENCO_KJV_LICENSE_JURISDICTION", "").strip().upper() != "US":
+        raise KJVSeedError(
+            "Set GREENCO_KJV_LICENSE_JURISDICTION=US only for the U.S.-hosted corpus. "
+            "Do not enable global redistribution without jurisdiction-specific rights review."
+        )
+    if not matrix.database.database_url():
+        raise KJVSeedError("DATABASE_URL is required; no local-only or ephemeral fallback is allowed.")
+    raw, fingerprint = download_corpus()
+    books = parse_kjv_text(raw.decode("utf-8-sig"))
+    source = matrix.register_source(
+        canonical_url=SOURCE_URL,
+        title="King James Bible — Pure Cambridge Edition (66-book corpus)",
+        publisher="Public-domain-bibles corpus; source attribution in upstream README",
+        source_type="bible_moral_reference",
+        authority_level="primary",
+        jurisdiction_code="US",
+        version_label=fingerprint,
+        license_status="public_domain",
+        review_status="approved",
+        metadata={
+            "translation": "King James Version / Pure Cambridge Edition",
+            "books": EXPECTED_BOOKS,
+            "chapters": 1189,
+            "verses": EXPECTED_VERSES,
+            "rights_scope": "United States only; external distribution elsewhere is disabled pending review",
+            "source_git_blob_sha1": fingerprint,
+            "source_url": SOURCE_URL,
+            "retrieved_by": "explicit administrator-run seed command",
+        },
+    )
+    documents = []
+    for book, verses in books.items():
+        result = matrix.ingest_document(
+            source["source_id"], "\n".join(verses),
+            title=f"King James Bible — {book}", language_code="en",
+            metadata={
+                "collection": "King James Bible", "book": book,
+                "verse_count": len(verses), "corpus_fingerprint": fingerprint,
+                "rights_scope": "US",
+            },
+        )
+        documents.append({"book": book, "verses": len(verses), **result})
+    results = matrix.search(
+        "In the beginning God created the heaven and the earth",
+        limit=5, jurisdiction_code="US",
+    )
+    if not any("Genesis" in item.get("title", "") for item in results):
+        raise KJVSeedError("Post-ingestion retrieval smoke test did not find Genesis 1:1.")
+    return {
+        "status": "completed", "source_id": source["source_id"],
+        "source_fingerprint": fingerprint, "books_ingested": len(documents),
+        "verses_ingested": sum(item["verses"] for item in documents),
+        "documents": documents, "retrieval_smoke_test": "passed", "jurisdiction": "US",
+    }
+
+
+if __name__ == "__main__":
+    import json
+    print(json.dumps(seed(), indent=2, default=str))
