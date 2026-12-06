@@ -52,7 +52,8 @@ class LibrarianResourceAccessTests(unittest.TestCase):
             source_url="https://example.org/model", requester="language-ai"
         )
         self.assertEqual(result["artifact"], b"model-bytes")
-        self.assertIn("review_status='approved'", conn.sql)
+        normalized_sql = " ".join(conn.sql.split())
+        self.assertIn("review_status = 'approved'", normalized_sql)
         self.assertIn("approved_storage", conn.sql)
         audit.assert_called_once()
 
