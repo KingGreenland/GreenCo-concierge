@@ -60,6 +60,7 @@ import concierge_evolution_coordinator
 import concierge_coordination_ai
 import coordinator_governance
 import coordinator_work_orders
+import coordinator_auto_start
 import coordinator_intake
 import concierge_ai_bridge
 import program_evolution_ai
@@ -75,8 +76,12 @@ _LAST_AI_STATUS_REPORT_SUCCESS = None
 # Runtime switch for the in-process work-order coordinator. Disabling prevents
 # new claims; a job already executing is allowed to finish safely.
 _COORDINATOR_WORKER_ENABLED = threading.Event()
-if (os.environ.get("GREENCO_COORDINATOR_WORKER_ENABLED", "").strip().lower() == "true"
-        and database.database_url()):
+_AUTO_START_DECISION = coordinator_auto_start.evaluate_auto_start(
+    os.environ, database_available=bool(database.database_url())
+)
+if (_AUTO_START_DECISION["enabled"]
+        or (os.environ.get("GREENCO_COORDINATOR_WORKER_ENABLED", "").strip().lower() == "true"
+            and database.database_url())):
     _COORDINATOR_WORKER_ENABLED.set()
 
 
@@ -84,6 +89,7 @@ def coordinator_worker_control_status():
     return {
         "active": _COORDINATOR_WORKER_ENABLED.is_set(),
         "control": "runtime",
+        "auto_start": _AUTO_START_DECISION,
         "deactivation_behavior": "stops new work claims after any currently executing job finishes",
     }
 
