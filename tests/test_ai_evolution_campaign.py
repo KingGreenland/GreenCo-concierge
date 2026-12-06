@@ -33,7 +33,7 @@ class EvolutionCampaignTests(unittest.TestCase):
         with patch.dict("sys.modules", {
             "greenco_ai_registry": registry,
             "librarian_orchestrator": librarian,
-        }):
+        }), patch.object(campaign, "_next_batch_offset", return_value=0):
             result = campaign.run_campaign_cycle(limit=1)
         self.assertEqual(result["registered_ai_count"], 3)
         self.assertEqual(result["eligible_ai_count"], 2)
