@@ -9,8 +9,6 @@ from __future__ import annotations
 
 import os
 import re
-from datetime import datetime, timezone
-
 import database
 
 class FounderControlError(PermissionError):
@@ -109,7 +107,7 @@ def get_status() -> dict:
         "reason": state["reason"],
         "updated_by": state["updated_by"],
         "updated_at": state["updated_at"],
-        "founder_identity_configured": bool(configured_founder_email()),
+        "founder_identity_configured": is_founder(configured_founder_email()),
         "phrase_is_authentication": False,
         "execution_allowed": state["control_state"] == "running",
         "retirement_is_destructive": False,
