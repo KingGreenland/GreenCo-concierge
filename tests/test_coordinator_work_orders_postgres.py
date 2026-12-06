@@ -1,4 +1,5 @@
 """Disposable PostgreSQL integration tests for capability-aware coordinator claims."""
+import json
 import unittest
 import uuid
 
@@ -34,6 +35,10 @@ class CoordinatorWorkOrdersPostgresTests(unittest.TestCase):
     def tearDown(self):
         if self.ids:
             with database.connection() as conn:
+                conn.execute(
+                    "DELETE FROM concierge_coordinator_runtime_events WHERE work_order_id = ANY(%s::uuid[])",
+                    (self.ids,),
+                )
                 conn.execute(
                     "DELETE FROM concierge_work_orders WHERE work_order_id = ANY(%s::uuid[])",
                     (self.ids,),
@@ -75,6 +80,42 @@ class CoordinatorWorkOrdersPostgresTests(unittest.TestCase):
         self.assertEqual(match["packet"]["packet_id"], "synthetic-packet")
         self.assertIsNone(match["master_directives"])
         self.assertIsNone(match["completion_kind"])
+
+    def test_recent_dead_letter_work_orders_exposes_error_and_runtime_evidence(self):
+        work = self.enqueue([], 90)
+        work_id = work["work_order_id"]
+        with database.connection() as conn:
+            conn.execute(
+                """
+                UPDATE concierge_work_orders
+                SET status='dead_letter', attempts=3, max_attempts=3,
+                    last_error_code='synthetic_type_error', updated_at=NOW()
+                WHERE work_order_id=%s
+                """,
+                (work_id,),
+            )
+            conn.execute(
+                """
+                INSERT INTO concierge_coordinator_runtime_events
+                    (event_id, work_order_id, event_type, details)
+                VALUES (%s, %s, %s, %s::jsonb)
+                """,
+                (
+                    str(uuid.uuid4()), work_id, "work_order_dead_lettered",
+                    json.dumps({"error_type": "TypeError", "synthetic": True}),
+                ),
+            )
+        rows = work_orders.PostgresWorkOrderStore().recent_dead_letter_work_orders(limit=5)
+        match = next(item for item in rows if item["work_order_id"] == work_id)
+        self.assertEqual(match["last_error_code"], "synthetic_type_error")
+        self.assertEqual(match["attempts"], 3)
+        self.assertEqual(match["max_attempts"], 3)
+        self.assertEqual(match["recent_events"][0]["event_type"], "work_order_dead_lettered")
+        self.assertEqual(match["recent_events"][0]["details"]["error_type"], "TypeError")
+
+    def test_dead_letter_review_limit_is_bounded(self):
+        with self.assertRaises(work_orders.WorkOrderError):
+            work_orders.PostgresWorkOrderStore().recent_dead_letter_work_orders(limit=0)
 
     def test_worker_claims_only_nonempty_matching_capabilities(self):
         unsupported = self.enqueue(["general_code_repair"], 100)
