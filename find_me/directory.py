@@ -37,7 +37,13 @@ def _database_config() -> tuple[str, str]:
     if parsed.scheme not in {"postgres", "postgresql"} or not parsed.hostname:
         raise FindMeError("Find Me database URL is invalid.")
     if actual_id not in parsed.hostname:
-        raise FindMeError("Find Me database host does not prove the approved resource identity.")
+        local_test_allowed = os.getenv("GREENCO_FIND_ME_ALLOW_LOCAL_TEST_DATABASE", "").strip() == "1"
+        if not local_test_allowed or parsed.hostname not in {"localhost", "127.0.0.1"}:
+            raise FindMeError("Find Me database host does not prove the approved resource identity.")
+        app_dsn = os.getenv("DATABASE_URL", "").strip()
+        app_parsed = urlsplit(app_dsn) if app_dsn else None
+        if app_parsed and (app_parsed.hostname, app_parsed.path) == (parsed.hostname, parsed.path):
+            raise FindMeError("Find Me local test database must be a separate database from the application database.")
     return dsn, actual_id
 
 
