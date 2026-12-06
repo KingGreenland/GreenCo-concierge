@@ -117,6 +117,9 @@ class CreatorAgentTests(unittest.TestCase):
             self.assertEqual(contract["registration_scope"], "generic_specialist_fallback")
             self.assertTrue(contract["role_profile"]["mission"])
             self.assertIn("self_grant_permissions", contract["role_profile"]["must_not"])
+            self.assertIn("grant_permissions", contract["role_profile"]["must_not"])
+            self.assertNotIn("Handle assigned", contract["role_profile"]["mission"])
+            self.assertTrue(contract["role_profile"]["focus"])
             self.assertIn("does not grant IAM permissions", contract["authority_note"])
 
     def test_workflow_automation_assigns_integration_specialists(self):
