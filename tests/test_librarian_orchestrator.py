@@ -102,6 +102,39 @@ class LibrarianOrchestratorTests(unittest.TestCase):
         stage.assert_called_once()
         mark.assert_called_once_with(note["note_id"], status="filed")
 
+
+    def test_file_pending_agent_notes_queues_continuation_for_remaining_batch(self):
+        import ai_workspace_manager
+        note = {
+            "note_id": "00000000-0000-4000-8000-000000000125",
+            "ai_id": "greenco-librarian",
+            "workspace_id": "00000000-0000-4000-8000-000000000456",
+            "work_order_id": None, "note_type": "progress",
+            "note_text": "First bounded batch note.", "evidence": {},
+        }
+        next_note = {
+            "note_id": "00000000-0000-4000-8000-000000000126",
+        }
+        with (
+            patch.object(ai_workspace_manager, "enabled", return_value=True),
+            patch.object(ai_workspace_manager, "enqueue_existing_notes_for_librarian",
+                         side_effect=[{"pending": 501}, {"pending": 1}]),
+            patch.object(ai_workspace_manager, "list_pending_notes_for_librarian",
+                         side_effect=[[note], [next_note]]),
+            patch.object(ai_workspace_manager, "mark_note_filed"),
+            patch.object(librarian.matrix, "stage_agent_note", return_value={
+                "verified": True, "status": "pending_review", "searchable": False,
+            }),
+            patch.object(librarian.coordinator_work_orders, "enqueue_work_order") as enqueue,
+        ):
+            result = librarian.file_pending_agent_notes()
+        self.assertFalse(result["complete"])
+        self.assertEqual(result["remaining_pending"], 1)
+        self.assertTrue(result["continuation_queued"])
+        self.assertEqual(enqueue.call_args.kwargs["idempotency_key"],
+                         "librarian-agent-note-continuation:" + next_note["note_id"])
+        self.assertEqual(enqueue.call_args.kwargs["payload"], {"operation": "file_agent_notes"})
+
     def test_file_pending_agent_notes_quarantines_secret_receipts(self):
         import ai_workspace_manager
         note = {
