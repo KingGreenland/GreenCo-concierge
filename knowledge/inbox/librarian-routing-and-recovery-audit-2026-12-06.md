@@ -26,7 +26,22 @@ This branch changes the contract:
 - The result is labeled `fallback_unverified_gap_queued` when fallback text exists but Matrix verification is absent.
 - Task knowledge acceptance passes only on Matrix-backed retrieval; local fallback is a continuity aid, not proof of filing.
 
-## 2. Ingestion accounting and verification repair
+## 2. Agent workspace note routing
+
+The adaptive workspace manager stores append-only per-AI notes in `greenco_ai_work_notes`. Before this recovery, those notes had no durable, explicit Librarian outbox route into the Knowledge Matrix.
+
+This branch adds:
+- A transactional `greenco_ai_knowledge_outbox` row whenever an AI workspace note is recorded.
+- A coalesced, idempotent Librarian batch work order so multiple notes from one AI in the same minute do not create a work-order storm.
+- A backfill query that discovers every historical workspace note missing from the outbox.
+- A bounded Librarian operation that reads pending notes and stages them in `knowledge_agent_note_staging` in the Matrix.
+- A Matrix receipt with a content hash and explicit status. Normal notes remain `pending_review` and non-searchable until approved.
+- Potential credential/secret patterns are quarantined: only the hash and quarantine metadata are copied to Matrix; the original note remains in its restricted workspace.
+- The indexing worker cannot report complete while any workspace-note outbox items remain pending or failed.
+
+This is a durable two-stage filing path, not automatic publication into searchable knowledge. It only runs when the workspace manager's explicit isolated-development database guard is enabled and verified. Historical workspace notes still require a safe isolated database and an actual Librarian run before we can count them as transferred.
+
+## 3. Ingestion accounting and verification repair
 
 The prior indexer reported every processed document as `documents_added` and counted every expected chunk as `chunks_added`, including reused records. This made repeat indexing reports look like new storage activity.
 
@@ -41,7 +56,7 @@ This branch changes the ingestion contract:
 - Research intake responses explicitly say `knowledge_stored=false` and `storage_state=pending_indexing` until the follow-on index job proves storage.
 - The catalog maintenance report now checks exact duplicate documents across different sources and exact duplicate chunks across active documents. These are reported as candidates and are never automatically deleted.
 
-## 3. Catalog scanner repair
+## 4. Catalog scanner repair
 
 The file catalog previously had two scan-boundary hazards:
 
@@ -50,7 +65,7 @@ The file catalog previously had two scan-boundary hazards:
 
 This branch now records file size from the filesystem metadata and skips missing-file marking whenever the scan was truncated. No file is deleted or moved.
 
-## 4. Temporary Library material recovered into the Matrix inbox
+## 5. Temporary Library material recovered into the Matrix inbox
 
 The following accessible Library items were copied as source-attributed Markdown into `knowledge/inbox/`, which is included by the recursive Knowledge Matrix indexer:
 
@@ -68,7 +83,7 @@ Other temporary-looking assets (such as the Concierge preview HTML and temporary
 
 **Important:** these three documents are staged in the repository inbox. They have not yet been ingested into the live PostgreSQL Matrix because the database target/isolation has not been independently verified and direct read-only SQL access is blocked by the empty external IP allowlist.
 
-## 5. Librarian and coordinator failure evidence
+## 6. Librarian and coordinator failure evidence
 
 The available recovery checklist and Render log samples show a changing backlog, not one stable snapshot:
 
@@ -78,14 +93,14 @@ The available recovery checklist and Render log samples show a changing backlog,
 
 These snapshots prove that retry/dead-letter/backlog conditions occurred, but they do not identify the exact error for each item. The available Render SQL query path cannot inspect the work-order and Librarian tables because the database's external IP allowlist is empty. The sole listed PostgreSQL instance also has not been proven separate from production. No queue record was cleared, retried, reassigned, or modified.
 
-## 6. Known historical CI failure evidence
+## 7. Known historical CI failure evidence
 
 - Earlier portable-knowledge PR #115 run: 1,029 tests, 3 failures, 1 error, 25 skipped.
 - Adaptive workspace PR #121 earlier run: 1,062 tests, 4 failures, 1 error, 25 skipped. The documented failure families included Librarian outage-context propagation, knowledge-gap receipt persistence, curriculum selection, draw-point count assumptions, and whitespace-sensitive SQL assertions.
 - Follow-up commits repaired those known test issues, but the latest adaptive branch head did not have exact-head CI confirmation at the last recorded checkpoint.
 - This recovery branch's changes still require exact-head CI and disposable PostgreSQL integration tests.
 
-## 7. Remaining missing pieces — in priority order
+## 8. Remaining missing pieces — in priority order
 
 1. **Safe database identity and read-only inspection:** independently verify the development database identity and separation before any write. Do not alter the IP allowlist or use the only unverified database for migration.
 2. **Per-item failure export:** export all queued, retry, blocked-approval, and dead-letter work-order records with IDs, owners, idempotency keys, attempts, last error codes, timestamps, and parent/child links. Redact secrets and private content.
@@ -94,13 +109,13 @@ These snapshots prove that retry/dead-letter/backlog conditions occurred, but th
 5. **Durable ingestion queue:** interrupted or failed ingestion must remain retryable and visible; successful task completion must require a verified receipt.
 6. **Repository-to-Matrix reconciliation:** compare every supported file under `knowledge/` with active document hashes and chunk counts; report missing, changed, duplicate, superseded, rejected, and unlicensed records separately.
 7. **Cross-source duplicate detection:** exact hashes across sources, canonical URL/version identity, and near-duplicate similarity. Do not delete; retain canonical links and provenance.
-8. **Agent note routing:** prove that every AI's durable notes/work results enter the shared Matrix or an explicitly governed agent-workspace store with a Librarian filing receipt. Current per-agent workspace notes are not automatically proof of Matrix filing.
+8. **Agent note approval and retrieval:** the new outbox and Matrix staging path is implemented in source. It still needs isolated-DB deployment, backfill execution, storage-receipt read-back, review/approval workflow, and per-agent retrieval acceptance. The staged notes are intentionally not searchable until approved.
 9. **External-source acquisition:** source metadata is deliberately link-only/pending and `content_stored=false`. Verify source terms and rights before any body download/storage. Add a separate acquisition, quarantine, malware scan, extraction, review, and ingestion pipeline.
 10. **Per-subject retrieval acceptance:** run relevant beginner, operational, and boundary tests for every Matrix domain; a non-empty generic result is not a pass.
 11. **Queue recovery policy:** classify each dead letter and retry item; do not bulk retry or discard. Retry only after root cause and side effects are understood.
 12. **Monitoring and alerting:** current daily automation is a periodic report, not continuous live monitoring. Add durable alerts for ingestion failure, queue aging, retry loops, dead-letter growth, scan truncation, and Matrix mismatch.
 
-## 8. Safety and completion gates
+## 9. Safety and completion gates
 
 - No production promotion, public-facing test, paid service, purchase, payment activation, or database destructive action is authorized.
 - No database write or live queue mutation was performed during this recovery.
