@@ -680,6 +680,29 @@ class CoordinatorWorker:
                 # authorize actions. A missing knowledge service must not silently grant
                 # authority or corrupt the work order; it is recorded as unavailable.
                 execution_job = dict(job)
+                # Every dispatched worker receives the universal operating contract
+                # plus its registered specialization (or a bounded generic fallback).
+                # This is guidance/context only; adapter capabilities and runtime
+                # authorization remain the enforcement boundary.
+                payload_for_contract = job.get("payload") if isinstance(job.get("payload"), dict) else {}
+                requested_ai_id = payload_for_contract.get("ai_id")
+                if not isinstance(requested_ai_id, str) or not requested_ai_id.strip():
+                    requested_ai_id = "greenco-dynamic-" + str(job.get("domain", "general"))[:48]
+                try:
+                    from greenco_ai_logic_framework import build_operating_contract
+                    operating_contract = build_operating_contract(
+                        requested_ai_id,
+                        role_name=payload_for_contract.get("specialist_role")
+                            if isinstance(payload_for_contract.get("specialist_role"), str) else None,
+                    )
+                    execution_job["operating_contract"] = operating_contract
+                    execution_job["payload"] = dict(payload_for_contract)
+                    execution_job["payload"]["operating_contract"] = operating_contract
+                except Exception as contract_error:
+                    raise WorkOrderError(
+                        "Universal operating contract could not be prepared: "
+                        + type(contract_error).__name__
+                    ) from None
                 if job.get("domain") != "knowledge":
                     try:
                         import greenco_knowledge_client
