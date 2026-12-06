@@ -33,8 +33,8 @@ Large Gutenberg text is split into documents below the Knowledge Matrix per-docu
 ## Language AI matrix adapter
 
 `language_ai/matrix_adapter.py` provides:
-- `lookup_vocabulary()`: uses the shared matrix search and retains Webster source results.
-- `lookup_slang()`: uses the same matrix search and retains SlangLane source results; pending slang material remains invisible to search.
+- `lookup_vocabulary()`: uses source-scoped shared matrix search for Webster.
+- `lookup_slang()`: uses source-scoped shared matrix search for SlangLane; pending slang material remains invisible to search.
 - `detect_language()`: loads the approved, checksum-verified fastText artifact from the same database and returns language-code candidates with confidence. It explicitly does not translate or infer identity/location.
 
 The detector requires the compatible Python fastText runtime package. That package is not yet enabled as a production dependency, and no inference result is claimed until the model has been imported and runtime tests pass. This adapter is a library component; wiring it into a live Concierge/Language AI conversation route remains a later integration step.
