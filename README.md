@@ -342,15 +342,29 @@ These are planning/checking and accounting-preview capabilities only. There is n
 
 ## Governed Code-Writing Agent evolution
 
-The site now exposes a first-stage learning and improvement workflow:
-- `POST /api/agent/learning/observe` records bounded task outcomes and lessons.
-- `GET /api/agent/evolution/status` reports capability-gap signals and current runtime limitations.
+The site exposes a bounded learning and improvement workflow:
+- `POST /api/agent/learning/observe` records minimized task outcomes and lessons; PostgreSQL persistence is used when `DATABASE_URL` is configured.
+- `GET /api/agent/evolution/status` reports capability-gap signals, persistence state and runtime limitations.
 - Administrator-only `POST /api/admin/agent/evolution/proposals` creates reviewable improvement proposals.
 - Administrator-only `GET /api/admin/agent/evolution/proposals` lists proposals.
 - Administrator-only `POST /api/admin/agent/evolution/review` approves a proposal for isolated-build preparation or rejects it.
 
-This foundation does not yet generate or execute code. Learning and proposals are process-memory only. Model-provider integration, durable tenant-scoped memory, isolated execution, automated tests/scanning, draft PR creation and deployment gates remain future stages. See [CODE_WRITING_AGENT_EVOLUTION.md](CODE_WRITING_AGENT_EVOLUTION.md).
+Provider-backed code generation and sandbox execution remain separately gated by owner-managed credentials and usage settings. Source execution, merging and production deployment are not automatically authorized. See [CODE_WRITING_AGENT_EVOLUTION.md](CODE_WRITING_AGENT_EVOLUTION.md).
+
+## Concierge specialist AI handoff
+
+The signed-in member workspace at `/concierge-chat` includes:
+- Personal task management.
+- Consent-gated external model chat at `POST /api/member/concierge/chat`.
+- Local specialist handoffs at `POST /api/member/concierge/handoff`: Program Creation AI planning, Fix Coding AI source review, and a chained review-to-repair-plan workflow.
+
+Specialist handoffs do not call external providers, write source, execute code, or deploy. External chat requires explicit external-processing and cost approval for each message, and consent resets after each submission. See [CONCIERGE_AI_HANDOFF.md](CONCIERGE_AI_HANDOFF.md).
 
 ## Platform-wide GreenCo participation scope
 
 GreenCo's intended 5% participation is per transaction on income attributable to programs/products created or materially adapted through GreenCo, including verifiable monetization through outside sales channels, and on sales through or attributable to the GreenCo site, Concierge, marketplace or vendor network, whether produced internally or supplied by an outside vendor. Unrelated and unattributed income is excluded. Exact covered transaction types, attribution, reporting, evidence, refunds/disputes and settlement require accepted written agreements. This is not active collection: payment processing, transaction tracking, split settlement and payouts remain disabled pending legal/provider review, signed terms, technical verification and explicit owner approval.
+
+
+## Concierge Evolution & Conflict Resolution
+
+The active site navigation links to `/concierge-evolution`. The authenticated `POST /api/concierge/evolution/assess` endpoint accepts a bounded set of documented discrepancy records, validates the discrepancy class and current lifecycle stage, ranks review priority using declared impact/urgency/evidence-confidence/effort scores, and proposes a specialist work package (requirements, architecture, security, QA, integration, reliability, release, documentation or software development). This is a planning-only coordinator. It does not discover repository discrepancies automatically, persist an issue queue, create branches/PRs, modify source, execute generated programs, award monetary bids, change permissions, spend, or deploy. Proposed work remains unassigned until human approval. The API requires a signed-in member and same-origin request. See `concierge_evolution_coordinator.py` and `tests/test_concierge_evolution_coordinator.py`.

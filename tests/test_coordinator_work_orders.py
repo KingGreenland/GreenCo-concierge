@@ -1,0 +1,286 @@
+"""Unit tests for coordinator routing policy using a deterministic in-memory queue."""
+import unittest
+import uuid
+from unittest.mock import patch
+
+from coordinator_work_orders import CoordinatorWorker, PostgresWorkOrderStore, WorkOrderError, ALLOWED_DOMAINS
+
+
+class MemoryStore:
+    def __init__(self, rows):
+        self.rows = rows
+        self.seen = set()
+
+    def claim_next(self, worker_id, domains, lease_seconds=180, capabilities_by_domain=None,
+                   minimum_capabilities_by_domain=None):
+        ready = [
+            row for row in self.rows
+            if row["status"] in {"queued", "retry_wait"}
+            and row["domain"] in domains
+            and bool(row.get("required_capabilities", []))
+            and set(row.get("required_capabilities", [])).issubset(
+                set((capabilities_by_domain or {}).get(row["domain"], []))
+            )
+            and set((minimum_capabilities_by_domain or {}).get(row["domain"], [])).issubset(
+                set(row.get("required_capabilities", []))
+            )
+            and not row.get("requires_approval")
+            and row.get("dependencies_ready", True)
+        ]
+        if not ready:
+            return None
+        row = sorted(ready, key=lambda x: (-x["priority"], x["created"]))[0]
+        row["status"] = "processing"
+        row["attempts"] += 1
+        row["lease_owner"] = worker_id
+        return dict(row)
+
+    def complete(self, work_order_id, worker_id, result):
+        row = next(x for x in self.rows if x["work_order_id"] == work_order_id)
+        if row["status"] != "processing" or row["lease_owner"] != worker_id:
+            return False
+        row["status"] = "completed"
+        row["result"] = result
+        return True
+
+    def fail(self, work_order_id, worker_id, attempts, max_attempts, error_code):
+        row = next(x for x in self.rows if x["work_order_id"] == work_order_id)
+        row["status"] = "dead_letter" if attempts >= max_attempts else "retry_wait"
+        return row["status"]
+
+
+def job(priority, created, domain="software", **kwargs):
+    defaults = {
+        "software": ["supervised_training"],
+        "research": ["evidence_staging", "conflict_detection", "discrepancy_assessment"],
+        "video": ["video_quality_analysis", "render_validation"],
+    }
+    kwargs.setdefault("required_capabilities", defaults.get(domain, []))
+    return {
+        "work_order_id": str(uuid.uuid4()), "domain": domain, "objective": "synthetic test",
+        "priority": priority, "created": created, "attempts": 0, "max_attempts": 3,
+        "payload": {"synthetic": True}, "status": "queued", **kwargs,
+    }
+
+
+class CoordinatorWorkerTests(unittest.TestCase):
+    def test_work_order_approval_persists_authenticated_actor_audit(self):
+        statements = []
+
+        class Cursor:
+            def __init__(self, row=None):
+                self.row = row
+
+            def fetchone(self):
+                return self.row
+
+        class Connection:
+            def execute(self, sql, args=None):
+                statements.append((sql, args))
+                if "UPDATE concierge_work_orders" in sql:
+                    return Cursor({"work_order_id": "00000000-0000-4000-8000-000000000001"})
+                return Cursor()
+
+        from contextlib import contextmanager
+
+        @contextmanager
+        def connection():
+            yield Connection()
+
+        with patch("coordinator_work_orders.database.connection", side_effect=connection):
+            approved = PostgresWorkOrderStore().approve(
+                "00000000-0000-4000-8000-000000000001",
+                approved_by="owner@example.test",
+                note="Reviewed the scoped local-index operation",
+            )
+        self.assertTrue(approved)
+        audit = next(args for sql, args in statements if "INSERT INTO concierge_work_order_approval_audit" in sql)
+        self.assertEqual(audit[1], "owner@example.test")
+        self.assertEqual(audit[2], "Reviewed the scoped local-index operation")
+
+    def test_work_order_approval_requires_authenticated_actor(self):
+        with self.assertRaises(WorkOrderError):
+            PostgresWorkOrderStore().approve(
+                "00000000-0000-4000-8000-000000000001", approved_by=""
+            )
+
+    def test_issue_work_order_and_governance_domain_allowlists_stay_aligned(self):
+        from concierge_coordination_ai import ALLOWED_DOMAINS as issue_domains
+        from coordinator_governance import ALLOWED_DOMAINS as governance_domains
+        self.assertEqual(ALLOWED_DOMAINS, issue_domains)
+        self.assertEqual(ALLOWED_DOMAINS, governance_domains)
+        self.assertTrue({
+            "finance", "investment", "payments", "infrastructure", "identity",
+            "creator", "engineering", "manufacturing", "legal", "testing", "knowledge"
+        }.issubset(ALLOWED_DOMAINS))
+
+    def test_1000_synthetic_work_orders_are_priority_dispatched(self):
+        rows = [job(i % 101, i) for i in range(1000)]
+        store = MemoryStore(rows)
+        worker = CoordinatorWorker(store=store, adapters={"software": lambda item: {"verified": True, "evidence_ref": "synthetic://test"}})
+        total = 0
+        while True:
+            result = worker.run_once(batch_size=100)
+            total += result["completed"]
+            if result["claimed"] == 0:
+                break
+        self.assertEqual(total, 1000)
+        self.assertTrue(all(row["status"] == "completed" for row in rows))
+
+    def test_painted_trace_order_routes_correctly_amid_1000_other_orders(self):
+        # One visibly tagged trace ticket is mixed into a second 1,000-order backlog.
+        trace_id = "TRACE-GREENCO-ROUTE-0001"
+        rows = [job(i % 101, i, domain="software") for i in range(1000)]
+        trace = job(100, 1001, domain="research")
+        trace["objective"] = "PAINTED TRACE: verify research adapter destination"
+        trace["payload"] = {
+            "synthetic": True,
+            "trace_marker": trace_id,
+            "expected_destination": "research",
+        }
+        rows.append(trace)
+        route_log = []
+
+        def software_adapter(item):
+            route_log.append((item["work_order_id"], "software"))
+            return {"verified": True, "evidence_ref": "synthetic://software"}
+
+        def research_adapter(item):
+            route_log.append((item["work_order_id"], "research"))
+            return {
+                "verified": True,
+                "evidence_ref": "synthetic://trace/" + item["payload"]["trace_marker"],
+                "trace_marker": item["payload"]["trace_marker"],
+                "actual_destination": "research",
+            }
+
+        store = MemoryStore(rows)
+        worker = CoordinatorWorker(
+            store=store,
+            adapters={"software": software_adapter, "research": research_adapter},
+            max_concurrency=2,
+        )
+        totals = {"claimed": 0, "completed": 0}
+        while True:
+            result = worker.run_once(batch_size=100)
+            totals["claimed"] += result["claimed"]
+            totals["completed"] += result["completed"]
+            if result["claimed"] == 0:
+                break
+
+        trace_routes = [destination for work_id, destination in route_log
+                        if work_id == trace["work_order_id"]]
+        self.assertEqual(trace_routes, ["research"])
+        self.assertEqual(trace["status"], "completed")
+        self.assertEqual(trace["result"]["trace_marker"], trace_id)
+        self.assertEqual(trace["result"]["actual_destination"], "research")
+        self.assertEqual(totals["claimed"], 1001)
+        self.assertEqual(totals["completed"], 1001)
+        self.assertTrue(all(row["status"] == "completed" for row in rows))
+
+    def test_required_capabilities_are_checked_before_claim(self):
+        supported = job(80, 1, required_capabilities=["supervised_training"])
+        unsupported = job(90, 0, required_capabilities=["general_code_repair"])
+        store = MemoryStore([unsupported, supported])
+        worker = CoordinatorWorker(
+            store=store,
+            adapters={"software": lambda item: {
+                "verified": True, "evidence_ref": "synthetic://capability-check"
+            }},
+            adapter_capabilities={"software": ["supervised_training"]},
+        )
+        result = worker.run_once()
+        self.assertEqual(result["claimed"], 1)
+        self.assertEqual(result["completed"], 1)
+        self.assertEqual(unsupported["status"], "queued")
+        self.assertEqual(supported["status"], "completed")
+
+    def test_default_adapter_capability_map_is_explicit_and_environment_aware(self):
+        from unittest.mock import patch
+        from coordinator_work_orders import capability_report
+        with patch.dict("os.environ", {}, clear=True):
+            report = capability_report()
+        self.assertTrue(report["required_capabilities_enforced_before_claim"])
+        self.assertTrue(report["adapter_minimum_capabilities_enforced"])
+        self.assertEqual(report["configured_adapter_domains"], ["knowledge", "research"])
+        self.assertEqual(
+            report["adapter_capabilities"]["research"],
+            ["evidence_staging", "conflict_detection", "discrepancy_assessment"],
+        )
+        self.assertFalse(report["worker_runtime_verified"])
+
+    def test_generic_work_order_without_declared_capabilities_is_not_claimed(self):
+        row = job(80, 1, domain="general")
+        store = MemoryStore([row])
+        worker = CoordinatorWorker(
+            store=store,
+            adapters={"software": lambda item: {"verified": True, "evidence_ref": "synthetic://test"}},
+        )
+        self.assertEqual(worker.run_once()["claimed"], 0)
+        self.assertEqual(row["status"], "queued")
+
+    def test_approval_blocked_jobs_are_not_claimed(self):
+        row = job(100, 1, requires_approval=True)
+        store = MemoryStore([row])
+        worker = CoordinatorWorker(store=store, adapters={"software": lambda item: {"verified": True}})
+        self.assertEqual(worker.run_once()["claimed"], 0)
+        self.assertEqual(row["status"], "queued")
+
+    def test_dependencies_must_be_ready(self):
+        row = job(90, 1, dependencies_ready=False)
+        store = MemoryStore([row])
+        worker = CoordinatorWorker(store=store, adapters={"software": lambda item: {"verified": True}})
+        self.assertEqual(worker.run_once()["claimed"], 0)
+
+    def test_unverified_adapter_result_is_retried(self):
+        row = job(50, 1)
+        store = MemoryStore([row])
+        worker = CoordinatorWorker(store=store, adapters={"software": lambda item: {"verified": False}})
+        result = worker.run_once()
+        self.assertEqual(result["retried"], 1)
+        self.assertEqual(row["status"], "retry_wait")
+
+    def test_only_registered_domains_are_claimed(self):
+        row = job(50, 1, domain="video")
+        store = MemoryStore([row])
+        worker = CoordinatorWorker(store=store, adapters={"software": lambda item: {"verified": True}})
+        self.assertEqual(worker.run_once()["claimed"], 0)
+        self.assertEqual(row["status"], "queued")
+
+    def test_concurrency_bounds_are_validated(self):
+        with self.assertRaises(WorkOrderError):
+            CoordinatorWorker(store=MemoryStore([]), adapters={}, max_concurrency=0)
+
+    @patch("coordinator_work_orders.enqueue_work_order")
+    def test_non_knowledge_completion_queues_librarian_evidence_draw(self, enqueue):
+        enqueue.return_value = {"work_order_id": "librarian-draw", "status": "queued"}
+        row = job(50, 1)
+        store = MemoryStore([row])
+        worker = CoordinatorWorker(
+            store=store,
+            adapters={"software": lambda item: {"verified": True, "evidence_ref": "test-result"}},
+        )
+        result = worker.run_once()
+        self.assertEqual(result["completed"], 1)
+        queued = store.rows[0]["result"]["knowledge_draw_work_order"]
+        self.assertEqual(queued["work_order_id"], "librarian-draw")
+        self.assertEqual(enqueue.call_args.kwargs["payload"]["operation"], "completion_draw")
+        self.assertFalse(enqueue.call_args.kwargs["requires_approval"])
+
+    @patch("coordinator_work_orders.enqueue_work_order")
+    def test_librarian_work_does_not_recursively_queue_completion_draw(self, enqueue):
+        row = job(50, 1, domain="knowledge", required_capabilities=[
+            "knowledge_matrix_index", "knowledge_retrieval", "research_task_intake"
+        ])
+        store = MemoryStore([row])
+        worker = CoordinatorWorker(
+            store=store,
+            adapters={"knowledge": lambda item: {"verified": True, "evidence_ref": "index-result"}},
+        )
+        result = worker.run_once()
+        self.assertEqual(result["completed"], 1)
+        enqueue.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()

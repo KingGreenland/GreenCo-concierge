@@ -44,6 +44,281 @@ class ConciergeHTTPTests(unittest.TestCase):
         connection.close()
         return result
 
+    def test_admin_work_order_status_includes_worker_and_federation_capabilities(self):
+        expected_queue = {"status_counts": {"queued": 0}, "oldest_pending_age_seconds": 0.0}
+        worker_status = {
+            "configured_adapter_domains": ["research"], "worker_runtime_verified": False,
+            "in_process_poller_enabled_by_environment": False,
+        }
+        federation_status = {"deployed_background_worker": False, "live_peer_registration": False}
+        with (
+            patch.object(Handler, "authorized", return_value=True),
+            patch.object(app.database, "database_url", return_value="postgresql://configured"),
+            patch.object(app.coordinator_work_orders, "initialize"),
+            patch.object(app.coordinator_work_orders.PostgresWorkOrderStore, "metrics", return_value=expected_queue),
+            patch.object(app.coordinator_work_orders, "capability_report", return_value=worker_status),
+            patch.object(app.central_federation_worker, "capability_report", return_value=federation_status),
+        ):
+            status, _, body = self.get("/api/admin/coordination/work-orders")
+        result = json.loads(body)
+        self.assertEqual(status, 200)
+        self.assertEqual(result["queue"], expected_queue)
+        self.assertEqual(result["worker_capabilities"], worker_status)
+        self.assertEqual(result["coordinator_control"]["active"], app._COORDINATOR_WORKER_ENABLED.is_set())
+        self.assertEqual(result["federation_worker"], federation_status)
+
+    def test_research_task_status_reports_actual_worker_state(self):
+        original_state = app._COORDINATOR_WORKER_ENABLED.is_set()
+        tasks = [{"task_id": "task-1", "status": "queued"}]
+        try:
+            app._COORDINATOR_WORKER_ENABLED.set()
+            with (
+                patch.object(Handler, "authorized", return_value=True),
+                patch.object(app.database, "database_url", return_value="postgresql://configured"),
+                patch("greenco_knowledge_matrix.list_research_tasks", return_value=tasks),
+            ):
+                status, _, body = self.get("/api/admin/knowledge/research-tasks")
+            result = json.loads(body)
+            self.assertEqual(status, 200)
+            self.assertEqual(result["tasks"], tasks)
+            self.assertEqual(result["worker_status"], "active")
+            self.assertTrue(result["coordinator_control"]["active"])
+        finally:
+            if original_state:
+                app._COORDINATOR_WORKER_ENABLED.set()
+            else:
+                app._COORDINATOR_WORKER_ENABLED.clear()
+
+    def test_owner_can_activate_and_deactivate_coordinator_worker(self):
+        original_state = app._COORDINATOR_WORKER_ENABLED.is_set()
+        with (
+            patch.object(Handler, "authorized", return_value=True),
+            patch.object(Handler, "same_origin_request", return_value=True),
+            patch.object(app.database, "database_url", return_value="postgresql://configured"),
+        ):
+            try:
+                status, _, body = self.post("/api/admin/coordination/worker-control", {"active": True})
+                self.assertEqual(status, 200)
+                self.assertTrue(json.loads(body)["coordinator_control"]["active"])
+                status, _, body = self.post("/api/admin/coordination/worker-control", {"active": False})
+                self.assertEqual(status, 200)
+                self.assertFalse(json.loads(body)["coordinator_control"]["active"])
+            finally:
+                if original_state:
+                    app._COORDINATOR_WORKER_ENABLED.set()
+                else:
+                    app._COORDINATOR_WORKER_ENABLED.clear()
+
+    def test_owner_can_approve_blocked_work_order(self):
+        with (
+            patch.object(Handler, "authorized", return_value=True),
+            patch.object(Handler, "authenticated_email", return_value="owner@example.test"),
+            patch.object(Handler, "same_origin_request", return_value=True),
+            patch.object(app.database, "database_url", return_value="postgresql://configured"),
+            patch.object(app.coordinator_work_orders.PostgresWorkOrderStore, "approve", return_value=True) as approve,
+        ):
+            status, _, body = self.post("/api/admin/coordination/work-orders/approve", {
+                "work_order_id": "00000000-0000-4000-8000-000000000001"
+            })
+        self.assertEqual(status, 200)
+        self.assertTrue(json.loads(body)["approved"])
+        approve.assert_called_once_with(
+            "00000000-0000-4000-8000-000000000001", approved_by="owner@example.test"
+        )
+
+    def test_owner_can_read_knowledge_matrix_status(self):
+        expected = {"version": "greenco-knowledge-matrix/0.1.0", "database_schema": "initialized", "sources": 0}
+        with (
+            patch.object(Handler, "authorized", return_value=True),
+            patch.object(app.database, "database_url", return_value="postgresql://configured"),
+            patch("greenco_knowledge_matrix.matrix_status", return_value=expected),
+        ):
+            status, _, body = self.get("/api/admin/knowledge/matrix")
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body), expected)
+
+    def test_owner_can_initialize_knowledge_library_without_activating_coordinator(self):
+        expected = {"run_id": "run-1", "documents_seen": 2, "documents_added": 2, "chunks_added": 4, "errors": []}
+        original_state = app._COORDINATOR_WORKER_ENABLED.is_set()
+        with (
+            patch.object(Handler, "authorized", return_value=True),
+            patch.object(Handler, "same_origin_request", return_value=True),
+            patch.object(app.database, "database_url", return_value="postgresql://configured"),
+            patch("greenco_knowledge_matrix.index_local_library", return_value=expected),
+        ):
+            status, _, body = self.post("/api/admin/knowledge/index-local-library", {})
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body)["indexing"], expected)
+        self.assertEqual(app._COORDINATOR_WORKER_ENABLED.is_set(), original_state)
+
+    def test_admin_can_queue_bounded_librarian_request(self):
+        expected = {"work_order_id": "work-1", "status": "queued"}
+        payload = {
+            "objective": "Prepare networking administration knowledge",
+            "subjects": ["DNS", "IP configuration"],
+            "jurisdiction_code": "US",
+            "priority": 70,
+        }
+        with (
+            patch.object(Handler, "authorized", return_value=True),
+            patch.object(Handler, "same_origin_request", return_value=True),
+            patch.object(app.database, "database_url", return_value="postgresql://configured"),
+            patch("app.rate_limited", return_value=False),
+            patch("librarian_orchestrator.submit_request", return_value=expected) as submit,
+        ):
+            status, _, body = self.post("/api/admin/knowledge/librarian/request", payload)
+        self.assertEqual(status, 202)
+        self.assertEqual(json.loads(body)["request"], expected)
+        submit.assert_called_once_with(
+            objective=payload["objective"], subjects=payload["subjects"],
+            requested_by="administrator", jurisdiction_code="US", priority=70,
+            source="administrator", requires_approval=False,
+        )
+
+    def test_librarian_request_rejects_unknown_fields(self):
+        payload = {"objective": "Research", "subjects": ["DNS"], "url": "https://example.org"}
+        with (
+            patch.object(Handler, "authorized", return_value=True),
+            patch.object(Handler, "same_origin_request", return_value=True),
+            patch.object(app.database, "database_url", return_value="postgresql://configured"),
+        ):
+            status, _, body = self.post("/api/admin/knowledge/librarian/request", payload)
+        self.assertEqual(status, 400)
+        self.assertIn("Unsupported", json.loads(body)["error"])
+
+    def test_health_is_degraded_when_database_is_up_but_master_registry_is_missing(self):
+        with (
+            patch.object(app, "report_deployment_health", return_value=False),
+            patch.object(app.database, "database_url", return_value="postgresql://configured"),
+            patch.object(app.database, "ping", return_value=True),
+            patch("greenco_ai_registry.get_ai", return_value=None),
+            patch.object(app.artifact_security, "scanner_status", return_value={"reachable": False}),
+            patch.object(app.model_gateway, "provider_status", return_value={"configured": False, "source_generation_enabled": False}),
+            patch.object(app.sandbox_runner, "status", return_value={"configured": False, "execution_enabled": False}),
+        ):
+            status, _, body = self.get("/health")
+        result = json.loads(body)
+        self.assertEqual(status, 503)
+        self.assertFalse(result["ready"])
+        self.assertTrue(result["database_connected"])
+        self.assertFalse(result["ai_registry_ready"])
+        self.assertFalse(result["ai_registry_write_ready"])
+
+    def test_health_is_ready_when_database_and_master_registry_are_reachable(self):
+        with (
+            patch.object(app, "report_deployment_health", return_value=True),
+            patch.object(app.database, "database_url", return_value="postgresql://configured"),
+            patch.object(app.database, "ping", return_value=True),
+            patch("greenco_ai_registry.get_ai", return_value={"ai_id": "greenco-master-concierge"}),
+            patch.object(app.artifact_security, "scanner_status", return_value={"reachable": False}),
+            patch.object(app.model_gateway, "provider_status", return_value={"configured": False, "source_generation_enabled": False}),
+            patch.object(app.sandbox_runner, "status", return_value={"configured": False, "execution_enabled": False}),
+        ):
+            status, _, body = self.get("/health")
+        result = json.loads(body)
+        self.assertEqual(status, 200)
+        self.assertTrue(result["ready"])
+        self.assertTrue(result["database_connected"])
+        self.assertTrue(result["ai_registry_ready"])
+        self.assertTrue(result["ai_registry_write_ready"])
+
+    def test_api_status_does_not_require_health_report_write_on_every_poll(self):
+        with (
+            patch.object(app.database, "database_url", return_value="postgresql://configured"),
+            patch.object(app.database, "ping", return_value=True),
+            patch("greenco_ai_registry.get_ai", return_value={"ai_id": "greenco-master-concierge"}),
+            patch.object(app.artifact_security, "scanner_status", return_value={"reachable": False}),
+            patch.object(app.model_gateway, "provider_status", return_value={"configured": False, "source_generation_enabled": False}),
+            patch.object(app.sandbox_runner, "status", return_value={"configured": False, "execution_enabled": False}),
+        ):
+            status, _, body = self.get("/api/status")
+        result = json.loads(body)
+        self.assertEqual(status, 200)
+        self.assertTrue(result["ready"])
+        self.assertIsNone(result["ai_registry_write_ready"])
+
+    def test_ai_status_log_requires_admin_authentication(self):
+        with (
+            patch.object(Handler, "same_origin_request", return_value=True),
+            patch.object(Handler, "authorized", return_value=False),
+        ):
+            status, _, body = self.get("/api/admin/ai-status")
+        self.assertEqual(status, 401)
+        self.assertIn("Administrator authentication required", json.loads(body)["error"])
+
+    def test_admin_can_read_ai_status_register_and_event_log(self):
+        expected_ais = [{"ai_id": "greenco-master-concierge", "availability": "available"}]
+        expected_events = [{"ai_id": "greenco-master-concierge", "event_type": "self_report"}]
+        with (
+            patch.object(Handler, "same_origin_request", return_value=True),
+            patch.object(Handler, "authorized", return_value=True),
+            patch("greenco_ai_registry.ensure_schema") as ensure_schema,
+            patch("greenco_ai_registry.list_ais", return_value=expected_ais),
+            patch("greenco_ai_registry.list_events", return_value=expected_events),
+        ):
+            status, _, body = self.get("/api/admin/ai-status")
+        result = json.loads(body)
+        self.assertEqual(status, 200)
+        self.assertEqual(result["ais"], expected_ais)
+        self.assertEqual(result["events"], expected_events)
+        self.assertIn("Self-reports are component claims", result["status_semantics"])
+        ensure_schema.assert_called_once()
+
+    def test_concierge_handoff_requires_same_origin_and_member_session(self):
+        with (
+            patch.object(Handler, "same_origin_request", return_value=True),
+            patch.object(Handler, "member_id", return_value=None),
+            patch.object(app.member_accounts, "initialize"),
+        ):
+            status, _, body = self.post("/api/member/concierge/handoff", {
+                "handoff_type": "program_plan",
+                "description": "Create a simple project plan",
+            })
+        self.assertEqual(status, 401)
+        self.assertIn("sign in", json.loads(body)["error"].lower())
+
+    def test_concierge_handoff_routes_to_program_creation_for_signed_member(self):
+        expected = {
+            "handoff": "program_creation_ai",
+            "result": {"status": "draft_for_review"},
+            "source_written": False,
+            "execution_enabled": False,
+            "deployment_enabled": False,
+        }
+        with (
+            patch.object(Handler, "same_origin_request", return_value=True),
+            patch.object(Handler, "member_id", return_value="11111111-1111-4111-8111-111111111111"),
+            patch.object(app.member_accounts, "initialize"),
+            patch.object(app.concierge_ai_bridge, "dispatch_handoff", return_value=expected) as dispatch,
+        ):
+            status, _, body = self.post("/api/member/concierge/handoff", {
+                "handoff_type": "program_plan",
+                "description": "Create a simple project plan",
+            })
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body), expected)
+        dispatch.assert_called_once()
+
+    def test_concierge_handoff_rejects_cross_origin_and_unknown_specialist(self):
+        with patch.object(Handler, "same_origin_request", return_value=False):
+            status, _, body = self.post("/api/member/concierge/handoff", {
+                "handoff_type": "program_plan",
+                "description": "Create a project plan",
+            })
+        self.assertEqual(status, 403)
+        self.assertIn("Cross-origin", json.loads(body)["error"])
+        with (
+            patch.object(Handler, "same_origin_request", return_value=True),
+            patch.object(Handler, "member_id", return_value="11111111-1111-4111-8111-111111111111"),
+            patch.object(app.member_accounts, "initialize"),
+            patch.object(app.concierge_ai_bridge, "dispatch_handoff", side_effect=app.concierge_ai_bridge.ConciergeHandoffError("Choose a valid handoff")),
+        ):
+            status, _, body = self.post("/api/member/concierge/handoff", {
+                "handoff_type": "execute_arbitrary_code",
+            })
+        self.assertEqual(status, 400)
+        self.assertIn("valid handoff", json.loads(body)["error"])
+
     def test_program_generation_checks_storage_before_external_model_call(self):
         payload = {
             "title": "Inventory Tool", "description": "Create a public inventory application",
@@ -596,7 +871,10 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertTrue(data["capabilities"]["live_process_health"])
         self.assertFalse(data["capabilities"]["authentication"])
         self.assertFalse(data["capabilities"]["persistent_storage"])
-        self.assertFalse(data["capabilities"]["ai_concierge_agent"])
+        self.assertTrue(data["capabilities"]["local_conversation_engine"])
+        self.assertTrue(data["capabilities"]["ai_concierge_agent"])
+        self.assertTrue(data["capabilities"]["ai_agent_runtime"])
+        self.assertFalse(data["capabilities"]["external_model_runtime"])
         self.assertFalse(data["capabilities"]["task_management"])
         self.assertTrue(data["capabilities"]["creator_agent_planning"])
         self.assertTrue(data["capabilities"]["creator_parametric_openscad_export"])
@@ -822,6 +1100,273 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertEqual(response.status, 401)
         self.assertIn("signed-in member account is required", data["error"])
         connection.close()
+
+    def test_member_chat_uses_local_conversation_ai_and_advisory_master_control(self):
+        payload = {
+            "message": "Research this reported service issue.",
+            "history": [{"role": "user", "content": "It began yesterday."}],
+        }
+        expected = {
+            "reply": "I will review the evidence.",
+            "status": "ok",
+            "master_control": {
+                "status": "ready",
+                "package_id": "test-package",
+                "evidence_summary": {"source_count": 2},
+            },
+        }
+        with (
+            patch.object(Handler, "same_origin_request", return_value=True),
+            patch.object(Handler, "member_id", return_value="member-test"),
+            patch.object(app.member_accounts, "initialize"),
+            patch("greenco_conversation_ai.respond", return_value=expected) as local_respond,
+            patch.object(app.concierge_coordination_ai, "route_workload", return_value={
+                "assigned": True, "coordinator_id": "00000000-0000-0000-0000-000000000001",
+                "workload_id": "test-package", "lease_id": "00000000-0000-0000-0000-000000000002",
+                "master_retains_authority": True
+            }) as route_workload,
+            patch.object(app.coordinator_governance, "finish_workload") as finish_workload,
+            patch.object(app.model_gateway, "generate_concierge_reply") as generate,
+            patch("app.rate_limited", return_value=False),
+        ):
+            status, _, body = self.post("/api/member/concierge/chat", payload)
+        result = json.loads(body)
+        self.assertEqual(status, 200)
+        self.assertEqual(result["reply"], expected["reply"])
+        self.assertEqual(result["provider"], "greenco_local")
+        self.assertEqual(result["external_model_calls"], 0)
+        self.assertTrue(result["coordination"]["ephemeral"])
+        self.assertEqual(result["coordination"]["source_count"], 2)
+        self.assertEqual(local_respond.call_args.args[0], payload["message"])
+        self.assertEqual(local_respond.call_args.kwargs["conversation"], payload["history"])
+        route_workload.assert_called_once()
+        self.assertEqual(route_workload.call_args.kwargs["member_id"], "member-test")
+        self.assertTrue(result["coordination"]["master_remains_final_answer_authority"])
+        finish_workload.assert_called_once()
+        generate.assert_not_called()
+
+    def test_admin_can_run_coordinator_with_specialist_handoff(self):
+        package = {"package_id": "coord-test", "kind": "greenco_master_concierge_intelligence_package"}
+        payload = {
+            "task": "Review program issue",
+            "sources": [],
+            "issues": [],
+            "claims": [],
+            "specialist_tasks": [{"handoff_type": "code_review", "source": "print('ok')"}]
+        }
+        with (
+            patch.object(Handler, "same_origin_request", return_value=True),
+            patch.object(Handler, "authorized", return_value=True),
+            patch.object(app.concierge_coordination_ai, "coordinate_request", return_value=package) as coordinate,
+            patch("app.rate_limited", return_value=False),
+        ):
+            status, _, body = self.post("/api/admin/coordination/coordinate", payload)
+        self.assertEqual(status, 201)
+        self.assertEqual(json.loads(body)["package"], package)
+        coordinate.assert_called_once_with(payload, persist=True)
+
+    def test_admin_cannot_impersonate_master_to_commit_coordinator(self):
+        with (
+            patch.object(Handler, "same_origin_request", return_value=True),
+            patch.object(Handler, "authorized", return_value=True),
+            patch.object(app.concierge_coordination_ai, "commit_child_coordinator") as commit,
+        ):
+            status, _, body = self.post("/api/admin/coordination/commit", {
+                "coordinator_id": "11111111-1111-4111-8111-111111111111",
+                "validation_report": {
+                    "training_complete": True,
+                    "validation_suite_passed": True,
+                    "capacity_report": {
+                        "tested_capacity": 4, "active_workloads": 0, "queued_workloads": 0,
+                        "p95_latency_ms": 250, "success_rate": 0.995,
+                        "quality_score": 0.99, "error_rate": 0.005,
+                    },
+                },
+            })
+        self.assertEqual(status, 409)
+        self.assertIn("Master Concierge approval", json.loads(body)["error"])
+        commit.assert_not_called()
+
+    def test_admin_can_stage_and_list_durable_coordination_packages(self):
+        package = {"package_id": "package-test", "kind": "greenco_master_concierge_intelligence_package"}
+        payload = {
+            "task": "Review deployment issue",
+            "sources": [{"id": "SRC-1", "type": "system_status", "title": "Deployment status",
+                         "retrieved_at": "2026-12-04T12:00:00Z", "content": "Test clone is healthy."}],
+            "issues": [{"id": "ISS-1", "title": "Verify release", "detail": "Confirm candidate commit.",
+                        "domain": "operations", "source_ids": ["SRC-1"]}],
+            "claims": [{"id": "CL-1", "key": "clone_status", "value": "healthy", "source_ids": ["SRC-1"]}],
+        }
+        with (
+            patch.object(Handler, "same_origin_request", return_value=True),
+            patch.object(Handler, "authorized", return_value=True),
+            patch.object(app.concierge_coordination_ai, "stage_package", return_value=package) as stage,
+            patch("app.rate_limited", return_value=False),
+        ):
+            status, _, body = self.post("/api/admin/coordination/packages", payload)
+        self.assertEqual(status, 201)
+        self.assertEqual(json.loads(body)["package"], package)
+        stage.assert_called_once_with(payload)
+        with (
+            patch.object(Handler, "authorized", return_value=True),
+            patch.object(app.concierge_coordination_ai, "list_packages", return_value={"packages": [package], "persistence": True}),
+        ):
+            status, _, body = self.get("/api/admin/coordination/packages")
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body)["packages"], [package])
+
+    def test_coordination_package_staging_requires_admin_and_same_origin(self):
+        payload = {"task": "Review this issue"}
+        with patch.object(Handler, "same_origin_request", return_value=False):
+            status, _, body = self.post("/api/admin/coordination/packages", payload)
+        self.assertEqual(status, 403)
+        with (
+            patch.object(Handler, "same_origin_request", return_value=True),
+            patch.object(Handler, "authorized", return_value=False),
+        ):
+            status, _, body = self.post("/api/admin/coordination/packages", payload)
+        self.assertEqual(status, 401)
+
+    def test_admin_can_inspect_coordinator_network(self):
+        network = {"coordinator_count": 1, "active_count": 1, "recommendations": []}
+        with (
+            patch.object(Handler, "authorized", return_value=True),
+            patch.object(app.concierge_coordination_ai, "evaluate_coordination_network", return_value=network),
+        ):
+            status, _, body = self.get("/api/admin/coordination/network")
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body), network)
+
+    def test_remote_coordinator_report_requires_https_and_verified_signature(self):
+        coordinator_id = "11111111-1111-4111-8111-111111111111"
+        metrics = {"tested_capacity": 20, "active_workloads": 8, "queued_workloads": 0,
+                   "p95_latency_ms": 300, "success_rate": 0.995, "quality_score": 0.99, "error_rate": 0.005}
+        node = {"coordinator_id": coordinator_id, "status": "active"}
+        payload = {"metrics": metrics}
+        with (
+            patch.object(Handler, "secure_transport_request", return_value=True),
+            patch.object(app.coordinator_governance, "authenticate_remote_report", return_value=True) as authenticate,
+            patch.object(app.concierge_coordination_ai, "record_coordinator_capacity", return_value=node) as record,
+        ):
+            status, _, body = self.post("/api/coordination/remote/" + coordinator_id + "/report", payload)
+        self.assertEqual(status, 200)
+        self.assertTrue(json.loads(body)["accepted"])
+        authenticate.assert_called_once()
+        record.assert_called_once_with(coordinator_id, metrics, remote_authenticated=True)
+
+    def test_remote_coordinator_credentials_are_admin_only_and_shown_once(self):
+        expected = {"coordinator_id": "11111111-1111-4111-8111-111111111111",
+                    "credential": "gcn_one-time-secret", "credential_display": "shown_once"}
+        payload = {"coordinator_id": expected["coordinator_id"]}
+        with (
+            patch.object(Handler, "same_origin_request", return_value=True),
+            patch.object(Handler, "authorized", return_value=True),
+            patch.object(app.coordinator_governance, "issue_remote_credential", return_value=expected) as issue,
+        ):
+            status, _, body = self.post("/api/admin/coordination/remote-credentials", payload)
+        self.assertEqual(status, 201)
+        self.assertEqual(json.loads(body), expected)
+        issue.assert_called_once_with(payload["coordinator_id"])
+
+    def test_remote_coordinator_credential_revocation_is_admin_only(self):
+        payload = {"coordinator_id": "11111111-1111-4111-8111-111111111111"}
+        expected = {
+            "coordinator_id": payload["coordinator_id"],
+            "revoked": True,
+            "status": "revoked",
+        }
+        with (
+            patch.object(Handler, "same_origin_request", return_value=True),
+            patch.object(Handler, "authorized", return_value=True),
+            patch.object(app.coordinator_governance, "revoke_remote_credential", return_value=expected) as revoke,
+        ):
+            status, _, body = self.post(
+                "/api/admin/coordination/remote-credentials/revoke", payload
+            )
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body), expected)
+        revoke.assert_called_once_with(payload["coordinator_id"])
+
+        with (
+            patch.object(Handler, "same_origin_request", return_value=True),
+            patch.object(Handler, "authorized", return_value=False),
+            patch.object(app.coordinator_governance, "revoke_remote_credential") as denied_revoke,
+        ):
+            denied_status, _, _ = self.post(
+                "/api/admin/coordination/remote-credentials/revoke", payload
+            )
+        self.assertEqual(denied_status, 401)
+        denied_revoke.assert_not_called()
+
+    def test_admin_can_configure_coordinator_user_and_domain_assignment(self):
+        expected = {"coordinator_id": "node-1", "max_active_workloads": 8}
+        payload = {"coordinator_id": "11111111-1111-4111-8111-111111111111",
+                   "max_active_workloads": 8, "assigned_user_ids": ["member-opaque-1"],
+                   "allowed_domains": ["software"]}
+        with (
+            patch.object(Handler, "same_origin_request", return_value=True),
+            patch.object(Handler, "authorized", return_value=True),
+            patch.object(app.coordinator_governance, "configure_coordinator", return_value=expected) as configure,
+        ):
+            status, _, body = self.post("/api/admin/coordination/assignments", payload)
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body)["assignment"], expected)
+        configure.assert_called_once_with(
+            payload["coordinator_id"], 8, ["member-opaque-1"], ["software"]
+        )
+
+    def test_admin_can_close_workload_and_record_quality(self):
+        expected = {"recorded": True, "outcome": "completed"}
+        payload = {"lease_id": "11111111-1111-4111-8111-111111111111",
+                   "outcome": "completed", "quality_score": 0.99, "latency_ms": 420}
+        with (
+            patch.object(Handler, "same_origin_request", return_value=True),
+            patch.object(Handler, "authorized", return_value=True),
+            patch.object(app.coordinator_governance, "finish_workload", return_value=expected) as finish,
+        ):
+            status, _, body = self.post("/api/admin/coordination/workloads/complete", payload)
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body), expected)
+        finish.assert_called_once_with(payload["lease_id"], "completed", 0.99, 420, None, None)
+
+    def test_coordinator_capacity_metrics_require_admin_and_validate_report(self):
+        node = {"coordinator_id": "node-1", "status": "active", "tested_capacity": 20}
+        payload = {"coordinator_id": "11111111-1111-4111-8111-111111111111", "metrics": {
+            "tested_capacity": 20, "active_workloads": 10, "queued_workloads": 0,
+            "p95_latency_ms": 300, "success_rate": 0.995, "quality_score": 0.99, "error_rate": 0.005
+        }}
+        with (
+            patch.object(Handler, "same_origin_request", return_value=True),
+            patch.object(Handler, "authorized", return_value=True),
+            patch.object(app.concierge_coordination_ai, "record_coordinator_capacity", return_value=node) as record,
+        ):
+            status, _, body = self.post("/api/admin/coordination/metrics", payload)
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body)["coordinator"], node)
+        record.assert_called_once_with(payload["coordinator_id"], payload["metrics"])
+
+    def test_scale_request_is_protected_and_calls_network_manager(self):
+        result = {"request_id": "request-1", "status": "created", "runtime_mode": "logical_shared_process"}
+        payload = {
+            "requested_by": "program_creation_ai", "domain": "program_creation",
+            "reason": "Program planning workload exceeded safe capacity.",
+            "capacity_report": {"tested_capacity": 12, "active_workloads": 10, "queued_workloads": 2,
+                "p95_latency_ms": 500, "success_rate": 0.995, "quality_score": 0.99, "error_rate": 0.005},
+            "assigned_scopes": ["program_creation", "program_testing"]
+        }
+        with (
+            patch.object(Handler, "same_origin_request", return_value=True),
+            patch.object(Handler, "authorized", return_value=True),
+            patch.object(app.concierge_coordination_ai, "request_child_coordinator", return_value=result) as create,
+            patch("app.rate_limited", return_value=False),
+        ):
+            status, _, body = self.post("/api/admin/coordination/scale-request", payload)
+        self.assertEqual(status, 201)
+        self.assertEqual(json.loads(body), result)
+        create.assert_called_once_with(
+            payload["requested_by"], payload["domain"], payload["reason"],
+            payload["capacity_report"], payload["assigned_scopes"]
+        )
 
     def test_unknown_route_returns_404(self):
         with self.assertRaises(HTTPError) as error:

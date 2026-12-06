@@ -1,5 +1,9 @@
 import unittest
+from contextlib import ExitStack
+from datetime import datetime, timezone
+from unittest.mock import patch
 import self_improvement as agent
+import database
 
 
 class SelfImprovementTests(unittest.TestCase):
@@ -49,6 +53,62 @@ class SelfImprovementTests(unittest.TestCase):
         self.assertEqual(proposal["status"], "blocked_for_security_review")
         with self.assertRaises(agent.EvolutionRequestError):
             agent.review_proposal(proposal["id"], "approve_for_isolated_build")
+
+
+    def test_persists_learning_signal_and_reads_durable_gap_report(self):
+        stored = {"created_at": datetime.now(timezone.utc)}
+        with ExitStack() as stack:
+            stack.enter_context(patch.object(database, "database_url", return_value="postgresql://configured"))
+            stack.enter_context(patch.object(database, "initialize"))
+            stack.enter_context(patch.object(database, "create_agent_learning_signal", return_value=stored))
+            stack.enter_context(patch.object(database, "list_agent_learning_signals", return_value=[
+                {"domain": "testing", "outcome": "failed"},
+                {"domain": "testing", "outcome": "blocked"},
+            ]))
+            result = agent.record_outcome({
+                "domain": "testing", "outcome": "failed",
+                "issue": "Browser test failed", "lesson": "Use a stable visibility assertion",
+            })
+            report = agent.capability_report()
+        self.assertEqual(result["retention"], "durable_postgresql")
+        self.assertTrue(report["persistence"])
+        testing = next(item for item in report["domains"] if item["domain"] == "testing")
+        self.assertEqual(testing["observations"], 2)
+        self.assertEqual(testing["gap_score"], 0.833)
+
+    def test_persists_proposals_and_owner_review_decisions(self):
+        proposal_row = {
+            "proposal_id": "persisted-id", "title": "Add test coverage", "domain": "testing",
+            "rationale": "Repeated gaps", "proposed_change": "Add integration tests",
+            "protected_areas": [], "blocked_areas": [], "status": "awaiting_owner_review",
+            "created_at": datetime.now(timezone.utc), "reviewed_at": None,
+            "execution_authorized": False, "deployment_authorized": False,
+        }
+        reviewed_row = dict(proposal_row, status="approved_for_isolated_build",
+                            execution_authorized=True, reviewed_at=datetime.now(timezone.utc))
+        with ExitStack() as stack:
+            stack.enter_context(patch.object(database, "database_url", return_value="postgresql://configured"))
+            stack.enter_context(patch.object(database, "initialize"))
+            stack.enter_context(patch.object(database, "create_agent_evolution_proposal", return_value=proposal_row))
+            stack.enter_context(patch.object(database, "review_agent_evolution_proposal", return_value=reviewed_row))
+            created = agent.propose_improvement({
+                "title": "Add test coverage", "domain": "testing",
+                "rationale": "Repeated gaps", "proposed_change": "Add integration tests",
+            })
+            reviewed = agent.review_proposal(created["id"], "approve_for_isolated_build")
+        self.assertEqual(created["id"], "persisted-id")
+        self.assertTrue(reviewed["execution_authorized"])
+        self.assertFalse(reviewed["deployment_authorized"])
+
+    def test_configured_but_unavailable_database_fails_closed(self):
+        with ExitStack() as stack:
+            stack.enter_context(patch.object(database, "database_url", return_value="postgresql://configured"))
+            stack.enter_context(patch.object(database, "initialize", side_effect=RuntimeError("unavailable")))
+            with self.assertRaises(agent.EvolutionRequestError):
+                agent.record_outcome({
+                    "domain": "testing", "outcome": "blocked",
+                    "issue": "Storage offline", "lesson": "Retry after recovery",
+                })
 
     def test_invalid_outcome_and_domain_rejected(self):
         with self.assertRaises(agent.EvolutionRequestError):

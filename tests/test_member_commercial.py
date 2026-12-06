@@ -221,7 +221,7 @@ class MemberCommercialTests(unittest.TestCase):
             member_id,
             "license.assigned",
             "license",
-            license_id,
+            result,
             {"license_code": "greenco.creator.pro", "approval_ref": "approval-123"},
         )
 

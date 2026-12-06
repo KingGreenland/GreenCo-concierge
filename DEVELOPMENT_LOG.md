@@ -676,3 +676,162 @@ This section supersedes any older status statements elsewhere in this document t
 - Fixed a Program Studio UI defect: `sleep` was referenced but not defined during async status polling, and the active run ID was not initialized. Added the delay helper and explicit null state.
 - Added virtual browser acceptance for Program Studio async cancellation (including assertion that the cancel endpoint is called), funding filters/reference-FX using a synthetic fixture, planning-only advanced bidding, and local file SHA-256.
 - Final active candidate remains `integration/unified-product-acceptance`, tracked by draft PR #81. Exact-head regression, browser smoke, disposable PostgreSQL member acceptance and CodeQL are pending/queued; no pass is claimed. Production remains suspended and no paid or external operation was activated.
+
+
+### 2026-12-04 — Concierge Evolution & Conflict Resolution foundation
+- Created `concierge_evolution_coordinator.py`: validates up to 50 discrepancy records, classifies known discrepancy types, ranks review priority from explicit impact/urgency/evidence-confidence/effort scores, and proposes a specialist work package for each item.
+- Added `POST /api/concierge/evolution/assess`, requiring same-origin requests and a signed-in member; bounded rate limit and request size apply. Added `/concierge-evolution` page and linked it from the active site's left navigation.
+- Added five unit tests for work-package generation, ranking order, blocked work, invalid classes/duplicate IDs and invalid scores.
+- This is an advisory planning foundation only. It does not yet scan all repository branches or conversations, persist discrepancy records, automatically bid/award contracts, create isolated module branches, generate code, execute programs, resolve conflicts by modifying source, or merge/deploy. Work packages remain proposed and require human approval.
+- Changes are isolated on `feature/concierge-evolution-coordinator`, based on unified acceptance candidate commit `7760183e0d3856c12cb04a603a0c2ac987076f34`. No merge to `development` or `main`, no production deployment, no paid resource, and no spending.
+- Verification: source files and route wiring were committed to the feature branch; automated tests and runtime integration are pending GitHub Actions. Do not mark TESTED, INTEGRATED or LIVE-VERIFIED until exact-run and deployed-site evidence exists.
+
+
+### 2026-12-04 — Video evolution collaboration routing
+- Extended discrepancy taxonomy with video frame-quality, motion-realism, render-performance, streaming-pipeline and feedback-loop classes.
+- Added specialist routing and a coordinated workflow linking media research, the video specialist, coding AI, isolated rendering/testing and media QA.
+- Added a test asserting a motion-realism discrepancy produces a joint coding/research/QA work sequence.
+- Updated the coordinator page to expose video-specific discrepancy types and added `VIDEO_EVOLUTION_COLLABORATION.md` with benchmark dimensions and controlled before/after comparison criteria.
+- This remains a proposal/routing layer. The inspected unified acceptance candidate does not contain the previously referenced renderer/feedback-loop files at the expected paths, so no direct renderer adapter or actual renderer upgrade is claimed. Canonical renderer discovery and runtime integration remain open.
+- No merge, deployment, paid resource use, production edits or spending.
+
+
+### 2026-12-04 — Independent real-world video reference requirement
+- Updated video evolution guidance and coordinator routing to use multiple real-world YouTube clips as an independent ground-truth reference set.
+- Explicitly excludes AI-generated footage, synthetic demo reels, AI-upscaled/interpolated footage and clips of unclear provenance from ground-truth validation; this prevents circular copy-of-a-copy evaluation.
+- Requires source/channel, title, publication date, relevant timestamps, provenance confidence and license/permission status to be recorded. YouTube availability alone is not a reuse license; downloading, reproducing, training on, redistributing or incorporating footage requires applicable rights and permissions.
+- References are for observing and measuring real-world visual/motion characteristics, not copying a creator's footage. Multiple independent sources and blinded before/after comparisons are required.
+- Source changes are on `feature/concierge-evolution-coordinator`; exact-head tests and deployed runtime behavior remain unverified. No merge, production deployment, spending or external footage reuse performed.
+
+
+### 2026-12-04 — Dual recreation and synchronized visual comparison
+- Extended the video-evolution workflow: after observing a verified real-world reference, create two independent GreenCo attempts from neutral written scene/motion observations, using independent seeds or controlled variations.
+- Prohibit tracing/extracting source frames, reusing source footage, copying exact composition, or imitating a creator's distinctive style. The goal is independent plausible motion, not a duplicate.
+- Require synchronized side-by-side playback of reference, attempt A and attempt B, with matched start/duration/speed where possible, plus pause, seek and frame-step review; retain an A/B-only option and comparative reviewer ratings.
+- Added coordinator sequence assertions for the two recreation and side-by-side review steps.
+- This is workflow specification/routing plus a unit-test update. A synchronized comparison player and actual two-render execution are not yet implemented or verified. Exact-head tests remain pending; no merge or production deployment.
+
+
+### 2026-12-04 — Iterative measured video-renderer optimization in Concierge test workflow
+- Reworked the video specialist sequence so the Concierge records a fixed-input baseline (quality, motion, temporal consistency, render time/frame, FPS, memory and streaming measures), diagnoses measured bottlenecks, and asks the coding specialist for a narrowly scoped upgrade with expected benefit and regression risks.
+- The test cycle now requires two independent recreations of the same scene, synchronized reference/A/B review, repeated fixed-input measurements against the previous verified baseline, and an explicit retain-or-revert decision. A retained candidate becomes the next test baseline; the loop repeats until its iteration limit or acceptance criteria.
+- Added unit-test assertions for baseline measurement, diagnosis, scoped coding change, dual recreation, speed/quality comparison, retain/revert gates and repeat-cycle behavior.
+- Documented that bounded experiments may run only in a disposable isolated test workspace; no production credentials/data, spending, shared-branch merge or deployment. Human approval remains required for shared integration and separate explicit approval for production release.
+- This change updates orchestration instructions and test coverage; it does not yet connect a live coding model, actual renderer, durable experiment store, sandbox executor or synchronized comparison player. No actual recreation or speed/quality improvement is claimed. Exact-head CI is pending.
+- Branch: `feature/concierge-evolution-coordinator`; PR #82 remains draft and unmerged. No main/development merge, production deployment, paid resource use or spending.
+
+
+### 2026-12-04 — Business manager membership and tenant-isolation correction (staged)
+- Added an explicit manager membership role to the business-matrix membership constraint, including an idempotent migration for existing PostgreSQL installations. Existing memberships are not promoted or changed.
+- Company settings writes now accept only an owner, admin, or assigned manager; the SQL update remains constrained to that exact company/member membership. Manager authority remains separate from GreenCo license entitlement: the API's business.matrix.manage license check is retained, so the free baseline license is not silently elevated.
+- Added member UUID validation before tenant list/read queries and regression coverage for manager-scoped updates, cross-tenant read denial, and invalid member IDs.
+- This is a staged source correction only. It does not yet provide a manager invitation/assignment UI or endpoint; manager memberships must be provisioned through a trusted administrative process. Database migration execution and exact-head CI remain required before calling this fixed. No merge or production deployment.
+
+- Follow-up: added a trusted company-role assignment helper. Only an owner or admin can assign a non-owner role; only the owner can appoint another admin; non-admin roles cannot grant roles; an existing owner membership cannot be overwritten. Added unit tests for owner-to-manager assignment and operator privilege-escalation denial. This helper is not exposed as a public API and does not itself provide invitation/identity verification.
+
+- Acceptance fixture correction: the two-member browser test previously expected a free-baseline account to change company settings, despite the API correctly requiring the separate business.matrix.manage license permission. Updated the test to assert 403 and verify the setting remains unchanged. This preserves least privilege instead of weakening the API. Exact-head CI is pending.
+
+
+### 2026-12-04 — Virtual-test failure corrections
+- Corrected stale video-coordinator test expectations to match the implemented measured-upgrade sequence.
+- Repaired test fixtures that referenced missing helpers/attributes, lacked an isolated Render sandbox group, or expected the wrong exception subtype; moved the model-language validation test into the model-gateway test class.
+- Aligned email tests with the explicit cost-approval gate; aligned the license audit assertion with the generated license UUID returned by the service.
+- Corrected recovery-code reuse acceptance to expect the generic 400 rejection (one-time code is consumed; no account/code enumeration) and replaced CSP-blocked string evaluation in the browser test with Playwright locator assertion.
+- These are test corrections, not changes to loosen security or enable real email, provider, sandbox, or production actions. Exact-head CI and DB-backed tenant isolation verification remain pending.
+
+## 2026-12-05 — Coordinator authority, worker lifecycle, and clone acceptance
+
+- Restricted child-worker creation to the Coordination AI and master Concierge. Specialist Coding and Program Creation AIs may submit capacity requests only through the Coordination AI; they cannot create child nodes directly.
+- New child workers are persisted as `paused` candidates. They remain ineligible for routing until training completion, validation-suite success, quality/reliability thresholds, and explicit master Concierge commitment are recorded.
+- Added the protected same-origin administrator commit endpoint and database transition from paused candidate to active worker. Remote capacity reports cannot automatically activate paused candidates.
+- Routed member chat through the Coordination AI network wrapper so the master coordinator is bootstrapped before governed workload reservation.
+- Fixed concurrent business-workspace/business-matrix schema initialization with per-process locks and PostgreSQL advisory locks after the member acceptance suite exposed duplicate DDL/type creation under concurrent sessions.
+- Validation: 805 regression tests passed (21 skipped); browser smoke passed; CodeQL passed; PostgreSQL coordinator network and governance acceptance passed; 10 member acceptance scenarios passed.
+- Test clone deployment: Render deployment `dep-dc9ltk7lk1mc73fnh5cg` live on commit `6bbbe8109f2f39ae875496a62571a85d26d7e570`.
+- Scope boundary: child coordinator nodes are currently logical shared-process candidates. Separate AI runtime provisioning, queue-backed background workers, and true horizontal capacity are not yet enabled. No paid infrastructure or production merge was authorized.
+- PR #82 remains open against `integration/unified-product-acceptance`; production remains unchanged.
+
+
+### 2026-12-04 — Master-controlled coordinator family and workload governance (tested on evolution branch)
+- Added per-coordinator workload ceilings bounded by tested capacity, opaque member-ID assignments, domain and scope restrictions, atomic expiring workload leases, idempotent completion, append-only performance history, and quality/reliability health recalibration.
+- Added master-controlled worker lifecycle: Coding AI and Program Creation AI may submit bounded capacity requests through the Coordination AI; new candidates remain paused until training, validation, and quality gates pass. The administrator commit shortcut was closed (HTTP 409); the authenticated Master Concierge runtime/tool approval path is not yet implemented, so no candidate can be activated yet.
+- Added authenticated remote coordinator reporting with one-time HMAC credentials, SHA-256 credential storage, timestamp validation, nonce replay protection, credential rotation and administrator revocation. A coordinator is marked remote-connected only after an authenticated report; registry creation alone does not deploy a separate service.
+- Added a serialized once-per-process base-schema initializer with PostgreSQL advisory locking. Coordinator, business-tenant, and business-project schema initialization now avoids repeated concurrent DDL. This corrected a PostgreSQL deadlock and a two-member browser acceptance race without weakening tenant isolation.
+- Coordination packages validate and cross-reference supplied sources, claims, issues, specialist findings, timestamps, reliability/confidence, duplicate evidence, missing content, and contradictory claims. The coordinator stages supplied research; it is not an autonomous web crawler. The calling research/Concierge tools must retrieve and submit sources.
+- Latest tested revision before this documentation-only update: `12eb4b2eecc6aecb584254c6ccee0abd45475fb2`. Checks passed: 806 regression tests (21 skipped), 748 push regression tests (21 skipped), CodeQL, browser smoke tests, PostgreSQL coordinator network/governance tests, four project persistence tests, four complaint-evidence tests, eight member-artifact tests, and ten member browser acceptance scenarios.
+- Render test-clone deployment completed successfully on commit `4104cc3737ea7c5792d11f4ab0006406edd1dd32` (deployment `dep-dc9lvd8u01pc73aje7ig`); Render reported the service live. The service remains the free, single-instance test clone on Python 3.12.10. PR #82 remains open, draft, and unmerged; no production deployment, production merge, purchase, paid provider use, or external machine dispatch was authorized.
+
+
+### 2026-12-05 — Knowledge catalog, category engine, and librarian maintenance layer
+- Added `greenco_knowledge_catalog.py` with a hierarchical catalog (domain/category/subcategory/topic), aliases, proposed-category review, explainable category suggestions, document-category links, and subcategory discovery.
+- Added a managed-file registry with relative locations, SHA-256 hashes, sizes, modification times, document/category links, duplicate detection, missing-file reporting, unsupported-format flags, and append-only maintenance events.
+- File maintenance is non-destructive: no automatic deletion, moves, overwrites, or merges. Scan is bounded to 5,000 files and skips content reads above 25 MiB.
+- Connected catalog operations to the existing allowlisted knowledge worker adapter. Local library indexing now classifies documents and triggers file registration.
+- Added PostgreSQL GIN full-text index and database-side query filtering for knowledge worker retrieval; source authority and jurisdiction provenance remain in results.
+- Added `tests/test_knowledge_catalog.py` and `KNOWLEDGE_CATALOG_AND_MAINTENANCE.md`.
+- Commit: `d4224980140bcd330a7274f9a2a05865590d17a5` (feature branch). GitHub Actions regression workflow run #3811 / run ID `47571641614` was queued at log time; test outcome not yet verified.
+- Runtime status: no claim of live database initialization, populated catalog, active worker, or production deployment. Development database initialization, first indexing run, live search, and worker dispatch still require verification. Production remains untouched.
+
+
+### 2026-12-05 — Isolated knowledge bootstrap and deployment
+- Deployed catalog/worker revision `0024e431661a664c149591804aee32984ccfe7d2` to the existing free evolution-test service; Render deploy `dep-dca8615g1s2s73asjreg` reported `live`. The production service was not changed.
+- Added a one-time bootstrap module gated by both the exact evolution-test Render service ID and `GREENCO_KNOWLEDGE_BOOTSTRAP=true`. It initializes the knowledge/catalog schema and indexes only the approved internal repository Markdown set. It does not fetch external websites or run on production.
+- Added tests for the service-ID gate, explicit opt-in, and database-readiness requirement.
+- Next execution requires enabling the bootstrap flag on the evolution-test service, then checking the structured startup report and database counts. The current Render Postgres read-only query tool cannot reach the database because its external IP allowlist is empty; no allowlist change was made.
+- The deployed revision's basic Python test workflow passed and Python analysis passed; other acceptance checks were still running at the last check. CodeQL reported a failure requiring investigation. The bootstrap code and tests are newer than the deployed revision and need a fresh test run/deploy.
+
+
+### 2026-12-05 — Test-only database bootstrap and daily catalog scan
+- Added a bootstrap routine gated by the exact evolution-test Render service ID and `GREENCO_KNOWLEDGE_BOOTSTRAP=true`; it initializes knowledge/catalog schema and indexes the reviewed internal Markdown library, then prints a structured count/report.
+- Added a separate test-service-only, opt-in daily maintenance loop (`GREENCO_KNOWLEDGE_MAINTENANCE_ENABLED=true`, default 24-hour interval). It refreshes file locations, hashes, duplicates, missing files, and unsupported-file flags. This is best-effort while the web process is alive; it is not a durable external scheduler.
+- Improved duplicate recalculation so changed files can leave duplicate state; category approval now promotes an existing proposed category.
+- Added bootstrap/maintenance tests and updated catalog documentation.
+- The evolution-test service currently has `GREENCO_KNOWLEDGE_BOOTSTRAP=true` saved without deploying; the next test deployment will perform the initial bootstrap. Production service code and environment remain unchanged. The shared Postgres target has not been independently identified because Render's read-only query tool is blocked by the database's empty external IP allowlist; bootstrap will run through the service's configured database connection.
+
+
+### 2026-12-05 — Bootstrap execution reporting
+- Evolution-test deploy `dep-dca87b0jo6nc73agjvd0` is live on commit `65a8de421b15e2a00e6f989281809c56fed5debe`.
+- Added explicit stdout flushing for bootstrap/maintenance success and failure reports so the database initialization and indexing result can be confirmed from Render logs rather than inferred from a live deploy.
+- The initial deploy is confirmed live, but its startup report was not visible in the collected logs; database population is therefore not yet claimed verified. A follow-up test deploy will expose the structured report.
+
+
+### 2026-12-05 — First database population verified; taxonomy expansion
+- Render test deployment `dep-dca881bm8hqs73ajfa30` emitted a successful structured bootstrap report. Confirmed schema initialized; 9 approved internal sources, 9 documents, 31 chunks, 9 registered files; zero indexing errors, duplicates, missing files, or unsupported files.
+- The first classification pass produced one proposed category for an uncategorized document; it remains proposed pending review rather than auto-approved.
+- Added a starter category hierarchy: 20 domains with four seeded categories each (80 total). Categories are seeded idempotently. The category creation engine now distinguishes category children of domains from subcategory children of categories.
+- Category-filtered retrieval now follows ancestor nodes, so domain-classified documents can be discovered from a child category.
+- Added bootstrap smoke measurements for matrix and catalog retrieval and taxonomy counts; these will be verified on the next test deployment.
+- The deployed service at this point is the evolution-test instance only. Production source branch and service remain unchanged. External web acquisition, license review, and ingestion are still disabled; the initial indexed content is internal repository Markdown only.
+
+
+### 2026-12-05 — Final catalog classification refinement
+- Document classification now includes the source file stem alongside its body text, allowing title/path metadata to help the category engine classify short or sparse documents.
+- This is intended to resolve the single uncategorized catalog guide without auto-approving the earlier review proposal.
+- A final isolated test deployment/bootstrap will re-run the idempotent taxonomy seed and retrieval smoke checks. Bootstrap will be switched off again after confirmation; daily file maintenance remains enabled.
+
+
+### 2026-12-05 — Final knowledge catalog verification on evolution test service
+- Render deploy `dep-dca8ast9el5s738hjj50` is live on commit `3fc9b2e30a2599ef370698d6137d525d61ca57cf`.
+- Structured startup report confirms: PostgreSQL schema initialized; 9 sources/documents; 31 chunks; 20 domains; 80 starter categories; full-text matrix search returned 2 results; catalog search returned 2 results; 9 files registered; zero duplicates, missing files, unsupported files, or indexing errors.
+- One internal catalog document remains uncategorized and two proposed review categories remain pending. They were not auto-approved.
+- Daily non-destructive file-registry maintenance loop started on the live test instance with a 24-hour interval. Bootstrap flag has been reset to false; maintenance flag remains enabled.
+- The one Render Postgres instance in the workspace is `greenco_concierge_db`. The test service used its configured `DATABASE_URL`; the URL values are hidden, so separation from the production service's database URL could not be independently verified. Schema changes are additive and no production service code/deployment was changed.
+- External web ingestion, license review, and a large downloaded corpus remain disabled. The indexed 9-document/31-chunk collection is the initial internal developer library, not the complete planned knowledge corpus.
+- CodeQL remains a merge/release blocker: the open draft PR reports seven pre-existing high-severity alerts. The knowledge catalog feature remains on the development branch and is not merged to production.
+
+
+### 2026-12-05 — Owner catalog navigation and retrieval API
+- Added authenticated `GET /api/admin/knowledge/catalog` for the active hierarchy and `GET /api/admin/knowledge/maintenance` for file-health/proposal/event reporting.
+- Upgraded `GET /api/admin/knowledge/search` to use the catalog retrieval engine with optional category and jurisdiction filters.
+- All routes retain existing administrator authentication and database-readiness checks; no public unauthenticated knowledge search was added.
+- These API changes are committed on the evolution feature branch and await CI plus isolated test-service deployment.
+
+
+### 2026-12-05 — Catalog navigation API deployed to evolution test
+- GitHub Python regression suite, conversation AI tests, browser smoke, and member acceptance checks passed for the API change set; CodeQL still reports failure due the PR's existing high-severity alert gate.
+- Render test deployment `dep-dca8ccjrjlhs7394gllg` reached `live` on commit `0d65284cb46686b6bbd5a384d43349df769433ec`.
+- Added authenticated owner endpoints for catalog tree and maintenance report; catalog search now accepts category and jurisdiction filters.
+- Daily maintenance loop restarted on the live instance at a 24-hour interval. One-time bootstrap remains disabled; no repeated indexing on restart.
+- Test service URL: `https://greenco-concierge-evolution-test.onrender.com`. Owner API use still requires the existing administrator sign-in configuration; no owner email or OAuth secret was guessed or changed.
+- Production service code/deploy remains unchanged. The Render workspace exposes one free Postgres instance; whether production and test services share the same hidden `DATABASE_URL` could not be independently verified. Do not describe database isolation as confirmed.
+- Release status: development implementation deployed and database-backed retrieval verified; PR remains draft/unmerged because CodeQL security alerts and owner authentication configuration are unresolved. External web ingestion and large-scale source acquisition are not complete.

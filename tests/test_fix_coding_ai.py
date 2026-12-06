@@ -1,0 +1,49 @@
+import unittest
+
+import fix_coding_ai
+
+
+class FixCodingAITests(unittest.TestCase):
+    def test_python_syntax_error_creates_repair_and_concierge_handoff(self):
+        result = fix_coding_ai.review_source({
+            "title": "Broken sample", "language": "python",
+            "source": "def run(:\n    pass\n", "file_manifest": ["main.py"]
+        })
+        self.assertEqual(result["status"], "repair_recommended")
+        self.assertTrue(result["repair_required"])
+        self.assertEqual(result["findings"][0]["code"], "PYTHON_SYNTAX_ERROR")
+        self.assertEqual(result["program_generation_handoff"]["recipient"], "program_creation_ai")
+        self.assertFalse(result["program_generation_handoff"]["requires_human_review"])
+        self.assertTrue(result["program_generation_handoff"]["machine_validation_required"])
+        self.assertEqual(result["concierge_handoff"]["payload"]["items"][0]["class"], "verification_gap")
+
+    def test_valid_python_with_stub_flags_incomplete_implementation(self):
+        result = fix_coding_ai.review_source({
+            "language": "python", "source": "def run():\n    pass\n",
+            "file_manifest": ["main.py"]
+        })
+        self.assertTrue(any(x["code"] == "EMPTY_IMPLEMENTATION" for x in result["findings"]))
+        self.assertFalse(any(x["code"] == "MISSING_FINAL_NEWLINE" for x in result["findings"]))
+
+    def test_clean_source_is_not_claimed_as_runtime_verified(self):
+        result = fix_coding_ai.review_source({
+            "language": "python", "source": "def add(a, b):\n    return a + b\n",
+            "file_manifest": ["main.py"]
+        })
+        self.assertEqual(result["status"], "static_review_passed")
+        self.assertIn("no code was executed", " ".join(result["limitations"]).lower())
+
+    def test_rejects_path_traversal_in_manifest(self):
+        with self.assertRaises(fix_coding_ai.FixCodingRequestError):
+            fix_coding_ai.review_source({
+                "language": "python", "source": "print('ok')\n",
+                "file_manifest": ["../secrets.txt"]
+            })
+
+    def test_rejects_unsupported_language(self):
+        with self.assertRaises(fix_coding_ai.FixCodingRequestError):
+            fix_coding_ai.review_source({"language": "rust", "source": "fn main() {}"})
+
+
+if __name__ == "__main__":
+    unittest.main()

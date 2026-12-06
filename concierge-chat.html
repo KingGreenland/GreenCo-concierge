@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GreenCo AI Concierge</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1710;--panel:#14251a;--line:#34503a;--text:#eef6ee;--muted:#a9bdad;--lime:#baf477}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.6 system-ui,-apple-system,Segoe UI,sans-serif}
+header{padding:16px max(20px,calc((100% - 900px)/2));border-bottom:1px solid var(--line);background:#08140e;display:flex;justify-content:space-between;align-items:center}
+a{color:var(--lime)}main{max-width:900px;margin:34px auto;padding:0 18px}.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:22px}
+h1{font-size:clamp(25px,4vw,36px);margin:0 0 5px}.muted{color:var(--muted)}#status{font-size:13px;margin:10px 0 18px;padding:10px;border:1px solid var(--line);border-radius:10px}
+#messages{display:grid;gap:12px;max-height:48vh;overflow:auto;padding:8px 0 16px}.message{white-space:pre-wrap;padding:13px 15px;border-radius:13px;max-width:90%}.user{justify-self:end;background:#294735}.assistant{justify-self:start;background:#0b1a11;border:1px solid var(--line)}
+label{display:flex;gap:9px;align-items:flex-start;font-size:13px;color:var(--muted);margin:10px 0}input[type=checkbox]{margin-top:4px}
+textarea{width:100%;min-height:90px;resize:vertical;padding:13px;border:1px solid var(--line);border-radius:12px;background:#0b1a11;color:var(--text);font:inherit}
+button{border:0;border-radius:99px;background:var(--lime);color:#102016;padding:11px 19px;font-weight:800;cursor:pointer}button:disabled{opacity:.45;cursor:not-allowed}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:12px}.warning{font-size:12px;color:#e5c98a}
+@media(max-width:560px){header{padding:12px 14px;gap:8px;flex-wrap:wrap}header strong,header nav{font-size:13px}main{margin:18px auto;padding:0 10px}.panel{padding:16px}.row{align-items:stretch;flex-wrap:wrap}.row button{white-space:nowrap}}
+</style>
+</head>
+<body>
+<header><strong>GREENCO · AI CONCIERGE</strong><nav><a href="/member">My Account</a> · <a href="/">Back to GreenCo</a></nav></header>
+<main><section class="panel">
+<div class="muted">MEMBER WORKSPACE</div><h1>Your GreenCo Concierge</h1>
+<p class="muted">Ask for research planning, project coordination, troubleshooting, or help preparing a program specification. The concierge can coordinate the Program Creation and Fix Coding modules when those capabilities are configured.</p>
+<div id="status" role="status">Checking service configuration…</div>
+<section style="border-top:1px solid var(--line);padding-top:16px;margin-top:16px">
+<h2 style="font-size:18px">Specialist AI handoff</h2>
+<p class="muted">Send a program brief to Program Creation AI, or source code to Fix Coding AI. These local modules prepare plans and review findings; they do not execute or deploy code.</p>
+<label for="handoff-type">Specialist task</label>
+<select id="handoff-type" style="width:100%;background:#0b1a11;color:var(--text);padding:10px;border:1px solid var(--line);border-radius:9px">
+<option value="program_plan">Program Creation AI — create a program plan</option>
+<option value="code_review">Fix Coding AI — review source code</option>
+<option value="repair_plan">Fix Coding AI + Program Creation AI — review and prepare repair plan</option>
+</select>
+<label for="handoff-language">Source language for code review</label>
+<select id="handoff-language" style="width:100%;background:#0b1a11;color:var(--text);padding:10px;border:1px solid var(--line);border-radius:9px">
+<option value="python">Python</option><option value="javascript">JavaScript</option><option value="typescript">TypeScript</option><option value="html">HTML</option><option value="css">CSS</option>
+</select>
+<label for="handoff-title">Program or file title (optional)</label><input id="handoff-title" maxlength="140" placeholder="Give the program or file a title" style="width:100%;padding:10px;border:1px solid var(--line);border-radius:9px;background:#0b1a11;color:var(--text)"><textarea id="handoff-content" maxlength="9000" placeholder="Enter a program brief, or paste source code for review." style="margin-top:10px"></textarea>
+<div class="row"><span class="muted">Local review only · no code execution</span><button id="handoff-send" type="button">Send to specialist AI</button></div>
+<pre id="handoff-result" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:340px;overflow:auto;background:#08140e;border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:12px" aria-live="polite">Specialist results will appear here.</pre>
+</section>
+<section style="border-top:1px solid var(--line);padding-top:16px;margin-top:16px">
+<h2 style="font-size:18px">Your task list</h2>
+<form id="task-form"><input id="task-title" maxlength="160" placeholder="New task title" required style="width:100%;padding:11px;border:1px solid var(--line);border-radius:10px;background:#0b1a11;color:var(--text)">
+<textarea id="task-details" maxlength="2000" placeholder="Optional task details" style="margin-top:8px;min-height:60px"></textarea>
+<div class="row"><select id="task-priority" style="background:#0b1a11;color:var(--text);padding:9px;border:1px solid var(--line);border-radius:9px"><option value="normal">Normal priority</option><option value="high">High priority</option><option value="low">Low priority</option></select><button type="submit">Add task</button></div></form>
+<div id="task-list" class="muted" style="margin-top:12px">Sign in to load your tasks.</div>
+</section>
+<div id="messages" aria-live="polite"><div class="message assistant">Welcome. Sign in to your member account, then send a public, non-sensitive request.</div></div>
+<form id="chat-form">
+<label><input id="public-data-consent" type="checkbox"> I confirm this message and recent chat context contain only public, non-sensitive information.</label>
+<p class="warning">Do not include passwords, API keys, payment details, private customer records, medical/financial data, or confidential designs. Chat history is not saved by this page.</p>
+<textarea id="message" maxlength="6000" placeholder="What would you like your Concierge to help with?" required></textarea>
+<div class="row"><span class="muted">Member sign-in and public, non-sensitive content confirmation are required.</span><button id="send" type="submit">Send message</button></div>
+</form>
+</section></main>
+<script>
+(()=>{
+const status=document.getElementById("status"),messages=document.getElementById("messages"),form=document.getElementById("chat-form"),send=document.getElementById("send"),input=document.getElementById("message");
+const history=[];
+const taskList=document.getElementById("task-list");
+async function loadTasks(){
+try{
+const response=await fetch("/api/member/tasks",{cache:"no-store"});const data=await response.json();
+if(!response.ok)throw new Error(data.error||"Tasks unavailable.");
+taskList.replaceChildren();
+if(!data.tasks.length){taskList.textContent="No tasks yet.";return;}
+data.tasks.forEach(task=>{
+const row=document.createElement("div");row.style.cssText="display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line)";
+const info=document.createElement("div");const title=document.createElement("strong");title.textContent=task.title;const detail=document.createElement("div");detail.className="muted";detail.textContent=(task.details||"")+" · "+task.priority+" · "+task.status;info.append(title,detail);row.append(info);
+if(task.status!=="completed"&&task.status!=="cancelled"){const done=document.createElement("button");done.type="button";done.textContent="Complete";done.addEventListener("click",async()=>{done.disabled=true;try{const r=await fetch("/api/member/tasks/"+task.task_id,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({status:"completed"})});if(!r.ok)throw new Error("Could not update task.");await loadTasks();}catch(e){taskList.textContent=e.message;}});row.append(done);}
+taskList.append(row);
+});
+}catch(error){taskList.textContent=error.message;}
+}
+document.getElementById("task-form").addEventListener("submit",async event=>{
+event.preventDefault();const title=document.getElementById("task-title").value.trim();if(!title)return;
+try{const response=await fetch("/api/member/tasks",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({title,details:document.getElementById("task-details").value,priority:document.getElementById("task-priority").value})});const data=await response.json();if(!response.ok)throw new Error(data.error||"Task could not be saved.");event.target.reset();await loadTasks();}catch(error){taskList.textContent=error.message;}
+});
+loadTasks();
+const handoffType=document.getElementById("handoff-type"),handoffContent=document.getElementById("handoff-content"),handoffSend=document.getElementById("handoff-send"),handoffResult=document.getElementById("handoff-result");
+handoffSend.addEventListener("click",async()=>{
+const value=handoffContent.value.trim();if(!value){handoffResult.textContent="Enter a program brief or source code first.";return;}
+const kind=handoffType.value,title=document.getElementById("handoff-title").value.trim()||"Concierge handoff";
+const payload=kind==="program_plan"?{handoff_type:kind,title,description:value,data_sensitivity:"unknown"}:{handoff_type:kind,source:value,language:document.getElementById("handoff-language").value,title,data_sensitivity:"unknown"};
+handoffSend.disabled=true;handoffResult.textContent="Sending to the selected specialist module…";
+try{
+const response=await fetch("/api/member/concierge/handoff",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+const data=await response.json();if(!response.ok)throw new Error(data.error||"Specialist handoff failed.");
+handoffResult.textContent=JSON.stringify(data,null,2);
+}catch(error){handoffResult.textContent=error.message;}
+finally{handoffSend.disabled=false;}
+});
+function add(role,text){const el=document.createElement("div");el.className="message "+role;el.textContent=text;messages.appendChild(el);messages.scrollTop=messages.scrollHeight;}
+fetch("/api/status",{cache:"no-store"}).then(r=>r.json()).then(data=>{
+const caps=data.capabilities||{},localEngine=caps.local_conversation_engine===true&&caps.ai_concierge_agent===true;
+status.textContent=localEngine?"GreenCo local conversation engine is ready. Sign-in is required. This chat does not call an external AI provider or incur provider usage charges.":"GreenCo local conversation engine is not currently available. The local Program Creation AI and Fix Coding AI handoff tools remain listed below.";
+}).catch(()=>{status.textContent="Service status is unavailable. Please try again later.";});
+form.addEventListener("submit",async event=>{
+event.preventDefault();const message=input.value.trim();if(!message)return;
+if(!document.getElementById("public-data-consent").checked){add("assistant","Please confirm that the message and recent context contain only public, non-sensitive information.");return;}
+send.disabled=true;add("user",message);input.value="";
+try{
+const context=history.slice(-8).map(turn=>({role:turn.role,content:String(turn.content||"").slice(0,400)}));
+const response=await fetch("/api/member/concierge/chat",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({message,history:context,data_sensitivity:"public"})});
+const data=await response.json();if(!response.ok)throw new Error(data.error||"Concierge request failed.");
+const assistantText=typeof data.message==="string"?data.message:(typeof data.response==="string"?data.response:(typeof data.reply==="string"?data.reply:"The Concierge returned no message."));
+add("assistant",assistantText);history.push({role:"user",content:message},{role:"assistant",content:assistantText});history.splice(0,Math.max(0,history.length-10));
+}catch(error){add("assistant",error.message);}
+finally{send.disabled=false;document.getElementById("public-data-consent").checked=false;}
+});
+})();
+</script>
+</body></html>

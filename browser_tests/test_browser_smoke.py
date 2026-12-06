@@ -2,7 +2,7 @@ import json
 import os
 import unittest
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 
 BASE_URL = os.environ.get("GREENCO_BASE_URL", "http://127.0.0.1:10000")
@@ -115,6 +115,7 @@ class BrowserSmokeTests(unittest.TestCase):
             "name": "hello.txt", "mimeType": "text/plain", "buffer": b"hello"
         })
         self.page.get_by_role("button", name="Calculate SHA-256").click()
+        expect(self.page.locator("#hash-output")).to_contain_text("SHA-256:", timeout=5000)
         self.assertIn(
             "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824",
             self.page.locator("#hash-output").inner_text(),
@@ -151,7 +152,7 @@ class BrowserSmokeTests(unittest.TestCase):
         self.page.locator("#fx-base").select_option("USD")
         self.page.locator("#fx-quote").select_option("EUR")
         self.page.locator("#fx-convert").click()
-        self.page.wait_for_function("document.getElementById('fx-result').textContent.includes('92.00')")
+        expect(self.page.locator("#fx-result")).to_contain_text("92.00", timeout=5000)
         self.assertIn("EUR", self.page.locator("#fx-result").inner_text())
         self.assertIn("No funds move", self.page.locator("#fx-meta").inner_text())
 
@@ -165,12 +166,10 @@ class BrowserSmokeTests(unittest.TestCase):
         self.page.locator("#method").select_option("request_for_quote")
         self.page.locator("#currency").fill("USD")
         self.page.get_by_role("button", name="Create bidding plan").click()
-        self.page.wait_for_function(
-            "document.getElementById('result').textContent.includes('planning_only')"
-        )
+        expect(self.page.locator("#result")).to_contain_text("planning_only", timeout=5000)
         result = self.page.locator("#result").inner_text()
         self.assertIn('"live_bid_collection": false', result)
-        self.assertIn('"award_authorized": false', result)
+        self.assertIn('"automated_award": false', result)
         self.assertIn('"payment_or_escrow": false', result)
 
     def test_program_studio_async_sandbox_run_can_be_cancelled_in_browser(self):
@@ -243,10 +242,7 @@ class BrowserSmokeTests(unittest.TestCase):
         self.page.locator("#gc-test-source").click()
         self.page.locator("#gc-cancel-test").wait_for(state="visible")
         self.page.locator("#gc-cancel-test").click()
-        self.page.wait_for_function(
-            "document.getElementById('gc-sandbox-output').textContent.includes('Test status: cancelled')",
-            timeout=5000,
-        )
+        expect(self.page.locator("#gc-sandbox-output")).to_contain_text("Test status: cancelled", timeout=5000)
         self.assertGreaterEqual(status_calls["count"], 2)
         self.assertEqual(cancel_calls["count"], 1)
         self.assertTrue(self.page.locator("#gc-cancel-test").is_hidden())
@@ -259,6 +255,68 @@ class BrowserSmokeTests(unittest.TestCase):
             "() => ({width: document.documentElement.clientWidth, scroll: document.documentElement.scrollWidth})"
         )
         self.assertLessEqual(dimensions["scroll"], dimensions["width"] + 2)
+
+    def test_member_concierge_chat_page_is_served_with_local_engine_status(self):
+        response = self.page.goto(BASE_URL + "/concierge-chat", wait_until="networkidle")
+        self.assertEqual(response.status, 200)
+        expect(self.page.locator("h1")).to_contain_text("Your GreenCo Concierge")
+        self.assertTrue(self.page.locator("#public-data-consent").is_visible())
+        self.assertFalse(self.page.locator("#provider-consent").count())
+        self.assertFalse(self.page.locator("#cost-consent").count())
+        self.assertTrue(self.page.locator("#task-form").is_visible())
+        self.assertTrue(self.page.locator("#handoff-type").is_visible())
+        self.assertTrue(self.page.locator("#handoff-send").is_visible())
+
+    def test_member_concierge_handoff_calls_fix_coding_ai_route(self):
+        captured = {}
+        def handoff(route):
+            captured["payload"] = route.request.post_data_json
+            route.fulfill(status=200, content_type="application/json", body=json.dumps({
+                "handoff": "fix_coding_ai",
+                "result": {"findings": [], "repair_needed": False},
+                "source_written": False, "execution_enabled": False, "deployment_enabled": False,
+            }))
+        self.page.route("**/api/member/concierge/handoff", handoff)
+        response = self.page.goto(BASE_URL + "/concierge-chat", wait_until="networkidle")
+        self.assertEqual(response.status, 200)
+        self.page.locator("#handoff-type").select_option("code_review")
+        self.page.locator("#handoff-language").select_option("python")
+        self.page.locator("#handoff-content").fill("print('hello')\\n")
+        self.page.locator("#handoff-send").click()
+        expect(self.page.locator("#handoff-result")).to_contain_text("fix_coding_ai", timeout=5000)
+        self.assertEqual(captured["payload"]["handoff_type"], "code_review")
+        self.assertEqual(captured["payload"]["language"], "python")
+        self.assertEqual(captured["payload"]["source"], "print('hello')\\n")
+
+    def test_member_concierge_requires_public_data_confirmation_for_each_message(self):
+        calls = {"count": 0}
+        def chat(route):
+            calls["count"] += 1
+            route.fulfill(status=200, content_type="application/json", body=json.dumps({
+                "message": "Reply " + str(calls["count"]), "provider": "greenco_local",
+                "external_model_calls": 0, "conversation_persisted": False,
+            }))
+        self.page.route("**/api/member/concierge/chat", chat)
+        response = self.page.goto(BASE_URL + "/concierge-chat", wait_until="networkidle")
+        self.assertEqual(response.status, 200)
+        self.page.locator("#message").fill("First request")
+        self.page.get_by_role("button", name="Send message").click()
+        self.assertEqual(calls["count"], 0)
+        self.page.locator("#public-data-consent").check()
+        self.page.get_by_role("button", name="Send message").click()
+        expect(self.page.locator("#messages")).to_contain_text("Reply 1", timeout=5000)
+        self.assertEqual(calls["count"], 1)
+        self.assertFalse(self.page.locator("#public-data-consent").is_checked())
+        self.assertFalse(self.page.locator("#provider-consent").count())
+        self.assertFalse(self.page.locator("#cost-consent").count())
+        self.page.locator("#message").fill("Second request")
+        self.page.get_by_role("button", name="Send message").click()
+        self.assertEqual(calls["count"], 1)
+        self.page.locator("#public-data-consent").check()
+        self.page.get_by_role("button", name="Send message").click()
+        self.assertEqual(calls["count"], 2)
+        expect(self.page.locator("#messages")).to_contain_text("Reply 2", timeout=5000)
+        self.assertFalse(self.page.locator("#public-data-consent").is_checked())
 
     def test_health_and_status_endpoints_are_available(self):
         for path in ("/health", "/api/status"):
@@ -285,6 +343,25 @@ class BrowserSmokeTests(unittest.TestCase):
                     f"Horizontal overflow at {width}x{height}: {dimensions}",
                 )
                 self.assertTrue(self.page.get_by_role("button", name="Ask GreenCo").is_visible())
+
+    def test_concierge_widget_sends_request_and_displays_local_response(self):
+        captured = {}
+        def command(route):
+            captured["payload"] = route.request.post_data_json
+            route.fulfill(status=200, content_type="application/json", body=json.dumps({
+                "status": "responded", "message": "Local Concierge routing responded.",
+                "actions": [], "external_model_calls": 0,
+            }))
+        self.page.route("**/api/concierge/command", command)
+        self.page.goto(BASE_URL, wait_until="networkidle")
+        self.page.get_by_role("button", name="Ask GreenCo").click()
+        frame = self.page.frame_locator("#greenco-concierge-frame")
+        frame.get_by_role("textbox", name="Your request").fill("Help me find the right project area")
+        frame.get_by_role("button", name="Send").click()
+        expect(frame.locator("#messages")).to_contain_text("Local Concierge routing responded.", timeout=5000)
+        self.assertEqual(captured["payload"]["message"], "Help me find the right project area")
+        self.assertEqual(captured["payload"]["current_path"], "/")
+        self.assertEqual(captured["payload"]["conversation"][0]["role"], "user")
 
     def test_concierge_widget_opens_and_fits_small_phone(self):
         self.page.set_viewport_size({"width": 320, "height": 568})

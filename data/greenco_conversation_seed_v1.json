@@ -1,0 +1,500 @@
+{
+  "dataset": "GreenCo conversational seed corpus",
+  "version": "1.0.0",
+  "provenance": "Original examples authored for this project using general language and software-engineering knowledge. Not copied from private ChatGPT conversations, model weights, or user data.",
+  "review_status": "project_seed_examples; review before any production use",
+  "examples": [
+    [
+      "greeting",
+      "hello GreenCo"
+    ],
+    [
+      "greeting",
+      "hi concierge"
+    ],
+    [
+      "greeting",
+      "good morning assistant"
+    ],
+    [
+      "greeting",
+      "are you online"
+    ],
+    [
+      "greeting",
+      "hello are you listening"
+    ],
+    [
+      "greeting",
+      "hey there"
+    ],
+    [
+      "greeting",
+      "good afternoon"
+    ],
+    [
+      "greeting",
+      "is anyone there"
+    ],
+    [
+      "greeting",
+      "let us get started"
+    ],
+    [
+      "greeting",
+      "hello I am back"
+    ],
+    [
+      "greeting",
+      "good evening GreenCo"
+    ],
+    [
+      "greeting",
+      "can you hear me"
+    ],
+    [
+      "greeting",
+      "checking in"
+    ],
+    [
+      "greeting",
+      "hello again"
+    ],
+    [
+      "greeting",
+      "ready to work"
+    ],
+    [
+      "capabilities",
+      "what can you do for me"
+    ],
+    [
+      "capabilities",
+      "what tasks can you handle"
+    ],
+    [
+      "capabilities",
+      "list your available functions"
+    ],
+    [
+      "capabilities",
+      "what services are connected"
+    ],
+    [
+      "capabilities",
+      "what are your current abilities"
+    ],
+    [
+      "capabilities",
+      "can you write programs"
+    ],
+    [
+      "capabilities",
+      "can you help research a topic"
+    ],
+    [
+      "capabilities",
+      "can you coordinate other modules"
+    ],
+    [
+      "capabilities",
+      "what can I ask you to do"
+    ],
+    [
+      "capabilities",
+      "show me what features work"
+    ],
+    [
+      "capabilities",
+      "what work can you perform directly"
+    ],
+    [
+      "capabilities",
+      "can you create an application"
+    ],
+    [
+      "capabilities",
+      "can you search the web"
+    ],
+    [
+      "capabilities",
+      "which tools do you have"
+    ],
+    [
+      "capabilities",
+      "what are your limitations"
+    ],
+    [
+      "identity",
+      "are you GreenCo's concierge"
+    ],
+    [
+      "identity",
+      "what is your name"
+    ],
+    [
+      "identity",
+      "are you an internally developed assistant"
+    ],
+    [
+      "identity",
+      "which system is responding"
+    ],
+    [
+      "identity",
+      "introduce yourself"
+    ],
+    [
+      "identity",
+      "are you our master coordinator"
+    ],
+    [
+      "identity",
+      "are you a GreenCo program"
+    ],
+    [
+      "identity",
+      "what conversation engine are you running"
+    ],
+    [
+      "identity",
+      "who am I communicating with"
+    ],
+    [
+      "identity",
+      "identify this assistant"
+    ],
+    [
+      "status",
+      "give me an operational report"
+    ],
+    [
+      "status",
+      "is the conversation service running"
+    ],
+    [
+      "status",
+      "which modules are online"
+    ],
+    [
+      "status",
+      "tell me what is broken"
+    ],
+    [
+      "status",
+      "check the current system status"
+    ],
+    [
+      "status",
+      "is the concierge connected"
+    ],
+    [
+      "status",
+      "report available functions and failures"
+    ],
+    [
+      "status",
+      "what is currently unavailable"
+    ],
+    [
+      "status",
+      "has the service deployed"
+    ],
+    [
+      "status",
+      "is the worker active"
+    ],
+    [
+      "status",
+      "show the health of the system"
+    ],
+    [
+      "status",
+      "verify the current runtime"
+    ],
+    [
+      "status",
+      "is the application responding"
+    ],
+    [
+      "status",
+      "what passed its tests"
+    ],
+    [
+      "status",
+      "what remains unverified"
+    ],
+    [
+      "program",
+      "build a new software program"
+    ],
+    [
+      "program",
+      "turn this idea into an application"
+    ],
+    [
+      "program",
+      "help me develop a tool"
+    ],
+    [
+      "program",
+      "create a web application"
+    ],
+    [
+      "program",
+      "I want to make a program from scratch"
+    ],
+    [
+      "program",
+      "write code for a new feature"
+    ],
+    [
+      "program",
+      "design the software architecture"
+    ],
+    [
+      "program",
+      "start a new coding project"
+    ],
+    [
+      "program",
+      "make an app that solves this problem"
+    ],
+    [
+      "program",
+      "help me build a working prototype"
+    ],
+    [
+      "program",
+      "develop a utility for my business"
+    ],
+    [
+      "program",
+      "create a script to automate work"
+    ],
+    [
+      "program",
+      "I have an idea for software"
+    ],
+    [
+      "program",
+      "plan the inputs and outputs for an app"
+    ],
+    [
+      "program",
+      "make a program that other people can use"
+    ],
+    [
+      "explain",
+      "explain this in plain English"
+    ],
+    [
+      "explain",
+      "walk me through the process"
+    ],
+    [
+      "explain",
+      "why does the program behave this way"
+    ],
+    [
+      "explain",
+      "what does this code do"
+    ],
+    [
+      "explain",
+      "break that down step by step"
+    ],
+    [
+      "explain",
+      "teach me how the system works"
+    ],
+    [
+      "explain",
+      "what is the reason for this error"
+    ],
+    [
+      "explain",
+      "clarify the difference"
+    ],
+    [
+      "explain",
+      "give me an example"
+    ],
+    [
+      "explain",
+      "describe the architecture simply"
+    ],
+    [
+      "continue",
+      "continue where we left off"
+    ],
+    [
+      "continue",
+      "resume the previous work"
+    ],
+    [
+      "continue",
+      "keep working on the same task"
+    ],
+    [
+      "continue",
+      "move to the next step"
+    ],
+    [
+      "continue",
+      "pick up from the last checkpoint"
+    ],
+    [
+      "continue",
+      "proceed with the current plan"
+    ],
+    [
+      "continue",
+      "carry on with development"
+    ],
+    [
+      "continue",
+      "finish the remaining steps"
+    ],
+    [
+      "continue",
+      "go on from the interruption"
+    ],
+    [
+      "continue",
+      "resume the project"
+    ],
+    [
+      "thanks",
+      "thanks GreenCo"
+    ],
+    [
+      "thanks",
+      "thank you for explaining"
+    ],
+    [
+      "thanks",
+      "that is helpful"
+    ],
+    [
+      "thanks",
+      "appreciate your work"
+    ],
+    [
+      "thanks",
+      "excellent thank you"
+    ],
+    [
+      "thanks",
+      "much appreciated"
+    ],
+    [
+      "thanks",
+      "that answered my question"
+    ],
+    [
+      "goodbye",
+      "goodbye for now"
+    ],
+    [
+      "goodbye",
+      "I will come back later"
+    ],
+    [
+      "goodbye",
+      "end this conversation"
+    ],
+    [
+      "goodbye",
+      "talk again soon"
+    ],
+    [
+      "goodbye",
+      "that is all for today"
+    ],
+    [
+      "goodbye",
+      "see you next time"
+    ],
+    [
+      "help",
+      "help me troubleshoot this"
+    ],
+    [
+      "help",
+      "I cannot get the page to open"
+    ],
+    [
+      "help",
+      "the application is not responding"
+    ],
+    [
+      "help",
+      "I am locked out of the workspace"
+    ],
+    [
+      "help",
+      "something went wrong"
+    ],
+    [
+      "help",
+      "show me how to fix this"
+    ],
+    [
+      "help",
+      "I need assistance with deployment"
+    ],
+    [
+      "help",
+      "the connection failed"
+    ],
+    [
+      "help",
+      "I do not know what to do next"
+    ],
+    [
+      "help",
+      "please help me understand the error"
+    ],
+    [
+      "navigation",
+      "open the program studio"
+    ],
+    [
+      "navigation",
+      "take me to the workspace"
+    ],
+    [
+      "navigation",
+      "go to the dashboard"
+    ],
+    [
+      "navigation",
+      "open the development area"
+    ],
+    [
+      "navigation",
+      "show me the home page"
+    ],
+    [
+      "navigation",
+      "navigate to the project workspace"
+    ],
+    [
+      "navigation",
+      "return to the concierge page"
+    ],
+    [
+      "navigation",
+      "open the status page"
+    ],
+    [
+      "navigation",
+      "take me back to the main screen"
+    ],
+    [
+      "navigation",
+      "go to the admin area"
+    ]
+  ]
+}

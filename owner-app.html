@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#102219"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="GreenCo Owner">
+<meta name="referrer" content="same-origin"><link rel="manifest" href="/owner-app.webmanifest"><link rel="icon" href="/owner-app-icon.svg" type="image/svg+xml">
+<title>GreenCo Owner Console</title>
+<style>
+:root{color-scheme:dark;--bg:#09150e;--panel:#13251a;--line:#36533d;--text:#eef7ef;--muted:#a9bdad;--accent:#baf477;--warn:#f0cf83}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(160deg,#102219,#09150e 55%);color:var(--text);font:15px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;min-height:100vh}
+header{padding:calc(14px + env(safe-area-inset-top)) 18px 14px;border-bottom:1px solid var(--line);background:#07120beF;position:sticky;top:0;z-index:2}
+main{max-width:900px;margin:22px auto;padding:0 14px calc(28px + env(safe-area-inset-bottom))}
+h1{font-size:clamp(26px,6vw,38px);margin:4px 0}.muted{color:var(--muted)}.eyebrow{color:var(--accent);font-size:12px;font-weight:800;letter-spacing:.12em}
+.panel,.tile{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}.panel{margin:16px 0}
+#auth{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+button,.action{display:inline-flex;align-items:center;justify-content:center;background:var(--accent);color:#102016;border:0;border-radius:30px;padding:11px 16px;font-weight:800;text-decoration:none;cursor:pointer}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px}
+.tile{min-height:120px;text-decoration:none;color:var(--text);display:flex;flex-direction:column;gap:7px}
+.tile strong{font-size:16px}.tile span{font-size:13px;color:var(--muted)}
+.tile:active{border-color:var(--accent)}.tile[aria-disabled=true]{opacity:.5;pointer-events:none}
+.status{padding:10px 12px;border-radius:10px;background:#0a1a11;border:1px solid var(--line);margin-top:10px}
+.warning{color:var(--warn);font-size:13px}
+@media(max-width:430px){.grid{grid-template-columns:1fr 1fr}.tile{min-height:112px;padding:13px}}
+</style></head><body>
+<header><div class="eyebrow">GREENCO GLOBAL · DEVELOPMENT CLONE</div><strong>OWNER CONSOLE</strong></header>
+<main>
+<section><div class="eyebrow">PRIVATE CONTROL SURFACE</div><h1>GreenCo Owner Console</h1>
+<p class="muted">Your iPhone gateway to the development concierge. Owner sign-in protects the administration functions; this app does not bypass server permissions.</p></section>
+<section class="panel">
+<div id="auth"><div><strong id="auth-title">Checking owner access…</strong><div id="auth-detail" class="muted">Verifying the existing GreenCo owner session.</div></div><a id="signin" class="action" href="/auth/login" hidden>Sign in with Google</a><a id="signout" class="action" href="/auth/logout" hidden>Sign out</a></div>
+<div id="status" class="status" role="status">Checking authentication…</div>
+</section>
+<section><div class="eyebrow">CONCIERGE</div><div class="grid">
+<a class="tile" href="/concierge-chat"><strong>Member Chat</strong><span>Existing coordinator-backed chat interface</span></a>
+<a class="tile" href="/temporary-concierge"><strong>Temporary Chat</strong><span>Owner-token development chat, when enabled</span></a>
+<a class="tile" href="/admin"><strong>Admin Dashboard</strong><span>Existing owner administration workspace</span></a>
+<a class="tile" href="/api/admin/coordination/governance"><strong>Coordinator Governance</strong><span>Assignments and performance overview</span></a>
+<a class="tile" href="/api/admin/coordination/network"><strong>Coordination Network</strong><span>Network readiness evaluation</span></a>
+<a class="tile" href="/api/admin/coordination/assignments"><strong>Coordinator Assignments</strong><span>Current routing and assignment records</span></a>
+<a class="tile" href="/api/admin/coordination/performance"><strong>Performance</strong><span>Coordinator performance summary</span></a>
+<a class="tile" href="/api/admin/coordination/work-orders"><strong>Work Queue</strong><span>Durable work-order queue metrics</span></a>
+<a class="tile" href="/api/admin/coordination/packages"><strong>Coordination Packages</strong><span>Recent concierge context packages</span></a>
+<a class="tile" href="/api/status"><strong>System Status</strong><span>Service readiness and feature flags</span></a>
+</div></section>
+<section class="panel"><strong>Install on iPhone</strong><p class="muted">Open this page in Safari, tap Share, choose Add to Home Screen, then tap Add. The GreenCo icon will appear on your Home Screen.</p><p class="warning">This is an installable web app, not an App Store .ipa. It needs an internet connection and the development service to be deployed.</p></section>
+<section class="panel"><strong>Access boundary</strong><p class="muted">All administration requests still use the clone's existing Google owner authentication and server-side authorization. The app cannot grant itself owner privileges. If owner OAuth is not configured on Render, sign-in will remain unavailable until the authorized Google credentials and owner allowlist are configured privately.</p></section>
+</main>
+<script>
+(async()=>{
+const title=document.getElementById("auth-title"),detail=document.getElementById("auth-detail"),status=document.getElementById("status"),signin=document.getElementById("signin"),signout=document.getElementById("signout");
+try{const r=await fetch("/api/admin/auth-check",{credentials:"same-origin",cache:"no-store"});const data=await r.json();
+if(r.ok&&data.authenticated){title.textContent="Owner authenticated";detail.textContent="Signed in as "+data.email;status.textContent="Owner session verified. Administration links use the existing protected API routes.";signout.hidden=false;}
+else{title.textContent="Owner sign-in required";detail.textContent="Sign in with an approved GreenCo owner Google account.";status.textContent="The console is visible, but administration endpoints remain locked until owner sign-in succeeds.";signin.hidden=false;}
+}catch(e){title.textContent="Could not verify owner access";detail.textContent="Check your connection and reload.";status.textContent="Authentication check failed.";}
+})();
+if("serviceWorker" in navigator){/* Deliberately no service worker: never cache owner pages or private admin responses. */}
+</script></body></html>

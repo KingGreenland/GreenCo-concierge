@@ -11,6 +11,7 @@ import re
 import smtplib
 
 import access_boundary
+import email_validation
 from email.message import EmailMessage
 from urllib.parse import urlencode
 from email.utils import parseaddr
@@ -19,7 +20,6 @@ from email.utils import parseaddr
 MAX_SUBJECT_LENGTH = 180
 MAX_BODY_LENGTH = 12000
 MAX_RECIPIENT_LENGTH = 254
-EMAIL_RE = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
 
 
 class EmailValidationError(ValueError):
@@ -38,7 +38,7 @@ def _single_line(value, field, maximum):
 def validate_recipient(value):
     recipient = _single_line(value, "Recipient", MAX_RECIPIENT_LENGTH)
     display, address = parseaddr(recipient)
-    if display or address != recipient or not EMAIL_RE.fullmatch(address):
+    if display or address != recipient or not email_validation.is_valid_email(address):
         raise EmailValidationError("Enter one valid recipient email address.")
     return address
 

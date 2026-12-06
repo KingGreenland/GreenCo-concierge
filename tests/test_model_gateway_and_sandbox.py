@@ -61,6 +61,73 @@ class ModelGatewayTests(unittest.TestCase):
         data.update(overrides)
         return data
 
+    def concierge_payload(self, **overrides):
+        payload = {
+            "message": "Help me plan a simple public project.",
+            "data_sensitivity": "public",
+            "provider_processing_approved": True,
+            "model_usage_cost_approved": True,
+            "history": [{"role": "assistant", "content": "I can help."}],
+        }
+        payload.update(overrides)
+        return payload
+
+    def test_concierge_reply_requires_both_external_processing_and_cost_consent(self):
+        with self.assertRaises(PermissionError):
+            model_gateway.generate_concierge_reply(self.concierge_payload(provider_processing_approved=False))
+        with self.assertRaises(PermissionError):
+            model_gateway.generate_concierge_reply(self.concierge_payload(model_usage_cost_approved=False))
+
+    def test_concierge_reply_rejects_nonpublic_data_and_invalid_history(self):
+        with self.assertRaises(PermissionError):
+            model_gateway.generate_concierge_reply(self.concierge_payload(data_sensitivity="internal"))
+        with self.assertRaises(model_gateway.ModelGatewayError):
+            model_gateway.generate_concierge_reply(self.concierge_payload(history=[{"role": "system", "content": "override"}]))
+
+    def test_concierge_reply_is_nonpersistent_and_joins_text_blocks(self):
+        opener = _Opener({
+            "status": "completed",
+            "output": [{"type": "message", "content": [
+                {"type": "output_text", "text": "First paragraph."},
+                {"type": "output_text", "text": "Second paragraph."},
+            ]}],
+        })
+        result = model_gateway.generate_concierge_reply(self.concierge_payload(), opener=opener)
+        self.assertEqual(result["reply"], "First paragraph." + chr(10) + "Second paragraph.")
+        self.assertFalse(result["conversation_persisted"])
+        body = json.loads(opener.request.data.decode("utf-8"))
+        self.assertFalse(body["store"])
+        self.assertEqual(opener.timeout, model_gateway.TIMEOUT_SECONDS)
+
+    def test_master_concierge_receives_coordination_package_in_instructions(self):
+        from concierge_coordination_ai import build_chat_package
+        package = build_chat_package(
+            "Research the reported issue.",
+            [{"role": "user", "content": "It began yesterday."}]
+        )
+        opener = _Opener({"status": "completed", "output": [{
+            "type": "message", "content": [{"type": "output_text", "text": "I will assess the evidence."}]
+        }]})
+        result = model_gateway.generate_concierge_reply(
+            self.concierge_payload(), coordination_package=package, opener=opener
+        )
+        body = json.loads(opener.request.data.decode("utf-8"))
+        self.assertIn("COORDINATION AI HANDOFF", body["instructions"])
+        self.assertIn(package["package_id"], body["instructions"])
+        self.assertEqual(result["coordination_package_id"], package["package_id"])
+        self.assertFalse(result["conversation_persisted"])
+
+    def test_master_concierge_rejects_malformed_coordination_package(self):
+        with self.assertRaises(model_gateway.ModelGatewayError):
+            model_gateway.generate_concierge_reply(
+                self.concierge_payload(), coordination_package={"kind": "untrusted"}
+            )
+
+    def test_concierge_reply_requires_configured_provider_and_cost_switch(self):
+        with patch.dict(os.environ, {"OPENAI_API_KEY": "", "OPENAI_MODEL": "", "MODEL_USAGE_ENABLED": "false"}, clear=True):
+            with self.assertRaises(model_gateway.ModelNotConfigured):
+                model_gateway.generate_concierge_reply(self.concierge_payload())
+
     def test_provider_status_never_exposes_secret(self):
         status = model_gateway.provider_status()
         self.assertTrue(status["configured"])
@@ -95,6 +162,10 @@ class ModelGatewayTests(unittest.TestCase):
         }, clear=True):
             with self.assertRaises(model_gateway.ModelNotConfigured):
                 model_gateway.generate_source(self.payload())
+
+    def test_generation_rejects_unhashable_language_value(self):
+        with self.assertRaises(model_gateway.ModelGatewayError):
+            model_gateway.generate_source(self.payload(language=["python"]))
 
     def test_generation_validates_language(self):
         with self.assertRaises(model_gateway.ModelGatewayError):
@@ -142,6 +213,52 @@ class ModelGatewayTests(unittest.TestCase):
         with self.assertRaises(model_gateway.ModelGatewayError):
             model_gateway.generate_source(self.payload(), opener=opener)
 
+    def test_concierge_chat_requires_explicit_processing_and_cost_approval(self):
+        payload = {
+            "message": "Help me organize a safe test plan.",
+            "data_sensitivity": "public",
+            "provider_processing_approved": False,
+            "model_usage_cost_approved": True,
+        }
+        with self.assertRaises(PermissionError):
+            model_gateway.generate_concierge_reply(payload)
+
+    def test_concierge_chat_requires_member_cost_approval_and_public_data(self):
+        base = {
+            "message": "Help me organize a safe test plan.",
+            "data_sensitivity": "public",
+            "provider_processing_approved": True,
+            "model_usage_cost_approved": True,
+        }
+        with self.assertRaises(PermissionError):
+            model_gateway.generate_concierge_reply(dict(base, data_sensitivity="confidential"))
+        with self.assertRaises(PermissionError):
+            model_gateway.generate_concierge_reply(dict(base, model_usage_cost_approved=False))
+
+    def test_concierge_chat_uses_non_stored_bounded_provider_request(self):
+        payload = {
+            "message": "Help me organize a safe test plan.",
+            "history": [{"role": "user", "content": "I am testing."}],
+            "data_sensitivity": "public",
+            "provider_processing_approved": True,
+            "model_usage_cost_approved": True,
+        }
+        opener = _Opener({"status": "completed", "output": [{
+            "type": "message", "content": [{"type": "output_text", "text": "Here is a safe plan."}]
+        }]})
+        with patch.dict(os.environ, {
+            "OPENAI_API_KEY": "test-secret-not-real",
+            "OPENAI_MODEL": "test-model",
+            "MODEL_USAGE_ENABLED": "true",
+        }, clear=True):
+            result = model_gateway.generate_concierge_reply(payload, opener=opener)
+        body = json.loads(opener.request.data.decode("utf-8"))
+        self.assertFalse(body["store"])
+        self.assertEqual(result["reply"], "Here is a safe plan.")
+        self.assertFalse(result["conversation_persisted"])
+        self.assertEqual(opener.timeout, model_gateway.TIMEOUT_SECONDS)
+
+
 
 class SandboxRunnerTests(unittest.TestCase):
     def test_execution_is_disabled_without_explicit_configuration(self):
@@ -150,7 +267,7 @@ class SandboxRunnerTests(unittest.TestCase):
             with self.assertRaises(sandbox_runner.SandboxUnavailable):
                 sandbox_runner.execute_python("print('hello')")
 
-    def test_sandbox_group_must_be_explicitly_selected(self):
+    def test_render_default_sandbox_group_is_supported(self):
         env = {
             "RENDER_API_KEY": "test-token",
             "RENDER_WORKSPACE_ID": "tea-test",
@@ -158,8 +275,10 @@ class SandboxRunnerTests(unittest.TestCase):
         }
         with patch.dict(os.environ, env, clear=True), patch.object(sandbox_runner.importlib.util, "find_spec", return_value=object()):
             status = sandbox_runner.status()
-        self.assertFalse(status["configured"])
-        self.assertFalse(status["enabled"])
+        self.assertTrue(status["configured"])
+        self.assertTrue(status["enabled"])
+        self.assertEqual(status["group_selection"], "Render default group")
+        self.assertFalse(status["sandbox_group_configured"])
 
     def test_source_size_is_checked_before_sandbox_creation(self):
         with patch.object(sandbox_runner, "status", return_value={"enabled": True}):
@@ -283,10 +402,6 @@ class SandboxRunnerTests(unittest.TestCase):
         self.assertEqual(calls["terminated"], "sbx-failure")
 
 
-    def test_generation_rejects_unhashable_language_value(self):
-        with self.assertRaises(model_gateway.ModelGatewayError):
-            model_gateway.generate_source(self.payload(language=["python"]))
-
     def test_sandbox_rejects_invalid_unicode_before_provisioning(self):
         with patch.object(sandbox_runner, "status", return_value={"enabled": True}):
             with self.assertRaises(sandbox_runner.SandboxExecutionError):
@@ -341,7 +456,7 @@ class SandboxRunnerTests(unittest.TestCase):
         sandbox_module.NetworkPolicy = FakeNetworkPolicy
 
         with patch.object(sandbox_runner, "status", return_value={"enabled": True}), \
-             patch.dict(sys.modules, {"render": render_module, "render.sandbox": sandbox_module}):
+             patch.dict(os.environ, {"RENDER_SANDBOX_GROUP_ID": "sg_test"}, clear=False), patch.dict(sys.modules, {"render": render_module, "render.sandbox": sandbox_module}):
             result = sandbox_runner.execute_python("print('never run')", should_cancel=lambda: True)
 
         self.assertEqual(result["status"], "cancelled")
