@@ -8,13 +8,16 @@ from __future__ import annotations
 
 import ast
 import io
+import json
 import re
 import tokenize
+import tomllib
 from datetime import datetime, timezone
 
-MAX_SOURCE_CHARS = 100_000
+MAX_SOURCE_CHARS = 500_000
 MAX_FILES = 80
-LANGUAGES = {"python", "javascript", "typescript", "html", "css"}
+MAX_PROJECT_SOURCE_CHARS = 4_000_000
+LANGUAGES = {"python", "javascript", "typescript", "html", "css", "json", "toml"}
 SEVERITIES = {"critical", "high", "medium", "low", "info"}
 
 
@@ -159,6 +162,22 @@ def review_source(payload):
     findings = []
     if language == "python":
         findings.extend(_python_findings(source))
+    elif language == "json":
+        try:
+            json.loads(source)
+        except json.JSONDecodeError as exc:
+            findings.append({"code": "JSON_PARSE_ERROR", "severity": "high",
+                             "message": "JSON source does not parse: " + exc.msg,
+                             "line": exc.lineno,
+                             "repair": "Correct the JSON syntax and validate the complete document."})
+    elif language == "toml":
+        try:
+            tomllib.loads(source)
+        except tomllib.TOMLDecodeError as exc:
+            findings.append({"code": "TOML_PARSE_ERROR", "severity": "high",
+                             "message": "TOML source does not parse: " + str(exc),
+                             "line": getattr(exc, "lineno", None),
+                             "repair": "Correct the TOML syntax and validate the complete document."})
     elif language in {"javascript", "typescript"} and not _balanced_delimiters(source):
         findings.append({
             "code": "UNBALANCED_DELIMITERS", "severity": "high",
@@ -194,7 +213,8 @@ def review_source(payload):
         "source_language": language,
         "source_title": title,
         "artifact_id": artifact_id or None,
-        "project_context": project_context,        "file_manifest": safe_manifest,
+        "project_context": project_context,
+        "file_manifest": safe_manifest,
         "findings": findings,
         "instructions": repair_instructions,
         "constraints": [
@@ -261,6 +281,116 @@ def review_source(payload):
             "machine_validation_required": True
         },
     }
+
+
+def review_project(payload):
+    """Review a bounded multi-file project and preserve file-level finding provenance.
+
+    This is a static triage layer, not a compiler, runtime, security audit, or proof
+    of correctness. Unsupported file types are rejected rather than silently skipped.
+    """
+    if not isinstance(payload, dict):
+        raise FixCodingRequestError("A project review object is required.")
+    files = payload.get("files")
+    if not isinstance(files, list) or not files or len(files) > MAX_FILES:
+        raise FixCodingRequestError("files must be a non-empty list of at most 80 file objects.")
+    title = _clean(payload.get("title", "Generated project"), "title", 160) or "Generated project"
+    project_context = _clean(payload.get("project_context"), "project_context", 4000)
+    extensions = {
+        ".py": "python", ".js": "javascript", ".jsx": "javascript",
+        ".mjs": "javascript", ".cjs": "javascript",
+        ".ts": "typescript", ".tsx": "typescript",
+        ".html": "html", ".htm": "html", ".css": "css",
+        ".json": "json", ".toml": "toml",
+    }
+    seen = set()
+    total_chars = 0
+    results = []
+    all_findings = []
+    for index, item in enumerate(files):
+        if not isinstance(item, dict):
+            raise FixCodingRequestError("Each project file must be an object.")
+        path = _clean(item.get("path"), "file path", 240, required=True)
+        normalized = path.replace("\\", "/")
+        parts = normalized.split("/")
+        if (normalized.startswith("/") or re.match(r"^[A-Za-z]:", normalized)
+                or any(part in {"", ".", ".."} for part in parts)):
+            raise FixCodingRequestError("Project file paths must be normalized relative paths without traversal.")
+        if normalized in seen:
+            raise FixCodingRequestError("Project file paths must be unique.")
+        seen.add(normalized)
+        source = item.get("source")
+        if not isinstance(source, str) or not source.strip():
+            raise FixCodingRequestError("Every project file must contain non-empty source text.")
+        total_chars += len(source)
+        if len(source) > MAX_SOURCE_CHARS or total_chars > MAX_PROJECT_SOURCE_CHARS:
+            raise FixCodingRequestError("Project source exceeds the configured per-file or aggregate size limit.")
+        language = item.get("language") or extensions.get("." + normalized.rsplit(".", 1)[-1].lower())
+        if language not in LANGUAGES:
+            raise FixCodingRequestError("Unsupported or unrecognized project file type: " + normalized)
+        result = review_source({
+            "language": language,
+            "source": source,
+            "title": normalized[-160:],
+            "artifact_id": _clean(item.get("artifact_id"), "artifact_id", 80),
+            "project_context": project_context,
+            "file_manifest": [normalized],
+        })
+        file_findings = []
+        for finding in result["findings"]:
+            enriched = dict(finding)
+            enriched["file_path"] = normalized
+            file_findings.append(enriched)
+            all_findings.append(enriched)
+        results.append({
+            "path": normalized,
+            "language": language,
+            "status": result["status"],
+            "finding_count": len(file_findings),
+            "findings": file_findings,
+            "source_chars": len(source),
+        })
+    all_findings.sort(key=lambda f: (
+        {"critical": 0, "high": 1, "medium": 2, "low": 3, "info": 4}[f["severity"]],
+        f["file_path"], f["code"]
+    ))
+    repair_required = any(f["severity"] in {"critical", "high", "medium"} for f in all_findings)
+    return {
+        "kind": "greenco_fix_coding_project_review",
+        "status": "repair_recommended" if repair_required else "static_review_passed",
+        "title": title,
+        "file_count": len(results),
+        "total_source_chars": total_chars,
+        "finding_count": len(all_findings),
+        "repair_required": repair_required,
+        "files": results,
+        "findings": all_findings,
+        "program_generation_handoff": {
+            "recipient": "program_creation_ai",
+            "task": "repair_existing_generated_project",
+            "project_title": title,
+            "file_manifest": [item["path"] for item in results],
+            "findings": all_findings,
+            "required_outputs": ["complete_project_artifacts", "dependency_and_license_inventory",
+                                 "regression_tests", "validation_evidence", "rollback_plan"],
+            "requires_human_review": True,
+            "machine_validation_required": True,
+            "execution_authorized": False,
+            "deployment_authorized": False,
+        },
+        "limitations": [
+            "Static triage only; source was not executed.",
+            "JavaScript/TypeScript and HTML/CSS checks are heuristic delimiter checks, not language parsers.",
+            "No dependency, license, runtime, integration, or external security database was queried.",
+            "A clean result does not establish project correctness or production readiness.",
+        ],
+        "controls": {
+            "source_modified": False, "execution": False, "deployment": False,
+            "external_provider_calls": False, "human_review_required": True,
+            "machine_validation_required": True,
+        },
+    }
+
 
 def diagnose_runtime_failure(payload):
     """Convert bounded runtime evidence into a coding-AI diagnosis and repair handoff.
