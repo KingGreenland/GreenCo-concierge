@@ -92,7 +92,8 @@ def coordinator_worker_loop():
     service_id = os.environ.get("RENDER_SERVICE_ID") or os.environ.get("RENDER_SERVICE_NAME") or "greenco-local"
     instance_id = os.environ.get("RENDER_INSTANCE_ID") or str(os.getpid())
     worker_id = (service_id + ":" + instance_id + ":" + str(os.getpid()))[:180]
-    last_heartbeat = 0.0
+    heartbeat_started = False
+    heartbeat_stop = threading.Event()
     while True:
         if not _COORDINATOR_WORKER_ENABLED.wait(timeout=1):
             continue
@@ -105,9 +106,20 @@ def coordinator_worker_loop():
                 )
                 runtime_start = worker.store.start_worker(worker_id, service_id, instance_id)
                 print("GreenCo coordinator runtime monitor started: " + json.dumps(runtime_start, default=str))
-            if time.monotonic() - last_heartbeat >= 60:
-                worker.store.heartbeat_worker(worker_id)
-                last_heartbeat = time.monotonic()
+                if not heartbeat_started:
+                    def runtime_heartbeat():
+                        while not heartbeat_stop.wait(60):
+                            try:
+                                if not worker.store.heartbeat_worker(worker_id):
+                                    print("Coordinator runtime heartbeat lost its worker record")
+                            except Exception as heartbeat_error:
+                                print("Coordinator runtime heartbeat failed: " + type(heartbeat_error).__name__)
+                    threading.Thread(
+                        target=runtime_heartbeat,
+                        name="coordinator-runtime-heartbeat",
+                        daemon=True,
+                    ).start()
+                    heartbeat_started = True
             if os.environ.get("GREENCO_COORDINATOR_TRAINING_ENABLED", "").strip().lower() == "true":
                 import coordinator_training
                 order = coordinator_training.seed_baseline_training_order()
