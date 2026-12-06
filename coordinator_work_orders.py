@@ -267,7 +267,8 @@ class PostgresWorkOrderStore:
                             SELECT 1 FROM greenco_ai_registry ai
                             WHERE ai.ai_id = q.payload->>'ai_id'
                               AND (
-                                ai.current_status->>'evolution_state' = 'evolved'
+                                ai.ai_id = 'greenco-program-evolution-ai'
+                                OR ai.current_status->>'evolution_state' = 'evolved'
                                 OR NOT EXISTS (
                                     SELECT 1 FROM concierge_work_orders active
                                     WHERE active.status = 'processing'
