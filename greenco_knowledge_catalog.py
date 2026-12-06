@@ -1,7 +1,9 @@
-"""Catalog and non-destructive maintenance layer for the GreenCo knowledge matrix.
+"""Catalog and guarded maintenance layer for the GreenCo knowledge matrix.
 
-The catalog is an index over knowledge records and managed source files. It never
-executes retrieved material and never deletes or moves source files automatically.
+The catalog indexes knowledge records and managed source files. Hash matches are
+candidates only: duplicate cleanup compares complete file bytes, preserves all
+Matrix-linked provenance, and deletes only explicitly requested, verified,
+unreferenced exact copies. Retrieved material is never executed.
 """
 from __future__ import annotations
 
@@ -356,8 +358,7 @@ def classify_document(document_id: str, text: str, *, requested_by: str = "catal
 def scan_files() -> dict:
     ensure_schema()
     seen = set()
-    stats = {"files_seen": 0, "new_or_updated": 0, "duplicates": 0,
-             "duplicate_documents_deactivated": 0, "errors": []}
+    stats = {"files_seen": 0, "new_or_updated": 0, "duplicates": 0, "errors": []}
     candidates = []
     for root in MANAGED_ROOTS:
         if root.exists():
@@ -595,9 +596,10 @@ def maintenance_report(*, limit: int = 100) -> dict:
     return {"version": VERSION, "counts": counts,
             "exact_duplicate_document_candidates": [dict(x) for x in duplicate_candidates],
             "recent_events": [dict(e) for e in events],
-            "maintenance_policy": ("exact duplicate files are flagged; linked duplicate documents are "
-                                   "soft-removed from active retrieval as superseded; source files, "
-                                   "document/chunk records and provenance are retained; no irreversible deletion")}
+            "maintenance_policy": ("hash matches are candidates only; cleanup reads and compares complete file bytes "
+                                   "and requires matching file kinds and registry hashes; only explicitly requested, "
+                                   "verified, unreferenced exact copies may be deleted; all Matrix-linked files and "
+                                   "source/document/chunk provenance are retained; every comparison and deletion is audited")}
 
 def search_catalog(query: str, *, limit: int = 10, category_slug: str | None = None,
                    jurisdiction_code: str | None = None) -> list[dict]:
