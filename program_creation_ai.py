@@ -163,6 +163,9 @@ def build_program_request(payload: dict[str, Any]) -> ProgramRequest:
     )
 
 
+import greenco_ai_logic_framework
+
+@greenco_ai_logic_framework.with_operating_contract("greenco-program-creation-ai")
 def create_program_plan(payload: dict[str, Any]) -> ProgramPlan:
     """Create a reviewable plan only; no model call, code execution, or deployment."""
     request = build_program_request(payload)
@@ -202,6 +205,7 @@ def create_program_plan(payload: dict[str, Any]) -> ProgramPlan:
     )
 
 
+@greenco_ai_logic_framework.with_operating_contract("greenco-program-creation-ai")
 def generate_program_source(payload: dict[str, Any], *, opener=None) -> dict:
     """Generate one reviewable source artifact through the consent-gated model gateway.
 
