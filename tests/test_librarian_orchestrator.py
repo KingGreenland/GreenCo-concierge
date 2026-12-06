@@ -51,9 +51,34 @@ class LibrarianOrchestratorTests(unittest.TestCase):
         self.assertEqual(result["knowledge_state"], "drawn")
         submit.assert_not_called()
 
+
+    @patch.object(librarian, "get_agent_knowledge")
+    @patch.object(librarian, "submit_request")
+    def test_local_fallback_hit_still_queues_matrix_filing_gap(self, submit, draw):
+        draw.return_value = {
+            "result_count": 1, "results": [{"title": "Local guide"}],
+            "retrieval_mode": "local_markdown_fallback",
+        }
+        submit.return_value = {"work_order_id": "gap-1", "status": "queued"}
+        result = librarian.draw_for_task("greenco-conversation-ai", "dialogue state management")
+        self.assertEqual(result["knowledge_state"], "fallback_unverified_gap_queued")
+        self.assertFalse(result["matrix_verified"])
+        submit.assert_called_once()
+
+    @patch.object(librarian, "draw_for_task")
+    def test_fallback_excerpt_does_not_pass_matrix_coverage_check(self, draw):
+        draw.return_value = {
+            "result_count": 1, "retrieval_mode": "local_markdown_fallback",
+            "matrix_verified": False, "results": [{"title": "Local guide"}],
+            "gap_request": {"work_order_id": "gap-1"},
+        }
+        result = librarian.complete_task_knowledge_check("greenco-master-concierge", "task")
+        self.assertFalse(result["knowledge_check_passed"])
+        self.assertFalse(result["matrix_verified"])
+
     def test_completion_check_does_not_claim_business_task_completion(self):
         with patch.object(librarian, "draw_for_task", return_value={
-            "result_count": 1, "retrieval_mode": "postgres_full_text",
+            "result_count": 1, "retrieval_mode": "postgres_full_text", "matrix_verified": True,
             "results": [{"title": "Guide", "source": "https://example.org", "source_id": "s", "chunk_id": "c"}],
             "gap_request": None,
         }):
