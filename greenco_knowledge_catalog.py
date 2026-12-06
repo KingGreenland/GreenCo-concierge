@@ -444,16 +444,41 @@ def maintenance_report(*, limit: int = 100) -> dict:
         counts = {
             "files": conn.execute("SELECT COUNT(*) AS n FROM knowledge_file_registry").fetchone()["n"],
             "missing_files": conn.execute("SELECT COUNT(*) AS n FROM knowledge_file_registry WHERE file_status='missing'").fetchone()["n"],
-            "duplicates": conn.execute("SELECT COUNT(*) AS n FROM knowledge_file_registry WHERE file_status='duplicate'").fetchone()["n"],
+            "duplicate_files": conn.execute("SELECT COUNT(*) AS n FROM knowledge_file_registry WHERE file_status='duplicate'").fetchone()["n"],
             "unsupported_files": conn.execute("SELECT COUNT(*) AS n FROM knowledge_file_registry WHERE file_status='unsupported'").fetchone()["n"],
+            "exact_duplicate_document_groups": conn.execute(
+                "SELECT COUNT(*) AS n FROM (SELECT content_sha256 FROM knowledge_documents "
+                "WHERE document_status='active' GROUP BY content_sha256 "
+                "HAVING COUNT(DISTINCT source_id)>1) duplicate_groups"
+            ).fetchone()["n"],
+            "exact_duplicate_document_records": conn.execute(
+                "SELECT COALESCE(SUM(record_count-1),0) AS n FROM (SELECT COUNT(DISTINCT source_id) AS record_count "
+                "FROM knowledge_documents WHERE document_status='active' GROUP BY content_sha256 "
+                "HAVING COUNT(DISTINCT source_id)>1) duplicate_groups"
+            ).fetchone()["n"],
+            "exact_duplicate_chunk_groups": conn.execute(
+                "SELECT COUNT(*) AS n FROM (SELECT content_sha256 FROM knowledge_chunks k "
+                "JOIN knowledge_documents d ON d.document_id=k.document_id "
+                "WHERE d.document_status='active' GROUP BY content_sha256 "
+                "HAVING COUNT(DISTINCT d.document_id)>1) duplicate_chunk_groups"
+            ).fetchone()["n"],
             "proposed_categories": conn.execute("SELECT COUNT(*) AS n FROM knowledge_catalog_nodes WHERE status='proposed'").fetchone()["n"],
             "uncategorized_documents": conn.execute("SELECT COUNT(*) AS n FROM knowledge_documents d WHERE NOT EXISTS "
                 "(SELECT 1 FROM knowledge_catalog_document_links l WHERE l.document_id=d.document_id) AND d.document_status='active'").fetchone()["n"],
         }
+        duplicate_candidates = conn.execute(
+            "SELECT d.content_sha256,COUNT(DISTINCT d.source_id) AS source_count,"
+            "array_agg(DISTINCT s.canonical_url ORDER BY s.canonical_url) AS source_urls "
+            "FROM knowledge_documents d JOIN knowledge_sources s ON s.source_id=d.source_id "
+            "WHERE d.document_status='active' GROUP BY d.content_sha256 "
+            "HAVING COUNT(DISTINCT d.source_id)>1 ORDER BY source_count DESC LIMIT 25"
+        ).fetchall()
         events = conn.execute("SELECT event_type,severity,object_ref,details,created_at FROM knowledge_maintenance_events ORDER BY created_at DESC LIMIT %s",
                               (limit,)).fetchall()
-    return {"version": VERSION, "counts": counts, "recent_events": [dict(e) for e in events],
-            "maintenance_policy": "non_destructive; no automatic file deletion or movement"}
+    return {"version": VERSION, "counts": counts,
+            "exact_duplicate_document_candidates": [dict(x) for x in duplicate_candidates],
+            "recent_events": [dict(e) for e in events],
+            "maintenance_policy": "non_destructive; duplicates are reported as candidates and never auto-deleted"}
 
 def search_catalog(query: str, *, limit: int = 10, category_slug: str | None = None,
                    jurisdiction_code: str | None = None) -> list[dict]:
