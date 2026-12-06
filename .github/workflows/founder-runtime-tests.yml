@@ -52,6 +52,7 @@ jobs:
           --health-retries 20
     env:
       DATABASE_URL: postgresql://greenco_test:greenco_test@localhost:5432/greenco_founder_acceptance
+      GREENCO_FOUNDER_EMAIL: founder@example.test
     steps:
       - name: Check out source
         uses: actions/checkout@v7
@@ -63,5 +64,28 @@ jobs:
         run: pip install -r requirements.txt
       - name: Run founder-control PostgreSQL acceptance tests
         run: python -m unittest discover -s tests -p 'test_founder_runtime_guard_postgres.py' -v
+      - name: Enable execution for isolated coordinator acceptance only
+        run: |
+          python - <<'PY'
+          import os
+          import founder_runtime_guard as guard
+          guard.set_control_state(
+              "running", os.environ["GREENCO_FOUNDER_EMAIL"],
+              "Enable isolated disposable CI coordinator integration tests",
+              guard.RESUME_CONFIRMATION,
+          )
+          PY
       - name: Run coordinator PostgreSQL acceptance tests
         run: python -m unittest discover -s tests -p 'test_coordinator_*_postgres.py' -v
+      - name: Restore founder runtime HOLD
+        if: always()
+        run: |
+          python - <<'PY'
+          import os
+          import founder_runtime_guard as guard
+          guard.set_control_state(
+              "hold", os.environ["GREENCO_FOUNDER_EMAIL"],
+              "Restore fail-closed HOLD after isolated disposable CI tests",
+              guard.HOLD_CONFIRMATION,
+          )
+          PY
