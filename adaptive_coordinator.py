@@ -202,6 +202,14 @@ class AdaptiveCoordinator:
                 raise CoordinatorError("Policy refresh cannot add permissions; Concierge re-authorization required.")
             if policy.max_parallel_tasks > old.max_parallel_tasks:
                 raise CoordinatorError("Policy refresh cannot raise concurrency; Concierge re-authorization required.")
+            if policy.concierge_reserved_slots < old.concierge_reserved_slots:
+                raise CoordinatorError("Policy refresh cannot release Concierge-reserved capacity; Concierge re-authorization required.")
+            if policy.min_parallel_tasks > old.min_parallel_tasks:
+                raise CoordinatorError("Policy refresh cannot raise the minimum concurrency floor; Concierge re-authorization required.")
+            if policy.max_worker_instances > old.max_worker_instances:
+                raise CoordinatorError("Policy refresh cannot raise the worker-instance ceiling; Concierge re-authorization required.")
+            if policy.adaptation_enabled and not old.adaptation_enabled:
+                raise CoordinatorError("Policy refresh cannot enable adaptation without Concierge re-authorization.")
             self.policy = policy
             self._parallel_limit = min(self._parallel_limit, policy.max_parallel_tasks)
             revoked = []
