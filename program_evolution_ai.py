@@ -517,8 +517,13 @@ def seed_concierge_administration_curriculum() -> dict:
                  "Never infer a rule from an outdated source. Return coverage gaps and required professional "
                  "review. This is research support, not legal advice or certification.")
     results = []
-    for jurisdiction, subjects in (("US-PA", ADMINISTRATION_CURRICULUM),
-                                   *JURISDICTION_CURRICULA.items()):
+    jurisdiction_subjects = {
+        "US-PA": ADMINISTRATION_CURRICULUM + JURISDICTION_CURRICULA["US-PA"],
+        "US": JURISDICTION_CURRICULA["US"],
+        "EU": JURISDICTION_CURRICULA["EU"],
+        "GLOBAL": JURISDICTION_CURRICULA["GLOBAL"],
+    }
+    for jurisdiction, subjects in jurisdiction_subjects.items():
         results.append(librarian_orchestrator.submit_request(
             objective=objective,
             subjects=subjects,
@@ -530,8 +535,8 @@ def seed_concierge_administration_curriculum() -> dict:
             requires_approval=False,
         ))
     return {"status": "queued" if all(x.get("status") == "queued" for x in results) else "submitted",
-            "curricula": results, "jurisdictions": list(JURISDICTION_CURRICULA.keys()) + ["US-PA"],
-            "subject_count": len(ADMINISTRATION_CURRICULUM) + sum(len(x) for x in JURISDICTION_CURRICULA.values())}
+            "curricula": results, "jurisdictions": list(jurisdiction_subjects),
+            "subject_count": sum(len(x) for x in jurisdiction_subjects.values())}
 
 def run_cycle() -> dict:
     ensure_schema()
