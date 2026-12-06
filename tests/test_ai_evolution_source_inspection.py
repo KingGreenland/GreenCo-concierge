@@ -32,6 +32,9 @@ class AIEvolutionSourceInspectionTests(unittest.TestCase):
         self.assertEqual(coding_review["status"], "static_review_passed")
         self.assertFalse(coding_review["repair_required"])
         self.assertTrue(coding_review["owner_approval_required"])
+        self.assertTrue(coding_review["program_generation_handoff"]["requires_human_review"])
+        self.assertFalse(coding_review["program_generation_handoff"]["execution_authorized"])
+        self.assertFalse(coding_review["program_generation_handoff"]["deployment_authorized"])
         self.assertFalse(coding_review["source_modified"])
 
     def test_source_review_flags_syntax_errors_and_rejects_path_escape(self):
