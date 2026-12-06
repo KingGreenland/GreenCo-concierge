@@ -111,6 +111,8 @@ def plan_request(payload: dict, *, work_order_id: str) -> dict:
     )
     return {
         "verified": True, "completion_kind": "librarian_research_intake_and_index_scheduled",
+        "knowledge_stored": False, "storage_state": "pending_indexing",
+        "verification_scope": "research tasks and follow-on index work order were scheduled; document storage is not yet verified",
         "objective": objective, "subjects_registered": len(research), "research_tasks": research,
         "index_work_order": index_order, "external_research": "queued_for_research_adapter_or_human_review",
         "evidence_ref": "librarian-plan:" + work_order_id,
