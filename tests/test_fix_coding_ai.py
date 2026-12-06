@@ -57,6 +57,42 @@ class FixCodingAITests(unittest.TestCase):
                 "file_manifest": ["../secrets.txt"]
             })
 
+    def test_project_review_tracks_findings_by_file_and_preserves_handoff_gates(self):
+        result = fix_coding_ai.review_project({
+            "title": "Two-file project",
+            "files": [
+                {"path": "src/main.py", "source": "def run():\\n    pass\\n"},
+                {"path": "config/settings.json", "source": "{bad json}"},
+                {"path": "pyproject.toml", "source": "[project]\\nname = 'greenco'\\n"},
+            ],
+        })
+        self.assertEqual(result["file_count"], 3)
+        self.assertTrue(result["repair_required"])
+        self.assertEqual(
+            {item["file_path"] for item in result["findings"]},
+            {"src/main.py", "config/settings.json"},
+        )
+        self.assertTrue(result["program_generation_handoff"]["requires_human_review"])
+        self.assertFalse(result["program_generation_handoff"]["execution_authorized"])
+        self.assertFalse(result["program_generation_handoff"]["deployment_authorized"])
+
+    def test_project_review_rejects_traversal_duplicates_and_oversize(self):
+        cases = [
+            [{"path": "../outside.py", "source": "print('x')"}],
+            [{"path": "same.py", "source": "print('x')"}, {"path": "same.py", "source": "print('y')"}],
+            [{"path": "huge.py", "source": "x" * (fix_coding_ai.MAX_SOURCE_CHARS + 1)}],
+        ]
+        for files in cases:
+            with self.subTest(files=len(files)):
+                with self.assertRaises(fix_coding_ai.FixCodingRequestError):
+                    fix_coding_ai.review_project({"files": files})
+
+    def test_json_and_toml_parsers_report_invalid_documents(self):
+        json_result = fix_coding_ai.review_source({"language": "json", "source": "{bad}"})
+        toml_result = fix_coding_ai.review_source({"language": "toml", "source": "name = ["})
+        self.assertEqual(json_result["findings"][0]["code"], "JSON_PARSE_ERROR")
+        self.assertEqual(toml_result["findings"][0]["code"], "TOML_PARSE_ERROR")
+
     def test_rejects_unsupported_language(self):
         with self.assertRaises(fix_coding_ai.FixCodingRequestError):
             fix_coding_ai.review_source({"language": "rust", "source": "fn main() {}"})
