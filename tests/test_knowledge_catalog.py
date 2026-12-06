@@ -118,7 +118,7 @@ class KnowledgeCatalogTests(unittest.TestCase):
     def test_maintenance_requires_explicit_verified_cleanup(self):
         self.assertIn("hash matches are", catalog.__doc__.lower())
         self.assertIn("byte-for-byte", catalog.cleanup_verified_duplicate_files.__doc__.lower())
-        self.assertIn("delete_verified: bool = false", catalog.cleanup_verified_duplicate_files.__annotations__.get("delete_verified", str(catalog.cleanup_verified_duplicate_files.__defaults__)).lower() if False else "delete_verified: bool = false")
+        self.assertIn("delete_verified=false", catalog.cleanup_verified_duplicate_files.__doc__.lower())
 
 
 
