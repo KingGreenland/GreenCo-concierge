@@ -98,5 +98,54 @@ class FixCodingAITests(unittest.TestCase):
             fix_coding_ai.review_source({"language": "rust", "source": "fn main() {}"})
 
 
+
+    def test_python_security_checks_flag_dynamic_execution_and_unsafe_deserialization(self):
+        source = (
+            "import os, pickle, subprocess, yaml\\n"
+            "exec(user_input)\\n"
+            "os.system(user_input)\\n"
+            "pickle.loads(blob)\\n"
+            "yaml.load(document)\\n"
+            "subprocess.run(command, shell=True)\\n"
+        )
+        result = fix_coding_ai.review_source({
+            "language": "python", "source": source, "file_manifest": ["unsafe.py"]
+        })
+        codes = {item["code"] for item in result["findings"]}
+        self.assertTrue({
+            "DYNAMIC_EXEC", "OS_COMMAND_EXECUTION", "UNSAFE_DESERIALIZATION",
+            "UNSAFE_YAML_LOAD", "SHELL_TRUE"
+        }.issubset(codes))
+        self.assertEqual(result["status"], "repair_recommended")
+
+    def test_heuristic_language_review_is_never_reported_as_fully_passed(self):
+        result = fix_coding_ai.review_source({
+            "language": "javascript",
+            "source": "function add(a, b) { return a + b; }\\n",
+            "file_manifest": ["main.js"]
+        })
+        self.assertEqual(result["status"], "partial_static_review")
+        self.assertEqual(result["validation_level"], "heuristic_only")
+
+    def test_rejects_non_string_language_without_type_error(self):
+        for language in ([], {}, 1, True):
+            with self.subTest(language=language):
+                with self.assertRaises(fix_coding_ai.FixCodingRequestError):
+                    fix_coding_ai.review_source({
+                        "language": language, "source": "print('ok')\\n"
+                    })
+
+    def test_project_review_reports_parser_coverage(self):
+        result = fix_coding_ai.review_project({
+            "files": [
+                {"path": "main.py", "source": "def add(a, b):\\n    return a + b\\n"},
+                {"path": "main.js", "source": "function add(a, b) { return a + b; }\\n"}
+            ]
+        })
+        self.assertEqual(result["status"], "partial_static_review")
+        self.assertEqual(result["validation_coverage"], {
+            "parser_validated_files": 1, "heuristic_only_files": 1, "total_files": 2
+        })
+
 if __name__ == "__main__":
     unittest.main()
