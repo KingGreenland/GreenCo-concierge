@@ -8,7 +8,7 @@ class ConversationBlendKnowledgeTests(unittest.TestCase):
     def setUp(self):
         self.response = {"status": "ok", "message": "Baseline response"}
 
-    def test_prefers_postgres_catalog_retrieval_when_database_is_configured(self):
+    def test_concierge_uses_shared_librarian_postgres_retrieval(self):
         hits = [{
             "title": "Network Administration",
             "excerpt": "Approved reference excerpt",
@@ -23,51 +23,75 @@ class ConversationBlendKnowledgeTests(unittest.TestCase):
             "score": 9.5,
             "matched_terms": ["network"],
         }]
-        with patch("database.database_url", return_value="postgresql://configured"), \
-             patch("greenco_knowledge_matrix.search", return_value=hits) as db_search, \
-             patch("greenco_knowledge_retrieval.search", side_effect=AssertionError("fallback should not run")):
+        retrieval = {
+            "results": hits, "result_count": 1,
+            "retrieval_mode": "postgres_full_text",
+            "knowledge_state": "drawn", "gap_request": None,
+        }
+        with patch("greenco_knowledge_client.retrieve_for_agent", return_value=retrieval) as draw:
             result = blend.enrich(
                 message="Find the network administration reference",
                 conversation=[],
                 response=dict(self.response),
             )
-        db_search.assert_called_once()
+        draw.assert_called_once_with(
+            "greenco-master-concierge",
+            "Find the network administration reference",
+            limit=3,
+            queue_gaps=True,
+        )
         self.assertEqual(result["knowledge_sources"], hits)
         report = result["intelligence_blend"]
-        self.assertEqual(report["knowledge_backend"], "postgres_full_text_catalog")
+        self.assertEqual(report["knowledge_backend"], "postgres_full_text")
         self.assertTrue(report["knowledge_database_configured"])
         self.assertIn("postgres_knowledge_retrieval", report["active_layers"])
         self.assertEqual(report["knowledge_references"][0]["authority_level"], "primary")
+        self.assertEqual(report["knowledge_state"], "drawn")
 
-    def test_uses_local_markdown_fallback_when_database_is_not_configured(self):
+    def test_uses_shared_librarian_local_markdown_fallback(self):
         fallback = [{
             "title": "Developer guide",
             "source": "knowledge/developer/README.md",
             "score": 2.0,
             "excerpt": "Local reference",
         }]
-        with patch("database.database_url", return_value=""), \
-             patch("greenco_knowledge_retrieval.search", return_value=fallback):
+        retrieval = {
+            "results": fallback, "result_count": 1,
+            "retrieval_mode": "local_markdown_fallback",
+            "knowledge_state": "drawn", "gap_request": None,
+        }
+        with patch("greenco_knowledge_client.retrieve_for_agent", return_value=retrieval):
             result = blend.enrich(
                 message="Find the developer guide for this project",
                 conversation=[],
                 response=dict(self.response),
             )
         report = result["intelligence_blend"]
-        self.assertEqual(report["knowledge_backend"], "checked_in_markdown_fallback")
+        self.assertEqual(report["knowledge_backend"], "local_markdown_fallback")
         self.assertFalse(report["knowledge_database_configured"])
         self.assertIn("local_knowledge_retrieval", report["active_layers"])
 
-    def test_database_failure_falls_back_without_blocking_baseline_response(self):
-        fallback = [{
-            "title": "Developer guide",
-            "source": "knowledge/developer/README.md",
-            "score": 2.0,
-            "excerpt": "Local reference",
-        }]
-        with patch("database.database_url", return_value="postgresql://configured"), \
-             patch("greenco_knowledge_matrix.search", side_effect=RuntimeError("database unavailable")), \
-             patch("greenco_knowledge_retrieval.search", return_value=fallback):
+    def test_substantive_missing_knowledge_queues_nonblocking_librarian_gap(self):
+        gap = {"work_order_id": "librarian-gap-1", "status": "queued"}
+        retrieval = {
+            "results": [], "result_count": 0,
+            "retrieval_mode": "no_results_or_unavailable",
+            "knowledge_state": "research_gap_queued", "gap_request": gap,
+        }
+        with patch("greenco_knowledge_client.retrieve_for_agent", return_value=retrieval) as draw:
+            result = blend.enrich(
+                message="Please research and explain the legal requirements for this complex business workflow",
+                conversation=[],
+                response=dict(self.response),
+            )
+        self.assertEqual(draw.call_args.kwargs["queue_gaps"], True)
+        report = result["intelligence_blend"]
+        self.assertEqual(report["knowledge_gap_request"], gap)
+        self.assertIn("librarian_research_gap_pipeline", report["active_layers"])
+        self.assertEqual(result["message"], "Baseline response")
+
+    def test_librarian_client_failure_does_not_block_baseline_response(self):
+        with patch("greenco_knowledge_client.retrieve_for_agent", side_effect=RuntimeError("unavailable")):
             result = blend.enrich(
                 message="Find the developer guide for this project",
                 conversation=[],
@@ -75,8 +99,8 @@ class ConversationBlendKnowledgeTests(unittest.TestCase):
             )
         report = result["intelligence_blend"]
         self.assertEqual(result["message"], "Baseline response")
-        self.assertEqual(report["knowledge_backend"], "checked_in_markdown_fallback")
-        self.assertIn("postgres_knowledge_retrieval", report["unavailable_layers"])
+        self.assertEqual(report["knowledge_state"], "unavailable")
+        self.assertIn("librarian_knowledge_retrieval", report["unavailable_layers"])
 
 
 if __name__ == "__main__":
