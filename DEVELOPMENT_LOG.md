@@ -160,3 +160,13 @@ At the start of future GreenCo Concierge development sessions:
 - Added proposed bounded scale-up behavior: use queue depth, oldest-task wait, concurrency saturation, errors and latency with sustained thresholds, cooldown/hysteresis, per-agent and system resource/budget caps, health checks, task leases, graceful drain and return to standby.
 - Clarified that parked agents improve burst capacity/recovery but do not guarantee uptime and are not backups for persistent data or source/configuration.
 - This is a documented target policy only. No verified agent runtime/registry is currently available to park, activate or load-test real agents; no live worker or service was changed.
+
+
+
+### 2026-12-06 — Two-stage cross-specialization preparation module
+- Added `cross_specialization.py` to implement the requested two-serving workflow as a deterministic, fail-closed preparation step: (1) validate a tested Librarian capability package and compatibility; (2) compare it with the target specialist's current evolved capability baseline and produce a candidate overlay.
+- The plan preserves the primary specialty and existing capabilities, identifies only missing capability IDs, records source package version/digest and the evolved baseline version, and marks the result `validated_candidate_not_promoted`.
+- Package schema rejects unrecognized fields and does not accept executable payloads. It cannot alter identity, permissions, secrets, approval rules or system policy. No package code is downloaded/executed and no model/provider call is made.
+- Added `tests/test_cross_specialization.py` covering successful alignment, compatibility checks, tested-package requirement, policy/permission injection rejection, duplicate capability rejection and audit digest serialization.
+- This is a source-level preparation module, not an active Librarian download pipeline or live AI cross-training service. The verified release audit still reports no specialist-agent runtime/registry. No live agent was changed, no Render service was modified, and no paid resource was used.
+- Next gate: exact-head CI test and CodeQL results; then connect this preparation contract to persistent Librarian package storage and the real specialist registry, with a short task-specific validation suite before a candidate can be promoted.
