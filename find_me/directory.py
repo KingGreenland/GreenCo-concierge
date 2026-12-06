@@ -36,6 +36,8 @@ def _database_config() -> tuple[str, str]:
     parsed = urlsplit(dsn)
     if parsed.scheme not in {"postgres", "postgresql"} or not parsed.hostname:
         raise FindMeError("Find Me database URL is invalid.")
+    if actual_id not in parsed.hostname:
+        raise FindMeError("Find Me database host does not prove the approved resource identity.")
     return dsn, actual_id
 
 
@@ -106,6 +108,8 @@ def register_agent(*, ai_id: str, display_name: str, role_name: str,
     if any(not isinstance(v, str) or not v.strip() or len(v) > 100 for v in declared_capabilities):
         raise FindMeError("A declared capability is invalid.")
     ensure_schema()
+    conflict = False
+    created = False
     with _connect() as conn:
         existing = conn.execute(
             "SELECT service_id, role_name, tenant_scope FROM find_me_agents WHERE ai_id=%s FOR UPDATE",
@@ -119,20 +123,23 @@ def register_agent(*, ai_id: str, display_name: str, role_name: str,
                     "INSERT INTO find_me_agent_events(ai_id,event_type,note) VALUES (%s,'identity_conflict',%s)",
                     (ai_id, "Conflicting service, role, or tenant ownership quarantined."),
                 )
-                raise FindMeError("Identity conflict quarantined; existing directory record was not overwritten.")
-            return {"registered": True, "created": False, "ai_id": ai_id}
-        conn.execute("""
-            INSERT INTO find_me_agents
-                (ai_id,display_name,role_name,module_ref,service_id,tenant_scope,
-                 approved_channel_id,declared_capabilities)
-            VALUES (%s,%s,%s,%s,%s,%s,%s,%s::jsonb)
-        """, (ai_id, display_name, role_name, module_ref, service_id, tenant_scope,
-              approved_channel_id, json.dumps(declared_capabilities)))
-        conn.execute(
-            "INSERT INTO find_me_agent_events(ai_id,event_type,note) VALUES (%s,'registered','Identity registered; reachability not yet verified.')",
-            (ai_id,),
-        )
-    return {"registered": True, "created": True, "ai_id": ai_id}
+                conflict = True
+        else:
+            conn.execute("""
+                INSERT INTO find_me_agents
+                    (ai_id,display_name,role_name,module_ref,service_id,tenant_scope,
+                     approved_channel_id,declared_capabilities)
+                VALUES (%s,%s,%s,%s,%s,%s,%s,%s::jsonb)
+            """, (ai_id, display_name, role_name, module_ref, service_id, tenant_scope,
+                  approved_channel_id, json.dumps(declared_capabilities)))
+            conn.execute(
+                "INSERT INTO find_me_agent_events(ai_id,event_type,note) VALUES (%s,'registered','Identity registered; reachability not yet verified.')",
+                (ai_id,),
+            )
+            created = True
+    if conflict:
+        raise FindMeError("Identity conflict quarantined; existing directory record was not overwritten.")
+    return {"registered": True, "created": created, "ai_id": ai_id}
 
 
 def record_heartbeat(*, ai_id: str, authenticated_service_id: str,
