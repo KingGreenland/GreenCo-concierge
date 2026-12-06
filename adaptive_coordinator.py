@@ -288,11 +288,15 @@ class AdaptiveCoordinator:
             if child_spec.parent_task_id not in (None, parent_task_id):
                 raise CoordinatorError("Handoff child cannot be attached to another parent.")
             child_spec = TaskSpec(**{**child_spec.__dict__, "parent_task_id": parent_task_id})
+            child_key = child_spec.idempotency_key or _fingerprint(child_spec)
+            existing_child_id = self.dedupe.get(child_key)
+            if existing_child_id:
+                prior_handoffs = [h for h in self.handoffs.values()
+                                  if h.child_task_id == existing_child_id
+                                  and h.state in {"pending", "acknowledged"}]
+                if prior_handoffs and any(h.recipient_role != recipient_role for h in prior_handoffs):
+                    raise CoordinatorError("A deduplicated child task cannot be reassigned to a different worker role.")
             child, created = self.enqueue(child_spec)
-            prior_handoffs = [h for h in self.handoffs.values() if h.child_task_id == child.task_id
-                              and h.state in {"pending", "acknowledged"}]
-            if prior_handoffs and any(h.recipient_role != recipient_role for h in prior_handoffs):
-                raise CoordinatorError("A deduplicated child task cannot be reassigned to a different worker role.")
             contract = {"parent": parent_task_id, "child": child.task_id,
                         "recipient_role": recipient_role, "policy_version": self.policy.policy_version,
                         "capabilities": sorted(child_spec.required_capabilities)}
