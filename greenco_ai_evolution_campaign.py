@@ -14,7 +14,7 @@ from typing import Any
 import database
 
 AI_ID = "greenco-program-evolution-ai"
-CAMPAIGN_VERSION = "greenco-ai-evolution-campaign/1.1.0"
+CAMPAIGN_VERSION = "greenco-ai-evolution-campaign/1.2.0"
 MAX_AIS_PER_CYCLE = 8
 MODULE_ROOT = Path(__file__).resolve().parent
 TESTS_ROOT = MODULE_ROOT / "tests"
@@ -293,6 +293,23 @@ def run_campaign_cycle(*, limit: int = MAX_AIS_PER_CYCLE) -> dict:
         subjects = list(BASE_SUBJECTS)
         subjects.insert(0, "Subsystem specialization: " + str(domain) + " — " + str(ai["role"] or ai["name"]))
         subjects.extend(_capability_subjects(capabilities))
+        if ai_id == "greenco-program-evolution-ai":
+            subjects.extend([
+                "Evolution AI self-management: cycle state, durable checkpoints, interruption recovery and idempotent restarts",
+                "Evolution AI source-quality assurance: static inspection, specialist review, test mapping and evidence provenance",
+                "Evolution AI verification orchestration: unit, integration, regression, security and acceptance test gates",
+                "Evolution AI failure triage: classify errors, isolate root causes, route bounded repair proposals and verify corrections",
+                "Evolution AI scheduling: persistent round-robin fairness, backoff, queue pressure, duplicate prevention and load limits",
+                "Evolution AI self-assessment: measure capability gaps, define objective completion criteria and avoid unsupported claims",
+                "Evolution AI continuous improvement: review prior cycle outcomes, prioritize unresolved blockers and update versioned curricula",
+                "Evolution AI conversation and language competence: multilingual readiness, dialogue continuity, ambiguity and safe interpretation",
+            ])
+        elif ai_id == "greenco-master-control":
+            subjects.extend([
+                "Master Control logic: specialist capability matching, priority, dependencies, conflict detection and delegation",
+                "Master Control supervision: work-order verification, duplicate suppression, failure escalation and owner reporting",
+                "Master Control decision quality: evidence ranking, uncertainty, reversibility, authority checks and acceptance criteria",
+            ])
         objective = (
             "Evolution campaign for registered AI " + str(ai_id) + ". Build a sourced, versioned "
             "subsystem curriculum with worked examples, adversarial cases, failure analysis, "
