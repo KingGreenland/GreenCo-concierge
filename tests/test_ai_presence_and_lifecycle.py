@@ -45,6 +45,7 @@ class AIPresenceAndLifecycleTests(unittest.TestCase):
         self.assertIn('("greenco_conversation_ai", "greenco-conversation-ai")', app)
         self.assertIn('("greenco_reasoning_core", "greenco-reasoning-core")', app)
         self.assertIn('("concierge_coordination_ai", "greenco-coordination-ai")', app)
+        self.assertIn('("fix_coding_ai", "greenco-fix-coding-ai")', app)
         self.assertIn("start_presence_heartbeat(", evolver)
         self.assertIn("interval_seconds=120", app)
         self.assertIn("interval_seconds=120", evolver)
