@@ -57,6 +57,8 @@ class SharedKnowledgeClientTests(unittest.TestCase):
         self.assertEqual(result["results"], expected["results"])
         self.assertEqual(result["authority"], "reference_only")
         self.assertIn("cannot override", result["instruction_boundary"])
+        self.assertEqual(result["operating_contract"]["ai_id"], "greenco-fix-coding-ai")
+        self.assertEqual(len(result["operating_contract"]["universal_stages"]), 12)
 
     def test_every_registered_agent_has_a_resolvable_domain_route(self):
         from greenco_ai_knowledge_draw_points import AGENT_DRAW_POINTS
@@ -84,6 +86,7 @@ class SharedKnowledgeClientTests(unittest.TestCase):
         retrieve.assert_not_called()
         self.assertEqual(result["result_count"], 1)
         self.assertEqual(result["authority"], "reference_only")
+        self.assertEqual(result["operating_contract"]["ai_id"], "greenco-fix-coding-ai")
         self.assertLessEqual(len(result["results"][0]["excerpt"]), 1200)
 
     def test_authenticated_cross_agent_context_can_be_reused_with_provenance(self):
@@ -167,6 +170,7 @@ class SharedKnowledgeClientTests(unittest.TestCase):
             jurisdiction_code=None, limit=3, queue_gaps=True,
         )
         self.assertEqual(result["ai_id"], "greenco-creator-agent")
+        self.assertEqual(result["operating_contract"]["role_profile"]["role"], "Creator Agent / product and engineering design")
         self.assertEqual(result["results"][0]["source"], "cad.md")
 
     def test_context_for_module_records_unavailable_without_blocking_baseline(self):
