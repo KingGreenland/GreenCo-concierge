@@ -42,6 +42,20 @@ class UniversalAILogicFrameworkTests(unittest.TestCase):
         self.assertEqual(contract["role_profile"]["role"], "Temporary Research Worker")
         self.assertIn("self_grant_permissions", contract["role_profile"]["must_not"])
 
+    def test_every_creator_specialist_role_has_an_individualized_profile(self):
+        self.assertGreaterEqual(len(framework.SPECIALIST_PACKAGE_PROFILES), 18)
+        for role_name, profile in framework.SPECIALIST_PACKAGE_PROFILES.items():
+            contract = framework.build_operating_contract(
+                "greenco-dynamic-package-" + role_name.replace(" ", "-"),
+                role_name=role_name,
+            )
+            self.assertEqual(contract["registration_scope"], "generic_specialist_fallback")
+            self.assertEqual(contract["role_profile"]["role"], profile["role"])
+            self.assertEqual(contract["role_profile"]["mission"], profile["mission"])
+            self.assertTrue(contract["role_profile"]["focus"])
+            self.assertIn("self_grant_permissions", contract["role_profile"]["must_not"])
+            self.assertIn("grant_permissions", contract["role_profile"]["must_not"])
+
     def test_new_dynamic_packages_get_role_specific_profiles_without_registry_identity(self):
         coder = framework.build_operating_contract(
             "greenco-dynamic-coder-42", role_name="Coder"
