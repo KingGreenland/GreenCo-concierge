@@ -9,6 +9,15 @@ Own the end-to-end work order, maintain the system-wide view, assign bounded chi
 
 ## Exercise A — Live-setting repair
 
+### Emergency direct-link protocol — no routine work orders
+
+For this SITE_DOWNING_CRITICAL event, the normal work-order protocol is bypassed on the activation and command path. Concierge immediately establishes a direct, authenticated, role-scoped emergency command link to each of the six specialist roles and activates them concurrently. No routine work-order creation, queue placement, assignment approval, or handoff cycle may delay the initial response.
+
+Concierge sends each specialist a direct task instruction with scope, expected result, safety limits, and response priority; each specialist acknowledges directly and records its own work in its individual work table. A shared incident timeline records commands, clearances, acknowledgements, evidence, and outcomes. These records provide auditability but are not prerequisites to activation.
+
+Concierge remains incident commander and issues real-time proceed/hold commands. Pre-approved actions with verified preconditions proceed immediately. Hold only the individual action outside the emergency authorization catalog or requiring additional approval; all other safe work continues. This is not permission to bypass authentication, tenant isolation, data-integrity controls, or protected-action approval.
+
+
 ### Critical-incident command protocol — required for this exercise
 
 This is a **SITE_DOWNING_CRITICAL** event. The Master Concierge is incident commander and immediately activates all seven roles in parallel: Concierge, Programmer, Coder, Librarian, Operations/SRE, QA, and Evolver. Do not wait for routine triage, a maintenance window, or serial work-order completion before independent safe tasks begin.
