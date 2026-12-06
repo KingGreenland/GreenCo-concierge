@@ -41,9 +41,9 @@ Until then, this agent must report **partially_functional / evolving** and may o
 
 ## Current evidence
 
-- The previous exact-head repository checkpoint recorded 957 passing regression tests and successful PostgreSQL/member acceptance, browser smoke and CodeQL checks on commit `295f50b60200a9337784f3953fcfc9a1220dee76`.
-- Those results predate the Code Writer changes in this checkpoint and therefore do not validate them.
-- A fresh CI run on the exact commit containing this document is required before the current changes can be considered validated.
+- The earlier exact-head checkpoint `295f50b60200a9337784f3953fcfc9a1220dee76` recorded 957 passing regression tests and successful PostgreSQL/member acceptance, browser smoke and CodeQL checks.
+- The Code Writer hardening plus Program Creation source-generation/Coordination handoff passed Python compilation and **1,005 regression tests (25 skipped)** on `d7e1b70cab21dc7beee6cd63fa8ad412d91da643`.
+- That run included the Program Creation AI source-generation and Coordination routing tests. It did not include the subsequent 13-agent knowledge draw-point expansion and catalog-consistency test; exact-head validation for those latest edits is still required.
 - No isolated Render deployment or authenticated end-to-end chat/repair round-trip is claimed here.
 
 ## Legal placeholders
