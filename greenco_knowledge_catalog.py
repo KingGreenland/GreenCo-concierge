@@ -468,8 +468,9 @@ def _compare_files_exact(canonical_path: Path, duplicate_path: Path) -> dict:
 def cleanup_verified_duplicate_files(*, limit: int = 100, delete_verified: bool = False) -> dict:
     """Compare flagged file pairs and delete only verified, unreferenced byte-identical copies.
 
-    A hash match is only a candidate. The function reads and compares both complete
-    files, requires the same file kind, confirms the canonical file still exists,
+    A hash match is only a candidate. The function reads both complete files and
+    requires byte-for-byte equality and the same file kind, then confirms the
+    canonical file still exists,
     and refuses deletion if either file is linked to a Matrix document or source
     provenance. With delete_verified=False it performs comparison/reporting only.
     """
