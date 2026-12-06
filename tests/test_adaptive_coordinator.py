@@ -188,6 +188,23 @@ class AdaptiveCoordinatorTests(unittest.TestCase):
         with self.assertRaises(CoordinatorError):
             self.coordinator.refresh_policy(policy(policy_version="v3-expanded"))
 
+    def test_policy_refresh_cannot_expand_worker_or_reserved_capacity(self):
+        c = self.coordinator
+        broader_policies = [
+            policy(policy_version="v2-more-workers", max_worker_instances=13),
+            policy(policy_version="v2-less-reserved", concierge_reserved_slots=0),
+            policy(policy_version="v2-higher-minimum", min_parallel_tasks=2),
+        ]
+        for candidate in broader_policies:
+            with self.subTest(version=candidate.policy_version):
+                with self.assertRaises(CoordinatorError):
+                    c.refresh_policy(candidate)
+
+    def test_policy_refresh_cannot_enable_adaptation_without_authorization(self):
+        c = AdaptiveCoordinator(policy(adaptation_enabled=False))
+        with self.assertRaises(CoordinatorError):
+            c.refresh_policy(policy(policy_version="v2-enable-adaptation", adaptation_enabled=True))
+
     def test_worker_pause_drains_current_task(self):
         task, _ = self.coordinator.enqueue(spec())
         self.coordinator.claim("code-1")
