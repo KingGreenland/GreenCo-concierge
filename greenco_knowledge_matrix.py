@@ -174,8 +174,9 @@ def index_local_library():
         out["errors"].append({"path":"knowledge_catalog_scan","error_code":type(exc).__name__})
     return out
 
-def search(query,*,limit=5,jurisdiction_code=None):
+def search(query,*,limit=5,jurisdiction_code=None,source_url=None):
     query=_text(query,"query",2000); terms=sorted(set(_tokens(query)))
+    if source_url is not None: source_url=_url(source_url)
     if not terms: return []
     if isinstance(limit,bool) or not isinstance(limit,int) or not 1<=limit<=20: raise KnowledgeMatrixError("limit must be between 1 and 20.")
     ensure_schema()
@@ -190,8 +191,9 @@ SELECT c.chunk_id::text AS chunk_id,c.chunk_text,d.title,s.source_id::text AS so
 FROM knowledge_chunks c JOIN knowledge_documents d ON d.document_id=c.document_id JOIN knowledge_sources s ON s.source_id=d.source_id
 WHERE d.document_status='active' AND s.review_status='approved'
 AND (s.jurisdiction_code IS NULL OR %s::text IS NULL OR s.jurisdiction_code='GLOBAL' OR s.jurisdiction_code IN (SELECT code FROM jurisdiction_scope))
+AND (%s::text IS NULL OR s.canonical_url=%s)
 AND to_tsvector('english',c.chunk_text) @@ plainto_tsquery('english',%s)
-ORDER BY CASE s.authority_level WHEN 'primary' THEN 1 WHEN 'official_guidance' THEN 2 WHEN 'standards' THEN 3 WHEN 'secondary' THEN 4 WHEN 'community' THEN 5 ELSE 6 END,s.retrieved_at DESC LIMIT 500""",(jurisdiction_code,jurisdiction_code,query)).fetchall()
+ORDER BY CASE s.authority_level WHEN 'primary' THEN 1 WHEN 'official_guidance' THEN 2 WHEN 'standards' THEN 3 WHEN 'secondary' THEN 4 WHEN 'community' THEN 5 ELSE 6 END,s.retrieved_at DESC LIMIT 500""",(jurisdiction_code,jurisdiction_code,source_url,source_url,query)).fetchall()
     ranked=[]
     for r in rows:
         toks=_tokens(r["chunk_text"]); counts={t:toks.count(t) for t in terms}; matched=[t for t,n in counts.items() if n]

@@ -160,4 +160,30 @@ class KnowledgeMatrixUnitTests(unittest.TestCase):
         self.assertEqual(result["completion_kind"],"knowledge_retrieval")
         self.assertEqual(len(result["results"]),1)
 
+    def test_search_can_scope_results_to_a_registered_source(self):
+        statements = []
+
+        class Cursor:
+            def fetchall(self):
+                return []
+
+        class Connection:
+            def execute(self, sql, args=None):
+                statements.append((sql, args))
+                return Cursor()
+
+        @contextmanager
+        def fake_connection():
+            yield Connection()
+
+        source_url = "https://www.gutenberg.org/cache/epub/29765/pg29765.txt"
+        with patch.object(matrix, "ensure_schema"), patch.object(matrix.database, "connection", fake_connection):
+            result = matrix.search("Webster definition", source_url=source_url)
+
+        self.assertEqual(result, [])
+        self.assertIn("s.canonical_url=%s", statements[0][0])
+        self.assertEqual(statements[0][1][2], source_url)
+        self.assertEqual(statements[0][1][3], source_url)
+
+
 if __name__=="__main__": unittest.main()

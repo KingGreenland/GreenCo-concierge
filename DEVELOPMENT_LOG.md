@@ -844,3 +844,47 @@ This section supersedes any older status statements elsewhere in this document t
 - This is curriculum/work-order scheduling, not actual speech-model training, audio recording, voice cloning, paid provider activation, or proof that any AI can already speak. The default research direction is browser-native/local/no-cost capability first. Personal voice recording or cloning requires verified speaker consent, disclosure, secure storage, and revocation/deletion.
 - Added regression coverage for all-eligible-AI assignment independent of the bounded source-review batch. Exact-head CI and the post-deploy cycle report remain required verification.
 - Scope: development branch and isolated test service only. Production branch/service, secrets, provider configuration, payment settings, permissions, and paid services are unchanged.
+
+
+## 2026-12-06 — Language AI vocabulary and language-identification foundation
+
+- Created development branch `feature/language-ai-foundation` from the isolated coordinator development branch.
+- Added a source/license manifest for Project Gutenberg Webster #29765, the publisher-stated CC BY 4.0 SlangLane JSONL reference corpus, and fastText's compact 176-language lid.176.ftz model (CC BY-SA 3.0).
+- Initial draft used separate language-resource tables; this design was superseded by the shared Knowledge Matrix implementation recorded below.
+- Added parsing/chunking unit tests and a staged Language AI architecture note. Argos Translate is documented as a future candidate only; no translation packages are installed.
+- Opened draft PR #115 against the coordinator development branch: https://github.com/KingGreenland/GreenCo-concierge/pull/115
+- **Not yet downloaded or imported into PostgreSQL.** The bootstrap script has not been run because the Render database connector available here is read-only and no one-off execution path/approved database credential is available. Live slang schema validation, fastText inference tests, and database import verification remain outstanding.
+- No production deployment, PR merge, paid provider, external API, voice capture, or model-weight training was performed.
+
+
+### 2026-12-06 — Language AI aligned to shared Knowledge Matrix
+- Corrected the language-resource architecture to use the existing `greenco_knowledge_matrix` registry and ingestion APIs rather than creating a separate dictionary database.
+- Webster is routed through `register_source()` and `ingest_document()`, split into matrix-sized documents so it respects the existing per-document size limit and uses the matrix's normal chunking, search, provenance and audit path.
+- Added two resource-specific extension tables inside the same Knowledge Matrix database: `knowledge_model_artifacts` for the binary fastText detector and `knowledge_resource_staging` for source material awaiting human review. Neither is a separate database.
+- SlangLane is validated as JSONL and staged with its checksum, release and attribution metadata. Its source remains pending review and it is not searchable by agents until approved.
+- Updated the resource manifest and architecture guide; replaced tests to cover matrix-sized document splitting, source hashing, slang validation and use of the existing source registry.
+- Verified the upstream resource pages and current SlangLane release details. fastText's official documentation confirms the compact 917 kB model covers 176 languages and is CC BY-SA 3.0; this is language identification, not translation.
+- The code changes are committed to `feature/language-ai-foundation`; PR #115 remains draft and unmerged. Automated test results and a live database import have not yet been verified.
+- No production deployment, database schema change, merge, paid service, translation package installation or model-weight training has occurred.
+
+
+### 2026-12-06 — Language AI matrix adapter and source-scoped retrieval
+- Added `language_ai/matrix_adapter.py` with Webster lookup, approved SlangLane lookup and a fastText detector interface that reads the checksum-verified model artifact from the shared Knowledge Matrix.
+- Added source-scoped filtering to `greenco_knowledge_matrix.search()`, allowing the Language AI to retrieve from a specific registered source without competing with unrelated knowledge documents.
+- Added tests for source-scoped retrieval, vocabulary/slang adapter behavior, input bounds, and language-candidate output. Added the Language AI package initializer.
+- The adapter is library code only; it is not yet wired into a live chat endpoint. fastText runtime dependency and model inference remain unverified.
+- The development and production Render services both expose a `DATABASE_URL` variable. The available SQL tool is read-only and the database's external IP allowlist is empty, so database separation cannot be independently confirmed. **Do not run the importer until the target is verified isolated or a dedicated schema/database is confirmed.**
+- GitHub Actions has not returned a workflow run or status for the latest head commit. Tests are authored but not reported as passing.
+- No Render service configuration, database, production branch, or production deployment was changed.
+
+
+### 2026-12-06 — Portable route and recovery checkpoint
+- Added `PORTABLE_ARCHITECTURE_AND_MIGRATION.md` and `greenco_deployment_manifest.json` to define stable component identities, canonical Concierge → Coordinator → Librarian → Knowledge Matrix routes, environment-specific bindings, migration/rollback gates and founder authority boundaries.
+- Added Librarian-mediated, source-scoped approved-text retrieval and provenance/license/checksum-gated binary model artifact retrieval with access audit events.
+- Changed the Language AI adapter to use Librarian interfaces for Webster, SlangLane and fastText artifact access; added focused unit tests.
+- Baseline test service `srv-dc9j8jou01pc73a9sa10` reports live deploy commit `7e0d546629e4ebd4c16222517314859f4281edb3`; Render logs show `/health` 200 but the application monitor reports `degraded`, with queued/retry/dead-letter work. No live chat round-trip was verified.
+- Test service ingress currently permits `0.0.0.0/0`; do not use it for sensitive data until an owner-approved access boundary is configured. Production service/branch untouched.
+- PR #115 head `fa8f07734acc52fda96376f6a97ee16a21d174d2` regression run: 1,029 tests, 3 failures, 1 error, 25 skipped; Conversation AI and CodeQL checks passed. The four regression defects are not yet corrected.
+- No database import, production schema write, merge, public production deployment, paid service or purchase occurred. This branch is development-only pending CI and integration verification.
+
+- Retargeted the stacked development PR to `feature/concierge-evolution-coordinator` so the repository's existing full regression workflow, which is scoped to that base branch, can validate the complete proposed stack. PR remains draft and unmerged.

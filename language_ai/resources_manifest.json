@@ -1,0 +1,53 @@
+{
+  "manifest_version": 2,
+  "purpose": "Versioned language resources registered in GreenCo's shared Knowledge Matrix.",
+  "storage_architecture": {
+    "database": "Existing GreenCo PostgreSQL database used by greenco_knowledge_matrix.py",
+    "source_registry": "knowledge_sources",
+    "documents_and_search": "knowledge_documents and knowledge_chunks",
+    "model_artifacts": "knowledge_model_artifacts extension table in the same matrix database",
+    "pending_resource_staging": "knowledge_resource_staging extension table in the same matrix database",
+    "separate_language_database": false
+  },
+  "resources": [
+    {
+      "id": "webster_1913_gutenberg_29765",
+      "kind": "dictionary_corpus",
+      "title": "Webster's Unabridged Dictionary (1913-era text)",
+      "source_url": "https://www.gutenberg.org/cache/epub/29765/pg29765.txt",
+      "source_page": "https://www.gutenberg.org/ebooks/29765",
+      "license": "Public domain in the United States; retain Project Gutenberg notices and verify local jurisdiction before redistribution.",
+      "format": "UTF-8 plain text",
+      "ingestion": "Approved provenance-linked documents and searchable Knowledge Matrix chunks; large text split into matrix-sized documents.",
+      "limitations": "Historical meanings, old spellings and transcription errors; not a modern dictionary."
+    },
+    {
+      "id": "slanglane_open_reference_2026",
+      "kind": "slang_lexicon",
+      "title": "SlangLane Open Reference Dataset",
+      "source_url": "https://slanglane.com/api/dataset.jsonl",
+      "source_page": "https://slanglane.com/data",
+      "license": "Publisher-stated CC BY 4.0; attribution and release metadata required.",
+      "format": "JSON Lines",
+      "ingestion": "Validated and staged in the shared Knowledge Matrix with review_state=awaiting_review; not searchable by agents until human review and approval.",
+      "limitations": "Community reference corpus; regional, maturity and contextual fields are not proof of origin or popularity. Linked external source material retains its own terms."
+    },
+    {
+      "id": "fasttext_lid_176_ftz",
+      "kind": "language_identifier_model",
+      "title": "fastText compact language identification model",
+      "source_url": "https://dl.fbaipublicfiles.com/fasttext/supervised-models/lid.176.ftz",
+      "source_page": "https://fasttext.cc/docs/en/language-identification",
+      "license": "CC BY-SA 3.0",
+      "format": "Compressed fastText model, approximately 917 kB",
+      "ingestion": "Stored as a checksum-verified model artifact linked to a Knowledge Matrix source record.",
+      "limitations": "Identifies 176 languages; does not translate. Short, noisy and mixed-language input may be ambiguous."
+    }
+  ],
+  "translation_engine": {
+    "status": "planned_not_installed",
+    "candidate": "Argos Translate",
+    "source_page": "https://argos-translate.readthedocs.io/en/latest/",
+    "note": "Install selected language-pair packages only after separate license, size, quality and runtime review."
+  }
+}
