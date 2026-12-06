@@ -61,6 +61,37 @@ class CoordinatorIntakeTests(unittest.TestCase):
         with self.assertRaises(coordinator_intake.WorkOrderIntakeError):
             coordinator_intake.submit_master_work_order(request)
 
+    @patch("librarian_orchestrator.submit_request")
+    def test_knowledge_requests_route_through_librarian_auto_intake(self, submit):
+        submit.return_value = {"work_order_id": "librarian-1", "status": "queued"}
+        request = {
+            "source": "master_concierge",
+            "domain": "knowledge",
+            "objective": "Prepare language and conversation knowledge",
+            "priority": 70,
+            "payload": {
+                "operation": "orchestrate_request",
+                "subjects": ["language programming", "conversation systems"],
+            },
+            "idempotency_key": "language-conversation-v1",
+        }
+        result = coordinator_intake.submit_master_work_order(request)
+        self.assertEqual(result["status"], "queued")
+        self.assertEqual(submit.call_args.kwargs["subjects"], request["payload"]["subjects"])
+        self.assertFalse(submit.call_args.kwargs["requires_approval"])
+
+    def test_knowledge_requests_reject_arbitrary_operations(self):
+        request = {
+            "source": "master_concierge",
+            "domain": "knowledge",
+            "objective": "Attempt unsafe operation",
+            "priority": 50,
+            "payload": {"operation": "fetch_arbitrary_url", "url": "http://127.0.0.1"},
+            "idempotency_key": "unsafe-librarian-request",
+        }
+        with self.assertRaises(coordinator_intake.WorkOrderIntakeError):
+            coordinator_intake.submit_master_work_order(request)
+
 
 if __name__ == "__main__":
     unittest.main()
