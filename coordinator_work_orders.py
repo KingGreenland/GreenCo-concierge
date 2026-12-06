@@ -92,6 +92,17 @@ def initialize() -> None:
         conn.execute("CREATE INDEX IF NOT EXISTS concierge_work_orders_due_idx ON concierge_work_orders (status, next_attempt_at, priority DESC, created_at)")
         conn.execute("CREATE INDEX IF NOT EXISTS concierge_work_orders_lease_idx ON concierge_work_orders (status, lease_expires_at)")
         conn.execute("""
+            CREATE TABLE IF NOT EXISTS concierge_work_order_approval_audit (
+                approval_id BIGSERIAL PRIMARY KEY,
+                work_order_id UUID NOT NULL REFERENCES concierge_work_orders(work_order_id) ON DELETE RESTRICT,
+                approved_by VARCHAR(254) NOT NULL,
+                action VARCHAR(24) NOT NULL CHECK (action IN ('approved')),
+                approval_note TEXT,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            )
+        """)
+        conn.execute("CREATE INDEX IF NOT EXISTS concierge_work_order_approval_audit_idx ON concierge_work_order_approval_audit (work_order_id, created_at DESC)")
+        conn.execute("""
             CREATE TABLE IF NOT EXISTS concierge_coordinator_training_examples (
                 example_id BIGSERIAL PRIMARY KEY,
                 work_order_id UUID REFERENCES concierge_work_orders(work_order_id) ON DELETE SET NULL,
@@ -157,8 +168,11 @@ class PostgresWorkOrderStore:
             )).fetchone()
         return dict(row)
 
-    def approve(self, work_order_id: str) -> bool:
+    def approve(self, work_order_id: str, approved_by: str, note: str | None = None) -> bool:
+        """Approve one blocked work order and write an immutable approver/time audit row."""
         work_id = _uuid(work_order_id)
+        actor = _clean_text(approved_by, "approved_by", 254)
+        approval_note = _clean_text(note or "", "approval_note", 1000, required=False)
         with database.connection() as conn:
             row = conn.execute("""
                 UPDATE concierge_work_orders
@@ -166,6 +180,12 @@ class PostgresWorkOrderStore:
                 WHERE work_order_id = %s::uuid AND status = 'blocked_approval'
                 RETURNING work_order_id
             """, (work_id,)).fetchone()
+            if row is not None:
+                conn.execute("""
+                    INSERT INTO concierge_work_order_approval_audit
+                        (work_order_id, approved_by, action, approval_note)
+                    VALUES (%s::uuid, %s, 'approved', %s)
+                """, (work_id, actor, approval_note or None))
         return row is not None
 
     def claim_next(self, worker_id: str, domains: list[str], lease_seconds: int = DEFAULT_LEASE_SECONDS,
