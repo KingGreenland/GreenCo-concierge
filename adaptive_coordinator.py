@@ -159,6 +159,9 @@ def _fingerprint(spec: TaskSpec) -> str:
         "required_capabilities": sorted(spec.required_capabilities),
         "requested_permissions": sorted(spec.requested_permissions),
         "requires_approval": spec.requires_approval,
+        "priority": spec.priority,
+        "resource_key": spec.resource_key,
+        "max_attempts": spec.max_attempts,
     }
     return hashlib.sha256(_canonical(material).encode()).hexdigest()
 
@@ -227,8 +230,8 @@ class AdaptiveCoordinator:
     def activate_worker(self, worker_id: str) -> WorkerRecord:
         with self._lock:
             worker = self.workers.get(worker_id)
-            if worker is None or worker.state in {WorkerState.STOPPED, WorkerState.PAUSED}:
-                raise CoordinatorError("Worker is unavailable for activation.")
+            if worker is None or worker.state not in {WorkerState.REGISTERED, WorkerState.ACTIVE}:
+                raise CoordinatorError("Worker is unavailable for activation; draining or paused workers must be explicitly re-registered.")
             worker.state = WorkerState.ACTIVE
             worker.last_seen_at = self.clock()
             self._event("worker_activated", worker_id=worker_id, role=worker.role)
@@ -246,6 +249,8 @@ class AdaptiveCoordinator:
                 raise CoordinatorError("Coordinator may only accept delegated-lane work; Concierge lane is immutable.")
             if not spec.objective.strip() or not spec.requester.strip() or not spec.source.strip():
                 raise CoordinatorError("Task objective, requester and source are required.")
+            if not isinstance(spec.payload, dict):
+                raise CoordinatorError("Task payload must be an object.")
             if not 0 <= spec.priority <= 100:
                 raise CoordinatorError("Priority must be 0..100.")
             if not spec.required_capabilities <= self.policy.allowed_capabilities:
@@ -284,6 +289,10 @@ class AdaptiveCoordinator:
                 raise CoordinatorError("Handoff child cannot be attached to another parent.")
             child_spec = TaskSpec(**{**child_spec.__dict__, "parent_task_id": parent_task_id})
             child, created = self.enqueue(child_spec)
+            prior_handoffs = [h for h in self.handoffs.values() if h.child_task_id == child.task_id
+                              and h.state in {"pending", "acknowledged"}]
+            if prior_handoffs and any(h.recipient_role != recipient_role for h in prior_handoffs):
+                raise CoordinatorError("A deduplicated child task cannot be reassigned to a different worker role.")
             contract = {"parent": parent_task_id, "child": child.task_id,
                         "recipient_role": recipient_role, "policy_version": self.policy.policy_version,
                         "capabilities": sorted(child_spec.required_capabilities)}
@@ -335,6 +344,9 @@ class AdaptiveCoordinator:
                                  if t.state == TaskState.QUEUED
                                  and t.spec.required_capabilities <= worker.capabilities
                                  and t.spec.requested_permissions <= worker.permissions
+                                 and all(h.recipient_role == worker.role
+                                         for h in self.handoffs.values()
+                                         if h.child_task_id == t.task_id and h.state in {"pending", "acknowledged"})
                                  and (not t.spec.resource_key or t.spec.resource_key not in self._resource_locks)),
                                 key=lambda t: (-t.spec.priority, t.created_at))
             if not candidates:
