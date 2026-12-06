@@ -38,7 +38,8 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertIn("application/json", headers.get("Content-Type", ""))
 
     def test_status_endpoint_reports_truthful_capabilities(self):
-        status, headers, body = self.get("/api/status")
+        with patch.dict("os.environ", {"ORCHESTRATION_ENABLED": "false", "INTAKE_ENABLED": "false"}):
+            status, headers, body = self.get("/api/status")
         data = json.loads(body)
         self.assertEqual(status, 200)
         self.assertGreaterEqual(data["uptime_seconds"], 0)
