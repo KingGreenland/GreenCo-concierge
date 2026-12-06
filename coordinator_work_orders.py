@@ -533,6 +533,55 @@ class PostgresWorkOrderStore:
             """, (service, service, limit)).fetchall()
         return [dict(row) for row in rows]
 
+    def recent_dead_letter_work_orders(self, limit: int = 20) -> list[dict]:
+        """Return bounded, read-only evidence for dead-letter work orders."""
+        try:
+            limit = int(limit)
+        except (TypeError, ValueError) as exc:
+            raise WorkOrderError("Dead-letter review limit must be an integer.") from exc
+        if not 1 <= limit <= 50:
+            raise WorkOrderError("Dead-letter review limit must be between 1 and 50.")
+        with database.connection() as conn:
+            rows = conn.execute(
+                """
+                SELECT
+                    w.work_order_id::text AS work_order_id,
+                    w.source,
+                    w.domain,
+                    w.objective,
+                    w.priority,
+                    w.attempts,
+                    w.max_attempts,
+                    w.last_error_code,
+                    w.created_at,
+                    w.updated_at,
+                    COALESCE((
+                        SELECT json_agg(
+                            json_build_object(
+                                'event_type', recent.event_type,
+                                'worker_id', recent.worker_id,
+                                'service_id', recent.service_id,
+                                'details', recent.details,
+                                'created_at', recent.created_at
+                            ) ORDER BY recent.created_at DESC
+                        )
+                        FROM (
+                            SELECT event_type, worker_id, service_id, details, created_at
+                            FROM concierge_coordinator_runtime_events
+                            WHERE work_order_id = w.work_order_id
+                            ORDER BY created_at DESC
+                            LIMIT 3
+                        ) AS recent
+                    ), '[]'::json) AS recent_events
+                FROM concierge_work_orders AS w
+                WHERE w.status = 'dead_letter'
+                ORDER BY w.updated_at DESC
+                LIMIT %s
+                """,
+                (limit,),
+            ).fetchall()
+        return [dict(row) for row in rows]
+
     def recent_evolution_handoffs(self, limit: int = 5) -> list[dict]:
         """Return bounded Evolver handoff evidence and any completed Master determinations."""
         if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 20:
