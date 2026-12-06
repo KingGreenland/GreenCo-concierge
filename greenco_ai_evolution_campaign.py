@@ -14,7 +14,7 @@ from typing import Any
 import database
 
 AI_ID = "greenco-program-evolution-ai"
-CAMPAIGN_VERSION = "greenco-ai-evolution-campaign/1.0.0"
+CAMPAIGN_VERSION = "greenco-ai-evolution-campaign/1.1.0"
 MAX_AIS_PER_CYCLE = 8
 MODULE_ROOT = Path(__file__).resolve().parent
 TESTS_ROOT = MODULE_ROOT / "tests"
@@ -287,6 +287,11 @@ def run_campaign_cycle(*, limit: int = MAX_AIS_PER_CYCLE) -> dict:
         "remaining_count": max(0, len(candidates) - len(batch)),
         "batch_offset": offset,
         "round_robin_cursor_persisted": True,
+        "source_review_policy": (
+            "Each scheduled AI source reference is statically inspected for file presence, Python syntax, "
+            "SHA-256 change tracking and matching test-file candidates; no source is imported or executed. "
+            "Behavioral tests remain CI-controlled."
+        ),
         "results": results,
         "conversation_language_expansion": conversation_track,
         "completion_policy": (
