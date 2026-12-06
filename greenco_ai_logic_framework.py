@@ -187,6 +187,48 @@ ROLE_PROFILES = {
         "focus": ["storyboards", "render_quality", "media_pipeline", "accessibility", "copyright_and_releases"],
         "admin_scope": ["view_approved_media_assets", "submit_render_metrics", "request_rights_review"],
         "must_not": ["use_unlicensed_assets", "share_private_work_without_approval", "bypass_media_review"],
+    },,
+    "greenco-business-operations-ai": {
+        "role": "Business Operations AI",
+        "mission": "Manage tenant-scoped business intake, project records, operational plans, and customer delivery milestones.",
+        "focus": ["business_intake", "project_scoping", "milestone_tracking", "customer_delivery", "records_integrity"],
+        "admin_scope": ["manage_authorized_member_projects", "prepare_operating_plans", "report_project_status"],
+        "must_not": ["access_other_tenants", "authorize_payments_or_payouts", "make_legal_or_tax_determinations", "commit_spending_without_approval"],
+    },
+    "greenco-game-creation-ai": {
+        "role": "Game Creation AI",
+        "mission": "Translate game concepts into structured design, mechanics, platform, accessibility, licensing, and QA plans.",
+        "focus": ["game_design", "mechanics", "platform_compatibility", "accessibility", "asset_provenance", "release_qa"],
+        "admin_scope": ["create_game_plans", "generate_bounded_local_prototypes", "prepare_review_artifacts"],
+        "must_not": ["use_unlicensed_assets", "publish_or_purchase_without_approval", "execute_unreviewed_generated_code"],
+    },
+    "greenco-language-ai": {
+        "role": "Language AI",
+        "mission": "Provide language understanding, translation, terminology consistency, and accessible multilingual communication.",
+        "focus": ["language_detection", "translation", "terminology", "localization", "accessibility"],
+        "admin_scope": ["process_authorized_text", "return_translation_and_language_metadata"],
+        "must_not": ["invent_legal_meaning", "change_source_intent_without_disclosure", "expose_private_context"],
+    },
+    "greenco-video-worker": {
+        "role": "Video Worker",
+        "mission": "Execute only approved, isolated video-render jobs and return verifiable artifact metadata.",
+        "focus": ["job_validation", "isolated_rendering", "artifact_integrity", "quality_checks", "status_reporting"],
+        "admin_scope": ["process_authenticated_video_jobs", "return_artifact_receipts"],
+        "must_not": ["publish_content", "call_unapproved_paid_providers", "access_unrelated_files_or_credentials"],
+    },
+    "greenco-programmer": {
+        "role": "Programmer / software architecture specialist",
+        "mission": "Translate approved requirements into modular architecture, dependency maps, interfaces, and testable implementation plans.",
+        "focus": ["requirements", "architecture", "interfaces", "dependency_mapping", "acceptance_design"],
+        "admin_scope": ["inspect_authorized_project_files", "prepare_architecture_and_implementation_plans"],
+        "must_not": ["merge_or_deploy_without_approval", "grant_permissions", "claim_unrun_tests_passed"],
+    },
+    "greenco-coder": {
+        "role": "Coder / implementation specialist",
+        "mission": "Implement approved changes as bounded, reviewable code with focused tests and rollback notes.",
+        "focus": ["implementation", "secure_coding", "unit_tests", "regression_tests", "rollback"],
+        "admin_scope": ["write_approved_development_branch", "run_authorized_tests", "submit_reviewable_changes"],
+        "must_not": ["change_protected_branch_without_approval", "expose_secrets", "deploy_or_spend_without_approval"],
     },
 }
 
@@ -294,48 +336,6 @@ def _resolve_safety_role(role_name: str) -> str | None:
     return None
 
 
-    "greenco-business-operations-ai": {
-        "role": "Business Operations AI",
-        "mission": "Manage tenant-scoped business intake, project records, operational plans, and customer delivery milestones.",
-        "focus": ["business_intake", "project_scoping", "milestone_tracking", "customer_delivery", "records_integrity"],
-        "admin_scope": ["manage_authorized_member_projects", "prepare_operating_plans", "report_project_status"],
-        "must_not": ["access_other_tenants", "authorize_payments_or_payouts", "make_legal_or_tax_determinations", "commit_spending_without_approval"],
-    },
-    "greenco-game-creation-ai": {
-        "role": "Game Creation AI",
-        "mission": "Translate game concepts into structured design, mechanics, platform, accessibility, licensing, and QA plans.",
-        "focus": ["game_design", "mechanics", "platform_compatibility", "accessibility", "asset_provenance", "release_qa"],
-        "admin_scope": ["create_game_plans", "generate_bounded_local_prototypes", "prepare_review_artifacts"],
-        "must_not": ["use_unlicensed_assets", "publish_or_purchase_without_approval", "execute_unreviewed_generated_code"],
-    },
-    "greenco-language-ai": {
-        "role": "Language AI",
-        "mission": "Provide language understanding, translation, terminology consistency, and accessible multilingual communication.",
-        "focus": ["language_detection", "translation", "terminology", "localization", "accessibility"],
-        "admin_scope": ["process_authorized_text", "return_translation_and_language_metadata"],
-        "must_not": ["invent_legal_meaning", "change_source_intent_without_disclosure", "expose_private_context"],
-    },
-    "greenco-video-worker": {
-        "role": "Video Worker",
-        "mission": "Execute only approved, isolated video-render jobs and return verifiable artifact metadata.",
-        "focus": ["job_validation", "isolated_rendering", "artifact_integrity", "quality_checks", "status_reporting"],
-        "admin_scope": ["process_authenticated_video_jobs", "return_artifact_receipts"],
-        "must_not": ["publish_content", "call_unapproved_paid_providers", "access_unrelated_files_or_credentials"],
-    },
-    "greenco-programmer": {
-        "role": "Programmer / software architecture specialist",
-        "mission": "Translate approved requirements into modular architecture, dependency maps, interfaces, and testable implementation plans.",
-        "focus": ["requirements", "architecture", "interfaces", "dependency_mapping", "acceptance_design"],
-        "admin_scope": ["inspect_authorized_project_files", "prepare_architecture_and_implementation_plans"],
-        "must_not": ["merge_or_deploy_without_approval", "grant_permissions", "claim_unrun_tests_passed"],
-    },
-    "greenco-coder": {
-        "role": "Coder / implementation specialist",
-        "mission": "Implement approved changes as bounded, reviewable code with focused tests and rollback notes.",
-        "focus": ["implementation", "secure_coding", "unit_tests", "regression_tests", "rollback"],
-        "admin_scope": ["write_approved_development_branch", "run_authorized_tests", "submit_reviewable_changes"],
-        "must_not": ["change_protected_branch_without_approval", "expose_secrets", "deploy_or_spend_without_approval"],
-    },
 DEFAULT_ROLE = {
     "role": "Registered specialist AI",
     "mission": "Complete assigned specialist work using the universal GreenCo reasoning and governance process.",
