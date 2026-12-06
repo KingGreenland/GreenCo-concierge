@@ -22,6 +22,7 @@ Status: implementation proposed on `feature/knowledge-auto-index-orchestration-v
 - Work-order approvals are persisted in an immutable audit table with authenticated administrator identity, database timestamp, and optional note; approvals without an authenticated identity are rejected.
 - Restricted, paid, personal, legal, financial, or otherwise consequential actions remain subject to the existing human approval policy.
 - Queue execution requires the coordinator worker to be explicitly enabled in the target environment. This change does not turn it on.
+- When enabled, the coordinator records a process-specific heartbeat at least once per minute, persists work-order completion/retry checkpoints, and exposes an administrator-only runtime status/event feed. A replacement process marks an older worker paused when its heartbeat is stale and records the last checkpoint/work-order reference for recovery; leased unfinished work is retried after lease expiry.
 
 ## Integration seams
 
@@ -31,6 +32,7 @@ Status: implementation proposed on `feature/knowledge-auto-index-orchestration-v
 - `librarian_orchestrator.complete_task_knowledge_check`: evidence coverage check for task completion workflows. The coordinator worker schedules it for every non-knowledge work-order completion; the Librarian worker performs retrieval and queues a gap request when no indexed material is found.
 - `greenco_ai_knowledge_draw_points.draw_and_auto_execute`: convenience entry point for automatic AI knowledge draws.
 - `coordinator_work_orders.build_default_adapters`: routes knowledge work orders through the Librarian adapter.
+- `GET /api/admin/coordination/work-orders`: includes queue metrics, current worker state, last heartbeat/checkpoint, and recent durable runtime events for the authenticated administrator.
 
 ## Acceptance criteria before activation
 
