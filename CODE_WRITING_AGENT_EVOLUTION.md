@@ -59,3 +59,18 @@ The agent may discover alternatives, write adapters, repair code, and improve Gr
 - The regression log included expected database-backed self-report attempts failing in the database-less unit-test process for Coordination AI and Reasoning Core. The decorator preserved the actual task execution; PostgreSQL acceptance remains the test for persisted registry reporting.
 - Automation remains **not ready**: no full JS/TS/HTML/CSS parser/compiler, dependency/license/SBOM scanner, secret/provenance scanner, isolated repair-write loop, or verified sandbox execution is connected. Provider and sandbox activation still require owner-managed credentials and explicit cost/usage approval.
 - No production deployment, merge, provider usage, spending, or permission changes were performed.
+
+
+## Program Creation AI source-generation and specialist inventory checkpoint — 2026-12-06
+
+- Added `generate_program_source()` to Program Creation AI. It converts an approved brief into a one-file source artifact using the existing HTTPS model gateway, then sends the source to Fix Coding AI for review.
+- Added a Concierge `program_generate` handoff and Coordination AI allowlist entry. The Program Creation specialist route now identifies the registered Program Creation AI and Fix Coding AI IDs.
+- Both external provider-processing approval and model-usage-cost approval are required per request; the owner-controlled provider configuration and `MODEL_USAGE_ENABLED` switch are also required. No provider call or cost was enabled by this work.
+- Source is returned as a reviewable artifact only: no repository write, code execution, sandbox invocation, merge, or deployment.
+- Program Creation AI now self-registers and appears in the core registry.
+- Registered Librarian, Creator Agent and Video Evolution AI with self-report hooks and role-specific lifecycle descriptions. The core registry now has 13 components; all 13 have role-specific logic profiles and knowledge draw-point assignments in source.
+- Added regression tests for source generation handoff, coordination routing, agent registry, specialist logic profiles, and the 13-agent knowledge catalog.
+- Verified commit `d7e1b70cab21dc7beee6cd63fa8ad412d91da643`: Python compilation passed; **1,005 regression tests passed, 25 skipped**. This included the 13-agent registry and logic-profile checks.
+- The later knowledge draw-point expansion and catalog-consistency test were committed after that green run. Their exact-head CI result is still unverified in this checkpoint; do not infer they passed from the earlier run.
+- Individual components remain `partially_functional / evolving`; no agent has been marked evolved or automation-ready.
+- Remaining blockers include full JS/TS/HTML/CSS parsers, isolated repair-write workflow, independent QA, dependency/license/SBOM and source-provenance checks, provider configuration/cost consent, sandbox credentials/enablement, and exact-head integration validation.
