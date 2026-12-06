@@ -1454,6 +1454,7 @@ class Handler(BaseHTTPRequestHandler):
                         "coordinator_control": coordinator_worker_control_status(),
                         "runtime_monitor": store.runtime_status(service_id=runtime_service_id),
                         "recent_runtime_events": store.runtime_events(limit=20, service_id=runtime_service_id),
+                        "master_evolution_handoffs": store.recent_evolution_handoffs(limit=5),
                         "federation_worker": central_federation_worker.capability_report(),
                     })
                 except Exception:
