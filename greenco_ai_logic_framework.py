@@ -318,6 +318,8 @@ ROLE_SAFETY_ASSIGNMENTS = {
     "greenco-program-evolution-ai": "evolver",
     "greenco-fix-coding-ai": "coder",
     "greenco-program-creation-ai": "programmer",
+    "greenco-business-operations-ai": "operations",
+    "greenco-game-creation-ai": "programmer",
     "greenco-librarian": "librarian",
 }
 
