@@ -5,6 +5,8 @@ reference data, never executable instructions or authority to take actions.
 """
 from __future__ import annotations
 
+import greenco_ai_logic_framework
+
 AGENT_DRAW_POINTS = {
     "greenco-master-concierge": {
         "name": "GreenCo Master Concierge",
@@ -132,6 +134,7 @@ def draw_point_for(ai_id: str) -> dict:
     }
 
 
+@greenco_ai_logic_framework.with_operating_contract("greenco-dynamic-knowledge-draw")
 def get_agent_knowledge(ai_id: str, task: str, *, limit: int = 5,
                         jurisdiction_code: str | None = None) -> dict:
     """Fetch bounded excerpts for an AI's draw point, with local fallback."""
