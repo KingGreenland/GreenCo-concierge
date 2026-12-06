@@ -949,3 +949,9 @@ This section supersedes any older status statements elsewhere in this document t
 - CodeQL was cancelled on the latest head despite a successful earlier CodeQL run on a previous integration checkpoint; current latest-head CodeQL status is therefore **not confirmed**.
 - Read-only Render check remains unchanged: clone `greenco-concierge-evolution-test` still runs old branch `feature/concierge-evolution-coordinator` at `21bb961`, auto-deploy off. `DATABASE_URL` key exists but secret value was not read; logs still show AI registry/heartbeat RuntimeErrors. The known Render DB `greenco-concierge-db` is the existing application/Matrix database and is not treated as Find Me.
 - No deployment from this branch, no main-service changes, no production/shared DB writes, no paid resources, no public release, no emergency activation, and no secret retrieval.
+
+
+### 2026-12-06 — Registered AI inventory correction
+- Current `AGENT_DRAW_POINTS` and Find Me profile inventory contains **15** registered AI identities, not 13. The earlier 13-count entries in this log describe an earlier inventory snapshot; current code, profiles, and CI coverage use all 15.
+- Added explicit operations safety mapping for Business Operations AI and programmer safety mapping for Game Creation AI so each registered worker's inferred safety charter is represented explicitly.
+- Latest focused logic/conversation suite: 120 passed (6 skipped). Latest disposable PostgreSQL acceptance: 9 coordinator + 3 registry + 13 Find Me tests passed. Full regression and KJV/local-library acceptance are running on the then-current code head; latest CodeQL job was cancelled and requires confirmation.
