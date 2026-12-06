@@ -32,7 +32,7 @@ The adaptive workspace manager stores append-only per-AI notes in `greenco_ai_wo
 
 This branch adds:
 - A transactional `greenco_ai_knowledge_outbox` row whenever an AI workspace note is recorded.
-- A coalesced, idempotent Librarian batch work order so multiple notes from one AI in the same minute do not create a work-order storm.
+- A per-note idempotent Librarian batch work order so multiple notes from one AI in the same minute do not create a work-order storm.
 - A backfill query that discovers every historical workspace note missing from the outbox.
 - A bounded Librarian operation that reads pending notes and stages them in `knowledge_agent_note_staging` in the Matrix.
 - A Matrix receipt with a content hash and explicit status. Normal notes remain `pending_review` and non-searchable until approved.
