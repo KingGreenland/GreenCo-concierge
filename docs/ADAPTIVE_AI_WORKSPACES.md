@@ -36,7 +36,7 @@ This change is development source only. Before schema creation, the isolated ser
 
 
 ## Librarian filing route for workspace notes
-Every append-only workspace note also receives a row in `greenco_ai_knowledge_outbox`. The note remains in its owning AI workspace as the source of truth. A coalesced, idempotent work order invokes the Librarian's `file_agent_notes` operation. The Librarian backfills historical notes missing from the outbox, copies bounded records into the Knowledge Matrix's `knowledge_agent_note_staging` table, and marks the outbox only after receiving a Matrix storage receipt.
+Every append-only workspace note also receives a row in `greenco_ai_knowledge_outbox`. The note remains in its owning AI workspace as the source of truth. An idempotent per-note work order invokes the Librarian's `file_agent_notes` operation. Each trigger drains the bounded pending-note batch, so no newly recorded note depends on another note arriving in the same time window. The Librarian backfills historical notes missing from the outbox, copies bounded records into the Knowledge Matrix's `knowledge_agent_note_staging` table, and marks the outbox only after receiving a Matrix storage receipt.
 
 Matrix-staged notes default to `pending_review` and are not searchable until approved. Potential credential/secret patterns are quarantined; the sensitive body is not copied into the Matrix staging table, while the original remains in the restricted workspace for authorized review. Failed transfers remain retryable in the outbox. An indexing work order is not verified while any note transfer remains pending or failed.
 
