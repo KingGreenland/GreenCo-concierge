@@ -94,6 +94,7 @@ class WorkerRecord:
     last_seen_at: float
     active_task_id: str | None = None
     generation: int = 1
+    stop_after_task: bool = False
 
 
 @dataclass(frozen=True)
@@ -203,8 +204,27 @@ class AdaptiveCoordinator:
                 raise CoordinatorError("Policy refresh cannot raise concurrency; Concierge re-authorization required.")
             self.policy = policy
             self._parallel_limit = min(self._parallel_limit, policy.max_parallel_tasks)
+            revoked = []
+            for worker in self.workers.values():
+                still_authorized = (
+                    worker.role in policy.allowed_roles
+                    and worker.capabilities <= policy.allowed_capabilities
+                    and worker.permissions <= policy.allowed_permissions
+                )
+                if not still_authorized:
+                    previous_task = worker.active_task_id
+                    if previous_task:
+                        task = self.tasks[previous_task]
+                        task.state = TaskState.RETRY_WAIT if task.attempts < task.spec.max_attempts else TaskState.FAILED
+                        task.error_code = "worker_authority_revoked"
+                        task.updated_at = self.clock()
+                        self._release(worker, task)
+                    worker.state = WorkerState.PAUSED
+                    revoked.append(worker.worker_id)
+                    self._event("worker_authority_revoked", worker_id=worker.worker_id,
+                                active_task_id=previous_task)
             self._event("policy_refreshed", old_version=old.policy_version,
-                        new_version=policy.policy_version)
+                        new_version=policy.policy_version, revoked_workers=revoked)
 
     def register_worker(self, role: str, worker_id: str | None = None) -> WorkerRecord:
         with self._lock:
@@ -219,6 +239,8 @@ class AdaptiveCoordinator:
                 raise CoordinatorError("Worker profile exceeds Concierge permission grant.")
             wid = worker_id or role + "-" + uuid.uuid4().hex[:12]
             if wid in self.workers:
+                if self.workers[wid].role != role:
+                    raise CoordinatorError("Worker ID is already registered to a different role.")
                 return self.workers[wid]
             now = self.clock()
             record = WorkerRecord(wid, role, WorkerState.REGISTERED,
@@ -237,6 +259,67 @@ class AdaptiveCoordinator:
             self._event("worker_activated", worker_id=worker_id, role=worker.role)
             return worker
 
+    def resume_worker(self, worker_id: str) -> WorkerRecord:
+        with self._lock:
+            worker = self.workers.get(worker_id)
+            if worker is None or worker.state != WorkerState.PAUSED:
+                raise CoordinatorError("Only a paused, registered worker can be resumed.")
+            if (worker.role not in self.policy.allowed_roles
+                    or not worker.capabilities <= self.policy.allowed_capabilities
+                    or not worker.permissions <= self.policy.allowed_permissions):
+                raise CoordinatorError("Worker no longer fits current Concierge policy.")
+            worker.generation += 1
+            worker.state = WorkerState.ACTIVE
+            worker.last_seen_at = self.clock()
+            self._event("worker_resumed", worker_id=worker_id, generation=worker.generation)
+            return worker
+
+    def stop_worker(self, worker_id: str, drain: bool = True) -> None:
+        with self._lock:
+            worker = self.workers[worker_id]
+            if worker.active_task_id and drain:
+                worker.state = WorkerState.DRAINING
+                worker.stop_after_task = True
+            elif worker.active_task_id:
+                raise CoordinatorError("Cannot force-stop a worker with an active task; use drain or recover its lease.")
+            else:
+                worker.state = WorkerState.STOPPED
+            self._event("worker_stop_requested", worker_id=worker_id, drain=drain)
+
+    def heartbeat_worker(self, worker_id: str) -> bool:
+        with self._lock:
+            worker = self.workers.get(worker_id)
+            if worker is None or worker.state not in {WorkerState.ACTIVE, WorkerState.DRAINING}:
+                return False
+            worker.last_seen_at = self.clock()
+            self._event("worker_heartbeat", worker_id=worker_id, generation=worker.generation)
+            return True
+
+    def sweep_stale_workers(self, stale_after_seconds: int = 90) -> list[str]:
+        if isinstance(stale_after_seconds, bool) or not isinstance(stale_after_seconds, int) or not 15 <= stale_after_seconds <= 3600:
+            raise CoordinatorError("stale_after_seconds must be 15..3600.")
+        with self._lock:
+            now = self.clock()
+            stale_ids = []
+            for worker in self.workers.values():
+                if worker.state not in {WorkerState.ACTIVE, WorkerState.DRAINING}:
+                    continue
+                if now - worker.last_seen_at <= stale_after_seconds:
+                    continue
+                task_id = worker.active_task_id
+                if task_id:
+                    task = self.tasks[task_id]
+                    task.state = TaskState.RETRY_WAIT if task.attempts < task.spec.max_attempts else TaskState.FAILED
+                    task.error_code = "worker_heartbeat_expired"
+                    task.updated_at = now
+                    self._release(worker, task)
+                worker.state = WorkerState.PAUSED
+                stale_ids.append(worker.worker_id)
+                self._event("worker_interrupted", worker_id=worker.worker_id,
+                            last_task_id=task_id, generation=worker.generation,
+                            recovery="task moved to retry_wait or failed; adapter side effects must be idempotent")
+            return stale_ids
+
     def pause_worker(self, worker_id: str, drain: bool = True) -> None:
         with self._lock:
             worker = self.workers[worker_id]
@@ -247,20 +330,28 @@ class AdaptiveCoordinator:
         with self._lock:
             if spec.lane != "delegated":
                 raise CoordinatorError("Coordinator may only accept delegated-lane work; Concierge lane is immutable.")
+            if not all(isinstance(value, str) for value in (spec.objective, spec.requester, spec.source)):
+                raise CoordinatorError("Task objective, requester and source must be text.")
             if not spec.objective.strip() or not spec.requester.strip() or not spec.source.strip():
                 raise CoordinatorError("Task objective, requester and source are required.")
             if not isinstance(spec.payload, dict):
                 raise CoordinatorError("Task payload must be an object.")
-            if not 0 <= spec.priority <= 100:
-                raise CoordinatorError("Priority must be 0..100.")
+            if isinstance(spec.priority, bool) or not isinstance(spec.priority, int) or not 0 <= spec.priority <= 100:
+                raise CoordinatorError("Priority must be an integer from 0..100.")
+            if not isinstance(spec.required_capabilities, (set, frozenset)) or not isinstance(spec.requested_permissions, (set, frozenset)):
+                raise CoordinatorError("Capabilities and permissions must be sets.")
+            if not all(isinstance(x, str) and x for x in spec.required_capabilities | spec.requested_permissions):
+                raise CoordinatorError("Capability and permission names must be non-empty text.")
+            if not isinstance(spec.requires_approval, bool):
+                raise CoordinatorError("requires_approval must be a boolean.")
             if not spec.required_capabilities <= self.policy.allowed_capabilities:
                 raise CoordinatorError("Task requests capabilities outside Concierge policy.")
             if not spec.requested_permissions <= self.policy.allowed_permissions:
                 raise CoordinatorError("Task requests permissions outside Concierge policy.")
             if len(_canonical(spec.payload).encode()) > 64000:
                 raise CoordinatorError("Task payload exceeds 64 KB.")
-            if not 1 <= spec.max_attempts <= 20:
-                raise CoordinatorError("max_attempts must be 1..20.")
+            if isinstance(spec.max_attempts, bool) or not isinstance(spec.max_attempts, int) or not 1 <= spec.max_attempts <= 20:
+                raise CoordinatorError("max_attempts must be an integer from 1..20.")
             fingerprint = _fingerprint(spec)
             key = spec.idempotency_key or fingerprint
             if key in self.dedupe:
@@ -285,6 +376,13 @@ class AdaptiveCoordinator:
                 raise CoordinatorError("Handoff parent must be an active coordinator task.")
             if recipient_role not in self.policy.allowed_roles:
                 raise CoordinatorError("Handoff recipient role is not Concierge-authorized.")
+            profile = self.profiles.get(recipient_role)
+            if profile is None:
+                raise CoordinatorError("Handoff recipient has no registered worker profile.")
+            if not child_spec.required_capabilities <= profile.capabilities:
+                raise CoordinatorError("Handoff recipient lacks required task capabilities.")
+            if not child_spec.requested_permissions <= profile.permissions:
+                raise CoordinatorError("Handoff recipient lacks required task permissions.")
             if child_spec.parent_task_id not in (None, parent_task_id):
                 raise CoordinatorError("Handoff child cannot be attached to another parent.")
             child_spec = TaskSpec(**{**child_spec.__dict__, "parent_task_id": parent_task_id})
@@ -405,7 +503,8 @@ class AdaptiveCoordinator:
         worker.active_task_id = None
         worker.last_seen_at = self.clock()
         if worker.state == WorkerState.DRAINING:
-            worker.state = WorkerState.PAUSED
+            worker.state = WorkerState.STOPPED if worker.stop_after_task else WorkerState.PAUSED
+            worker.stop_after_task = False
         task.assigned_worker_id = None
 
     def retry(self, task_id: str) -> None:
