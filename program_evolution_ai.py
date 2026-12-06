@@ -28,10 +28,10 @@ MAX_REPORT_ROWS = 200
 def _safe_error_summary(error: Exception, *, limit: int = 240) -> str:
     """Keep useful failure context while redacting credentials and limiting log size."""
     message = str(error).strip()
-    message = re.sub(r"(?i)(password|passwd|secret|token|api[_ -]?key)\\s*[:=]\\s*\\S+",
-                     r"\\1=[REDACTED]", message)
-    message = re.sub(r"(?i)\\b(?:sk|rk)_(?:live|test)_[A-Za-z0-9]+\\b", "[REDACTED]", message)
-    message = re.sub(r"(?i)postgres(?:ql)?://[^\\s]+", "[DATABASE_URL_REDACTED]", message)
+    message = re.sub(r"(?i)(password|passwd|secret|token|api[_ -]?key)\s*[:=]\s*\S+",
+                     r"\1=[REDACTED]", message)
+    message = re.sub(r"(?i)\b(?:sk|rk)_(?:live|test)_[A-Za-z0-9]+\b", "[REDACTED]", message)
+    message = re.sub(r"(?i)postgres(?:ql)?://[^\s]+", "[DATABASE_URL_REDACTED]", message)
     return (type(error).__name__ + (": " + message[:limit] if message else ""))[:limit + 40]
 
 
