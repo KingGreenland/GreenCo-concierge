@@ -101,6 +101,48 @@ def _inspect_ai_source(ai: dict[str, Any]) -> dict:
         }
         if not syntax_ok:
             item["syntax_error"] = syntax_error
+        try:
+            import fix_coding_ai
+            if len(source) <= fix_coding_ai.MAX_SOURCE_CHARS:
+                coding_review = fix_coding_ai.review_source({
+                    "language": "python",
+                    "source": source,
+                    "title": candidate[-160:],
+                    "artifact_id": (str(ai.get("ai_id") or "registered-ai") + ":" + candidate)[-80:],
+                    "project_context": (
+                        "Registered GreenCo AI source review. AI ID: " + str(ai.get("ai_id") or "unknown")
+                        + "; role: " + str(ai.get("role") or "not declared")
+                        + ". Static review only; no source changes or execution are authorized."
+                    )[:4000],
+                    "file_manifest": [candidate],
+                })
+                item["fix_coding_review"] = {
+                    "status": coding_review.get("status"),
+                    "finding_count": coding_review.get("finding_count", 0),
+                    "repair_required": bool(coding_review.get("repair_required")),
+                    "findings": coding_review.get("findings", [])[:12],
+                    "program_generation_handoff": coding_review.get("program_generation_handoff"),
+                    "owner_approval_required": True,
+                    "source_modified": False,
+                    "execution_authorized": False,
+                }
+            else:
+                item["fix_coding_review"] = {
+                    "status": "deferred_size_limit",
+                    "source_chars": len(source),
+                    "max_source_chars": fix_coding_ai.MAX_SOURCE_CHARS,
+                    "owner_approval_required": True,
+                    "source_modified": False,
+                    "execution_authorized": False,
+                }
+        except Exception as exc:
+            item["fix_coding_review"] = {
+                "status": "deferred",
+                "error_type": type(exc).__name__,
+                "owner_approval_required": True,
+                "source_modified": False,
+                "execution_authorized": False,
+            }
         files.append(item)
 
     source_digest = hashlib.sha256(
