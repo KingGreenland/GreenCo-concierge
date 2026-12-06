@@ -233,9 +233,8 @@ def _concierge_task_metrics(conn, observations):
 
 
 def _system_performance_metrics(conn, observations):
-    # Ensure the HTTP latency columns exist before reading the expanded monitor sample.
+    # Read HTTP metrics only when the monitor's isolated-database gate has created the columns.
     import greenco_system_monitor
-    greenco_system_monitor.ensure_schema()
     if not _table_exists(conn, "greenco_system_performance_log"):
         observations.append(("medium", "monitoring", "System performance log not initialized",
                              "The dedicated system monitor has not yet recorded a sample on this database.", {}))
