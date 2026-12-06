@@ -1,6 +1,6 @@
 # GreenCo AI Librarian Automation
 
-Status: implementation proposed on `feature/knowledge-auto-index-orchestration-v1`; not merged or deployed.
+Status: Librarian automation is merged into `feature/concierge-evolution-coordinator` and deployed to the isolated Render test service. Runtime heartbeat/recovery monitor is proposed on `feature/coordinator-runtime-heartbeat-checkpoint-v1` and awaiting exact-head CI.
 
 ## Intended workflow
 
@@ -21,8 +21,8 @@ Status: implementation proposed on `feature/knowledge-auto-index-orchestration-v
 - Source ingestion continues to require approved review and a storage-permitting license.
 - Work-order approvals are persisted in an immutable audit table with authenticated administrator identity, database timestamp, and optional note; approvals without an authenticated identity are rejected.
 - Restricted, paid, personal, legal, financial, or otherwise consequential actions remain subject to the existing human approval policy.
-- Queue execution requires the coordinator worker to be explicitly enabled in the target environment. This change does not turn it on.
-- When enabled, the coordinator records a process-specific heartbeat at least once per minute, persists work-order completion/retry checkpoints, and exposes an administrator-only runtime status/event feed. A replacement process marks an older worker paused when its heartbeat is stale and records the last checkpoint/work-order reference for recovery; leased unfinished work is retried after lease expiry.
+- The coordinator worker enable flag is set on the isolated test service only; production remains untouched. Runtime heartbeat verification is still pending.
+- The runtime-monitor branch records a process-specific heartbeat at least once per minute and renews active work-order leases every 30 seconds during long-running adapters. It persists completion/retry checkpoints and exposes an administrator-only status/event feed. A replacement process marks a stale worker paused and records its last checkpoint/work-order reference; unfinished leased work becomes retryable after lease expiry. These behaviors still require exact-head CI and test-service runtime verification.
 
 ## Integration seams
 
@@ -46,4 +46,4 @@ Status: implementation proposed on `feature/knowledge-auto-index-orchestration-v
 
 ## Current known gaps
 
-The coordinator work-order completion path now queues an asynchronous Librarian evidence draw for non-knowledge work orders. Direct chat turns and business-task completion paths outside the coordinator work-order queue are not yet proven to be wired. The coordinator worker must be running for queued operations to execute. The external research adapter is not implemented. Production remains unchanged.
+The coordinator work-order completion path now queues an asynchronous Librarian evidence draw for non-knowledge work orders. Direct chat turns and business-task completion paths outside the coordinator work-order queue are not yet proven to be wired. The coordinator worker must be running for queued operations to execute. The test-service enable flag is set, but the authenticated runtime status endpoint has not yet been read back in this session. The external research adapter is not implemented. Production remains unchanged.
