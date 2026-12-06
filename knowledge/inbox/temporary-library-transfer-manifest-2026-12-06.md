@@ -23,10 +23,11 @@
 ## Duplicate candidates and exclusions
 
 - Two Library files named `Open_Discovery_Initiative_Recovery_and_Outreach.md` and `Open_Discovery_Initiative_Recovery_and_Outreach(1).md` were read and found to have identical extracted text. One canonical copy was staged; the second was not imported.
-- The investor proposal has both PDF and DOCX Library records. Their extracted text is not identical; only the PDF-derived copy is staged. DOCX remains a duplicate/version candidate pending human comparison.
-- The financial plan also has PDF and DOCX records. Only the PDF-derived copy is staged pending a content/version comparison of the DOCX.
+- The investor proposal has both PDF and DOCX Library records. Their whitespace-normalized extracted text differs; both are staged as separate source variants with provenance.
+- The financial plan also has PDF and DOCX records. Their whitespace-normalized extracted text differs; both are staged as separate source variants with provenance.
+- The Unified Frequency–Energy manuscript has one Markdown source and two PDF archive snapshots. The three extracted texts differ; all are preserved separately pending canonical-version review.
 - The concierge preview HTML is kept in the design archive rather than mixed into the searchable knowledge corpus.
-- Unrelated personal manuscript and Pennsylvania property-tax research files were not transferred in this GreenCo/Open Discovery pass. They remain separate projects and should be filed under their own project scopes if requested.
+- The Pennsylvania property-tax research packet is now staged in its own legal-research project folder, separate from GreenCo/ODI operations. The personal manuscript `The Evolution of Creation` remains preserved in the Library and is not included in this operational transfer.
 
 ## Important status
 
@@ -43,5 +44,6 @@ All listed knowledge documents are committed to the development branch inbox and
 ## Scope boundaries and still-missing material
 
 - The Library search did not locate a complete King James Version Bible text. The KJV morality-reference requirement remains an acquisition and verification task; no incomplete excerpt is to be labeled a complete Bible.
-- The Unified Frequency–Energy manuscript/publication kit, Pennsylvania property-tax research, and *The Evolution of Creation* manuscript remain separate research/writing projects. They are not silently merged into the GreenCo/ODI operating corpus in this temporary-transfer batch. Their Library originals remain preserved.
+- The Unified Frequency–Energy manuscript/publication kit, Dynamic Field Resonance Apparatus recommendation, and Pennsylvania property-tax research are now staged in separate project folders under `knowledge/projects/`; they are not mixed into GreenCo/ODI operating guidance.
+- *The Evolution of Creation* manuscript remains a separate personal writing project in the Library and was not added to the operational Matrix corpus.
 - No item in this manifest is counted as stored in PostgreSQL until the Matrix importer returns a matching hash/chunk receipt and a read-back check.
