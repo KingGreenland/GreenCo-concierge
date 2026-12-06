@@ -296,6 +296,11 @@ class PostgresWorkOrderStore:
                 WHERE work_order_id=%s::uuid AND status='processing' AND lease_owner=%s
                 RETURNING work_order_id
             """, (json.dumps(result), evidence, _uuid(work_order_id), worker_id)).fetchone()
+            if row is not None:
+                self._record_runtime_checkpoint(
+                    conn, worker_id, _uuid(work_order_id), "work_order_completed",
+                    {"status": "completed", "evidence_ref": evidence},
+                )
         return row is not None
 
     def fail(self, work_order_id: str, worker_id: str, attempts: int, max_attempts: int, error_code: str) -> str:
@@ -310,6 +315,12 @@ class PostgresWorkOrderStore:
                 RETURNING status
             """, (status, delay, _clean_text(error_code, "error_code", 80),
                   _uuid(work_order_id), worker_id)).fetchone()
+            if row is not None:
+                self._record_runtime_checkpoint(
+                    conn, worker_id, _uuid(work_order_id),
+                    "work_order_dead_lettered" if row["status"] == "dead_letter" else "work_order_retried",
+                    {"status": row["status"], "error_code": error_code, "retry_delay_seconds": delay},
+                )
         return row["status"] if row else "lease_lost"
 
     def start_worker(self, worker_id: str, service_id: str, instance_id: str | None = None,
