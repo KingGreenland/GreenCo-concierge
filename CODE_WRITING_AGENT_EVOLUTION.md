@@ -44,3 +44,18 @@ The agent may discover alternatives, write adapters, repair code, and improve Gr
 - Latest feature-branch commit: `67e5d9a7640d4bc726d51ae79a5df9e27747ae54`.
 - **Verification status: pending.** The GitHub connector returned no workflow runs or commit status checks for this commit, and this environment could not clone the repository to execute the test suite locally. These changes are not yet validated by CI.
 - **Automation status: not enabled.** JavaScript/TypeScript and HTML/CSS remain heuristic delimiter checks rather than full compiler/parser validation. Dependency/license scanning, runtime execution, integration tests, and independently verified repair application are not implemented by this module. Do not mark the agent evolved or automatic until these gaps are addressed and the full evidence gate passes.
+
+
+## Fix Coding AI hardening and CI checkpoint — 2026-12-06
+
+- Added Python AST security findings for dynamic `exec`, `os.system`, unsafe `pickle.load(s)`, unsafe `yaml.load` without an explicit loader, and `subprocess` shell execution with `shell=True`.
+- Hardened language validation against non-string/unhashable input.
+- Marked JavaScript, TypeScript, HTML and CSS checks as `heuristic_only`; clean heuristic-only reviews now return `partial_static_review`, not a full pass. Multi-file reports expose parser-coverage counts.
+- Added regression tests for these findings, type validation and validation-coverage reporting.
+- Exact source commit tested: `aed0c7a161eec74cfcb1574001fdda9272910a3b`.
+- GitHub Actions security/regression workflow run `47606170098`: **1,002 tests passed, 25 skipped**; Python compile step passed.
+- Conversation AI workflow run `47606170063`: passed.
+- Disposable PostgreSQL/member acceptance run `47606170072`: still running at checkpoint time; its result must be checked before this overall branch checkpoint is called fully accepted.
+- The regression log included expected database-backed self-report attempts failing in the database-less unit-test process for Coordination AI and Reasoning Core. The decorator preserved the actual task execution; PostgreSQL acceptance remains the test for persisted registry reporting.
+- Automation remains **not ready**: no full JS/TS/HTML/CSS parser/compiler, dependency/license/SBOM scanner, secret/provenance scanner, isolated repair-write loop, or verified sandbox execution is connected. Provider and sandbox activation still require owner-managed credentials and explicit cost/usage approval.
+- No production deployment, merge, provider usage, spending, or permission changes were performed.
