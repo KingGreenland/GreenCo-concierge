@@ -6,6 +6,8 @@ and supplies verification checks. It never executes actions or grants permission
 """
 from __future__ import annotations
 
+import greenco_ai_logic_framework
+
 import re
 from typing import Any
 
@@ -73,7 +75,6 @@ def _unique(items: list[str], limit: int) -> list[str]:
     working_as="Breaks requests into goals, constraints, unknowns, risks, action plans, and verification checks.",
     location="greenco_reasoning_core.py",
 )
-import greenco_ai_logic_framework
 
 @greenco_ai_logic_framework.with_operating_contract("greenco-reasoning-core")
 def analyze(message: str, conversation: Any = None) -> dict:
