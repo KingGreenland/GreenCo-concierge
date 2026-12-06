@@ -61,6 +61,31 @@ class LibrarianOrchestratorTests(unittest.TestCase):
         self.assertTrue(result["knowledge_check_passed"])
         self.assertIn("not proof", result["note"])
 
+    @patch.object(librarian.coordinator_work_orders, "enqueue_work_order")
+    @patch.object(librarian.matrix, "create_or_get_research_task")
+    @patch.object(librarian.matrix, "ensure_schema")
+    def test_plan_request_uses_atomic_research_task_deduplication(self, ensure, create_or_get, enqueue):
+        create_or_get.return_value = {
+            "task": {"task_id": "task-1", "status": "queued"},
+            "created": False,
+        }
+        enqueue.return_value = {"work_order_id": "index-1", "status": "queued"}
+        result = librarian.plan_request(
+            {
+                "operation": "orchestrate_request",
+                "objective": "Build networking knowledge",
+                "subjects": ["DNS", "IP routing"],
+                "requested_by": "administrator",
+                "jurisdiction_code": "US",
+                "priority": 70,
+            },
+            work_order_id="plan-1",
+        )
+        self.assertEqual(create_or_get.call_count, 2)
+        self.assertEqual(result["subjects_registered"], 2)
+        self.assertFalse(result["research_tasks"][0]["created"])
+        self.assertEqual(result["index_work_order"]["work_order_id"], "index-1")
+
 
 if __name__ == "__main__":
     unittest.main()
