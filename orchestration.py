@@ -205,6 +205,17 @@ def register_worker(tenant_id, display_name, role, capabilities,
             ).fetchone()
             if not capacity_row:
                 raise OrchestrationError("Worker resource has no unused capacity.")
+        else:
+            resource_id = "gcr-" + uuid.uuid4().hex[:20]
+            conn.execute(
+                """
+                INSERT INTO gc_resources
+                  (resource_id, tenant_id, resource_kind, purpose, provider, capacity,
+                   used_capacity, isolated, monthly_cost_usd)
+                VALUES (%s,%s,'worker_workspace',%s,'internal',1,1,TRUE,0)
+                """,
+                (resource_id, tenant_id, "Isolated logical workspace for " + display_name.strip()[:100]),
+            )
         row = conn.execute(
             """
             INSERT INTO gc_workers
