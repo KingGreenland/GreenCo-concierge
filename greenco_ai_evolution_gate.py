@@ -36,14 +36,18 @@ def evaluate_evolution_completion(evidence: dict) -> dict:
                 missing.append("test_counts." + key)
 
     passed = not missing
+    completed_checks = len(REQUIRED_EVIDENCE) - sum(
+        key in missing for key in REQUIRED_EVIDENCE
+    )
+    if "test_counts" not in missing and not any(
+        item.startswith("test_counts.") for item in missing
+    ):
+        completed_checks += 1
+    total_checks = len(REQUIRED_EVIDENCE) + 1
     return {
         "status": "evolved" if passed else "incomplete",
         "evolved": passed,
-        "completion_percent": round(
-            100 * (len(REQUIRED_EVIDENCE) - sum(
-                key in missing for key in REQUIRED_EVIDENCE
-            )) / len(REQUIRED_EVIDENCE), 1
-        ),
+        "completion_percent": round(100 * completed_checks / total_checks, 1),
         "required_evidence": list(REQUIRED_EVIDENCE),
         "missing_evidence": sorted(set(missing)),
         "model_weight_training_claimed": False,
