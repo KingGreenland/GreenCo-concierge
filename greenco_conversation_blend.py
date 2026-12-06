@@ -101,10 +101,10 @@ def enrich(*, message: str, conversation: Any, response: dict) -> dict:
         try:
             import greenco_knowledge_client
             knowledge_result = greenco_knowledge_client.context_for_module(
-                "general",
+                "conversation_blend",
                 message[:MAX_QUERY_CHARS],
                 payload={},
-                requested_ai_id="greenco-master-concierge",
+                requested_ai_id="greenco-conversation-blend",
                 limit=3,
                 queue_gaps=len(message.strip()) >= 40,
             )
