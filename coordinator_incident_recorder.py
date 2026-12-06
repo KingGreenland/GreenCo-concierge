@@ -235,48 +235,6 @@ def ensure_schema() -> None:
         """)
 
 
-def _record_event(incident_id: str, event_type: str, actor_id: str,
-                  actor_role: str, payload: dict, idempotency_key: str,
-                  target_ai_id: str | None = None, target_role: str | None = None) -> str:
-    """Persist a timeline event without making it a command-dispatch gate."""
-    event = {
-        "event_id": str(uuid.uuid4()), "incident_id": incident_id,
-        "idempotency_key": idempotency_key, "event_type": event_type,
-        "actor_id": actor_id, "actor_role": actor_role,
-        "target_ai_id": target_ai_id, "target_role": target_role,
-        "payload": payload,
-    }
-    values = (event["event_id"],incident_id,idempotency_key,event_type,actor_id,
-              actor_role,target_ai_id,target_role,_json(payload))
-    try:
-        with database.connection() as conn:
-            conn.execute("""
-                INSERT INTO greenco_critical_incident_events (
-                    event_id,incident_id,idempotency_key,event_type,actor_id,
-                    actor_role,target_ai_id,target_role,payload
-                ) VALUES (%s::uuid,%s::uuid,%s,%s,%s,%s,%s,%s,%s::jsonb)
-                ON CONFLICT (incident_id,idempotency_key) DO NOTHING
-            """, values)
-        return "durable"
-    except Exception:
-        try:
-            with database.connection() as conn:
-                conn.execute("""
-                    INSERT INTO greenco_incident_event_outbox (
-                        event_id,incident_id,idempotency_key,event_type,actor_id,
-                        actor_role,target_ai_id,target_role,payload
-                    ) VALUES (%s::uuid,%s::uuid,%s,%s,%s,%s,%s,%s,%s::jsonb)
-                    ON CONFLICT (incident_id,idempotency_key) DO NOTHING
-                """, values)
-            return "pending_outbox"
-        except Exception:
-            with _LOCAL_EVENT_LOCK:
-                if len(_LOCAL_EVENT_CHECKPOINTS) >= _MAX_LOCAL_EVENT_CHECKPOINTS:
-                    return "local_checkpoint_full"
-                _LOCAL_EVENT_CHECKPOINTS.append(event)
-            return "pending_local_checkpoint"
-
-
 def flush_pending_events(limit: int = 100) -> int:
     """Move durable outbox events into the immutable timeline; never edits timeline rows."""
     if isinstance(limit,bool) or not isinstance(limit,int) or not 1 <= limit <= 500:
@@ -343,25 +301,27 @@ def _append_event(conn, incident_id: str, event_type: str, actor_id: str,
                 conn.execute("ROLLBACK TO SAVEPOINT greenco_incident_event_write")
                 conn.execute("RELEASE SAVEPOINT greenco_incident_event_write")
                 with _LOCAL_EVENT_LOCK:
-                    if len(_LOCAL_EVENT_CHECKPOINTS) < _MAX_LOCAL_EVENT_CHECKPOINTS:
-                        _LOCAL_EVENT_CHECKPOINTS.append({
-                            "event_id":event_id,"incident_id":incident_id,
-                            "idempotency_key":idempotency_key,"event_type":event_type,
-                            "actor_id":actor_id,"actor_role":actor_role,
-                            "target_ai_id":target_ai_id,"target_role":target_role,
-                            "payload":payload,"recorded_at":"local-checkpoint",
-                        })
+                    if len(_LOCAL_EVENT_CHECKPOINTS) >= _MAX_LOCAL_EVENT_CHECKPOINTS:
+                        return "local_checkpoint_full"
+                    _LOCAL_EVENT_CHECKPOINTS.append({
+                        "event_id":event_id,"incident_id":incident_id,
+                        "idempotency_key":idempotency_key,"event_type":event_type,
+                        "actor_id":actor_id,"actor_role":actor_role,
+                        "target_ai_id":target_ai_id,"target_role":target_role,
+                        "payload":payload,"recorded_at":"local-checkpoint",
+                    })
                 return "pending_local_checkpoint"
     except Exception:
         with _LOCAL_EVENT_LOCK:
-            if len(_LOCAL_EVENT_CHECKPOINTS) < _MAX_LOCAL_EVENT_CHECKPOINTS:
-                _LOCAL_EVENT_CHECKPOINTS.append({
-                    "event_id":event_id,"incident_id":incident_id,
-                    "idempotency_key":idempotency_key,"event_type":event_type,
-                    "actor_id":actor_id,"actor_role":actor_role,
-                    "target_ai_id":target_ai_id,"target_role":target_role,
-                    "payload":payload,"recorded_at":"local-checkpoint",
-                })
+            if len(_LOCAL_EVENT_CHECKPOINTS) >= _MAX_LOCAL_EVENT_CHECKPOINTS:
+                return "local_checkpoint_full"
+            _LOCAL_EVENT_CHECKPOINTS.append({
+                "event_id":event_id,"incident_id":incident_id,
+                "idempotency_key":idempotency_key,"event_type":event_type,
+                "actor_id":actor_id,"actor_role":actor_role,
+                "target_ai_id":target_ai_id,"target_role":target_role,
+                "payload":payload,"recorded_at":"local-checkpoint",
+            })
         return "pending_local_checkpoint"
 
 
@@ -552,9 +512,13 @@ def issue_clearance(*, incident_id: str, action_id: str, authorized_role: str,
         """, (incident_id,)).fetchone()
         if not row or row["status"] != "active":
             raise IncidentRecorderError("Clearance requires an active incident.")
-        _append_event(conn,incident_id,"clearance_issued",issued_by,"concierge",payload,
-                      "clearance:" + idempotency_key,SPECIALIST_ROLE_MAP[authorized_role],authorized_role)
-    return {"incident_id":incident_id,"clearance":payload,"executed":False}
+        event_status = _append_event(
+            conn,incident_id,"clearance_issued",issued_by,"concierge",payload,
+            "clearance:" + idempotency_key,SPECIALIST_ROLE_MAP[authorized_role],authorized_role
+        )
+    return {"incident_id":incident_id,"clearance":payload,"executed":False,
+            "clearance_recorded":event_status in {"durable","pending_outbox"},
+            "event_log_persistence":event_status}
 
 
 def stand_down_incident(*, incident_id: str, final_report: dict, closed_by: str) -> dict:
@@ -589,10 +553,14 @@ def stand_down_incident(*, incident_id: str, final_report: dict, closed_by: str)
             SET status='closed',final_report=%s::jsonb,closed_at=NOW()
             WHERE incident_id=%s::uuid
         """, (_json(final_report),incident_id))
-        _append_event(conn,incident_id,"incident_stood_down",closed_by,"concierge",
-                      {"final_report":final_report,"specialist_states":states},
-                      "stand-down:" + incident_id)
-    return get_incident(incident_id)
+        event_status = _append_event(
+            conn,incident_id,"incident_stood_down",closed_by,"concierge",
+            {"final_report":final_report,"specialist_states":states},
+            "stand-down:" + incident_id
+        )
+    result = get_incident(incident_id)
+    result["stand_down_event_persistence"] = event_status
+    return result
 
 
 def get_incident(incident_id: str) -> dict | None:
@@ -628,6 +596,11 @@ def get_incident(incident_id: str) -> dict | None:
             WHERE incident_id=%s::uuid
             ORDER BY recorded_at,event_id
         """, (incident_id,incident_id)).fetchall()
+    with database.connection() as conn:
+        outbox_pending = conn.execute(
+            "SELECT COUNT(*) AS count FROM greenco_incident_event_outbox WHERE incident_id=%s::uuid",
+            (incident_id,),
+        ).fetchone()["count"]
     local_events = [x for x in _LOCAL_EVENT_CHECKPOINTS if x["incident_id"] == incident_id]
     try:
         flush_pending_events()
@@ -636,7 +609,8 @@ def get_incident(incident_id: str) -> dict | None:
     return {"incident":dict(incident),"commands":[dict(x) for x in commands],
             "events":[dict(x) for x in events] + local_events,
             "event_log_append_only":True,
-            "event_log_outbox_pending":sum(1 for x in events if x.get("event_type")),
+            "event_log_outbox_pending":outbox_pending,
+            "event_log_local_checkpoint_pending":len(local_events),
             "uses_routine_work_order_queue":False}
 
 
