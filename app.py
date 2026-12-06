@@ -1699,6 +1699,10 @@ class Handler(BaseHTTPRequestHandler):
             if action not in actions:
                 self.json_response(400, {"error": "Unsupported founder-control action."})
                 return
+            if action in {"resume", "retirement_request"} and not owner_auth.session_is_fresh(
+                    self.headers.get("Cookie", ""), max_age_seconds=600):
+                self.json_response(403, {"error": "Fresh Google sign-in required for resume or retirement authorization."})
+                return
             try:
                 import founder_runtime_guard
                 status = founder_runtime_guard.set_control_state(
