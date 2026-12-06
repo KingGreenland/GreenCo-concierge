@@ -764,13 +764,17 @@ def build_default_adapters() -> dict[str, Callable[[dict], dict]]:
         if operation not in {"evolution_cycle_advisory_handoff", "evolution_startup_advisory_handoff"}:
             raise WorkOrderError("Unsupported operations worker operation.")
         import greenco_evolution_handoff
-        context = greenco_evolution_handoff.concierge_context(payload.get("packet"))
+        import greenco_master_control
+        packet = payload.get("packet")
+        context = greenco_evolution_handoff.concierge_context(packet)
+        management = greenco_master_control.review_evolution_handoff(packet)
         return {
             "verified": True,
-            "completion_kind": "validated_evolution_advisory_intake",
+            "completion_kind": "master_directed_evolution_specialist_routing",
             "evidence_ref": "evolution-advisory-intake:" + job["work_order_id"],
             "concierge_context": context,
-            "next_step": "Master Concierge may retrieve and use this advisory context for specialist coordination.",
+            "master_directives": management,
+            "next_step": "Coordinator processes bounded specialist work orders issued by Master Control.",
             "authority_granted": False,
             "execution_performed": False,
         }
