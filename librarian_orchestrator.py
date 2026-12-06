@@ -42,6 +42,9 @@ def normalize_subjects(subjects: list[str]) -> list[str]:
     return output
 
 
+import greenco_ai_logic_framework
+
+@greenco_ai_logic_framework.with_operating_contract("greenco-librarian")
 def submit_request(*, objective: str, subjects: list[str], requested_by: str = "master_concierge",
                    jurisdiction_code: str | None = None, priority: int = 60,
                    source: str = "master_concierge", idempotency_key: str | None = None,
@@ -75,6 +78,7 @@ def submit_request(*, objective: str, subjects: list[str], requested_by: str = "
     )
 
 
+@greenco_ai_logic_framework.with_operating_contract("greenco-librarian")
 def plan_request(payload: dict, *, work_order_id: str) -> dict:
     """Create idempotent subject research records and a follow-on approved-library index job."""
     if not isinstance(payload, dict) or payload.get("operation") != "orchestrate_request":
@@ -116,6 +120,7 @@ def plan_request(payload: dict, *, work_order_id: str) -> dict:
     }
 
 
+@greenco_ai_logic_framework.with_operating_contract("greenco-librarian")
 def draw_for_task(ai_id: str, task: str, *, jurisdiction_code: str | None = None,
                   limit: int = 5, queue_gaps: bool = True) -> dict:
     """Draw relevant knowledge; if coverage is absent, create a Librarian request."""
@@ -131,6 +136,7 @@ def draw_for_task(ai_id: str, task: str, *, jurisdiction_code: str | None = None
             "knowledge_state": "drawn" if draw.get("result_count", 0) else "research_gap_queued" if gap_request else "not_found"}
 
 
+@greenco_ai_logic_framework.with_operating_contract("greenco-librarian")
 def complete_task_knowledge_check(ai_id: str, task: str, *, jurisdiction_code: str | None = None) -> dict:
     """Task-completion gate: report evidence coverage and enqueue missing-knowledge work."""
     draw = draw_for_task(ai_id, task, jurisdiction_code=jurisdiction_code, limit=5, queue_gaps=True)
