@@ -127,7 +127,7 @@ def draw_point_for(ai_id: str) -> dict:
         "name": item["name"],
         "topics": list(item["topics"]),
         "starter_queries": list(item["starter_queries"]),
-        "knowledge_state": "assigned_in_code_not_yet_runtime_wired",
+        "knowledge_state": "assigned_to_shared_librarian_client_matrix_runtime_pending",
     }
 
 
