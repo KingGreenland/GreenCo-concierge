@@ -46,6 +46,33 @@ class ProgramCreationAITests(unittest.TestCase):
             plan.required_approvals,
         )
 
+    def test_program_plan_includes_shared_librarian_context(self):
+        expected = {
+            "ai_id": "greenco-program-creation-ai", "knowledge_state": "drawn",
+            "retrieval_mode": "postgres_full_text", "results": [
+                {"title": "API design", "source": "api/design.md", "excerpt": "Use versioned contracts."}
+            ], "result_count": 1, "authority": "reference_only",
+        }
+        with patch("greenco_knowledge_client.context_for_module", return_value=expected) as retrieve:
+            plan = create_program_plan({
+                "description": "Create a versioned API for inventory management.",
+                "data_sensitivity": "internal",
+            })
+        retrieve.assert_called_once()
+        self.assertEqual(plan.knowledge_context, expected)
+        self.assertEqual(plan.knowledge_context["authority"], "reference_only")
+
+    def test_game_creation_uses_shared_program_creation_knowledge(self):
+        import game_creation
+        expected = {
+            "ai_id": "greenco-program-creation-ai", "knowledge_state": "drawn",
+            "retrieval_mode": "postgres_full_text", "results": [],
+            "result_count": 0, "authority": "reference_only",
+        }
+        with patch("greenco_knowledge_client.context_for_module", return_value=expected):
+            plan = game_creation.create_game_plan({"concept": "A cooperative recycling adventure"})
+        self.assertEqual(plan["knowledge_context"], expected)
+
     def test_rejects_oversized_description(self):
         with self.assertRaises(ProgramRequestError):
             build_program_request({"description": "x" * 12001})

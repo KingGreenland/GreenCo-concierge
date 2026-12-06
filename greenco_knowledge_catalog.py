@@ -1,7 +1,9 @@
-"""Catalog and non-destructive maintenance layer for the GreenCo knowledge matrix.
+"""Catalog and guarded maintenance layer for the GreenCo knowledge matrix.
 
-The catalog is an index over knowledge records and managed source files. It never
-executes retrieved material and never deletes or moves source files automatically.
+The catalog indexes knowledge records and managed source files. Hash matches are
+candidates only: duplicate cleanup compares complete file bytes, preserves all
+Matrix-linked provenance, and deletes only explicitly requested, verified,
+unreferenced exact copies. Retrieved material is never executed.
 """
 from __future__ import annotations
 
@@ -361,7 +363,10 @@ def scan_files() -> dict:
     for root in MANAGED_ROOTS:
         if root.exists():
             candidates.extend(p for p in root.rglob("*") if p.is_file())
-    candidates = sorted(candidates)[:MAX_SCAN_FILES]
+    candidates = sorted(candidates)
+    scan_truncated = len(candidates) > MAX_SCAN_FILES
+    candidates = candidates[:MAX_SCAN_FILES]
+    stats["scan_truncated"] = scan_truncated
     with database.connection() as conn:
         for path in candidates:
             rel = path.relative_to(ROOT).as_posix()
@@ -386,7 +391,7 @@ def scan_files() -> dict:
                     "ON CONFLICT(relative_path) DO UPDATE SET file_name=EXCLUDED.file_name,file_kind=EXCLUDED.file_kind,"
                     "sha256=EXCLUDED.sha256,size_bytes=EXCLUDED.size_bytes,modified_at=EXCLUDED.modified_at,"
                     "file_status=EXCLUDED.file_status,last_seen_at=NOW()",
-                    (file_id, rel, path.name, kind, digest, len(raw), stat.st_mtime, status),
+                    (file_id, rel, path.name, kind, digest, stat.st_size, stat.st_mtime, status),
                 )
                 doc = conn.execute(
                     "SELECT document_id::text AS document_id FROM knowledge_documents "
@@ -407,12 +412,16 @@ def scan_files() -> dict:
                     stats["new_or_updated"] += 1
             except (OSError, ValueError) as exc:
                 stats["errors"].append({"path": rel, "error": type(exc).__name__})
-        # Mark missing only inside the managed roots; never delete or move anything.
-        registered = conn.execute("SELECT file_id::text AS file_id,relative_path FROM knowledge_file_registry").fetchall()
-        for row in registered:
-            if any(row["relative_path"].startswith(root.relative_to(ROOT).as_posix() + "/") for root in MANAGED_ROOTS) and row["relative_path"] not in seen:
-                conn.execute("UPDATE knowledge_file_registry SET file_status='missing' WHERE file_id=%s::uuid", (row["file_id"],))
-                _event(conn, "file_missing", row["relative_path"], {}, "warning")
+        # Mark missing only after a complete scan. A capped/partial scan must
+        # never mislabel files beyond the cap as deleted or missing.
+        if not scan_truncated:
+            registered = conn.execute("SELECT file_id::text AS file_id,relative_path FROM knowledge_file_registry").fetchall()
+            for row in registered:
+                if any(row["relative_path"].startswith(root.relative_to(ROOT).as_posix() + "/") for root in MANAGED_ROOTS) and row["relative_path"] not in seen:
+                    conn.execute("UPDATE knowledge_file_registry SET file_status='missing' WHERE file_id=%s::uuid", (row["file_id"],))
+                    _event(conn, "file_missing", row["relative_path"], {}, "warning")
+        else:
+            stats["missing_marking_skipped"] = True
         # Recompute duplicate flags from the current scan so changed files can recover.
         conn.execute("UPDATE knowledge_file_registry SET file_status='indexed',duplicate_of=NULL WHERE file_status='duplicate'")
         duplicates = conn.execute(
@@ -420,15 +429,138 @@ def scan_files() -> dict:
             "GROUP BY sha256 HAVING COUNT(*)>1"
         ).fetchall()
         for group in duplicates:
-            files = conn.execute("SELECT file_id::text AS file_id,relative_path FROM knowledge_file_registry WHERE sha256=%s ORDER BY relative_path",
+            files = conn.execute("SELECT file_id::text AS file_id,relative_path,document_id::text AS document_id FROM knowledge_file_registry WHERE sha256=%s AND file_status='indexed' ORDER BY relative_path",
                                  (group["sha256"],)).fetchall()
             canonical = files[0]["file_id"]
             for duplicate in files[1:]:
                 conn.execute("UPDATE knowledge_file_registry SET file_status='duplicate',duplicate_of=%s::uuid WHERE file_id=%s::uuid",
                              (canonical, duplicate["file_id"]))
+                # Hash matches are candidates only. Never change retrieval status here:
+                # a Librarian comparison must read both files and verify byte equality.
+                _event(conn, "exact_duplicate_candidate_detected", duplicate["relative_path"],
+                       {"canonical_file_id": canonical, "sha256": group["sha256"],
+                        "document_id": duplicate.get("document_id"),
+                        "comparison_required": True, "deleted": False}, "info")
                 stats["duplicates"] += 1
         _event(conn, "file_scan_completed", None, stats, "warning" if stats["errors"] else "info")
     return stats
+
+def _compare_files_exact(canonical_path: Path, duplicate_path: Path) -> dict:
+    """Read both files and verify exact byte equality; hashes alone are never proof."""
+    try:
+        canonical = canonical_path.read_bytes()
+        duplicate = duplicate_path.read_bytes()
+    except OSError as exc:
+        return {"verified": False, "reason": "read_failed", "error": type(exc).__name__}
+    canonical_hash = hashlib.sha256(canonical).hexdigest()
+    duplicate_hash = hashlib.sha256(duplicate).hexdigest()
+    exact = canonical == duplicate and canonical_hash == duplicate_hash
+    return {
+        "verified": exact,
+        "reason": "exact_byte_match" if exact else "content_differs",
+        "canonical_sha256": canonical_hash,
+        "duplicate_sha256": duplicate_hash,
+        "canonical_bytes": len(canonical),
+        "duplicate_bytes": len(duplicate),
+    }
+
+
+def cleanup_verified_duplicate_files(*, limit: int = 100, delete_verified: bool = False) -> dict:
+    """Compare flagged file pairs and delete only verified, unreferenced byte-identical copies.
+
+    A hash match is only a candidate. The function reads both complete files and
+    requires byte-for-byte equality and the same file kind, then confirms the
+    canonical file still exists,
+    and refuses deletion if either file is linked to a Matrix document or source
+    provenance. With delete_verified=False it performs comparison/reporting only.
+    """
+    if not isinstance(delete_verified, bool):
+        raise ValueError("delete_verified must be a boolean.")
+    ensure_schema()
+    limit = max(1, min(int(limit), 500))
+    report = {"candidates_checked": 0, "verified_duplicates": 0,
+              "deleted_files": 0, "retained_referenced": 0, "errors": []}
+    with database.connection() as conn:
+        candidates = conn.execute(
+            """SELECT d.file_id::text AS duplicate_id,d.relative_path AS duplicate_path,
+                      d.file_kind AS duplicate_kind,d.sha256 AS duplicate_sha256,
+                      c.file_id::text AS canonical_id,c.relative_path AS canonical_path,
+                      c.file_kind AS canonical_kind,c.sha256 AS canonical_sha256,
+                      d.document_id::text AS duplicate_document_id,
+                      c.document_id::text AS canonical_document_id
+               FROM knowledge_file_registry d
+               JOIN knowledge_file_registry c ON c.file_id=d.duplicate_of
+               WHERE d.file_status='duplicate' AND c.file_status='indexed'
+               ORDER BY d.relative_path LIMIT %s""",
+            (limit,),
+        ).fetchall()
+        for item in candidates:
+            report["candidates_checked"] += 1
+            duplicate_path = (ROOT / item["duplicate_path"]).resolve()
+            canonical_path = (ROOT / item["canonical_path"]).resolve()
+            try:
+                if not any(root.resolve() in duplicate_path.parents for root in MANAGED_ROOTS):
+                    raise ValueError("duplicate path is outside managed roots")
+                if not any(root.resolve() in canonical_path.parents for root in MANAGED_ROOTS):
+                    raise ValueError("canonical path is outside managed roots")
+                if item["duplicate_kind"] != item["canonical_kind"]:
+                    report["errors"].append({"path": item["duplicate_path"], "reason": "different_file_kinds"})
+                    continue
+                comparison = _compare_files_exact(canonical_path, duplicate_path)
+                if not comparison["verified"]:
+                    report["errors"].append({"path": item["duplicate_path"], "reason": comparison["reason"]})
+                    continue
+                if (comparison["canonical_sha256"] != item["canonical_sha256"]
+                        or comparison["duplicate_sha256"] != item["duplicate_sha256"]):
+                    report["errors"].append({"path": item["duplicate_path"], "reason": "registry_hash_mismatch"})
+                    continue
+                report["verified_duplicates"] += 1
+                # Do not remove any file with document/source provenance. A future
+                # reviewed migration can reconcile those references explicitly.
+                linked_documents = conn.execute(
+                    """SELECT COUNT(*) AS n FROM knowledge_documents
+                       WHERE metadata->>'repository_path' IN (%s,%s)""",
+                    (item["duplicate_path"], item["canonical_path"]),
+                ).fetchone()["n"]
+                linked_sources = conn.execute(
+                    """SELECT COUNT(*) AS n FROM knowledge_sources
+                       WHERE metadata->>'repository_path' IN (%s,%s)""",
+                    (item["duplicate_path"], item["canonical_path"]),
+                ).fetchone()["n"]
+                if (linked_documents or linked_sources or item["duplicate_document_id"]
+                        or item["canonical_document_id"]):
+                    report["retained_referenced"] += 1
+                    _event(conn, "verified_duplicate_retained_for_provenance", item["duplicate_path"],
+                           {"canonical_path": item["canonical_path"], "comparison": comparison,
+                            "linked_document_count": linked_documents,
+                            "linked_source_count": linked_sources, "deleted": False}, "warning")
+                    continue
+                if delete_verified:
+                    duplicate_path.unlink()
+                    # Keep the registry row and comparison evidence as a tombstone.
+                    conn.execute(
+                        "UPDATE knowledge_file_registry SET file_status='duplicate',last_seen_at=NOW(),"
+                        "metadata=metadata || %s::jsonb WHERE file_id=%s::uuid",
+                        (json.dumps({"verified_duplicate_deleted": True,
+                                     "canonical_file_id": item["canonical_id"],
+                                     "comparison": comparison}), item["duplicate_id"]),
+                    )
+                    _event(conn, "verified_duplicate_file_deleted", item["duplicate_path"],
+                           {"canonical_path": item["canonical_path"], "comparison": comparison,
+                            "physical_file_deleted": True, "registry_tombstone_retained": True}, "warning")
+                    report["deleted_files"] += 1
+                else:
+                    _event(conn, "verified_duplicate_file_ready", item["duplicate_path"],
+                           {"canonical_path": item["canonical_path"], "comparison": comparison,
+                            "deletion_requested": False}, "info")
+            except (OSError, ValueError) as exc:
+                report["errors"].append({"path": item["duplicate_path"], "reason": type(exc).__name__})
+                _event(conn, "duplicate_comparison_error", item["duplicate_path"],
+                       {"error": type(exc).__name__}, "warning")
+    report["complete"] = not report["errors"]
+    report["deletion_enabled"] = bool(delete_verified)
+    return report
+
 
 def maintenance_report(*, limit: int = 100) -> dict:
     ensure_schema()
@@ -437,16 +569,47 @@ def maintenance_report(*, limit: int = 100) -> dict:
         counts = {
             "files": conn.execute("SELECT COUNT(*) AS n FROM knowledge_file_registry").fetchone()["n"],
             "missing_files": conn.execute("SELECT COUNT(*) AS n FROM knowledge_file_registry WHERE file_status='missing'").fetchone()["n"],
-            "duplicates": conn.execute("SELECT COUNT(*) AS n FROM knowledge_file_registry WHERE file_status='duplicate'").fetchone()["n"],
+            "duplicate_files": conn.execute("SELECT COUNT(*) AS n FROM knowledge_file_registry WHERE file_status='duplicate'").fetchone()["n"],
             "unsupported_files": conn.execute("SELECT COUNT(*) AS n FROM knowledge_file_registry WHERE file_status='unsupported'").fetchone()["n"],
+            "exact_duplicate_document_groups": conn.execute(
+                "SELECT COUNT(*) AS n FROM (SELECT content_sha256 FROM knowledge_documents "
+                "WHERE document_status='active' GROUP BY content_sha256 "
+                "HAVING COUNT(DISTINCT source_id)>1) duplicate_groups"
+            ).fetchone()["n"],
+            "exact_duplicate_document_records": conn.execute(
+                "SELECT COALESCE(SUM(record_count-1),0) AS n FROM (SELECT COUNT(DISTINCT source_id) AS record_count "
+                "FROM knowledge_documents WHERE document_status='active' GROUP BY content_sha256 "
+                "HAVING COUNT(DISTINCT source_id)>1) duplicate_groups"
+            ).fetchone()["n"],
+            "exact_duplicate_chunk_groups": conn.execute(
+                "SELECT COUNT(*) AS n FROM (SELECT k.content_sha256 FROM knowledge_chunks k "
+                "JOIN knowledge_documents d ON d.document_id=k.document_id "
+                "WHERE d.document_status='active' GROUP BY k.content_sha256 "
+                "HAVING COUNT(DISTINCT d.document_id)>1) duplicate_chunk_groups"
+            ).fetchone()["n"],
+            "agent_notes_pending_review": conn.execute("SELECT COUNT(*) AS n FROM knowledge_agent_note_staging WHERE status='pending_review'").fetchone()["n"],
+            "agent_notes_quarantined": conn.execute("SELECT COUNT(*) AS n FROM knowledge_agent_note_staging WHERE status='quarantined'").fetchone()["n"],
+            "agent_notes_approved": conn.execute("SELECT COUNT(*) AS n FROM knowledge_agent_note_staging WHERE status='approved'").fetchone()["n"],
             "proposed_categories": conn.execute("SELECT COUNT(*) AS n FROM knowledge_catalog_nodes WHERE status='proposed'").fetchone()["n"],
             "uncategorized_documents": conn.execute("SELECT COUNT(*) AS n FROM knowledge_documents d WHERE NOT EXISTS "
                 "(SELECT 1 FROM knowledge_catalog_document_links l WHERE l.document_id=d.document_id) AND d.document_status='active'").fetchone()["n"],
         }
+        duplicate_candidates = conn.execute(
+            "SELECT d.content_sha256,COUNT(DISTINCT d.source_id) AS source_count,"
+            "array_agg(DISTINCT s.canonical_url ORDER BY s.canonical_url) AS source_urls "
+            "FROM knowledge_documents d JOIN knowledge_sources s ON s.source_id=d.source_id "
+            "WHERE d.document_status='active' GROUP BY d.content_sha256 "
+            "HAVING COUNT(DISTINCT d.source_id)>1 ORDER BY source_count DESC LIMIT 25"
+        ).fetchall()
         events = conn.execute("SELECT event_type,severity,object_ref,details,created_at FROM knowledge_maintenance_events ORDER BY created_at DESC LIMIT %s",
                               (limit,)).fetchall()
-    return {"version": VERSION, "counts": counts, "recent_events": [dict(e) for e in events],
-            "maintenance_policy": "non_destructive; no automatic file deletion or movement"}
+    return {"version": VERSION, "counts": counts,
+            "exact_duplicate_document_candidates": [dict(x) for x in duplicate_candidates],
+            "recent_events": [dict(e) for e in events],
+            "maintenance_policy": ("hash matches are candidates only; cleanup reads and compares complete file bytes "
+                                   "and requires matching file kinds and registry hashes; only explicitly requested, "
+                                   "verified, unreferenced exact copies may be deleted; all Matrix-linked files and "
+                                   "source/document/chunk provenance are retained; every comparison and deletion is audited")}
 
 def search_catalog(query: str, *, limit: int = 10, category_slug: str | None = None,
                    jurisdiction_code: str | None = None) -> list[dict]:
@@ -506,6 +669,14 @@ def handle_operation(job: dict) -> dict:
                                    requested_by=payload.get("requested_by", "catalog_engine"))
     elif op == "scan_files":
         result = scan_files()
+    elif op == "cleanup_verified_duplicate_files":
+        delete_verified = payload.get("delete_verified", False)
+        if not isinstance(delete_verified, bool):
+            raise ValueError("delete_verified must be a boolean.")
+        result = cleanup_verified_duplicate_files(
+            limit=payload.get("limit", 100),
+            delete_verified=delete_verified,
+        )
     elif op == "maintenance_report":
         result = maintenance_report(limit=payload.get("limit", 100))
     elif op == "catalog_search":

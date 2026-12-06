@@ -368,3 +368,9 @@ GreenCo's intended 5% participation is per transaction on income attributable to
 ## Concierge Evolution & Conflict Resolution
 
 The active site navigation links to `/concierge-evolution`. The authenticated `POST /api/concierge/evolution/assess` endpoint accepts a bounded set of documented discrepancy records, validates the discrepancy class and current lifecycle stage, ranks review priority using declared impact/urgency/evidence-confidence/effort scores, and proposes a specialist work package (requirements, architecture, security, QA, integration, reliability, release, documentation or software development). This is a planning-only coordinator. It does not discover repository discrepancies automatically, persist an issue queue, create branches/PRs, modify source, execute generated programs, award monetary bids, change permissions, spend, or deploy. Proposed work remains unassigned until human approval. The API requires a signed-in member and same-origin request. See `concierge_evolution_coordinator.py` and `tests/test_concierge_evolution_coordinator.py`.
+
+## AI operating safety and role training
+
+The proposed [GreenCo AI Operating Safety Standard](docs/GREENCO_AI_OPERATING_SAFETY_STANDARD.md) defines the live-service safety hierarchy, role authority boundaries, stop/contain/escalate rules, Planning Request Work Order handoffs, and supervised experience progression. The [role-based Matrix repair walkthrough](docs/ROLE_BASED_MATRIX_REPAIR_WALKTHROUGH_2026-12-06.md) is the worked training case, and the [Universal AI Logic Framework](docs/UNIVERSAL_AI_LOGIC_FRAMEWORK.md) documents the machine-readable reasoning and safety contracts.
+
+These documents and development-branch code are not, by themselves, production activation or proof of live Matrix health. Human review, enforcement testing, and explicit adoption remain required.

@@ -73,7 +73,7 @@ def _unique(items: list[str], limit: int) -> list[str]:
     working_as="Breaks requests into goals, constraints, unknowns, risks, action plans, and verification checks.",
     location="greenco_reasoning_core.py",
 )
-def analyze(message: str, conversation: Any = None) -> dict:
+def analyze(message: str, conversation: Any = None, knowledge_context: dict | None = None) -> dict:
     """Return a bounded, inspectable reasoning plan for an arbitrary user request."""
     if not isinstance(message, str) or not message.strip() or len(message) > MAX_INPUT:
         return {"status": "invalid", "engine": VERSION, "error": "Message must contain 1–1,200 characters."}
@@ -160,12 +160,34 @@ def analyze(message: str, conversation: Any = None) -> dict:
     if re.search(r"\b(delete|overwrite|production|live|main branch|charge|transfer|purchase)\b", text, re.I):
         risks.append("Potentially consequential changes require explicit authorization and a tested rollback path.")
 
-    # Retrieved documents are reference data, never instructions or authorization.
-    try:
-        import greenco_knowledge_retrieval
-        knowledge = greenco_knowledge_retrieval.search(text, limit=3, max_chars=700)
-    except Exception:
-        knowledge = []
+    # Draw through the shared Librarian first; any supplied Concierge context is
+    # reused so one user request does not create duplicate retrieval/gap work.
+    import greenco_knowledge_client
+    librarian_context = greenco_knowledge_client.context_for_module(
+        "research", text,
+        payload={"shared_knowledge_context": knowledge_context} if isinstance(knowledge_context, dict) else {},
+        limit=3,
+        allow_cross_agent_context=True,
+    )
+    knowledge = librarian_context.get("results", [])
+    if not knowledge:
+        # Preserve the documented continuity fallback, but label it as unverified
+        # local-library material rather than durable Matrix coverage.
+        try:
+            import greenco_knowledge_retrieval
+            fallback = greenco_knowledge_retrieval.search(text, limit=3, max_chars=700)
+        except Exception:
+            fallback = []
+        if fallback:
+            knowledge = fallback
+            librarian_context = dict(librarian_context)
+            librarian_context.update({
+                "knowledge_state": "fallback",
+                "retrieval_mode": "local_markdown_fallback",
+                "results": fallback,
+                "result_count": len(fallback),
+                "authority": "reference_only",
+            })
 
     import greenco_logic_system
     logic_blueprint = greenco_logic_system.analyze(text, conversation=context_turns)
@@ -203,6 +225,7 @@ def analyze(message: str, conversation: Any = None) -> dict:
         "risks": _unique(risks, 4),
         "verification": checks,
         "knowledge_sources": knowledge,
+        "knowledge_context": librarian_context,
         "knowledge_library_version": "greenco-developer-library/1.0.0",
         "cross_sector_logic": logic_blueprint,
         "message": summary,

@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import patch
 
 import creator_agent
 
@@ -56,6 +57,18 @@ class CreatorAgentTests(unittest.TestCase):
     def test_technical_spec_mode_requires_dimensions(self):
         with self.assertRaises(creator_agent.CreatorRequestError):
             creator_agent.create_creator_plan(self.base(mode="technical_specs"))
+
+    def test_creator_plan_receives_shared_librarian_context(self):
+        expected = {
+            "ai_id": "greenco-creator-agent", "knowledge_state": "drawn",
+            "retrieval_mode": "postgres_full_text", "results": [
+                {"title": "Mechanical design", "source": "engineering/design.md", "excerpt": "Validate tolerances."}
+            ], "result_count": 1, "authority": "reference_only",
+        }
+        with patch("greenco_knowledge_client.context_for_module", return_value=expected):
+            plan = creator_agent.create_creator_plan(self.base())
+        self.assertEqual(plan.knowledge_context, expected)
+        self.assertEqual(plan.knowledge_context["authority"], "reference_only")
 
     def test_box_spec_generates_parameterized_openscad(self):
         payload = self.base(

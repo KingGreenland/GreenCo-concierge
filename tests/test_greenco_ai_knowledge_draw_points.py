@@ -29,6 +29,10 @@ class AgentKnowledgeDrawPointTests(unittest.TestCase):
             self.assertEqual(point["ai_id"], ai_id)
             self.assertTrue(point["topics"])
             self.assertTrue(point["starter_queries"])
+            self.assertEqual(
+                point["knowledge_state"],
+                "assigned_to_shared_librarian_client_matrix_runtime_pending",
+            )
 
     def test_unknown_agent_fails_closed(self):
         with self.assertRaises(draw.UnknownAgentDrawPoint):

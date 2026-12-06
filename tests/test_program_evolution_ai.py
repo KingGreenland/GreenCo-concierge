@@ -45,6 +45,18 @@ class ProgramEvolutionAITests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 evolution.run_cycle()
 
+    def test_evolver_draws_shared_operational_knowledge(self):
+        expected = {
+            "ai_id": "greenco-program-evolution-ai", "knowledge_state": "drawn",
+            "retrieval_mode": "postgres_full_text", "results": [],
+            "result_count": 0, "authority": "reference_only",
+        }
+        with patch("greenco_knowledge_client.context_for_module", return_value=expected) as retrieve:
+            result = evolution._evolution_knowledge_context()
+        retrieve.assert_called_once()
+        self.assertEqual(retrieve.call_args.args[0], "program_evolution")
+        self.assertEqual(result, expected)
+
     def test_network_report_lists_missing_names_not_secret_values(self):
         secret = "do-not-disclose-this-secret"
         with patch.dict(os.environ, {"DATABASE_URL": "postgresql://user:" + secret + "@host/db"}, clear=True):
@@ -53,6 +65,17 @@ class ProgramEvolutionAITests(unittest.TestCase):
         self.assertNotIn(secret, repr(report))
         self.assertIn("GOOGLE_CLIENT_SECRET", report["missing_configuration_names"])
         self.assertTrue(report["https_egress_assumed_not_verified"])
+
+
+    def test_safe_error_summary_preserves_reason_and_redacts_secrets(self):
+        error = ValueError("invalid API_KEY=supersecret and postgresql://user:password@host/db")
+        summary = evolution._safe_error_summary(error)
+        self.assertIn("ValueError", summary)
+        self.assertIn("invalid", summary)
+        self.assertNotIn("supersecret", summary)
+        self.assertNotIn("password", summary)
+        self.assertIn("[REDACTED]", summary)
+        self.assertIn("[DATABASE_URL_REDACTED]", summary)
 
     def test_runtime_diagnosis_creates_safe_program_creation_handoff(self):
         import fix_coding_ai

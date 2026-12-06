@@ -177,6 +177,23 @@ def ensure_schema() -> None:
                 ON greenco_ai_work_notes(ai_id,recorded_at DESC)
             """)
             conn.execute("""
+                CREATE TABLE IF NOT EXISTS greenco_ai_knowledge_outbox (
+                    note_id UUID PRIMARY KEY REFERENCES greenco_ai_work_notes(note_id) ON DELETE RESTRICT,
+                    ai_id VARCHAR(80) NOT NULL REFERENCES greenco_ai_registry(ai_id) ON DELETE RESTRICT,
+                    status VARCHAR(16) NOT NULL DEFAULT 'pending'
+                        CHECK (status IN ('pending','retry','filed','quarantined')),
+                    attempts INTEGER NOT NULL DEFAULT 0,
+                    last_error VARCHAR(120),
+                    filed_at TIMESTAMPTZ,
+                    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                )
+            """)
+            conn.execute("""
+                CREATE INDEX IF NOT EXISTS greenco_ai_knowledge_outbox_due_idx
+                ON greenco_ai_knowledge_outbox(status,created_at)
+            """)
+            conn.execute("""
                 CREATE TABLE IF NOT EXISTS greenco_ai_workspace_events (
                     event_id BIGSERIAL PRIMARY KEY,
                     workspace_id UUID NOT NULL REFERENCES greenco_ai_workspaces(workspace_id) ON DELETE RESTRICT,
@@ -295,8 +312,87 @@ def record_note(ai_id: str, note_text: str, *, note_type: str = "progress",
             UPDATE greenco_ai_workspaces SET last_activity_at=NOW(),state='active',idle_since=NULL
             WHERE workspace_id=%s::uuid
         """, (workspace["workspace_id"],))
+        conn.execute("""
+            INSERT INTO greenco_ai_knowledge_outbox(note_id,ai_id,status)
+            VALUES (%s::uuid,%s,'pending') ON CONFLICT(note_id) DO NOTHING
+        """, (row["note_id"], ai_id))
+    filing_trigger = "not_queued"
+    try:
+        # Queue only the batch operation; omit ai_id from its payload so the
+        # coordinator does not create another AI-workspace note for the trigger.
+        import coordinator_work_orders
+        coordinator_work_orders.enqueue_work_order(
+            source="specialist_module", domain="knowledge",
+            objective="File pending AI workspace notes through the Librarian",
+            priority=65, idempotency_key="librarian-agent-note:" + row["note_id"],
+            required_capabilities=["knowledge_matrix_index", "knowledge_retrieval"],
+            requires_approval=False, payload={"operation": "file_agent_notes"},
+        )
+        filing_trigger = "queued"
+    except Exception as error:
+        print("Librarian note filing trigger deferred: " + type(error).__name__, flush=True)
     return {"note_id": row["note_id"], "ai_id": ai_id, "workspace_id": workspace["workspace_id"],
-            "recorded_at": row["recorded_at"]}
+            "recorded_at": row["recorded_at"], "knowledge_filing_state": "pending",
+            "librarian_trigger": filing_trigger}
+
+
+def enqueue_existing_notes_for_librarian() -> dict:
+    """Backfill every historical workspace note into the durable Librarian outbox."""
+    ensure_schema()
+    with database.connection() as conn:
+        rows = conn.execute("""
+            INSERT INTO greenco_ai_knowledge_outbox(note_id,ai_id,status)
+            SELECT n.note_id,n.ai_id,'pending'
+            FROM greenco_ai_work_notes n
+            ON CONFLICT(note_id) DO NOTHING
+            RETURNING note_id::text AS note_id
+        """).fetchall()
+        total = conn.execute("SELECT COUNT(*) AS n FROM greenco_ai_knowledge_outbox WHERE status IN ('pending','retry')").fetchone()["n"]
+    return {"backfilled": len(rows), "pending": int(total)}
+
+
+def list_pending_notes_for_librarian(*, limit: int = 100) -> list[dict]:
+    """Return bounded notes awaiting durable Matrix staging; no notes are removed."""
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 500:
+        raise WorkspaceError("limit must be between 1 and 500.")
+    ensure_schema()
+    with database.connection() as conn:
+        rows = conn.execute("""
+            SELECT n.note_id::text AS note_id,n.workspace_id::text AS workspace_id,
+                   n.ai_id,n.work_order_id::text AS work_order_id,n.note_type,
+                   n.note_text,n.evidence,n.recorded_at,o.attempts
+            FROM greenco_ai_knowledge_outbox o
+            JOIN greenco_ai_work_notes n ON n.note_id=o.note_id
+            WHERE o.status IN ('pending','retry')
+            ORDER BY n.recorded_at,n.note_id
+            LIMIT %s
+        """, (limit,)).fetchall()
+    return [dict(row) for row in rows]
+
+
+def mark_note_filed(note_id: str, *, status: str, error_code: str | None = None) -> dict:
+    """Advance an outbox note only after the Librarian reports a Matrix staging receipt."""
+    try:
+        note_id = str(uuid.UUID(str(note_id)))
+    except (TypeError, ValueError, AttributeError):
+        raise WorkspaceError("note_id must be a UUID.") from None
+    if status not in {"filed","quarantined","retry"}:
+        raise WorkspaceError("Unsupported Librarian outbox status.")
+    if error_code is not None:
+        error_code = _text(error_code, "error_code", 120)
+    ensure_schema()
+    with database.connection() as conn:
+        row = conn.execute("""
+            UPDATE greenco_ai_knowledge_outbox
+            SET status=%s,attempts=attempts+CASE WHEN %s='retry' THEN 1 ELSE 0 END,
+                last_error=%s,filed_at=CASE WHEN %s IN ('filed','quarantined') THEN NOW() ELSE NULL END,
+                updated_at=NOW()
+            WHERE note_id=%s::uuid
+            RETURNING note_id::text AS note_id,status,attempts,filed_at
+        """, (status,status,error_code,status,note_id)).fetchone()
+    if not row:
+        raise WorkspaceError("Librarian outbox note was not found.")
+    return dict(row)
 
 
 def record_work_order_event(ai_id: str, work_order_id: str, event: str, details: dict | None = None) -> dict | None:

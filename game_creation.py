@@ -41,6 +41,10 @@ def create_game_plan(payload):
     scope = _clean(payload.get("scope") or "prototype", 40).lower()
     if scope not in {"prototype", "vertical_slice", "full_game"}:
         raise GameRequestError("Scope must be prototype, vertical_slice, or full_game.")
+    import greenco_knowledge_client
+    knowledge_context = greenco_knowledge_client.context_for_module(
+        "program_creation", "Design a game: " + concept, payload=payload, limit=3
+    )
     return {
         "kind": "game_creation_plan",
         "status": "planning_only",
@@ -50,6 +54,7 @@ def create_game_plan(payload):
         "audience": audience,
         "visual_style": style,
         "scope": scope,
+        "knowledge_context": knowledge_context,
         "workflow": [
             "Convert the concept into a game design document, player goals, core loop and acceptance criteria.",
             "Define mechanics, controls, progression, levels, narrative, accessibility and save-state requirements.",
@@ -152,5 +157,6 @@ reset();requestAnimationFrame(tick);
         "language": "HTML5",
         "source": source,
         "template": "2D collect-the-stars starter",
+        "knowledge_context": plan["knowledge_context"],
         "note": "Playable starter scaffold only; replace mechanics, art, audio and systems for the requested game."
     }

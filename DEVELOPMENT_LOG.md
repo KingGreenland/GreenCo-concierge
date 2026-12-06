@@ -915,3 +915,48 @@ This section supersedes any older status statements elsewhere in this document t
 - No merge, Render deploy, live database migration, public release, spending, provider activation, or payment change was performed.
 
 - Follow-up hardening: preserve any adapter-supplied knowledge receipt instead of overwriting it, and clean up the Librarian child work order created by the disposable PostgreSQL integration test.
+
+
+
+### 2026-12-06 — Librarian routing and Matrix filing recovery
+- Created isolated development branch `feature/librarian-routing-reconciliation-2026-12-06` from adaptive workspace revision `c142d93a4d137aa2573eca3b41c938cdc730b874`.
+- Fixed the fallback-routing defect: a local Markdown fallback hit no longer counts as verified Matrix knowledge; it queues an idempotent Librarian filing/reconciliation request. Task knowledge acceptance now requires a PostgreSQL Matrix-backed result.
+- Corrected ingestion accounting to distinguish created/reused documents and chunks, and added post-write verification of SHA-256, character count and exact chunk count before issuing a successful receipt.
+- Corrected catalog scan handling for files over 25 MB and capped scans: file size uses filesystem metadata, and truncated scans do not mark unscanned files as missing.
+- Recovered three accessible prior Library documents into `knowledge/inbox/`: GreenCo investor proposal, GreenCo preliminary financial plan, and Open Discovery AI monitoring handoff. They are staged source documents for the recursive Matrix indexer, not yet written to PostgreSQL.
+- The investor proposal PDF and DOCX share a title but their extracted text did not match exactly; only the PDF-derived text was staged. The DOCX remains a duplicate candidate pending comparison, not a confirmed exact duplicate.
+- Added `knowledge/inbox/librarian-routing-and-recovery-audit-2026-12-06.md` with route tracing, historical backlog/failure snapshots, known CI failure families, recovered-file provenance, and prioritized missing pieces.
+- Historical logs show variable backlogs: a 03:07 UTC Evolver sample reported 198 Librarian items queued, 14 retry-wait work orders and 1 dead-letter; later 05:51–05:53 UTC system-monitor samples reported about 27–29 queued, 2 retry, 16 dead-letter and degraded health. The recovery checklist also recorded an earlier Librarian queue estimate of 378. These are historical snapshots, not current counts or per-item root causes.
+- Per-item queue failure details remain unverified because the Render SQL query path is blocked by the empty external IP allowlist and the sole listed database has not been proven isolated from production. No database writes, queue mutations, deployment, merge, production change, public test, or paid action was performed.
+- Validation pending: exact-head GitHub Actions, disposable PostgreSQL ingestion/retrieval tests, safe database identity confirmation, and read-back reconciliation. Do not mark the recovery complete until these gates pass.
+
+- Additional Library recovery: staged the Open Discovery recovery/outreach brief and homepage markup snapshot under `knowledge/inbox/`; archived the Concierge preview HTML under `design-archive/`. The two Open Discovery recovery/outreach Library copies were text-identical, so only one canonical copy was imported. Financial-plan and investor-proposal DOCX variants remain comparison candidates; PDF versions alone were staged. Unrelated personal manuscript and Pennsylvania property-tax research were kept outside this GreenCo/Open Discovery transfer.
+
+- Further verification hardening: the index worker now marks its result verified only when the indexer's explicit `complete` flag is true; Librarian research intake distinguishes queued work from stored knowledge; catalog maintenance now reports exact duplicate document groups/records across different sources and identical chunk groups across active documents without deleting anything. Added disposable-PostgreSQL coverage for repeat-ingestion reuse and cross-source duplicate reporting.
+
+- Added the missing per-agent note filing route: every AI workspace note now writes an outbox receipt, triggers a per-note idempotent Librarian batch work order, and can be backfilled from all existing workspace notes. The Librarian stages notes into Matrix `knowledge_agent_note_staging`; ordinary notes remain pending review/non-searchable, and potential credentials are quarantined without copying their body. The indexing worker reports incomplete until the note outbox is clear. This is code-only until the isolated DB guard is verified and the Librarian batch is run.
+
+- Expanded temporary Library transfer coverage: staged both DOCX variants of the GreenCo investor proposal and financial plan as separate source records because normalized extracted text differs; staged the DRA recommendation, Unified Frequency–Energy Markdown plus both distinct PDF snapshots, publication launch kit, and Pennsylvania property-tax research into separate project folders. Updated the transfer manifest and recovery audit. All remain repository-staged; no Render PostgreSQL import has been claimed.
+- Added automatic continuation for bounded batches of AI workspace notes, with a regression test ensuring notes beyond the 500-record pass are not stranded.
+- Render log review found two curriculum intake `LibrarianRequestError` events (02:40 UTC) whose messages were omitted by the old logger; later five administration curriculum work orders covering 54 subjects were queued at 02:43 UTC. Cross-sector logic intake entered `retry_wait`. Master escalation separately logged repeated `WorkOrderError` events. The recovery branch now captures sanitized error details, isolates each curriculum chunk so one failure cannot discard later jurisdictions, and returns partial success/failure counts. These fixes are code-only and require exact-head CI plus an authorized development deployment before runtime verification.
+- Captured Render backlog trend and degraded-health samples in `knowledge/inbox/librarian-routing-and-recovery-audit-2026-12-06.md`. No queue records were retried, cleared, reassigned, or deleted.
+
+
+## 2026-12-06 — Librarian receipt and duplicate-maintenance hardening
+
+- Recovery branch: `feature/librarian-routing-reconciliation-2026-12-06`.
+- Commit: `431095f1bd77196e64eccbb05467e84bd8626f2d` (current at log update).
+- `librarian_orchestrator.py` now requires a durable Matrix staging receipt with `verified=true`, matching `note_id`, and an allowed staging status before marking a workspace outbox item filed or quarantined. Invalid/missing receipts return the note to retry and keep the batch incomplete.
+- Added a regression test for an unverified receipt remaining retryable.
+- `greenco_knowledge_catalog.py` now flags byte-identical managed files as duplicates and soft-removes any linked duplicate document from active retrieval by setting `document_status='superseded'`. It retains the original files, source/document/chunk rows and provenance; no irreversible filesystem or database deletion occurs.
+- PR #125 remains open and draft; no merge or Render deployment was performed.
+- CI for this exact commit was queued/in progress at the time of this entry. Earlier commit's regression, CodeQL, and disposable member-acceptance checks passed; that does not substitute for rerunning checks on this newer commit.
+- Runtime verification remains blocked: the Render development service is still on `feature/concierge-evolution-coordinator` with auto-deploy disabled, while the recovery branch is not deployed. The listed Render Postgres instance has an empty IP allowlist, so read-only database verification from the connected tools is not available. No allowlist changes, live DB writes, public tests, or production changes were made.
+
+
+### 2026-12-06 — Verified duplicate cleanup gate
+- Removed automatic document superseding from the file scanner. Matching SHA-256 values now create candidates and audit events only; a scan cannot remove knowledge from active retrieval.
+- Added a separate Librarian catalog operation, `cleanup_verified_duplicate_files`. It reads both complete files, checks byte-for-byte equality, verifies matching file kinds and registry hashes, confirms the canonical copy exists within managed roots, and refuses deletion when either file has Matrix document/source provenance.
+- Deletion is disabled by default. Physical removal occurs only when the explicit `delete_verified=true` option is passed to this operation and the comparison succeeds; the registry tombstone and audit event are retained. Comparison-only mode is the default.
+- Added tests for exact byte equality, differing content/revision, read failures, operation routing, and scanner non-destructiveness.
+- This remains repository code only. No Render database, live queue, deployed service, or public-facing service was changed. Exact-head CI and disposable PostgreSQL acceptance must pass before this recovery branch can be considered validated.

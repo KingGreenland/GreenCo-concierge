@@ -611,13 +611,12 @@ class CoordinatorWorker:
                     try:
                         import greenco_knowledge_client
                         payload = job.get("payload") if isinstance(job.get("payload"), dict) else {}
-                        execution_job["knowledge_context"] = greenco_knowledge_client.retrieve_for_domain(
+                        execution_job["knowledge_context"] = greenco_knowledge_client.context_for_module(
                             job.get("domain", "general"),
                             job.get("objective", "work order"),
+                            payload=payload,
                             requested_ai_id=payload.get("ai_id"),
-                            jurisdiction_code=payload.get("jurisdiction_code"),
                             limit=5,
-                            queue_gaps=True,
                         )
                         # Keep the same bounded context at both levels so current
                         # adapters and future specialist modules can consume it.
@@ -862,7 +861,12 @@ def build_default_adapters() -> dict[str, Callable[[dict], dict]]:
         import greenco_master_control
         packet = payload.get("packet")
         context = greenco_evolution_handoff.concierge_context(packet)
-        management = greenco_master_control.review_evolution_handoff(packet)
+        if isinstance(job.get("knowledge_context"), dict):
+            management = greenco_master_control.review_evolution_handoff(
+                packet, knowledge_context=job["knowledge_context"]
+            )
+        else:
+            management = greenco_master_control.review_evolution_handoff(packet)
         return {
             "verified": True,
             "completion_kind": "master_directed_evolution_specialist_routing",

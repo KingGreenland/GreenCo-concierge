@@ -6,7 +6,7 @@ code, write to live controllers, or actuate physical equipment.
 """
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 import re
 from typing import Any
@@ -90,6 +90,7 @@ class CreatorPlan:
     required_approvals: tuple[str, ...]
     capability_status: dict[str, bool]
     created_at: str
+    knowledge_context: dict[str, Any] = field(default_factory=dict)
 
 
 def _text(value: Any, field: str, limit: int, required: bool = False) -> str:
@@ -155,6 +156,11 @@ def create_creator_plan(payload: dict[str, Any]) -> CreatorPlan:
     title = _text(payload.get("title"), "title", MAX_TITLE, required=True)
     description = _text(payload.get("description"), "description", MAX_TEXT, required=True)
     objectives = _text(payload.get("objectives"), "objectives", 3000)
+    import greenco_knowledge_client
+    knowledge_context = greenco_knowledge_client.context_for_module(
+        "creator", "Create engineering or workflow plan: " + description[:1200],
+        payload=payload, limit=3,
+    )
     material = _text(payload.get("material"), "material", 120)
     geometry = payload.get("geometry", "box")
     if not isinstance(geometry, str) or geometry not in {"box", "cylinder"}:
@@ -257,6 +263,7 @@ def create_creator_plan(payload: dict[str, Any]) -> CreatorPlan:
             "sandbox_execution": False, "production_deployment": False, "collective_learning": learning_report(),
         },
         created_at=datetime.now(timezone.utc).isoformat(),
+        knowledge_context=knowledge_context,
     )
 
 
@@ -288,6 +295,7 @@ def generate_openscad(payload: dict[str, Any]) -> dict[str, str]:
     safe_stem = re.sub(r"[^a-zA-Z0-9_-]+", "-", plan.title).strip("-")[:80] or "greenco-model"
     return {"filename": safe_stem + ".scad",
             "media_type": "application/x-openscad", "source": source,
+            "knowledge_context": plan.knowledge_context,
             "notice": "Starter geometry only. Not a certified engineering drawing or manufacturing-ready file."}
 
 

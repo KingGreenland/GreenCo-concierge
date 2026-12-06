@@ -111,6 +111,8 @@ def plan_request(payload: dict, *, work_order_id: str) -> dict:
     )
     return {
         "verified": True, "completion_kind": "librarian_research_intake_and_index_scheduled",
+        "knowledge_stored": False, "storage_state": "pending_indexing",
+        "verification_scope": "research tasks and follow-on index work order were scheduled; document storage is not yet verified",
         "objective": objective, "subjects_registered": len(research), "research_tasks": research,
         "index_work_order": index_order, "external_research": "queued_for_research_adapter_or_human_review",
         "evidence_ref": "librarian-plan:" + work_order_id,
@@ -207,32 +209,121 @@ def retrieve_approved_model_artifact(*, source_url: str, requester: str,
     }
 
 
+def file_pending_agent_notes(*, limit: int = 500) -> dict:
+    """Backfill and stage all AI workspace notes through the Librarian into Matrix.
+
+    The workspace remains the durable source of truth. Matrix receives a second
+    durable staging record; notes remain non-searchable until review. Potential
+    credentials are quarantined by the Matrix staging function.
+    """
+    import ai_workspace_manager
+    if not ai_workspace_manager.enabled():
+        return {"complete": True, "skipped": True, "reason": "AI workspace filing is disabled",
+                "notes_seen": 0, "notes_staged": 0, "notes_quarantined": 0, "errors": []}
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 500:
+        raise LibrarianRequestError("limit must be between 1 and 500.")
+    report = {"complete": False, "skipped": False, "notes_seen": 0,
+              "notes_staged": 0, "notes_quarantined": 0, "remaining_pending": 0, "errors": []}
+    try:
+        ai_workspace_manager.enqueue_existing_notes_for_librarian()
+        pending = ai_workspace_manager.list_pending_notes_for_librarian(limit=limit)
+        report["notes_seen"] = len(pending)
+        for note in pending:
+            try:
+                receipt = matrix.stage_agent_note(
+                    note_id=note["note_id"], ai_id=note["ai_id"],
+                    workspace_id=note["workspace_id"], work_order_id=note.get("work_order_id"),
+                    note_type=note["note_type"], note_text=note["note_text"],
+                    evidence=note.get("evidence") or {},
+                )
+                # A note may leave the retryable outbox only after an explicit,
+                # matching durable Matrix receipt. A truthy status alone is not proof.
+                if (not isinstance(receipt, dict)
+                        or receipt.get("verified") is not True
+                        or receipt.get("note_id") != note["note_id"]
+                        or receipt.get("status") not in {"pending_review", "quarantined"}):
+                    raise LibrarianRequestError(
+                        "Matrix staging did not return a matching verified durable receipt."
+                    )
+                outbox_status = "quarantined" if receipt["status"] == "quarantined" else "filed"
+                ai_workspace_manager.mark_note_filed(note["note_id"], status=outbox_status)
+                report["notes_staged"] += 1
+                if outbox_status == "quarantined":
+                    report["notes_quarantined"] += 1
+            except Exception as error:
+                try:
+                    ai_workspace_manager.mark_note_filed(
+                        note["note_id"], status="retry", error_code=type(error).__name__
+                    )
+                except Exception:
+                    pass
+                report["errors"].append({
+                    "note_id": note["note_id"], "error_code": type(error).__name__,
+                })
+        remaining = ai_workspace_manager.enqueue_existing_notes_for_librarian()
+        report["remaining_pending"] = remaining["pending"]
+        report["complete"] = not report["errors"] and report["remaining_pending"] == 0
+        if not report["errors"] and report["remaining_pending"] > 0:
+            # Continue bounded batches without silently stranding records above the cap.
+            next_batch = ai_workspace_manager.list_pending_notes_for_librarian(limit=1)
+            if next_batch:
+                import coordinator_work_orders
+                coordinator_work_orders.enqueue_work_order(
+                    source="specialist_module", domain="knowledge",
+                    objective="Continue filing remaining AI workspace notes through the Librarian",
+                    priority=65,
+                    idempotency_key="librarian-agent-note-continuation:" + next_batch[0]["note_id"],
+                    required_capabilities=["knowledge_matrix_index", "knowledge_retrieval"],
+                    requires_approval=False, payload={"operation": "file_agent_notes"},
+                )
+                report["continuation_queued"] = True
+            else:
+                report["continuation_queued"] = False
+    except Exception as error:
+        report["errors"].append({"stage": "outbox_read_or_backfill", "error_code": type(error).__name__})
+    return report
+
+
 def draw_for_task(ai_id: str, task: str, *, jurisdiction_code: str | None = None,
                   limit: int = 5, queue_gaps: bool = True) -> dict:
-    """Draw relevant knowledge; if coverage is absent, create a Librarian request."""
+    """Draw knowledge and queue reconciliation whenever results are not Matrix-backed.
+
+    Local Markdown fallback is useful for continuity, but it is not proof that the
+    same material has been durably filed in PostgreSQL. A fallback hit therefore
+    remains a coverage gap until the Matrix index confirms it.
+    """
     draw = get_agent_knowledge(ai_id, task, limit=limit, jurisdiction_code=jurisdiction_code)
+    matrix_backed = draw.get("retrieval_mode") == "postgres_full_text" and draw.get("result_count", 0) > 0
     gap_request = None
-    if queue_gaps and draw.get("result_count", 0) == 0:
+    if queue_gaps and not matrix_backed:
         gap_request = submit_request(
             objective=task, subjects=AGENT_DRAW_POINTS[ai_id]["topics"],
             requested_by=ai_id, jurisdiction_code=jurisdiction_code,
             idempotency_key="draw-gap:" + hashlib.sha256((ai_id + "|" + task).encode()).hexdigest(),
         )
-    return {**draw, "gap_request": gap_request,
-            "knowledge_state": "drawn" if draw.get("result_count", 0) else "research_gap_queued" if gap_request else "not_found"}
+    if matrix_backed:
+        knowledge_state = "drawn"
+    elif draw.get("result_count", 0) > 0:
+        knowledge_state = "fallback_unverified_gap_queued" if gap_request else "fallback_unverified"
+    else:
+        knowledge_state = "research_gap_queued" if gap_request else "not_found"
+    return {**draw, "gap_request": gap_request, "knowledge_state": knowledge_state,
+            "matrix_verified": matrix_backed}
 
 
 def complete_task_knowledge_check(ai_id: str, task: str, *, jurisdiction_code: str | None = None) -> dict:
-    """Task-completion gate: report evidence coverage and enqueue missing-knowledge work."""
+    """Pass only when relevant evidence is returned from the durable Knowledge Matrix."""
     draw = draw_for_task(ai_id, task, jurisdiction_code=jurisdiction_code, limit=5, queue_gaps=True)
+    matrix_backed = draw.get("matrix_verified") is True
     return {
-        "knowledge_check_passed": draw.get("result_count", 0) > 0,
+        "knowledge_check_passed": matrix_backed,
         "result_count": draw.get("result_count", 0), "retrieval_mode": draw.get("retrieval_mode"),
+        "matrix_verified": matrix_backed,
         "evidence": [{"title": x.get("title"), "source": x.get("source"),
                       "source_id": x.get("source_id"), "chunk_id": x.get("chunk_id")}
                      for x in draw.get("results", [])],
         "gap_request": draw.get("gap_request"),
-        "note": "This is a knowledge coverage check, not proof that the business task itself is complete.",
+        "note": "Only durable Matrix-backed retrieval satisfies this check; fallback excerpts are continuity aids, not proof of filing.",
     }
 
 
@@ -244,6 +335,21 @@ def build_worker_adapter():
         operation = payload.get("operation") if isinstance(payload, dict) else None
         if operation == "orchestrate_request":
             return plan_request(payload, work_order_id=job["work_order_id"])
+        if operation == "file_agent_notes":
+            return {
+                "verified": (report := file_pending_agent_notes()).get("complete") is True,
+                "completion_kind": "librarian_agent_workspace_note_filing",
+                "result": report, "evidence_ref": "librarian-agent-notes:" + job["work_order_id"],
+            }
+        if operation == "index_local_library":
+            result = base(job)
+            notes = file_pending_agent_notes()
+            index_result = result.get("result") if isinstance(result.get("result"), dict) else {}
+            index_result["agent_notes"] = notes
+            result["result"] = index_result
+            result["verified"] = result.get("verified") is True and notes.get("complete") is True
+            result["storage_state"] = "verified" if result["verified"] else "incomplete"
+            return result
         if operation == "completion_draw":
             ai_id = _clean(payload.get("ai_id", "greenco-master-concierge"), "ai_id", 120)
             task = _clean(payload.get("task"), "task", MAX_OBJECTIVE_CHARS)
