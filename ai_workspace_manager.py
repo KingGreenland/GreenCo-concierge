@@ -678,10 +678,12 @@ def start() -> dict:
     global _MANAGER_THREAD
     if not enabled():
         return {"started": False, "reason": "feature flag off, wrong service, or database unavailable"}
-    _guard()
+    # Start the supervisor thread without bypassing founder HOLD. Each manager
+    # cycle checks the durable founder gate before any schema or workspace write.
     if _MANAGER_THREAD and _MANAGER_THREAD.is_alive():
-        return {"started": True, "already_running": True}
+        return {"started": True, "already_running": True, "execution_gated_per_cycle": True}
     _MANAGER_STOP.clear()
     _MANAGER_THREAD = threading.Thread(target=_manager_loop, name="greenco-ai-workspace-manager", daemon=True)
     _MANAGER_THREAD.start()
-    return {"started": True, "interval_seconds": 60, "service_id": SERVICE_ID}
+    return {"started": True, "interval_seconds": 60, "service_id": SERVICE_ID,
+            "execution_gated_per_cycle": True}
