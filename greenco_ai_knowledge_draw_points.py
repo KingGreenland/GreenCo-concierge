@@ -122,12 +122,16 @@ def draw_point_for(ai_id: str) -> dict:
     if not isinstance(ai_id, str) or ai_id not in AGENT_DRAW_POINTS:
         raise UnknownAgentDrawPoint("No verified draw point is registered for this AI ID.")
     item = AGENT_DRAW_POINTS[ai_id]
+    import greenco_ai_logic_framework
     return {
         "ai_id": ai_id,
         "name": item["name"],
         "topics": list(item["topics"]),
         "starter_queries": list(item["starter_queries"]),
         "knowledge_state": "assigned_to_shared_librarian_client_matrix_runtime_pending",
+        "operating_contract": greenco_ai_logic_framework.build_operating_contract(
+            ai_id, role_name=item["name"]
+        ),
     }
 
 
