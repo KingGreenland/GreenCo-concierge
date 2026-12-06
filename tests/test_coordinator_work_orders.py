@@ -195,7 +195,7 @@ class CoordinatorWorkerTests(unittest.TestCase):
         with patch("coordinator_work_orders.database.connection", side_effect=connection):
             result = PostgresWorkOrderStore().runtime_status(service_id="test-service")
         self.assertEqual(result["state"], "not_started")
-        self.assertEqual(captured["args"], (90, "test-service", "test-service"))
+        self.assertEqual(captured["args"], (180, "test-service", "test-service"))
 
     def test_runtime_status_reports_stale_worker_as_paused(self):
         class Cursor:
