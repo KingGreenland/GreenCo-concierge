@@ -52,7 +52,7 @@ class FindMeConfigurationTests(unittest.TestCase):
 class FindMeProfileTests(unittest.TestCase):
     def test_every_registered_ai_has_exactly_one_find_me_profile(self):
         self.assertEqual(set(profiles.PROFILES), set(AGENT_DRAW_POINTS))
-        self.assertEqual(len(profiles.PROFILES), 13)
+        self.assertEqual(len(profiles.PROFILES), 15)
 
     def test_known_agent_registration_uses_stable_profile_and_bounded_metadata(self):
         with patch("find_me.profiles.register_agent", return_value={"registered": True}) as register:
@@ -88,7 +88,7 @@ class FindMeProfileTests(unittest.TestCase):
         self.assertEqual(result["status"], "not_configured")
         self.assertEqual(result["registered"], 0)
 
-    def test_runtime_registration_registers_all_13_only_after_explicit_gates(self):
+    def test_runtime_registration_registers_all_15_only_after_explicit_gates(self):
         env = {
             "GREENCO_FIND_ME_REGISTRATION_ENABLED": "true",
             "RENDER_SERVICE_ID": "srv-test",
@@ -100,8 +100,8 @@ class FindMeProfileTests(unittest.TestCase):
              patch("find_me.runtime.register_known_agent") as register:
             result = runtime.register_runtime_agents(env)
         self.assertEqual(result["status"], "registered")
-        self.assertEqual(result["registered"], 13)
-        self.assertEqual(register.call_count, 13)
+        self.assertEqual(result["registered"], 15)
+        self.assertEqual(register.call_count, 15)
         self.assertEqual(result["presence"], "registration_only_no_heartbeat_or_contact_proven")
 
     def test_unknown_ai_identity_is_not_registered(self):
