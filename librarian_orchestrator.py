@@ -209,30 +209,44 @@ def retrieve_approved_model_artifact(*, source_url: str, requester: str,
 
 def draw_for_task(ai_id: str, task: str, *, jurisdiction_code: str | None = None,
                   limit: int = 5, queue_gaps: bool = True) -> dict:
-    """Draw relevant knowledge; if coverage is absent, create a Librarian request."""
+    """Draw knowledge and queue reconciliation whenever results are not Matrix-backed.
+
+    Local Markdown fallback is useful for continuity, but it is not proof that the
+    same material has been durably filed in PostgreSQL. A fallback hit therefore
+    remains a coverage gap until the Matrix index confirms it.
+    """
     draw = get_agent_knowledge(ai_id, task, limit=limit, jurisdiction_code=jurisdiction_code)
+    matrix_backed = draw.get("retrieval_mode") == "postgres_full_text" and draw.get("result_count", 0) > 0
     gap_request = None
-    if queue_gaps and draw.get("result_count", 0) == 0:
+    if queue_gaps and not matrix_backed:
         gap_request = submit_request(
             objective=task, subjects=AGENT_DRAW_POINTS[ai_id]["topics"],
             requested_by=ai_id, jurisdiction_code=jurisdiction_code,
             idempotency_key="draw-gap:" + hashlib.sha256((ai_id + "|" + task).encode()).hexdigest(),
         )
-    return {**draw, "gap_request": gap_request,
-            "knowledge_state": "drawn" if draw.get("result_count", 0) else "research_gap_queued" if gap_request else "not_found"}
+    if matrix_backed:
+        knowledge_state = "drawn"
+    elif draw.get("result_count", 0) > 0:
+        knowledge_state = "fallback_unverified_gap_queued" if gap_request else "fallback_unverified"
+    else:
+        knowledge_state = "research_gap_queued" if gap_request else "not_found"
+    return {**draw, "gap_request": gap_request, "knowledge_state": knowledge_state,
+            "matrix_verified": matrix_backed}
 
 
 def complete_task_knowledge_check(ai_id: str, task: str, *, jurisdiction_code: str | None = None) -> dict:
-    """Task-completion gate: report evidence coverage and enqueue missing-knowledge work."""
+    """Pass only when relevant evidence is returned from the durable Knowledge Matrix."""
     draw = draw_for_task(ai_id, task, jurisdiction_code=jurisdiction_code, limit=5, queue_gaps=True)
+    matrix_backed = draw.get("matrix_verified") is True
     return {
-        "knowledge_check_passed": draw.get("result_count", 0) > 0,
+        "knowledge_check_passed": matrix_backed,
         "result_count": draw.get("result_count", 0), "retrieval_mode": draw.get("retrieval_mode"),
+        "matrix_verified": matrix_backed,
         "evidence": [{"title": x.get("title"), "source": x.get("source"),
                       "source_id": x.get("source_id"), "chunk_id": x.get("chunk_id")}
                      for x in draw.get("results", [])],
         "gap_request": draw.get("gap_request"),
-        "note": "This is a knowledge coverage check, not proof that the business task itself is complete.",
+        "note": "Only durable Matrix-backed retrieval satisfies this check; fallback excerpts are continuity aids, not filing proof.",
     }
 
 
