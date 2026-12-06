@@ -403,6 +403,16 @@ CORE_AI_COMPONENTS = (
         "module_ref": "greenco_master_control.py",
         "capabilities": ["master_coordination", "authority_boundaries", "degraded_fallback"],
     },
+    {
+        "ai_id": "greenco-program-evolution-ai",
+        "working_as": "Monitors system performance and workflow continuity, records upgrade findings, maps network needs, and reports resource requirements to registered AI creators.",
+        "name": "GreenCo Program Evolution AI",
+        "role": "System observability, upgrade research planning, continuity assistance, and AI resource coordination",
+        "domain": "operations",
+        "version": "program-evolution-ai/0.1.0",
+        "module_ref": "program_evolution_ai.py",
+        "capabilities": ["performance_monitoring", "workflow_continuity", "upgrade_research_planning", "network_needs_assessment", "ai_resource_coordination", "unfinished_work_triage"],
+    },
 )
 
 
