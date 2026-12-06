@@ -3,6 +3,7 @@ import app
 import http.client
 import threading
 import unittest
+from pathlib import Path
 from http.server import ThreadingHTTPServer
 from urllib.request import urlopen
 from urllib.error import HTTPError
@@ -44,6 +45,13 @@ class ConciergeHTTPTests(unittest.TestCase):
         connection.close()
         return result
 
+    def test_owner_console_exposes_read_only_dead_letter_review(self):
+        html_path = Path(__file__).resolve().parents[1] / "owner-console.html"
+        html = html_path.read_text(encoding="utf-8")
+        self.assertIn('id="masterDeadLetters"', html)
+        self.assertIn('id="refreshDeadLetters"', html)
+        self.assertIn("Nothing is automatically retried or requeued", html)
+
     def test_admin_work_order_status_includes_worker_and_federation_capabilities(self):
         expected_queue = {"status_counts": {"queued": 0}, "oldest_pending_age_seconds": 0.0}
         worker_status = {
@@ -61,6 +69,7 @@ class ConciergeHTTPTests(unittest.TestCase):
             patch.object(app.coordinator_work_orders.PostgresWorkOrderStore, "runtime_status", return_value=runtime_status),
             patch.object(app.coordinator_work_orders.PostgresWorkOrderStore, "runtime_events", return_value=runtime_events),
             patch.object(app.coordinator_work_orders.PostgresWorkOrderStore, "recent_evolution_handoffs", return_value=[]),
+            patch.object(app.coordinator_work_orders.PostgresWorkOrderStore, "recent_dead_letter_work_orders", return_value=[]),
             patch.object(app.coordinator_work_orders, "capability_report", return_value=worker_status),
             patch.object(app.central_federation_worker, "capability_report", return_value=federation_status),
         ):
@@ -72,6 +81,7 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertEqual(result["coordinator_control"]["active"], app._COORDINATOR_WORKER_ENABLED.is_set())
         self.assertEqual(result["runtime_monitor"], runtime_status)
         self.assertEqual(result["recent_runtime_events"], runtime_events)
+        self.assertEqual(result["dead_letter_work_orders"], [])
         self.assertEqual(result["federation_worker"], federation_status)
 
     def test_research_task_status_reports_actual_worker_state(self):
