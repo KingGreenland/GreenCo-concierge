@@ -107,6 +107,15 @@ class KnowledgeCatalogTests(unittest.TestCase):
         self.assertTrue(result["verified"])
         cleanup.assert_called_once_with(limit=100, delete_verified=False)
 
+    def test_duplicate_cleanup_rejects_non_boolean_deletion_confirmation(self):
+        with self.assertRaises(ValueError):
+            catalog.cleanup_verified_duplicate_files(delete_verified="false")
+        with self.assertRaises(ValueError):
+            catalog.handle_operation({
+                "work_order_id": "invalid-cleanup-confirmation",
+                "payload": {"operation": "cleanup_verified_duplicate_files", "delete_verified": "false"},
+            })
+
     def test_scan_only_flags_hash_candidates_without_superseding_documents(self):
         from pathlib import Path
         import inspect
