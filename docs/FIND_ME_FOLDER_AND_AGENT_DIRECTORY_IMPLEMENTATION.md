@@ -10,7 +10,7 @@ The earlier repository work contains `docs/FIND_ME_DATABASE_AND_EMERGENCY_ACCEPT
 
 - `find_me/__init__.py`
 - `find_me/directory.py`
-- `find_me/profiles.py` (stable profiles for all 13 registered AIs)
+- `find_me/profiles.py` (stable profiles for all 15 registered AIs)
 - `find_me/runtime.py` (owner-opt-in startup registration gate, invoked from `app.py`)
 - `tests/test_greenco_find_me.py` (included in CI's `test_greenco_*.py` discovery pattern)
 
