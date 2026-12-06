@@ -148,18 +148,35 @@ def register_runtime_ai_status():
         import greenco_ai_registry
         greenco_ai_registry.register_core_components()
         component_modules = (
-            "greenco_conversation_ai",
-            "greenco_reasoning_core",
-            "greenco_conversation_blend",
-            "concierge_coordination_ai",
-            "greenco_master_control",
+            ("greenco_conversation_ai", "greenco-conversation-ai"),
+            ("greenco_reasoning_core", "greenco-reasoning-core"),
+            ("greenco_conversation_blend", "greenco-conversation-blend"),
+            ("concierge_coordination_ai", "greenco-coordination-ai"),
+            ("greenco_master_control", "greenco-master-control"),
         )
-        for module_name in component_modules:
+        _presence_service_id = os.environ.get("RENDER_SERVICE_ID") or os.environ.get("RENDER_SERVICE_NAME") or "greenco-local"
+        for module_name, ai_id in component_modules:
             try:
                 module = __import__(module_name)
                 module.self_report()
+                _registered_ai = greenco_ai_registry.get_ai(ai_id)
+                if _registered_ai:
+                    _status = _registered_ai.get("current_status") or {}
+                    greenco_ai_registry.start_presence_heartbeat(
+                        ai_id,
+                        service_id=_presence_service_id,
+                        current_location=module_name + " / loaded Concierge runtime",
+                        capabilities=_registered_ai.get("capabilities") or [],
+                        interval_seconds=120,
+                        activity_provider=lambda status=_status: {
+                            "current_activity": "AI module loaded and self-report verified; available for Concierge coordination",
+                            "active_work_order_id": "none",
+                            "availability": "available",
+                            "evolution_state": status.get("evolution_state", "unknown"),
+                        },
+                    )
             except Exception as exc:
-                print("GreenCo AI self-report unavailable for %s: %s" % (module_name, type(exc).__name__))
+                print("GreenCo AI self-report or presence unavailable for %s: %s" % (module_name, type(exc).__name__))
         service_name = os.environ.get("RENDER_SERVICE_NAME", "").strip()
         service_id = os.environ.get("RENDER_SERVICE_ID", "").strip()
         is_test_deployment = service_name == "greenco-concierge-evolution-test" or service_id == "srv-dc9j8jou01pc73a9sa10"
