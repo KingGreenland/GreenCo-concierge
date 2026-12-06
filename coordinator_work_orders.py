@@ -653,7 +653,7 @@ class CoordinatorWorker:
                 knowledge_context = execution_job.get("knowledge_context")
                 if isinstance(knowledge_context, dict):
                     gap_request = knowledge_context.get("gap_request")
-                    if isinstance(gap_request, dict):
+                    if isinstance(gap_request, dict) and "knowledge_draw_work_order" not in result:
                         result["knowledge_draw_work_order"] = _json_safe_object(
                             gap_request, "knowledge draw work order"
                         )
