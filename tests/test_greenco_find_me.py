@@ -2,7 +2,7 @@ import os
 import unittest
 from unittest.mock import patch
 
-from find_me import directory, profiles
+from find_me import directory, profiles, runtime
 from greenco_ai_knowledge_draw_points import AGENT_DRAW_POINTS
 
 
@@ -67,6 +67,42 @@ class FindMeProfileTests(unittest.TestCase):
         self.assertEqual(args["role_name"], "Librarian")
         self.assertEqual(args["module_ref"], "librarian_orchestrator.py")
         self.assertIn("knowledge_retrieval", args["declared_capabilities"])
+
+    def test_runtime_registration_is_disabled_without_owner_opt_in(self):
+        with patch("find_me.runtime.register_known_agent") as register:
+            result = runtime.register_runtime_agents({
+                "GREENCO_FIND_ME_REGISTRATION_ENABLED": "false",
+            })
+        self.assertEqual(result["status"], "disabled")
+        register.assert_not_called()
+
+    def test_runtime_registration_requires_dedicated_database_and_approved_metadata(self):
+        with patch("find_me.runtime.directory.configuration_status",
+                   return_value={"configured": False, "reason": "not configured"}):
+            result = runtime.register_runtime_agents({
+                "GREENCO_FIND_ME_REGISTRATION_ENABLED": "true",
+                "RENDER_SERVICE_ID": "srv-test",
+                "GREENCO_FIND_ME_TENANT_SCOPE": "greenco-test",
+                "GREENCO_FIND_ME_APPROVED_CHANNEL_ID": "approved-channel",
+            })
+        self.assertEqual(result["status"], "not_configured")
+        self.assertEqual(result["registered"], 0)
+
+    def test_runtime_registration_registers_all_13_only_after_explicit_gates(self):
+        env = {
+            "GREENCO_FIND_ME_REGISTRATION_ENABLED": "true",
+            "RENDER_SERVICE_ID": "srv-test",
+            "GREENCO_FIND_ME_TENANT_SCOPE": "greenco-test",
+            "GREENCO_FIND_ME_APPROVED_CHANNEL_ID": "approved-channel",
+        }
+        with patch("find_me.runtime.directory.configuration_status",
+                   return_value={"configured": True}), \
+             patch("find_me.runtime.register_known_agent") as register:
+            result = runtime.register_runtime_agents(env)
+        self.assertEqual(result["status"], "registered")
+        self.assertEqual(result["registered"], 13)
+        self.assertEqual(register.call_count, 13)
+        self.assertEqual(result["presence"], "registration_only_no_heartbeat_or_contact_proven")
 
     def test_unknown_ai_identity_is_not_registered(self):
         with patch("find_me.profiles.register_agent") as register:
