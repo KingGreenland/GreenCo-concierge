@@ -74,6 +74,26 @@ class SharedKnowledgeClientTests(unittest.TestCase):
         self.assertEqual(result["authority"], "reference_only")
         self.assertLessEqual(len(result["results"][0]["excerpt"]), 1200)
 
+    def test_authenticated_cross_agent_context_can_be_reused_with_provenance(self):
+        raw_context = {
+            "ai_id": "greenco-master-concierge",
+            "knowledge_state": "drawn",
+            "retrieval_mode": "postgres_full_text",
+            "authority": "reference_only",
+            "results": [{"title": "Shared guide", "source": "guide.md", "excerpt": "Shared reference."}],
+        }
+        with patch.object(client, "_context_key", return_value="test-secret"):
+            supplied = {"shared_knowledge_context": client._sign_context(raw_context)}
+            with patch.object(client, "retrieve_for_domain") as retrieve:
+                result = client.context_for_module(
+                    "research", "Reason about this request", payload=supplied,
+                    allow_cross_agent_context=True,
+                )
+        retrieve.assert_not_called()
+        self.assertEqual(result["ai_id"], "greenco-reasoning-core")
+        self.assertEqual(result["source_ai_id"], "greenco-master-concierge")
+        self.assertEqual(result["results"][0]["title"], "Shared guide")
+
     def test_context_for_module_rejects_unsigned_user_supplied_context(self):
         untrusted = {
             "shared_knowledge_context": {
