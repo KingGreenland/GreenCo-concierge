@@ -1,6 +1,29 @@
 # GreenCo AI Librarian Automation
 
-Status: Librarian automation is merged into `feature/concierge-evolution-coordinator` and deployed to the isolated Render test service. Runtime heartbeat/recovery monitor is proposed on `feature/coordinator-runtime-heartbeat-checkpoint-v1` and awaiting exact-head CI.
+Status: Librarian automation and the coordinator heartbeat/recovery monitor are merged into `feature/concierge-evolution-coordinator`. The monitor was deployed to the Render test service and the web process passed its internal `/health` check. The test service was then suspended because Render configuration showed public internet access (`0.0.0.0/0` and enabled public subdomain), contrary to the owner's no-public-deployment instruction. The corrected Librarian completion-handoff serialization is merged at `6fb47bc29ea3352e9c6eb04a723562f5c1ac0d18`; CI passed on that exact commit. The correction has not been deployed because the test service must first be made private.
+
+## Latest full-system test checkpoint — 2026-12-06
+
+### Source and CI
+- Development branch head: `6fb47bc29ea3352e9c6eb04a723562f5c1ac0d18`.
+- Corrected a real worker defect: Librarian enqueue results contain database timestamps, which were not JSON-serializable when embedded in a parent work-order result. The coordinator now normalizes the metadata before JSONB persistence.
+- Added a PostgreSQL regression assertion that the parent work order completes and the Librarian follow-up is durably queued with a string timestamp.
+- GitHub Actions on the exact development commit: 923 regression/security tests passed; Conversation AI tests passed; PostgreSQL acceptance workflow passed, including coordinator capability matching and 10 member acceptance scenarios.
+- The disposable CI database also exercised the knowledge bootstrap: 7/7 AI draw-point smoke cases passed, 21/21 subject retrieval smoke cases passed, 2 synthetic documents and 4 chunks were indexed, and 21 research tasks were queued. These are CI fixtures, not proof that the live Render database contains the same knowledge corpus. External ingestion remained disabled.
+
+### Render runtime and access boundary
+- Render test service `greenco-concierge-evolution-test` deployed commit `e88ede9356794ef76cecf8b6a7857f4a8497a196` (pre-fix commit), started version 0.8.11, and received an internal `GET /health` response of 200. The health handler's readiness condition requires application-side PostgreSQL connectivity, AI registry presence, and a successful registry self-report.
+- No `GreenCo coordinator runtime monitor started` log or durable worker heartbeat was observed. The control loop started, but worker runtime/heartbeat and interruption recovery are not verified. The worker-enable environment variable exists; its value is not exposed by the Render environment-name listing.
+- Direct read-only SQL from the hosted management connection is blocked by the database's empty external IP allowlist. Preserve this restriction; do not open the database to all IPs. Application-side connectivity was observed through the successful health check.
+- The Render test service was suspended after discovering its public IP allowlist was `0.0.0.0/0` and its public subdomain was enabled. It is no longer serving traffic. No production service was changed. The existing `greenco-concierge` and `greenco-ghost-space` resources also have public access configured and require a separate owner decision if they are to be taken offline.
+- The corrected commit `6fb47bc29ea3352e9c6eb04a723562f5c1ac0d18` is merged to the development branch but is not deployed. No public deployment was made for the correction.
+
+### Remaining verification gates
+- Make the test environment private (private service or restrictive approved IP allowlist) before resuming it.
+- Configure and verify owner Google OIDC settings; without the required OAuth client, redirect URI, owner allowlist and session secret, admin authentication fails closed. Do not bypass authentication for testing.
+- After private deployment, verify an authenticated admin status read, coordinator heartbeat, controlled synthetic work-order completion, retry/dead-letter handling, stale-worker recovery, and Librarian indexing/retrieval against the actual Render database.
+- Run a real Concierge chat round-trip and browser smoke suite against the private test deployment. CI conversation tests are not a live user chat verification.
+- Keep external research, payment processing, customer intake, model spending, production deployment and money movement disabled until their independent gates pass.
 
 ## Intended workflow
 
@@ -46,4 +69,4 @@ Status: Librarian automation is merged into `feature/concierge-evolution-coordin
 
 ## Current known gaps
 
-The coordinator work-order completion path now queues an asynchronous Librarian evidence draw for non-knowledge work orders. Direct chat turns and business-task completion paths outside the coordinator work-order queue are not yet proven to be wired. The coordinator worker must be running for queued operations to execute. The test-service enable flag is set, but the authenticated runtime status endpoint has not yet been read back in this session. The external research adapter is not implemented. Production remains unchanged.
+The coordinator work-order completion path queues an asynchronous Librarian evidence draw for non-knowledge work orders; a JSON serialization defect in that handoff was fixed and its PostgreSQL acceptance test now passes. Direct chat turns and business-task completion paths outside the coordinator work-order queue are not yet proven to be wired. The coordinator worker has not been observed running or heartbeating. The test service is suspended pending private-access configuration. The authenticated runtime status endpoint and actual Render-database indexing have not been verified. The external research adapter is not implemented. Production source and service remain unchanged.
