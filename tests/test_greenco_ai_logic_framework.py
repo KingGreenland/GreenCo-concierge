@@ -1,4 +1,5 @@
 import unittest
+from datetime import datetime, timezone
 
 import greenco_ai_logic_framework as framework
 import greenco_ai_knowledge_draw_points as draw
@@ -57,6 +58,52 @@ class UniversalAILogicFrameworkTests(unittest.TestCase):
             return "unchanged"
 
         self.assertEqual(sample(), "unchanged")
+
+    def test_emergency_procedure_marker_is_inactive_for_every_registered_ai(self):
+        for ai_id in draw.AGENT_DRAW_POINTS:
+            marker = framework.build_operating_contract(ai_id)["emergency_procedure_marker"]
+            self.assertEqual(marker["state"], "INACTIVE")
+            self.assertEqual(marker["marker"], "EMERGENCY_PROCEDURES_INACTIVE")
+            self.assertFalse(marker["visible_marker"])
+
+    def test_emergency_marker_activates_only_with_complete_fresh_evidence(self):
+        now = datetime.now(timezone.utc).isoformat()
+        record = {
+            "incident_id": "incident-test-001",
+            "trigger_code": "SITE_DOWNING_CRITICAL",
+            "evidence_reference": "test-telemetry:matrix-routing-down",
+            "activation_timestamp": now,
+            "evidence_observed_at": now,
+            "incident_commander": "greenco-master-concierge",
+        }
+        for ai_id in draw.AGENT_DRAW_POINTS:
+            contract = framework.activate_critical_incident(ai_id, record)
+            marker = contract["emergency_procedure_marker"]
+            self.assertEqual(marker["state"], "ACTIVE")
+            self.assertEqual(marker["marker"], "EMERGENCY_PROCEDURES_ACTIVE")
+            self.assertTrue(marker["visible_marker"])
+            self.assertEqual(contract["activation_record"]["incident_id"], "incident-test-001")
+
+    def test_emergency_activation_rejects_incomplete_wrong_or_stale_records(self):
+        now = datetime.now(timezone.utc).isoformat()
+        complete = {
+            "incident_id": "incident-test-002",
+            "trigger_code": "SITE_DOWNING_CRITICAL",
+            "evidence_reference": "test-telemetry",
+            "activation_timestamp": now,
+            "evidence_observed_at": now,
+            "incident_commander": "greenco-master-concierge",
+        }
+        incomplete = dict(complete)
+        incomplete.pop("incident_commander")
+        with self.assertRaisesRegex(ValueError, "incomplete"):
+            framework.activate_critical_incident("greenco-master-concierge", incomplete)
+        wrong_trigger = dict(complete, trigger_code="ROUTINE_MAINTENANCE")
+        with self.assertRaisesRegex(ValueError, "recognized critical trigger"):
+            framework.activate_critical_incident("greenco-master-concierge", wrong_trigger)
+        stale = dict(complete, evidence_observed_at="2020-01-01T00:00:00+00:00")
+        with self.assertRaisesRegex(ValueError, "stale or future-dated"):
+            framework.activate_critical_incident("greenco-master-concierge", stale)
 
     def test_contract_is_detached_from_global_profile(self):
         contract = framework.build_operating_contract("greenco-master-concierge")
