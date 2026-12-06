@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - feature/concierge-evolution-coordinator
+      - feature/knowledge-matrix-business-kjv-2026-12-06
   pull_request:
     branches:
       - feature/concierge-evolution-coordinator
