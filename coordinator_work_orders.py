@@ -624,7 +624,7 @@ class CoordinatorWorker:
                         execution_job["payload"] = dict(payload)
                         execution_job["payload"]["shared_knowledge_context"] = execution_job["knowledge_context"]
                     except Exception as exc:
-                        execution_job["knowledge_context"] = {
+                        unavailable_context = {
                             "knowledge_state": "unavailable",
                             "retrieval_mode": "client_error",
                             "results": [],
@@ -632,6 +632,12 @@ class CoordinatorWorker:
                             "authority": "reference_only",
                             "error_code": type(exc).__name__,
                         }
+                        execution_job["knowledge_context"] = unavailable_context
+                        # Preserve the same failure-safe context for adapters that
+                        # consume the shared payload contract rather than the top-level
+                        # convenience field.
+                        execution_job["payload"] = dict(payload)
+                        execution_job["payload"]["shared_knowledge_context"] = unavailable_context
 
                 # Adapter must return a structured evidence-bearing result; no shell/eval path exists.
                 result = handler(execution_job)
@@ -641,6 +647,16 @@ class CoordinatorWorker:
                 # once at the durable completion boundary so valid work is not retried
                 # merely because a nested result is not natively JSON serializable.
                 result = _json_safe_object(result, "adapter result")
+                # Persist only the bounded Librarian gap-work-order receipt, not the
+                # retrieved excerpts. This makes the knowledge handoff auditable from
+                # the completed parent work order without duplicating source content.
+                knowledge_context = execution_job.get("knowledge_context")
+                if isinstance(knowledge_context, dict):
+                    gap_request = knowledge_context.get("gap_request")
+                    if isinstance(gap_request, dict):
+                        result["knowledge_draw_work_order"] = _json_safe_object(
+                            gap_request, "knowledge draw work order"
+                        )
                 # Additional post-task knowledge work is opt-in. The preflight draw
                 # above already supplied direct context and queued a gap when absent;
                 # avoid flooding the Librarian queue with duplicate completion draws.
