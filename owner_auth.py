@@ -166,6 +166,12 @@ def exchange_and_verify(code, expected_nonce):
     )
     if claims.get("nonce") != expected_nonce:
         raise ValueError("Google sign-in nonce did not match")
+    # login_url requests max_age=300; enforce the provider's signed auth_time
+    # claim instead of assuming that a fresh local session means fresh login.
+    auth_time = claims.get("auth_time")
+    current_time = int(time.time())
+    if type(auth_time) is not int or auth_time > current_time + 60 or current_time - auth_time > 300:
+        raise ValueError("Google sign-in did not satisfy the recent-authentication requirement")
     email = str(claims.get("email", "")).strip().lower()
     if claims.get("email_verified") is not True or email not in allowed_emails():
         raise PermissionError("This Google account is not an authorized GreenCo owner")
