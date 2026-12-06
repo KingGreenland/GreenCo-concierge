@@ -42,27 +42,27 @@ class ConciergeHTTPTests(unittest.TestCase):
         data = json.loads(body)
         self.assertEqual(status, 200)
         self.assertGreaterEqual(data["uptime_seconds"], 0)
-        self.assertTrue(data["capabilities"]["dashboard"])
-        self.assertTrue(data["capabilities"]["live_process_health"])
-        self.assertFalse(data["capabilities"]["authentication"])
-        self.assertFalse(data["capabilities"]["persistent_storage"])
-        self.assertFalse(data["capabilities"]["ai_concierge_agent"])
-        self.assertFalse(data["capabilities"]["task_management"])
+        self.assertTrue(data["capabilities"]["website"])
+        self.assertTrue(data["capabilities"]["responsive_navigation"])
+        self.assertIn("owner_authentication", data["capabilities"])
+        self.assertFalse(data["capabilities"]["ai_agent_runtime"])
+        self.assertFalse(data["capabilities"]["inquiry_storage"])
+        self.assertFalse(data["capabilities"]["task_orchestration"])
         self.assertEqual(headers.get("Cache-Control"), "no-store")
 
-    def test_dashboard_is_served_and_warns_against_confidential_data(self):
+    def test_homepage_is_served_and_marks_demo_features_as_local(self):
         status, headers, body = self.get("/")
         page = body.decode("utf-8")
         self.assertEqual(status, 200)
-        self.assertIn("GreenCo Concierge", page)
-        self.assertIn("Do not enter confidential information", page)
-        self.assertIn("/api/status", page)
+        self.assertIn("GreenCo", page)
+        self.assertIn("local preview", page)
+        self.assertIn("not published", page)
         self.assertIn("text/html", headers.get("Content-Type", ""))
 
     def test_index_alias_serves_dashboard(self):
         status, _, body = self.get("/index.html")
         self.assertEqual(status, 200)
-        self.assertIn(b"Foundation dashboard", body)
+        self.assertIn(b"Discover. Connect. Create.", body)
 
     def test_huggingface_shortcut_redirects_to_profile(self):
         connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
@@ -119,7 +119,7 @@ class ConciergeHTTPTests(unittest.TestCase):
         with self.assertRaises(HTTPError) as error:
             urlopen(self.base_url + "/not-a-route", timeout=3)
         self.assertEqual(error.exception.code, 404)
-        self.assertEqual(json.loads(error.exception.read())["error"], "not found")
+        self.assertEqual(error.exception.read().decode("utf-8"), "Page not found")
 
 
 if __name__ == "__main__":
