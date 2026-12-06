@@ -61,9 +61,9 @@ class FixCodingAITests(unittest.TestCase):
         result = fix_coding_ai.review_project({
             "title": "Two-file project",
             "files": [
-                {"path": "src/main.py", "source": "def run():\\n    pass\\n"},
+                {"path": "src/main.py", "source": "def run():\n    pass\n"},
                 {"path": "config/settings.json", "source": "{bad json}"},
-                {"path": "pyproject.toml", "source": "[project]\\nname = 'greenco'\\n"},
+                {"path": "pyproject.toml", "source": "[project]\nname = 'greenco'\n"},
             ],
         })
         self.assertEqual(result["file_count"], 3)
