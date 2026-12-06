@@ -170,3 +170,11 @@ At the start of future GreenCo Concierge development sessions:
 - Added `tests/test_cross_specialization.py` covering successful alignment, compatibility checks, tested-package requirement, policy/permission injection rejection, duplicate capability rejection and audit digest serialization.
 - This is a source-level preparation module, not an active Librarian download pipeline or live AI cross-training service. The verified release audit still reports no specialist-agent runtime/registry. No live agent was changed, no Render service was modified, and no paid resource was used.
 - Next gate: exact-head CI test and CodeQL results; then connect this preparation contract to persistent Librarian package storage and the real specialist registry, with a short task-specific validation suite before a candidate can be promoted.
+
+
+### 2026-12-06 — Persistent cross-specialization staging bridge
+- Added PostgreSQL tables for registered specialist profiles, Librarian capability packages with explicit pending/approved/rejected state, and immutable candidate history.
+- Added `cross_specialization_store.py`: package registration defaults to pending; owner/reviewer approval is an explicit separate action; staging retrieves only approved package versions, requires an active registered specialist, verifies SHA-256 integrity, aligns package capabilities with the specialist's current evolved version, and persists a candidate record.
+- Added store tests. The full regression workflow passed on exact source commit `73ab4ed2252b8b02593caa4ba3f2a66c33bb2169`. CodeQL was still running at the last status check.
+- No specialist profile was fabricated or seeded because no real agent IDs/runtime inventory are verified. No candidate was promoted; no live model was trained; no Render deployment or paid resource was initiated.
+- Remaining gate: complete CodeQL; connect a real Librarian ingestion/source and protected approval surface; register verified runtime IDs; then add model-specific short validation tasks and only promote candidates after passing those checks.
