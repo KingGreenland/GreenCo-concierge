@@ -566,6 +566,99 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         parsed = urlparse(self.path)
         path = parsed.path.rstrip("/") or "/"
+        if path == "/api/admin/emergency/activate":
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            payload = self.read_json(8000)
+            allowed = {"title", "scope", "evidence_refs", "idempotency_key", "confirmation", "severity"}
+            if not isinstance(payload, dict) or set(payload) - allowed:
+                self.json_response(400, {"error": "Send only title, scope, evidence_refs, idempotency_key, confirmation, and severity."})
+                return
+            try:
+                import coordinator_incident_recorder
+                incident = coordinator_incident_recorder.activate_critical_incident(
+                    title=payload.get("title", ""),
+                    scope=payload.get("scope", {}),
+                    evidence_refs=payload.get("evidence_refs", []),
+                    declared_by=self.authenticated_email() or "authorized-owner",
+                    idempotency_key=payload.get("idempotency_key", ""),
+                    confirmation=payload.get("confirmation", ""),
+                    severity=payload.get("severity", "critical"),
+                )
+                self.json_response(202, {
+                    "incident": incident,
+                    "activation": "explicit_owner_command",
+                    "routine_work_order_queue_used": False,
+                    "specialist_commands_require_individual_acknowledgements": True,
+                })
+            except coordinator_incident_recorder.IncidentRecorderError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception:
+                self.json_response(503, {"error": "Critical-incident activation could not be recorded"})
+            return
+        if path == "/api/admin/emergency/clearance":
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            payload = self.read_json(8000)
+            allowed = {"incident_id", "action_id", "authorized_role", "target_scope",
+                       "preconditions", "expected_effect", "stop_threshold",
+                       "rollback_or_recovery", "evidence_reference", "idempotency_key"}
+            if not isinstance(payload, dict) or set(payload) - allowed:
+                self.json_response(400, {"error": "Unsupported emergency-clearance fields."})
+                return
+            try:
+                import coordinator_incident_recorder
+                result = coordinator_incident_recorder.issue_clearance(
+                    incident_id=payload.get("incident_id", ""),
+                    action_id=payload.get("action_id", ""),
+                    authorized_role=payload.get("authorized_role", ""),
+                    target_scope=payload.get("target_scope", {}),
+                    preconditions=payload.get("preconditions", ""),
+                    expected_effect=payload.get("expected_effect", ""),
+                    stop_threshold=payload.get("stop_threshold", ""),
+                    rollback_or_recovery=payload.get("rollback_or_recovery", ""),
+                    evidence_reference=payload.get("evidence_reference", ""),
+                    issued_by=self.authenticated_email() or "authorized-owner",
+                    idempotency_key=payload.get("idempotency_key", ""),
+                )
+                self.json_response(200, result)
+            except coordinator_incident_recorder.IncidentRecorderError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception:
+                self.json_response(503, {"error": "Emergency clearance could not be recorded"})
+            return
+        if path == "/api/admin/emergency/stand-down":
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            payload = self.read_json(10000)
+            if not isinstance(payload, dict) or set(payload) - {"incident_id", "final_report"}:
+                self.json_response(400, {"error": "Send only incident_id and final_report."})
+                return
+            try:
+                import coordinator_incident_recorder
+                result = coordinator_incident_recorder.stand_down_incident(
+                    incident_id=payload.get("incident_id", ""),
+                    final_report=payload.get("final_report", {}),
+                    closed_by=self.authenticated_email() or "authorized-owner",
+                )
+                self.json_response(200, {"incident": result})
+            except coordinator_incident_recorder.IncidentRecorderError as exc:
+                self.json_response(409, {"error": str(exc)})
+            except Exception:
+                self.json_response(503, {"error": "Incident stand-down could not be recorded"})
+            return
         if path == "/api/admin/founder-control":
             if not self.same_origin_request():
                 self.json_response(403, {"error": "Cross-origin request rejected"})
@@ -578,6 +671,32 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(200, founder_runtime_guard.get_status())
             except Exception:
                 self.json_response(503, {"error": "Founder control state is unavailable; execution remains fail-closed"})
+            return
+        incident_match = re.fullmatch(r"/api/admin/emergency/incidents/([0-9a-fA-F-]{36})", path)
+        if path == "/api/admin/emergency/incidents" or incident_match:
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            try:
+                import coordinator_incident_recorder
+                if incident_match:
+                    result = coordinator_incident_recorder.get_incident(incident_match.group(1))
+                    if result is None:
+                        self.json_response(404, {"error": "Incident not found"})
+                    else:
+                        self.json_response(200, result)
+                else:
+                    self.json_response(200, {
+                        "incidents": coordinator_incident_recorder.list_incidents(),
+                        "activation_is_explicit_only": True,
+                    })
+            except coordinator_incident_recorder.IncidentRecorderError as exc:
+                self.json_response(503, {"error": str(exc)})
+            except Exception:
+                self.json_response(503, {"error": "Critical-incident recorder is unavailable"})
             return
         if path == "/api/admin/ai-status":
             if not self.same_origin_request():
