@@ -9,6 +9,7 @@
 | Open Discovery monitoring handoff | Library Markdown `Open_Discovery_Initiative_AI_Monitoring_Handoff.md` (file ID `file_000000009d0481f5a0ebd4b71c17da1c`) | `knowledge/inbox/open-discovery-ai-monitoring-handoff-2026-10-16.md` | Staged; PostgreSQL import pending |
 | Open Discovery recovery and outreach brief | Library Markdown `Open_Discovery_Initiative_Recovery_and_Outreach.md` (file ID `file_00000000d76481f8a1766a94d453d8df`) | `knowledge/inbox/open-discovery-recovery-and-outreach-2026-10-16.md` | Staged; PostgreSQL import pending |
 | Open Discovery homepage markup snapshot | Library file `Pasted markdown.md` (file ID `file_00000000eb5481f59b11db2d8fc3df57`) | `knowledge/inbox/open-discovery-homepage-draft-markup.md` | Staged; PostgreSQL import pending |
+| Open Discovery monitoring log template | Library JSONL `Open_Discovery_Initiative_Monitoring_Log_Template.jsonl` (file ID `file_00000000d84481f493f3c556b7fc5ae9`) | `knowledge/inbox/open-discovery-monitoring-log-template.md` | Converted to indexer-supported Markdown; staged; PostgreSQL import pending |
 | Concierge preview HTML | Library file `greenco-concierge-preview.html` (file ID `file_000000003d4482129001012d0d6bcfd9`) | `design-archive/greenco-concierge-preview-2026-12-02.html` | Archived as source artifact; HTML is not currently an indexer-supported Matrix document type |
 
 ## Duplicate candidates and exclusions
@@ -22,3 +23,17 @@
 ## Important status
 
 All listed knowledge documents are committed to the development branch inbox and will be discovered by the recursive `knowledge/` indexer. This does not mean they are already stored in PostgreSQL. Live ingestion remains blocked until the development database identity and separation from production are independently verified.
+
+
+## Additional temporary artifacts reviewed and accounted for
+
+- `Open_Discovery_Initiative_AI_Monitoring_Handoff_Package.zip` (Library file ID `file_00000000eaa8820e9b5e8d0cdbe039a1`) contains the already-staged monitoring handoff Markdown and the monitoring JSONL template. It is a package duplicate, not a second knowledge source; its two contents are represented once in the canonical inbox.
+- `greenco-browser-e2e-report-latest.zip` (Library file ID `file_0000000048188212ad1f1fa376768bd4`) is retained as QA evidence, not ingested as reference knowledge. Its report records 22 routes (19 returned 200, two returned 401 for protected routes, and one returned 503), 94 link checks (77 internal 200, three internal 503, one 401, and 13 external links intentionally not followed), 18 control scans across 390/768/1440-pixel viewports, and zero JavaScript errors. A disposable signup/login/preferences/project-delete flow passed; outbound network was blocked and external actions were not invoked. The 503s included `/auth/login` and `/business-development`; these remain application follow-ups.
+- `GreenCo-Development-Access-App.zip`, `greenco-concierge.zip`, `greenco-concierge-preview.html`, and the two concierge preview PNGs are application/source or visual artifacts. They remain Library/source artifacts and are not indexed as factual knowledge.
+- The monitoring handoff ZIP and browser E2E ZIP are not treated as additional independent knowledge documents.
+
+## Scope boundaries and still-missing material
+
+- The Library search did not locate a complete King James Version Bible text. The KJV morality-reference requirement remains an acquisition and verification task; no incomplete excerpt is to be labeled a complete Bible.
+- The Unified Frequency–Energy manuscript/publication kit, Pennsylvania property-tax research, and *The Evolution of Creation* manuscript remain separate research/writing projects. They are not silently merged into the GreenCo/ODI operating corpus in this temporary-transfer batch. Their Library originals remain preserved.
+- No item in this manifest is counted as stored in PostgreSQL until the Matrix importer returns a matching hash/chunk receipt and a read-back check.
