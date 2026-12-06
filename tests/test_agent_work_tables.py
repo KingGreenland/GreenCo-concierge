@@ -72,7 +72,7 @@ class AgentWorkTableTests(unittest.TestCase):
         table = work_tables.ensure_agent_work_table("greenco-librarian")
         sql = "\n".join(statement for statement, _ in self.connection.statements)
         self.assertIn('CREATE TABLE IF NOT EXISTS "' + table + '"', sql)
-        self.assertIn(table + "_status_idx", sql)
+        self.assertIn("idx_" + table[-42:] + "_status", sql)
 
     def test_assignment_lifecycle_records_metadata_and_receipt_without_payload_copy(self):
         work_id = "11111111-1111-4111-8111-111111111111"
