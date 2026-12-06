@@ -73,3 +73,7 @@ The Concierge issues real-time, scoped clearances and proceed/hold commands for 
 Only the specific action outside that catalog—or requiring new privilege, protected mutation, destructive effect, uncertain write outcome, or unapproved cost—is held for the required approval. Safe parallel work continues. Emergency mode never grants IAM permissions, weakens tenant isolation, exposes secrets, or overrides data-integrity safeguards.
 
 Stand-down requires verified Matrix routing and retrieval, durable persistence, reconciled receipts, accounted incomplete scans and pending records, preserved provenance, tenant-boundary checks, independent QA acceptance, Operations stability, and a final Concierge incident report.
+
+## Direct emergency command path
+
+For a Matrix/Librarian SITE_DOWNING_CRITICAL event, Concierge bypasses routine work-order protocols on the activation and command path. It establishes a direct authenticated command link to all six specialist roles and activates them concurrently. No routine work-order creation, queue, assignment approval, or handoff cycle may delay activation. Specialists acknowledge directly and log work in their own work tables; a shared incident timeline records commands and evidence but does not gate execution. Pre-approved actions proceed immediately after their preconditions are verified. Only the specific action outside the approved emergency catalog is held for required approval; safe parallel work continues.
