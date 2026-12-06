@@ -861,9 +861,12 @@ def build_default_adapters() -> dict[str, Callable[[dict], dict]]:
         import greenco_master_control
         packet = payload.get("packet")
         context = greenco_evolution_handoff.concierge_context(packet)
-        management = greenco_master_control.review_evolution_handoff(
-            packet, knowledge_context=job.get("knowledge_context")
-        )
+        if isinstance(job.get("knowledge_context"), dict):
+            management = greenco_master_control.review_evolution_handoff(
+                packet, knowledge_context=job["knowledge_context"]
+            )
+        else:
+            management = greenco_master_control.review_evolution_handoff(packet)
         return {
             "verified": True,
             "completion_kind": "master_directed_evolution_specialist_routing",
