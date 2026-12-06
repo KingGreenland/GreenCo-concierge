@@ -1402,7 +1402,7 @@ class ConciergeHTTPTests(unittest.TestCase):
             urlopen(self.base_url + "/not-a-route", timeout=3)
         self.assertEqual(error.exception.code, 404)
         self.assertEqual(error.exception.read().decode("utf-8"), "Page not found")
-\n
+
     def test_owner_can_explicitly_activate_critical_incident(self):
         expected = {
             "incident": {"incident_id":"00000000-0000-4000-8000-000000000001","status":"active"},
