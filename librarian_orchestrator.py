@@ -236,6 +236,15 @@ def file_pending_agent_notes(*, limit: int = 500) -> dict:
                     note_type=note["note_type"], note_text=note["note_text"],
                     evidence=note.get("evidence") or {},
                 )
+                # A note may leave the retryable outbox only after an explicit,
+                # matching durable Matrix receipt. A truthy status alone is not proof.
+                if (not isinstance(receipt, dict)
+                        or receipt.get("verified") is not True
+                        or receipt.get("note_id") != note["note_id"]
+                        or receipt.get("status") not in {"pending_review", "quarantined"}):
+                    raise LibrarianRequestError(
+                        "Matrix staging did not return a matching verified durable receipt."
+                    )
                 outbox_status = "quarantined" if receipt["status"] == "quarantined" else "filed"
                 ai_workspace_manager.mark_note_filed(note["note_id"], status=outbox_status)
                 report["notes_staged"] += 1
