@@ -915,3 +915,17 @@ This section supersedes any older status statements elsewhere in this document t
 - No merge, Render deploy, live database migration, public release, spending, provider activation, or payment change was performed.
 
 - Follow-up hardening: preserve any adapter-supplied knowledge receipt instead of overwriting it, and clean up the Librarian child work order created by the disposable PostgreSQL integration test.
+
+
+
+### 2026-12-06 — Librarian routing and Matrix filing recovery
+- Created isolated development branch `feature/librarian-routing-reconciliation-2026-12-06` from adaptive workspace revision `c142d93a4d137aa2573eca3b41c938cdc730b874`.
+- Fixed the fallback-routing defect: a local Markdown fallback hit no longer counts as verified Matrix knowledge; it queues an idempotent Librarian filing/reconciliation request. Task knowledge acceptance now requires a PostgreSQL Matrix-backed result.
+- Corrected ingestion accounting to distinguish created/reused documents and chunks, and added post-write verification of SHA-256, character count and exact chunk count before issuing a successful receipt.
+- Corrected catalog scan handling for files over 25 MB and capped scans: file size uses filesystem metadata, and truncated scans do not mark unscanned files as missing.
+- Recovered three accessible prior Library documents into `knowledge/inbox/`: GreenCo investor proposal, GreenCo preliminary financial plan, and Open Discovery AI monitoring handoff. They are staged source documents for the recursive Matrix indexer, not yet written to PostgreSQL.
+- The investor proposal PDF and DOCX share a title but their extracted text did not match exactly; only the PDF-derived text was staged. The DOCX remains a duplicate candidate pending comparison, not a confirmed exact duplicate.
+- Added `knowledge/inbox/librarian-routing-and-recovery-audit-2026-12-06.md` with route tracing, historical backlog/failure snapshots, known CI failure families, recovered-file provenance, and prioritized missing pieces.
+- Historical logs show variable backlogs: a 03:07 UTC Evolver sample reported 198 Librarian items queued, 14 retry-wait work orders and 1 dead-letter; later 05:51–05:53 UTC system-monitor samples reported about 27–29 queued, 2 retry, 16 dead-letter and degraded health. The recovery checklist also recorded an earlier Librarian queue estimate of 378. These are historical snapshots, not current counts or per-item root causes.
+- Per-item queue failure details remain unverified because the Render SQL query path is blocked by the empty external IP allowlist and the sole listed database has not been proven isolated from production. No database writes, queue mutations, deployment, merge, production change, public test, or paid action was performed.
+- Validation pending: exact-head GitHub Actions, disposable PostgreSQL ingestion/retrieval tests, safe database identity confirmation, and read-back reconciliation. Do not mark the recovery complete until these gates pass.
