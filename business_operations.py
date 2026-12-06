@@ -234,7 +234,7 @@ def create_project(member_id, data):
             project_id, workspace["workspace_id"], owner_id, clean["title"],
             clean["description"], clean["objectives"], clean["current_workflow"],
             clean["existing_systems"], clean["constraints"],
-            json.dumps(clean["requested_capabilities"]), json.dumps(development_plan),
+            json.dumps(clean["requested_capabilities"]), json.dumps(development_plan, default=str),
         )).fetchone()
         conn.execute("""
             INSERT INTO business_project_events(project_id, actor_member_id, event_type, details)
