@@ -10,7 +10,7 @@ class WorkspaceCapacityPolicyTests(unittest.TestCase):
             "available": True, "fresh": True, "health_state": "healthy",
             "database_latency_ms": 80, "http_latency_p95_ms": 180,
             "queued_work_orders": 0, "processing_work_orders": 0,
-            "dead_letter_work_orders": 0, "avg_queue_wait_seconds": 0,
+            "dead_letter_work_orders": 0, "avg_queue_wait_seconds": 0, "http_error_rate": 0.0,
         }
         data.update(overrides)
         return data
@@ -39,6 +39,7 @@ class WorkspaceCapacityPolicyTests(unittest.TestCase):
             self.healthy(queued_work_orders=100, avg_queue_wait_seconds=900, database_latency_ms=700),
             self.healthy(queued_work_orders=100, avg_queue_wait_seconds=900, health_state="degraded"),
             self.healthy(queued_work_orders=100, avg_queue_wait_seconds=900, dead_letter_work_orders=1),
+            self.healthy(queued_work_orders=100, avg_queue_wait_seconds=900, http_error_rate=0.08),
         ):
             result = manager.decide_capacity(metrics, current_concurrency=3)
             self.assertEqual(result["decision"], "scale_down")
@@ -54,6 +55,21 @@ class WorkspaceCapacityPolicyTests(unittest.TestCase):
         result = manager.decide_capacity(self.healthy(processing_work_orders=1), current_concurrency=3,
                                          low_load_seconds=3600)
         self.assertEqual(result["decision"], "hold")
+
+    def test_http_error_rate_above_two_percent_blocks_scale_up(self):
+        result = manager.decide_capacity(self.healthy(
+            queued_work_orders=25, avg_queue_wait_seconds=90, http_error_rate=0.03,
+        ), current_concurrency=2)
+        self.assertEqual(result["decision"], "hold")
+        self.assertFalse(result["create_burst_workspace"])
+
+    def test_workspace_creation_rejects_unrelated_creator(self):
+        with self.assertRaises(manager.WorkspaceError):
+            manager.ensure_ai_workspace("greenco-librarian", created_by_ai_id="unregistered-ai")
+
+    def test_invalid_note_type_is_rejected_before_database_access(self):
+        with self.assertRaises(manager.WorkspaceError):
+            manager.record_note("greenco-librarian", "test note", note_type="unknown")
 
     def test_only_master_concierge_can_reconcile_capacity(self):
         with self.assertRaises(manager.WorkspaceError):
