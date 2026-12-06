@@ -190,6 +190,57 @@ def review_evolution_handoff(packet: dict) -> dict:
                 "error_type": type(exc).__name__, "finding": title,
             })
 
+    campaign = context.get("summary", {}).get("ai_evolution_campaign", {})
+    campaign_results = campaign.get("results", []) if isinstance(campaign, dict) else []
+    source_review_agents = 0
+    source_review_files = 0
+    repair_proposals = []
+    source_review_incomplete = []
+    for campaign_result in campaign_results:
+        if not isinstance(campaign_result, dict):
+            continue
+        ai = campaign_result.get("ai") if isinstance(campaign_result.get("ai"), dict) else {}
+        ai_id = str(ai.get("ai_id") or "unknown")
+        source_review = campaign_result.get("source_review")
+        if not isinstance(source_review, dict):
+            continue
+        source_review_agents += 1
+        source_review_files += int(source_review.get("file_count", 0) or 0)
+        for file_review in source_review.get("files", []):
+            if not isinstance(file_review, dict):
+                continue
+            coding_review = file_review.get("fix_coding_review")
+            if not isinstance(coding_review, dict):
+                continue
+            if coding_review.get("repair_required"):
+                repair_proposals.append({
+                    "ai_id": ai_id,
+                    "file": file_review.get("path"),
+                    "status": "owner_review_required",
+                    "finding_count": coding_review.get("finding_count", 0),
+                    "findings": coding_review.get("findings", [])[:12],
+                    "program_generation_handoff": coding_review.get("program_generation_handoff"),
+                    "source_modified": False,
+                    "execution_authorized": False,
+                    "deployment_authorized": False,
+                })
+            elif coding_review.get("status") not in {"static_review_passed"}:
+                source_review_incomplete.append({
+                    "ai_id": ai_id,
+                    "file": file_review.get("path"),
+                    "status": coding_review.get("status", "incomplete"),
+                })
+    source_review_summary = {
+        "agents_reviewed": source_review_agents,
+        "files_reviewed": source_review_files,
+        "repair_proposals_pending_owner_review": len(repair_proposals),
+        "incomplete_reviews": source_review_incomplete,
+        "proposals": repair_proposals[:10],
+        "source_changes_authorized": False,
+        "execution_authorized": False,
+        "deployment_authorized": False,
+    }
+
     return {
         "status": "directives_issued" if routed else "reviewed_no_automatic_directives",
         "packet_id": context["packet_id"],
@@ -197,6 +248,7 @@ def review_evolution_handoff(packet: dict) -> dict:
         "directives_issued": routed,
         "directives": directives,
         "owner_review": owner_review,
+        "source_review_summary": source_review_summary,
         "authority_granted": False,
         "source_edits_authorized": False,
         "execution_performed": False,
