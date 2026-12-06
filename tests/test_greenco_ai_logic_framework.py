@@ -15,6 +15,10 @@ class UniversalAILogicFrameworkTests(unittest.TestCase):
             self.assertTrue(contract["role_profile"]["mission"])
             self.assertTrue(contract["universal_sight"]["visible_system_metadata"])
             self.assertIn("does not grant IAM permissions", contract["authority_note"])
+            if ai_id in framework.ROLE_SAFETY_ASSIGNMENTS:
+                self.assertTrue(contract["safety_role_profile"]["stop_conditions"])
+            else:
+                self.assertEqual(contract["safety_role_profile"], {})
 
     def test_unknown_dynamic_role_gets_constrained_generic_profile(self):
         contract = framework.build_operating_contract(
