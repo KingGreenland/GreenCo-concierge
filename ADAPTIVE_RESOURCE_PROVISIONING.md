@@ -1,59 +1,58 @@
-# GreenCo Adaptive Resource Provisioning
+# GreenCo Adaptive Resource Provisioning and Orchestration
 
-Status: **Implemented as a planning policy prototype; not connected to live provisioning.**
+Status: **Implemented in development branch; database integration and CI validation pending; feature flag off; not deployed.**
 
-## Objective
+## Scope and seven deliverables
 
-GreenCo must not treat one shared development workspace as a fixed capacity ceiling. The Coordinator may identify and propose additional isolated workspaces, workers, task queues, databases, services, and temporary test environments as project demand grows. Existing tasks and services must remain isolated from expansion work.
+1. **Testing and review:** pure routing/recovery tests cover capability matching, tenant boundaries, least-loaded selection, worker saturation, retry exhaustion and concurrent reservation behavior. Database-backed behavior still requires staging integration tests against PostgreSQL.
+2. **Librarian registry:** PostgreSQL tables `gc_resources`, `gc_workers`, `gc_tasks`, `gc_task_events` and `gc_runtime_heartbeats` form the persistent resource/worker/task inventory and audit trail.
+3. **Coordinator integration:** authenticated admin APIs create work orders, register workers/resources, dispatch queued tasks, claim/finish work, record heartbeats and retrieve task history. The coordinator loop runs only when `ORCHESTRATION_ENABLED=true`.
+4. **Automatic routing:** task requirements are matched against worker capabilities; routing is tenant-scoped, capacity-aware, least-loaded and transactionally locked. Tasks without a match remain queued.
+5. **Worker registration:** workers have a stable ID, role, capabilities, tenant, optional isolated resource, concurrency ceiling, status and heartbeat. Resource capacity is reserved atomically. New logical resources are internal, isolated and zero-cost only.
+6. **Parallel projects:** task and worker records are tenant-scoped; SQL row locks and `SKIP LOCKED` avoid duplicate claims; independent project/task IDs and concurrency limits prevent task ownership overlap. The included concurrency tests are in-memory policy tests, not a live PostgreSQL stress test.
+7. **Monitoring and recovery:** a coordinator supervisor records heartbeats, detects stale workers, requeues expired leases with bounded retries, fails exhausted work, and writes task event history. A task lease is not proof of successful execution.
 
-## Operating sequence
+## API surface (owner-authenticated)
 
-1. Detect a capacity or capability gap and create a unique request ID.
-2. Search the resource inventory for an active, compatible resource with sufficient unused capacity.
-3. Reuse a compatible resource before proposing another one.
-4. If none fits, classify the request by resource type, tenant, data sensitivity, provider, cost, isolation, exposure, production impact, and reversibility.
-5. Produce a plan and explicit approval gates.
-6. Build only after the relevant authorization is present.
-7. Validate health, isolation, connectivity, capacity, and failure recovery.
-8. Register the resource, owner, purpose, dependencies, location, cost, lifecycle, and health in the master inventory.
-9. Connect it to the Coordinator using typed task contracts and least-privilege permissions.
-10. Monitor utilization, errors, queue depth, cost, and duplication; propose expansion or retirement when justified.
+- `GET /api/admin/orchestration` — registry overview.
+- `GET /api/admin/orchestration/tasks/{task_id}/events` — durable task history.
+- `POST /api/admin/orchestration/resources` — register an internal, isolated, zero-cost logical resource.
+- `POST /api/admin/orchestration/workers` — register a logical worker and optional resource allocation.
+- `POST /api/admin/orchestration/tasks` — create a task and attempt immediate dispatch.
+- `POST /api/admin/orchestration/dispatch` — recover expired leases and dispatch queued tasks.
+- `POST /api/admin/orchestration/tasks/{task_id}/claim` — claim only the specified task for the assigned worker.
+- `POST /api/admin/orchestration/tasks/{task_id}/finish` — record completion/failure for the assigned worker.
+- `POST /api/admin/orchestration/heartbeat` — record component/worker heartbeat.
 
-## Authority and safety boundaries
+Every route requires the existing owner authentication session. The current API is scoped to the GreenCo internal tenant. It is not a customer-facing multi-tenant task API.
 
-- Master Concierge retains overall coordination authority; the Coordinator manages task/resource orchestration.
-- The system may automatically reuse compatible resources.
-- A zero-cost, non-production logical workspace/task queue/test environment may be proposed for automatic creation when it is isolated and uses an approved internal provider.
-- Any paid resource requires explicit owner approval. The $300 initial capital ceiling remains in force; it is not an automatic spending allowance.
-- New external providers, public exposure, production changes, destructive actions, permission changes, and confidential/restricted data handling require review and the applicable explicit approval.
-- No agent may approve its own request, silently raise its budget, alter authorization policy, or deploy a production change.
-- Customer data must remain tenant-isolated. Confidential/restricted data must not be placed in a shared or unisolated resource.
-- Resource requests are idempotent: repeated request IDs must not create duplicate resources.
-- Failed provisioning attempts must be logged with the request, stage, error, and recovery status; they must not be reported as completed.
-- Retirement is a proposal only until data retention, dependency, backup, and owner-approval requirements are satisfied.
+## Safety and current boundaries
 
-## Prototype implementation
+- `ORCHESTRATION_ENABLED` defaults to off. Do not enable it until CI passes, PostgreSQL schema initialization is verified, owner authentication is configured and a staging review is complete.
+- No paid resources, external providers, cloud worker instances, new subscriptions, production releases, or public service exposure are created.
+- The $300 initial capital ceiling remains a hard limit; it is not spending authorization.
+- The resource registry can record only internal, isolated, zero-cost logical resources through this API.
+- Worker records are logical registrations. No model, code-execution, browser, shell, or external-service adapter is connected. The API explicitly reports `execution_started: false`; assigned tasks are not represented as completed work.
+- The supervisor routes and recovers work, but does not execute task payloads. A separate least-privilege worker adapter is required before specialist AI tasks can run.
+- Worker claims and task completion are owner-authenticated prototype endpoints, not production machine-to-machine worker credentials. Do not expose them to customers or external workers.
+- Existing production deployment and environment variables are unchanged.
 
-- `resource_provisioner.py` implements inventory matching, capacity-aware reuse, duplicate-request detection, and approval-gated plans.
-- `test_resource_provisioner.py` covers reuse, logical creation, spending/provider gates, production/exposure gates, tenant isolation, duplicate requests, serialization, and input validation.
-- All plans explicitly report `execution_authorized: false`. This module does not call Render, GitHub, databases, or cloud provisioning APIs.
+## Release and verification gates
 
-## Not yet implemented
+1. Run `python -m unittest discover -s tests -v` in CI on the exact PR head and the complete existing suite.
+2. Review PostgreSQL SQL, transaction/locking behavior, tenant constraints, retry semantics and event durability.
+3. Test schema initialization and full create/register/dispatch/claim/finish/recovery flows against a disposable PostgreSQL instance.
+4. Run concurrent multi-project stress tests against PostgreSQL, including worker capacity saturation, duplicate dispatch, tenant isolation and crash/restart recovery.
+5. Add authenticated worker credentials, least-privilege roles, task payload schemas, execution sandbox and artifact validation before connecting actual AI/code execution.
+6. Confirm backup/restore and the expiry/retention plan for the existing free PostgreSQL database.
+7. Keep the feature flag off until the owner reviews the exact test evidence. Enabling a feature flag is an operational change and is not performed by this PR.
+8. No merge to main or deployment is authorized by this development task.
 
-- Persistent resource inventory and audit event store.
-- Coordinator/Concierge integration and authenticated admin review UI.
-- Live health/capacity telemetry and dependency graph.
-- Provisioning adapters for Render or other providers.
-- Provisioning executor, rollback/cleanup, quotas, and failure-recovery workers.
-- End-to-end staging tests and verified deployment.
+## Remaining blockers to operational completion
 
-## Release gates
-
-1. Run the new unit tests and the complete existing regression suite.
-2. Review code and policy behavior.
-3. Connect the module to a persistent inventory only after authentication and tenant controls are ready.
-4. Add an approval workflow with immutable actor/action/time records.
-5. Add provider adapters in dry-run mode first; verify exact cost and configuration.
-6. Obtain explicit approval before any paid, external, or production provisioning.
-7. Test isolated provisioning, interruption recovery, duplicate prevention, and rollback in staging.
-8. Deploy only after owner approval and a verified passing test run.
+- CI has not yet verified this candidate.
+- PostgreSQL integration and concurrency tests are not yet run.
+- No actual specialist worker executor or model/tool adapter exists.
+- No dedicated admin UI for resource/worker/task management exists; the owner-authenticated API is the current interface.
+- The existing Render free database has a previously recorded expiry of 2027-01-01; durability beyond that date requires a separately approved plan.
+- Runtime activation, merge and public deployment remain separate owner decisions.
