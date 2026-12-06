@@ -318,6 +318,7 @@ def generate_openscad(payload: dict[str, Any]) -> dict[str, str]:
 
 
 
+@greenco_ai_logic_framework.with_operating_contract("greenco-creator-agent")
 def record_job_outcome(payload: dict[str, Any]) -> dict[str, Any]:
     """Aggregate only allow-listed, non-identifying signals with explicit opt-in."""
     if not isinstance(payload, dict):
@@ -370,6 +371,7 @@ def capability_report() -> dict[str, Any]:
     }
 
 
+@greenco_ai_logic_framework.with_operating_contract("greenco-creator-agent")
 def self_report():
     """Register this specialist with truthful capability and execution boundaries."""
     from greenco_ai_self_reporting import submit
