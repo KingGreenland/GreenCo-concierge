@@ -611,13 +611,12 @@ class CoordinatorWorker:
                     try:
                         import greenco_knowledge_client
                         payload = job.get("payload") if isinstance(job.get("payload"), dict) else {}
-                        execution_job["knowledge_context"] = greenco_knowledge_client.retrieve_for_domain(
+                        execution_job["knowledge_context"] = greenco_knowledge_client.context_for_module(
                             job.get("domain", "general"),
                             job.get("objective", "work order"),
+                            payload=payload,
                             requested_ai_id=payload.get("ai_id"),
-                            jurisdiction_code=payload.get("jurisdiction_code"),
                             limit=5,
-                            queue_gaps=True,
                         )
                         # Keep the same bounded context at both levels so current
                         # adapters and future specialist modules can consume it.
