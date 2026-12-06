@@ -445,10 +445,43 @@ class CoordinatorWorkerTests(unittest.TestCase):
         with self.assertRaises(WorkOrderError):
             CoordinatorWorker(store=MemoryStore([]), adapters={}, max_concurrency=0)
 
-    @patch("coordinator_work_orders.enqueue_work_order")
-    def test_non_knowledge_completion_queues_librarian_evidence_draw(self, enqueue):
-        enqueue.return_value = {"work_order_id": "librarian-draw", "status": "queued"}
+    def test_non_knowledge_work_receives_direct_librarian_context_without_extra_queue(self):
         row = job(50, 1)
+        store = MemoryStore([row])
+        observed = {}
+        context = {
+            "ai_id": "greenco-fix-coding-ai",
+            "knowledge_state": "drawn",
+            "retrieval_mode": "postgres_full_text",
+            "results": [{"title": "Secure coding guide"}],
+            "result_count": 1,
+            "authority": "reference_only",
+        }
+
+        def adapter(item):
+            observed.update(item.get("knowledge_context", {}))
+            return {"verified": True, "evidence_ref": "test-result"}
+
+        with patch("greenco_knowledge_client.retrieve_for_domain", return_value=context) as retrieve:
+            worker = CoordinatorWorker(store=store, adapters={"software": adapter})
+            result = worker.run_once()
+        self.assertEqual(result["completed"], 1)
+        self.assertEqual(observed, context)
+        retrieve.assert_called_once_with(
+            "software", "synthetic test", requested_ai_id=None,
+            jurisdiction_code=None, limit=5, queue_gaps=True,
+        )
+        self.assertNotIn("knowledge_draw_work_order", store.rows[0]["result"])
+
+    @patch("coordinator_work_orders.enqueue_work_order")
+    @patch("greenco_knowledge_client.retrieve_for_domain")
+    def test_post_task_knowledge_followup_is_opt_in(self, retrieve, enqueue):
+        retrieve.return_value = {
+            "knowledge_state": "drawn", "retrieval_mode": "postgres_full_text",
+            "results": [], "result_count": 0, "authority": "reference_only",
+        }
+        enqueue.return_value = {"work_order_id": "librarian-followup", "status": "queued"}
+        row = job(50, 1, payload={"request_knowledge_followup": True})
         store = MemoryStore([row])
         worker = CoordinatorWorker(
             store=store,
@@ -456,8 +489,7 @@ class CoordinatorWorkerTests(unittest.TestCase):
         )
         result = worker.run_once()
         self.assertEqual(result["completed"], 1)
-        queued = store.rows[0]["result"]["knowledge_draw_work_order"]
-        self.assertEqual(queued["work_order_id"], "librarian-draw")
+        self.assertEqual(store.rows[0]["result"]["knowledge_followup_work_order"]["work_order_id"], "librarian-followup")
         self.assertEqual(enqueue.call_args.kwargs["payload"]["operation"], "completion_draw")
         self.assertFalse(enqueue.call_args.kwargs["requires_approval"])
 
