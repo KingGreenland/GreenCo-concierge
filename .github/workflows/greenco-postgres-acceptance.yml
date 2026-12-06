@@ -72,3 +72,10 @@ jobs:
         run: python -m unittest tests.test_kjv_knowledge_seed -v
       - name: Download, fingerprint, and ingest all KJV books into disposable PostgreSQL
         run: python scripts/seed_kjv_knowledge.py
+
+      - name: Test business-source extraction and host allowlist
+        run: python -m unittest tests.test_us_business_knowledge_seed -v
+      - name: Download and index official U.S. business guidance into disposable PostgreSQL
+        env:
+          GREENCO_BUSINESS_KNOWLEDGE_JURISDICTION: US
+        run: python scripts/seed_us_business_knowledge.py
