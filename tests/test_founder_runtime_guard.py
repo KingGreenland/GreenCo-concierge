@@ -18,6 +18,24 @@ class FounderRuntimeGuardTests(unittest.TestCase):
             self.assertFalse(guard.is_founder("admin@example.com"))
             self.assertFalse(guard.is_founder(None))
 
+    def test_non_founder_cannot_change_runtime_state(self):
+        with patch.dict("os.environ", {"GREENCO_FOUNDER_EMAIL": "founder@example.com"}, clear=True):
+            with self.assertRaises(guard.FounderControlError):
+                guard.set_control_state("hold", "admin@example.com", "test", guard.HOLD_CONFIRMATION)
+
+    def test_running_state_is_the_only_execution_permit(self):
+        conn = MagicMock()
+        conn.execute.side_effect = [
+            MagicMock(fetchone=MagicMock(return_value={"relation": "greenco_founder_runtime_control"})),
+            MagicMock(fetchone=MagicMock(return_value={"control_state": "running"})),
+        ]
+        self.assertTrue(guard.execution_allowed(conn))
+
+    def test_hold_requires_exact_confirmation(self):
+        with patch.dict("os.environ", {"GREENCO_FOUNDER_EMAIL": "founder@example.com"}, clear=True):
+            with self.assertRaises(guard.FounderControlError):
+                guard.set_control_state("hold", "founder@example.com", "stop", "STOP")
+
     def test_unconfigured_founder_identity_fails_closed(self):
         with patch.dict("os.environ", {}, clear=True):
             self.assertFalse(guard.is_founder("founder@example.com"))
