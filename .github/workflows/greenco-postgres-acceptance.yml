@@ -39,3 +39,36 @@ jobs:
         run: python -m unittest discover -s tests -p 'test_coordinator_*_postgres.py' -v
       - name: Run AI registry PostgreSQL acceptance tests
         run: python -m unittest discover -s tests -p 'test_greenco_ai_registry_postgres.py' -v
+
+  kjv-knowledge-acceptance:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: greenco_test
+          POSTGRES_PASSWORD: greenco_test
+          POSTGRES_DB: greenco_kjv_acceptance
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U greenco_test -d greenco_kjv_acceptance"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgresql://greenco_test:greenco_test@localhost:5432/greenco_kjv_acceptance
+      GREENCO_KJV_LICENSE_JURISDICTION: US
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install application dependencies
+        run: pip install -r requirements.txt
+      - name: Test KJV parser and rights guard
+        run: python -m unittest tests.test_kjv_knowledge_seed -v
+      - name: Download, fingerprint, and ingest all KJV books into disposable PostgreSQL
+        run: python scripts/seed_kjv_knowledge.py
