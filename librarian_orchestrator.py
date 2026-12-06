@@ -98,14 +98,16 @@ def plan_request(payload: dict, *, work_order_id: str) -> dict:
         )
         research.append({"subject": subject, "task": item["task"], "created": item["created"]})
 
-    index_order = coordinator_work_orders.enqueue_work_order({
-        "source": "specialist_module", "domain": "knowledge",
-        "objective": "Index all approved Librarian knowledge files for " + objective[:430],
-        "priority": priority, "idempotency_key": "librarian-index:" + work_order_id,
-        "required_capabilities": LIBRARIAN_CAPABILITIES,
-        "requires_approval": False,
-        "payload": {"operation": "index_local_library", "trigger_work_order_id": work_order_id},
-    })
+    index_order = coordinator_work_orders.enqueue_work_order(
+        source="specialist_module",
+        domain="knowledge",
+        objective="Index all approved Librarian knowledge files for " + objective[:430],
+        priority=priority,
+        idempotency_key="librarian-index:" + work_order_id,
+        required_capabilities=LIBRARIAN_CAPABILITIES,
+        requires_approval=False,
+        payload={"operation": "index_local_library", "trigger_work_order_id": work_order_id},
+    )
     return {
         "verified": True, "completion_kind": "librarian_research_intake_and_index_scheduled",
         "objective": objective, "subjects_registered": len(research), "research_tasks": research,
