@@ -10,7 +10,7 @@ from __future__ import annotations
 from copy import deepcopy
 from typing import Any
 
-VERSION = "greenco-universal-ai-logic/1.1.0"
+VERSION = "greenco-universal-ai-logic/1.2.0"
 
 UNIVERSAL_STAGES = [
     {"number": 1, "name": "receive", "requirement": "Understand the request, authority, intended outcome, and restrictions."},
@@ -385,6 +385,61 @@ def with_operating_contract(ai_id: str, *, role_name: str | None = None,
     return decorate
 
 
+def activate_critical_incident(ai_id: str, activation_record: dict[str, Any], *,
+                             max_evidence_age_seconds: int = 300) -> dict[str, Any]:
+    """Return an explicitly activated contract only for a complete, fresh incident record.
+
+    This function emits a status marker only. It does not authenticate callers,
+    contact workers, grant permissions, create work orders, or execute actions.
+    Those remain the responsibility of separately authenticated runtime services.
+    """
+    from datetime import datetime, timezone
+
+    if not isinstance(activation_record, dict):
+        raise ValueError("A complete activation record is required.")
+    required = ("incident_id", "trigger_code", "evidence_reference",
+                "activation_timestamp", "evidence_observed_at",
+                "incident_commander")
+    if any(not isinstance(activation_record.get(key), str)
+           or not activation_record[key].strip() for key in required):
+        raise ValueError("Activation record is incomplete.")
+    if activation_record["trigger_code"] != "SITE_DOWNING_CRITICAL":
+        raise ValueError("Only the recognized critical trigger may activate emergency procedures.")
+    if isinstance(max_evidence_age_seconds, bool) or not 1 <= max_evidence_age_seconds <= 900:
+        raise ValueError("Evidence freshness window is outside allowed bounds.")
+    try:
+        observed = datetime.fromisoformat(
+            activation_record["evidence_observed_at"].replace("Z", "+00:00")
+        )
+        activated = datetime.fromisoformat(
+            activation_record["activation_timestamp"].replace("Z", "+00:00")
+        )
+    except ValueError as exc:
+        raise ValueError("Activation timestamps must be valid ISO-8601 values.") from exc
+    if observed.tzinfo is None or activated.tzinfo is None:
+        raise ValueError("Activation timestamps must include timezone information.")
+    now = datetime.now(timezone.utc)
+    age = (now - observed.astimezone(timezone.utc)).total_seconds()
+    if age < 0 or age > max_evidence_age_seconds:
+        raise ValueError("Activation evidence is stale or future-dated.")
+    if activated.astimezone(timezone.utc) > now:
+        raise ValueError("Activation timestamp cannot be future-dated.")
+
+    contract = build_operating_contract(ai_id)
+    contract["emergency_procedure_marker"] = {
+        "state": "ACTIVE",
+        "marker": "EMERGENCY_PROCEDURES_ACTIVE",
+        "visible_marker": True,
+        "activation_requires_complete_fresh_record": True,
+    }
+    contract["critical_incident_mode"]["activation_state"] = "ACTIVE"
+    contract["critical_incident_mode"]["active_by_default"] = False
+    contract["activation_record"] = {
+        key: activation_record[key] for key in required
+    }
+    return contract
+
+
 def build_operating_contract(ai_id: str, *, role_name: str | None = None,
                              role_description: str | None = None) -> dict[str, Any]:
     """Build a detached universal + role-specific operating contract."""
@@ -405,6 +460,12 @@ def build_operating_contract(ai_id: str, *, role_name: str | None = None,
         "universal_sight": deepcopy(UNIVERSAL_SIGHT),
         "stop_and_continuity": deepcopy(UNIVERSAL_STOP_AND_CONTINUITY),
         "critical_incident_mode": deepcopy(CRITICAL_INCIDENT_MODE),
+        "emergency_procedure_marker": {
+            "state": "INACTIVE",
+            "marker": "EMERGENCY_PROCEDURES_INACTIVE",
+            "visible_marker": False,
+            "activation_requires_complete_fresh_record": True,
+        },
         "incident_history_lifecycle": deepcopy(INCIDENT_HISTORY_LIFECYCLE),
         "safety_role_profile": deepcopy(
             SAFETY_ROLE_PROFILES.get(
