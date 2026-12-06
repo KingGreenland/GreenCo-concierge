@@ -63,3 +63,13 @@ These charters describe expected behavior. They do not grant permissions, replac
 The contract is exposed by `build_operating_contract(ai_id)` and embedded in each registered agent's `draw_point_for(ai_id)` result. It is a shared machine-readable operating specification, not an IAM policy engine, LLM prompt injection defense by itself, or proof that every model invocation obeys it. Existing runtime authorization, adapter allowlists, tenant checks, approval gates, and isolated database guards remain authoritative.
 
 The live Matrix migration, database-backed end-to-end validation, merge, and public deployment are separate approval-gated stages.
+
+## Critical Incident Mode — Matrix/Librarian site-downing failure
+
+A Matrix/Librarian failure that removes dependable knowledge retrieval or filing is classified as **SITE_DOWNING_CRITICAL**. The Master Concierge is incident commander and immediately activates Programmer, Coder, Librarian, Operations/SRE, QA, and Evolver concurrently. Independent diagnosis, monitoring, source protection, and verification preparation must not wait in a serial queue.
+
+The Concierge issues real-time, scoped clearances and proceed/hold commands for actions already defined in the pre-approved emergency action catalog. When the action, target, preconditions, role, stop threshold, and recovery path are verified, execution proceeds immediately; no routine PRWO or maintenance-window wait is required. The clearance and result are recorded in the incident timeline.
+
+Only the specific action outside that catalog—or requiring new privilege, protected mutation, destructive effect, uncertain write outcome, or unapproved cost—is held for the required approval. Safe parallel work continues. Emergency mode never grants IAM permissions, weakens tenant isolation, exposes secrets, or overrides data-integrity safeguards.
+
+Stand-down requires verified Matrix routing and retrieval, durable persistence, reconciled receipts, accounted incomplete scans and pending records, preserved provenance, tenant-boundary checks, independent QA acceptance, Operations stability, and a final Concierge incident report.
