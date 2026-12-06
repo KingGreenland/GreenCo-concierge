@@ -1,5 +1,6 @@
 """Behavioral tests for the adaptive coordinator v2 kernel."""
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 
 from adaptive_coordinator import (
     AdaptiveCoordinator, ConciergePolicy, CoordinatorError, TaskSpec,
@@ -196,6 +197,35 @@ class AdaptiveCoordinatorTests(unittest.TestCase):
             self.coordinator.activate_worker("code-1")
         self.coordinator.complete("code-1", task.task_id, {"verified": True})
         self.assertEqual(self.code_worker.state, WorkerState.PAUSED)
+
+
+    def test_concurrent_claims_never_assign_one_task_twice(self):
+        c = self.coordinator
+        for index in range(5):
+            wid = f"code-{index + 2}"
+            c.register_worker("code_writer", wid)
+            c.activate_worker(wid)
+        task, _ = c.enqueue(spec("single exclusive task"))
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            claims = list(pool.map(c.claim, ["code-1", "code-2", "code-3", "code-4", "code-5", "code-6"]))
+        winners = [item for item in claims if item is not None]
+        self.assertEqual(len(winners), 1)
+        self.assertEqual(winners[0].task_id, task.task_id)
+
+    def test_duplicate_handoff_reuses_child_and_records_lineage(self):
+        c = self.coordinator
+        parent, _ = c.enqueue(spec("Parent task"))
+        c.claim("code-1")
+        child_spec = TaskSpec(
+            objective="Write the test plan", domain="software", source="coordinator",
+            requester="concierge", required_capabilities=frozenset({"test_authoring"}),
+            requested_permissions=frozenset({"repo_read", "branch_write"}),
+        )
+        first = c.create_handoff(parent.task_id, child_spec, "code_writer")
+        second = c.create_handoff(parent.task_id, child_spec, "code_writer")
+        self.assertEqual(first.child_task_id, second.child_task_id)
+        self.assertEqual(second.state, "duplicate_reused")
+        self.assertEqual(c.snapshot()["tasks"]["queued"], 1)
 
     def test_events_capture_worker_task_and_duplicate_lifecycle(self):
         task, _ = self.coordinator.enqueue(spec())
