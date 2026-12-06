@@ -53,8 +53,23 @@ def enabled() -> bool:
     return (
         os.environ.get("GREENCO_AI_WORKSPACES_ENABLED", "").strip().lower() == "true"
         and os.environ.get("RENDER_SERVICE_ID", "").strip() == SERVICE_ID
+        and os.environ.get("GREENCO_DATABASE_ENVIRONMENT", "").strip().lower() == "isolated-test"
+        and bool(os.environ.get("GREENCO_AI_WORKSPACES_EXPECTED_DATABASE", "").strip())
         and bool(database.database_url())
     )
+
+
+def _verify_isolated_database() -> bool:
+    """Require an explicit environment label and exact non-secret DB-name match before DDL."""
+    expected = os.environ.get("GREENCO_AI_WORKSPACES_EXPECTED_DATABASE", "").strip()
+    if os.environ.get("GREENCO_DATABASE_ENVIRONMENT", "").strip().lower() != "isolated-test" or not expected:
+        return False
+    try:
+        with database.connection() as conn:
+            row = conn.execute("SELECT current_database() AS database_name").fetchone()
+        return bool(row and row.get("database_name") == expected)
+    except Exception:
+        return False
 
 
 def _guard() -> None:
@@ -77,8 +92,10 @@ def ensure_schema() -> None:
     """Create workspace tables only when the isolated feature is explicitly enabled."""
     global _SCHEMA_READY_URL
     if not enabled():
-        raise WorkspaceError("AI workspace manager is disabled outside the isolated development service.")
+        raise WorkspaceError("AI workspace manager is disabled outside a labeled isolated development database.")
     _guard()
+    if not _verify_isolated_database():
+        raise WorkspaceError("Isolated database identity is not verified; workspace schema changes are blocked.")
     import greenco_ai_registry
     greenco_ai_registry.ensure_schema()
     current_url = database.database_url()
