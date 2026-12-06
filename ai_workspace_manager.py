@@ -348,9 +348,12 @@ def record_work_order_event(ai_id: str, work_order_id: str, event: str, details:
                        evidence=details, actor_ai_id="greenco-master-concierge")
 
 
-def list_work_items(ai_id: str, *, limit: int = 100) -> list[dict]:
-    """Read only the requested AI's own work items."""
+def list_work_items(ai_id: str, *, requester_ai_id: str, limit: int = 100) -> list[dict]:
+    """Read only the requested AI's own work items or allow Master Concierge oversight."""
     ai_id = _text(ai_id, "ai_id", 80)
+    requester_ai_id = _text(requester_ai_id, "requester_ai_id", 80)
+    if requester_ai_id not in {ai_id, "greenco-master-concierge"}:
+        raise WorkspaceError("Only the owning AI or Master Concierge may read these work items.")
     if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 500:
         raise WorkspaceError("limit must be between 1 and 500.")
     ensure_schema()
@@ -365,9 +368,12 @@ def list_work_items(ai_id: str, *, limit: int = 100) -> list[dict]:
     return [dict(row) for row in rows]
 
 
-def list_work_notes(ai_id: str, *, limit: int = 100) -> list[dict]:
-    """Read only the requested AI's own append-only notes."""
+def list_work_notes(ai_id: str, *, requester_ai_id: str, limit: int = 100) -> list[dict]:
+    """Read only the requested AI's own append-only notes or allow Master oversight."""
     ai_id = _text(ai_id, "ai_id", 80)
+    requester_ai_id = _text(requester_ai_id, "requester_ai_id", 80)
+    if requester_ai_id not in {ai_id, "greenco-master-concierge"}:
+        raise WorkspaceError("Only the owning AI or Master Concierge may read these notes.")
     if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 500:
         raise WorkspaceError("limit must be between 1 and 500.")
     ensure_schema()
@@ -456,10 +462,12 @@ def decide_capacity(metrics: dict, *, current_concurrency: int = DEFAULT_CONCURR
 
 def _most_loaded_ai(conn) -> str:
     row = conn.execute("""
-        SELECT payload->>'ai_id' AS ai_id,COUNT(*) AS queued
+        SELECT COALESCE(payload->>'ai_id',payload->>'recipient_ai_id') AS ai_id,COUNT(*) AS queued
         FROM concierge_work_orders
-        WHERE status IN ('queued','retry_wait') AND payload ? 'ai_id'
-        GROUP BY payload->>'ai_id' ORDER BY queued DESC LIMIT 1
+        WHERE status IN ('queued','retry_wait')
+          AND (payload ? 'ai_id' OR payload ? 'recipient_ai_id')
+        GROUP BY COALESCE(payload->>'ai_id',payload->>'recipient_ai_id')
+        ORDER BY queued DESC LIMIT 1
     """).fetchone()
     if row and row.get("ai_id"):
         exists = conn.execute("SELECT ai_id FROM greenco_ai_registry WHERE ai_id=%s", (row["ai_id"],)).fetchone()
