@@ -387,6 +387,37 @@ class PostgresWorkOrderStore:
             """, (worker,)).fetchone()
         return row is not None
 
+    def mark_stale_workers(self, service_id: str, current_worker_id: str,
+                           stale_after_seconds: int = 90) -> int:
+        service = _clean_text(service_id, "service_id", 120)
+        current = _clean_text(current_worker_id, "current_worker_id", 180)
+        if isinstance(stale_after_seconds, bool) or not isinstance(stale_after_seconds, int) or not 30 <= stale_after_seconds <= 3600:
+            raise WorkOrderError("stale_after_seconds must be between 30 and 3600.")
+        with database.connection() as conn:
+            stale = conn.execute("""
+                UPDATE concierge_coordinator_runtime_state
+                SET state='paused', updated_at=NOW()
+                WHERE service_id=%s AND worker_id<>%s AND state='running'
+                  AND last_heartbeat_at < NOW()-(%s * INTERVAL '1 second')
+                RETURNING worker_id, last_work_order_id::text AS last_work_order_id,
+                          last_checkpoint_at, last_heartbeat_at
+            """, (service, current, stale_after_seconds)).fetchall()
+            for previous in stale:
+                conn.execute("""
+                    INSERT INTO concierge_coordinator_runtime_events
+                        (worker_id, service_id, event_type, work_order_id, details)
+                    VALUES (%s, %s, 'worker_interrupted', %s::uuid, %s::jsonb)
+                """, (
+                    previous["worker_id"], service, previous["last_work_order_id"],
+                    json.dumps({
+                        "reason": "heartbeat_expired",
+                        "last_checkpoint_at": str(previous["last_checkpoint_at"]) if previous["last_checkpoint_at"] else None,
+                        "last_heartbeat_at": str(previous["last_heartbeat_at"]) if previous["last_heartbeat_at"] else None,
+                        "resume_policy": "unfinished work orders return to the retry queue after their lease expires",
+                    }),
+                ))
+        return len(stale)
+
     def record_worker_error(self, worker_id: str, service_id: str, error_code: str) -> None:
         worker = _clean_text(worker_id, "worker_id", 180)
         service = _clean_text(service_id, "service_id", 120)
