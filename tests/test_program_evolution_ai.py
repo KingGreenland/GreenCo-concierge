@@ -48,6 +48,20 @@ class ProgramEvolutionAITests(unittest.TestCase):
         self.assertFalse(result["controls"]["source_modified"])
         self.assertTrue(result["controls"]["approval_required_for_patch"])
 
+    def test_software_adapter_dispatches_runtime_diagnosis(self):
+        import coordinator_work_orders
+        adapter = coordinator_work_orders.build_default_adapters()["software"]
+        result = adapter({
+            "work_order_id": "00000000-0000-0000-0000-000000000002",
+            "payload": {"operation": "diagnose_and_propose_repair",
+                        "worker": {"worker_id": "worker-2", "state": "paused",
+                                   "last_error_code": "ConnectionError",
+                                   "last_work_order_id": None}},
+        })
+        self.assertTrue(result["verified"])
+        self.assertEqual(result["completion_kind"], "coding_ai_runtime_diagnosis_and_handoff")
+        self.assertFalse(result["diagnosis"]["coding_handoff"]["execution_authorized"])
+
     def test_research_staging_protects_production_and_financial_controls(self):
         # The protected-area policy is enforced by the SQL payload created for owner review.
         protected = ["production", "main branch", "authentication", "permissions",
