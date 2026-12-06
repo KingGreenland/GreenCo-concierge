@@ -1,6 +1,6 @@
 """Provenance-first GreenCo knowledge matrix; retrieved text is evidence, never instructions."""
 from __future__ import annotations
-import hashlib, json, re, uuid
+import hashlib, json, os, re, uuid
 from pathlib import Path
 from urllib.parse import urlparse
 import database
@@ -123,6 +123,16 @@ def ingest_document(source_id,content,*,title=None,language_code="en",metadata=N
         if not source: raise KnowledgeMatrixError("Source was not found.")
         if source["review_status"]!="approved": raise KnowledgeMatrixError("Source must be approved before ingestion.")
         if source["license_status"] not in {"approved_storage","public_domain","internal"}: raise KnowledgeMatrixError("Source license does not permit content storage.")
+        existing=c.execute(
+            "SELECT document_id::text AS document_id FROM knowledge_documents WHERE source_id=%s::uuid AND content_sha256=%s",
+            (source_id,digest),
+        ).fetchone()
+        existing_chunks=0
+        if existing:
+            existing_chunks=c.execute(
+                "SELECT COUNT(*) AS n FROM knowledge_chunks WHERE document_id=%s::uuid",
+                (existing["document_id"],),
+            ).fetchone()["n"]
         # Preserve prior versions for audit, but keep only the latest content for
         # this source active in retrieval. Re-ingesting a previous hash reactivates it.
         c.execute(
@@ -137,41 +147,68 @@ RETURNING document_id::text AS document_id""",(str(uuid.uuid4()),source_id,_text
         for i,chunk in enumerate(chunks):
             c.execute("""INSERT INTO knowledge_chunks(chunk_id,document_id,chunk_index,chunk_text,token_count,content_sha256)
 VALUES(%s::uuid,%s::uuid,%s,%s,%s,%s) ON CONFLICT(document_id,chunk_index) DO UPDATE SET chunk_text=EXCLUDED.chunk_text,token_count=EXCLUDED.token_count,content_sha256=EXCLUDED.content_sha256""",(str(uuid.uuid4()),did,i,chunk,len(_tokens(chunk)),hashlib.sha256(chunk.encode()).hexdigest()))
-        c.execute("INSERT INTO knowledge_access_audit(actor,action,object_type,object_ref,details) VALUES('system','document_ingest','document',%s,%s::jsonb)",(did,json.dumps({"source_id":source_id,"chunks":len(chunks),"sha256":digest})))
-    return {"document_id":did,"content_sha256":digest,"chunks_added":len(chunks)}
+        stored=c.execute(
+            "SELECT d.content_sha256,d.content_chars,COUNT(k.chunk_id) AS chunk_count "
+            "FROM knowledge_documents d LEFT JOIN knowledge_chunks k ON k.document_id=d.document_id "
+            "WHERE d.document_id=%s::uuid GROUP BY d.document_id,d.content_sha256,d.content_chars",
+            (did,),
+        ).fetchone()
+        if not stored or stored["content_sha256"]!=digest or stored["content_chars"]!=len(content) or stored["chunk_count"]!=len(chunks):
+            raise KnowledgeMatrixError("Post-ingestion verification failed: stored document/hash/chunk count does not match submitted content.")
+        chunks_added=max(0,len(chunks)-int(existing_chunks))
+        c.execute("INSERT INTO knowledge_access_audit(actor,action,object_type,object_ref,details) VALUES('system','document_ingest','document',%s,%s::jsonb)",(did,json.dumps({"source_id":source_id,"chunks_seen":len(chunks),"chunks_added":chunks_added,"sha256":digest,"verified":True})))
+    return {"document_id":did,"content_sha256":digest,"chunks_seen":len(chunks),
+            "chunks_added":chunks_added,"chunks_reused":len(chunks)-chunks_added,
+            "document_created":existing is None,"document_reused":existing is not None,"verified":True}
 
 def index_local_library():
     ensure_schema(); run_id=str(uuid.uuid4())
-    out={"run_id":run_id,"documents_seen":0,"documents_added":0,"chunks_added":0,"errors":[]}
+    out={"run_id":run_id,"documents_seen":0,"documents_added":0,"documents_reused":0,
+         "documents_verified":0,"chunks_seen":0,"chunks_added":0,"chunks_reused":0,"errors":[]}
     with database.connection() as c:
         c.execute("INSERT INTO knowledge_ingestion_runs(run_id,status) VALUES(%s::uuid,'running')",(run_id,))
     if KNOWLEDGE_DIR.parent.exists():
-        # Index every supported knowledge artifact under knowledge/, not just
-        # developer/*.md. This includes subject guides and source registers.
+        # All supported knowledge artifacts, including the durable inbox, are
+        # included. Temporary credentials, runtime caches and application code
+        # are intentionally outside this knowledge corpus.
         knowledge_root = KNOWLEDGE_DIR.parent
         allowed_suffixes = {".md", ".txt", ".rst", ".yaml", ".yml", ".json"}
+        revision = (os.environ.get("GREENCO_KNOWLEDGE_REVISION") or os.environ.get("GITHUB_SHA") or "working-tree")[:120]
+        git_ref = os.environ.get("GREENCO_KNOWLEDGE_GIT_REF") or os.environ.get("GITHUB_REF_NAME") or "main"
         for path in sorted(p for p in knowledge_root.rglob("*")
                            if p.is_file() and p.suffix.lower() in allowed_suffixes):
             out["documents_seen"]+=1
+            rel = path.relative_to(ROOT).as_posix()
             try:
-                content=path.read_text(encoding="utf-8"); rel=path.relative_to(ROOT).as_posix()
-                url="https://github.com/KingGreenland/GreenCo-concierge/blob/main/"+rel
-                src=register_source(canonical_url=url,title=path.stem.replace("-"," ").replace("_"," "),publisher="GreenCo Global",source_type="internal_repository",license_status="internal",review_status="approved",version_label="working-tree",metadata={"repository_path":rel,"sha256":hashlib.sha256(content.encode()).hexdigest()})
-                result=ingest_document(src["source_id"],content,title=path.stem,metadata={"repository_path":rel})
+                content=path.read_text(encoding="utf-8")
+                url="https://github.com/KingGreenland/GreenCo-concierge/blob/"+git_ref+"/"+rel
+                src=register_source(canonical_url=url,title=path.stem.replace("-"," ").replace("_"," "),publisher="GreenCo Global",source_type="internal_repository",license_status="internal",review_status="approved",version_label=revision,metadata={"repository_path":rel,"revision":revision,"sha256":hashlib.sha256(content.encode()).hexdigest()})
+                result=ingest_document(src["source_id"],content,title=path.stem,metadata={"repository_path":rel,"revision":revision})
+                if not result.get("verified"):
+                    raise KnowledgeMatrixError("Document ingestion returned without a verification receipt.")
+                out["documents_verified"]+=1
+                out["chunks_seen"]+=result["chunks_seen"]
+                out["chunks_added"]+=result["chunks_added"]
+                out["chunks_reused"]+=result["chunks_reused"]
+                if result["document_created"]:
+                    out["documents_added"]+=1
+                else:
+                    out["documents_reused"]+=1
                 try:
                     import greenco_knowledge_catalog
                     greenco_knowledge_catalog.classify_document(result["document_id"], path.stem + "\n" + content)
                 except Exception as exc:
                     out["errors"].append({"path":rel,"error_code":"catalog_"+type(exc).__name__})
-                out["documents_added"]+=1; out["chunks_added"]+=result["chunks_added"]
-            except Exception as exc: out["errors"].append({"path":rel,"error_code":type(exc).__name__})
+            except Exception as exc:
+                out["errors"].append({"path":rel,"error_code":type(exc).__name__})
     with database.connection() as c:
-        c.execute("UPDATE knowledge_ingestion_runs SET status=%s,documents_seen=%s,documents_added=%s,chunks_added=%s,error_code=%s,completed_at=NOW() WHERE run_id=%s::uuid",("partial" if out["errors"] else "completed",out["documents_seen"],out["documents_added"],out["chunks_added"],"ingestion_errors" if out["errors"] else None,run_id))
+        c.execute("UPDATE knowledge_ingestion_runs SET status=%s,documents_seen=%s,documents_added=%s,chunks_added=%s,error_code=%s,completed_at=NOW() WHERE run_id=%s::uuid",("partial" if out["errors"] or out["documents_verified"]!=out["documents_seen"] else "completed",out["documents_seen"],out["documents_added"],out["chunks_added"],"ingestion_or_verification_errors" if out["errors"] or out["documents_verified"]!=out["documents_seen"] else None,run_id))
     try:
         import greenco_knowledge_catalog
         out["catalog_scan"] = greenco_knowledge_catalog.scan_files()
     except Exception as exc:
         out["errors"].append({"path":"knowledge_catalog_scan","error_code":type(exc).__name__})
+    out["complete"] = not out["errors"] and out["documents_verified"] == out["documents_seen"]
     return out
 
 def search(query,*,limit=5,jurisdiction_code=None,source_url=None):
