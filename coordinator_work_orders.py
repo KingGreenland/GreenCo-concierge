@@ -811,3 +811,18 @@ def capability_report() -> dict:
 if __name__ == "__main__":
     initialize()
     CoordinatorWorker(adapters=build_default_adapters()).run_forever()
+
+
+def active_work_order_for_ai(ai_id: str) -> str | None:
+    """Return the current processing work-order ID for one registered AI."""
+    ai_id = _clean_text(ai_id, "ai_id", 80)
+    initialize()
+    with database.connection() as conn:
+        row = conn.execute("""
+            SELECT work_order_id::text AS work_order_id
+            FROM concierge_work_orders
+            WHERE status='processing' AND payload->>'ai_id'=%s
+            ORDER BY started_at DESC NULLS LAST
+            LIMIT 1
+        """, (ai_id,)).fetchone()
+    return row["work_order_id"] if row else None
