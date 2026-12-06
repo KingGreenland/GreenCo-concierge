@@ -3,6 +3,7 @@ import app
 import http.client
 import threading
 import unittest
+from pathlib import Path
 from http.server import ThreadingHTTPServer
 from urllib.request import urlopen
 from urllib.error import HTTPError
@@ -43,6 +44,13 @@ class ConciergeHTTPTests(unittest.TestCase):
         result = response.status, response.headers, response.read()
         connection.close()
         return result
+
+    def test_owner_console_exposes_read_only_dead_letter_review(self):
+        html_path = Path(__file__).resolve().parents[1] / "owner-console.html"
+        html = html_path.read_text(encoding="utf-8")
+        self.assertIn('id="masterDeadLetters"', html)
+        self.assertIn('id="refreshDeadLetters"', html)
+        self.assertIn("Nothing is automatically retried or requeued", html)
 
     def test_admin_work_order_status_includes_worker_and_federation_capabilities(self):
         expected_queue = {"status_counts": {"queued": 0}, "oldest_pending_age_seconds": 0.0}
