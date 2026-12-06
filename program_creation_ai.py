@@ -59,6 +59,7 @@ class ProgramPlan:
     execution_enabled: bool
     deployment_enabled: bool
     created_at: str
+    operating_contract: dict[str, Any]
 
 
 class ProgramRequestError(ValueError):
@@ -183,6 +184,11 @@ def create_program_plan(payload: dict[str, Any]) -> ProgramPlan:
     ]
     if request.data_sensitivity in {"confidential", "regulated", "unknown"}:
         approvals.append("Privacy and data-classification review before real data is used")
+    from greenco_ai_logic_framework import build_operating_contract
+    operating_contract = build_operating_contract(
+        "greenco-program-creation-ai",
+        role_name="Program Creation AI",
+    )
     return ProgramPlan(
         request=asdict(request),
         status="draft_for_review",
@@ -192,6 +198,7 @@ def create_program_plan(payload: dict[str, Any]) -> ProgramPlan:
         execution_enabled=False,
         deployment_enabled=False,
         created_at=datetime.now(timezone.utc).isoformat(),
+        operating_contract=operating_contract,
     )
 
 
