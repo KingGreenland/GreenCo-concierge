@@ -31,19 +31,19 @@ def _database_config() -> tuple[str, str]:
         raise FindMeError("Find Me database identity does not match its approved resource ID.")
     if actual_id == FORBIDDEN_DATABASE_ID:
         raise FindMeError("Protected shared database cannot be used for Find Me.")
-    if dsn == os.getenv("DATABASE_URL", "").strip():
-        raise FindMeError("Find Me must not reuse the application or Matrix database.")
     parsed = urlsplit(dsn)
     if parsed.scheme not in {"postgres", "postgresql"} or not parsed.hostname:
         raise FindMeError("Find Me database URL is invalid.")
+    local_test_allowed = os.getenv("GREENCO_FIND_ME_ALLOW_LOCAL_TEST_DATABASE", "").strip() == "1"
+    app_dsn = os.getenv("DATABASE_URL", "").strip()
+    app_parsed = urlsplit(app_dsn) if app_dsn else None
+    if app_parsed and parsed.hostname == app_parsed.hostname:
+        same_local_host = parsed.hostname in {"localhost", "127.0.0.1"}
+        if not (local_test_allowed and same_local_host and parsed.path != app_parsed.path):
+            raise FindMeError("Find Me must use a separate database resource from the application and Matrix database.")
     if actual_id not in parsed.hostname:
-        local_test_allowed = os.getenv("GREENCO_FIND_ME_ALLOW_LOCAL_TEST_DATABASE", "").strip() == "1"
         if not local_test_allowed or parsed.hostname not in {"localhost", "127.0.0.1"}:
             raise FindMeError("Find Me database host does not prove the approved resource identity.")
-        app_dsn = os.getenv("DATABASE_URL", "").strip()
-        app_parsed = urlsplit(app_dsn) if app_dsn else None
-        if app_parsed and (app_parsed.hostname, app_parsed.path) == (parsed.hostname, parsed.path):
-            raise FindMeError("Find Me local test database must be a separate database from the application database.")
     return dsn, actual_id
 
 
@@ -105,10 +105,14 @@ def register_agent(*, ai_id: str, display_name: str, role_name: str,
                    approved_channel_id: str, declared_capabilities: list[str]) -> dict:
     """Register stable identity; conflicting ownership/role is rejected, not overwritten."""
     import json
-    fields = [ai_id, display_name, role_name, module_ref, service_id,
-              tenant_scope, approved_channel_id]
-    if any(not isinstance(v, str) or not v.strip() or len(v) > 240 for v in fields):
-        raise FindMeError("Required identity fields are invalid.")
+    fields = [
+        (ai_id, 160), (display_name, 200), (role_name, 160),
+        (module_ref, 240), (service_id, 200), (tenant_scope, 160),
+        (approved_channel_id, 200),
+    ]
+    if any(not isinstance(value, str) or not value.strip() or len(value) > limit
+           for value, limit in fields):
+        raise FindMeError("Required identity fields are invalid or exceed their storage bounds.")
     if not isinstance(declared_capabilities, list) or len(declared_capabilities) > 40:
         raise FindMeError("Declared capabilities must be a bounded list.")
     if any(not isinstance(v, str) or not v.strip() or len(v) > 100 for v in declared_capabilities):
@@ -151,9 +155,13 @@ def register_agent(*, ai_id: str, display_name: str, role_name: str,
 def record_heartbeat(*, ai_id: str, authenticated_service_id: str,
                      tenant_scope: str, correlation_id: str) -> dict:
     """Record heartbeat only when the authenticated transport identity matches."""
-    if not all(isinstance(v, str) and v.strip() for v in
-               (ai_id, authenticated_service_id, tenant_scope, correlation_id)):
-        raise FindMeError("Heartbeat identity fields are required.")
+    heartbeat_fields = (
+        (ai_id, 160), (authenticated_service_id, 200),
+        (tenant_scope, 160), (correlation_id, 160),
+    )
+    if any(not isinstance(value, str) or not value.strip() or len(value) > limit
+           for value, limit in heartbeat_fields):
+        raise FindMeError("Heartbeat identity fields are required and bounded.")
     ensure_schema()
     now = datetime.now(timezone.utc)
     expires = now + timedelta(seconds=LEASE_SECONDS)
