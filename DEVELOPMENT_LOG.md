@@ -972,3 +972,18 @@ This section supersedes any older status statements elsewhere in this document t
 - Runtime remains unverified: the Render development service still points to `feature/concierge-evolution-coordinator` with auto-deploy disabled; the sole listed Render PostgreSQL instance has an empty IP allowlist and has not been proven isolated from protected production data. The public Concierge service remains user-suspended.
 - Direct emergency command activation, specialist acknowledgements/work-table execution, and Coordinator incident-recorder filing remain design/documentation only, not runtime-integrated capabilities.
 - No Render deployment, database write/migration, allowlist change, merge, public release, purchase, or paid resource was performed.
+
+
+### 2026-12-06 — Find-me heartbeat continuity and durable discovery verification
+
+- Root defect: `start_presence_heartbeat()` evaluated the optional activity provider inside the same failure boundary as the heartbeat write. If the work-order lookup or other enrichment raised an exception, the AI's core find-me signal was skipped.
+- Corrected the registry heartbeat loop to preserve the heartbeat when optional enrichment fails. The signal now records a degraded activity snapshot and `active_work_order_id=unknown` rather than silently losing presence.
+- Added a unit regression test for provider failure and a disposable-PostgreSQL round-trip test proving `record_heartbeat()` persists the agent location/activity and `discover_ais()` returns a fresh signal.
+- Validation on code head `c7e1ff5a5d9df257cf09462e3a1b53316da4c461`: Python compilation passed; regression suite **1,122 passed, 27 skipped**; CodeQL passed; disposable PostgreSQL/member acceptance passed. The PostgreSQL registry step ran **4 tests**, including the new find-me heartbeat discovery test; browser/member acceptance ran **10 tests** and passed.
+- The 27 skips in the standalone regression job are database-configured tests; the separate disposable PostgreSQL workflow ran the database acceptance suites successfully. This still does not validate the Render database or a deployed runtime.
+- Important evidence qualification: the bootstrap test's logged **13/13 agent draws** and **21/21 subject smoke cases** are synthetic unit-test results. That test supplies a fake Matrix whose search always returns a generic `test` record. They verify call-path wiring only—not real role-specific knowledge, topic relevance, full repository ingestion, live queue processing, or external research.
+- The 21 research tasks shown in that synthetic bootstrap report are likewise fixture-generated; they are not evidence that a Render research queue was populated or drained.
+- The actual repository knowledge tree has not yet been reconciled against a disposable Matrix as a whole, and no per-subject relevance acceptance has been completed. Existing PostgreSQL tests cover selected guide ingestion, re-ingestion, duplicate audit/cleanup, note staging/quarantine, and source-rights gates.
+- Runtime remains blocked: the Render development service still points to the older `feature/concierge-evolution-coordinator` branch with auto-deploy disabled. The sole listed Render PostgreSQL instance has an empty external IP allowlist and has not been proven isolated from protected production data. The public Concierge service remains user-suspended.
+- Direct emergency command activation, live specialist acknowledgements/execution, and Coordinator incident-recorder/history filing remain design/documentation only. No runtime drill has proven the complete critical-incident chain.
+- No Render deployment, database write/migration, allowlist change, merge, public release, purchase, or paid resource was performed.
