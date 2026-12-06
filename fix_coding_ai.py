@@ -296,3 +296,19 @@ def diagnose_runtime_failure(payload):
                      "production_changed": False, "approval_required_for_patch": True},
     }
 
+
+
+def self_report():
+    """Publish the Fix Coding AI's truthful lifecycle and capability status."""
+    import greenco_ai_registry
+    return greenco_ai_registry.report_self_status("greenco-fix-coding-ai", {
+        "operational_state": "idle",
+        "evolution_state": "new",
+        "implementation_state": "partially_functional",
+        "current_location": "fix_coding_ai.py / loaded Concierge runtime",
+        "current_activity": "Available for static source review, runtime diagnosis, and governed repair handoff.",
+        "working_as": "Reviews source and runtime evidence and prepares repair recommendations; does not apply patches, execute code, or deploy.",
+        "evolution_notes": "One work order at a time until explicitly marked evolved. Patch execution and deployment remain separately approval-gated.",
+        "reported_by": "greenco-fix-coding-ai",
+        "evidence": "Module self-report during application startup",
+    })
