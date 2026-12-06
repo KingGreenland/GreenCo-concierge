@@ -775,7 +775,7 @@ def start():
     )
     thread = threading.Thread(target=maintenance_loop, name="greenco-program-evolution-ai", daemon=True)
     thread.start()
-    return {"started": True, "priority_objective": "master_concierge_cross_sector_reasoning_and_administrative_knowledge", "administration_curriculum": curriculum, "administration_curriculum_error": curriculum_error, "logic_curriculum": logic_curriculum, "logic_curriculum_error": logic_curriculum_error, "logic_assessment": logic_assessment, "logic_assessment_error": logic_assessment_error, "system_monitor": monitor_result, "presence": {k:v for k,v in presence.items() if k not in {"thread", "stop_event"}}, "interval_seconds": max(60, min(int(os.environ.get("GREENCO_PROGRAM_EVOLUTION_INTERVAL_SECONDS", DEFAULT_INTERVAL)), 3600))}
+    return {"started": True, "priority_objective": "master_concierge_cross_sector_reasoning_and_administrative_knowledge", "administration_curriculum": curriculum, "administration_curriculum_error": curriculum_error, "logic_curriculum": logic_curriculum, "logic_curriculum_error": logic_curriculum_error, "logic_assessment": logic_assessment, "logic_assessment_error": logic_assessment_error, "system_monitor": monitor_result, "concierge_handoff": concierge_handoff, "presence": {k:v for k,v in presence.items() if k not in {"thread", "stop_event"}}, "interval_seconds": max(60, min(int(os.environ.get("GREENCO_PROGRAM_EVOLUTION_INTERVAL_SECONDS", DEFAULT_INTERVAL)), 3600))}
 
 
 if __name__ == "__main__":
