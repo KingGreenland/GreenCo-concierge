@@ -475,19 +475,18 @@ class CoordinatorWorkerTests(unittest.TestCase):
             observed["payload"] = item.get("payload", {}).get("shared_knowledge_context", {})
             return {"verified": True, "evidence_ref": "test-result"}
 
-        with patch("greenco_knowledge_client.retrieve_for_domain", return_value=context) as retrieve:
+        with patch("greenco_knowledge_client.context_for_module", return_value=context) as retrieve:
             worker = CoordinatorWorker(store=store, adapters={"software": adapter})
             result = worker.run_once()
         self.assertEqual(result["completed"], 1)
         self.assertEqual(observed["top_level"], context)
         self.assertEqual(observed["payload"], context)
         retrieve.assert_called_once_with(
-            "software", "synthetic test", requested_ai_id=None,
-            jurisdiction_code=None, limit=5, queue_gaps=True,
+            "software", "synthetic test", payload={}, requested_ai_id=None, limit=5,
         )
         self.assertNotIn("knowledge_draw_work_order", store.rows[0]["result"])
 
-    @patch("greenco_knowledge_client.retrieve_for_domain", side_effect=RuntimeError("librarian unavailable"))
+    @patch("greenco_knowledge_client.context_for_module", side_effect=RuntimeError("librarian unavailable"))
     def test_librarian_outage_is_recorded_without_blocking_specialist_task(self, retrieve):
         observed = {}
         row = job(50, 1)
@@ -507,7 +506,7 @@ class CoordinatorWorkerTests(unittest.TestCase):
         retrieve.assert_called_once()
 
     @patch("coordinator_work_orders.enqueue_work_order")
-    @patch("greenco_knowledge_client.retrieve_for_domain")
+    @patch("greenco_knowledge_client.context_for_module")
     def test_post_task_knowledge_followup_is_opt_in(self, retrieve, enqueue):
         retrieve.return_value = {
             "knowledge_state": "drawn", "retrieval_mode": "postgres_full_text",
