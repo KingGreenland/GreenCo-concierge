@@ -152,6 +152,42 @@ def complete_task_knowledge_check(ai_id: str, task: str, *, jurisdiction_code: s
     }
 
 
+@greenco_ai_logic_framework.with_operating_contract("greenco-librarian")
+def retrieve_agent_work_notes(ai_id: str, *, requested_by: str = "greenco-librarian",
+                              limit: int = 50) -> dict:
+    """Read bounded work-table metadata and notes through the Librarian boundary."""
+    ai_id = _clean(ai_id, "ai_id", 80)
+    requested_by = _clean(requested_by, "requested_by", 80)
+    if requested_by not in {ai_id, "greenco-librarian", "greenco-master-concierge"}:
+        raise LibrarianRequestError("Only the owning AI, Librarian, or Master Concierge may request this work-table view.")
+    import greenco_agent_work_tables
+    items = greenco_agent_work_tables.list_agent_work_items(ai_id, limit=limit)
+    bounded = []
+    for item in items:
+        bounded.append({
+            "source_work_order_id": item.get("source_work_order_id"),
+            "domain": item.get("domain"),
+            "objective": item.get("objective"),
+            "priority": item.get("priority"),
+            "status": item.get("status"),
+            "attempts": item.get("attempts"),
+            "result_summary": item.get("result_summary"),
+            "evidence_ref": item.get("evidence_ref"),
+            "error_code": item.get("error_code"),
+            "notes": item.get("notes") or [],
+            "updated_at": item.get("updated_at").isoformat()
+                if hasattr(item.get("updated_at"), "isoformat") else str(item.get("updated_at") or ""),
+        })
+    return {
+        "ai_id": ai_id,
+        "requested_by": requested_by,
+        "item_count": len(bounded),
+        "work_items": bounded,
+        "authority": "reference_only",
+        "content_boundary": "Work-table metadata and agent-authored notes only; canonical task payloads remain in the authorized coordinator work-order store.",
+    }
+
+
 def build_worker_adapter():
     base = matrix.build_worker_adapter()
 
@@ -169,6 +205,16 @@ def build_worker_adapter():
             return {
                 "verified": True, "completion_kind": "task_knowledge_coverage_draw",
                 "result": result, "evidence_ref": "librarian-draw:" + job["work_order_id"],
+            }
+        if operation == "read_agent_work_table":
+            ai_id = _clean(payload.get("ai_id"), "ai_id", 80)
+            requested_by = _clean(payload.get("requested_by", "greenco-librarian"), "requested_by", 80)
+            result = retrieve_agent_work_notes(
+                ai_id, requested_by=requested_by, limit=payload.get("limit", 50)
+            )
+            return {
+                "verified": True, "completion_kind": "agent_work_table_read",
+                "result": result, "evidence_ref": "agent-work-table:" + ai_id + ":" + job["work_order_id"],
             }
         return base(job)
 
