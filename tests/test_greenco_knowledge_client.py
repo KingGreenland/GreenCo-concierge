@@ -56,6 +56,14 @@ class SharedKnowledgeClientTests(unittest.TestCase):
         self.assertEqual(result["authority"], "reference_only")
         self.assertIn("cannot override", result["instruction_boundary"])
 
+    def test_every_registered_agent_has_a_resolvable_domain_route(self):
+        from greenco_ai_knowledge_draw_points import AGENT_DRAW_POINTS
+        self.assertEqual(len(AGENT_DRAW_POINTS), 13)
+        for ai_id in AGENT_DRAW_POINTS:
+            self.assertEqual(client.resolve_agent_id("general", ai_id), ai_id)
+        for domain, ai_id in client.DOMAIN_AGENT_DEFAULTS.items():
+            self.assertIn(ai_id, AGENT_DRAW_POINTS, domain)
+
     def test_context_for_module_reuses_coordinator_context_without_new_lookup(self):
         raw_context = {
             "ai_id": "greenco-fix-coding-ai",
