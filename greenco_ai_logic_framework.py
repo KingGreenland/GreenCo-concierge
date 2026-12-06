@@ -317,6 +317,55 @@ UNIVERSAL_SIGHT = {
     "authority_rule": "Visibility does not confer action permission, ownership, approval authority, or permission to modify another agent's workspace.",
 }
 
+
+# Find Me directory contract: discovery metadata is not an authorization system.
+FIND_ME_DATABASE_CONTRACT = {
+    "purpose": "Provide one owner-designated Find Me directory through which each running AI registers its stable identity and current authorized contact route so the Master Concierge can discover and reach the correct specialist.",
+    "database_selection": "Use only the dedicated Find Me database explicitly designated by the owner and verified by deployment configuration. The existing greenco_ai_registry tables currently use the application's DATABASE_URL; do not assume that this is the separate Find Me database, do not create a competing database, and do not silently redirect it to the Knowledge Matrix.",
+    "agent_registration": [
+        "Each AI registers its stable ai_id, display name, role, module/version reference, declared capabilities, service identity, tenant scope, approved communication-channel identifier, and registration timestamp.",
+        "Each running AI sends a signed or mutually authenticated heartbeat with observed_at, lease expiry, operational state, current workload summary, and correlation ID.",
+        "Only non-secret channel identifiers and routing metadata may be stored; never store bearer tokens, passwords, private keys, or customer payloads in the directory.",
+        "Registration is idempotent by stable ai_id and service identity; conflicting ownership or duplicate live identities are quarantined for review rather than silently overwritten.",
+    ],
+    "concierge_discovery": [
+        "The Concierge queries the owner-designated directory by stable role/ai_id and receives only records within its authorized tenant and incident scope.",
+        "A record is contactable only when its lease and heartbeat are fresh, its service identity is verified, it is not revoked or restricted, and the destination channel passes mutual authentication.",
+        "The Concierge sends a challenge-bound, replay-resistant, role-scoped message; the AI must acknowledge with matching incident_id, correlation_id, challenge, and its own identity before work is considered accepted.",
+        "A directory record or heartbeat never grants task permissions; the receiving AI independently checks its runtime authorization and permitted action catalog.",
+    ],
+    "availability_and_failure": [
+        "Stale, missing, contradictory, or unauthenticated records are UNKNOWN/UNVERIFIED, never presumed available.",
+        "Directory outage must not block incident declaration, safe monitoring, or use of a preconfigured, owner-approved emergency roster and mutually authenticated fallback channel.",
+        "Use fallback routes only while their signed configuration and lease remain valid; never discover arbitrary network endpoints or broaden network access.",
+        "If neither directory nor approved fallback route can authenticate, preserve the incident, report the unreachable roles, and continue only safe local actions; do not invent a route.",
+    ],
+    "emergency_acceptance": [
+        "On fresh evidence of SITE_DOWNING_CRITICAL, the Concierge opens the incident and attempts parallel direct activation of all six specialist roles without routine work-order creation, queueing, assignment approval, or maintenance-window delay.",
+        "For each role, record directory lookup result, record freshness, authentication result, acknowledgement, task scope, first checkpoint, and evidence reference in the incident timeline.",
+        "A specialist's own work table remains its execution record; the shared incident timeline is a non-blocking command/audit record, not an execution gate.",
+        "Proceed immediately only for verified actions in the pre-approved emergency action catalog and within existing IAM. Hold only the specific action requiring new privilege, protected/destructive change, uncertain data outcome, or unapproved cost; safe parallel work continues.",
+        "If a role is offline or cannot authenticate, mark it unreachable and continue with other authenticated roles; do not misreport all-hands activation as complete.",
+        "Stand down only after all critical routing, persistence, provenance, tenant-isolation, receipt, independent QA, and Operations stability checks pass or are explicitly recorded as unresolved exceptions.",
+    ],
+    "security_invariants": [
+        "No secret material in directory records or incident broadcasts.",
+        "No cross-tenant discovery, endpoint disclosure, or workspace access.",
+        "No broad network allowlisting, arbitrary URL callbacks, or unauthenticated direct messaging.",
+        "No IAM grants, ownership changes, protected database writes, deletion, spending, merge, or deployment through directory registration or emergency mode.",
+        "Revocation takes precedence over cached presence; expired leases and stale records fail closed.",
+        "Directory and channel failures are separately observable; a healthy database does not prove a reachable AI, and a reachable AI does not prove database integrity.",
+    ],
+    "acceptance_evidence": [
+        "Disposable database schema and migration tests pass without touching the shared production database.",
+        "All registered agents receive this contract and their role-specific training/safety profile.",
+        "Tests cover fresh/stale/revoked records, tenant filtering, duplicate identity, replayed challenge, invalid signature, channel timeout, directory outage, fallback expiry, and partial all-hands acknowledgement.",
+        "Emergency drill proves Concierge activation and safe parallel work are not blocked by routine work-order queues.",
+        "Independent QA verifies each acknowledgement, work-table ownership, incident timeline, recovery evidence, and historical closure behavior.",
+    ],
+    "authority_boundary": "This is an operating contract, not a database connection, credential, network route, IAM grant, or proof of deployed runtime behavior. Owner confirmation of the exact Find Me database and isolated connection is required before database integration or migration.",
+}
+
 def build_operating_contract(ai_id: str, *, role_name: str | None = None,
                              role_description: str | None = None) -> dict[str, Any]:
     """Build a detached universal + role-specific operating contract."""
@@ -335,6 +384,7 @@ def build_operating_contract(ai_id: str, *, role_name: str | None = None,
         "universal_stages": deepcopy(UNIVERSAL_STAGES),
         "universal_rules": list(UNIVERSAL_RULES),
         "universal_sight": deepcopy(UNIVERSAL_SIGHT),
+        "find_me_database": deepcopy(FIND_ME_DATABASE_CONTRACT),
         "stop_and_continuity": deepcopy(UNIVERSAL_STOP_AND_CONTINUITY),
         "critical_incident_mode": deepcopy(CRITICAL_INCIDENT_MODE),
         "incident_history_lifecycle": deepcopy(INCIDENT_HISTORY_LIFECYCLE),
