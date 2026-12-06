@@ -254,3 +254,14 @@ All standing constraints remain: $300 initial capital ceiling; no spending, paid
 - Workflow definitions now explicitly list opened/synchronize/reopened pull-request events and all-branch push triggers on the feature branch. The available GitHub Actions connection still reports no exact-head workflow run. A manual Actions run or a user-authenticated push is required to obtain current verification.
 - Main's own previous test/CodeQL/uptime checks remain successful on commit `295a6e1`; subsequent main changes include documentation and workflow/public-terms updates and have no newer recorded checks.
 - Render is still live on `adf890145e3d02b17b464e57754a200738d15957`; main has moved further ahead. Auto-deploy is enabled but no new deployment events have appeared since December 3. The webhook/repository connection and health-check path remain owner-Dashboard tasks.
+
+
+
+## December 6, 2026 — cross-specialization preparation module
+
+- Added `cross_specialization.py` and `tests/test_cross_specialization.py` on `main`.
+- The module implements the two-stage preparation contract: validate a tested Librarian capability package and specialty compatibility; then align its capability IDs against a specialist's recorded evolved baseline.
+- Existing specialist capabilities and primary specialty are retained. The candidate records the source package SHA-256 digest and baseline evolved version. Unrecognized package fields are rejected; no executable payload, secret, permission, identity, approval rule or system-policy update is accepted.
+- Output is explicitly `validated_candidate_not_promoted`. No actual download, model-based comparison, runtime training, worker activation or live promotion occurs in this module.
+- Tests have been authored but must pass in GitHub Actions on the exact resulting commit before this change is called tested.
+- The specialist-agent runtime, Librarian storage connector and persistent agent registry remain unverified/not implemented. No Render service or live worker was changed; no spending occurred.
