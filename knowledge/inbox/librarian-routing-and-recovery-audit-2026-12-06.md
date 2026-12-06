@@ -135,7 +135,18 @@ These snapshots prove that retry/dead-letter/backlog conditions occurred, but th
 12. **Queue recovery policy:** classify each dead letter and retry item; do not bulk retry or discard. Retry only after root cause and side effects are understood.
 12. **Monitoring and alerting:** current daily automation is a periodic report, not continuous live monitoring. Add durable alerts for ingestion failure, queue aging, retry loops, dead-letter growth, scan truncation, and Matrix mismatch.
 
-## 9. Safety and completion gates
+## 9. Current Render boundary
+
+Read-only Render inspection confirms:
+- Development service `srv-dc9j8jou01pc73a9sa10` remains configured to branch `feature/concierge-evolution-coordinator`, not this recovery branch.
+- Its latest live deployment is commit `7e0d546629e4ebd4c16222517314859f4281edb3` (deploy `dep-dcaf8slg1s2s73atfsu0`, completed 2026-12-06 05:38 UTC).
+- Auto-deploy is disabled. This recovery branch has not been deployed.
+- The service's ingress allowlist currently includes `0.0.0.0/0`; no access-control change was made. Public-facing testing remains paused as instructed.
+- Direct Render PostgreSQL query access remains blocked by the empty database IP allowlist. Only one PostgreSQL instance is listed, and development/production separation has not been independently established.
+
+No Render configuration, deployment, database, queue record, or customer-facing surface was changed in this recovery pass.
+
+## 10. Safety and completion gates
 
 - No production promotion, public-facing test, paid service, purchase, payment activation, or database destructive action is authorized.
 - No database write or live queue mutation was performed during this recovery.
