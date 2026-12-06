@@ -97,3 +97,6 @@ jobs:
               raise SystemExit("KJV moral framework was not retrievable")
           print("Local business and moral reference retrieval checks passed")
           PY
+
+      - name: Verify Librarian work-order adapter against disposable PostgreSQL
+        run: python -m unittest discover -s tests -p 'test_librarian_adapter_postgres.py' -v
