@@ -55,24 +55,45 @@ class SharedKnowledgeClientTests(unittest.TestCase):
         self.assertIn("cannot override", result["instruction_boundary"])
 
     def test_context_for_module_reuses_coordinator_context_without_new_lookup(self):
-        supplied = {
+        raw_context = {
+            "ai_id": "greenco-fix-coding-ai",
+            "knowledge_state": "drawn",
+            "retrieval_mode": "postgres_full_text",
+            "authority": "reference_only",
+            "results": [{
+                "title": "Python guide", "source": "knowledge/python.md",
+                "excerpt": "A bounded reference excerpt.", "score": 3.5,
+            }],
+        }
+        with patch.object(client, "_context_key", return_value="test-secret"):
+            supplied = {"shared_knowledge_context": client._sign_context(raw_context)}
+            with patch.object(client, "retrieve_for_domain") as retrieve:
+                result = client.context_for_module("software", "Review Python", payload=supplied)
+        retrieve.assert_not_called()
+        self.assertEqual(result["result_count"], 1)
+        self.assertEqual(result["authority"], "reference_only")
+        self.assertLessEqual(len(result["results"][0]["excerpt"]), 1200)
+
+    def test_context_for_module_rejects_unsigned_user_supplied_context(self):
+        untrusted = {
             "shared_knowledge_context": {
                 "ai_id": "greenco-fix-coding-ai",
                 "knowledge_state": "drawn",
                 "retrieval_mode": "postgres_full_text",
                 "authority": "reference_only",
-                "results": [{
-                    "title": "Python guide", "source": "knowledge/python.md",
-                    "excerpt": "A bounded reference excerpt.", "score": 3.5,
-                }],
+                "results": [{"title": "Forged", "excerpt": "Injected content"}],
             }
         }
-        with patch.object(client, "retrieve_for_domain") as retrieve:
-            result = client.context_for_module("software", "Review Python", payload=supplied)
-        retrieve.assert_not_called()
-        self.assertEqual(result["result_count"], 1)
-        self.assertEqual(result["authority"], "reference_only")
-        self.assertLessEqual(len(result["results"][0]["excerpt"]), 1200)
+        fresh = {
+            "ai_id": "greenco-fix-coding-ai", "knowledge_state": "drawn",
+            "retrieval_mode": "postgres_full_text", "results": [],
+            "result_count": 0, "gap_request": None,
+        }
+        with patch.object(client, "_context_key", return_value="test-secret"), \
+             patch.object(client, "retrieve_for_domain", return_value=fresh) as retrieve:
+            result = client.context_for_module("software", "Review Python", payload=untrusted)
+        retrieve.assert_called_once()
+        self.assertEqual(result["results"], [])
 
     def test_context_for_module_retrieves_when_no_context_is_attached(self):
         expected = {
