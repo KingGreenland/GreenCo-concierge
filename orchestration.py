@@ -397,21 +397,26 @@ def heartbeat(component_id, tenant_id, component_type, status="healthy", details
                 """
                 UPDATE gc_workers
                 SET heartbeat_at=NOW(),
-                    status=CASE WHEN status='degraded' AND active_tasks < max_concurrency
-                                THEN 'active' ELSE status END,
+                    status=CASE
+                        WHEN %s='paused' THEN 'paused'
+                        WHEN %s='degraded' THEN 'degraded'
+                        WHEN active_tasks >= max_concurrency THEN 'busy'
+                        ELSE 'active'
+                    END,
                     updated_at=NOW()
                 WHERE worker_id=%s AND tenant_id=%s
                 """,
-                (component_id, tenant_id),
+                (status, status, component_id, tenant_id),
             )
-            conn.execute(
-                """
-                UPDATE gc_tasks
-                SET lease_expires_at=NOW() + (300 * INTERVAL '1 second'), updated_at=NOW()
-                WHERE assigned_worker_id=%s AND tenant_id=%s AND status IN ('assigned','running')
-                """,
-                (component_id, tenant_id),
-            )
+            if status == "healthy":
+                conn.execute(
+                    """
+                    UPDATE gc_tasks
+                    SET lease_expires_at=NOW() + (300 * INTERVAL '1 second'), updated_at=NOW()
+                    WHERE assigned_worker_id=%s AND tenant_id=%s AND status IN ('assigned','running')
+                    """,
+                    (component_id, tenant_id),
+                )
 
 
 def monitor_stale_workers(tenant_id, stale_after_seconds=90):
