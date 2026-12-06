@@ -78,6 +78,56 @@ def _python_findings(source):
                 "line": getattr(node, "lineno", None),
                 "repair": "Replace dynamic evaluation with explicit parsing and allowlisted operations."
             })
+        if isinstance(node, ast.Call):
+            func = node.func
+            name = func.id if isinstance(func, ast.Name) else (
+                func.attr if isinstance(func, ast.Attribute) else ""
+            )
+            owner = func.value.id if isinstance(func, ast.Attribute) and isinstance(func.value, ast.Name) else ""
+            security_finding = None
+            if name == "exec":
+                security_finding = (
+                    "DYNAMIC_EXEC", "high",
+                    "Dynamic exec() can execute attacker-controlled Python code.",
+                    "Remove dynamic execution or constrain it to a reviewed, non-user-controlled allowlist."
+                )
+            elif owner == "os" and name == "system":
+                security_finding = (
+                    "OS_COMMAND_EXECUTION", "high",
+                    "os.system() invokes an operating-system command and requires security review.",
+                    "Use a narrowly allowlisted subprocess argument list with shell=False, or remove command execution."
+                )
+            elif owner == "pickle" and name in {"load", "loads"}:
+                security_finding = (
+                    "UNSAFE_DESERIALIZATION", "high",
+                    "pickle deserialization can execute code when input is untrusted.",
+                    "Use a safe data format such as JSON for untrusted input; never unpickle untrusted data."
+                )
+            elif owner == "yaml" and name == "load" and not any(
+                keyword.arg == "Loader" for keyword in node.keywords
+            ):
+                security_finding = (
+                    "UNSAFE_YAML_LOAD", "high",
+                    "yaml.load() without an explicit safe loader may construct unsafe objects.",
+                    "Use yaml.safe_load() or an explicitly approved safe loader."
+                )
+            elif owner == "subprocess" and name in {"Popen", "run", "call", "check_call", "check_output"}:
+                shell_enabled = any(
+                    keyword.arg == "shell" and isinstance(keyword.value, ast.Constant)
+                    and keyword.value.value is True for keyword in node.keywords
+                )
+                if shell_enabled:
+                    security_finding = (
+                        "SHELL_TRUE", "high",
+                        "subprocess is invoked with shell=True.",
+                        "Pass an argument list with shell=False and validate every externally influenced argument."
+                    )
+            if security_finding:
+                code, severity, message, repair = security_finding
+                findings.append({
+                    "code": code, "severity": severity, "message": message,
+                    "line": getattr(node, "lineno", None), "repair": repair
+                })
     try:
         comment_tokens = tokenize.generate_tokens(io.StringIO(source).readline)
         for token in comment_tokens:
@@ -135,7 +185,7 @@ def review_source(payload):
     if not isinstance(payload, dict):
         raise FixCodingRequestError("A source review object is required.")
     language = payload.get("language", "python")
-    if language not in LANGUAGES:
+    if not isinstance(language, str) or language not in LANGUAGES:
         raise FixCodingRequestError("Unsupported source language.")
     source = payload.get("source")
     if not isinstance(source, str):
@@ -206,6 +256,7 @@ def review_source(payload):
 
     findings.sort(key=lambda item: ({"critical": 0, "high": 1, "medium": 2, "low": 3, "info": 4}[item["severity"]], item["code"]))
     repair_needed = any(item["severity"] in {"critical", "high", "medium"} for item in findings)
+    validation_level = "parser_validated" if language in {"python", "json", "toml"} else "heuristic_only"
     repair_instructions = [item["repair"] for item in findings]
     handoff = {
         "recipient": "program_creation_ai",
@@ -255,7 +306,10 @@ def review_source(payload):
         })
     return {
         "kind": "greenco_fix_coding_review",
-        "status": "repair_recommended" if repair_needed else "static_review_passed",
+        "status": "repair_recommended" if repair_needed else (
+            "partial_static_review" if validation_level == "heuristic_only" else "static_review_passed"
+        ),
+        "validation_level": validation_level,
         "reviewed_at": datetime.now(timezone.utc).isoformat(),
         "title": title,
         "language": language,
@@ -271,6 +325,7 @@ def review_source(payload):
         },
         "limitations": [
             "Static checks only; no code was executed.",
+            "JavaScript/TypeScript and HTML/CSS are heuristic-only and require a real language parser/compiler before approval.",
             "No external AI provider was called.",
             "No third-party license database was queried.",
             "A clean result does not establish that the program works."
@@ -326,7 +381,7 @@ def review_project(payload):
         if len(source) > MAX_SOURCE_CHARS or total_chars > MAX_PROJECT_SOURCE_CHARS:
             raise FixCodingRequestError("Project source exceeds the configured per-file or aggregate size limit.")
         language = item.get("language") or extensions.get("." + normalized.rsplit(".", 1)[-1].lower())
-        if language not in LANGUAGES:
+        if not isinstance(language, str) or language not in LANGUAGES:
             raise FixCodingRequestError("Unsupported or unrecognized project file type: " + normalized)
         result = review_source({
             "language": language,
@@ -346,6 +401,7 @@ def review_project(payload):
             "path": normalized,
             "language": language,
             "status": result["status"],
+            "validation_level": result["validation_level"],
             "finding_count": len(file_findings),
             "findings": file_findings,
             "source_chars": len(source),
@@ -357,7 +413,16 @@ def review_project(payload):
     repair_required = any(f["severity"] in {"critical", "high", "medium"} for f in all_findings)
     return {
         "kind": "greenco_fix_coding_project_review",
-        "status": "repair_recommended" if repair_required else "static_review_passed",
+        "status": "repair_recommended" if repair_required else (
+            "partial_static_review"
+            if any(item["validation_level"] == "heuristic_only" for item in results)
+            else "static_review_passed"
+        ),
+        "validation_coverage": {
+            "parser_validated_files": sum(1 for item in results if item["validation_level"] == "parser_validated"),
+            "heuristic_only_files": sum(1 for item in results if item["validation_level"] == "heuristic_only"),
+            "total_files": len(results),
+        },
         "title": title,
         "file_count": len(results),
         "total_source_chars": total_chars,
