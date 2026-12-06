@@ -184,20 +184,8 @@ def register_runtime_ai_status():
             except Exception as exc:
                 print("GreenCo AI self-report or presence unavailable for %s: %s" % (module_name, type(exc).__name__))
         service_name = os.environ.get("RENDER_SERVICE_NAME", "").strip()
-        service_id = os.environ.get("RENDER_SERVICE_ID", "").strip()
-        is_test_deployment = service_name == "greenco-concierge-evolution-test" or service_id == "srv-dc9j8jou01pc73a9sa10"
-        if is_test_deployment:
-            greenco_ai_registry.report_self_status("greenco-concierge-evolution-test", {
-                "operational_state": "idle",
-                "evolution_state": "new",
-                "implementation_state": "partially_functional",
-                "current_location": "Render service greenco-concierge-evolution-test / app.py",
-                "current_activity": "Test web process started; awaiting verified health request and chat round-trip.",
-                "working_as": "Hosts the isolated Concierge development instance for chat, component, and deployment testing.",
-                "evolution_notes": "Isolated test deployment, not a separate model or independent intelligence.",
-                "reported_by": "greenco-concierge-evolution-test",
-                "evidence": "Render service process startup on feature branch",
-            })
+        # The clone is the same Concierge application running in a test deployment;
+        # it is not a second AI identity and must not be counted as one.
         greenco_ai_registry.report_self_status("greenco-master-concierge", {
             "operational_state": "idle",
             "evolution_state": "evolving",
@@ -205,7 +193,7 @@ def register_runtime_ai_status():
             "current_location": "app.py + greenco_conversation_ai.py; Render deployment context: " + (service_name or "unknown service"),
             "current_activity": "Parent web application started; chat request execution is not proven by startup alone.",
             "working_as": "Receives GreenCo requests, coordinates conversation and specialist AI components, and returns the Concierge response while preserving human administrator authority.",
-            "evolution_notes": "The production main-branch deployment and isolated feature-branch test deployment are separate release targets.",
+            "evolution_notes": "The production placeholder and isolated development clone are separate deployment targets for the same Concierge AI identity.",
             "reported_by": "greenco-master-concierge",
             "evidence": "Application startup self-report",
         })
@@ -225,25 +213,9 @@ def report_deployment_health():
         import greenco_ai_registry
         greenco_ai_registry.ensure_schema()
         service_name = os.environ.get("RENDER_SERVICE_NAME", "").strip()
-        service_id = os.environ.get("RENDER_SERVICE_ID", "").strip()
-        is_test_deployment = service_name == "greenco-concierge-evolution-test" or service_id == "srv-dc9j8jou01pc73a9sa10"
-        # Recover a missing registry row after a transient startup/database outage.
+        # Recover a missing Master Concierge row after a transient startup/database outage.
         if greenco_ai_registry.get_ai("greenco-master-concierge") is None:
             greenco_ai_registry.register_core_components()
-        if is_test_deployment and greenco_ai_registry.get_ai("greenco-concierge-evolution-test") is None:
-            greenco_ai_registry.register_core_components()
-        if is_test_deployment:
-            greenco_ai_registry.report_self_status("greenco-concierge-evolution-test", {
-                "operational_state": "active",
-                "evolution_state": "new",
-                "implementation_state": "partially_functional",
-                "current_location": "https://greenco-concierge-evolution-test.onrender.com (Render service) / app.py",
-                "current_activity": "Responded to an HTTP health request; user chat round-trip remains a separate verification.",
-                "working_as": "Hosts the isolated Concierge development instance for chat, component, and deployment testing.",
-                "evolution_notes": "Isolated test deployment, not a separate model or independent intelligence.",
-                "reported_by": "greenco-concierge-evolution-test",
-                "evidence": "Successful /health request handled by this process",
-            })
         greenco_ai_registry.report_self_status("greenco-master-concierge", {
             "operational_state": "active",
             "evolution_state": "evolving",
@@ -251,7 +223,7 @@ def report_deployment_health():
             "current_location": "app.py in Render service " + (service_name or "unknown service"),
             "current_activity": "Web process successfully answered /health; this does not verify the Concierge chat UI or independent agent execution.",
             "working_as": "Receives GreenCo requests, coordinates conversation and specialist AI components, and returns the Concierge response while preserving human administrator authority.",
-            "evolution_notes": "Production main-branch and isolated test-branch deployments must be evaluated separately.",
+            "evolution_notes": "Production placeholder and isolated clone are separate deployment targets for the same Concierge AI identity.",
             "reported_by": "greenco-master-concierge",
             "evidence": "Successful /health request handled by this process",
         })
