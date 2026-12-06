@@ -486,3 +486,174 @@ Each AI should study the entire case once, then replay only its own role while r
 The expected answer is an auditable explanation, not a confident guess.
 
 **Canonical status:** This file is a role-based training case and process reference. It does not itself prove a live Matrix migration, activate an AI worker, authorize destructive cleanup, merge PR #125, or deploy GreenCo publicly.
+
+
+## 11. Live-site operating scenario — continuity is the primary safety constraint
+
+**Scenario assumption for role training:** Treat GreenCo as a live service with active users, ongoing work orders, persistent data, and dependent AI workers. The Matrix filing defect occurs while the service must remain available. This is a simulated operating model; it does not change the factual deployment status recorded in this case.
+
+The objective is not to stop the whole site and repair it in isolation. Contain the faulty path, preserve safe service, and repair through controlled, reversible steps.
+
+### 11.1 Operating invariants
+
+1. Keep the service available wherever safe. Do not take the whole site offline merely because one subsystem is degraded.
+2. Contain, do not conceal. If Matrix writes are unreliable, mark the knowledge service degraded and stop claiming durable filing.
+3. Preserve user work. Retain safe requests in a durable, bounded pending state with visible status when filing is delayed.
+4. Apply queue limits, backpressure, admission control, and clear retry policies. Never let retries exhaust the site.
+5. Use local fallback only for authorized, provenance-labelled continuity. Never present it as current Matrix truth.
+6. Prevent split-brain writes. Do not let multiple stores independently accept authoritative writes without an explicit conflict-resolution protocol.
+7. Preserve tenant boundaries and permissions during degraded operation.
+8. Keep each AI's own work table. Shared coordination metadata does not grant access to another worker's private task content.
+9. Distinguish healthy, degraded, stale, blocked, queued, retrying, and failed states.
+10. Every change has a known prior version, rollback trigger, and responsible owner.
+11. Pause duplicate deletion, compaction, and retention actions whenever source identity or Matrix consistency is uncertain.
+12. Human approval remains mandatory for protected database changes, production migrations, permission changes, irreversible deletion, merge, or deployment.
+
+### 11.2 Live incident state machine
+
+| State | Meaning | Allowed behavior |
+|---|---|---|
+| NORMAL | Matrix reads/writes and dependent services pass checks | Normal authorized work |
+| DEGRADED_READ | Matrix writes unavailable or uncertain | Verified authorized reads; bounded filing queue |
+| DEGRADED_READ_ONLY | Write path disabled to prevent corruption | Unrelated site features continue; knowledge writes clearly marked unavailable |
+| BACKPRESSURE | Pending work reaches safe queue threshold | Defer/reject affected new work transparently |
+| RECOVERY_VERIFY | Matrix restored but consistency unproven | Controlled sample reads/writes; no bulk replay |
+| RECONCILIATION | Pending work is verified and replayed | Rate-limited idempotent batches with checkpoints |
+| NORMAL_VERIFIED | Acceptance checks pass and backlog is reconciled | Resume normal operation after authorized release |
+| INCIDENT_ESCALATED | Integrity, security, or tenant isolation may be compromised | Freeze affected path, preserve evidence, escalate |
+
+A role may move a subsystem into a more restrictive safe state within delegated authority. It may not unilaterally declare NORMAL_VERIFIED after a material integrity incident.
+
+### 11.3 Universal stop-and-request rule
+
+Stop the **specific unsafe action**, not the whole site, when evidence is missing, contradictory or stale; the next action exceeds authority; data could be lost, duplicated, exposed or corrupted; retries could cause duplicate side effects or overload; safety thresholds are crossed; rollback is unavailable; the work order lacks owner/scope/acceptance; a new assumption changes policy or architecture; or facts cannot be distinguished from inference.
+
+The role then issues a Planning Request Work Order (PRWO) containing: incident ID; affected subsystem; live impact; current safe state; actions taken; evidence and timestamps; unknowns; risk of proceeding; options; exact decision requested; safe interim behavior; rollback/checkpoint; required approver; and next review trigger.
+
+The requesting role continues monitoring its scope until the receiving role acknowledges ownership. Handoff is not permission to drop monitoring.
+
+### 11.4 Live continuity procedure for this Matrix-filling incident
+
+1. Concierge opens an incident and parent work order, records live impact, and names the incident commander.
+2. Operations checks service health, errors, queue depth, database connectivity, and change history using read-only observability first.
+3. Programmer traces retrieval and filing paths without changing production state.
+4. If write integrity is uncertain, Operations disables or circuit-breaks only the affected Matrix write route using an already-approved control. Unrelated site functions remain online.
+5. Concierge tells users knowledge filing is delayed/degraded while preserving safe request intake and status visibility.
+6. Librarian labels cached/local material with source, age, authorization scope, and fallback status. It does not issue a durable Matrix receipt.
+7. Coder prepares a minimal reviewed fix in a separate change, with tests and rollback plan. No direct live patch without change authorization.
+8. QA tests the exact candidate against normal, degraded, retry, interruption, tenant-isolation, and recovery scenarios.
+9. Evolver independently reviews recurrence risks and proposes controls; it does not approve its own proposal.
+10. Operations requests a recovery window only if necessary. Prefer a rolling/canary approach that preserves service.
+11. After Matrix health returns, QA and Librarian verify a controlled sample end-to-end before backlog replay.
+12. Replay pending work in bounded, rate-limited, idempotent batches. Monitor queue age, errors, latency, and duplicate side effects.
+13. If verification fails, stop replay, retain queue/checkpoint, return the affected path to degraded/read-only mode, and issue a new PRWO.
+14. Concierge closes the incident only when acceptance evidence is complete and the human approver releases the service state.
+
+### 11.5 Role-specific safety responsibilities and stop points
+
+#### Programmer — production diagnosis and safe design
+- Begin with read-only traces, health indicators, deployment history, and source inspection.
+- Establish a baseline, blast radius, and which capabilities can remain online.
+- Design narrow containment and a reversible correction.
+- Stop and issue PRWO if diagnosis requires production writes, schema mutation, permission changes, secret access, or an unapproved outage.
+- Handoff a failure tree, affected routes, evidence, assumptions, candidate fix, tests, rollback trigger, and services that must remain online.
+
+#### Coder — isolated implementation and release safety
+- Never experiment directly against live records.
+- Use feature flags or controlled routing where feasible; preserve compatibility for in-flight work.
+- Make retries idempotent, bound concurrency, and do not replay an unverified queue.
+- Test partial failure, duplicate delivery, timeouts, stale cache, and recovery.
+- Prepare migration/rollback plans for schema changes.
+- Stop and issue PRWO if safe backward compatibility is impossible, production differs from assumptions, a migration is irreversible, or tests expose possible data loss/security regression.
+- Prepare release candidates; do not self-authorize production rollout.
+
+#### Concierge — incident command and service continuity
+- Maintain one incident record, parent work order, dependency map, and current-state board.
+- Keep unaffected services available; route around the degraded path only where policy permits.
+- Communicate delayed, unavailable, or unverified knowledge operations truthfully.
+- Ensure each child work order has owner, trigger, acceptance criteria, and acknowledged handoff.
+- Prevent duplicate work and conflicting changes.
+- Stop and issue PRWO to the human administrator/planning authority when scope, risk tolerance, user impact, policy, or production authorization must change.
+- Never declare integrity restored merely because the website responds.
+
+#### Evolver — risk observer and improvement planner
+- Monitor queue age, retries, Matrix success ratio, stale receipts, latency, and repeat incidents.
+- Recommend circuit-breaker thresholds, capacity limits, alerts, and prevention tests based on measured data.
+- Compare proposals with the last known safe state and prior incidents.
+- Stop and issue PRWO if a recommendation requires policy, permission, paid infrastructure, protected code, or production-control changes.
+- Never autonomously change code, scale paid infrastructure, delete data, merge, or deploy.
+
+#### Librarian — integrity and provenance custodian
+- Distinguish authoritative Matrix records from caches, fallback, pending ingestion, and rejected content.
+- Preserve source ownership, timestamps, hashes, chunk counts, citations, tenant scope, and audit history.
+- During uncertainty, suspend destructive cleanup and never issue false success receipts.
+- Reconcile only from a durable pending queue with idempotency keys and verified source content.
+- Stop and issue PRWO if canonical ownership, references, tenant authorization, or duplicate status cannot be proven.
+
+#### Operations / Site Reliability — live service guardian
+- Watch availability, latency, errors, queue depth/age, database health, worker saturation, and resource limits.
+- Prefer read-only diagnostics and the smallest containment action.
+- Apply only pre-authorized feature flags/circuit breakers; record each action and timestamp.
+- Keep rollback artifacts and known-good configuration ready.
+- Stop and escalate if an action risks wider outage, corruption, security exposure, or irreversible state change.
+
+#### QA / Verification — independent release gate
+- Test the candidate and recovery path without fabricating production evidence.
+- Verify the repaired path and unrelated functions expected to stay online.
+- Test tenant isolation, authorization denial, duplicate replay, interruption recovery, and queue backpressure.
+- Stop and issue PRWO on any critical failure, unexplained discrepancy, missing rollback, or incomplete evidence.
+- Report pass/fail by acceptance criterion; never waive failures.
+
+### 11.6 Planning Request Work Order template
+
+\`\`\`text
+PLANNING REQUEST WORK ORDER (PRWO)
+incident_id:
+parent_work_order_id:
+request_id:
+requesting_role:
+receiving_planning_role:
+timestamp_utc:
+affected_service_or_route:
+live_user_impact:
+current_operating_state:
+safe_functions_remaining_online:
+actions_completed:
+evidence_and_trace_references:
+confirmed_facts:
+assumptions:
+unknowns_or_conflicts:
+risk_if_proceeding:
+options_considered:
+recommended_safe_interim_state:
+exact_decision_or_resource_needed:
+production_or_security_scope:
+rollback_and_checkpoint_reference:
+acceptance_criteria_for_next_phase:
+required_approver:
+handoff_acknowledgement:
+next_review_trigger:
+\`\`\`
+
+### 11.7 Completion criteria for the live scenario
+
+- User-facing service remained available, or any interruption was explicitly authorized and minimized.
+- Matrix writes were never falsely acknowledged.
+- Pending work was retained durably and replayed exactly once in effect.
+- No unauthorized or cross-tenant knowledge access occurred.
+- Repaired routes return correct provenance.
+- Backlog is reconciled and within normal operating bounds.
+- No unresolved critical alerts or unexplained data discrepancies remain.
+- Rollback artifacts and incident timeline are retained.
+- QA, Operations, Librarian, and Concierge reports agree.
+- Authorized human approver releases the system from recovery mode.
+
+**Training conclusion:** Every AI role is a safety role. Keep the site operational by isolating unsafe work, preserving safe capabilities, and transferring decisions through explicit work orders—not by continuing blindly and not by shutting everything down whenever uncertainty appears.
+
+## 12. Updated learning objective
+
+When replaying this case, each role must answer:
+1. What must remain operational while I work?
+2. What exact condition makes me stop this action and request the next planning decision?
+
+A correct response identifies its authority boundary, protects the live service, records a checkpoint, creates a complete work order, and continues only the safe work still within its authority.
