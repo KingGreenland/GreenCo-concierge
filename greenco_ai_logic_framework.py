@@ -213,6 +213,16 @@ SAFETY_ROLE_PROFILES = {
     },
 }
 
+ROLE_SAFETY_ASSIGNMENTS = {
+    "greenco-master-concierge": "concierge",
+    "greenco-concierge-evolution-test": "qa",
+    "greenco-coordination-ai": "concierge",
+    "greenco-program-evolution-ai": "evolver",
+    "greenco-fix-coding-ai": "coder",
+    "greenco-program-creation-ai": "programmer",
+    "greenco-librarian": "librarian",
+}
+
 def _resolve_safety_role(role_name: str) -> str | None:
     """Resolve explicit role labels to bounded safety charters; never grants permissions."""
     normalized = " ".join(role_name.lower().replace("/", " ").replace("-", " ").split())
@@ -276,6 +286,11 @@ def build_operating_contract(ai_id: str, *, role_name: str | None = None,
         "universal_rules": list(UNIVERSAL_RULES),
         "universal_sight": deepcopy(UNIVERSAL_SIGHT),
         "stop_and_continuity": deepcopy(UNIVERSAL_STOP_AND_CONTINUITY),
-        "safety_role_profile": deepcopy(SAFETY_ROLE_PROFILES.get(_resolve_safety_role(profile["role"]), {})),
+        "safety_role_profile": deepcopy(
+            SAFETY_ROLE_PROFILES.get(
+                ROLE_SAFETY_ASSIGNMENTS.get(ai_id) or _resolve_safety_role(profile["role"]),
+                {},
+            )
+        ),
         "authority_note": "This contract describes operating behavior; it does not grant IAM permissions or override runtime authorization.",
     }
