@@ -40,6 +40,7 @@ class DevelopmentDatabaseIsolationTests(unittest.TestCase):
 
     def test_protected_shared_instance_is_rejected(self):
         env = dict(self.base)
+        env["GREENCO_DEV_DATABASE_EXPECTED_ID"] = "dpg-dc8464h5efls73a8u210-a"
         env["DATABASE_URL"] = (
             "postgresql://matrix_user:secret@"
             "dpg-dc8464h5efls73a8u210-a.ohio-postgres.render.com/greenco_matrix_dev"
