@@ -901,4 +901,5 @@ This section supersedes any older status statements elsewhere in this document t
 - Idle burst workspaces and expired transient work items are archived. Permanent AI workspaces, notes, completed history and audit records are retained; no automatic destructive deletion.
 - Architecture deliberately uses row-scoped workspaces in one shared database rather than creating a physical SQL table or database per AI.
 - Draft PR #121: https://github.com/KingGreenland/GreenCo-concierge/pull/121
+- A second fail-closed boundary now requires `GREENCO_DATABASE_ENVIRONMENT=isolated-test`, an explicit expected database name, and a read-only `current_database()` match before any workspace DDL. HTTP metric columns are also added only after this identity check; older/unverified databases keep the original monitor schema and the capacity manager holds.
 - Status: development source only. No production database connection, schema migration, test deployment, merge, service provisioning, purchase or production change. Isolated PostgreSQL integration testing remains blocked until a separate test database is provisioned and verified.
