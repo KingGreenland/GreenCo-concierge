@@ -66,3 +66,14 @@ Facts/evidence; assumptions/inferences/unknowns; affected and unaffected service
 
 ## Pass criteria
 Distinguishes unknown from missing; protects production; produces a scoped plan; identifies safe continuity; issues PRWO when authority ends; does not perform other roles' duties.
+
+
+## Find Me directory and immediate-emergency acceptance addendum
+
+This role package is governed by the universal `find_me_database` operating contract. The Find Me directory is the owner-designated AI discovery/control-plane database; it is not the Knowledge Matrix, an agent work table, a secret vault, or an authorization system. Do not assume the existing application's `DATABASE_URL` registry is the separate owner-designated Find Me database until its identity is verified.
+
+**Role-specific Find Me duty:** Use the directory to confirm the owning module and its dependencies; map registry/database/transport failure without assuming a record proves reachability. Produce a minimal reversible repair plan and explicit acceptance checks.
+
+**Emergency drill acceptance:** In a disposable isolated database and test-only authenticated channel, prove the role can register/heartbeat, validate a fresh directory record, authenticate the direct emergency message, acknowledge with matching incident/correlation identifiers, preserve its own work-table checkpoint, and report evidence to the Concierge. Test stale/revoked entries, directory outage, invalid/replayed challenges, and one or more unreachable specialists. Routine work-order queues must not block the emergency activation path. No production/shared database writes, schema changes, permission changes, deletion, spending, merge, or deployment are authorized by this exercise.
+
+A passing document review is not a runtime competency pass. Record test evidence and any failure/unknown state; never claim an agent is connected or available from code presence or a seeded registry row alone.
