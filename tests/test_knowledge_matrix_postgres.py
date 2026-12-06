@@ -85,6 +85,27 @@ class KnowledgeMatrixPostgresAcceptanceTests(unittest.TestCase):
         self.assertIn("source_id", matching[0])
         self.assertIn("chunk_id", matching[0])
 
+
+    def test_reingestion_returns_verified_reuse_counts_without_duplicate_chunks(self):
+        source = self._source()
+        body = "A durable knowledge record with a stable content hash and repeatable chunk boundaries. " * 80
+        first = matrix.ingest_document(source["source_id"], body, title="Idempotency check")
+        second = matrix.ingest_document(source["source_id"], body, title="Idempotency check")
+        self.assertTrue(first["verified"])
+        self.assertTrue(first["document_created"])
+        self.assertGreater(first["chunks_added"], 0)
+        self.assertTrue(second["verified"])
+        self.assertTrue(second["document_reused"])
+        self.assertEqual(second["chunks_added"], 0)
+        self.assertEqual(second["chunks_reused"], second["chunks_seen"])
+        self.assertEqual(first["document_id"], second["document_id"])
+        with database.connection() as conn:
+            count = conn.execute(
+                "SELECT COUNT(*) AS n FROM knowledge_chunks WHERE document_id=%s::uuid",
+                (first["document_id"],),
+            ).fetchone()["n"]
+        self.assertEqual(count, first["chunks_seen"])
+
     def test_link_only_source_cannot_store_document_body(self):
         source = self._source(license_status="link_only", review_status="approved")
         with self.assertRaises(matrix.KnowledgeMatrixError):
