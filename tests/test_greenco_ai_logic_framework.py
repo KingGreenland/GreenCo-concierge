@@ -120,6 +120,35 @@ class UniversalAILogicFrameworkTests(unittest.TestCase):
             self.assertTrue(mode["hard_boundaries"])
             self.assertTrue(mode["stand_down"])
 
+    def test_every_registered_agent_receives_find_me_database_contract(self):
+        for ai_id in draw.AGENT_DRAW_POINTS:
+            contract = framework.build_operating_contract(ai_id)
+            find_me = contract["find_me_database"]
+            self.assertIn("dedicated Find Me database", find_me["database_selection"])
+            self.assertIn("do not create a competing database", find_me["database_selection"])
+            self.assertTrue(find_me["agent_registration"])
+            self.assertTrue(find_me["concierge_discovery"])
+            self.assertTrue(find_me["emergency_acceptance"])
+            self.assertTrue(find_me["security_invariants"])
+            self.assertIn("not a database connection", find_me["authority_boundary"])
+
+    def test_find_me_contract_requires_fresh_authenticated_direct_activation(self):
+        find_me = framework.build_operating_contract("greenco-master-concierge")["find_me_database"]
+        discovery = " ".join(find_me["concierge_discovery"])
+        emergency = " ".join(find_me["emergency_acceptance"])
+        self.assertIn("heartbeat are fresh", discovery)
+        self.assertIn("mutual authentication", discovery)
+        self.assertIn("without routine work-order creation", emergency)
+        self.assertIn("continue with other authenticated roles", emergency)
+        self.assertIn("pre-approved emergency action catalog", emergency)
+
+    def test_find_me_directory_outage_does_not_block_safe_emergency_continuity(self):
+        find_me = framework.build_operating_contract("greenco-librarian")["find_me_database"]
+        failure = " ".join(find_me["availability_and_failure"])
+        self.assertIn("must not block incident declaration", failure)
+        self.assertIn("preconfigured, owner-approved emergency roster", failure)
+        self.assertIn("do not invent a route", failure)
+
     def test_draw_point_embeds_framework_contract(self):
         point = draw.draw_point_for("greenco-librarian")
         self.assertEqual(point["operating_contract"]["ai_id"], "greenco-librarian")
