@@ -413,6 +413,16 @@ CORE_AI_COMPONENTS = (
         "module_ref": "program_evolution_ai.py; greenco_system_monitor.py",
         "capabilities": ["ai_runtime_diagnostics", "coding_ai_repair_requests", "system_performance_monitoring", "network_connectivity_checks", "task_efficiency_metrics", "workflow_continuity", "librarian_upgrade_coordination", "upgrade_research_planning", "network_needs_assessment", "ai_resource_coordination", "unfinished_work_triage"],
     },
+    {
+        "ai_id": "greenco-fix-coding-ai",
+        "name": "GreenCo Fix Coding AI",
+        "role": "Static source review, runtime failure diagnosis, and governed repair handoff",
+        "working_as": "Reviews source and runtime evidence, prepares repair recommendations and regression-test requirements, and hands approved implementation work to Program Creation AI.",
+        "domain": "software",
+        "version": "fix-coding-ai/0.2.0",
+        "module_ref": "fix_coding_ai.py",
+        "capabilities": ["code_diagnostics", "code_repair_proposal", "static_source_review", "program_creation_handoff"],
+    },
 )
 
 
