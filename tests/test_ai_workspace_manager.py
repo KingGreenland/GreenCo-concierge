@@ -92,10 +92,13 @@ class WorkspaceCapacityPolicyTests(unittest.TestCase):
 
         with patch.object(manager, "ensure_ai_workspace", return_value={
             "workspace_id": "00000000-0000-4000-8000-000000000456",
-        }), patch.object(manager.database, "connection", fake_connection):
+        }), patch.object(manager.database, "connection", fake_connection), \
+             patch("coordinator_work_orders.enqueue_work_order") as trigger:
             result = manager.record_note("greenco-librarian", "A durable progress note.")
         self.assertEqual(result["knowledge_filing_state"], "pending")
+        self.assertEqual(result["librarian_trigger"], "queued")
         self.assertTrue(any("INSERT INTO greenco_ai_knowledge_outbox" in sql for sql, _ in statements))
+        self.assertNotIn("ai_id", trigger.call_args.kwargs["payload"])
 
     def test_other_ai_cannot_read_another_agents_work_items(self):
         with self.assertRaises(manager.WorkspaceError):
