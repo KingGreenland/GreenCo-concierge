@@ -130,6 +130,62 @@ class KnowledgeMatrixPostgresAcceptanceTests(unittest.TestCase):
         self.assertEqual(stored, 2)
 
 
+    def test_duplicate_cleanup_requires_full_comparison_and_explicit_delete(self):
+        import hashlib
+        import tempfile
+
+        root = catalog.MANAGED_ROOTS[0]
+        root.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix="duplicate-acceptance-", dir=root) as directory:
+            folder = Path(directory)
+            canonical_path = folder / "canonical.md"
+            duplicate_path = folder / "duplicate.md"
+            body = b"Disposable duplicate cleanup acceptance fixture.\n" * 20
+            canonical_path.write_bytes(body)
+            duplicate_path.write_bytes(body)
+            digest = hashlib.sha256(body).hexdigest()
+            canonical_id = str(uuid.uuid4())
+            duplicate_id = str(uuid.uuid4())
+            canonical_rel = canonical_path.relative_to(catalog.ROOT).as_posix()
+            duplicate_rel = duplicate_path.relative_to(catalog.ROOT).as_posix()
+            with database.connection() as conn:
+                conn.execute(
+                    """INSERT INTO knowledge_file_registry
+                       (file_id,relative_path,file_name,file_kind,sha256,size_bytes,file_status)
+                       VALUES(%s::uuid,%s,%s,'md',%s,%s,'indexed')""",
+                    (canonical_id, canonical_rel, canonical_path.name, digest, len(body)),
+                )
+                conn.execute(
+                    """INSERT INTO knowledge_file_registry
+                       (file_id,relative_path,file_name,file_kind,sha256,size_bytes,file_status,duplicate_of)
+                       VALUES(%s::uuid,%s,%s,'md',%s,%s,'duplicate',%s::uuid)""",
+                    (duplicate_id, duplicate_rel, duplicate_path.name, digest, len(body), canonical_id),
+                )
+            try:
+                comparison_only = catalog.cleanup_verified_duplicate_files(delete_verified=False)
+                self.assertGreaterEqual(comparison_only["verified_duplicates"], 1)
+                self.assertEqual(comparison_only["deleted_files"], 0)
+                self.assertTrue(canonical_path.is_file())
+                self.assertTrue(duplicate_path.is_file())
+
+                deleted = catalog.cleanup_verified_duplicate_files(delete_verified=True)
+                self.assertGreaterEqual(deleted["deleted_files"], 1)
+                self.assertTrue(canonical_path.is_file())
+                self.assertFalse(duplicate_path.exists())
+                with database.connection() as conn:
+                    row = conn.execute(
+                        "SELECT metadata->>'verified_duplicate_deleted' AS deleted "
+                        "FROM knowledge_file_registry WHERE file_id=%s::uuid",
+                        (duplicate_id,),
+                    ).fetchone()
+                self.assertEqual(row["deleted"], "true")
+            finally:
+                with database.connection() as conn:
+                    conn.execute(
+                        "DELETE FROM knowledge_file_registry WHERE file_id IN (%s::uuid,%s::uuid)",
+                        (canonical_id, duplicate_id),
+                    )
+
     def test_agent_workspace_notes_are_staged_for_review_and_secrets_quarantined(self):
         import uuid
         safe_id = str(uuid.uuid4())
