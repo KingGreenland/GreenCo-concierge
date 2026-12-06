@@ -62,6 +62,7 @@ import coordinator_governance
 import coordinator_work_orders
 import coordinator_intake
 import concierge_ai_bridge
+import program_evolution_ai
 from dataclasses import asdict
 from program_creation_ai import ProgramRequestError, ProgramSafetyBlock, build_program_request, create_program_plan
 
@@ -4495,6 +4496,10 @@ if __name__ == "__main__":
         daemon=True,
     ).start()
     print("GreenCo coordinator control loop started; activation is owner-controlled.")
+    # Program Evolution AI is opt-in and additionally restricted to the isolated test service.
+    if os.environ.get("GREENCO_PROGRAM_EVOLUTION_ENABLED", "").strip().lower() == "true":
+        evolution_start = program_evolution_ai.start()
+        print("Program Evolution AI feature flag requested: " + json.dumps(evolution_start), flush=True)
     port = int(os.environ.get("PORT", "10000"))
     server = ThreadingHTTPServer(("0.0.0.0", port), Handler)
     print("GreenCo Concierge v%s listening on port %s" % (VERSION, port))
