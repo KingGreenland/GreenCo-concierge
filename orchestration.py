@@ -254,8 +254,7 @@ def dispatch_queued_tasks(tenant_id, limit=25, lease_seconds=300):
             FROM gc_tasks
             WHERE tenant_id=%s AND status='queued'
             ORDER BY priority DESC, created_at ASC
-            FOR UPDATE SKIP LOCKED
-            LIMIT %s
+            LIMIT %s FOR UPDATE SKIP LOCKED
             """,
             (tenant_id, limit),
         ).fetchall()
@@ -311,7 +310,7 @@ def claim_task(worker_id, lease_seconds=300):
               SELECT task_id FROM gc_tasks
               WHERE assigned_worker_id=%s AND status='assigned'
               ORDER BY priority DESC, created_at
-              FOR UPDATE SKIP LOCKED LIMIT 1
+              LIMIT 1 FOR UPDATE SKIP LOCKED
             )
             RETURNING task_id, tenant_id, project_id, title, description, payload
             """,
@@ -366,6 +365,10 @@ def heartbeat(component_id, tenant_id, component_type, status="healthy", details
         )
 
 
+def recovery_target_status(attempts, max_attempts):
+    return "failed" if attempts + 1 >= max_attempts else "queued"
+
+
 def recover_expired_tasks(tenant_id, limit=100):
     """Requeue expired leases with bounded retries; fail exhausted tasks."""
     recovered = []
@@ -377,12 +380,12 @@ def recover_expired_tasks(tenant_id, limit=100):
             WHERE tenant_id=%s AND status IN ('assigned','running')
               AND lease_expires_at < NOW()
             ORDER BY lease_expires_at
-            FOR UPDATE SKIP LOCKED LIMIT %s
+            LIMIT %s FOR UPDATE SKIP LOCKED
             """,
             (tenant_id, limit),
         ).fetchall()
         for row in rows:
-            next_status = "failed" if row["attempts"] + 1 >= row["max_attempts"] else "queued"
+            next_status = recovery_target_status(row["attempts"], row["max_attempts"])
             conn.execute(
                 """
                 UPDATE gc_tasks SET status=%s, assigned_worker_id=NULL, attempts=attempts+1,
