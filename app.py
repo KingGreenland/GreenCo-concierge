@@ -536,8 +536,9 @@ class Handler(BaseHTTPRequestHandler):
                 import greenco_ai_registry
                 greenco_ai_registry.ensure_schema()
                 self.json_response(200, {
-                    "ais": greenco_ai_registry.list_ais(limit=200),
+                    "ais": greenco_ai_registry.discover_ais(stale_after_seconds=300, limit=200),
                     "events": greenco_ai_registry.list_events(limit=200),
+                    "discovery_semantics": "Fresh signals were emitted by active modules; stale or missing signals indicate that the AI must be checked before assignment.",
                     "status_semantics": "Self-reports are component claims; runtime health evidence is identified separately. Code presence does not prove independent execution."
                 })
             except Exception:
