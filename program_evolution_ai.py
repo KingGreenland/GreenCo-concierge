@@ -48,6 +48,24 @@ def _enabled() -> bool:
     )
 
 
+def _evolution_knowledge_context() -> dict:
+    """Draw bounded operational references for the Evolver without granting authority."""
+    try:
+        import greenco_knowledge_client
+        return greenco_knowledge_client.context_for_module(
+            "program_evolution",
+            "Monitor GreenCo program evolution, system reliability, worker coordination, "
+            "knowledge coverage, safe change control and recovery.",
+            payload={}, limit=3,
+        )
+    except Exception as exc:
+        return {
+            "knowledge_state": "unavailable", "retrieval_mode": "client_error",
+            "results": [], "result_count": 0, "authority": "reference_only",
+            "error_code": type(exc).__name__,
+        }
+
+
 def _table_exists(conn, table: str) -> bool:
     row = conn.execute("SELECT to_regclass(%s) AS relation", ("public." + table,)).fetchone()
     return bool(row and row.get("relation"))
@@ -680,20 +698,7 @@ def run_cycle() -> dict:
     cycle_key = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M")
     observations = []
     summary = {}
-    try:
-        import greenco_knowledge_client
-        summary["knowledge_context"] = greenco_knowledge_client.context_for_module(
-            "program_evolution",
-            "Monitor GreenCo program evolution, system reliability, worker coordination, "
-            "knowledge coverage, safe change control and recovery.",
-            payload={}, limit=3,
-        )
-    except Exception as exc:
-        summary["knowledge_context"] = {
-            "knowledge_state": "unavailable", "retrieval_mode": "client_error",
-            "results": [], "result_count": 0, "authority": "reference_only",
-            "error_code": type(exc).__name__,
-        }
+    summary["knowledge_context"] = _evolution_knowledge_context()
     with database.connection() as conn:
         conn.execute("""
             INSERT INTO greenco_program_evolution_cycles
