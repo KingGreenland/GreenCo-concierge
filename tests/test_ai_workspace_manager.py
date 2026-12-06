@@ -83,6 +83,37 @@ class WorkspaceCapacityPolicyTests(unittest.TestCase):
         with self.assertRaises(manager.WorkspaceError):
             manager.reconcile_capacity(requester_ai_id="greenco-librarian", metrics=self.healthy())
 
+    def test_manager_requires_explicit_isolated_database_label_and_expected_name(self):
+        with patch.dict("os.environ", {
+            "GREENCO_AI_WORKSPACES_ENABLED": "true",
+            "RENDER_SERVICE_ID": manager.SERVICE_ID,
+            "DATABASE_URL": "postgresql://test",
+        }, clear=True):
+            self.assertFalse(manager.enabled())
+
+    def test_database_identity_must_match_explicit_expected_name(self):
+        from contextlib import contextmanager
+
+        class Cursor:
+            def fetchone(self):
+                return {"database_name": "greenco_isolated_test"}
+
+        class Connection:
+            def execute(self, sql):
+                self.sql = sql
+                return Cursor()
+
+        @contextmanager
+        def fake_connection():
+            yield Connection()
+
+        with patch.dict("os.environ", {
+            "GREENCO_DATABASE_ENVIRONMENT": "isolated-test",
+            "GREENCO_AI_WORKSPACES_EXPECTED_DATABASE": "greenco_isolated_test",
+        }, clear=True):
+            with patch.object(manager.database, "connection", fake_connection):
+                self.assertTrue(manager._verify_isolated_database())
+
     def test_manager_is_restricted_to_isolated_development_service(self):
         with patch.dict("os.environ", {
             "GREENCO_AI_WORKSPACES_ENABLED": "true",
