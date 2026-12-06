@@ -166,3 +166,34 @@ def build_worker_adapter():
         return base(job)
 
     return handle
+
+
+def self_report():
+    """Register this specialist with truthful capability and execution boundaries."""
+    from greenco_ai_self_reporting import submit
+    return submit(
+        "greenco-librarian",
+        operational_state="idle",
+        evolution_state="evolving",
+        implementation_state="partially_functional",
+        current_location="librarian_orchestrator.py / loaded Concierge runtime",
+        current_activity="Loaded; awaiting an approved knowledge assignment.",
+        evolution_notes="Plans bounded subject research, checks knowledge coverage, and coordinates indexing of approved GreenCo reference material; arbitrary external source acquisition remains separately gated.",
+        evidence="Module self-report during application startup",
+        registration={
+            "ai_id": "greenco-librarian",
+            "name": "GreenCo AI Librarian",
+            "role": "Knowledge research intake, coverage planning and approved-library indexing",
+            "working_as": "Plans bounded subject research, checks knowledge coverage, and coordinates indexing of approved GreenCo reference material; arbitrary external source acquisition remains separately gated.",
+            "domain": "knowledge",
+            "version": "greenco-librarian/0.2.0",
+            "module_ref": "librarian_orchestrator.py",
+            "capabilities": ["research_task_intake","knowledge_matrix_index","knowledge_retrieval","knowledge_coverage_checks"],
+        },
+    )
+
+
+try:
+    self_report()
+except Exception as _registration_error:
+    print("GreenCo AI initial registration failed for greenco-librarian: %s" % type(_registration_error).__name__)
