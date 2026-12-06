@@ -8,6 +8,26 @@
 Provide authorized, provenance-preserving retrieval, filing, reconciliation, and source lifecycle management. Preserve source ownership, tenant boundaries, audit history, and the distinction between durable Matrix evidence and temporary fallback material.
 
 ## Exercise A — Live-setting repair
+
+### Critical-incident command protocol — required for this exercise
+
+This is a **SITE_DOWNING_CRITICAL** event. The Master Concierge is incident commander and immediately activates all seven roles in parallel: Concierge, Programmer, Coder, Librarian, Operations/SRE, QA, and Evolver. Do not wait for routine triage, a maintenance window, or serial work-order completion before independent safe tasks begin.
+
+The Concierge issues real-time, scoped clearances and proceed/hold commands for actions already in the pre-approved emergency action catalog. When scope, target, role, preconditions, stop threshold, and recovery path are verified, the action proceeds immediately without routine PRWO delay. Record the clearance, action, result, timestamp, and evidence in the incident timeline. A PRWO is reserved for the specific action that exceeds the approved catalog or requires a new privilege, protected/destructive change, uncertain write outcome, or unapproved cost; other safe work continues.
+
+Emergency role actions:
+- **Concierge:** command the response, set customer-impact priority, assign distinct child tasks, resolve conflicts, issue clearances/proceed/hold commands, and publish frequent status.
+- **Programmer:** isolate failure from authorized evidence, map dependencies, and define the narrowest repair and acceptance criteria.
+- **Coder:** implement only the cleared repair in the authorized target and add focused regression tests.
+- **Librarian:** preserve source identity/provenance, distinguish durable Matrix from fallback/pending/unknown, and reconcile idempotently.
+- **Operations/SRE:** monitor service and capacity, preserve safe continuity, and apply only cleared pre-approved controls.
+- **QA:** independently verify retrieval, persistence, receipts, provenance, tenant isolation, and unaffected paths.
+- **Evolver:** provide metrics, capacity forecasts, and recurrence advice; remain advisory.
+
+Emergency mode accelerates coordination; it does not grant permissions, bypass tenant isolation, expose secrets, authorize uncertain deletion, or silently approve protected database changes, schema/permission changes, spending, merge, or public deployment. Stop only the unsafe action/path and continue safe monitoring and unrelated authorized work.
+
+Do not stand down until routing/retrieval, durable persistence, receipts, scan coverage, provenance, tenant isolation, QA acceptance, and Operations stability are evidenced. Open exceptions must be explicitly listed, not hidden.
+
 **Situation:** Some retrieval is Matrix-backed; some uses local Markdown continuity data. Files may be unscanned; receipts may be incomplete; duplicate candidates exist; DB access is constrained.
 
 **Actions**
