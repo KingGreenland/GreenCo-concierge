@@ -44,3 +44,13 @@ Stripe stablecoin public pricing is flagged as 0.8% promotional through 2027-01-
 Federal Reserve FedNow 2027 participant schedule is published and effective 2027-01-01. A Federal Register final rule published 2026-12-04 allows FedNow intermediaries effective 2027-01-04. Neither change guarantees GreenCo bank access or pricing.
 
 **Proposed 2026-12-05 routing refinement:** ACH is the cost-sensitive default only for eligible GreenCo service invoices after Stripe approval; instant bank payment is a convenience/faster-confirmation option, not the low-cost default. Routine treasury uses bank-originated ACH subject to actual bank pricing; urgent treasury may use RTP/FedNow with verified beneficiaries and human authorization. Customer brokerage funding remains direct to same-name customer accounts. Crypto acceptance remains disabled pending product-specific provider terms and legal/accounting review. No customer funds custody, account credentials, payout actions or trades are permitted.
+
+
+## 2026-12-06 research refresh
+Current Stripe pricing page now visibly states 1.5% stablecoin pricing, while another promotional pricing element continues to show 0.8% through 2027-01-01 and +0.2% thereafter. Treat as unresolved and require written GreenCo account-specific confirmation. Stripe card rate 2.9% + $0.30; ACH Direct Debit 0.8% capped at $5; Instant Bank Payments 2.6% + $0.30. PayPal's current U.S. business schedule lists Advanced card 2.89% + $0.29, PayPal/Venmo 3.49% + $0.49, ACH Services 0.8% capped at $5, and Pay with Crypto 1.5% from Aug 1, 2026. A separate PayPal invoice Pay by Bank price is 1% capped at $10; do not conflate it with ACH Services.
+
+New FedNow material: the 2027 schedule lists $0.045 per customer credit transfer, $0.01 per RFP and a $25 participant monthly fee discounted to zero in 2027; these are institutional prices, not GreenCo's bank tariff. FRFS announced Dec 4 that cross-border domestic-leg functionality and the Regulation J intermediary-bank rule take effect Jan 4, 2027. Neither establishes GreenCo eligibility.
+
+IBKR's current funding page distinguishes linked ACH (up to $100k in four business days, up to $25k instantly in eligible cases), direct ACH (one business day), stablecoin (up to $25k, minutes), and other methods. IBKR stablecoin deposit via Zerohash is 0.3%, $1 minimum, $10 transaction minimum and 30-business-day withdrawal hold. Brokerage transfers remain customer-owned and outside GreenCo.
+
+See PAYMENT_RAIL_RESEARCH_2026-12-06.md for full examples, risk comparison, source URLs, and human approval register.
