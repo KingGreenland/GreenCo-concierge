@@ -33,3 +33,35 @@ jobs:
           python -m unittest discover -s tests -p 'test_coordinator_work_orders.py' -k founder -v
       - name: Run full regression suite
         run: python -m unittest discover -s tests -v
+
+  postgres-acceptance:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: greenco_test
+          POSTGRES_PASSWORD: greenco_test
+          POSTGRES_DB: greenco_founder_acceptance
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U greenco_test -d greenco_founder_acceptance"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgresql://greenco_test:greenco_test@localhost:5432/greenco_founder_acceptance
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Run founder-control PostgreSQL acceptance tests
+        run: python -m unittest discover -s tests -p 'test_founder_runtime_guard_postgres.py' -v
+      - name: Run coordinator PostgreSQL acceptance tests
+        run: python -m unittest discover -s tests -p 'test_coordinator_*_postgres.py' -v
