@@ -73,6 +73,25 @@ def _next_batch_offset(total: int, limit: int) -> int:
         """, ((offset + limit) % total,))
         return offset
 
+def _capability_subjects(capabilities: list[str], *, max_chars: int = 200) -> list[str]:
+    """Split capability coverage into Librarian-safe subject labels."""
+    groups: list[str] = []
+    current = ""
+    for capability in capabilities[:24]:
+        label = str(capability).strip()
+        if not label:
+            continue
+        candidate = label if not current else current + ", " + label
+        if len(candidate) > max_chars and current:
+            groups.append("Capability practice: " + current)
+            current = label
+        else:
+            current = candidate
+    if current:
+        groups.append("Capability practice: " + current)
+    return groups
+
+
 def run_campaign_cycle(*, limit: int = MAX_AIS_PER_CYCLE) -> dict:
     """Queue curriculum for a bounded batch; repeated calls continue the registry."""
     if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 25:
@@ -151,7 +170,7 @@ def run_campaign_cycle(*, limit: int = MAX_AIS_PER_CYCLE) -> dict:
         capabilities = ai["capabilities"] if isinstance(ai["capabilities"], list) else []
         subjects = list(BASE_SUBJECTS)
         subjects.insert(0, "Subsystem specialization: " + str(domain) + " — " + str(ai["role"] or ai["name"]))
-        subjects.append("Capability-specific practice: " + ", ".join(str(x) for x in capabilities[:12]))
+        subjects.extend(_capability_subjects(capabilities))
         objective = (
             "Evolution campaign for registered AI " + str(ai_id) + ". Build a sourced, versioned "
             "subsystem curriculum with worked examples, adversarial cases, failure analysis, "
