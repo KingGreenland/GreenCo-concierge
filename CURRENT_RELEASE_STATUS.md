@@ -265,3 +265,12 @@ All standing constraints remain: $300 initial capital ceiling; no spending, paid
 - Output is explicitly `validated_candidate_not_promoted`. No actual download, model-based comparison, runtime training, worker activation or live promotion occurs in this module.
 - Tests have been authored but must pass in GitHub Actions on the exact resulting commit before this change is called tested.
 - The specialist-agent runtime, Librarian storage connector and persistent agent registry remain unverified/not implemented. No Render service or live worker was changed; no spending occurred.
+
+
+## December 6, 2026 — persistent cross-specialization staging bridge
+
+- Added `cross_specialization_store.py` to retrieve only owner-approved Librarian capability packages, compare them with registered active specialist profiles, verify the stored SHA-256 digest, and persist a validated candidate record.
+- Added PostgreSQL schema for `librarian_capability_packages`, `specialist_registry` and `cross_specialization_candidates`. Package approval is explicit; candidate staging does not update specialist capabilities or promote a candidate.
+- Added `tests/test_cross_specialization_store.py` for active-specialist gating, package digest mismatch blocking and successful candidate staging. Regression suite passed on exact source commit `73ab4ed2252b8b02593caa4ba3f2a66c33bb2169`.
+- CodeQL analysis for that exact commit was still running at the time of this note.
+- This is now a persistent database-backed staging bridge, but it is not yet connected to an external Librarian API, a live specialist/model runtime, or a production approval UI. No actual AI was cross-trained or activated. The existing live Render deployment was not verified as containing these changes.
