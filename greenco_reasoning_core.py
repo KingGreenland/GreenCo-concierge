@@ -167,8 +167,27 @@ def analyze(message: str, conversation: Any = None, knowledge_context: dict | No
         "research", text,
         payload={"shared_knowledge_context": knowledge_context} if isinstance(knowledge_context, dict) else {},
         limit=3,
+        allow_cross_agent_context=True,
     )
     knowledge = librarian_context.get("results", [])
+    if not knowledge:
+        # Preserve the documented continuity fallback, but label it as unverified
+        # local-library material rather than durable Matrix coverage.
+        try:
+            import greenco_knowledge_retrieval
+            fallback = greenco_knowledge_retrieval.search(text, limit=3, max_chars=700)
+        except Exception:
+            fallback = []
+        if fallback:
+            knowledge = fallback
+            librarian_context = dict(librarian_context)
+            librarian_context.update({
+                "knowledge_state": "fallback",
+                "retrieval_mode": "local_markdown_fallback",
+                "results": fallback,
+                "result_count": len(fallback),
+                "authority": "reference_only",
+            })
 
     import greenco_logic_system
     logic_blueprint = greenco_logic_system.analyze(text, conversation=context_turns)
