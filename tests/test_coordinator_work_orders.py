@@ -210,6 +210,38 @@ class CoordinatorWorkerTests(unittest.TestCase):
         with self.assertRaises(WorkOrderError):
             CoordinatorWorker(store=MemoryStore([]), adapters={}, max_concurrency=0)
 
+    @patch("librarian_orchestrator.complete_task_knowledge_check")
+    def test_non_knowledge_completion_attaches_librarian_evidence_draw(self, coverage):
+        coverage.return_value = {
+            "knowledge_check_passed": False,
+            "result_count": 0,
+            "gap_request": {"work_order_id": "librarian-gap"},
+        }
+        row = job(50, 1)
+        store = MemoryStore([row])
+        worker = CoordinatorWorker(
+            store=store,
+            adapters={"software": lambda item: {"verified": True, "evidence_ref": "test-result"}},
+        )
+        result = worker.run_once()
+        self.assertEqual(result["completed"], 1)
+        self.assertEqual(store.rows[0]["result"]["knowledge_coverage"]["result_count"], 0)
+        coverage.assert_called_once()
+
+    @patch("librarian_orchestrator.complete_task_knowledge_check")
+    def test_librarian_work_does_not_recursively_trigger_completion_draw(self, coverage):
+        row = job(50, 1, domain="knowledge", required_capabilities=[
+            "knowledge_matrix_index", "knowledge_retrieval", "research_task_intake"
+        ])
+        store = MemoryStore([row])
+        worker = CoordinatorWorker(
+            store=store,
+            adapters={"knowledge": lambda item: {"verified": True, "evidence_ref": "index-result"}},
+        )
+        result = worker.run_once()
+        self.assertEqual(result["completed"], 1)
+        coverage.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()
