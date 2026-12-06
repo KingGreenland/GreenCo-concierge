@@ -7,24 +7,19 @@ from language_ai import matrix_adapter
 class LanguageMatrixAdapterTests(unittest.TestCase):
     @patch("language_ai.matrix_adapter.matrix.search")
     def test_vocabulary_lookup_uses_shared_matrix_and_filters_webster(self, search):
-        search.return_value = [
-            {"title": "Webster entry", "source": matrix_adapter.WEBSTER_SOURCE_URL},
-            {"title": "Other source", "source": "https://example.org/other"},
-        ]
+        search.return_value = [{"title": "Webster entry", "source": matrix_adapter.WEBSTER_SOURCE_URL}]
         result = matrix_adapter.lookup_vocabulary("gravity", limit=2)
         self.assertEqual(result["result_count"], 1)
         self.assertEqual(result["results"][0]["title"], "Webster entry")
-        search.assert_called_once_with("gravity", limit=8)
+        search.assert_called_once_with("gravity", limit=2, source_url=matrix_adapter.WEBSTER_SOURCE_URL)
 
     @patch("language_ai.matrix_adapter.matrix.search")
     def test_slang_lookup_does_not_expose_non_slang_sources(self, search):
-        search.return_value = [
-            {"title": "Webster entry", "source": matrix_adapter.WEBSTER_SOURCE_URL},
-            {"title": "Slang entry", "source": matrix_adapter.SLANGLANE_SOURCE_URL},
-        ]
+        search.return_value = [{"title": "Slang entry", "source": matrix_adapter.SLANGLANE_SOURCE_URL}]
         result = matrix_adapter.lookup_slang("cool", limit=1)
         self.assertEqual(result["result_count"], 1)
         self.assertEqual(result["results"][0]["title"], "Slang entry")
+        search.assert_called_once_with("cool", limit=1, source_url=matrix_adapter.SLANGLANE_SOURCE_URL)
 
     def test_invalid_detection_input_is_rejected_before_model_load(self):
         with self.assertRaises(ValueError):
