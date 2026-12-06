@@ -44,9 +44,14 @@ class EvolutionSelfImprovementCurriculumTests(unittest.TestCase):
             result = campaign.run_campaign_cycle(limit=2)
 
         self.assertEqual(result["processed_this_cycle"], 2)
-        by_requester = {item["requested_by"]: item for item in requests}
-        evolution_subjects = by_requester["greenco-program-evolution-ai"]["subjects"]
-        master_subjects = by_requester["greenco-master-control"]["subjects"]
+        evolution_request = next(
+            item for item in requests if "greenco-program-evolution-ai" in item["objective"]
+        )
+        master_request = next(
+            item for item in requests if "greenco-master-control" in item["objective"]
+        )
+        evolution_subjects = evolution_request["subjects"]
+        master_subjects = master_request["subjects"]
         self.assertTrue(any("self-assessment" in item for item in evolution_subjects))
         self.assertTrue(any("verification orchestration" in item for item in evolution_subjects))
         self.assertTrue(any("capability matching" in item for item in master_subjects))
