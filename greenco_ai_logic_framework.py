@@ -476,13 +476,57 @@ def activate_critical_incident(ai_id: str, activation_record: dict[str, Any], *,
     return contract
 
 
+ROLE_NAME_ALIASES = {
+    "master concierge": "greenco-master-concierge",
+    "conversation ai": "greenco-conversation-ai",
+    "reasoning core": "greenco-reasoning-core",
+    "conversation blend": "greenco-conversation-blend",
+    "coordination ai": "greenco-coordination-ai",
+    "master control": "greenco-master-control",
+    "evolver": "greenco-program-evolution-ai",
+    "program evolution ai": "greenco-program-evolution-ai",
+    "coder": "greenco-coder",
+    "programmer": "greenco-programmer",
+    "librarian": "greenco-librarian",
+    "ai librarian": "greenco-librarian",
+    "program creation": "greenco-program-creation-ai",
+    "business operations": "greenco-business-operations-ai",
+    "business operations ai": "greenco-business-operations-ai",
+    "game creation": "greenco-game-creation-ai",
+    "language": "greenco-language-ai",
+    "language ai": "greenco-language-ai",
+    "video worker": "greenco-video-worker",
+    "video evolution ai": "greenco-video-evolution-ai",
+    "creator agent": "greenco-creator-agent",
+    "qa": "greenco-concierge-evolution-test",
+    "qa verification": "greenco-concierge-evolution-test",
+    "concierge evolution test": "greenco-concierge-evolution-test",
+}
+
+
+def _profile_for_role_name(role_name: str | None) -> dict[str, Any] | None:
+    if not isinstance(role_name, str) or not role_name.strip():
+        return None
+    normalized = " ".join(role_name.lower().replace("_", " ").replace("-", " ").split())
+    profile_id = ROLE_NAME_ALIASES.get(normalized)
+    if profile_id:
+        return ROLE_PROFILES.get(profile_id)
+    for candidate in ROLE_PROFILES.values():
+        label = candidate.get("role", "").split("/")[0].strip().lower()
+        if normalized == label:
+            return candidate
+    return None
+
+
 def build_operating_contract(ai_id: str, *, role_name: str | None = None,
                              role_description: str | None = None) -> dict[str, Any]:
     """Build a detached universal + role-specific operating contract."""
     if not isinstance(ai_id, str) or not ai_id.strip() or len(ai_id) > 160:
         raise ValueError("ai_id must be non-empty text of at most 160 characters.")
-    profile = deepcopy(ROLE_PROFILES.get(ai_id, DEFAULT_ROLE))
-    if role_name and isinstance(role_name, str):
+    registered_profile = ROLE_PROFILES.get(ai_id)
+    matched_specialization = None if registered_profile else _profile_for_role_name(role_name)
+    profile = deepcopy(registered_profile or matched_specialization or DEFAULT_ROLE)
+    if role_name and isinstance(role_name, str) and not matched_specialization:
         profile["role"] = role_name[:160]
     if role_description and isinstance(role_description, str):
         profile["mission"] = role_description[:500]
