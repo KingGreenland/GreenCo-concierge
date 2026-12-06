@@ -552,9 +552,10 @@ class Handler(BaseHTTPRequestHandler):
                                              "execution_started": False})
                 elif path == "/api/admin/orchestration/dispatch":
                     recovered = orchestration.recover_expired_tasks("greenco")
+                    stale_workers = orchestration.monitor_stale_workers("greenco")
                     assigned = orchestration.dispatch_queued_tasks("greenco", limit=25)
                     orchestration.heartbeat("coordinator", "greenco", "coordinator", "healthy",
-                                             {"recovered": len(recovered), "assigned": len(assigned)})
+                                             {"recovered": len(recovered), "stale_workers": len(stale_workers), "assigned": len(assigned)})
                     self.json_response(200, {"recovered": recovered, "assigned": assigned,
                                              "execution_started": False})
                 elif path == "/api/admin/orchestration/heartbeat":
@@ -1051,10 +1052,11 @@ def run_orchestration_supervisor():
         try:
             orchestration.initialize()
             recovered = orchestration.recover_expired_tasks("greenco")
+            stale_workers = orchestration.monitor_stale_workers("greenco")
             assigned = orchestration.dispatch_queued_tasks("greenco", limit=25)
             orchestration.heartbeat(
                 "coordinator", "greenco", "coordinator", "healthy",
-                {"recovered": len(recovered), "assigned": len(assigned)},
+                {"recovered": len(recovered), "stale_workers": len(stale_workers), "assigned": len(assigned)},
             )
         except Exception as exc:
             print("GreenCo orchestration supervisor cycle failed: %s" % type(exc).__name__)
