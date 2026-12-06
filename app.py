@@ -4513,6 +4513,7 @@ def start_knowledge_background_tasks():
 if __name__ == "__main__":
     register_runtime_ai_status()
     try:
+        import greenco_ai_registry
         _presence_service_id = os.environ.get("RENDER_SERVICE_ID") or os.environ.get("RENDER_SERVICE_NAME") or "greenco-local"
         greenco_ai_registry.start_presence_heartbeat(
             "greenco-master-concierge",
@@ -4542,7 +4543,7 @@ if __name__ == "__main__":
     # Program Evolution AI is opt-in and additionally restricted to the isolated test service.
     if os.environ.get("GREENCO_PROGRAM_EVOLUTION_ENABLED", "").strip().lower() == "true":
         evolution_start = program_evolution_ai.start()
-        print("Program Evolution AI feature flag requested: " + json.dumps(evolution_start), flush=True)
+        print("Program Evolution AI feature flag requested: " + json.dumps(evolution_start, default=str), flush=True)
     port = int(os.environ.get("PORT", "10000"))
     server = ThreadingHTTPServer(("0.0.0.0", port), Handler)
     print("GreenCo Concierge v%s listening on port %s" % (VERSION, port))
