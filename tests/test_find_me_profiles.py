@@ -8,7 +8,7 @@ from greenco_ai_knowledge_draw_points import AGENT_DRAW_POINTS
 class FindMeProfileTests(unittest.TestCase):
     def test_every_registered_ai_has_exactly_one_find_me_profile(self):
         self.assertEqual(set(profiles.PROFILES), set(AGENT_DRAW_POINTS))
-        self.assertEqual(len(profiles.PROFILES), 13)
+        self.assertEqual(len(profiles.PROFILES), 15)
 
     def test_known_agent_registration_uses_stable_profile_and_bounded_metadata(self):
         with patch("find_me.profiles.register_agent", return_value={"registered": True}) as register:
