@@ -49,6 +49,10 @@ class IncidentRecorderError(ValueError):
     """Invalid incident, command, or clearance request."""
 
 
+class IncidentRecorderUnavailable(RuntimeError):
+    """Incident persistence is not available in this runtime."""
+
+
 _LOCAL_EVENT_LOCK = threading.RLock()
 _LOCAL_EVENT_CHECKPOINTS = []
 _MAX_LOCAL_EVENT_CHECKPOINTS = 500
@@ -112,7 +116,7 @@ def _json(value: Any) -> str:
 def ensure_schema() -> None:
     """Create the incident recorder schema idempotently on the configured DB."""
     if not database.database_url():
-        raise IncidentRecorderError("Incident recorder database is not configured.")
+        raise IncidentRecorderUnavailable("Incident recorder database is not configured.")
     import greenco_ai_registry
     greenco_ai_registry.ensure_schema()
     greenco_ai_registry.register_core_components()
