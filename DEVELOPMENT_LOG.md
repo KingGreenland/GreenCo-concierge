@@ -955,3 +955,12 @@ This section supersedes any older status statements elsewhere in this document t
 - Current `AGENT_DRAW_POINTS` and Find Me profile inventory contains **15** registered AI identities, not 13. The earlier 13-count entries in this log describe an earlier inventory snapshot; current code, profiles, and CI coverage use all 15.
 - Added explicit operations safety mapping for Business Operations AI and programmer safety mapping for Game Creation AI so each registered worker's inferred safety charter is represented explicitly.
 - Latest focused logic/conversation suite: 120 passed (6 skipped). Latest disposable PostgreSQL acceptance: 9 coordinator + 3 registry + 13 Find Me tests passed. Full regression and KJV/local-library acceptance are running on the then-current code head; latest CodeQL job was cancelled and requires confirmation.
+
+
+### 2026-12-06 — Latest full acceptance after registry fixture correction
+- Current integration inventory: **15 registered AI identities** and **18 individualized Creator Agent specialist package profiles**. All 15 Find Me profiles are checked against the registered knowledge draw-point inventory.
+- Added explicit safety mappings for Business Operations AI (Operations charter) and Game Creation AI (Programmer charter). Updated the self-report framework-version test to v1.2.
+- Fixed coordinator PostgreSQL acceptance setup to seed the AI registry before testing automatic per-agent work-table creation. This mirrors application startup, where registered identity must exist before a worker can create its own work table.
+- Latest exact code-head acceptance at `08f2d09518ecb53b4bacf3aac5d74e91fae2aa71`: conversation/logic suite **120 passed, 6 skipped**; full regression **1,080 passed, 33 skipped**; disposable PostgreSQL **9 coordinator + 3 registry + 13 Find Me tests passed**; KJV/business/local-library acceptance passed.
+- Latest CodeQL run was cancelled by GitHub Actions and no SARIF result was produced. Treat CodeQL as not confirmed on this head; do not represent it as a pass.
+- PR #127 remains draft and unmerged, based on `feature/concierge-evolution-coordinator`. No deployment, live database writes, main-service changes, purchases, emergency activation, or secret retrieval occurred.
