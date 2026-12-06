@@ -239,6 +239,48 @@ def _stage_upgrade_research(conn, observations):
     return staged
 
 
+def _librarian_queue_metrics(conn, observations):
+    if not _table_exists(conn, "knowledge_research_tasks"):
+        return {"available": False}
+    rows = conn.execute("""
+        SELECT status, COUNT(*)::int AS count,
+               MIN(created_at) FILTER (WHERE status IN ('queued','researching','awaiting_review')) AS oldest_open
+        FROM knowledge_research_tasks GROUP BY status
+    """).fetchall()
+    metrics = {r["status"]: int(r["count"]) for r in rows}
+    pending = sum(metrics.get(s, 0) for s in ("queued", "researching", "awaiting_review"))
+    if pending:
+        observations.append(("low", "knowledge", "Librarian research backlog detected",
+                             "Existing research tasks remain in the knowledge matrix. The Evolution AI will preserve them and add only idempotent follow-up research requests.",
+                             {"by_status": metrics, "pending_count": pending}))
+    return {"available": True, "by_status": metrics}
+
+
+def _queue_librarian_followups(observations):
+    """Queue bounded, deduplicated internal research intake; never fetch arbitrary URLs."""
+    candidates = [x for x in observations if x[0] in ("medium", "high", "critical")]
+    if not candidates:
+        return {"queued": 0, "reason": "no material findings"}
+    import librarian_orchestrator
+    queued = 0
+    for severity, category, title, detail, evidence in candidates[:3]:
+        key = hashlib.sha256((category + "|" + title).encode()).hexdigest()
+        try:
+            result = librarian_orchestrator.submit_request(
+                objective=("Program Evolution AI follow-up: " + title + ". " + detail)[:1700],
+                subjects=["GreenCo software architecture", "network and service administration",
+                          "workflow continuity and reliability"],
+                requested_by=AI_ID, priority=70 if severity in ("high", "critical") else 55,
+                source="program_evolution_ai", idempotency_key="program-evolution-librarian:" + key,
+                requires_approval=False,
+            )
+            if result.get("status") in ("queued", "blocked_approval"):
+                queued += 1
+        except Exception as exc:
+            print("Program Evolution AI Librarian intake deferred: " + type(exc).__name__, flush=True)
+    return {"queued": queued, "candidates": min(len(candidates), 3)}
+
+
 def _network_needs(observations):
     required = {
         "DATABASE_URL": "durable PostgreSQL access",
@@ -275,6 +317,7 @@ def run_cycle() -> dict:
             summary["work_orders"] = _work_order_metrics(conn, observations)
             summary["runtime"] = _runtime_metrics(conn, observations)
             summary["unfinished_tasks"] = _unfinished_task_metrics(conn, observations)
+            summary["librarian_queue"] = _librarian_queue_metrics(conn, observations)
             summary["network"] = _network_needs(observations)
             summary["funding_reports_created"] = _registry_and_funding_reports(conn, cycle_key, observations)
             recorded = []
@@ -299,6 +342,7 @@ def run_cycle() -> dict:
                 WHERE cycle_id=%s::uuid
             """, (type(exc).__name__, cycle_id))
             raise
+    summary["librarian_followups"] = _queue_librarian_followups(observations)
     try:
         import greenco_ai_registry
         greenco_ai_registry.report_self_status(AI_ID, {
