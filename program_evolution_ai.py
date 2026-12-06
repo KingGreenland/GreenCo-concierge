@@ -1,0 +1,291 @@
+"""GreenCo Program Evolution AI: bounded observability, continuity, research planning and coordination.
+
+This component is an advisory monitor, not a master controller. It observes durable
+workflows, records evidence-backed findings, prepares improvement proposals, and
+reports resource/funding requirements to registered AI creators. It never edits
+source code, deploys, changes permissions, spends money, or takes over existing work.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import threading
+import time
+import uuid
+from datetime import datetime, timezone
+
+import database
+
+AI_ID = "greenco-program-evolution-ai"
+SERVICE_ID = "srv-dc9j8jou01pc73a9sa10"
+DEFAULT_INTERVAL = 300
+MAX_REPORT_ROWS = 200
+
+
+def _enabled() -> bool:
+    return (
+        os.environ.get("GREENCO_PROGRAM_EVOLUTION_ENABLED", "").strip().lower() == "true"
+        and os.environ.get("RENDER_SERVICE_ID", "").strip() == SERVICE_ID
+        and bool(database.database_url())
+    )
+
+
+def _table_exists(conn, table: str) -> bool:
+    row = conn.execute("SELECT to_regclass(%s) AS relation", ("public." + table,)).fetchone()
+    return bool(row and row.get("relation"))
+
+
+def ensure_schema() -> None:
+    database.initialize_once()
+    with database.connection() as conn:
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS greenco_program_evolution_observations (
+                observation_id UUID PRIMARY KEY,
+                observation_key VARCHAR(180) NOT NULL,
+                severity VARCHAR(16) NOT NULL CHECK (severity IN ('info','low','medium','high','critical')),
+                category VARCHAR(48) NOT NULL,
+                title VARCHAR(180) NOT NULL,
+                detail TEXT NOT NULL,
+                evidence JSONB NOT NULL DEFAULT '{}'::jsonb,
+                first_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                last_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                occurrences INTEGER NOT NULL DEFAULT 1,
+                status VARCHAR(20) NOT NULL DEFAULT 'open'
+                    CHECK (status IN ('open','acknowledged','resolved','deferred')),
+                UNIQUE (observation_key)
+            )
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS greenco_ai_funding_coordination_reports (
+                report_id UUID PRIMARY KEY,
+                cycle_key VARCHAR(80) NOT NULL,
+                ai_id VARCHAR(80) NOT NULL,
+                creator_ai_id VARCHAR(80) NOT NULL,
+                resource_category VARCHAR(48) NOT NULL,
+                requested_amount NUMERIC(14,2),
+                currency CHAR(3),
+                funding_state VARCHAR(32) NOT NULL,
+                report TEXT NOT NULL,
+                evidence JSONB NOT NULL DEFAULT '{}'::jsonb,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                UNIQUE (cycle_key, ai_id, resource_category)
+            )
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS greenco_program_evolution_cycles (
+                cycle_id UUID PRIMARY KEY,
+                service_id VARCHAR(120) NOT NULL,
+                started_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                completed_at TIMESTAMPTZ,
+                state VARCHAR(20) NOT NULL,
+                summary JSONB NOT NULL DEFAULT '{}'::jsonb,
+                error_code VARCHAR(80)
+            )
+        """)
+        conn.execute("CREATE INDEX IF NOT EXISTS greenco_evolution_observations_status_idx ON greenco_program_evolution_observations(status,severity,last_seen_at DESC)")
+        conn.execute("CREATE INDEX IF NOT EXISTS greenco_evolution_funding_created_idx ON greenco_ai_funding_coordination_reports(created_at DESC)")
+
+
+def _record_observation(conn, *, key, severity, category, title, detail, evidence):
+    row = conn.execute("""
+        INSERT INTO greenco_program_evolution_observations
+            (observation_id, observation_key, severity, category, title, detail, evidence)
+        VALUES (%s::uuid,%s,%s,%s,%s,%s,%s::jsonb)
+        ON CONFLICT (observation_key) DO UPDATE SET
+            severity=EXCLUDED.severity, category=EXCLUDED.category,
+            title=EXCLUDED.title, detail=EXCLUDED.detail,
+            evidence=EXCLUDED.evidence, last_seen_at=NOW(),
+            occurrences=greenco_program_evolution_observations.occurrences+1
+        RETURNING observation_id::text AS observation_id, status
+    """, (str(uuid.uuid4()), key, severity, category, title, detail, json.dumps(evidence, default=str))).fetchone()
+    return dict(row)
+
+
+def _work_order_metrics(conn, observations):
+    if not _table_exists(conn, "concierge_work_orders"):
+        observations.append(("medium", "database", "Work-order table is not present",
+                             "The durable coordinator queue has not been initialized on this database.", {}))
+        return {"available": False}
+    rows = conn.execute("""
+        SELECT status, COUNT(*)::int AS count,
+               MIN(created_at) AS oldest_created_at,
+               MIN(updated_at) AS oldest_updated_at
+        FROM concierge_work_orders GROUP BY status
+    """).fetchall()
+    metrics = {r["status"]: int(r["count"]) for r in rows}
+    queued = metrics.get("queued", 0) + metrics.get("retry_wait", 0)
+    if queued:
+        oldest = next((r.get("oldest_created_at") for r in rows if r["status"] in ("queued","retry_wait")), None)
+        observations.append(("low", "continuity", "Work orders are waiting",
+                             "Queued or retry-wait work exists. Preserve existing assignments and inspect queue age before re-routing.",
+                             {"queued_and_retry": queued, "oldest_created_at": oldest}))
+    dead = metrics.get("dead_letter", 0)
+    if dead:
+        observations.append(("high", "reliability", "Dead-letter work requires review",
+                             "Failed work orders are retained for diagnosis; the Evolution AI will not silently replay them.",
+                             {"dead_letter_count": dead}))
+    return {"available": True, "by_status": metrics}
+
+
+def _runtime_metrics(conn, observations):
+    if not _table_exists(conn, "concierge_coordinator_runtime_state"):
+        return {"available": False}
+    rows = conn.execute("""
+        SELECT worker_id, service_id, state, last_heartbeat_at,
+               EXTRACT(EPOCH FROM (NOW()-last_heartbeat_at))::int AS heartbeat_age_seconds
+        FROM concierge_coordinator_runtime_state
+        WHERE service_id = %s ORDER BY last_heartbeat_at DESC LIMIT 30
+    """, (SERVICE_ID,)).fetchall()
+    stale = [dict(r) for r in rows if r.get("state") == "running" and
+             (r.get("heartbeat_age_seconds") is None or r["heartbeat_age_seconds"] > 180)]
+    if stale:
+        observations.append(("high", "runtime", "Coordinator worker heartbeat is stale",
+                             "One or more worker records have not renewed their heartbeat. Do not assume the worker is alive.",
+                             {"workers": stale}))
+    if not rows:
+        observations.append(("medium", "runtime", "No coordinator worker heartbeat recorded",
+                             "No worker runtime record exists for this development service.",
+                             {"service_id": SERVICE_ID}))
+    return {"available": True, "worker_records": len(rows), "stale_workers": len(stale)}
+
+
+def _registry_and_funding_reports(conn, cycle_key, observations):
+    if not _table_exists(conn, "greenco_ai_registry"):
+        observations.append(("medium", "registry", "AI registry is not initialized",
+                             "Cannot coordinate specialist ownership or resource reporting until the registry exists.", {}))
+        return 0
+    agents = conn.execute("""
+        SELECT ai_id, name, role, domain, availability, availability_note,
+               current_location, current_activity
+        FROM greenco_ai_registry ORDER BY ai_id LIMIT %s
+    """, (MAX_REPORT_ROWS,)).fetchall()
+    created = 0
+    for agent in agents:
+        ai_id = agent["ai_id"]
+        # This is a coordination notice, not a transfer or budget authorization.
+        report = (
+            "No funding or paid resource is authorized for this AI. Report current "
+            "compute, network, storage, model-provider and creator-support needs to "
+            "the Master Concierge for owner review. No purchase or service activation "
+            "is permitted by this report."
+        )
+        row = conn.execute("""
+            INSERT INTO greenco_ai_funding_coordination_reports
+                (report_id,cycle_key,ai_id,creator_ai_id,resource_category,
+                 requested_amount,currency,funding_state,report,evidence)
+            VALUES (%s::uuid,%s,%s,%s,'resource_needs',NULL,NULL,'not_authorized',%s,%s::jsonb)
+            ON CONFLICT (cycle_key,ai_id,resource_category) DO NOTHING
+            RETURNING report_id
+        """, (str(uuid.uuid4()), cycle_key, ai_id, AI_ID, report,
+              json.dumps({"availability": agent.get("availability"),
+                          "domain": agent.get("domain"),
+                          "location_present": bool(agent.get("current_location")),
+                          "activity_present": bool(agent.get("current_activity"))}))).fetchone()
+        if row:
+            created += 1
+        if agent.get("availability") in ("offline", "degraded", "unavailable"):
+            observations.append(("medium", "specialist", "Registered AI reports limited availability",
+                                 "The Master Concierge should verify the specialist's runtime before assigning new work.",
+                                 {"ai_id": ai_id, "availability": agent.get("availability"),
+                                  "availability_note": agent.get("availability_note")}))
+    return created
+
+
+def _network_needs(observations):
+    required = {
+        "DATABASE_URL": "durable PostgreSQL access",
+        "GREENCO_OWNER_OIDC_CLIENT_ID": "owner authentication configuration",
+    }
+    missing = [name for name in required if not os.environ.get(name, "").strip()]
+    # Report only variable names and capability gaps; never expose secret values.
+    if missing:
+        observations.append(("medium", "network_and_access", "Network or service configuration needs review",
+                             "Required connection/authentication configuration is absent from this process environment.",
+                             {"missing_configuration_names": missing,
+                              "external_worker_endpoint_configured": bool(os.environ.get("GREENCO_VIDEO_WORKER_URL", "").startswith("https://"))}))
+    return {"missing_configuration_names": missing,
+            "https_egress_assumed_not_verified": True,
+            "remote_worker_provisioning": "not_enabled"}
+
+
+def run_cycle() -> dict:
+    ensure_schema()
+    cycle_id = str(uuid.uuid4())
+    cycle_key = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M")
+    observations = []
+    summary = {}
+    with database.connection() as conn:
+        conn.execute("""
+            INSERT INTO greenco_program_evolution_cycles
+                (cycle_id,service_id,state) VALUES (%s::uuid,%s,'running')
+        """, (cycle_id, SERVICE_ID))
+        try:
+            summary["work_orders"] = _work_order_metrics(conn, observations)
+            summary["runtime"] = _runtime_metrics(conn, observations)
+            summary["network"] = _network_needs(observations)
+            summary["funding_reports_created"] = _registry_and_funding_reports(conn, cycle_key, observations)
+            recorded = []
+            for severity, category, title, detail, evidence in observations:
+                key = hashlib.sha256((category + "|" + title).encode()).hexdigest()
+                recorded.append(_record_observation(
+                    conn, key=key, severity=severity, category=category,
+                    title=title, detail=detail, evidence=evidence
+                ))
+            summary["observations_opened_or_refreshed"] = len(recorded)
+            summary["observation_ids"] = [x["observation_id"] for x in recorded]
+            conn.execute("""
+                UPDATE greenco_program_evolution_cycles
+                SET state='completed', completed_at=NOW(), summary=%s::jsonb
+                WHERE cycle_id=%s::uuid
+            """, (json.dumps(summary, default=str), cycle_id))
+        except Exception as exc:
+            conn.execute("""
+                UPDATE greenco_program_evolution_cycles
+                SET state='failed', completed_at=NOW(), error_code=%s
+                WHERE cycle_id=%s::uuid
+            """, (type(exc).__name__, cycle_id))
+            raise
+    try:
+        import greenco_ai_registry
+        greenco_ai_registry.report_self_status(AI_ID, {
+            "operational_state": "active",
+            "evolution_state": "evolving",
+            "implementation_state": "partially_functional",
+            "current_location": "program_evolution_ai.py / isolated development service",
+            "current_activity": "Completed an observability and coordination cycle.",
+            "working_as": "Monitors system performance and workflow continuity, records upgrade findings, maps network needs, and reports resource requirements to registered AI creators.",
+            "evolution_notes": "Advisory-only. It does not modify code, permissions, deployments, spending, or existing work orders.",
+            "reported_by": AI_ID,
+            "evidence": "cycle_id=" + cycle_id,
+        })
+    except Exception:
+        pass
+    return {"cycle_id": cycle_id, "state": "completed", **summary}
+
+
+def maintenance_loop(stop_event=None):
+    stop_event = stop_event or threading.Event()
+    interval = max(60, min(int(os.environ.get("GREENCO_PROGRAM_EVOLUTION_INTERVAL_SECONDS", DEFAULT_INTERVAL)), 3600))
+    while not stop_event.is_set():
+        if _enabled():
+            try:
+                result = run_cycle()
+                print("GreenCo Program Evolution AI cycle: " + json.dumps(result, default=str), flush=True)
+            except Exception as exc:
+                print("GreenCo Program Evolution AI cycle failed: " + type(exc).__name__, flush=True)
+        stop_event.wait(interval)
+
+
+def start():
+    if not _enabled():
+        return {"started": False, "reason": "feature flag off, wrong service, or database unavailable"}
+    thread = threading.Thread(target=maintenance_loop, name="greenco-program-evolution-ai", daemon=True)
+    thread.start()
+    return {"started": True, "interval_seconds": max(60, min(int(os.environ.get("GREENCO_PROGRAM_EVOLUTION_INTERVAL_SECONDS", DEFAULT_INTERVAL)), 3600))}
+
+
+if __name__ == "__main__":
+    if not _enabled():
+        raise SystemExit("Program Evolution AI is not enabled for this development service.")
+    print(json.dumps(run_cycle(), default=str))
