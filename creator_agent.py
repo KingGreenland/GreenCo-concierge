@@ -148,6 +148,9 @@ def _dimensions(value: Any) -> dict[str, float]:
     return result
 
 
+import greenco_ai_logic_framework
+
+@greenco_ai_logic_framework.with_operating_contract("greenco-creator-agent")
 def create_creator_plan(payload: dict[str, Any]) -> CreatorPlan:
     if not isinstance(payload, dict):
         raise CreatorRequestError("A Creator Agent request must be a JSON object.")
@@ -281,6 +284,7 @@ def create_creator_plan(payload: dict[str, Any]) -> CreatorPlan:
     )
 
 
+@greenco_ai_logic_framework.with_operating_contract("greenco-creator-agent")
 def generate_openscad(payload: dict[str, Any]) -> dict[str, str]:
     """Generate a small, parameterized OpenSCAD source file from explicit dimensions only."""
     plan = create_creator_plan(payload)
