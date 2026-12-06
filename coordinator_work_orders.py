@@ -632,6 +632,10 @@ class CoordinatorWorker:
                             "authority": "reference_only",
                             "error_code": type(exc).__name__,
                         }
+                        # Keep the outage state visible through both adapter contracts.
+                        payload = job.get("payload") if isinstance(job.get("payload"), dict) else {}
+                        execution_job["payload"] = dict(payload)
+                        execution_job["payload"]["shared_knowledge_context"] = execution_job["knowledge_context"]
 
                 # Adapter must return a structured evidence-bearing result; no shell/eval path exists.
                 result = handler(execution_job)
