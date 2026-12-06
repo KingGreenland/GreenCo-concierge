@@ -1,0 +1,132 @@
+import unittest
+
+import greenco_ai_logic_framework as framework
+import greenco_ai_knowledge_draw_points as draw
+
+
+class UniversalAILogicFrameworkTests(unittest.TestCase):
+    def test_all_registered_agents_receive_universal_and_role_specific_contracts(self):
+        self.assertEqual(set(draw.AGENT_DRAW_POINTS), set(framework.ROLE_PROFILES))
+        for ai_id in draw.AGENT_DRAW_POINTS:
+            contract = framework.build_operating_contract(ai_id)
+            self.assertEqual(contract["framework_version"], framework.VERSION)
+            self.assertEqual(contract["registration_scope"], "registered_role")
+            self.assertEqual(len(contract["universal_stages"]), 12)
+            self.assertTrue(contract["role_profile"]["mission"])
+            self.assertTrue(contract["universal_sight"]["visible_system_metadata"])
+            self.assertIn("does not grant IAM permissions", contract["authority_note"])
+            if ai_id in framework.ROLE_SAFETY_ASSIGNMENTS:
+                self.assertTrue(contract["safety_role_profile"]["stop_conditions"])
+            else:
+                self.assertEqual(contract["safety_role_profile"], {})
+
+    def test_unknown_dynamic_role_gets_constrained_generic_profile(self):
+        contract = framework.build_operating_contract(
+            "greenco-dynamic-worker-42", role_name="Temporary Research Worker"
+        )
+        self.assertEqual(contract["registration_scope"], "generic_specialist_fallback")
+        self.assertEqual(contract["role_profile"]["role"], "Temporary Research Worker")
+        self.assertIn("self_grant_permissions", contract["role_profile"]["must_not"])
+
+    def test_contract_is_detached_from_global_profile(self):
+        contract = framework.build_operating_contract("greenco-master-concierge")
+        contract["role_profile"]["focus"].append("unapproved")
+        self.assertNotIn(
+            "unapproved",
+            framework.build_operating_contract("greenco-master-concierge")["role_profile"]["focus"],
+        )
+
+    def test_every_contract_includes_universal_stop_and_continuity_rules(self):
+        for ai_id in draw.AGENT_DRAW_POINTS:
+            contract = framework.build_operating_contract(ai_id)
+            stop = contract["stop_and_continuity"]
+            self.assertIn("Stop the unsafe action", stop["rule"])
+            self.assertIn("continue safe monitoring", " ".join(stop["required_response"]))
+            self.assertIn("Availability never overrides safety", stop["service_continuity"])
+
+    def test_explicit_safety_roles_receive_role_specific_stop_charters(self):
+        expected = {
+            "Programmer": "programmer",
+            "Coder": "coder",
+            "Master Concierge": "concierge",
+            "Evolver": "evolver",
+            "AI Librarian": "librarian",
+            "Operations / Site Reliability": "operations",
+            "QA / Verification": "qa",
+        }
+        for role_name, expected_key in expected.items():
+            contract = framework.build_operating_contract(
+                "greenco-dynamic-worker-safety-test", role_name=role_name
+            )
+            charter = contract["safety_role_profile"]
+            self.assertTrue(charter, role_name)
+            self.assertTrue(charter["mission"])
+            self.assertTrue(charter["stop_conditions"])
+            self.assertTrue(charter["continuity_duty"])
+            self.assertIn(expected_key, framework.SAFETY_ROLE_PROFILES)
+
+    def test_unknown_role_keeps_universal_safety_without_invented_authority(self):
+        contract = framework.build_operating_contract(
+            "greenco-dynamic-worker-unknown", role_name="Unclassified Temporary Role"
+        )
+        self.assertTrue(contract["stop_and_continuity"]["required_response"])
+        self.assertEqual(contract["safety_role_profile"], {})
+        self.assertIn("does not grant IAM permissions", contract["authority_note"])
+
+    def test_registered_agents_receive_only_their_mapped_safety_charter(self):
+        for ai_id, safety_key in framework.ROLE_SAFETY_ASSIGNMENTS.items():
+            contract = framework.build_operating_contract(ai_id)
+            self.assertEqual(
+                contract["safety_role_profile"]["mission"],
+                framework.SAFETY_ROLE_PROFILES[safety_key]["mission"],
+            )
+            self.assertIn("does not grant IAM permissions", contract["authority_note"])
+
+    def test_critical_incident_mode_is_immediate_all_hands_and_bounded(self):
+        contract = framework.build_operating_contract("greenco-master-concierge")
+        mode = contract["critical_incident_mode"]
+        self.assertIn("SITE_DOWNING_CRITICAL", mode["trigger"])
+        self.assertIn("direct emergency command channel", mode["activation"])
+        self.assertIn("bypass all routine work-order protocols", mode["clearance_model"]["no_delay_rule"])
+        self.assertIn("do not create routine parent/child work orders", " ".join(mode["execution_rules"]))
+        self.assertIn("without PRWO", mode["clearance_model"]["no_delay_rule"])
+        self.assertEqual(set(mode["parallel_roles"]), {"concierge", "programmer", "coder", "librarian", "operations", "qa", "evolver"})
+        self.assertTrue(mode["hard_boundaries"])
+        self.assertTrue(mode["stand_down"])
+
+    def test_closed_incidents_become_historical_and_do_not_retrigger_emergency(self):
+        contract = framework.build_operating_contract("greenco-master-concierge")
+        history = contract["incident_history_lifecycle"]
+        self.assertEqual(history["record_state"], "HISTORICAL_CLOSED")
+        self.assertIn("never reactivate emergency mode", history["classification_rule"])
+        self.assertIn("fresh current telemetry", history["new_incident_rule"])
+        self.assertIn("POSSIBLE_RECURRENCE", history["recurrence_rule"])
+        self.assertIn("do not reactivate solely", history["uncertainty_rule"])
+        self.assertIn("append-only", history["immutability"])
+        self.assertTrue(history["closure_preconditions"])
+        self.assertIn("does not grant IAM permissions", contract["authority_note"])
+
+    def test_every_registered_agent_receives_incident_history_lifecycle(self):
+        for ai_id in draw.AGENT_DRAW_POINTS:
+            history = framework.build_operating_contract(ai_id)["incident_history_lifecycle"]
+            self.assertEqual(history["record_state"], "HISTORICAL_CLOSED")
+            self.assertTrue(history["concierge_handoff"])
+            self.assertTrue(history["authority_boundary"])
+
+    def test_every_registered_agent_receives_critical_incident_contract(self):
+        for ai_id in draw.AGENT_DRAW_POINTS:
+            mode = framework.build_operating_contract(ai_id)["critical_incident_mode"]
+            self.assertTrue(mode["activation"])
+            self.assertTrue(mode["hard_boundaries"])
+            self.assertTrue(mode["stand_down"])
+
+    def test_draw_point_embeds_framework_contract(self):
+        point = draw.draw_point_for("greenco-librarian")
+        self.assertEqual(point["operating_contract"]["ai_id"], "greenco-librarian")
+        self.assertEqual(point["operating_contract"]["role_profile"]["role"],
+                         "AI Librarian / knowledge administration")
+        self.assertEqual(len(point["operating_contract"]["universal_stages"]), 12)
+
+
+if __name__ == "__main__":
+    unittest.main()
