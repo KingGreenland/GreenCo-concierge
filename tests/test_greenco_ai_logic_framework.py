@@ -32,6 +32,43 @@ class UniversalAILogicFrameworkTests(unittest.TestCase):
             framework.build_operating_contract("greenco-master-concierge")["role_profile"]["focus"],
         )
 
+    def test_every_contract_includes_universal_stop_and_continuity_rules(self):
+        for ai_id in draw.AGENT_DRAW_POINTS:
+            contract = framework.build_operating_contract(ai_id)
+            stop = contract["stop_and_continuity"]
+            self.assertIn("Stop the unsafe action", stop["rule"])
+            self.assertIn("continue safe monitoring", " ".join(stop["required_response"]))
+            self.assertIn("Availability never overrides safety", stop["service_continuity"])
+
+    def test_explicit_safety_roles_receive_role_specific_stop_charters(self):
+        expected = {
+            "Programmer": "programmer",
+            "Coder": "coder",
+            "Master Concierge": "concierge",
+            "Evolver": "evolver",
+            "AI Librarian": "librarian",
+            "Operations / Site Reliability": "operations",
+            "QA / Verification": "qa",
+        }
+        for role_name, expected_key in expected.items():
+            contract = framework.build_operating_contract(
+                "greenco-dynamic-worker-safety-test", role_name=role_name
+            )
+            charter = contract["safety_role_profile"]
+            self.assertTrue(charter, role_name)
+            self.assertTrue(charter["mission"])
+            self.assertTrue(charter["stop_conditions"])
+            self.assertTrue(charter["continuity_duty"])
+            self.assertIn(expected_key, framework.SAFETY_ROLE_PROFILES)
+
+    def test_unknown_role_keeps_universal_safety_without_invented_authority(self):
+        contract = framework.build_operating_contract(
+            "greenco-dynamic-worker-unknown", role_name="Unclassified Temporary Role"
+        )
+        self.assertTrue(contract["stop_and_continuity"]["required_response"])
+        self.assertEqual(contract["safety_role_profile"], {})
+        self.assertIn("does not grant IAM permissions", contract["authority_note"])
+
     def test_draw_point_embeds_framework_contract(self):
         point = draw.draw_point_for("greenco-librarian")
         self.assertEqual(point["operating_contract"]["ai_id"], "greenco-librarian")
