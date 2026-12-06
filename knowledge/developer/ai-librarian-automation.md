@@ -25,6 +25,7 @@ Status: implementation proposed on `feature/knowledge-auto-index-orchestration-v
 ## Integration seams
 
 - `librarian_orchestrator.submit_request`: structured subject/objective request intake.
+- Authenticated admin API `POST /api/admin/knowledge/librarian/request`: accepts a bounded objective, subject list, optional jurisdiction and priority; queues the Librarian plan without directly executing it in the HTTP request.
 - `librarian_orchestrator.draw_for_task`: retrieve and automatically queue missing-knowledge requests.
 - `librarian_orchestrator.complete_task_knowledge_check`: evidence coverage check for task completion workflows. The coordinator worker schedules it for every non-knowledge work-order completion; the Librarian worker performs retrieval and queues a gap request when no indexed material is found.
 - `greenco_ai_knowledge_draw_points.draw_and_auto_execute`: convenience entry point for automatic AI knowledge draws.
