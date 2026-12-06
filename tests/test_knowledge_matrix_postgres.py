@@ -9,6 +9,7 @@ from pathlib import Path
 
 import database
 import greenco_knowledge_bootstrap as bootstrap
+import greenco_knowledge_catalog as catalog
 import greenco_knowledge_matrix as matrix
 
 
@@ -105,6 +106,28 @@ class KnowledgeMatrixPostgresAcceptanceTests(unittest.TestCase):
                 (first["document_id"],),
             ).fetchone()["n"]
         self.assertEqual(count, first["chunks_seen"])
+
+
+    def test_duplicate_audit_finds_identical_documents_across_sources_without_deleting(self):
+        marker = uuid.uuid4().hex
+        body = f"Exact duplicate audit fixture {marker}. " * 100
+        first_source = self._source()
+        second_source = self._source()
+        first = matrix.ingest_document(first_source["source_id"], body, title="Duplicate audit fixture")
+        second = matrix.ingest_document(second_source["source_id"], body, title="Duplicate audit fixture")
+        self.assertNotEqual(first["document_id"], second["document_id"])
+        report = catalog.maintenance_report()
+        self.assertGreaterEqual(report["counts"]["exact_duplicate_document_groups"], 1)
+        self.assertGreaterEqual(report["counts"]["exact_duplicate_document_records"], 1)
+        self.assertGreaterEqual(report["counts"]["exact_duplicate_chunk_groups"], 1)
+        self.assertTrue(any(item["content_sha256"] == first["content_sha256"]
+                            for item in report["exact_duplicate_document_candidates"]))
+        with database.connection() as conn:
+            stored = conn.execute(
+                "SELECT COUNT(*) AS n FROM knowledge_documents WHERE content_sha256=%s",
+                (first["content_sha256"],),
+            ).fetchone()["n"]
+        self.assertEqual(stored, 2)
 
     def test_link_only_source_cannot_store_document_body(self):
         source = self._source(license_status="link_only", review_status="approved")
