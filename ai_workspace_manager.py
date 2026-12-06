@@ -77,6 +77,7 @@ def ensure_schema() -> None:
     global _SCHEMA_READY_URL
     if not enabled():
         raise WorkspaceError("AI workspace manager is disabled outside the isolated development service.")
+    _guard()
     current_url = database.database_url()
     if _SCHEMA_READY_URL == current_url:
         return
@@ -283,6 +284,19 @@ def record_work_order_event(ai_id: str, work_order_id: str, event: str, details:
     state = "open" if event == "assigned" else "completed" if event == "completed" else "in_progress"
     title = _text(str(details.get("objective") or event.replace("_", " ").title()), "title", 240)
     with database.connection() as conn:
+        existing_item = conn.execute("""
+            SELECT workspace_id::text AS workspace_id,state
+            FROM greenco_ai_work_items WHERE ai_id=%s AND work_order_id=%s::uuid
+        """, (ai_id,work_order_id)).fetchone()
+        if existing_item:
+            workspace_id = existing_item["workspace_id"]
+        else:
+            burst = conn.execute("""
+                SELECT workspace_id::text AS workspace_id FROM greenco_ai_workspaces
+                WHERE ai_id=%s AND workspace_type='burst' AND state='active'
+                ORDER BY created_at DESC LIMIT 1
+            """, (ai_id,)).fetchone()
+            workspace_id = burst["workspace_id"] if burst else workspace["workspace_id"]
         conn.execute("""
             INSERT INTO greenco_ai_work_items
                 (item_id,workspace_id,ai_id,work_order_id,item_type,title,body,state)
@@ -294,7 +308,7 @@ def record_work_order_event(ai_id: str, work_order_id: str, event: str, details:
         conn.execute("""
             INSERT INTO greenco_ai_workspace_events(workspace_id,ai_id,event_type,actor_ai_id,details)
             VALUES (%s::uuid,%s,%s,'greenco-master-concierge',%s::jsonb)
-        """, (workspace["workspace_id"],ai_id,"work_order_"+event,json.dumps({"work_order_id":work_order_id,**details},default=str)))
+        """, (workspace_id,ai_id,"work_order_"+event,json.dumps({"work_order_id":work_order_id,**details},default=str)))
     return record_note(ai_id, event, note_type="assignment" if event == "assigned" else "result",
                        work_order_id=work_order_id, evidence=details)
 
@@ -302,6 +316,8 @@ def record_work_order_event(ai_id: str, work_order_id: str, event: str, details:
 def latest_capacity_metrics() -> dict:
     """Read the latest Evolver monitor sample; never invent missing site-speed metrics."""
     ensure_schema()
+    import greenco_system_monitor
+    greenco_system_monitor.ensure_schema()
     with database.connection() as conn:
         row = conn.execute("""
             SELECT sampled_at,health_state,database_latency_ms,process_max_rss_kb,
@@ -520,8 +536,12 @@ def archive_idle_burst_workspaces() -> int:
         for row in rows:
             conn.execute("""
                 INSERT INTO greenco_ai_workspace_events(workspace_id,ai_id,event_type,actor_ai_id,details)
-                SELECT %s::uuid,%s,'burst_workspace_archived','greenco-master-concierge',%s::jsonb
+                VALUES (%s::uuid,%s,'burst_workspace_archived','greenco-master-concierge',%s::jsonb)
             """, (row["workspace_id"],row["ai_id"],json.dumps({"reason":"idle_after_load_spike"})))
+            conn.execute("""
+                UPDATE greenco_ai_capacity_slots SET state='retired',retired_at=NOW()
+                WHERE workspace_id=%s::uuid AND state='active'
+            """, (row["workspace_id"],))
         conn.execute("""
             UPDATE greenco_ai_capacity_state
             SET active_burst_workspaces=(
