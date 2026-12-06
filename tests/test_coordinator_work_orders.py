@@ -64,6 +64,18 @@ def job(priority, created, domain="software", **kwargs):
 
 
 class CoordinatorWorkerTests(unittest.TestCase):
+    def test_postgres_worker_fails_closed_when_founder_control_is_held(self):
+        from unittest.mock import patch
+        import founder_runtime_guard
+        worker = CoordinatorWorker(
+            store=PostgresWorkOrderStore(),
+            adapters={"software": lambda item: {"verified": True}},
+        )
+        with patch.object(founder_runtime_guard, "assert_execution_allowed",
+                          side_effect=founder_runtime_guard.FounderHoldError("held")):
+            with self.assertRaises(founder_runtime_guard.FounderHoldError):
+                worker.run_once()
+
     def test_long_running_adapter_renews_its_work_order_lease(self):
         import time
 
