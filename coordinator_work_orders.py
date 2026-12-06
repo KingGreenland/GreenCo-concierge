@@ -832,9 +832,15 @@ class CoordinatorWorker:
                 if self.work_table_store is not None and work_ai_id:
                     self.work_table_store.record_result(work_ai_id, job["work_order_id"], result)
                 if self.store.complete(job["work_order_id"], self.worker_id, result):
-                    if self.work_table_store is not None and work_ai_id:
-                        self.work_table_store.mark_completed(work_ai_id, job["work_order_id"])
                     stats["completed"] = 1
+                    if self.work_table_store is not None and work_ai_id:
+                        try:
+                            self.work_table_store.mark_completed(work_ai_id, job["work_order_id"])
+                        except Exception as work_table_error:
+                            # The queue receipt is authoritative; leave the agent row
+                            # at result_recorded for safe reconciliation rather than
+                            # trying to fail an already-completed work order.
+                            print("Per-agent completion receipt needs reconciliation: " + type(work_table_error).__name__, flush=True)
             except Exception as exc:
                 # Include a bounded exception message and work-order reference so
                 # adapter defects can be diagnosed without logging the payload.
