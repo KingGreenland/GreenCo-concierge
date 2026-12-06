@@ -1013,3 +1013,6 @@ This section supersedes any older status statements elsewhere in this document t
 - Source audit confirms emergency command channel and Coordinator incident recorder remain documentation/framework only, not runtime APIs or durable runtime integration. The ordinary Concierge chat endpoint is not a substitute. Registry catalogue entries are not proof every AI is independently running.
 - Added a prioritized completion list to the recovery audit: reconcile branch lineage; provision and verify isolated DB; inspect Matrix read-only; reconcile and populate; deploy exact commit; verify health/chat/AI/worker/queue/read-back; implement emergency command/ack and incident recorder; perform relevance acceptance; then begin the separately requested AI knowledge, speech/voice, and tool-node workflow.
 - No Render deploy, service change, merge, branch deletion, DB write/migration, queue mutation, allowlist change, purchase or paid resource was performed.
+
+
+- Branch-count correction after the audit commits: current compare is 351 ahead/6 behind the active Render test-service branch (117 files), 227 ahead/0 behind the PR base (83 files), 2,187 ahead/18 behind main, and 1,250 ahead/111 behind development. These are commit/file comparison counts, not runtime duplication counts. The repair branch is too broad to merge/deploy without reconciliation.
