@@ -7,6 +7,7 @@ import database
 import orchestration
 
 
+@unittest.skipUnless(os.environ.get("DATABASE_URL"), "requires disposable PostgreSQL integration job")
 class OrchestrationPostgresIntegrationTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
