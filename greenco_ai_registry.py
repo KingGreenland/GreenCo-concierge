@@ -372,6 +372,25 @@ def list_ais(availability=None, limit=200):
     return [dict(row) for row in rows]
 
 
+def discover_ais(*, stale_after_seconds=300, limit=200):
+    """Return an efficient coordination directory with fresh/stale find-me signals."""
+    if isinstance(stale_after_seconds, bool) or not isinstance(stale_after_seconds, int) or not 30 <= stale_after_seconds <= 86400:
+        raise AIRegistryError("stale_after_seconds must be between 30 and 86400.")
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 500:
+        raise AIRegistryError("limit must be an integer from 1 to 500.")
+    with _database().connection() as conn:
+        rows = conn.execute("""
+            SELECT ai_id,name,role,domain,capabilities,availability,availability_note,
+                   current_status,last_seen_at,
+                   (last_seen_at >= NOW() - (%s * INTERVAL '1 second')) AS signal_fresh,
+                   EXTRACT(EPOCH FROM (NOW() - last_seen_at)) AS seconds_since_signal
+            FROM greenco_ai_registry
+            ORDER BY last_seen_at DESC NULLS LAST, ai_id
+            LIMIT %s
+        """, (stale_after_seconds, limit)).fetchall()
+    return [dict(row) for row in rows]
+
+
 def list_events(ai_id=None, limit=200):
     """Return newest lifecycle events, optionally for one registered AI."""
     if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 1000:
