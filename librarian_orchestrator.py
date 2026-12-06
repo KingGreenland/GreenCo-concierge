@@ -99,9 +99,9 @@ def plan_request(payload: dict, *, work_order_id: str) -> dict:
                 """SELECT task_id::text AS task_id,query_text,jurisdiction_code,requested_by,
                           status,priority,created_at,updated_at
                    FROM knowledge_research_tasks
-                   WHERE query_text=%s AND status IN ('queued','researching','awaiting_review')
+                   WHERE query_text=%s AND jurisdiction_code IS NOT DISTINCT FROM %s AND status IN ('queued','researching','awaiting_review')
                    ORDER BY created_at ASC LIMIT 1""",
-                (query,),
+                (query, jurisdiction),
             ).fetchone()
         if existing:
             research.append({"subject": subject, "task": dict(existing), "created": False})
