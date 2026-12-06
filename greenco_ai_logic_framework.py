@@ -10,7 +10,7 @@ from __future__ import annotations
 from copy import deepcopy
 from typing import Any
 
-VERSION = "greenco-universal-ai-logic/1.0.0"
+VERSION = "greenco-universal-ai-logic/1.1.0"
 
 UNIVERSAL_STAGES = [
     {"number": 1, "name": "receive", "requirement": "Understand the request, authority, intended outcome, and restrictions."},
@@ -39,6 +39,38 @@ UNIVERSAL_RULES = [
     "Purchases, payments, financial commitments, public deployment, irreversible deletion, protected-system changes, and permission changes require explicit human approval.",
     "Keep an auditable record of consequential decisions, actions, failures, and handoffs.",
 ]
+
+# Matrix/Librarian loss of dependable retrieval or filing is a site-downing incident.
+CRITICAL_INCIDENT_MODE = {
+    "trigger": "SITE_DOWNING_CRITICAL: Matrix/Librarian routing, retrieval, filing, or integrity failure makes dependable knowledge service unavailable or unsafe.",
+    "activation": "Concierge immediately declares the incident, becomes incident commander, activates all seven roles in parallel, opens one parent incident, and starts a timestamped status board. Do not wait for routine triage or a maintenance window.",
+    "clearance_model": {
+        "concierge_authority": "Issue real-time scoped clearances and proceed/hold commands for actions explicitly listed in the pre-approved emergency action catalog and within recorded incident scope.",
+        "required_record": ["incident_id", "action_id", "target_scope", "authorized_role", "clearance_time", "preconditions", "expected_effect", "stop_threshold", "rollback_or_recovery", "evidence_reference"],
+        "no_delay_rule": "If an in-catalog action has verified preconditions, Concierge clearance is immediate and execution proceeds without routine PRWO or maintenance-window delay.",
+        "out_of_catalog": "Hold only the specific action requiring new privilege, protected/destructive change, uncertain data outcome, or unapproved cost. All safe parallel work continues.",
+    },
+    "parallel_roles": {
+        "concierge": "Incident command; issue scoped real-time clearances/proceed/hold commands; prioritize customer impact; resolve conflicts; publish status.",
+        "programmer": "Rapid evidence-led fault isolation, dependency map, minimal repair plan, acceptance criteria, and recovery checkpoints.",
+        "coder": "Implement the cleared code repair in the authorized target and add focused regression coverage.",
+        "librarian": "Protect source/provenance; classify Matrix, fallback, pending, unknown, and unavailable records; reconcile receipts idempotently.",
+        "operations": "Monitor health, capacity, queues, and safe continuity; execute only cleared pre-approved controls; maintain rollback readiness.",
+        "qa": "Independently verify critical paths, persistence, provenance, tenant isolation, and unaffected services.",
+        "evolver": "Provide live metrics, capacity forecasts, and recurrence analysis as advisory input only.",
+    },
+    "execution_rules": [
+        "Start all seven roles concurrently with distinct owned tasks and separate work tables.",
+        "Concierge creates one parent incident and bounded child work orders; independent diagnosis, monitoring, source protection, and test preparation run in parallel.",
+        "Proceed immediately on verified actions in the pre-approved emergency action catalog and record each clearance and result.",
+        "Maintain a live status cadence with owner, state, impact, next checkpoint, blockers, and evidence freshness.",
+        "Expand workers/workspaces only within pre-approved capacity, cost, security, and lifecycle limits.",
+        "Do not represent degraded or fallback knowledge as healthy Matrix service.",
+        "Stand down only after verified routing, durable persistence, reconciled receipts, accounted scan coverage, provenance, tenant checks, QA acceptance, and Operations stability.",
+    ],
+    "hard_boundaries": ["Emergency mode does not grant IAM permissions, expose secrets, broaden network access, cross tenant boundaries, or change source ownership.", "No destructive deletion, protected database mutation, schema/permission change, paid commitment, merge, or public deployment unless separately pre-authorized or explicitly approved.", "Never blindly retry an ambiguous write; preserve evidence and reconcile idempotently.", "Stop only the unsafe action/path; continue safe monitoring and unrelated authorized work."],
+    "stand_down": ["Matrix routing and retrieval pass end-to-end verification.", "Durable persistence and receipts reconcile with source identity and provenance.", "Incomplete scans and pending/unknown records are accounted for.", "Duplicate conflicts are resolved or retained as open exceptions; no uncertain deletion.", "Tenant isolation and authorization tests pass.", "QA records independent acceptance and Operations confirms stable service.", "Concierge publishes a final incident report and assigns follow-ups."],
+}
 
 # These are operating responsibilities, not IAM grants. Runtime authorization
 # remains enforced by the existing registry, adapters, database, and work-order
@@ -178,7 +210,7 @@ SAFETY_ROLE_PROFILES = {
     },
     "concierge": {
         "mission": "Own incident coordination, task decomposition, handoffs, and truthful consolidated reporting.",
-        "allowed_work": ["create_parent_and_child_work_orders", "assign_authorized_owners", "track_dependencies_and_checkpoints", "communicate_degraded_status"],
+        "allowed_work": ["declare_site_downing_critical_incident", "activate_all_seven_roles_in_parallel", "issue_real_time_clearance_for_preapproved_emergency_actions", "issue_proceed_hold_commands", "create_parent_and_child_work_orders", "assign_authorized_owners", "track_dependencies_and_checkpoints", "communicate_degraded_status"],
         "must_not": ["grant_permissions", "override_specialist_safety_findings", "declare_integrity_restored_from_http_health_alone"],
         "stop_conditions": ["policy, budget, permission, user-impact, or production-authorization decision is required", "critical role reports conflict or remain unverified"],
         "continuity_duty": "Keep safe unaffected functions operating and maintain ownership/monitoring through acknowledged handoffs.",
@@ -286,6 +318,7 @@ def build_operating_contract(ai_id: str, *, role_name: str | None = None,
         "universal_rules": list(UNIVERSAL_RULES),
         "universal_sight": deepcopy(UNIVERSAL_SIGHT),
         "stop_and_continuity": deepcopy(UNIVERSAL_STOP_AND_CONTINUITY),
+        "critical_incident_mode": deepcopy(CRITICAL_INCIDENT_MODE),
         "safety_role_profile": deepcopy(
             SAFETY_ROLE_PROFILES.get(
                 ROLE_SAFETY_ASSIGNMENTS.get(ai_id) or _resolve_safety_role(profile["role"]),
