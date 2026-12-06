@@ -870,6 +870,17 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertFalse(data["ready"])
         connection.close()
 
+    def test_database_connectivity_does_not_masquerade_as_owner_authentication(self):
+        with patch.object(app.database, "database_url", return_value="postgresql://configured"), \
+             patch.object(app.database, "ping", return_value=True), \
+             patch.object(app.owner_auth, "configured", return_value=False):
+            status, _, body = self.get("/api/status")
+        data = json.loads(body)
+        self.assertEqual(status, 200)
+        self.assertTrue(data["capabilities"]["persistent_storage"])
+        self.assertFalse(data["capabilities"]["authentication"])
+        self.assertFalse(data["capabilities"]["owner_authentication"])
+
     def test_status_endpoint_reports_truthful_capabilities(self):
         status, headers, body = self.get("/api/status")
         data = json.loads(body)
