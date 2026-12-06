@@ -67,8 +67,8 @@ def fetch(url: str, limit: int) -> bytes:
         data = response.read(limit + 1)
     if not data or len(data) > limit:
         raise ValueError("Empty download or configured download limit exceeded")
-    if data[:100].lstrip().lower().startswith((b"<!doctype", b"<html", b"{")):
-        raise ValueError("Source returned an HTML/JSON error page, not the expected artifact")
+    if data[:100].lstrip().lower().startswith((b"<!doctype", b"<html")):
+        raise ValueError("Source returned an HTML error page, not the expected artifact")
     return data
 
 
