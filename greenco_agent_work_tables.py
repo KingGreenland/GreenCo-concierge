@@ -51,6 +51,7 @@ def ensure_agent_work_table(ai_id: str) -> str:
     _registered(ai_id)
     table = table_name_for(ai_id)
     quoted = '"' + table + '"'
+    index_name = "idx_" + table[-42:] + "_status"
     with database.connection() as conn:
         conn.execute(f"""
             CREATE TABLE IF NOT EXISTS {quoted} (
@@ -75,7 +76,7 @@ def ensure_agent_work_table(ai_id: str) -> str:
                 updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
             )
         """)
-        conn.execute(f"CREATE INDEX IF NOT EXISTS {table}_status_idx ON {quoted} (status, updated_at DESC)")
+        conn.execute(f'CREATE INDEX IF NOT EXISTS "{index_name}" ON {quoted} (status, updated_at DESC)')
     return table
 
 
