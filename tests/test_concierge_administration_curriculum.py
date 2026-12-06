@@ -27,7 +27,7 @@ class ConciergeAdministrationCurriculumTests(unittest.TestCase):
             self.assertIn("not legal advice", request["objective"])
             self.assertEqual(request["source"], "specialist_module")
             self.assertTrue(request["idempotency_key"].startswith(
-                "program-evolution:concierge-administration-curriculum:v3:"))
+                "program-evolution:concierge-administration-curriculum:v4:"))
         subjects = " ".join(subject for request in captured for subject in request["subjects"]).lower()
         for topic in ("patent", "pennsylvania", "contract", "licensing",
                       "privacy", "tax", "cybersecurity", "environmental",
@@ -54,7 +54,7 @@ class ConciergeAdministrationCurriculumTests(unittest.TestCase):
         self.assertFalse(request["requires_approval"])
         self.assertEqual(request["requested_by"], evolution.AI_ID)
         self.assertEqual(request["idempotency_key"],
-                         "program-evolution:concierge-cross-sector-logic-curriculum:v1")
+                         "program-evolution:concierge-cross-sector-logic-curriculum:v2")
         self.assertGreaterEqual(len(request["subjects"]), 25)
         self.assertIn("not model-weight training", request["objective"])
         subjects = " ".join(request["subjects"]).lower()
