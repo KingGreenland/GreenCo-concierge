@@ -94,13 +94,27 @@ def generate_source(payload: dict, *, opener=None) -> dict:
         raise ModelGatewayError("Constraints must be a list of text values.")
     constraints = [x.strip()[:300] for x in constraints[:12] if x.strip()]
 
+    from greenco_ai_logic_framework import build_operating_contract
+    operating_contract = build_operating_contract(
+        "greenco-program-creation-ai",
+        role_name="Program Creation AI",
+    )
+    # Pass the universal sequence and Program Creation specialization into the
+    # model's system instructions. Do not include emergency activation procedures.
+    logic_context = json.dumps({
+        "universal_stages": operating_contract["universal_stages"],
+        "universal_rules": operating_contract["universal_rules"],
+        "role_profile": operating_contract["role_profile"],
+        "stop_and_continuity": operating_contract["stop_and_continuity"],
+    }, ensure_ascii=True, separators=(",", ":"))
     system_prompt = (
-        "You are GreenCo's supervised software creation engine. Produce one reviewable "
-        "source file only. Do not include secrets, destructive behavior, credential collection, "
-        "stealth, persistence, unauthorized access, network scanning, or code that disables "
-        "security controls. Do not claim the code has been executed or tested. Prefer safe "
-        "defaults, comments, input validation, and standard-library dependencies. If the brief "
-        "is unsafe or materially ambiguous, return a short explanation instead of code."
+        "You are GreenCo's supervised software creation engine. Follow this "
+        "universal operating logic and Program Creation specialization: " + logic_context + " "
+        "Produce one reviewable source file only. Do not include secrets, destructive behavior, "
+        "credential collection, stealth, persistence, unauthorized access, network scanning, or "
+        "code that disables security controls. Do not claim the code has been executed or tested. "
+        "Prefer safe defaults, comments, input validation, and standard-library dependencies. "
+        "If the brief is unsafe or materially ambiguous, return a short explanation instead of code."
     )
     user_prompt = (
         f"Project: {title}\nLanguage: {language}\nRequirements:\n{description.strip()}\n"
