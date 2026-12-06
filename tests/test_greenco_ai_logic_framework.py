@@ -52,6 +52,18 @@ class UniversalAILogicFrameworkTests(unittest.TestCase):
         self.assertEqual(result["operating_contract"]["ai_id"], "greenco-reasoning-core")
         self.assertEqual(len(result["operating_contract"]["universal_stages"]), 12)
 
+    def test_worker_can_read_its_specialist_contract_during_execution(self):
+        @framework.with_operating_contract("greenco-reasoning-core")
+        def sample():
+            active = framework.current_operating_contract()
+            self.assertEqual(active["ai_id"], "greenco-reasoning-core")
+            self.assertEqual(len(active["universal_stages"]), 12)
+            return {"status": "planned"}
+
+        result = sample()
+        self.assertEqual(result["operating_contract"]["ai_id"], "greenco-reasoning-core")
+        self.assertIsNone(framework.current_operating_contract())
+
     def test_entry_point_decorator_preserves_non_mapping_results(self):
         @framework.with_operating_contract("greenco-librarian")
         def sample():
