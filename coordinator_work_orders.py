@@ -510,13 +510,13 @@ class CoordinatorWorker:
         self.adapters = dict(adapters or {})
         default_capabilities = {
             "research": {"evidence_staging", "conflict_detection", "discrepancy_assessment"},
-            "software": {"code_diagnostics", "code_repair_proposal"},
+            "software": {"supervised_training", "code_diagnostics", "code_repair_proposal"},
             "video": {"video_quality_analysis", "render_validation"},
             "knowledge": {"knowledge_matrix_index", "knowledge_retrieval", "research_task_intake"},
         }
         self.minimum_adapter_capabilities = {
             "research": {"discrepancy_assessment"},
-            "software": {"code_diagnostics", "code_repair_proposal"},
+            "software": set(),
             "video": {"video_quality_analysis", "render_validation"},
             "knowledge": {"knowledge_matrix_index", "knowledge_retrieval", "research_task_intake"},
         }
@@ -747,7 +747,7 @@ def capability_report() -> dict:
     configured = {
         "research": ["evidence_staging", "conflict_detection", "discrepancy_assessment"],
         "knowledge": ["knowledge_matrix_index", "knowledge_retrieval", "research_task_intake"],
-        "software": ["code_diagnostics", "code_repair_proposal"],
+        "software": ["supervised_training", "code_diagnostics", "code_repair_proposal"],
     }
     if os.environ.get("GREENCO_COORDINATOR_TRAINING_ENABLED", "").strip().lower() == "true":
         configured["software"].append("supervised_training")
