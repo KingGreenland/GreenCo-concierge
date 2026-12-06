@@ -59,7 +59,8 @@ def make_session(email, now=None):
     email = email.strip().lower()
     if email not in allowed_emails():
         raise ValueError("Email is not an authorized GreenCo owner")
-    payload = {"email": email, "exp": int(now or time.time()) + SESSION_TTL_SECONDS}
+    issued_at = int(now or time.time())
+    payload = {"email": email, "iat": issued_at, "exp": issued_at + SESSION_TTL_SECONDS}
     encoded = _b64(json.dumps(payload, separators=(",", ":")).encode("utf-8"))
     return encoded + "." + _sign(encoded)
 
@@ -85,6 +86,42 @@ def session_email(cookie_header, now=None):
         return None
 
 
+
+def session_issued_at(cookie_header, now=None):
+    """Return the signed session issue time, rejecting legacy or invalid sessions."""
+    if not configured():
+        return None
+    try:
+        cookies = SimpleCookie()
+        cookies.load(cookie_header or "")
+        token = cookies[SESSION_COOKIE].value
+        encoded, signature = token.split(".", 1)
+        if not hmac.compare_digest(_sign(encoded), signature):
+            return None
+        payload = json.loads(_unb64(encoded))
+        email = payload.get("email", "").strip().lower()
+        issued_at = payload.get("iat")
+        current = int(now or time.time())
+        if not isinstance(issued_at, int) or issued_at > current:
+            return None
+        if payload.get("exp", 0) <= current or email not in allowed_emails():
+            return None
+        return issued_at
+    except (KeyError, ValueError, TypeError, json.JSONDecodeError, UnicodeDecodeError, binascii.Error, CookieError):
+        return None
+
+
+def session_is_fresh(cookie_header, max_age_seconds=600, now=None):
+    """Require a recently issued signed session for sensitive founder resume/retirement."""
+    if not isinstance(max_age_seconds, int) or not 1 <= max_age_seconds <= 3600:
+        return False
+    issued_at = session_issued_at(cookie_header, now=now)
+    if issued_at is None:
+        return False
+    current = int(now or time.time())
+    return 0 <= current - issued_at <= max_age_seconds
+
+
 def login_url(state, nonce):
     if not configured():
         raise RuntimeError("Google owner sign-in is not configured")
@@ -96,6 +133,7 @@ def login_url(state, nonce):
         "state": state,
         "nonce": nonce,
         "prompt": "select_account",
+        "max_age": "300",
     }
     return GOOGLE_AUTH_URL + "?" + urlencode(params)
 
