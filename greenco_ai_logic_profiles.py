@@ -87,18 +87,19 @@ def _domain_key(ai: dict[str, Any]) -> str:
         return "conversation"
     if "reason" in ai_id or "reason" in role:
         return "reasoning"
-    if "master-control" in ai_id or "master control" in role:
+    if ("master-control" in ai_id or "master-concierge" in ai_id
+            or "master control" in role or "master concierge" in role):
         return "master_control"
     if "coordination" in ai_id or "coordinator" in role:
         return "coordination"
+    if "test" in ai_id or "test" in role or "qa" in domain:
+        return "testing"
     if "evolution" in ai_id or "evolution" in role:
         return "evolution"
     if "coding" in ai_id or "code" in role or "software" in domain:
         return "coding"
     if "librarian" in ai_id or "knowledge" in domain:
         return "knowledge"
-    if "test" in ai_id or "test" in role or "qa" in domain:
-        return "testing"
     return "general"
 
 
