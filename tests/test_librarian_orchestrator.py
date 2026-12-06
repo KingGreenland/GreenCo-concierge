@@ -93,7 +93,8 @@ class LibrarianOrchestratorTests(unittest.TestCase):
             patch.object(ai_workspace_manager, "list_pending_notes_for_librarian", return_value=[note]),
             patch.object(ai_workspace_manager, "mark_note_filed") as mark,
             patch.object(librarian.matrix, "stage_agent_note", return_value={
-                "verified": True, "status": "pending_review", "searchable": False,
+                "note_id": note["note_id"], "verified": True,
+                "status": "pending_review", "searchable": False,
             }) as stage,
         ):
             result = librarian.file_pending_agent_notes()
@@ -123,7 +124,8 @@ class LibrarianOrchestratorTests(unittest.TestCase):
                          side_effect=[[note], [next_note]]),
             patch.object(ai_workspace_manager, "mark_note_filed"),
             patch.object(librarian.matrix, "stage_agent_note", return_value={
-                "verified": True, "status": "pending_review", "searchable": False,
+                "note_id": note["note_id"], "verified": True,
+                "status": "pending_review", "searchable": False,
             }),
             patch.object(librarian.coordinator_work_orders, "enqueue_work_order") as enqueue,
         ):
