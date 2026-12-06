@@ -149,7 +149,7 @@ class LibrarianOrchestratorTests(unittest.TestCase):
         }):
             result = librarian.complete_task_knowledge_check("greenco-master-concierge", "task")
         self.assertTrue(result["knowledge_check_passed"])
-        self.assertIn("not proof", result["note"])
+        self.assertIn("not filing proof", result["note"].lower())
 
     @patch.object(librarian.coordinator_work_orders, "enqueue_work_order")
     @patch.object(librarian.matrix, "create_or_get_research_task")
