@@ -640,6 +640,32 @@ def run_cycle() -> dict:
             raise
     summary["master_escalations"] = _escalate_to_master_concierge(observations)
     summary["librarian_followups"] = _queue_librarian_followups(observations)
+    # Deliver the complete cycle summary and every observation to the Master Concierge.
+    # This is an informational work order, not an authorization or execution request.
+    try:
+        import greenco_evolution_handoff
+        import coordinator_work_orders
+        packet = greenco_evolution_handoff.build_handoff_packet(
+            cycle_id=cycle_id, summary=summary, observations=observations
+        )
+        summary["concierge_handoff"] = coordinator_work_orders.enqueue_work_order(
+            source="specialist_module",
+            domain="operations",
+            objective=("Master Concierge: review Program Evolution cycle " + cycle_id
+                       + "; incorporate its findings into cross-AI coordination, identify "
+                         "relevant specialists, dependencies, conflicts, duplicate work and blockers. "
+                         "This is advisory intake only; do not change permissions or execute external actions."),
+            priority=90,
+            idempotency_key="program-evolution-master-handoff:" + packet["packet_id"],
+            required_capabilities=[],
+            requires_approval=False,
+            payload={"operation": "evolution_cycle_advisory_handoff", "packet": packet},
+        )
+    except Exception as exc:
+        summary["concierge_handoff"] = {
+            "status": "deferred", "error_type": type(exc).__name__,
+            "cycle_id": cycle_id,
+        }
     try:
         import greenco_ai_registry
         greenco_ai_registry.report_self_status(AI_ID, {
