@@ -405,12 +405,17 @@ def activate_critical_incident(*, title: str, scope: dict, evidence_refs: list,
     return get_incident(incident_id)
 
 
-def claim_commands(ai_id: str, limit: int = 5) -> list[dict]:
+def claim_commands(ai_id: str, limit: int = 5, incident_id: str | None = None) -> list[dict]:
     """Let one registered specialist acknowledge only commands addressed to itself."""
     if ai_id not in set(SPECIALIST_ROLE_MAP.values()):
         raise IncidentRecorderError("AI is not an authorized emergency specialist.")
     if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 20:
         raise IncidentRecorderError("limit must be between 1 and 20.")
+    if incident_id is not None:
+        try:
+            incident_id = str(uuid.UUID(str(incident_id)))
+        except (ValueError, TypeError, AttributeError):
+            raise IncidentRecorderError("incident_id must be a UUID.")
     ensure_schema()
     claimed = []
     with database.connection() as conn:
@@ -420,10 +425,11 @@ def claim_commands(ai_id: str, limit: int = 5) -> list[dict]:
             FROM greenco_emergency_commands c
             JOIN greenco_critical_incidents i ON i.incident_id=c.incident_id
             WHERE c.target_ai_id=%s AND c.status='pending' AND i.status='active'
+              AND (%s::uuid IS NULL OR c.incident_id=%s::uuid)
             ORDER BY c.created_at
             LIMIT %s
             FOR UPDATE OF c SKIP LOCKED
-        """, (ai_id,limit)).fetchall()
+        """, (ai_id,incident_id,incident_id,limit)).fetchall()
         for row in rows:
             command_id = row["command_id"]
             conn.execute("""
