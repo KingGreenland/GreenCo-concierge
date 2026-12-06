@@ -459,7 +459,7 @@ def maintenance_report(*, limit: int = 100) -> dict:
             "exact_duplicate_chunk_groups": conn.execute(
                 "SELECT COUNT(*) AS n FROM (SELECT k.content_sha256 FROM knowledge_chunks k "
                 "JOIN knowledge_documents d ON d.document_id=k.document_id "
-                "WHERE d.document_status='active' GROUP BY content_sha256 "
+                "WHERE d.document_status='active' GROUP BY k.content_sha256 "
                 "HAVING COUNT(DISTINCT d.document_id)>1) duplicate_chunk_groups"
             ).fetchone()["n"],
             "agent_notes_pending_review": conn.execute("SELECT COUNT(*) AS n FROM knowledge_agent_note_staging WHERE status='pending_review'").fetchone()["n"],
