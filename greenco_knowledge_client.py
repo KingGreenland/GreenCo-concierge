@@ -30,6 +30,7 @@ DOMAIN_AGENT_DEFAULTS = {
     "payments": "greenco-master-control",
     "testing": "greenco-concierge-evolution-test",
     "member_support": "greenco-master-concierge",
+    "business": "greenco-master-concierge",
     "general": "greenco-master-concierge",
 }
 
