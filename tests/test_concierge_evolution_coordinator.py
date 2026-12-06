@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import patch
 from concierge_evolution_coordinator import assess_discrepancies, EvolutionRequestError
 
 class ConciergeEvolutionCoordinatorTests(unittest.TestCase):
@@ -14,6 +15,16 @@ class ConciergeEvolutionCoordinatorTests(unittest.TestCase):
         self.assertEqual(result["work_packages"][0]["specialist"], "software_developer")
         self.assertFalse(result["controls"]["source_changes"])
         self.assertTrue(result["controls"]["human_approval_required"])
+
+    def test_discrepancy_coordinator_uses_shared_operational_knowledge(self):
+        expected = {
+            "ai_id": "greenco-coordination-ai", "knowledge_state": "drawn",
+            "retrieval_mode": "postgres_full_text", "results": [],
+            "result_count": 0, "authority": "reference_only",
+        }
+        with patch("greenco_knowledge_client.context_for_module", return_value=expected):
+            result = assess_discrepancies({"items":[self.item()]})
+        self.assertEqual(result["knowledge_context"], expected)
 
     def test_higher_priority_is_ranked_first(self):
         low = self.item(id="LOW", impact=1, urgency=1, confidence=1, effort=5)

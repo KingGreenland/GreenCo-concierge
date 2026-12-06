@@ -64,12 +64,20 @@ def assess_discrepancies(payload):
             "requires_human_decision": True
         })
     normalized.sort(key=lambda x: (-x["priority_score"], x["id"]))
+    import greenco_knowledge_client
+    knowledge_task = "Assess coordination discrepancies: " + "; ".join(
+        item["title"] for item in normalized[:8]
+    )
+    knowledge_context = greenco_knowledge_client.context_for_module(
+        "operations", knowledge_task, payload=payload, limit=3
+    )
     return {
         "kind": "concierge_discrepancy_assessment",
         "status": "advisory_plan_only",
         "assessed_at": datetime.now(timezone.utc).isoformat(),
         "ranked_discrepancies": normalized,
         "work_packages": [_work_package(item) for item in normalized],
+        "knowledge_context": knowledge_context,
         "controls": {
             "source_changes": False, "program_execution": False, "branch_or_pr_changes": False,
             "deployment": False, "spending": False, "permission_changes": False,

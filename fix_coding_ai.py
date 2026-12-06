@@ -25,6 +25,16 @@ class FixCodingRequestError(ValueError):
     """Raised when a source review request is invalid."""
 
 
+def _shared_knowledge(payload, task):
+    """Attach bounded Librarian references without changing static-review authority."""
+    import greenco_knowledge_client
+    return greenco_knowledge_client.context_for_module(
+        "software", task, payload=payload,
+        requested_ai_id=payload.get("ai_id") if isinstance(payload, dict) else None,
+        limit=3,
+    )
+
+
 def _clean(value, field, limit, required=False):
     if value is None:
         value = ""
@@ -209,6 +219,9 @@ def review_source(payload):
             raise FixCodingRequestError("File manifest paths must be relative and must not traverse directories.")
         safe_manifest.append(path)
 
+    knowledge_context = _shared_knowledge(
+        payload, "Review source for " + title + ": " + (project_context or source[:1200])
+    )
     findings = []
     if language == "python":
         findings.extend(_python_findings(source))
@@ -314,6 +327,7 @@ def review_source(payload):
         "title": title,
         "language": language,
         "artifact_id": artifact_id or None,
+        "knowledge_context": knowledge_context,
         "findings": findings,
         "finding_count": len(findings),
         "repair_required": repair_needed,
@@ -351,6 +365,9 @@ def review_project(payload):
         raise FixCodingRequestError("files must be a non-empty list of at most 80 file objects.")
     title = _clean(payload.get("title", "Generated project"), "title", 160) or "Generated project"
     project_context = _clean(payload.get("project_context"), "project_context", 4000)
+    knowledge_context = _shared_knowledge(
+        payload, "Review project " + title + ": " + (project_context or "multi-file software project")
+    )
     extensions = {
         ".py": "python", ".js": "javascript", ".jsx": "javascript",
         ".mjs": "javascript", ".cjs": "javascript",
@@ -390,6 +407,7 @@ def review_project(payload):
             "artifact_id": _clean(item.get("artifact_id"), "artifact_id", 80),
             "project_context": project_context,
             "file_manifest": [normalized],
+            "shared_knowledge_context": knowledge_context,
         })
         file_findings = []
         for finding in result["findings"]:
@@ -426,6 +444,7 @@ def review_project(payload):
         "title": title,
         "file_count": len(results),
         "total_source_chars": total_chars,
+        "knowledge_context": knowledge_context,
         "finding_count": len(all_findings),
         "repair_required": repair_required,
         "files": results,
@@ -474,6 +493,9 @@ def diagnose_runtime_failure(payload):
     work_order_id = _clean(worker.get("last_work_order_id"), "last_work_order_id", 80)
     if not error_code and state != "paused":
         raise FixCodingRequestError("A runtime error code or paused worker state is required.")
+    knowledge_context = _shared_knowledge(
+        payload, "Diagnose runtime failure for worker " + worker_id + " with error " + (error_code or state)
+    )
     likely_causes = {
         "TimeoutError": ["adapter execution exceeded its expected time", "dependency or network latency", "insufficient worker capacity"],
         "ConnectionError": ["database or service connectivity interruption", "DNS or TLS configuration", "remote dependency unavailable"],
@@ -489,6 +511,7 @@ def diagnose_runtime_failure(payload):
         "work_order_id": work_order_id or None,
         "error_code": error_code or "worker_paused_without_error_code",
         "state": state,
+        "knowledge_context": knowledge_context,
         "likely_causes": likely_causes.get(cause, [
             "inspect the worker's sanitized exception trace and last checkpoint",
             "verify adapter input schema and dependency health",

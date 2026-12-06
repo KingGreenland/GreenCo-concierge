@@ -86,6 +86,7 @@ def enrich(*, message: str, conversation: Any, response: dict) -> dict:
     unavailable_layers = ["general_purpose_language_model", "persistent_memory"]
     knowledge = []
     reasoning = None
+    knowledge_result = None
     knowledge_backend = "none"
     database_configured = False
     knowledge_state = "not_requested"
@@ -99,9 +100,11 @@ def enrich(*, message: str, conversation: Any, response: dict) -> dict:
     if len(message.strip()) >= 12:
         try:
             import greenco_knowledge_client
-            knowledge_result = greenco_knowledge_client.retrieve_for_agent(
-                "greenco-master-concierge",
+            knowledge_result = greenco_knowledge_client.context_for_module(
+                "conversation_blend",
                 message[:MAX_QUERY_CHARS],
+                payload={},
+                requested_ai_id="greenco-conversation-blend",
                 limit=3,
                 queue_gaps=len(message.strip()) >= 40,
             )
@@ -128,7 +131,8 @@ def enrich(*, message: str, conversation: Any, response: dict) -> dict:
         try:
             import greenco_reasoning_core
             candidate = greenco_reasoning_core.analyze(
-                message[:MAX_QUERY_CHARS], conversation=conversation
+                message[:MAX_QUERY_CHARS], conversation=conversation,
+                knowledge_context=knowledge_result,
             )
             if candidate.get("status") == "reasoned":
                 reasoning = {

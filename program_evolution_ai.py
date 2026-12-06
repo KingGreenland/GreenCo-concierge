@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import threading
 import time
 import uuid
@@ -23,6 +24,17 @@ DEFAULT_INTERVAL = 300
 MAX_REPORT_ROWS = 200
 
 
+
+def _safe_error_summary(error: Exception, *, limit: int = 240) -> str:
+    """Keep useful failure context while redacting credentials and limiting log size."""
+    message = str(error).strip()
+    message = re.sub(r"(?i)(password|passwd|secret|token|api[_ -]?key)\s*[:=]\s*\S+",
+                     r"\1=[REDACTED]", message)
+    message = re.sub(r"(?i)\b(?:sk|rk)_(?:live|test)_[A-Za-z0-9]+\b", "[REDACTED]", message)
+    message = re.sub(r"(?i)postgres(?:ql)?://[^\s]+", "[DATABASE_URL_REDACTED]", message)
+    return (type(error).__name__ + (": " + message[:limit] if message else ""))[:limit + 40]
+
+
 def _json_safe(value):
     """Normalize database-native values before crossing JSONB work-order boundaries."""
     return json.loads(json.dumps(value, default=str))
@@ -34,6 +46,24 @@ def _enabled() -> bool:
         and os.environ.get("RENDER_SERVICE_ID", "").strip() == SERVICE_ID
         and bool(database.database_url())
     )
+
+
+def _evolution_knowledge_context() -> dict:
+    """Draw bounded operational references for the Evolver without granting authority."""
+    try:
+        import greenco_knowledge_client
+        return greenco_knowledge_client.context_for_module(
+            "program_evolution",
+            "Monitor GreenCo program evolution, system reliability, worker coordination, "
+            "knowledge coverage, safe change control and recovery.",
+            payload={}, limit=3,
+        )
+    except Exception as exc:
+        return {
+            "knowledge_state": "unavailable", "retrieval_mode": "client_error",
+            "results": [], "result_count": 0, "authority": "reference_only",
+            "error_code": type(exc).__name__,
+        }
 
 
 def _table_exists(conn, table: str) -> bool:
@@ -386,7 +416,7 @@ def _escalate_to_master_concierge(observations):
             if result.get("status") in ("blocked_approval", "queued"):
                 created += 1
         except Exception as exc:
-            print("Program Evolution AI Master escalation deferred: " + type(exc).__name__, flush=True)
+            print("Program Evolution AI Master escalation deferred: " + _safe_error_summary(exc), flush=True)
     return {"approval_gated_requests": created}
 
 
@@ -428,7 +458,7 @@ def _queue_librarian_followups(observations):
             if result.get("status") in ("queued", "blocked_approval"):
                 queued += 1
         except Exception as exc:
-            print("Program Evolution AI Librarian intake deferred: " + type(exc).__name__, flush=True)
+            print("Program Evolution AI Librarian intake deferred: " + _safe_error_summary(exc), flush=True)
     return {"queued": queued, "candidates": min(len(candidates), 3)}
 
 
@@ -526,7 +556,7 @@ JURISDICTION_CURRICULA = {
 }
 
 def seed_concierge_administration_curriculum() -> dict:
-    """Queue idempotent Concierge-first curricula across relevant legal jurisdictions."""
+    """Queue jurisdiction-specific curriculum chunks independently and preserve partial failures."""
     import librarian_orchestrator
     objective = ("Priority 1: build the Master Concierge administrative and legal knowledge matrix. "
                  "Decompose each subject into jurisdiction-tagged research tasks. Capture primary authority "
@@ -536,7 +566,7 @@ def seed_concierge_administration_curriculum() -> dict:
                  "guidance, standards, and secondary commentary. Record contrary authority and uncertainty. "
                  "Never infer a rule from an outdated source. Return coverage gaps and required professional "
                  "review. This is research support, not legal advice or certification.")
-    results = []
+    results, errors = [], []
     jurisdiction_subjects = {
         "US-PA": ADMINISTRATION_CURRICULUM + JURISDICTION_CURRICULA["US-PA"],
         "US": JURISDICTION_CURRICULA["US"],
@@ -545,24 +575,48 @@ def seed_concierge_administration_curriculum() -> dict:
     }
     for jurisdiction, subjects in jurisdiction_subjects.items():
         # Librarian accepts at most 40 subjects per request; split larger curricula
-        # into idempotent chunks rather than losing the entire jurisdiction batch.
+        # into idempotent chunks. One failed chunk must not discard later jurisdictions.
         chunks = [subjects[i:i + 40] for i in range(0, len(subjects), 40)]
         for chunk_index, chunk in enumerate(chunks):
-            results.append(librarian_orchestrator.submit_request(
-                objective=objective,
-                subjects=chunk,
-                requested_by=AI_ID,
-                jurisdiction_code=jurisdiction,
-                priority=98,
-                source="specialist_module",
-                idempotency_key=("program-evolution:concierge-administration-curriculum:v4:"
-                                 + jurisdiction.lower() + ":" + str(chunk_index)),
-                requires_approval=False,
-            ))
-    return {"status": "queued" if all(x.get("status") == "queued" for x in results) else "submitted",
-            "curricula": results, "jurisdictions": list(jurisdiction_subjects),
-            "subject_count": sum(len(x) for x in jurisdiction_subjects.values()),
-            "request_count": len(results)}
+            try:
+                result = librarian_orchestrator.submit_request(
+                    objective=objective,
+                    subjects=chunk,
+                    requested_by=AI_ID,
+                    jurisdiction_code=jurisdiction,
+                    priority=98,
+                    source="specialist_module",
+                    idempotency_key=("program-evolution:concierge-administration-curriculum:v4:"
+                                     + jurisdiction.lower() + ":" + str(chunk_index)),
+                    requires_approval=False,
+                )
+                results.append({
+                    "jurisdiction": jurisdiction, "chunk_index": chunk_index,
+                    "subject_count": len(chunk), **(result if isinstance(result, dict) else {
+                        "status": "invalid_submit_response"
+                    }),
+                })
+            except Exception as error:
+                summary = _safe_error_summary(error)
+                failure = {
+                    "jurisdiction": jurisdiction, "chunk_index": chunk_index,
+                    "subject_count": len(chunk), "error": summary,
+                }
+                errors.append(failure)
+                results.append({"status": "deferred", **failure})
+                print("Concierge administration curriculum chunk deferred: " + summary, flush=True)
+    successful = sum(1 for item in results if item.get("status") == "queued")
+    status = "queued" if successful == len(results) and not errors else (
+        "partial" if successful else "deferred"
+    )
+    return {
+        "status": status, "curricula": results, "errors": errors,
+        "jurisdictions": list(jurisdiction_subjects),
+        "subject_count": sum(len(items) for items in jurisdiction_subjects.values()),
+        "request_count": len(results), "successful_requests": successful,
+        "failed_requests": len(errors),
+    }
+
 
 LOGIC_SYSTEM_CURRICULUM = [
     "General problem framing: goals, stakeholders, scope, success criteria, and problem statements",
@@ -644,6 +698,7 @@ def run_cycle() -> dict:
     cycle_key = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M")
     observations = []
     summary = {}
+    summary["knowledge_context"] = _evolution_knowledge_context()
     with database.connection() as conn:
         conn.execute("""
             INSERT INTO greenco_program_evolution_cycles
@@ -688,7 +743,7 @@ def run_cycle() -> dict:
         import greenco_ai_evolution_campaign
         summary["ai_evolution_campaign"] = greenco_ai_evolution_campaign.run_campaign_cycle()
     except Exception as exc:
-        summary["ai_evolution_campaign"] = {"status": "deferred", "error_type": type(exc).__name__}
+        summary["ai_evolution_campaign"] = {"status": "deferred", "error": _safe_error_summary(exc)}
     # Independently re-run the deterministic cross-sector logic baseline after each cycle.
     try:
         summary["logic_assessment"] = _run_cycle_logic_assessment()
@@ -711,7 +766,7 @@ def run_cycle() -> dict:
                     evidence=logic_observation[4],
                 )
     except Exception as exc:
-        summary["logic_assessment"] = {"status": "deferred", "error_type": type(exc).__name__}
+        summary["logic_assessment"] = {"status": "deferred", "error": _safe_error_summary(exc)}
     # Deliver the complete cycle summary and every observation to the Master Concierge.
     # This is an informational work order, not an authorization or execution request.
     try:
@@ -735,7 +790,7 @@ def run_cycle() -> dict:
         )
     except Exception as exc:
         summary["concierge_handoff"] = {
-            "status": "deferred", "error_type": type(exc).__name__,
+            "status": "deferred", "error": _safe_error_summary(exc),
             "cycle_id": cycle_id,
         }
     # Persist the complete post-cycle report, including specialist campaign,
@@ -779,7 +834,7 @@ def maintenance_loop(stop_event=None):
                 result = run_cycle()
                 print("GreenCo Program Evolution AI cycle: " + json.dumps(result, default=str), flush=True)
             except Exception as exc:
-                print("GreenCo Program Evolution AI cycle failed: " + type(exc).__name__, flush=True)
+                print("GreenCo Program Evolution AI cycle failed: " + _safe_error_summary(exc), flush=True)
         stop_event.wait(interval)
 
 
@@ -801,12 +856,12 @@ def start():
     try:
         curriculum = seed_concierge_administration_curriculum()
     except Exception as exc:
-        curriculum_error = type(exc).__name__
+        curriculum_error = _safe_error_summary(exc)
         print("Concierge administration curriculum intake deferred: " + curriculum_error, flush=True)
     try:
         logic_curriculum = seed_concierge_logic_curriculum()
     except Exception as exc:
-        logic_curriculum_error = type(exc).__name__
+        logic_curriculum_error = _safe_error_summary(exc)
         print("Concierge cross-sector logic curriculum intake deferred: " + logic_curriculum_error, flush=True)
     logic_assessment = None
     logic_assessment_error = None
@@ -814,7 +869,7 @@ def start():
         import greenco_logic_training
         logic_assessment = greenco_logic_training.run_baseline()
     except Exception as exc:
-        logic_assessment_error = type(exc).__name__
+        logic_assessment_error = _safe_error_summary(exc)
         print("Concierge logic baseline assessment deferred: " + logic_assessment_error, flush=True)
     monitor_result = greenco_system_monitor.start()
     try:

@@ -141,6 +141,45 @@ class GreenCoAIRegistryValidationTests(unittest.TestCase):
         )
         self.assertEqual(registry.VERSION, "greenco-ai-registry/0.1.0")
 
+    def test_presence_heartbeat_survives_optional_activity_provider_failure(self):
+        class OneShotStop:
+            def __init__(self):
+                self.waited = False
+
+            def is_set(self):
+                return self.waited
+
+            def wait(self, timeout):
+                self.waited = True
+                return True
+
+        class ImmediateThread:
+            def __init__(self, *, target, name, daemon):
+                self.target = target
+
+            def start(self):
+                self.target()
+
+        def failing_activity_provider():
+            raise RuntimeError("temporary work-order lookup failure")
+
+        with patch.object(registry, "record_heartbeat") as record:
+            with patch.object(registry.threading, "Thread", ImmediateThread):
+                registry.start_presence_heartbeat(
+                    "test-ai",
+                    service_id="test-service",
+                    current_location="test module",
+                    activity_provider=failing_activity_provider,
+                    stop_event=OneShotStop(),
+                )
+
+        record.assert_called_once()
+        presence = record.call_args.kwargs["presence"]
+        self.assertEqual(presence["availability"], "degraded")
+        self.assertEqual(presence["active_work_order_id"], "unknown")
+        self.assertIn("activity lookup unavailable", presence["current_activity"])
+        self.assertEqual(presence["service_id"], "test-service")
+
 
 if __name__ == "__main__":
     unittest.main()

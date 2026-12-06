@@ -113,6 +113,10 @@ class KnowledgeMatrixUnitTests(unittest.TestCase):
                 return self.row
 
         class Connection:
+            def __init__(self):
+                self.current_digest = None
+                self.current_chars = 0
+                self.current_chunks = 0
             def execute(self, sql, args=None):
                 statements.append((sql, args))
                 if "SELECT source_id,title,license_status,review_status" in sql:
@@ -120,8 +124,21 @@ class KnowledgeMatrixUnitTests(unittest.TestCase):
                         "source_id": source_id, "title": "Guide",
                         "license_status": "internal", "review_status": "approved",
                     })
+                if "SELECT document_id::text AS document_id FROM knowledge_documents" in sql:
+                    return Cursor(None)
+                if "SELECT d.content_sha256,d.content_chars,COUNT(k.chunk_id)" in sql:
+                    return Cursor({
+                        "content_sha256": self.current_digest,
+                        "content_chars": self.current_chars,
+                        "chunk_count": self.current_chunks,
+                    })
                 if "INSERT INTO knowledge_documents" in sql:
+                    self.current_digest = args[4]
+                    self.current_chars = args[5]
+                    self.current_chunks = 0
                     return Cursor({"document_id": document_id})
+                if "INSERT INTO knowledge_chunks" in sql:
+                    self.current_chunks += 1
                 return Cursor()
 
         @contextmanager
@@ -152,6 +169,17 @@ class KnowledgeMatrixUnitTests(unittest.TestCase):
     def test_worker_rejects_unknown_operation(self):
         with self.assertRaises(matrix.KnowledgeMatrixError):
             matrix.build_worker_adapter()({"work_order_id":"x","payload":{"operation":"execute_shell"}})
+
+    def test_index_worker_does_not_verify_incomplete_reconciliation(self):
+        adapter = matrix.build_worker_adapter()
+        with patch.object(matrix, "index_local_library", return_value={
+            "complete": False, "errors": [], "documents_seen": 1,
+            "documents_verified": 0, "documents_added": 0,
+        }):
+            result = adapter({"work_order_id": "incomplete-index", "payload": {"operation": "index_local_library"}})
+        self.assertFalse(result["verified"])
+        self.assertEqual(result["storage_state"], "incomplete")
+
     def test_worker_search_returns_verified_structured_result(self):
         adapter=matrix.build_worker_adapter()
         with patch.object(matrix,"search",return_value=[{"title":"DNS"}]):

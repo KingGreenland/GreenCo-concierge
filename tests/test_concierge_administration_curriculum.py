@@ -36,6 +36,28 @@ class ConciergeAdministrationCurriculumTests(unittest.TestCase):
             self.assertIn(topic, subjects)
 
 
+
+    def test_one_librarian_chunk_failure_does_not_discard_other_jurisdictions(self):
+        calls = []
+
+        def submit_request(**kwargs):
+            calls.append(kwargs)
+            if len(calls) == 2:
+                raise ValueError("subjects must contain between 1 and 40 entries.")
+            return {"status": "queued", "work_order_id": "synthetic-" + kwargs["jurisdiction_code"]}
+
+        with patch("librarian_orchestrator.submit_request", side_effect=submit_request):
+            result = evolution.seed_concierge_administration_curriculum()
+
+        self.assertEqual(result["status"], "partial")
+        self.assertEqual(result["request_count"], 5)
+        self.assertEqual(result["successful_requests"], 4)
+        self.assertEqual(result["failed_requests"], 1)
+        self.assertEqual(len(calls), 5)
+        self.assertEqual(result["errors"][0]["error"], 
+                         "ValueError: subjects must contain between 1 and 40 entries.")
+        self.assertEqual(result["errors"][0]["jurisdiction"], "US-PA")
+
     def test_cross_sector_logic_curriculum_is_queued_without_claiming_model_training(self):
         captured = []
 

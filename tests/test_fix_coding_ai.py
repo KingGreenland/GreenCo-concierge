@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import patch
 
 import fix_coding_ai
 
@@ -41,6 +42,21 @@ class FixCodingAITests(unittest.TestCase):
         markers = [x for x in result["findings"] if x["code"] == "UNRESOLVED_MARKER"]
         self.assertEqual(len(markers), 1)
         self.assertEqual(markers[0]["line"], 3)
+
+    def test_review_source_attaches_shared_librarian_context(self):
+        expected = {
+            "ai_id": "greenco-fix-coding-ai", "knowledge_state": "drawn",
+            "retrieval_mode": "postgres_full_text", "results": [
+                {"title": "Secure Python", "source": "security/python.md", "excerpt": "Use safe parsing."}
+            ], "result_count": 1, "authority": "reference_only",
+        }
+        with patch("fix_coding_ai._shared_knowledge", return_value=expected):
+            result = fix_coding_ai.review_source({
+                "language": "python", "source": "def add(a, b):\\n    return a + b\\n",
+                "file_manifest": ["main.py"],
+            })
+        self.assertEqual(result["knowledge_context"], expected)
+        self.assertEqual(result["knowledge_context"]["authority"], "reference_only")
 
     def test_clean_source_is_not_claimed_as_runtime_verified(self):
         result = fix_coding_ai.review_source({
