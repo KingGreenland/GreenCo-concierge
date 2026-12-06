@@ -100,11 +100,12 @@ def enrich(*, message: str, conversation: Any, response: dict) -> dict:
     if len(message.strip()) >= 12:
         try:
             import greenco_knowledge_client
-            knowledge_result = greenco_knowledge_client.retrieve_for_agent(
-                "greenco-master-concierge",
+            knowledge_result = greenco_knowledge_client.context_for_module(
+                "general",
                 message[:MAX_QUERY_CHARS],
+                payload={},
+                requested_ai_id="greenco-master-concierge",
                 limit=3,
-                queue_gaps=len(message.strip()) >= 40,
             )
             knowledge = knowledge_result.get("results", [])
             knowledge_backend = knowledge_result.get("retrieval_mode", "none")
