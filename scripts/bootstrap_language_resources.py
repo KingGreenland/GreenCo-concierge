@@ -194,6 +194,8 @@ def register(conn, source: dict[str, str], data: bytes, count: int, status: str,
 def ingest_webster(conn, data: bytes) -> int:
     source = SOURCES["webster"]
     chunks = split_chunks(data.decode("utf-8-sig", errors="replace"))
+    register(conn, source, data, len(chunks), "importing",
+             "Historical searchable corpus; source text stored as chunks, not modern normalized headword records.")
     with conn.cursor() as cur:
         cur.execute("DELETE FROM language_corpus_chunks WHERE resource_id=%s", (source["id"],))
         for index, chunk in enumerate(chunks):
@@ -210,6 +212,8 @@ def ingest_webster(conn, data: bytes) -> int:
 def ingest_slang(conn, data: bytes) -> int:
     source = SOURCES["slang"]
     entries = parse_slang(data)
+    register(conn, source, data, len(entries), "importing",
+             "Publisher-stated CC BY 4.0 corpus; all slang entries remain unreviewed and contextual.")
     with conn.cursor() as cur:
         cur.execute("DELETE FROM language_slang_entries WHERE resource_id=%s", (source["id"],))
         for entry in entries:
