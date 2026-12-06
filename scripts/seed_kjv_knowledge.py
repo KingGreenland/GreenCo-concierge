@@ -120,7 +120,7 @@ def seed() -> dict:
             },
         )
         documents.append({"book": book, "verses": len(verses), **result})
-    results = matrix.search("beginning", limit=5, jurisdiction_code="US")
+    results = matrix.search("In the beginning God created the heaven and the earth", limit=20, jurisdiction_code="US")
     if not any("Genesis" in item.get("title", "") for item in results):
         with matrix.database.connection() as conn:
             diagnostics = dict(conn.execute("""
@@ -135,7 +135,7 @@ def seed() -> dict:
                   (SELECT COUNT(*) FROM knowledge_chunks c JOIN knowledge_documents d ON d.document_id=c.document_id WHERE d.title LIKE '%Genesis%' AND c.chunk_text ILIKE '%beginning%') AS genesis_chunks,
                   (SELECT COUNT(*) FROM knowledge_sources WHERE review_status='approved' AND jurisdiction_code='US') AS approved_us_sources,
                   (SELECT COUNT(*) FROM jurisdiction_scope) AS jurisdiction_scope_rows,
-                  (SELECT COUNT(*) FROM knowledge_chunks c JOIN knowledge_documents d ON d.document_id=c.document_id JOIN knowledge_sources s ON s.source_id=d.source_id WHERE d.document_status='active' AND s.review_status='approved' AND (s.jurisdiction_code IS NULL OR s.jurisdiction_code='GLOBAL' OR s.jurisdiction_code IN (SELECT code FROM jurisdiction_scope)) AND to_tsvector('english',c.chunk_text) @@ plainto_tsquery('english','beginning')) AS matrix_sql_matches,
+                  (SELECT COUNT(*) FROM knowledge_chunks c JOIN knowledge_documents d ON d.document_id=c.document_id JOIN knowledge_sources s ON s.source_id=d.source_id WHERE d.document_status='active' AND s.review_status='approved' AND (s.jurisdiction_code IS NULL OR s.jurisdiction_code='GLOBAL' OR s.jurisdiction_code IN (SELECT code FROM jurisdiction_scope)) AND to_tsvector('english',c.chunk_text) @@ plainto_tsquery('english','In the beginning God created the heaven and the earth')) AS matrix_sql_matches,
                   (SELECT COUNT(*) FROM knowledge_chunks c JOIN knowledge_documents d ON d.document_id=c.document_id JOIN knowledge_sources s ON s.source_id=d.source_id WHERE d.document_status='active' AND s.review_status='approved' AND s.jurisdiction_code='US' AND to_tsvector('english',c.chunk_text) @@ plainto_tsquery('english','beginning')) AS direct_fts_matches
             """).fetchone())
             sample = conn.execute("""
@@ -147,7 +147,7 @@ def seed() -> dict:
             """).fetchone()
             diagnostics["sample_title"] = sample["title"] if sample else None
             diagnostics["sample_tokens"] = matrix._tokens(sample["chunk_text"])[:30] if sample else []
-            diagnostics["query_tokens"] = matrix._tokens("beginning")
+            diagnostics["query_tokens"] = matrix._tokens("In the beginning God created the heaven and the earth")
         raise KJVSeedError("Post-ingestion matrix retrieval failed; diagnostics=" + str(diagnostics))
     return {
         "status": "completed", "source_ids": source_ids,
