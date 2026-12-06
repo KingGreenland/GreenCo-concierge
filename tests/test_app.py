@@ -90,15 +90,19 @@ class ConciergeHTTPTests(unittest.TestCase):
     def test_owner_can_approve_blocked_work_order(self):
         with (
             patch.object(Handler, "authorized", return_value=True),
+            patch.object(Handler, "authenticated_email", return_value="owner@example.test"),
             patch.object(Handler, "same_origin_request", return_value=True),
             patch.object(app.database, "database_url", return_value="postgresql://configured"),
-            patch.object(app.coordinator_work_orders.PostgresWorkOrderStore, "approve", return_value=True),
+            patch.object(app.coordinator_work_orders.PostgresWorkOrderStore, "approve", return_value=True) as approve,
         ):
             status, _, body = self.post("/api/admin/coordination/work-orders/approve", {
                 "work_order_id": "00000000-0000-4000-8000-000000000001"
             })
         self.assertEqual(status, 200)
         self.assertTrue(json.loads(body)["approved"])
+        approve.assert_called_once_with(
+            "00000000-0000-4000-8000-000000000001", approved_by="owner@example.test"
+        )
 
     def test_owner_can_read_knowledge_matrix_status(self):
         expected = {"version": "greenco-knowledge-matrix/0.1.0", "database_schema": "initialized", "sources": 0}
