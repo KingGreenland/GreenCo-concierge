@@ -45,10 +45,12 @@ class EvolutionSelfImprovementCurriculumTests(unittest.TestCase):
 
         self.assertEqual(result["processed_this_cycle"], 2)
         evolution_request = next(
-            item for item in requests if "greenco-program-evolution-ai" in item["objective"]
+            item for item in requests
+            if item["objective"].startswith("Evolution campaign for registered AI greenco-program-evolution-ai.")
         )
         master_request = next(
-            item for item in requests if "greenco-master-control" in item["objective"]
+            item for item in requests
+            if item["objective"].startswith("Evolution campaign for registered AI greenco-master-control.")
         )
         evolution_subjects = evolution_request["subjects"]
         master_subjects = master_request["subjects"]
