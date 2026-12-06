@@ -446,6 +446,26 @@ def claim_commands(ai_id: str, limit: int = 5) -> list[dict]:
     return claimed
 
 
+def list_agent_emergency_work_items(ai_id: str, limit: int = 50) -> list[dict]:
+    """Return only the emergency work records owned by the requesting specialist."""
+    if ai_id not in set(SPECIALIST_ROLE_MAP.values()):
+        raise IncidentRecorderError("AI is not an authorized emergency specialist.")
+    if isinstance(limit,bool) or not isinstance(limit,int) or not 1 <= limit <= 100:
+        raise IncidentRecorderError("limit must be between 1 and 100.")
+    ensure_schema()
+    with database.connection() as conn:
+        rows = conn.execute("""
+            SELECT work_item_id::text AS work_item_id,incident_id::text AS incident_id,
+                   command_id::text AS command_id,ai_id,role,state,objective,notes,
+                   created_at,updated_at
+            FROM greenco_ai_emergency_work_items
+            WHERE ai_id=%s
+            ORDER BY updated_at DESC
+            LIMIT %s
+        """, (ai_id,limit)).fetchall()
+    return [dict(row) for row in rows]
+
+
 def record_command_result(*, command_id: str, ai_id: str, status: str,
                           message: str, idempotency_key: str,
                           evidence_refs: list | None = None) -> dict:
