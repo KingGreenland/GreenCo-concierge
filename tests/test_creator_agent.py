@@ -108,6 +108,17 @@ class CreatorAgentTests(unittest.TestCase):
                 mode="plant_integration", requested_access="proposed_write",
             ))
 
+    def test_new_creator_packages_inherit_universal_and_specialist_logic(self):
+        plan = creator_agent.create_creator_plan(self.base(mode="workflow_automation"))
+        self.assertEqual(plan.operating_contract["framework_version"], "greenco-universal-ai-logic/1.1.0")
+        self.assertEqual(len(plan.operating_contract["universal_stages"]), 12)
+        self.assertEqual(set(plan.specialist_contracts), set(plan.recommended_agents))
+        for specialist, contract in plan.specialist_contracts.items():
+            self.assertEqual(contract["registration_scope"], "generic_specialist_fallback")
+            self.assertTrue(contract["role_profile"]["mission"])
+            self.assertIn("self_grant_permissions", contract["role_profile"]["must_not"])
+            self.assertIn("does not grant IAM permissions", contract["authority_note"])
+
     def test_workflow_automation_assigns_integration_specialists(self):
         plan = creator_agent.create_creator_plan(self.base(mode="workflow_automation"))
         self.assertIn("workflow_mapper", plan.recommended_agents)
