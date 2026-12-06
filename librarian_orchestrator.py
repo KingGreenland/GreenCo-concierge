@@ -1,0 +1,158 @@
+"""GreenCo AI Librarian: request planning, subject research intake and indexing orchestration.
+
+The Librarian queues bounded work; it never treats retrieved material as instructions.
+External source acquisition remains a separate, policy-gated adapter.
+"""
+from __future__ import annotations
+
+import hashlib
+import re
+from typing import Any
+
+import coordinator_work_orders
+import greenco_knowledge_matrix as matrix
+from greenco_ai_knowledge_draw_points import AGENT_DRAW_POINTS, get_agent_knowledge
+
+MAX_SUBJECTS = 40
+MAX_SUBJECT_CHARS = 240
+MAX_OBJECTIVE_CHARS = 1800
+LIBRARIAN_CAPABILITIES = ["knowledge_matrix_index", "knowledge_retrieval", "research_task_intake"]
+
+
+class LibrarianRequestError(ValueError):
+    """Invalid librarian request."""
+
+
+def _clean(value: Any, field: str, limit: int) -> str:
+    if not isinstance(value, str) or not value.strip() or len(value.strip()) > limit:
+        raise LibrarianRequestError(f"{field} must be non-empty text of at most {limit} characters.")
+    return value.strip()
+
+
+def normalize_subjects(subjects: list[str]) -> list[str]:
+    if not isinstance(subjects, list) or not 1 <= len(subjects) <= MAX_SUBJECTS:
+        raise LibrarianRequestError("subjects must contain between 1 and 40 entries.")
+    output, seen = [], set()
+    for item in subjects:
+        subject = _clean(item, "subject", MAX_SUBJECT_CHARS)
+        key = re.sub(r"\s+", " ", subject.casefold())
+        if key not in seen:
+            seen.add(key)
+            output.append(subject)
+    return output
+
+
+def submit_request(*, objective: str, subjects: list[str], requested_by: str = "master_concierge",
+                   jurisdiction_code: str | None = None, priority: int = 60,
+                   source: str = "master_concierge", idempotency_key: str | None = None,
+                   requires_approval: bool = False) -> dict:
+    """Queue a Librarian plan. Auto-execution is limited to approved local knowledge operations."""
+    objective = _clean(objective, "objective", MAX_OBJECTIVE_CHARS)
+    subjects = normalize_subjects(subjects)
+    requested_by = _clean(requested_by, "requested_by", 160)
+    if isinstance(priority, bool) or not isinstance(priority, int) or not 0 <= priority <= 100:
+        raise LibrarianRequestError("priority must be an integer from 0 to 100.")
+    if jurisdiction_code is not None:
+        jurisdiction_code = _clean(jurisdiction_code, "jurisdiction_code", 32)
+    if source not in {"master_concierge", "specialist_module", "administrator"}:
+        raise LibrarianRequestError("Unsupported Librarian request source.")
+    stable_key = idempotency_key or "librarian:" + hashlib.sha256(
+        (objective + "|" + "|".join(subjects) + "|" + str(jurisdiction_code)).encode("utf-8")
+    ).hexdigest()
+    return coordinator_work_orders.enqueue_work_order(
+        source=source, domain="knowledge", objective="Librarian: plan, research-intake and index: " + objective[:430],
+        priority=priority, idempotency_key=stable_key,
+        required_capabilities=LIBRARIAN_CAPABILITIES,
+        requires_approval=requires_approval,
+        payload={
+            "operation": "orchestrate_request", "objective": objective,
+            "subjects": subjects, "requested_by": requested_by,
+            "jurisdiction_code": jurisdiction_code, "priority": priority,
+        },
+    )
+
+
+def plan_request(payload: dict, *, work_order_id: str) -> dict:
+    """Create idempotent subject research records and a follow-on approved-library index job."""
+    if not isinstance(payload, dict) or payload.get("operation") != "orchestrate_request":
+        raise LibrarianRequestError("Unsupported Librarian operation.")
+    objective = _clean(payload.get("objective"), "objective", MAX_OBJECTIVE_CHARS)
+    subjects = normalize_subjects(payload.get("subjects"))
+    requested_by = _clean(payload.get("requested_by", "master_concierge"), "requested_by", 160)
+    jurisdiction = payload.get("jurisdiction_code")
+    priority = payload.get("priority", 60)
+    if jurisdiction is not None:
+        jurisdiction = _clean(jurisdiction, "jurisdiction_code", 32)
+    if isinstance(priority, bool) or not isinstance(priority, int) or not 0 <= priority <= 100:
+        raise LibrarianRequestError("priority must be an integer from 0 to 100.")
+
+    research = []
+    for subject in subjects:
+        query = f"{subject}: {objective}"
+        # Matrix-level idempotency is implemented by checking active requests before insertion.
+        existing = [x for x in matrix.list_research_tasks(limit=100)
+                    if x.get("query_text") == query and x.get("status") in {"queued", "researching", "awaiting_review"}]
+        if existing:
+            research.append({"subject": subject, "task": existing[0], "created": False})
+        else:
+            task = matrix.create_research_task(
+                query, jurisdiction_code=jurisdiction, requested_by=requested_by, priority=priority
+            )
+            research.append({"subject": subject, "task": task, "created": True})
+
+    index_order = coordinator_work_orders.enqueue_work_order({
+        "source": "specialist_module", "domain": "knowledge",
+        "objective": "Index all approved Librarian knowledge files for " + objective[:430],
+        "priority": priority, "idempotency_key": "librarian-index:" + work_order_id,
+        "required_capabilities": LIBRARIAN_CAPABILITIES,
+        "requires_approval": False,
+        "payload": {"operation": "index_local_library", "trigger_work_order_id": work_order_id},
+    })
+    return {
+        "verified": True, "completion_kind": "librarian_research_intake_and_index_scheduled",
+        "objective": objective, "subjects_registered": len(research), "research_tasks": research,
+        "index_work_order": index_order, "external_research": "queued_for_research_adapter_or_human_review",
+        "evidence_ref": "librarian-plan:" + work_order_id,
+    }
+
+
+def draw_for_task(ai_id: str, task: str, *, jurisdiction_code: str | None = None,
+                  limit: int = 5, queue_gaps: bool = True) -> dict:
+    """Draw relevant knowledge; if coverage is absent, create a Librarian request."""
+    draw = get_agent_knowledge(ai_id, task, limit=limit, jurisdiction_code=jurisdiction_code)
+    gap_request = None
+    if queue_gaps and draw.get("result_count", 0) == 0:
+        gap_request = submit_request(
+            objective=task, subjects=AGENT_DRAW_POINTS[ai_id]["topics"],
+            requested_by=ai_id, jurisdiction_code=jurisdiction_code,
+            idempotency_key="draw-gap:" + hashlib.sha256((ai_id + "|" + task).encode()).hexdigest(),
+        )
+    return {**draw, "gap_request": gap_request,
+            "knowledge_state": "drawn" if draw.get("result_count", 0) else "research_gap_queued" if gap_request else "not_found"}
+
+
+def complete_task_knowledge_check(ai_id: str, task: str, *, jurisdiction_code: str | None = None) -> dict:
+    """Task-completion gate: report evidence coverage and enqueue missing-knowledge work."""
+    draw = draw_for_task(ai_id, task, jurisdiction_code=jurisdiction_code, limit=5, queue_gaps=True)
+    return {
+        "knowledge_check_passed": draw.get("result_count", 0) > 0,
+        "result_count": draw.get("result_count", 0), "retrieval_mode": draw.get("retrieval_mode"),
+        "evidence": [{"title": x.get("title"), "source": x.get("source"),
+                      "source_id": x.get("source_id"), "chunk_id": x.get("chunk_id")}
+                     for x in draw.get("results", [])],
+        "gap_request": draw.get("gap_request"),
+        "note": "This is a knowledge coverage check, not proof that the business task itself is complete.",
+    }
+
+
+def build_worker_adapter():
+    base = matrix.build_worker_adapter()
+
+    def handle(job: dict) -> dict:
+        payload = job.get("payload") or {}
+        operation = payload.get("operation") if isinstance(payload, dict) else None
+        if operation == "orchestrate_request":
+            return plan_request(payload, work_order_id=job["work_order_id"])
+        return base(job)
+
+    return handle
