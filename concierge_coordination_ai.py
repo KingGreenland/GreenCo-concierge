@@ -388,6 +388,9 @@ def _source_refs(value, known_ids):
     working_as="Stages evidence, checks claims and discrepancies, builds advisory coordination packages, and routes governed workloads without taking authority from the Master Concierge.",
     location="concierge_coordination_ai.py",
 )
+import greenco_ai_logic_framework
+
+@greenco_ai_logic_framework.with_operating_contract("greenco-coordination-ai")
 def coordinate_request(payload, *, persist=True):
     """Run bounded local specialist analyses, then assemble their findings for the master."""
     if not isinstance(payload, dict):
@@ -616,6 +619,7 @@ def record_coordinator_capacity(coordinator_id, report, *, remote_authenticated=
     return _coordinator_node_dict(row)
 
 
+@greenco_ai_logic_framework.with_operating_contract("greenco-coordination-ai")
 def evaluate_coordination_network():
     """Summarize routing health and conservative scale recommendations from measured telemetry."""
     import database
@@ -764,6 +768,7 @@ def commit_child_coordinator(coordinator_id, approved_by, validation_report):
     return {"status": "committed", "coordinator": _coordinator_node_dict(node), "committed_by": "master_concierge", "master_remains_authority": True}
 
 
+@greenco_ai_logic_framework.with_operating_contract("greenco-coordination-ai")
 def route_workload(domain, scope=None, member_id=None, workload_id=None):
     """Delegate member/domain/scope routing to the governance layer and reserve a lease."""
     network = evaluate_coordination_network()
