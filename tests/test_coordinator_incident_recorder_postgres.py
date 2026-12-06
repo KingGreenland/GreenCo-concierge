@@ -103,7 +103,7 @@ class CoordinatorIncidentRecorderPostgresTests(unittest.TestCase):
         result = self.activate()
         command = result["commands"][0]
         target = command["target_ai_id"]
-        claimed = recorder.claim_commands(target, limit=5)
+        claimed = recorder.claim_commands(target, limit=5, incident_id=result["incident"]["incident_id"])
         self.assertEqual(len(claimed), 1)
         self.assertEqual(claimed[0]["command_id"], command["command_id"])
         wrong_ai = next(x for x in recorder.SPECIALIST_ROLE_MAP.values() if x != target)
@@ -176,7 +176,7 @@ class CoordinatorIncidentRecorderPostgresTests(unittest.TestCase):
                 closed_by="owner@example.test",
             )
         for role, ai_id in recorder.SPECIALIST_ROLE_MAP.items():
-            claimed = recorder.claim_commands(ai_id, limit=5)
+            claimed = recorder.claim_commands(ai_id, limit=5, incident_id=incident_id)
             command = next(x for x in claimed if x["incident_id"] == incident_id)
             recorder.record_command_result(
                 command_id=command["command_id"], ai_id=ai_id, status="completed",
