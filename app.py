@@ -153,6 +153,7 @@ def register_runtime_ai_status():
             ("greenco_conversation_blend", "greenco-conversation-blend"),
             ("concierge_coordination_ai", "greenco-coordination-ai"),
             ("greenco_master_control", "greenco-master-control"),
+            ("fix_coding_ai", "greenco-fix-coding-ai"),
         )
         _presence_service_id = os.environ.get("RENDER_SERVICE_ID") or os.environ.get("RENDER_SERVICE_NAME") or "greenco-local"
         for module_name, ai_id in component_modules:
