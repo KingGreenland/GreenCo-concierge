@@ -298,7 +298,7 @@ def complete_task_knowledge_check(ai_id: str, task: str, *, jurisdiction_code: s
                       "source_id": x.get("source_id"), "chunk_id": x.get("chunk_id")}
                      for x in draw.get("results", [])],
         "gap_request": draw.get("gap_request"),
-        "note": "Only durable Matrix-backed retrieval satisfies this check; fallback excerpts are continuity aids, not filing proof.",
+        "note": "Only durable Matrix-backed retrieval satisfies this check; fallback excerpts are continuity aids, not proof of filing.",
     }
 
 
