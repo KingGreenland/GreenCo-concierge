@@ -52,6 +52,11 @@ class CrossSectorLogicSystemTests(unittest.TestCase):
         sector = next(x for x in result["sectors"] if x["sector"] == "psychology_human_factors")
         self.assertIn("Do not diagnose", sector["guardrail"])
 
+    def test_classifier_does_not_match_ai_inside_unrelated_words(self):
+        result = logic.analyze("Maintain a quiet workspace")
+        sectors = {item["sector"] for item in result["sectors"]}
+        self.assertNotIn("software_engineering_ai", sectors)
+
     def test_unknown_domain_falls_back_to_general_logic(self):
         result = logic.analyze("Find a solution to an unusual challenge")
         self.assertEqual(result["sectors"][0]["sector"], "general_problem_solving")
