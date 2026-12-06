@@ -177,7 +177,7 @@ def _registry_and_funding_reports(conn, cycle_key, observations):
             VALUES (%s::uuid,%s,%s,%s,'resource_needs',NULL,NULL,'not_authorized',%s,%s::jsonb)
             ON CONFLICT (cycle_key,ai_id,resource_category) DO NOTHING
             RETURNING report_id
-        """, (str(uuid.uuid4()), cycle_key, ai_id, AI_ID, report,
+        """, (str(uuid.uuid4()), cycle_key, ai_id, "greenco-master-concierge", report,
               json.dumps({"availability": agent.get("availability"),
                           "domain": agent.get("domain"),
                           "location_present": bool(agent.get("current_location")),
@@ -190,6 +190,53 @@ def _registry_and_funding_reports(conn, cycle_key, observations):
                                  {"ai_id": ai_id, "availability": agent.get("availability"),
                                   "availability_note": agent.get("availability_note")}))
     return created
+
+
+def _unfinished_task_metrics(conn, observations):
+    if not _table_exists(conn, "concierge_tasks"):
+        return {"available": False}
+    rows = conn.execute("""
+        SELECT status, COUNT(*)::int AS count,
+               MIN(updated_at) FILTER (WHERE status IN ('open','in_progress','blocked')) AS oldest_unfinished_update
+        FROM concierge_tasks GROUP BY status
+    """).fetchall()
+    metrics = {r["status"]: int(r["count"]) for r in rows}
+    active = metrics.get("open", 0) + metrics.get("in_progress", 0) + metrics.get("blocked", 0)
+    if active:
+        observations.append(("low", "continuity", "Unfinished Concierge tasks remain",
+                             "Existing tasks were detected. The Evolution AI records them for Master review and will not reassign or close them automatically.",
+                             {"by_status": metrics, "unfinished_count": active}))
+    return {"available": True, "by_status": metrics}
+
+
+def _stage_upgrade_research(conn, observations):
+    if not _table_exists(conn, "agent_evolution_proposals"):
+        return 0
+    staged = 0
+    protected = ["production", "main branch", "authentication", "permissions",
+                 "billing", "payments", "financial activity", "external messages",
+                 "destructive operations", "plant-control writes"]
+    for severity, category, title, detail, evidence in observations:
+        if severity not in ("medium", "high", "critical"):
+            continue
+        proposal_id = hashlib.sha256((category + "|" + title).encode()).hexdigest()[:32]
+        domain = category if category in {"security", "software", "research", "operations", "infrastructure", "knowledge", "testing"} else "operations"
+        rationale = (detail + " Evidence: " + json.dumps(evidence, default=str))[:780]
+        proposed = ("Research this finding, compare safe implementation options, identify dependencies and network requirements, "
+                    "prepare isolated tests, and submit a reversible change proposal. Do not modify production or protected areas.")[:1180]
+        row = conn.execute("""
+            INSERT INTO agent_evolution_proposals
+                (proposal_id,title,domain,rationale,proposed_change,protected_areas,
+                 blocked_areas,status,execution_authorized,deployment_authorized)
+            VALUES (%s,%s,%s,%s,%s,%s::jsonb,%s::jsonb,
+                    'research_needed_owner_review',FALSE,FALSE)
+            ON CONFLICT (proposal_id) DO NOTHING
+            RETURNING proposal_id
+        """, (proposal_id, ("Evolution research: " + title)[:140], domain, rationale,
+              proposed, json.dumps(protected), json.dumps(protected))).fetchone()
+        if row:
+            staged += 1
+    return staged
 
 
 def _network_needs(observations):
@@ -227,6 +274,7 @@ def run_cycle() -> dict:
         try:
             summary["work_orders"] = _work_order_metrics(conn, observations)
             summary["runtime"] = _runtime_metrics(conn, observations)
+            summary["unfinished_tasks"] = _unfinished_task_metrics(conn, observations)
             summary["network"] = _network_needs(observations)
             summary["funding_reports_created"] = _registry_and_funding_reports(conn, cycle_key, observations)
             recorded = []
@@ -237,6 +285,7 @@ def run_cycle() -> dict:
                     title=title, detail=detail, evidence=evidence
                 ))
             summary["observations_opened_or_refreshed"] = len(recorded)
+            summary["upgrade_research_proposals_created"] = _stage_upgrade_research(conn, observations)
             summary["observation_ids"] = [x["observation_id"] for x in recorded]
             conn.execute("""
                 UPDATE greenco_program_evolution_cycles
