@@ -913,3 +913,5 @@ This section supersedes any older status statements elsewhere in this document t
 - Commits: `ed180e1`, `da5c25d`, `4b2a8fb`, `ff7ed69`, `8115e32`.
 - Validation remains pending: the latest commit has no GitHub Actions run or commit status. The preceding exact-head run recorded 1,062 tests with 4 failures, 1 error, and 25 skips. Do not describe the new commits as passing until CI is run on the exact latest SHA.
 - No merge, Render deploy, live database migration, public release, spending, provider activation, or payment change was performed.
+
+- Follow-up hardening: preserve any adapter-supplied knowledge receipt instead of overwriting it, and clean up the Librarian child work order created by the disposable PostgreSQL integration test.
