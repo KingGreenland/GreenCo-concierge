@@ -71,6 +71,14 @@ class WorkspaceCapacityPolicyTests(unittest.TestCase):
         with self.assertRaises(manager.WorkspaceError):
             manager.record_note("greenco-librarian", "test note", note_type="unknown")
 
+    def test_other_ai_cannot_read_another_agents_work_items(self):
+        with self.assertRaises(manager.WorkspaceError):
+            manager.list_work_items("greenco-librarian", requester_ai_id="greenco-creator-agent")
+
+    def test_other_ai_cannot_read_another_agents_notes(self):
+        with self.assertRaises(manager.WorkspaceError):
+            manager.list_work_notes("greenco-librarian", requester_ai_id="greenco-creator-agent")
+
     def test_only_master_concierge_can_reconcile_capacity(self):
         with self.assertRaises(manager.WorkspaceError):
             manager.reconcile_capacity(requester_ai_id="greenco-librarian", metrics=self.healthy())
