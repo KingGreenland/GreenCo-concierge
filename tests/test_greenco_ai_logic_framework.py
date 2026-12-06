@@ -86,7 +86,9 @@ class UniversalAILogicFrameworkTests(unittest.TestCase):
         contract = framework.build_operating_contract("greenco-master-concierge")
         mode = contract["critical_incident_mode"]
         self.assertIn("SITE_DOWNING_CRITICAL", mode["trigger"])
-        self.assertIn("immediately", mode["activation"])
+        self.assertIn("direct emergency command channel", mode["activation"])
+        self.assertIn("bypass all routine work-order protocols", mode["clearance_model"]["no_delay_rule"])
+        self.assertIn("do not create routine parent/child work orders", " ".join(mode["execution_rules"]))
         self.assertIn("without routine PRWO", mode["clearance_model"]["no_delay_rule"])
         self.assertEqual(set(mode["parallel_roles"]), {"concierge", "programmer", "coder", "librarian", "operations", "qa", "evolver"})
         self.assertTrue(mode["hard_boundaries"])
