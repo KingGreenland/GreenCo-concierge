@@ -73,6 +73,9 @@ def _unique(items: list[str], limit: int) -> list[str]:
     working_as="Breaks requests into goals, constraints, unknowns, risks, action plans, and verification checks.",
     location="greenco_reasoning_core.py",
 )
+import greenco_ai_logic_framework
+
+@greenco_ai_logic_framework.with_operating_contract("greenco-reasoning-core")
 def analyze(message: str, conversation: Any = None) -> dict:
     """Return a bounded, inspectable reasoning plan for an arbitrary user request."""
     if not isinstance(message, str) or not message.strip() or len(message) > MAX_INPUT:
