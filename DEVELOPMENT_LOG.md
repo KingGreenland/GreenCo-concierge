@@ -876,3 +876,13 @@ This section supersedes any older status statements elsewhere in this document t
 - The development and production Render services both expose a `DATABASE_URL` variable. The available SQL tool is read-only and the database's external IP allowlist is empty, so database separation cannot be independently confirmed. **Do not run the importer until the target is verified isolated or a dedicated schema/database is confirmed.**
 - GitHub Actions has not returned a workflow run or status for the latest head commit. Tests are authored but not reported as passing.
 - No Render service configuration, database, production branch, or production deployment was changed.
+
+
+### 2026-12-06 — Portable route and recovery checkpoint
+- Added `PORTABLE_ARCHITECTURE_AND_MIGRATION.md` and `greenco_deployment_manifest.json` to define stable component identities, canonical Concierge → Coordinator → Librarian → Knowledge Matrix routes, environment-specific bindings, migration/rollback gates and founder authority boundaries.
+- Added Librarian-mediated, source-scoped approved-text retrieval and provenance/license/checksum-gated binary model artifact retrieval with access audit events.
+- Changed the Language AI adapter to use Librarian interfaces for Webster, SlangLane and fastText artifact access; added focused unit tests.
+- Baseline test service `srv-dc9j8jou01pc73a9sa10` reports live deploy commit `7e0d546629e4ebd4c16222517314859f4281edb3`; Render logs show `/health` 200 but the application monitor reports `degraded`, with queued/retry/dead-letter work. No live chat round-trip was verified.
+- Test service ingress currently permits `0.0.0.0/0`; do not use it for sensitive data until an owner-approved access boundary is configured. Production service/branch untouched.
+- PR #115 head `fa8f07734acc52fda96376f6a97ee16a21d174d2` regression run: 1,029 tests, 3 failures, 1 error, 25 skipped; Conversation AI and CodeQL checks passed. The four regression defects are not yet corrected.
+- No database import, production schema write, merge, public production deployment, paid service or purchase occurred. This branch is development-only pending CI and integration verification.
