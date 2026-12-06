@@ -5,7 +5,10 @@ weights, source code, permissions, deployments, or external systems.
 """
 from __future__ import annotations
 
+import ast
 import hashlib
+import re
+from pathlib import Path
 from typing import Any
 
 import database
@@ -13,6 +16,8 @@ import database
 AI_ID = "greenco-program-evolution-ai"
 CAMPAIGN_VERSION = "greenco-ai-evolution-campaign/1.0.0"
 MAX_AIS_PER_CYCLE = 8
+MODULE_ROOT = Path(__file__).resolve().parent
+TESTS_ROOT = MODULE_ROOT / "tests"
 
 BASE_SUBJECTS = [
     "Role and subsystem requirements; explicit scope and non-goals",
@@ -40,6 +45,77 @@ def _status(row: dict[str, Any]) -> dict[str, Any]:
         "current_location": current.get("current_location"),
         "current_activity": current.get("current_activity"),
         "capabilities": row.get("capabilities") or [],
+        "module_ref": row.get("module_ref"),
+        "version": row.get("version"),
+    }
+
+
+def _inspect_ai_source(ai: dict[str, Any]) -> dict:
+    """Statically inspect registered source modules without importing or executing them."""
+    references = str(ai.get("module_ref") or "")
+    if not re.search(r"[^\s]+\.py\b", references):
+        references = str(ai.get("current_location") or references)
+    raw_paths = re.findall(r"[^\s;,+]+\.py\b", references)
+    files = []
+    seen = set()
+    for raw in raw_paths:
+        candidate = raw.rsplit("/", 1)[-1] if "://" in raw else raw
+        candidate = candidate.lstrip("./")
+        if candidate in seen:
+            continue
+        seen.add(candidate)
+        path = (MODULE_ROOT / candidate).resolve()
+        if not path.is_relative_to(MODULE_ROOT):
+            files.append({"path": candidate, "status": "rejected_path", "syntax_ok": False})
+            continue
+        if not path.is_file():
+            files.append({"path": candidate, "status": "missing", "syntax_ok": False})
+            continue
+        try:
+            source = path.read_text(encoding="utf-8")
+            ast.parse(source, filename=candidate)
+            syntax_ok = True
+            status = "reviewed"
+        except SyntaxError as exc:
+            source = path.read_text(encoding="utf-8", errors="replace")
+            syntax_ok = False
+            status = "syntax_error"
+            syntax_error = {"line": exc.lineno, "message": exc.msg}
+        except (OSError, UnicodeError) as exc:
+            files.append({"path": candidate, "status": "unreadable", "error_type": type(exc).__name__, "syntax_ok": False})
+            continue
+        stem = Path(candidate).stem.removeprefix("greenco_").replace("_", "")
+        matching_tests = []
+        if TESTS_ROOT.is_dir():
+            for test_path in sorted(TESTS_ROOT.glob("test_*.py")):
+                test_stem = test_path.stem.removeprefix("test_").replace("_", "")
+                if stem in test_stem or test_stem in stem:
+                    matching_tests.append(test_path.name)
+        item = {
+            "path": candidate,
+            "status": status,
+            "syntax_ok": syntax_ok,
+            "line_count": len(source.splitlines()),
+            "sha256": hashlib.sha256(source.encode("utf-8")).hexdigest(),
+            "matching_test_files": matching_tests,
+        }
+        if not syntax_ok:
+            item["syntax_error"] = syntax_error
+        files.append(item)
+
+    source_digest = hashlib.sha256(
+        "|".join(item.get("path", "") + ":" + item.get("sha256", item.get("status", "unknown"))
+                 for item in files).encode("utf-8")
+    ).hexdigest() if files else None
+    syntax_ok = bool(files) and all(item.get("syntax_ok") is True for item in files)
+    return {
+        "status": "reviewed" if syntax_ok else "incomplete" if files else "no_local_source_reference",
+        "files": files,
+        "file_count": len(files),
+        "syntax_ok": syntax_ok if files else None,
+        "source_digest": source_digest,
+        "test_execution": "not_run_in_runtime; CI owns behavioral test execution",
+        "source_execution": False,
     }
 
 
@@ -181,6 +257,7 @@ def run_campaign_cycle(*, limit: int = MAX_AIS_PER_CYCLE) -> dict:
             "actions are authorized by this assignment."
         )
         key = "ai-evolution-curriculum:v1:" + hashlib.sha256(ai_id.encode("utf-8")).hexdigest()
+        source_review = _inspect_ai_source(ai)
         try:
             queued = librarian_orchestrator.submit_request(
                 objective=objective,
@@ -191,9 +268,15 @@ def run_campaign_cycle(*, limit: int = MAX_AIS_PER_CYCLE) -> dict:
                 idempotency_key=key,
                 requires_approval=False,
             )
-            results.append({"ai": ai, "status": "curriculum_queued", "work_order": queued})
+            results.append({
+                "ai": ai, "status": "curriculum_queued", "work_order": queued,
+                "source_review": source_review,
+            })
         except Exception as exc:
-            results.append({"ai": ai, "status": "deferred", "error_type": type(exc).__name__})
+            results.append({
+                "ai": ai, "status": "deferred", "error_type": type(exc).__name__,
+                "source_review": source_review,
+            })
 
     return {
         "campaign_version": CAMPAIGN_VERSION,
