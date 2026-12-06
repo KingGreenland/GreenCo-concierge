@@ -209,7 +209,7 @@ def retrieve_approved_model_artifact(*, source_url: str, requester: str,
     }
 
 
-def file_pending_agent_notes(*, limit: int = 100) -> dict:
+def file_pending_agent_notes(*, limit: int = 500) -> dict:
     """Backfill and stage all AI workspace notes through the Librarian into Matrix.
 
     The workspace remains the durable source of truth. Matrix receives a second
