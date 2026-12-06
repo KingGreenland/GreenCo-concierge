@@ -462,6 +462,9 @@ def maintenance_report(*, limit: int = 100) -> dict:
                 "WHERE d.document_status='active' GROUP BY content_sha256 "
                 "HAVING COUNT(DISTINCT d.document_id)>1) duplicate_chunk_groups"
             ).fetchone()["n"],
+            "agent_notes_pending_review": conn.execute("SELECT COUNT(*) AS n FROM knowledge_agent_note_staging WHERE status='pending_review'").fetchone()["n"],
+            "agent_notes_quarantined": conn.execute("SELECT COUNT(*) AS n FROM knowledge_agent_note_staging WHERE status='quarantined'").fetchone()["n"],
+            "agent_notes_approved": conn.execute("SELECT COUNT(*) AS n FROM knowledge_agent_note_staging WHERE status='approved'").fetchone()["n"],
             "proposed_categories": conn.execute("SELECT COUNT(*) AS n FROM knowledge_catalog_nodes WHERE status='proposed'").fetchone()["n"],
             "uncategorized_documents": conn.execute("SELECT COUNT(*) AS n FROM knowledge_documents d WHERE NOT EXISTS "
                 "(SELECT 1 FROM knowledge_catalog_document_links l WHERE l.document_id=d.document_id) AND d.document_status='active'").fetchone()["n"],
