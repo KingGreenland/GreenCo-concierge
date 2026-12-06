@@ -8,6 +8,7 @@ from __future__ import annotations
 import hashlib
 import json
 from concurrent.futures import ThreadPoolExecutor
+import threading
 import os
 import time
 import uuid
@@ -21,6 +22,7 @@ MAX_PAYLOAD_BYTES = 64_000
 DEFAULT_LEASE_SECONDS = 180
 DEFAULT_MAX_ATTEMPTS = 6
 MAX_RETRY_SECONDS = 1800
+WORK_ORDER_HEARTBEAT_INTERVAL_SECONDS = 30
 
 
 class WorkOrderError(ValueError):
@@ -501,42 +503,61 @@ class CoordinatorWorker:
             final = self.store.fail(job["work_order_id"], self.worker_id, job["attempts"], job["max_attempts"], "adapter_unavailable")
             stats["dead_lettered" if final == "dead_letter" else "retried"] += 1
             return stats
-        try:
-            # Adapter must return a structured evidence-bearing result; no shell/eval path exists.
-            result = handler(dict(job))
-            if not isinstance(result, dict) or result.get("verified") is not True:
-                raise WorkOrderError("Adapter did not return a verified structured result.")
-            # Every non-knowledge work-order completion schedules an
-            # asynchronous Librarian evidence draw. The task worker never waits
-            # on retrieval or research; the idempotent knowledge job owns that work.
-            if job["domain"] != "knowledge":
+
+        stop_heartbeat = threading.Event()
+
+        def renew_lease():
+            while not stop_heartbeat.wait(WORK_ORDER_HEARTBEAT_INTERVAL_SECONDS):
                 try:
-                    payload = job.get("payload") if isinstance(job.get("payload"), dict) else {}
-                    ai_id = payload.get("ai_id", "greenco-master-concierge")
-                    librarian_job = enqueue_work_order(
-                        source="specialist_module", domain="knowledge",
-                        objective="Librarian completion evidence draw: " + job.get("objective", "completed work order")[:430],
-                        priority=50,
-                        idempotency_key="task-knowledge-draw:" + job["work_order_id"],
-                        required_capabilities=["knowledge_matrix_index", "knowledge_retrieval", "research_task_intake"],
-                        requires_approval=False,
-                        payload={
-                            "operation": "completion_draw",
-                            "ai_id": ai_id,
-                            "task": job.get("objective", "completed work order"),
-                        },
-                    )
-                    result["knowledge_draw_work_order"] = librarian_job
-                except Exception as exc:
-                    result["knowledge_draw_work_order"] = {
-                        "status": "queue_failed", "error_code": type(exc).__name__,
-                    }
-            if self.store.complete(job["work_order_id"], self.worker_id, result):
-                stats["completed"] = 1
-        except Exception as exc:
-            code = "adapter_error_" + hashlib.sha256(type(exc).__name__.encode()).hexdigest()[:12]
-            final = self.store.fail(job["work_order_id"], self.worker_id, job["attempts"], job["max_attempts"], code)
-            stats["dead_lettered" if final == "dead_letter" else "retried"] += 1
+                    if not self.store.heartbeat(job["work_order_id"], self.worker_id):
+                        return
+                except Exception:
+                    # A transient heartbeat failure must not leak secrets or stop
+                    # the adapter; the durable lease still bounds recovery.
+                    return
+
+        heartbeat_thread = threading.Thread(target=renew_lease, name="work-order-lease-heartbeat", daemon=True)
+        heartbeat_thread.start()
+        try:
+            try:
+                # Adapter must return a structured evidence-bearing result; no shell/eval path exists.
+                result = handler(dict(job))
+                if not isinstance(result, dict) or result.get("verified") is not True:
+                    raise WorkOrderError("Adapter did not return a verified structured result.")
+                # Every non-knowledge work-order completion schedules an
+                # asynchronous Librarian evidence draw. The task worker never waits
+                # on retrieval or research; the idempotent knowledge job owns that work.
+                if job["domain"] != "knowledge":
+                    try:
+                        payload = job.get("payload") if isinstance(job.get("payload"), dict) else {}
+                        ai_id = payload.get("ai_id", "greenco-master-concierge")
+                        librarian_job = enqueue_work_order(
+                            source="specialist_module", domain="knowledge",
+                            objective="Librarian completion evidence draw: " + job.get("objective", "completed work order")[:430],
+                            priority=50,
+                            idempotency_key="task-knowledge-draw:" + job["work_order_id"],
+                            required_capabilities=["knowledge_matrix_index", "knowledge_retrieval", "research_task_intake"],
+                            requires_approval=False,
+                            payload={
+                                "operation": "completion_draw",
+                                "ai_id": ai_id,
+                                "task": job.get("objective", "completed work order"),
+                            },
+                        )
+                        result["knowledge_draw_work_order"] = librarian_job
+                    except Exception as exc:
+                        result["knowledge_draw_work_order"] = {
+                            "status": "queue_failed", "error_code": type(exc).__name__,
+                        }
+                if self.store.complete(job["work_order_id"], self.worker_id, result):
+                    stats["completed"] = 1
+            except Exception as exc:
+                code = "adapter_error_" + hashlib.sha256(type(exc).__name__.encode()).hexdigest()[:12]
+                final = self.store.fail(job["work_order_id"], self.worker_id, job["attempts"], job["max_attempts"], code)
+                stats["dead_lettered" if final == "dead_letter" else "retried"] += 1
+        finally:
+            stop_heartbeat.set()
+            heartbeat_thread.join(timeout=1)
         return stats
 
     def run_once(self, batch_size: int = 10) -> dict:
