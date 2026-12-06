@@ -204,6 +204,29 @@ class LibrarianOrchestratorTests(unittest.TestCase):
         self.assertEqual(result["storage_state"], "incomplete")
         self.assertEqual(result["result"]["agent_notes"]["remaining_pending"], 1)
 
+    def test_completion_draw_worker_does_not_verify_failed_matrix_coverage(self):
+        with patch.object(librarian, "complete_task_knowledge_check", return_value={
+            "knowledge_check_passed": False, "matrix_verified": False, "result_count": 1,
+        }):
+            result = librarian.build_worker_adapter()({
+                "work_order_id": "draw-failed",
+                "payload": {"operation": "completion_draw", "ai_id": "greenco-master-concierge", "task": "task"},
+            })
+        self.assertFalse(result["verified"])
+        self.assertFalse(result["result"]["knowledge_check_passed"])
+        self.assertEqual(result["completion_kind"], "task_knowledge_coverage_draw")
+
+    def test_completion_draw_worker_verifies_only_matrix_backed_coverage(self):
+        with patch.object(librarian, "complete_task_knowledge_check", return_value={
+            "knowledge_check_passed": True, "matrix_verified": True, "result_count": 1,
+        }):
+            result = librarian.build_worker_adapter()({
+                "work_order_id": "draw-passed",
+                "payload": {"operation": "completion_draw", "ai_id": "greenco-master-concierge", "task": "task"},
+            })
+        self.assertTrue(result["verified"])
+        self.assertTrue(result["result"]["knowledge_check_passed"])
+
     def test_completion_check_does_not_claim_business_task_completion(self):
         with patch.object(librarian, "draw_for_task", return_value={
             "result_count": 1, "retrieval_mode": "postgres_full_text", "matrix_verified": True,
