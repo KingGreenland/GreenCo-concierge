@@ -324,7 +324,7 @@ def record_note(ai_id: str, note_text: str, *, note_type: str = "progress",
         coordinator_work_orders.enqueue_work_order(
             source="specialist_module", domain="knowledge",
             objective="File pending AI workspace notes through the Librarian",
-            priority=65, idempotency_key="librarian-agent-note:" + row["note_id"],
+            priority=65, idempotency_key="librarian-agent-notes:" + ai_id + ":" + datetime.now(timezone.utc).strftime("%Y%m%d%H%M"),
             required_capabilities=["knowledge_matrix_index", "knowledge_retrieval"],
             requires_approval=False, payload={"operation": "file_agent_notes"},
         )
