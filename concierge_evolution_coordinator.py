@@ -3,6 +3,8 @@
 This module identifies conflicts/gaps and ranks proposed work packages. It does not
 modify source, run arbitrary programs, spend money, change permissions, or deploy.
 """
+import greenco_ai_logic_framework
+
 import re
 from datetime import datetime, timezone
 
@@ -27,7 +29,6 @@ def _text(value, limit, field):
         raise EvolutionRequestError(f"{field} contains unsupported characters.")
     return value
 
-import greenco_ai_logic_framework
 
 @greenco_ai_logic_framework.with_operating_contract("greenco-coordination-ai")
 def assess_discrepancies(payload):
