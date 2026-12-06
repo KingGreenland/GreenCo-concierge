@@ -94,6 +94,25 @@ class UniversalAILogicFrameworkTests(unittest.TestCase):
         self.assertTrue(mode["hard_boundaries"])
         self.assertTrue(mode["stand_down"])
 
+    def test_closed_incidents_become_historical_and_do_not_retrigger_emergency(self):
+        contract = framework.build_operating_contract("greenco-master-concierge")
+        history = contract["incident_history_lifecycle"]
+        self.assertEqual(history["record_state"], "HISTORICAL_CLOSED")
+        self.assertIn("never reactivate emergency mode", history["classification_rule"])
+        self.assertIn("fresh current telemetry", history["new_incident_rule"])
+        self.assertIn("POSSIBLE_RECURRENCE", history["recurrence_rule"])
+        self.assertIn("do not reactivate solely", history["uncertainty_rule"])
+        self.assertIn("append-only", history["immutability"])
+        self.assertTrue(history["closure_preconditions"])
+        self.assertIn("does not grant IAM permissions", contract["authority_note"])
+
+    def test_every_registered_agent_receives_incident_history_lifecycle(self):
+        for ai_id in draw.AGENT_DRAW_POINTS:
+            history = framework.build_operating_contract(ai_id)["incident_history_lifecycle"]
+            self.assertEqual(history["record_state"], "HISTORICAL_CLOSED")
+            self.assertTrue(history["concierge_handoff"])
+            self.assertTrue(history["authority_boundary"])
+
     def test_every_registered_agent_receives_critical_incident_contract(self):
         for ai_id in draw.AGENT_DRAW_POINTS:
             mode = framework.build_operating_contract(ai_id)["critical_incident_mode"]
