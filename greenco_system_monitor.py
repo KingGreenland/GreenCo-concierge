@@ -152,7 +152,8 @@ def collect_sample():
 def monitor_loop(stop_event=None):
     stop_event = stop_event or threading.Event()
     while not stop_event.is_set():
-        if (os.environ.get("GREENCO_SYSTEM_MONITOR_ENABLED", "").lower() == "true"
+        if ((os.environ.get("GREENCO_SYSTEM_MONITOR_ENABLED", "").lower() == "true"
+                 or os.environ.get("GREENCO_PROGRAM_EVOLUTION_ENABLED", "").lower() == "true")
                 and os.environ.get("RENDER_SERVICE_ID", "") == SERVICE_ID
                 and database.database_url()):
             try:
@@ -165,7 +166,8 @@ def monitor_loop(stop_event=None):
 
 
 def start():
-    if (os.environ.get("GREENCO_SYSTEM_MONITOR_ENABLED", "").lower() != "true"
+    if ((os.environ.get("GREENCO_SYSTEM_MONITOR_ENABLED", "").lower() != "true"
+             and os.environ.get("GREENCO_PROGRAM_EVOLUTION_ENABLED", "").lower() != "true")
             or os.environ.get("RENDER_SERVICE_ID", "") != SERVICE_ID
             or not database.database_url()):
         return {"started": False, "reason": "feature flag off, wrong service, or database unavailable"}
