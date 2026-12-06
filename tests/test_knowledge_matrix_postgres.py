@@ -1,0 +1,126 @@
+"""Disposable-PostgreSQL acceptance tests for the GreenCo knowledge matrix.
+
+These tests run only against the CI workflow's ephemeral PostgreSQL service.
+They do not connect to Render or any production database.
+"""
+import unittest
+import uuid
+from pathlib import Path
+
+import database
+import greenco_knowledge_bootstrap as bootstrap
+import greenco_knowledge_matrix as matrix
+
+
+class KnowledgeMatrixPostgresAcceptanceTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        if not database.database_url():
+            raise unittest.SkipTest("Disposable PostgreSQL DATABASE_URL is required.")
+        matrix._SCHEMA_READY = None
+        matrix.ensure_schema()
+
+    def _source(self, *, license_status="internal", review_status="approved"):
+        marker = uuid.uuid4().hex
+        return matrix.register_source(
+            canonical_url=f"https://greenco-test.invalid/acceptance/{marker}",
+            title="GreenCo disposable acceptance source",
+            publisher="GreenCo test harness",
+            source_type="internal_repository",
+            authority_level="official_guidance",
+            jurisdiction_code="GLOBAL",
+            version_label=marker,
+            license_status=license_status,
+            review_status=review_status,
+            metadata={"test_fixture": True, "content_stored": False},
+        )
+
+    def test_web_design_guide_ingests_and_retrieves_with_provenance(self):
+        guide_path = (
+            Path(__file__).resolve().parents[1]
+            / "knowledge"
+            / "developer"
+            / "secure-web-design-and-modern-ui.md"
+        )
+        content = guide_path.read_text(encoding="utf-8")
+        marker = uuid.uuid4().hex
+        canonical_url = f"https://greenco-test.invalid/knowledge/web-design/{marker}"
+        source = matrix.register_source(
+            canonical_url=canonical_url,
+            title="GreenCo Web Design and Accessibility Curriculum",
+            publisher="GreenCo Global",
+            source_type="internal_repository",
+            authority_level="official_guidance",
+            jurisdiction_code="GLOBAL",
+            version_label=marker,
+            license_status="internal",
+            review_status="approved",
+            metadata={"repository_path": "knowledge/developer/secure-web-design-and-modern-ui.md"},
+        )
+        ingested = matrix.ingest_document(
+            source["source_id"],
+            content,
+            title="Secure Website Creation and Modern Web Design",
+            metadata={"subject": "web_design", "test_fixture": True},
+        )
+        with database.connection() as conn:
+            conn.execute(
+                """INSERT INTO knowledge_source_topics(source_id,topic_key,confidence)
+                   VALUES(%s::uuid,'web_design',1.0)
+                   ON CONFLICT(source_id,topic_key) DO NOTHING""",
+                (source["source_id"],),
+            )
+
+        results = matrix.search(
+            "responsive semantic HTML WCAG keyboard accessibility performance",
+            limit=5,
+        )
+        matching = [item for item in results if item["source"] == canonical_url]
+        self.assertTrue(matching, "Web design guide was not found through PostgreSQL full-text retrieval.")
+        self.assertGreater(ingested["chunks_added"], 0)
+        self.assertTrue(ingested["content_sha256"])
+        self.assertEqual(matching[0]["publisher"], "GreenCo Global")
+        self.assertEqual(matching[0]["authority_level"], "official_guidance")
+        self.assertEqual(matching[0]["jurisdiction_code"], "GLOBAL")
+        self.assertIn("source_id", matching[0])
+        self.assertIn("chunk_id", matching[0])
+
+    def test_link_only_source_cannot_store_document_body(self):
+        source = self._source(license_status="link_only", review_status="approved")
+        with self.assertRaises(matrix.KnowledgeMatrixError):
+            matrix.ingest_document(source["source_id"], "This body must not be stored.")
+
+    def test_pending_source_cannot_be_ingested(self):
+        source = self._source(license_status="internal", review_status="pending")
+        with self.assertRaises(matrix.KnowledgeMatrixError):
+            matrix.ingest_document(source["source_id"], "This source is not approved.")
+
+    def test_external_manifest_registers_metadata_without_copying_source_bodies(self):
+        manifest = bootstrap.load_external_source_manifest()
+        report = bootstrap.register_external_source_metadata(matrix)
+        self.assertEqual(report["sources_seen"], len(manifest))
+        self.assertEqual(report["sources_registered"], len(manifest))
+        self.assertEqual(report["errors"], [])
+
+        for item in manifest:
+            with database.connection() as conn:
+                source = conn.execute(
+                    """SELECT source_id::text AS source_id,license_status,review_status,
+                              metadata->>'content_stored' AS content_stored
+                       FROM knowledge_sources
+                       WHERE canonical_url=%s AND version_label=%s""",
+                    (item["canonical_url"], item["version_label"]),
+                ).fetchone()
+                self.assertIsNotNone(source, item["canonical_url"])
+                self.assertEqual(source["license_status"], "link_only")
+                self.assertEqual(source["review_status"], "pending")
+                self.assertEqual(source["content_stored"], "false")
+                documents = conn.execute(
+                    "SELECT COUNT(*)::int AS count FROM knowledge_documents WHERE source_id=%s::uuid",
+                    (source["source_id"],),
+                ).fetchone()
+                self.assertEqual(documents["count"], 0, item["canonical_url"])
+
+
+if __name__ == "__main__":
+    unittest.main()
