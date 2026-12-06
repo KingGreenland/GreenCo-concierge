@@ -319,6 +319,24 @@ class CoordinatorWorker:
             result = handler(dict(job))
             if not isinstance(result, dict) or result.get("verified") is not True:
                 raise WorkOrderError("Adapter did not return a verified structured result.")
+            # Every non-knowledge work-order completion receives a Librarian
+            # evidence-coverage draw. Missing coverage queues a separate,
+            # idempotent Librarian request; it does not recursively gate Librarian jobs.
+            if job["domain"] != "knowledge":
+                try:
+                    import librarian_orchestrator
+                    payload = job.get("payload") if isinstance(job.get("payload"), dict) else {}
+                    ai_id = payload.get("ai_id", "greenco-master-concierge")
+                    coverage = librarian_orchestrator.complete_task_knowledge_check(
+                        ai_id, job.get("objective", "completed work order")
+                    )
+                    result["knowledge_coverage"] = coverage
+                except Exception as exc:
+                    result["knowledge_coverage"] = {
+                        "knowledge_check_passed": False,
+                        "status": "librarian_check_unavailable",
+                        "error_code": type(exc).__name__,
+                    }
             if self.store.complete(job["work_order_id"], self.worker_id, result):
                 stats["completed"] = 1
         except Exception as exc:
