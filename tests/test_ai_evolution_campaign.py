@@ -44,7 +44,7 @@ class EvolutionCampaignTests(unittest.TestCase):
         self.assertEqual(self.queued[0]["priority"], 88)
         self.assertFalse(self.queued[0]["requires_approval"])
         self.assertIn("acceptance tests", self.queued[0]["objective"])
-        self.assertTrue(self.queued[0]["idempotency_key"].startswith("ai-evolution-curriculum:v1:"))
+        self.assertTrue(self.queued[0]["idempotency_key"].startswith("ai-evolution-curriculum:v2:"))
 
     def test_successive_cycles_advance_through_registered_ai_directory(self):
         rows = self.rows[:2]
