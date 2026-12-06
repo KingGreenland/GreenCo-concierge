@@ -164,6 +164,16 @@ def build_worker_adapter():
         operation = payload.get("operation") if isinstance(payload, dict) else None
         if operation == "orchestrate_request":
             return plan_request(payload, work_order_id=job["work_order_id"])
+        if operation == "completion_draw":
+            ai_id = _clean(payload.get("ai_id", "greenco-master-concierge"), "ai_id", 120)
+            task = _clean(payload.get("task"), "task", MAX_OBJECTIVE_CHARS)
+            result = complete_task_knowledge_check(
+                ai_id, task, jurisdiction_code=payload.get("jurisdiction_code")
+            )
+            return {
+                "verified": True, "completion_kind": "task_knowledge_coverage_draw",
+                "result": result, "evidence_ref": "librarian-draw:" + job["work_order_id"],
+            }
         return base(job)
 
     return handle
