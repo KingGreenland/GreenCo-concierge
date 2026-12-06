@@ -279,6 +279,7 @@ def generate_program_source(payload: dict[str, Any], *, opener=None) -> dict:
     }
 
 
+@greenco_ai_logic_framework.with_operating_contract("greenco-program-creation-ai")
 def self_report():
     """Register Program Creation AI with its real planning/generation limits."""
     from greenco_ai_self_reporting import submit
