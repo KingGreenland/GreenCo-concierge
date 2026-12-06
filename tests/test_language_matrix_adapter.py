@@ -13,7 +13,7 @@ class LanguageMatrixAdapterTests(unittest.TestCase):
         self.assertEqual(result["results"][0]["title"], "Webster entry")
         search.assert_called_once_with("gravity", source_url=matrix_adapter.WEBSTER_SOURCE_URL, requester="greenco-language-ai", limit=2)
 
-    @patch("language_ai.matrix_adapter.matrix.search")
+    @patch("language_ai.matrix_adapter.librarian.retrieve_approved_source")
     def test_slang_lookup_does_not_expose_non_slang_sources(self, search):
         search.return_value = {"results": [{"title": "Slang entry", "source": matrix_adapter.SLANGLANE_SOURCE_URL}], "result_count": 1}
         result = matrix_adapter.lookup_slang("cool", limit=1)
