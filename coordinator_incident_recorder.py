@@ -7,6 +7,7 @@ explicitly declare an incident using the confirmation phrase.
 from __future__ import annotations
 
 import json
+import math
 import re
 import uuid
 from typing import Any
@@ -81,6 +82,8 @@ def _safe_object(value: Any, field: str, maximum: int = 8000) -> dict:
         elif isinstance(item, str):
             if len(item) > 2000:
                 raise IncidentRecorderError(field + " contains an oversized text value.")
+        elif isinstance(item, float) and not math.isfinite(item):
+            raise IncidentRecorderError(field + " contains a non-finite number.")
         elif item is not None and not isinstance(item, (bool, int, float)):
             raise IncidentRecorderError(field + " contains an unsupported value.")
     inspect(value)
@@ -202,9 +205,9 @@ def ensure_schema() -> None:
                     SELECT 1 FROM pg_trigger
                     WHERE tgname = 'greenco_critical_incident_events_append_only'
                 ) THEN
-                    CREATE TRIGGER greenco_critical_incident_events_append_only
+                    EXECUTE 'CREATE TRIGGER greenco_critical_incident_events_append_only
                     BEFORE UPDATE OR DELETE ON greenco_critical_incident_events
-                    FOR EACH ROW EXECUTE FUNCTION greenco_reject_incident_event_mutation();
+                    FOR EACH ROW EXECUTE FUNCTION greenco_reject_incident_event_mutation()';
                 END IF;
             END;
             $$
@@ -353,7 +356,8 @@ def record_command_result(*, command_id: str, ai_id: str, status: str,
             raise IncidentRecorderError("Command was not assigned to this AI.")
         if row["previous_status"] in {"completed","blocked","failed"}:
             raise IncidentRecorderError("This emergency command is already terminal.")
-        completed_sql = "NOW()" if status in {"completed","blocked","failed"} else "NULL"
+        if row["previous_status"] not in {"acknowledged","in_progress"}:
+            raise IncidentRecorderError("The specialist must claim and acknowledge the command before reporting a result.")
         conn.execute("""
             UPDATE greenco_emergency_commands
             SET status=%s,last_message=%s,updated_at=NOW(),
