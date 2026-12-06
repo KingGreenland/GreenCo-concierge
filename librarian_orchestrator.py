@@ -209,6 +209,56 @@ def retrieve_approved_model_artifact(*, source_url: str, requester: str,
     }
 
 
+def file_pending_agent_notes(*, limit: int = 100) -> dict:
+    """Backfill and stage all AI workspace notes through the Librarian into Matrix.
+
+    The workspace remains the durable source of truth. Matrix receives a second
+    durable staging record; notes remain non-searchable until review. Potential
+    credentials are quarantined by the Matrix staging function.
+    """
+    import ai_workspace_manager
+    if not ai_workspace_manager.enabled():
+        return {"complete": True, "skipped": True, "reason": "AI workspace filing is disabled",
+                "notes_seen": 0, "notes_staged": 0, "notes_quarantined": 0, "errors": []}
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 500:
+        raise LibrarianRequestError("limit must be between 1 and 500.")
+    report = {"complete": False, "skipped": False, "notes_seen": 0,
+              "notes_staged": 0, "notes_quarantined": 0, "remaining_pending": 0, "errors": []}
+    try:
+        ai_workspace_manager.enqueue_existing_notes_for_librarian()
+        pending = ai_workspace_manager.list_pending_notes_for_librarian(limit=limit)
+        report["notes_seen"] = len(pending)
+        for note in pending:
+            try:
+                receipt = matrix.stage_agent_note(
+                    note_id=note["note_id"], ai_id=note["ai_id"],
+                    workspace_id=note["workspace_id"], work_order_id=note.get("work_order_id"),
+                    note_type=note["note_type"], note_text=note["note_text"],
+                    evidence=note.get("evidence") or {},
+                )
+                outbox_status = "quarantined" if receipt["status"] == "quarantined" else "filed"
+                ai_workspace_manager.mark_note_filed(note["note_id"], status=outbox_status)
+                report["notes_staged"] += 1
+                if outbox_status == "quarantined":
+                    report["notes_quarantined"] += 1
+            except Exception as error:
+                try:
+                    ai_workspace_manager.mark_note_filed(
+                        note["note_id"], status="retry", error_code=type(error).__name__
+                    )
+                except Exception:
+                    pass
+                report["errors"].append({
+                    "note_id": note["note_id"], "error_code": type(error).__name__,
+                })
+        remaining = ai_workspace_manager.enqueue_existing_notes_for_librarian()
+        report["remaining_pending"] = remaining["pending"]
+        report["complete"] = not report["errors"] and report["remaining_pending"] == 0
+    except Exception as error:
+        report["errors"].append({"stage": "outbox_read_or_backfill", "error_code": type(error).__name__})
+    return report
+
+
 def draw_for_task(ai_id: str, task: str, *, jurisdiction_code: str | None = None,
                   limit: int = 5, queue_gaps: bool = True) -> dict:
     """Draw knowledge and queue reconciliation whenever results are not Matrix-backed.
@@ -260,6 +310,21 @@ def build_worker_adapter():
         operation = payload.get("operation") if isinstance(payload, dict) else None
         if operation == "orchestrate_request":
             return plan_request(payload, work_order_id=job["work_order_id"])
+        if operation == "file_agent_notes":
+            return {
+                "verified": (report := file_pending_agent_notes()).get("complete") is True,
+                "completion_kind": "librarian_agent_workspace_note_filing",
+                "result": report, "evidence_ref": "librarian-agent-notes:" + job["work_order_id"],
+            }
+        if operation == "index_local_library":
+            result = base(job)
+            notes = file_pending_agent_notes()
+            index_result = result.get("result") if isinstance(result.get("result"), dict) else {}
+            index_result["agent_notes"] = notes
+            result["result"] = index_result
+            result["verified"] = result.get("verified") is True and notes.get("complete") is True
+            result["storage_state"] = "verified" if result["verified"] else "incomplete"
+            return result
         if operation == "completion_draw":
             ai_id = _clean(payload.get("ai_id", "greenco-master-concierge"), "ai_id", 120)
             task = _clean(payload.get("task"), "task", MAX_OBJECTIVE_CHARS)
