@@ -266,6 +266,60 @@ def run_campaign_cycle(*, limit: int = MAX_AIS_PER_CYCLE) -> dict:
     except Exception as exc:
         conversation_track = {"status": "deferred", "error_type": type(exc).__name__}
 
+    # Speech is a separate capability track for EVERY eligible registered AI,
+    # not only the Conversation AI and not limited by the round-robin source-review batch.
+    # Each request is idempotent, so later five-minute cycles do not duplicate it.
+    speech_communication_track = []
+    speech_subjects = [
+        "Speech input: automatic speech recognition, microphone permission, language detection and transcription confidence",
+        "Speech output: text-to-speech synthesis, voice selection, phonemes, pronunciation, prosody, pacing and intelligibility",
+        "Spoken dialogue: turn-taking, interruption handling, listening states, clarification, confirmations and conversational repair",
+        "Multilingual speech: accents, dialects, code-switching, pronunciation dictionaries and language-specific evaluation",
+        "Role-specific spoken communication: adapt explanations, terminology, tone and detail to this AI's declared role without impersonating another AI or person",
+        "Shared speech interface: common request/response contract, audio format handling, captions, transcript alignment and handoff between specialist AIs",
+        "Accessibility and resilience: captions, text fallback, adjustable speech rate, noisy environments, device/browser compatibility and graceful failure",
+        "Privacy and consent: microphone permission, data minimization, no silent recording, bounded retention, deletion and secure handling of audio/transcripts",
+        "Voice identity and personalization: default synthetic voices; any personal voice recording or cloning requires verified speaker consent, clear synthetic disclosure, secure storage and revocation/deletion",
+        "Cost and licensing review: prioritize browser-native SpeechSynthesis/SpeechRecognition and suitable local options; verify language support, licensing and provider costs before recommending external services",
+        "Measurable speech acceptance tests: word error rate, pronunciation accuracy, response latency, intelligibility, interruption recovery, accessibility and per-language regression coverage",
+    ]
+    for ai in candidates:
+        ai_id = str(ai.get("ai_id") or "")
+        if not ai_id:
+            continue
+        role = str(ai.get("role") or ai.get("name") or "registered AI")
+        objective = (
+            "Speech and spoken-communication curriculum for registered GreenCo AI "
+            + ai_id + " (" + role + "). Teach this AI how to receive spoken input, "
+            "interpret speech with uncertainty, and produce clear spoken responses "
+            "through GreenCo's shared speech interface. Define an AI-specific spoken "
+            "communication profile while preserving the AI's role, authority and handoff "
+            "boundaries. Research browser-native and local/no-cost options first; do not "
+            "configure paid providers, consume paid APIs, record audio, clone a voice, "
+            "change model weights, or alter source code. Personal voice use requires "
+            "verified speaker consent and revocation controls. Return sourced design, "
+            "compatibility findings, privacy/licensing/cost analysis and measurable tests."
+        )[:1800]
+        try:
+            queued = librarian_orchestrator.submit_request(
+                objective=objective,
+                subjects=speech_subjects,
+                requested_by=AI_ID,
+                priority=96,
+                source="specialist_module",
+                idempotency_key=("ai-speech-communication:v1:" + hashlib.sha256(ai_id.encode("utf-8")).hexdigest()),
+                requires_approval=False,
+            )
+            speech_communication_track.append({
+                "ai_id": ai_id,
+                "status": queued.get("status", "queued"),
+                "work_order_id": queued.get("work_order_id"),
+            })
+        except Exception as exc:
+            speech_communication_track.append({
+                "ai_id": ai_id, "status": "deferred", "error_type": type(exc).__name__,
+            })
+
     # Stable ordering and a durable round-robin cursor ensure later cycles visit
     # every registered AI rather than repeatedly selecting the first batch.
     candidates.sort(key=lambda x: (x["evolution_state"] == "evolved", x["ai_id"] or ""))
