@@ -79,6 +79,8 @@ def ensure_schema() -> None:
     if not enabled():
         raise WorkspaceError("AI workspace manager is disabled outside the isolated development service.")
     _guard()
+    import greenco_ai_registry
+    greenco_ai_registry.ensure_schema()
     current_url = database.database_url()
     if _SCHEMA_READY_URL == current_url:
         return
@@ -301,9 +303,13 @@ def record_work_order_event(ai_id: str, work_order_id: str, event: str, details:
             SELECT workspace_id::text AS workspace_id,state
             FROM greenco_ai_work_items WHERE ai_id=%s AND work_order_id=%s::uuid
         """, (ai_id, work_order_id)).fetchone()
-        if existing and existing["state"] == state:
+        if existing and (
+            existing["state"] == state
+            or event == "assigned"
+            or (existing["state"] == "completed" and event != "completed")
+        ):
             return {"status": "already_recorded", "ai_id": ai_id,
-                    "work_order_id": work_order_id, "state": state}
+                    "work_order_id": work_order_id, "state": existing["state"]}
         if existing:
             workspace_id = existing["workspace_id"]
             burst_row = conn.execute("""
