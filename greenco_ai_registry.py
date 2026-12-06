@@ -308,6 +308,8 @@ def report_self_status(ai_id, report):
         raise AIRegistryError("Unsupported evolution state.")
     if implementation not in IMPLEMENTATION_STATES:
         raise AIRegistryError("Unsupported implementation state.")
+    from greenco_ai_logic_framework import build_operating_contract
+    operating_contract = build_operating_contract(ai_id)
     current_status = {
         "operational_state": operational,
         "evolution_state": evolution,
@@ -315,6 +317,9 @@ def report_self_status(ai_id, report):
         "current_location": _text(report.get("current_location", "unknown"), "current_location", 240),
         "current_activity": _text(report.get("current_activity", "not reported"), "current_activity", 500),
         "working_as": _text(report.get("working_as", "Function not yet declared"), "working_as", 500),
+        "logic_contract_version": _text(report.get("logic_contract_version", operating_contract["framework_version"]), "logic_contract_version", 80),
+        "logic_role": _text(report.get("logic_role", operating_contract["role_profile"]["role"]), "logic_role", 160),
+        "logic_specialization": _capabilities(report.get("logic_specialization", operating_contract["role_profile"]["focus"])),
         "evolution_notes": _text(report.get("evolution_notes", ""), "evolution_notes", 500, required=False) or "",
         "reported_by": _text(report.get("reported_by", ai_id), "reported_by", 80),
         "evidence": _text(report.get("evidence", "module self-report"), "evidence", 240),
@@ -527,6 +532,26 @@ CORE_AI_COMPONENTS = (
         "version": "greenco-creator-agent/0.1.0",
         "module_ref": "creator_agent.py",
         "capabilities": ["requirements_to_design", "parametric_starter_models", "workflow_automation_planning", "cad_automation_planning", "industrial_read_only_design"],
+    },
+    {
+        "ai_id": "greenco-business-operations-ai",
+        "name": "GreenCo Business Operations AI",
+        "role": "Business process, administration, compliance research and operational reporting",
+        "working_as": "Maps business workflows, prepares administrative and compliance research, and reports operational evidence; it does not provide legal advice or authorize financial commitments.",
+        "domain": "business",
+        "version": "greenco-business-operations-ai/0.1.0",
+        "module_ref": "business_operations.py",
+        "capabilities": ["business_process_design", "compliance_research", "accounting_controls", "operations_reporting"],
+    },
+    {
+        "ai_id": "greenco-game-creation-ai",
+        "name": "GreenCo Game Creation AI",
+        "role": "Game design, architecture and release-readiness planning",
+        "working_as": "Prepares game concepts, mechanics, architecture and bounded release-readiness plans; platform publishing, paid provider usage and external distribution remain separately gated.",
+        "domain": "software",
+        "version": "greenco-game-creation-ai/0.1.0",
+        "module_ref": "game_creation.py",
+        "capabilities": ["game_design", "game_architecture", "game_validation", "publishing_readiness"],
     },
     {
         "ai_id": "greenco-video-evolution-ai",

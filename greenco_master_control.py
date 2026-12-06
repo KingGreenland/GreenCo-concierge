@@ -6,6 +6,8 @@ claim to execute work, activate child agents, spend funds, or change permissions
 """
 from __future__ import annotations
 
+import greenco_ai_logic_framework
+
 import hashlib
 import json
 
@@ -13,6 +15,7 @@ VERSION = "greenco-master-control/0.2.0"
 
 from greenco_ai_self_reporting import track_activity
 
+@greenco_ai_logic_framework.with_operating_contract("greenco-master-control")
 def self_report():
     """Report this component's own declared implementation and runtime state."""
     from greenco_ai_self_reporting import submit
@@ -269,6 +272,8 @@ def review_evolution_handoff(packet: dict) -> dict:
     working_as="Builds advisory coordination packets for the Master Concierge while preserving its final response authority and preventing unauthorized execution.",
     location="greenco_master_control.py",
 )
+
+@greenco_ai_logic_framework.with_operating_contract("greenco-master-control")
 def coordinate_chat(message, history=None):
     """Build an advisory coordination packet for the current master request."""
     history = history if isinstance(history, list) else []

@@ -93,5 +93,36 @@ class LibrarianOrchestratorTests(unittest.TestCase):
         self.assertEqual(index_request["idempotency_key"], "librarian-index:plan-1")
 
 
+    def test_librarian_reads_bounded_agent_work_table_notes(self):
+        from datetime import datetime, timezone
+        with patch("greenco_agent_work_tables.list_agent_work_items", return_value=[{
+            "source_work_order_id": "work-1",
+            "domain": "knowledge",
+            "objective": "Index approved guidance",
+            "priority": 70,
+            "status": "completed",
+            "attempts": 1,
+            "result_summary": "Index complete",
+            "evidence_ref": "matrix-index:123",
+            "error_code": None,
+            "notes": ["Reviewed provenance"],
+            "updated_at": datetime(2026, 12, 6, tzinfo=timezone.utc),
+        }]) as read:
+            result = librarian.retrieve_agent_work_notes(
+                "greenco-librarian", requested_by="greenco-librarian"
+            )
+        read.assert_called_once_with("greenco-librarian", limit=50)
+        self.assertEqual(result["item_count"], 1)
+        self.assertEqual(result["work_items"][0]["status"], "completed")
+        self.assertEqual(result["authority"], "reference_only")
+
+    def test_librarian_rejects_unauthorized_cross_agent_work_table_read(self):
+        with self.assertRaisesRegex(librarian.LibrarianRequestError, "Only the owning AI"):
+            librarian.retrieve_agent_work_notes(
+                "greenco-librarian", requested_by="greenco-video-evolution-ai"
+            )
+
+
+
 if __name__ == "__main__":
     unittest.main()

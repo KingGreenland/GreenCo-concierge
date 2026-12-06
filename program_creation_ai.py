@@ -7,6 +7,8 @@ provider credentials, tenant controls, and approval gates are implemented.
 """
 from __future__ import annotations
 
+import greenco_ai_logic_framework
+
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 import re
@@ -59,6 +61,7 @@ class ProgramPlan:
     execution_enabled: bool
     deployment_enabled: bool
     created_at: str
+    operating_contract: dict[str, Any]
 
 
 class ProgramRequestError(ValueError):
@@ -162,6 +165,8 @@ def build_program_request(payload: dict[str, Any]) -> ProgramRequest:
     )
 
 
+
+@greenco_ai_logic_framework.with_operating_contract("greenco-program-creation-ai")
 def create_program_plan(payload: dict[str, Any]) -> ProgramPlan:
     """Create a reviewable plan only; no model call, code execution, or deployment."""
     request = build_program_request(payload)
@@ -183,6 +188,11 @@ def create_program_plan(payload: dict[str, Any]) -> ProgramPlan:
     ]
     if request.data_sensitivity in {"confidential", "regulated", "unknown"}:
         approvals.append("Privacy and data-classification review before real data is used")
+    from greenco_ai_logic_framework import build_operating_contract
+    operating_contract = build_operating_contract(
+        "greenco-program-creation-ai",
+        role_name="Program Creation AI",
+    )
     return ProgramPlan(
         request=asdict(request),
         status="draft_for_review",
@@ -192,9 +202,11 @@ def create_program_plan(payload: dict[str, Any]) -> ProgramPlan:
         execution_enabled=False,
         deployment_enabled=False,
         created_at=datetime.now(timezone.utc).isoformat(),
+        operating_contract=operating_contract,
     )
 
 
+@greenco_ai_logic_framework.with_operating_contract("greenco-program-creation-ai")
 def generate_program_source(payload: dict[str, Any], *, opener=None) -> dict:
     """Generate one reviewable source artifact through the consent-gated model gateway.
 
@@ -267,6 +279,7 @@ def generate_program_source(payload: dict[str, Any], *, opener=None) -> dict:
     }
 
 
+@greenco_ai_logic_framework.with_operating_contract("greenco-program-creation-ai")
 def self_report():
     """Register Program Creation AI with its real planning/generation limits."""
     from greenco_ai_self_reporting import submit

@@ -435,10 +435,12 @@ class ConciergeCoordinationAITests(unittest.TestCase):
         from concierge_coordination_ai import release_workload
         expected = {"recorded": True, "outcome": "completed"}
         with patch("coordinator_governance.finish_workload", return_value=expected) as finish:
-            self.assertEqual(
-                release_workload("33333333-3333-4333-8333-333333333333", quality_score=0.99, latency_ms=500),
-                expected
+            result = release_workload(
+                "33333333-3333-4333-8333-333333333333", quality_score=0.99, latency_ms=500
             )
+        self.assertTrue(result["recorded"])
+        self.assertEqual(result["outcome"], "completed")
+        self.assertEqual(result, expected)
         finish.assert_called_once()
         with self.assertRaises(CoordinationError):
             release_workload("not-a-uuid")

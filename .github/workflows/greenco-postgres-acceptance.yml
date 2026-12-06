@@ -40,6 +40,19 @@ jobs:
         run: python -m unittest discover -s tests -p 'test_coordinator_*_postgres.py' -v
       - name: Run AI registry PostgreSQL acceptance tests
         run: python -m unittest discover -s tests -p 'test_greenco_ai_registry_postgres.py' -v
+      - name: Run per-agent work-table PostgreSQL acceptance tests
+        run: python -m unittest discover -s tests -p 'test_agent_work_tables_postgres.py' -v
+      - name: Create isolated Find Me acceptance database
+        env:
+          PGPASSWORD: greenco_test
+        run: createdb -h localhost -U greenco_test findme_acceptance
+      - name: Run Find Me isolated PostgreSQL acceptance tests
+        env:
+          GREENCO_FIND_ME_DATABASE_URL: postgresql://greenco_test:greenco_test@localhost:5432/findme_acceptance
+          GREENCO_FIND_ME_EXPECTED_DATABASE_ID: findme-ci-acceptance
+          GREENCO_FIND_ME_DATABASE_ID: findme-ci-acceptance
+          GREENCO_FIND_ME_ALLOW_LOCAL_TEST_DATABASE: "1"
+        run: python -m unittest discover -s tests -p 'test_greenco_find_me.py' -v
 
   kjv-knowledge-acceptance:
     runs-on: ubuntu-latest

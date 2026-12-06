@@ -6,12 +6,15 @@ model, tool execution, persistent conversation storage, or external action occur
 """
 from __future__ import annotations
 
+import greenco_ai_logic_framework
+
 from typing import Any
 
 VERSION = "greenco-conversation-blend/0.2.0"
 
 from greenco_ai_self_reporting import track_activity
 
+@greenco_ai_logic_framework.with_operating_contract("greenco-conversation-blend")
 def self_report():
     """Report this component's own declared implementation and runtime state."""
     from greenco_ai_self_reporting import submit
@@ -71,6 +74,8 @@ def _bounded_context(conversation: Any) -> dict:
     working_as="Adds bounded context, local knowledge references, and symbolic reasoning metadata to the baseline Concierge response.",
     location="greenco_conversation_blend.py",
 )
+
+@greenco_ai_logic_framework.with_operating_contract("greenco-conversation-blend")
 def enrich(*, message: str, conversation: Any, response: dict) -> dict:
     """Attach optional local analysis while preserving baseline response semantics."""
     if not isinstance(response, dict):

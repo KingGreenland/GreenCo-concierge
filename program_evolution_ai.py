@@ -7,6 +7,8 @@ source code, deploys, changes permissions, spends money, or takes over existing 
 """
 from __future__ import annotations
 
+import greenco_ai_logic_framework
+
 import hashlib
 import json
 import os
@@ -620,6 +622,8 @@ def _run_cycle_logic_assessment() -> dict:
     }
 
 
+
+@greenco_ai_logic_framework.with_operating_contract("greenco-program-evolution-ai")
 def run_cycle() -> dict:
     ensure_schema()
     cycle_id = str(uuid.uuid4())

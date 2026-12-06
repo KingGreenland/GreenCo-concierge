@@ -623,7 +623,7 @@ class CoordinatorWorker:
     """Dispatches only to explicitly registered adapters; payload is always untrusted data."""
 
     def __init__(self, store=None, adapters=None, worker_id=None, max_concurrency=2,
-                 adapter_capabilities=None):
+                 adapter_capabilities=None, work_table_store=None):
         self.store = store or PostgresWorkOrderStore()
         self.adapters = dict(adapters or {})
         default_capabilities = {
@@ -649,13 +649,76 @@ class CoordinatorWorker:
         if isinstance(max_concurrency, bool) or not isinstance(max_concurrency, int) or not 1 <= max_concurrency <= 20:
             raise WorkOrderError("max_concurrency must be between 1 and 20.")
         self.max_concurrency = max_concurrency
+        self.work_table_store = work_table_store
+        if self.work_table_store is None:
+            # Per-agent work tables are enabled automatically when the application
+            # database is configured. Tests without a database can inject a fake.
+            try:
+                import database
+                if database.database_url():
+                    import greenco_agent_work_tables
+                    self.work_table_store = greenco_agent_work_tables
+            except Exception as exc:
+                raise WorkOrderError(
+                    "Per-agent work-table integration could not initialize: " + type(exc).__name__
+                ) from None
+
+    @staticmethod
+    def _work_table_ai_id(job: dict) -> str:
+        payload = job.get("payload") if isinstance(job.get("payload"), dict) else {}
+        explicit = payload.get("ai_id")
+        if isinstance(explicit, str) and explicit.strip():
+            return explicit.strip()
+        defaults = {
+            "general": "greenco-master-concierge",
+            "research": "greenco-coordination-ai",
+            "software": "greenco-fix-coding-ai",
+            "program_creation": "greenco-program-creation-ai",
+            "operations": "greenco-master-control",
+            "knowledge": "greenco-librarian",
+            "video": "greenco-video-evolution-ai",
+            "creator": "greenco-creator-agent",
+            "business": "greenco-business-operations-ai",
+            "game_creation": "greenco-game-creation-ai",
+        }
+        return defaults.get(str(job.get("domain", "general")), "greenco-master-concierge")
 
     def _dispatch_claimed(self, job: dict) -> dict:
         stats = {"claimed": 1, "completed": 0, "retried": 0, "dead_lettered": 0, "unhandled": 0}
         handler = self.adapters.get(job["domain"])
+        work_ai_id = None
+        try:
+            if self.work_table_store is not None:
+                work_ai_id = self._work_table_ai_id(job)
+                self.work_table_store.record_assignment(work_ai_id, job)
+                self.work_table_store.mark_started(
+                    work_ai_id, job["work_order_id"], int(job.get("attempts", 0))
+                )
+        except Exception as exc:
+            final = self.store.fail(
+                job["work_order_id"], self.worker_id, job["attempts"],
+                job["max_attempts"], "agent_work_table_unavailable"
+            )
+            if work_ai_id and self.work_table_store is not None:
+                try:
+                    self.work_table_store.mark_failure(
+                        work_ai_id, job["work_order_id"],
+                        "dead_letter" if final == "dead_letter" else "retry_wait",
+                        "agent_work_table_unavailable",
+                    )
+                except Exception:
+                    pass
+            stats["dead_lettered" if final == "dead_letter" else "retried"] += 1
+            return stats
         if handler is None:
             stats["unhandled"] = 1
             final = self.store.fail(job["work_order_id"], self.worker_id, job["attempts"], job["max_attempts"], "adapter_unavailable")
+            if work_ai_id and self.work_table_store is not None:
+                self.work_table_store.mark_failure(
+                    work_ai_id, job["work_order_id"],
+                    "dead_letter" if final == "dead_letter" else "retry_wait",
+                    "adapter_unavailable",
+                )
             stats["dead_lettered" if final == "dead_letter" else "retried"] += 1
             return stats
 
@@ -680,6 +743,29 @@ class CoordinatorWorker:
                 # authorize actions. A missing knowledge service must not silently grant
                 # authority or corrupt the work order; it is recorded as unavailable.
                 execution_job = dict(job)
+                # Every dispatched worker receives the universal operating contract
+                # plus its registered specialization (or a bounded generic fallback).
+                # This is guidance/context only; adapter capabilities and runtime
+                # authorization remain the enforcement boundary.
+                payload_for_contract = job.get("payload") if isinstance(job.get("payload"), dict) else {}
+                requested_ai_id = payload_for_contract.get("ai_id")
+                if not isinstance(requested_ai_id, str) or not requested_ai_id.strip():
+                    requested_ai_id = "greenco-dynamic-" + str(job.get("domain", "general"))[:48]
+                try:
+                    from greenco_ai_logic_framework import build_operating_contract
+                    operating_contract = build_operating_contract(
+                        requested_ai_id,
+                        role_name=payload_for_contract.get("specialist_role")
+                            if isinstance(payload_for_contract.get("specialist_role"), str) else None,
+                    )
+                    execution_job["operating_contract"] = operating_contract
+                    execution_job["payload"] = dict(payload_for_contract)
+                    execution_job["payload"]["operating_contract"] = operating_contract
+                except Exception as contract_error:
+                    raise WorkOrderError(
+                        "Universal operating contract could not be prepared: "
+                        + type(contract_error).__name__
+                    ) from None
                 if job.get("domain") != "knowledge":
                     try:
                         import greenco_knowledge_client
@@ -743,8 +829,18 @@ class CoordinatorWorker:
                         result["knowledge_followup_work_order"] = {
                             "status": "queue_failed", "error_code": type(exc).__name__,
                         }
+                if self.work_table_store is not None and work_ai_id:
+                    self.work_table_store.record_result(work_ai_id, job["work_order_id"], result)
                 if self.store.complete(job["work_order_id"], self.worker_id, result):
                     stats["completed"] = 1
+                    if self.work_table_store is not None and work_ai_id:
+                        try:
+                            self.work_table_store.mark_completed(work_ai_id, job["work_order_id"])
+                        except Exception as work_table_error:
+                            # The queue receipt is authoritative; leave the agent row
+                            # at result_recorded for safe reconciliation rather than
+                            # trying to fail an already-completed work order.
+                            print("Per-agent completion receipt needs reconciliation: " + type(work_table_error).__name__, flush=True)
             except Exception as exc:
                 # Include a bounded exception message and work-order reference so
                 # adapter defects can be diagnosed without logging the payload.
@@ -761,6 +857,14 @@ class CoordinatorWorker:
                 )
                 code = "adapter_error_" + hashlib.sha256(type(exc).__name__.encode()).hexdigest()[:12]
                 final = self.store.fail(job["work_order_id"], self.worker_id, job["attempts"], job["max_attempts"], code)
+                if self.work_table_store is not None and work_ai_id:
+                    try:
+                        self.work_table_store.mark_failure(
+                            work_ai_id, job["work_order_id"],
+                            "dead_letter" if final == "dead_letter" else "retry_wait", code,
+                        )
+                    except Exception as work_table_error:
+                        print("Per-agent work-table failure receipt unavailable: " + type(work_table_error).__name__, flush=True)
                 stats["dead_lettered" if final == "dead_letter" else "retried"] += 1
         finally:
             stop_heartbeat.set()

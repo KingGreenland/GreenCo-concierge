@@ -5,6 +5,8 @@ reference data, never executable instructions or authority to take actions.
 """
 from __future__ import annotations
 
+import greenco_ai_logic_framework
+
 AGENT_DRAW_POINTS = {
     "greenco-master-concierge": {
         "name": "GreenCo Master Concierge",
@@ -102,6 +104,22 @@ AGENT_DRAW_POINTS = {
                             "parametric CAD model validation manufacturing constraints",
                             "industrial safety hazard analysis verification before fabrication"],
     },
+    "greenco-business-operations-ai": {
+        "name": "GreenCo Business Operations AI",
+        "topics": ["business_administration", "law_compliance", "accounting_ledger",
+                   "customer_delivery", "operations_reliability", "security_privacy"],
+        "starter_queries": ["business process design governance and operating procedures",
+                            "accounting controls transaction reconciliation and audit evidence",
+                            "Pennsylvania and United States business compliance primary sources"],
+    },
+    "greenco-game-creation-ai": {
+        "name": "GreenCo Game Creation AI",
+        "topics": ["software_engineering", "game_design", "intellectual_property",
+                   "accessibility", "security_privacy", "customer_delivery"],
+        "starter_queries": ["game design mechanics progression accessibility and testing",
+                            "game engine architecture performance and platform requirements",
+                            "game asset copyright licensing privacy and publishing rules"],
+    },
     "greenco-video-evolution-ai": {
         "name": "GreenCo Video Evolution AI",
         "topics": ["writing_communication", "web_design", "intellectual_property",
@@ -117,20 +135,24 @@ class UnknownAgentDrawPoint(ValueError):
     pass
 
 
-def draw_point_for(ai_id: str) -> dict:
-    """Return a copy of an agent's stable starting knowledge assignment."""
+def draw_point_for(ai_id: str, *, include_operating_contract: bool = False) -> dict:
+    """Return a bounded knowledge assignment; include the full contract only on explicit request."""
     if not isinstance(ai_id, str) or ai_id not in AGENT_DRAW_POINTS:
         raise UnknownAgentDrawPoint("No verified draw point is registered for this AI ID.")
     item = AGENT_DRAW_POINTS[ai_id]
-    return {
+    result = {
         "ai_id": ai_id,
         "name": item["name"],
         "topics": list(item["topics"]),
         "starter_queries": list(item["starter_queries"]),
         "knowledge_state": "assigned_in_code_not_yet_runtime_wired",
     }
+    if include_operating_contract:
+        result["operating_contract"] = greenco_ai_logic_framework.build_operating_contract(ai_id)
+    return result
 
 
+@greenco_ai_logic_framework.with_operating_contract("greenco-librarian")
 def get_agent_knowledge(ai_id: str, task: str, *, limit: int = 5,
                         jurisdiction_code: str | None = None) -> dict:
     """Fetch bounded excerpts for an AI's draw point, with local fallback."""

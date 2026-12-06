@@ -6,6 +6,8 @@ and supplies verification checks. It never executes actions or grants permission
 """
 from __future__ import annotations
 
+import greenco_ai_logic_framework
+
 import re
 from typing import Any
 
@@ -13,6 +15,7 @@ VERSION = "greenco-reasoning-core/0.3.0"
 
 from greenco_ai_self_reporting import track_activity
 
+@greenco_ai_logic_framework.with_operating_contract("greenco-reasoning-core")
 def self_report():
     """Report this component's own declared implementation and runtime state."""
     from greenco_ai_self_reporting import submit
@@ -73,6 +76,8 @@ def _unique(items: list[str], limit: int) -> list[str]:
     working_as="Breaks requests into goals, constraints, unknowns, risks, action plans, and verification checks.",
     location="greenco_reasoning_core.py",
 )
+
+@greenco_ai_logic_framework.with_operating_contract("greenco-reasoning-core")
 def analyze(message: str, conversation: Any = None) -> dict:
     """Return a bounded, inspectable reasoning plan for an arbitrary user request."""
     if not isinstance(message, str) or not message.strip() or len(message) > MAX_INPUT:

@@ -4,6 +4,7 @@ import unittest
 import uuid
 
 import database
+import greenco_ai_registry
 import coordinator_work_orders as work_orders
 
 
@@ -12,6 +13,7 @@ class CoordinatorWorkOrdersPostgresTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         database.initialize_once()
+        greenco_ai_registry.register_core_components()
         work_orders.initialize()
 
     def setUp(self):

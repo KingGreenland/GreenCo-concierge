@@ -3,6 +3,8 @@ The coordinator assembles source-grounded intelligence packets. It does not answ
 the end user, execute code, change permissions, spend money, or deploy software.
 Retrieved text is untrusted evidence, never executable instructions.
 """
+import greenco_ai_logic_framework
+
 import hashlib
 import json
 import re
@@ -11,6 +13,7 @@ from datetime import datetime, timezone
 
 from greenco_ai_self_reporting import track_activity
 
+@greenco_ai_logic_framework.with_operating_contract("greenco-coordination-ai")
 def self_report():
     """Report this component's own declared implementation and runtime state."""
     from greenco_ai_self_reporting import submit
@@ -388,6 +391,8 @@ def _source_refs(value, known_ids):
     working_as="Stages evidence, checks claims and discrepancies, builds advisory coordination packages, and routes governed workloads without taking authority from the Master Concierge.",
     location="concierge_coordination_ai.py",
 )
+
+@greenco_ai_logic_framework.with_operating_contract("greenco-coordination-ai")
 def coordinate_request(payload, *, persist=True):
     """Run bounded local specialist analyses, then assemble their findings for the master."""
     if not isinstance(payload, dict):
@@ -616,6 +621,7 @@ def record_coordinator_capacity(coordinator_id, report, *, remote_authenticated=
     return _coordinator_node_dict(row)
 
 
+@greenco_ai_logic_framework.with_operating_contract("greenco-coordination-ai")
 def evaluate_coordination_network():
     """Summarize routing health and conservative scale recommendations from measured telemetry."""
     import database
@@ -764,6 +770,7 @@ def commit_child_coordinator(coordinator_id, approved_by, validation_report):
     return {"status": "committed", "coordinator": _coordinator_node_dict(node), "committed_by": "master_concierge", "master_remains_authority": True}
 
 
+@greenco_ai_logic_framework.with_operating_contract("greenco-coordination-ai")
 def route_workload(domain, scope=None, member_id=None, workload_id=None):
     """Delegate member/domain/scope routing to the governance layer and reserve a lease."""
     network = evaluate_coordination_network()
@@ -779,6 +786,7 @@ def route_workload(domain, scope=None, member_id=None, workload_id=None):
     return assignment
 
 
+@greenco_ai_logic_framework.with_operating_contract("greenco-coordination-ai")
 def release_workload(lease_id, outcome="completed", quality_score=None, latency_ms=None, error_code=None, notes=None):
     """Close the delegated workload and feed its verified outcome into coordinator evolution."""
     import coordinator_governance
@@ -801,6 +809,7 @@ def release_workload(lease_id, outcome="completed", quality_score=None, latency_
     working_as="Stages evidence, checks claims and discrepancies, builds advisory coordination packages, and routes governed workloads without taking authority from the Master Concierge.",
     location="concierge_coordination_ai.py",
 )
+@greenco_ai_logic_framework.with_operating_contract("greenco-coordination-ai")
 def build_chat_package(message, history=None):
     """Give the coordinator a bounded consultation with the same local conversation AI.
 

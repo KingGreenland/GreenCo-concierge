@@ -7,6 +7,8 @@ policies. It never executes tools or grants permissions.
 """
 from __future__ import annotations
 
+import greenco_ai_logic_framework
+
 from collections import Counter, defaultdict
 from dataclasses import dataclass
 import math
@@ -19,6 +21,7 @@ VERSION = "greenco-conversation-ai/0.2.0"
 
 from greenco_ai_self_reporting import track_activity
 
+@greenco_ai_logic_framework.with_operating_contract("greenco-conversation-ai")
 def self_report():
     """Report this component's own declared implementation and runtime state."""
     from greenco_ai_self_reporting import submit
@@ -383,6 +386,8 @@ def _respond_base(message: str, conversation=None, current_path: str = "/") -> d
     working_as="Interprets user messages, identifies intent, maintains bounded conversation context, and generates responses using GreenCo-owned logic.",
     location="greenco_conversation_ai.py",
 )
+
+@greenco_ai_logic_framework.with_operating_contract("greenco-conversation-ai")
 def respond(message: str, conversation=None, current_path: str = "/") -> dict:
     """Public additive blend: preserve the baseline answer and attach local intelligence layers."""
     result = _respond_base(message, conversation=conversation, current_path=current_path)

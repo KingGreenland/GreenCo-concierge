@@ -33,11 +33,16 @@ def submit(
     metadata.setdefault("module_ref", current_location if current_location != "unknown" else "not yet declared")
     metadata.setdefault("capabilities", [])
 
+    from greenco_ai_logic_framework import build_operating_contract
+    logic_contract = build_operating_contract(ai_id, role_name=metadata.get("role"))
     greenco_ai_registry.ensure_schema()
     if greenco_ai_registry.get_ai(ai_id) is None:
         greenco_ai_registry.register_ai(metadata)
 
     return greenco_ai_registry.report_self_status(ai_id, {
+        "logic_contract_version": logic_contract["framework_version"],
+        "logic_role": logic_contract["role_profile"]["role"],
+        "logic_specialization": logic_contract["role_profile"]["focus"],
         "operational_state": operational_state,
         "evolution_state": evolution_state,
         "implementation_state": implementation_state,

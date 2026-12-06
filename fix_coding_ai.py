@@ -6,6 +6,8 @@ It never silently edits, runs, publishes, or deploys a program.
 """
 from __future__ import annotations
 
+import greenco_ai_logic_framework
+
 import ast
 import io
 import json
@@ -180,6 +182,8 @@ def request_coordinator_capacity(domain, reason, capacity_report, assigned_scope
         raise FixCodingRequestError(str(exc)) from None
 
 
+
+@greenco_ai_logic_framework.with_operating_contract("greenco-fix-coding-ai")
 def review_source(payload):
     """Return deterministic review findings and safe cross-agent handoff contracts."""
     if not isinstance(payload, dict):
@@ -338,6 +342,7 @@ def review_source(payload):
     }
 
 
+@greenco_ai_logic_framework.with_operating_contract("greenco-fix-coding-ai")
 def review_project(payload):
     """Review a bounded multi-file project and preserve file-level finding provenance.
 
@@ -457,6 +462,7 @@ def review_project(payload):
     }
 
 
+@greenco_ai_logic_framework.with_operating_contract("greenco-fix-coding-ai")
 def diagnose_runtime_failure(payload):
     """Convert bounded runtime evidence into a coding-AI diagnosis and repair handoff.
 
@@ -509,6 +515,7 @@ def diagnose_runtime_failure(payload):
 
 
 
+@greenco_ai_logic_framework.with_operating_contract("greenco-fix-coding-ai")
 def self_report():
     """Publish the Fix Coding AI's truthful lifecycle and capability status."""
     import greenco_ai_registry

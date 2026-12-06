@@ -6,6 +6,8 @@ code, write to live controllers, or actuate physical equipment.
 """
 from __future__ import annotations
 
+import greenco_ai_logic_framework
+
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 import re
@@ -90,6 +92,8 @@ class CreatorPlan:
     required_approvals: tuple[str, ...]
     capability_status: dict[str, bool]
     created_at: str
+    operating_contract: dict[str, Any]
+    specialist_contracts: dict[str, dict[str, Any]]
 
 
 def _text(value: Any, field: str, limit: int, required: bool = False) -> str:
@@ -146,6 +150,8 @@ def _dimensions(value: Any) -> dict[str, float]:
     return result
 
 
+
+@greenco_ai_logic_framework.with_operating_contract("greenco-creator-agent")
 def create_creator_plan(payload: dict[str, Any]) -> CreatorPlan:
     if not isinstance(payload, dict):
         raise CreatorRequestError("A Creator Agent request must be a JSON object.")
@@ -236,6 +242,21 @@ def create_creator_plan(payload: dict[str, Any]) -> CreatorPlan:
         ])
     if mode == "cad_automation":
         approvals.append("Confirm licensed application access, file format compatibility and native adapter availability")
+    from greenco_ai_logic_framework import build_operating_contract
+    operating_contract = build_operating_contract(
+        "greenco-creator-agent",
+        role_name="Creator Agent / product and engineering design",
+    )
+    # Every generated specialist package starts with the universal logic.
+    # Until a dedicated profile exists, its package receives the constrained
+    # generic specialist profile with its own named specialization label.
+    specialist_contracts = {}
+    for specialist in agents:
+        slug = re.sub(r"[^a-zA-Z0-9]+", "-", specialist).strip("-").lower()[:48] or "specialist"
+        specialist_contracts[specialist] = build_operating_contract(
+            "greenco-dynamic-" + slug,
+            role_name=specialist.replace("_", " ").title(),
+        )
     return CreatorPlan(
         job_id="creator-" + __import__("uuid").uuid4().hex,
         title=title, mode=mode, status=status,
@@ -257,9 +278,12 @@ def create_creator_plan(payload: dict[str, Any]) -> CreatorPlan:
             "sandbox_execution": False, "production_deployment": False, "collective_learning": learning_report(),
         },
         created_at=datetime.now(timezone.utc).isoformat(),
+        operating_contract=operating_contract,
+        specialist_contracts=specialist_contracts,
     )
 
 
+@greenco_ai_logic_framework.with_operating_contract("greenco-creator-agent")
 def generate_openscad(payload: dict[str, Any]) -> dict[str, str]:
     """Generate a small, parameterized OpenSCAD source file from explicit dimensions only."""
     plan = create_creator_plan(payload)
@@ -292,6 +316,7 @@ def generate_openscad(payload: dict[str, Any]) -> dict[str, str]:
 
 
 
+@greenco_ai_logic_framework.with_operating_contract("greenco-creator-agent")
 def record_job_outcome(payload: dict[str, Any]) -> dict[str, Any]:
     """Aggregate only allow-listed, non-identifying signals with explicit opt-in."""
     if not isinstance(payload, dict):
@@ -344,6 +369,7 @@ def capability_report() -> dict[str, Any]:
     }
 
 
+@greenco_ai_logic_framework.with_operating_contract("greenco-creator-agent")
 def self_report():
     """Register this specialist with truthful capability and execution boundaries."""
     from greenco_ai_self_reporting import submit
