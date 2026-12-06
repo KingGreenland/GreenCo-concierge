@@ -61,8 +61,8 @@ class CoordinationError(ValueError):
 ISSUE_ROUTE_POLICY = {
     "general": {"route_key": "master_concierge_review", "role": "Master Concierge", "candidate_ai_id": "greenco-master-concierge", "capabilities": ["request_intake", "master_control"], "adapter_domain": None},
     "security": {"route_key": "security_reviewer", "role": "Security reviewer", "candidate_ai_id": None, "capabilities": ["security_review", "risk_assessment"], "adapter_domain": None},
-    "software": {"route_key": "fix_coding_ai", "role": "Software/code specialist", "candidate_ai_id": None, "capabilities": ["code_review", "test_analysis"], "adapter_domain": "software"},
-    "program_creation": {"route_key": "program_creation_ai", "role": "Program creation specialist", "candidate_ai_id": None, "capabilities": ["program_planning", "requirements_analysis"], "adapter_domain": None},
+    "software": {"route_key": "fix_coding_ai", "role": "Software/code specialist", "candidate_ai_id": "greenco-fix-coding-ai", "capabilities": ["code_review", "test_analysis"], "adapter_domain": "software"},
+    "program_creation": {"route_key": "program_creation_ai", "role": "Program creation specialist", "candidate_ai_id": "greenco-program-creation-ai", "capabilities": ["program_planning", "requirements_analysis", "supervised_source_generation"], "adapter_domain": None},
     "research": {"route_key": "research_analyst", "role": "GreenCo Coordination AI (evidence staging)", "candidate_ai_id": "greenco-coordination-ai", "capabilities": ["evidence_staging", "conflict_detection"], "adapter_domain": "research"},
     "operations": {"route_key": "operations_analyst", "role": "Master Control / operations review", "candidate_ai_id": "greenco-master-control", "capabilities": ["master_coordination", "authority_boundaries"], "adapter_domain": None},
     "video": {"route_key": "video_researcher_and_renderer_engineer", "role": "Video Evolution worker", "candidate_ai_id": None, "capabilities": ["video_quality_analysis", "render_validation"], "adapter_domain": "video"},
@@ -410,7 +410,7 @@ def coordinate_request(payload, *, persist=True):
             if not isinstance(task, dict):
                 raise CoordinationError("Each specialist task must be an object.")
             task_type = task.get("handoff_type")
-            if task_type not in {"program_plan", "code_review", "repair_plan"}:
+            if task_type not in {"program_plan", "program_generate", "code_review", "repair_plan"}:
                 raise CoordinationError("Unsupported local specialist task.")
             try:
                 result = concierge_ai_bridge.dispatch_handoff(task)
