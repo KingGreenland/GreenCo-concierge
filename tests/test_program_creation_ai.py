@@ -62,6 +62,17 @@ class ProgramCreationAITests(unittest.TestCase):
         self.assertEqual(plan.knowledge_context, expected)
         self.assertEqual(plan.knowledge_context["authority"], "reference_only")
 
+    def test_game_creation_uses_shared_program_creation_knowledge(self):
+        import game_creation
+        expected = {
+            "ai_id": "greenco-program-creation-ai", "knowledge_state": "drawn",
+            "retrieval_mode": "postgres_full_text", "results": [],
+            "result_count": 0, "authority": "reference_only",
+        }
+        with patch("greenco_knowledge_client.context_for_module", return_value=expected):
+            plan = game_creation.create_game_plan({"concept": "A cooperative recycling adventure"})
+        self.assertEqual(plan["knowledge_context"], expected)
+
     def test_rejects_oversized_description(self):
         with self.assertRaises(ProgramRequestError):
             build_program_request({"description": "x" * 12001})
