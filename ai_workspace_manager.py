@@ -303,7 +303,7 @@ def record_work_order_event(ai_id: str, work_order_id: str, event: str, details:
             VALUES (%s::uuid,%s::uuid,%s,%s::uuid,'work_order',%s,%s::jsonb,%s)
             ON CONFLICT (ai_id,work_order_id) WHERE work_order_id IS NOT NULL
             DO UPDATE SET body=EXCLUDED.body,state=EXCLUDED.state,updated_at=NOW()
-        """, (str(uuid.uuid4()),workspace["workspace_id"],ai_id,work_order_id,title,
+        """, (str(uuid.uuid4()),workspace_id,ai_id,work_order_id,title,
               json.dumps(details,default=str),state))
         conn.execute("""
             INSERT INTO greenco_ai_workspace_events(workspace_id,ai_id,event_type,actor_ai_id,details)
