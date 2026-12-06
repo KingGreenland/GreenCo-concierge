@@ -227,6 +227,52 @@ class AdaptiveCoordinatorTests(unittest.TestCase):
         self.assertEqual(second.state, "duplicate_reused")
         self.assertEqual(c.snapshot()["tasks"]["queued"], 1)
 
+
+    def test_stale_worker_is_paused_and_task_returns_to_retry(self):
+        now = [100.0]
+        c = AdaptiveCoordinator(policy(), clock=lambda: now[0])
+        worker = c.register_worker("code_writer", "clock-worker")
+        c.activate_worker(worker.worker_id)
+        task, _ = c.enqueue(spec("Recover after interruption"))
+        c.claim(worker.worker_id)
+        now[0] = 250.0
+        stale = c.sweep_stale_workers(stale_after_seconds=90)
+        self.assertEqual(stale, ["clock-worker"])
+        self.assertEqual(worker.state, WorkerState.PAUSED)
+        self.assertEqual(task.state, TaskState.RETRY_WAIT)
+        c.resume_worker(worker.worker_id)
+        self.assertEqual(worker.generation, 2)
+        self.assertEqual(worker.state, WorkerState.ACTIVE)
+
+    def test_policy_tightening_revokes_worker_and_releases_active_task(self):
+        task, _ = self.coordinator.enqueue(spec("Must not survive authority revocation"))
+        self.coordinator.claim("code-1")
+        tightened = policy(
+            policy_version="v2-no-code-writer",
+            allowed_roles=frozenset({"program_designer"}),
+            allowed_capabilities=BUILTIN_WORKER_PROFILES["program_designer"].capabilities,
+            allowed_permissions=BUILTIN_WORKER_PROFILES["program_designer"].permissions,
+            max_parallel_tasks=2,
+            concierge_reserved_slots=0,
+        )
+        self.coordinator.refresh_policy(tightened)
+        self.assertEqual(self.code_worker.state, WorkerState.PAUSED)
+        self.assertEqual(task.state, TaskState.RETRY_WAIT)
+        with self.assertRaises(CoordinatorError):
+            self.coordinator.complete("code-1", task.task_id, {"verified": True})
+
+    def test_stop_worker_drains_active_task_then_stops(self):
+        task, _ = self.coordinator.enqueue(spec("Drain then stop"))
+        self.coordinator.claim("code-1")
+        self.coordinator.stop_worker("code-1", drain=True)
+        self.assertEqual(self.code_worker.state, WorkerState.DRAINING)
+        self.coordinator.complete("code-1", task.task_id, {"verified": True})
+        self.assertEqual(self.code_worker.state, WorkerState.STOPPED)
+
+    def test_worker_id_cannot_be_rebound_to_another_role(self):
+        with self.assertRaises(CoordinatorError):
+            self.coordinator.register_worker("librarian", "code-1")
+
     def test_events_capture_worker_task_and_duplicate_lifecycle(self):
         task, _ = self.coordinator.enqueue(spec())
         self.coordinator.enqueue(spec())
