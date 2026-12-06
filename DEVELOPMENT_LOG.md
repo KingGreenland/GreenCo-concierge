@@ -886,3 +886,5 @@ This section supersedes any older status statements elsewhere in this document t
 - Test service ingress currently permits `0.0.0.0/0`; do not use it for sensitive data until an owner-approved access boundary is configured. Production service/branch untouched.
 - PR #115 head `fa8f07734acc52fda96376f6a97ee16a21d174d2` regression run: 1,029 tests, 3 failures, 1 error, 25 skipped; Conversation AI and CodeQL checks passed. The four regression defects are not yet corrected.
 - No database import, production schema write, merge, public production deployment, paid service or purchase occurred. This branch is development-only pending CI and integration verification.
+
+- Retargeted the stacked development PR to `feature/concierge-evolution-coordinator` so the repository's existing full regression workflow, which is scoped to that base branch, can validate the complete proposed stack. PR remains draft and unmerged.
