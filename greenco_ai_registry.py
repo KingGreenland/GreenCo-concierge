@@ -24,6 +24,14 @@ EVOLUTION_STATES = {"unknown", "new", "evolving", "stable", "evolved", "paused",
 IMPLEMENTATION_STATES = {"unknown", "functional", "partially_functional", "non_functional", "planned", "fictional"}
 MAX_CAPABILITIES = 40
 
+# A Render service deployment is an execution target, not an independent AI.
+# Keep its historical database row accessible, but exclude it from the AI roster.
+DEPLOYMENT_ONLY_IDENTITIES = frozenset({"greenco-concierge-evolution-test"})
+
+
+def is_deployment_only_identity(ai_id):
+    return ai_id in DEPLOYMENT_ONLY_IDENTITIES
+
 
 class AIRegistryError(ValueError):
     """Invalid AI registry data."""
@@ -384,13 +392,13 @@ def list_ais(availability=None, limit=200):
     with _database().connection() as conn:
         if availability:
             rows = conn.execute(
-                "SELECT * FROM greenco_ai_registry WHERE availability=%s ORDER BY created_at, ai_id LIMIT %s",
-                (availability, limit),
+                "SELECT * FROM greenco_ai_registry WHERE ai_id <> ALL(%s) AND availability=%s ORDER BY created_at, ai_id LIMIT %s",
+                (list(DEPLOYMENT_ONLY_IDENTITIES), availability, limit),
             ).fetchall()
         else:
             rows = conn.execute(
-                "SELECT * FROM greenco_ai_registry ORDER BY created_at, ai_id LIMIT %s",
-                (limit,),
+                "SELECT * FROM greenco_ai_registry WHERE ai_id <> ALL(%s) ORDER BY created_at, ai_id LIMIT %s",
+                (list(DEPLOYMENT_ONLY_IDENTITIES), limit),
             ).fetchall()
     return [dict(row) for row in rows]
 
@@ -408,9 +416,10 @@ def discover_ais(*, stale_after_seconds=300, limit=200):
                    (last_seen_at >= NOW() - (%s * INTERVAL '1 second')) AS signal_fresh,
                    EXTRACT(EPOCH FROM (NOW() - last_seen_at)) AS seconds_since_signal
             FROM greenco_ai_registry
+            WHERE ai_id <> ALL(%s)
             ORDER BY last_seen_at DESC NULLS LAST, ai_id
             LIMIT %s
-        """, (stale_after_seconds, limit)).fetchall()
+        """, (stale_after_seconds, list(DEPLOYMENT_ONLY_IDENTITIES), limit)).fetchall()
     return [dict(row) for row in rows]
 
 
@@ -442,15 +451,6 @@ CORE_AI_COMPONENTS = (
         "domain": "operations",
         "module_ref": "app.py + greenco_conversation_ai.py",
         "capabilities": ["user_conversation", "request_intake", "master_control", "coordination_fallback"],
-    },
-    {
-        "ai_id": "greenco-concierge-evolution-test",
-        "working_as": "Runs the isolated development copy of the Concierge for feature testing, regression checks, and deployment verification.",
-        "name": "GreenCo Concierge Evolution Test",
-        "role": "Isolated test deployment of the Concierge for development and verification",
-        "domain": "testing",
-        "module_ref": "Render service greenco-concierge-evolution-test",
-        "capabilities": ["isolated_chat_testing", "deployment_verification"],
     },
     {
         "ai_id": "greenco-conversation-ai",
