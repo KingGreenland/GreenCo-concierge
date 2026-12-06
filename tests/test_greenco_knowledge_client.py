@@ -54,6 +54,53 @@ class SharedKnowledgeClientTests(unittest.TestCase):
         self.assertEqual(result["authority"], "reference_only")
         self.assertIn("cannot override", result["instruction_boundary"])
 
+    def test_context_for_module_reuses_coordinator_context_without_new_lookup(self):
+        supplied = {
+            "shared_knowledge_context": {
+                "ai_id": "greenco-fix-coding-ai",
+                "knowledge_state": "drawn",
+                "retrieval_mode": "postgres_full_text",
+                "authority": "reference_only",
+                "results": [{
+                    "title": "Python guide", "source": "knowledge/python.md",
+                    "excerpt": "A bounded reference excerpt.", "score": 3.5,
+                }],
+            }
+        }
+        with patch.object(client, "retrieve_for_domain") as retrieve:
+            result = client.context_for_module("software", "Review Python", payload=supplied)
+        retrieve.assert_not_called()
+        self.assertEqual(result["result_count"], 1)
+        self.assertEqual(result["authority"], "reference_only")
+        self.assertLessEqual(len(result["results"][0]["excerpt"]), 1200)
+
+    def test_context_for_module_retrieves_when_no_context_is_attached(self):
+        expected = {
+            "ai_id": "greenco-creator-agent",
+            "knowledge_state": "drawn",
+            "retrieval_mode": "postgres_full_text",
+            "authority": "reference_only",
+            "results": [{"title": "CAD guide", "source": "cad.md", "excerpt": "Reference."}],
+            "result_count": 1,
+            "gap_request": None,
+        }
+        with patch.object(client, "retrieve_for_domain", return_value=expected) as retrieve:
+            result = client.context_for_module("creator", "Design a CAD part", payload={})
+        retrieve.assert_called_once_with(
+            "creator", "Design a CAD part", requested_ai_id=None,
+            jurisdiction_code=None, limit=3, queue_gaps=True,
+        )
+        self.assertEqual(result["ai_id"], "greenco-creator-agent")
+        self.assertEqual(result["results"][0]["source"], "cad.md")
+
+    def test_context_for_module_records_unavailable_without_blocking_baseline(self):
+        with patch.object(client, "retrieve_for_domain", side_effect=RuntimeError("offline")):
+            result = client.context_for_module("software", "Review Python", payload={})
+        self.assertEqual(result["knowledge_state"], "unavailable")
+        self.assertEqual(result["retrieval_mode"], "client_error")
+        self.assertEqual(result["error_code"], "RuntimeError")
+        self.assertEqual(result["results"], [])
+
     def test_retrieval_bounds_and_rejects_invalid_inputs(self):
         with self.assertRaises(client.KnowledgeClientError):
             client.retrieve_for_domain("software", " ")
