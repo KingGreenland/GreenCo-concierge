@@ -51,11 +51,15 @@ class ConciergeHTTPTests(unittest.TestCase):
             "in_process_poller_enabled_by_environment": False,
         }
         federation_status = {"deployed_background_worker": False, "live_peer_registration": False}
+        runtime_status = {"state": "running", "worker_id": "test-worker", "heartbeat_age_seconds": 4.0}
+        runtime_events = [{"event_type": "worker_started", "worker_id": "test-worker"}]
         with (
             patch.object(Handler, "authorized", return_value=True),
             patch.object(app.database, "database_url", return_value="postgresql://configured"),
             patch.object(app.coordinator_work_orders, "initialize"),
             patch.object(app.coordinator_work_orders.PostgresWorkOrderStore, "metrics", return_value=expected_queue),
+            patch.object(app.coordinator_work_orders.PostgresWorkOrderStore, "runtime_status", return_value=runtime_status),
+            patch.object(app.coordinator_work_orders.PostgresWorkOrderStore, "runtime_events", return_value=runtime_events),
             patch.object(app.coordinator_work_orders, "capability_report", return_value=worker_status),
             patch.object(app.central_federation_worker, "capability_report", return_value=federation_status),
         ):
@@ -65,6 +69,8 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertEqual(result["queue"], expected_queue)
         self.assertEqual(result["worker_capabilities"], worker_status)
         self.assertEqual(result["coordinator_control"]["active"], app._COORDINATOR_WORKER_ENABLED.is_set())
+        self.assertEqual(result["runtime_monitor"], runtime_status)
+        self.assertEqual(result["recent_runtime_events"], runtime_events)
         self.assertEqual(result["federation_worker"], federation_status)
 
     def test_research_task_status_reports_actual_worker_state(self):
