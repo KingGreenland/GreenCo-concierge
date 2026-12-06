@@ -64,6 +64,7 @@ import coordinator_auto_start
 import coordinator_intake
 import concierge_ai_bridge
 import program_evolution_ai
+import greenco_request_metrics
 from dataclasses import asdict
 from program_creation_ai import ProgramRequestError, ProgramSafetyBlock, build_program_request, create_program_plan
 
@@ -425,6 +426,24 @@ def start_program_sandbox_job(run_id, owner_email, artifact_id, source_text):
 
 
 class Handler(BaseHTTPRequestHandler):
+    def send_response(self, code, message=None):
+        self._greenco_response_status = code
+        return super().send_response(code, message)
+
+    def handle_one_request(self):
+        started = time.perf_counter()
+        self._greenco_response_status = 0
+        try:
+            return super().handle_one_request()
+        finally:
+            try:
+                greenco_request_metrics.record_request(
+                    (time.perf_counter() - started) * 1000,
+                    getattr(self, "_greenco_response_status", 0),
+                )
+            except Exception:
+                pass
+
     def respond(self, status, content_type, body, no_store=False):
         request_path = urlparse(self.path).path
         private_pages = {"/admin", "/admin/complaints", "/ip-clearance", "/concierge-widget", "/emergency-call", "/member", "/owner-app"}
@@ -4570,6 +4589,12 @@ def start_knowledge_background_tasks():
 
 if __name__ == "__main__":
     register_runtime_ai_status()
+    if os.environ.get("GREENCO_AI_WORKSPACES_ENABLED", "").strip().lower() == "true":
+        try:
+            import ai_workspace_manager
+            print("GreenCo AI workspace manager startup: " + json.dumps(ai_workspace_manager.start(), default=str), flush=True)
+        except Exception as _workspace_error:
+            print("GreenCo AI workspace manager startup deferred: " + type(_workspace_error).__name__, flush=True)
     try:
         import greenco_ai_registry
         _presence_service_id = os.environ.get("RENDER_SERVICE_ID") or os.environ.get("RENDER_SERVICE_NAME") or "greenco-local"

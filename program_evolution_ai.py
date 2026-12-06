@@ -233,6 +233,8 @@ def _concierge_task_metrics(conn, observations):
 
 
 def _system_performance_metrics(conn, observations):
+    # Read HTTP metrics only when the monitor's isolated-database gate has created the columns.
+    import greenco_system_monitor
     if not _table_exists(conn, "greenco_system_performance_log"):
         observations.append(("medium", "monitoring", "System performance log not initialized",
                              "The dedicated system monitor has not yet recorded a sample on this database.", {}))
@@ -249,6 +251,15 @@ def _system_performance_metrics(conn, observations):
     if not row:
         return {"available": True, "sample_present": False}
     sample = dict(row)
+    # Older or unverified databases intentionally lack the new HTTP columns.
+    if greenco_system_monitor._http_columns_available(conn):
+        http_row = conn.execute("""
+            SELECT http_request_count,http_latency_p50_ms,http_latency_p95_ms,http_error_rate
+            FROM greenco_system_performance_log WHERE sampled_at=%s AND service_id=%s
+            ORDER BY sampled_at DESC LIMIT 1
+        """, (sample["sampled_at"], SERVICE_ID)).fetchone()
+        if http_row:
+            sample.update(dict(http_row))
     if sample.get("health_state") == "degraded":
         observations.append(("high", "performance", "System monitor reports degraded health",
                              "Inspect the latest measured database, worker queue, process and configured network probe metrics.",
@@ -267,6 +278,10 @@ def _system_performance_metrics(conn, observations):
             "avg_queue_wait_seconds": sample.get("avg_queue_wait_seconds"),
             "avg_processing_seconds": sample.get("avg_processing_seconds"),
             "p95_processing_seconds": sample.get("p95_processing_seconds"),
+            "http_request_count": sample.get("http_request_count"),
+            "http_latency_p50_ms": sample.get("http_latency_p50_ms"),
+            "http_latency_p95_ms": sample.get("http_latency_p95_ms"),
+            "http_error_rate": sample.get("http_error_rate"),
             "completed_24h": sample.get("completed_24h")}
 
 

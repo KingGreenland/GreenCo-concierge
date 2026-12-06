@@ -326,9 +326,10 @@ def report_self_status(ai_id, report):
     }[operational]
     note = current_status["current_activity"][:500]
     with _database().connection() as conn:
-        row = conn.execute("SELECT availability FROM greenco_ai_registry WHERE ai_id=%s FOR UPDATE", (ai_id,)).fetchone()
+        row = conn.execute("SELECT availability,current_status FROM greenco_ai_registry WHERE ai_id=%s FOR UPDATE", (ai_id,)).fetchone()
         if not row:
             raise AIRegistryError("AI is not registered.")
+        previous_status = dict(row["current_status"] or {})
         conn.execute("""
             UPDATE greenco_ai_registry
             SET working_as=%s, availability=%s, availability_note=%s, current_status=%s::jsonb,
@@ -342,6 +343,18 @@ def report_self_status(ai_id, report):
                 (ai_id,event_type,previous_availability,new_availability,note,report_payload)
             VALUES (%s,'self_report',%s,%s,%s,%s::jsonb)
         """, (ai_id, row["availability"], availability, note, json.dumps(current_status)))
+    try:
+        import ai_workspace_manager
+        if ai_workspace_manager.enabled() and previous_status != current_status:
+            ai_workspace_manager.record_note(
+                ai_id,
+                "AI self-report recorded: " + current_status["current_activity"],
+                note_type="self_report",
+                evidence=current_status,
+                actor_ai_id=ai_id,
+            )
+    except Exception as exc:
+        print("AI workspace self-report note deferred for " + ai_id + ": " + type(exc).__name__, flush=True)
     return get_ai(ai_id)
 
 

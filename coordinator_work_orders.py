@@ -668,6 +668,18 @@ class CoordinatorWorker:
                         }
                 if self.store.complete(job["work_order_id"], self.worker_id, result):
                     stats["completed"] = 1
+                    payload = job.get("payload") if isinstance(job.get("payload"), dict) else {}
+                    target_ai = payload.get("ai_id") or payload.get("recipient_ai_id")
+                    if target_ai:
+                        try:
+                            import ai_workspace_manager
+                            ai_workspace_manager.record_work_order_event(
+                                target_ai, job["work_order_id"], "completed",
+                                {"objective": job.get("objective", ""), "domain": job.get("domain"),
+                                 "result": result},
+                            )
+                        except Exception as workspace_error:
+                            print("AI workspace completion note deferred: " + type(workspace_error).__name__, flush=True)
             except Exception as exc:
                 # Include a bounded exception message and work-order reference so
                 # adapter defects can be diagnosed without logging the payload.
@@ -697,7 +709,13 @@ class CoordinatorWorker:
         totals = {"claimed": 0, "completed": 0, "retried": 0, "dead_lettered": 0, "unhandled": 0}
         if not domains:
             return totals
+        effective_concurrency = self.max_concurrency
         if isinstance(self.store, PostgresWorkOrderStore):
+            try:
+                import ai_workspace_manager
+                effective_concurrency = ai_workspace_manager.recommended_concurrency(default=self.max_concurrency)
+            except Exception:
+                effective_concurrency = self.max_concurrency
             import founder_runtime_guard
             # Durable founder HOLD is checked before every batch. Missing/unavailable
             # control state blocks claims rather than allowing the worker to proceed.
@@ -705,7 +723,7 @@ class CoordinatorWorker:
         jobs = []
         # Claim with SKIP LOCKED before dispatch so a retry cannot be reclaimed
         # repeatedly in the same polling cycle. Multiple worker processes remain safe.
-        for _ in range(min(batch_size, self.max_concurrency)):
+        for _ in range(min(batch_size, effective_concurrency)):
             if isinstance(self.store, PostgresWorkOrderStore):
                 founder_runtime_guard.assert_execution_allowed()
             capabilities_by_domain = {
@@ -726,7 +744,7 @@ class CoordinatorWorker:
             jobs.append(job)
         totals["claimed"] = len(jobs)
         if jobs:
-            with ThreadPoolExecutor(max_workers=min(self.max_concurrency, len(jobs))) as pool:
+            with ThreadPoolExecutor(max_workers=min(effective_concurrency, len(jobs))) as pool:
                 for result in pool.map(self._dispatch_claimed, jobs):
                     for key in ("completed", "retried", "dead_lettered", "unhandled"):
                         totals[key] += result[key]
@@ -784,13 +802,26 @@ def enqueue_work_order(*, source: str, domain: str, objective: str, priority: in
                        requires_approval: bool = False) -> dict:
     """Public intake seam for the master Concierge and specialist modules."""
     initialize()
-    return PostgresWorkOrderStore().enqueue({
+    payload_data = payload or {}
+    result = PostgresWorkOrderStore().enqueue({
         "source": source, "domain": domain, "objective": objective, "priority": priority,
-        "payload": payload or {}, "idempotency_key": idempotency_key,
+        "payload": payload_data, "idempotency_key": idempotency_key,
         "dependencies": dependencies or [],
         "required_capabilities": required_capabilities or [],
         "requires_approval": requires_approval,
     })
+    target_ai = payload_data.get("ai_id") or payload_data.get("recipient_ai_id")
+    if target_ai:
+        try:
+            import ai_workspace_manager
+            ai_workspace_manager.record_work_order_event(
+                target_ai, result["work_order_id"], "assigned",
+                {"objective": objective, "domain": domain, "priority": priority,
+                 "source": source, "requires_approval": requires_approval},
+            )
+        except Exception as workspace_error:
+            print("AI workspace assignment note deferred: " + type(workspace_error).__name__, flush=True)
+    return result
 
 
 def build_default_adapters() -> dict[str, Callable[[dict], dict]]:
@@ -896,7 +927,12 @@ def capability_report() -> dict:
         "in_process_poller_enabled_by_environment": worker_enabled,
         "worker_runtime_verified": False,
         "standalone_worker_service_deployed": False,
-        "status": "capability-filtered queue; runtime heartbeat and adapter-specific health still require verification",
+        "per_ai_logical_workspaces": True,
+        "per_ai_append_only_work_notes": True,
+        "master_concierge_capacity_manager": "isolated_development_only",
+        "telemetry_gated_worker_concurrency": {"minimum": 1, "default": 2, "maximum": 4},
+        "cloud_worker_or_database_provisioning": False,
+        "status": "capability-filtered queue with per-AI workspaces and bounded telemetry-governed logical capacity; runtime verification remains required",
     }
 
 if __name__ == "__main__":
@@ -912,7 +948,7 @@ def active_work_order_for_ai(ai_id: str) -> str | None:
         row = conn.execute("""
             SELECT work_order_id::text AS work_order_id
             FROM concierge_work_orders
-            WHERE status='processing' AND payload->>'ai_id'=%s
+            WHERE status='processing' AND COALESCE(payload->>'ai_id',payload->>'recipient_ai_id')=%s
             ORDER BY started_at DESC NULLS LAST
             LIMIT 1
         """, (ai_id,)).fetchone()

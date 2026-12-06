@@ -888,3 +888,18 @@ This section supersedes any older status statements elsewhere in this document t
 - No database import, production schema write, merge, public production deployment, paid service or purchase occurred. This branch is development-only pending CI and integration verification.
 
 - Retargeted the stacked development PR to `feature/concierge-evolution-coordinator` so the repository's existing full regression workflow, which is scoped to that base branch, can validate the complete proposed stack. PR remains draft and unmerged.
+
+
+## 2026-12-06 — Adaptive per-AI workspaces and telemetry-governed capacity
+
+- Added one stable logical workspace per registered AI, with owner-scoped work items, append-only notes, progress/results, and lifecycle audit records in the shared PostgreSQL schema.
+- The coordinator records target-AI work-order assignment and completion events in the corresponding AI workspace. AI self-reports are also written as notes when the isolated feature is enabled and founder runtime control permits writes.
+- Added Master Control command `manage_adaptive_workspaces()`. It invokes a deterministic capacity manager on behalf of the Master Concierge.
+- Added HTTP request latency/error sampling in the Concierge handler. The monitor stores rolling request count, p50/p95, server-error rate, database latency, queue depth, dead letters and health state in the Evolver performance record. No URLs, request bodies or user content are recorded.
+- Scale-up requires fresh telemetry, queue pressure, HTTP p95 <=400 ms, database latency <=150 ms, healthy state and zero dead letters. Concurrency changes by one at a time, is bounded from 1 to 4, and has a five-minute cooldown.
+- Degraded site/database performance, stale/missing telemetry, dead-letter backlog or high HTTP error rate blocks scale-up; protective downscale reduces concurrency.
+- Idle burst workspaces and expired transient work items are archived. Permanent AI workspaces, notes, completed history and audit records are retained; no automatic destructive deletion.
+- Architecture deliberately uses row-scoped workspaces in one shared database rather than creating a physical SQL table or database per AI.
+- Draft PR #121: https://github.com/KingGreenland/GreenCo-concierge/pull/121
+- A second fail-closed boundary now requires `GREENCO_DATABASE_ENVIRONMENT=isolated-test`, an explicit expected database name, and a read-only `current_database()` match before any workspace DDL. HTTP metric columns are also added only after this identity check; older/unverified databases keep the original monitor schema and the capacity manager holds.
+- Status: development source only. No production database connection, schema migration, test deployment, merge, service provisioning, purchase or production change. Isolated PostgreSQL integration testing remains blocked until a separate test database is provisioned and verified.

@@ -39,6 +39,12 @@ MAX_EVOLUTION_DIRECTIVES = 5
 MASTER_CONTROL_AI_ID = "greenco-master-control"
 
 
+def manage_adaptive_workspaces() -> dict:
+    """Master Concierge command to reconcile per-AI workspaces from Evolver telemetry."""
+    import ai_workspace_manager
+    return ai_workspace_manager.manager_cycle()
+
+
 def review_evolution_handoff(packet: dict) -> dict:
     """Master-directed, bounded routing of Evolution findings to approved specialists.
 
