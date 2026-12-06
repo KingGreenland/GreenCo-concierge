@@ -1420,7 +1420,8 @@ class Handler(BaseHTTPRequestHandler):
                     self.json_response(200, {
                         "tasks": tasks,
                         "task_count": len(tasks),
-                        "worker_status": "not_deployed",
+                        "worker_status": "active" if _COORDINATOR_WORKER_ENABLED.is_set() else "inactive",
+                        "coordinator_control": coordinator_worker_control_status(),
                     })
                 except ValueError:
                     self.json_response(400, {"error": "Invalid research task filter"})
