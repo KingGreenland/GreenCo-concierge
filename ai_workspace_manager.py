@@ -681,8 +681,9 @@ def manager_cycle() -> dict:
 def _manager_loop() -> None:
     while not _MANAGER_STOP.is_set():
         try:
-            result = manager_cycle()
-            print("GreenCo AI workspace manager: " + json.dumps(result, default=str), flush=True)
+            import greenco_master_control
+            result = greenco_master_control.manage_adaptive_workspaces()
+            print("GreenCo Master Concierge workspace command: " + json.dumps(result, default=str), flush=True)
         except Exception as exc:
             print("GreenCo AI workspace manager deferred: " + type(exc).__name__, flush=True)
         _MANAGER_STOP.wait(60)
