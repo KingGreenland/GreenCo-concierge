@@ -850,7 +850,7 @@ This section supersedes any older status statements elsewhere in this document t
 
 - Created development branch `feature/language-ai-foundation` from the isolated coordinator development branch.
 - Added a source/license manifest for Project Gutenberg Webster #29765, the publisher-stated CC BY 4.0 SlangLane JSONL reference corpus, and fastText's compact 176-language lid.176.ftz model (CC BY-SA 3.0).
-- Added an explicit database bootstrap script that creates isolated language-resource tables, stores Webster as full-text-searchable chunks, keeps slang entries in a separate unreviewed table, and stores the compact detector artifact with SHA-256 metadata.
+- Initial draft used separate language-resource tables; this design was superseded by the shared Knowledge Matrix implementation recorded below.
 - Added parsing/chunking unit tests and a staged Language AI architecture note. Argos Translate is documented as a future candidate only; no translation packages are installed.
 - Opened draft PR #115 against the coordinator development branch: https://github.com/KingGreenland/GreenCo-concierge/pull/115
 - **Not yet downloaded or imported into PostgreSQL.** The bootstrap script has not been run because the Render database connector available here is read-only and no one-off execution path/approved database credential is available. Live slang schema validation, fastText inference tests, and database import verification remain outstanding.
@@ -866,3 +866,13 @@ This section supersedes any older status statements elsewhere in this document t
 - Verified the upstream resource pages and current SlangLane release details. fastText's official documentation confirms the compact 917 kB model covers 176 languages and is CC BY-SA 3.0; this is language identification, not translation.
 - The code changes are committed to `feature/language-ai-foundation`; PR #115 remains draft and unmerged. Automated test results and a live database import have not yet been verified.
 - No production deployment, database schema change, merge, paid service, translation package installation or model-weight training has occurred.
+
+
+### 2026-12-06 — Language AI matrix adapter and source-scoped retrieval
+- Added `language_ai/matrix_adapter.py` with Webster lookup, approved SlangLane lookup and a fastText detector interface that reads the checksum-verified model artifact from the shared Knowledge Matrix.
+- Added source-scoped filtering to `greenco_knowledge_matrix.search()`, allowing the Language AI to retrieve from a specific registered source without competing with unrelated knowledge documents.
+- Added tests for source-scoped retrieval, vocabulary/slang adapter behavior, input bounds, and language-candidate output. Added the Language AI package initializer.
+- The adapter is library code only; it is not yet wired into a live chat endpoint. fastText runtime dependency and model inference remain unverified.
+- The development and production Render services both expose a `DATABASE_URL` variable. The available SQL tool is read-only and the database's external IP allowlist is empty, so database separation cannot be independently confirmed. **Do not run the importer until the target is verified isolated or a dedicated schema/database is confirmed.**
+- GitHub Actions has not returned a workflow run or status for the latest head commit. Tests are authored but not reported as passing.
+- No Render service configuration, database, production branch, or production deployment was changed.
