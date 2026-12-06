@@ -25,5 +25,11 @@ jobs:
         run: pip install -r requirements.txt
       - name: Compile Python modules
         run: python -m compileall -q .
+      - name: Run focused founder safety tests
+        run: |
+          python -m unittest discover -s tests -p 'test_founder*.py' -v
+          python -m unittest discover -s tests -p 'test_owner_auth_freshness.py' -v
+          python -m unittest discover -s tests -p 'test_program_evolution_ai.py' -v
+          python -m unittest discover -s tests -p 'test_coordinator_work_orders.py' -k founder -v
       - name: Run full regression suite
         run: python -m unittest discover -s tests -v
