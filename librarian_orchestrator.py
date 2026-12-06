@@ -254,6 +254,22 @@ def file_pending_agent_notes(*, limit: int = 500) -> dict:
         remaining = ai_workspace_manager.enqueue_existing_notes_for_librarian()
         report["remaining_pending"] = remaining["pending"]
         report["complete"] = not report["errors"] and report["remaining_pending"] == 0
+        if not report["errors"] and report["remaining_pending"] > 0:
+            # Continue bounded batches without silently stranding records above the cap.
+            next_batch = ai_workspace_manager.list_pending_notes_for_librarian(limit=1)
+            if next_batch:
+                import coordinator_work_orders
+                coordinator_work_orders.enqueue_work_order(
+                    source="specialist_module", domain="knowledge",
+                    objective="Continue filing remaining AI workspace notes through the Librarian",
+                    priority=65,
+                    idempotency_key="librarian-agent-note-continuation:" + next_batch[0]["note_id"],
+                    required_capabilities=["knowledge_matrix_index", "knowledge_retrieval"],
+                    requires_approval=False, payload={"operation": "file_agent_notes"},
+                )
+                report["continuation_queued"] = True
+            else:
+                report["continuation_queued"] = False
     except Exception as error:
         report["errors"].append({"stage": "outbox_read_or_backfill", "error_code": type(error).__name__})
     return report
