@@ -64,6 +64,101 @@ def job(priority, created, domain="software", **kwargs):
 
 
 class CoordinatorWorkerTests(unittest.TestCase):
+    def test_start_worker_records_interruption_and_resume_checkpoint(self):
+        statements = []
+        stale = [{
+            "worker_id": "old-worker",
+            "last_work_order_id": "00000000-0000-4000-8000-000000000001",
+            "last_checkpoint_at": None,
+            "last_heartbeat_at": None,
+        }]
+
+        class Cursor:
+            def __init__(self, rows=None, row=None):
+                self.rows = rows or []
+                self.row = row
+
+            def fetchall(self):
+                return self.rows
+
+            def fetchone(self):
+                return self.row
+
+        class Connection:
+            def execute(self, sql, args=None):
+                statements.append((sql, args))
+                if "UPDATE concierge_coordinator_runtime_state" in sql and "RETURNING worker_id, last_work_order_id" in sql:
+                    return Cursor(rows=stale)
+                return Cursor()
+
+        from contextlib import contextmanager
+
+        @contextmanager
+        def connection():
+            yield Connection()
+
+        with patch("coordinator_work_orders.database.connection", side_effect=connection):
+            result = PostgresWorkOrderStore().start_worker(
+                "new-worker", "test-service", "instance-2", stale_after_seconds=90
+            )
+        self.assertEqual(result["state"], "running")
+        self.assertEqual(result["recovered_worker_count"], 1)
+        self.assertTrue(any("'worker_interrupted'" in sql for sql, _ in statements))
+        self.assertTrue(any("'worker_resumed'" in sql for sql, _ in statements))
+
+    def test_runtime_status_reports_stale_worker_as_paused(self):
+        class Cursor:
+            def fetchone(self):
+                return {
+                    "worker_id": "old-worker", "service_id": "test-service",
+                    "instance_id": "instance-1", "state": "running",
+                    "heartbeat_age_seconds": 240.0, "last_heartbeat_at": None,
+                    "last_checkpoint_at": None, "last_work_order_id": None,
+                    "last_error_code": None, "effective_state": "paused",
+                }
+
+        class Connection:
+            def execute(self, sql, args=None):
+                return Cursor()
+
+        from contextlib import contextmanager
+
+        @contextmanager
+        def connection():
+            yield Connection()
+
+        with patch("coordinator_work_orders.database.connection", side_effect=connection):
+            result = PostgresWorkOrderStore().runtime_status()
+        self.assertEqual(result["state"], "paused")
+        self.assertEqual(result["heartbeat_age_seconds"], 240.0)
+
+    def test_completed_work_order_writes_runtime_checkpoint(self):
+        statements = []
+
+        class Cursor:
+            def fetchone(self):
+                return {"work_order_id": "00000000-0000-4000-8000-000000000001"}
+
+        class Connection:
+            def execute(self, sql, args=None):
+                statements.append((sql, args))
+                return Cursor()
+
+        from contextlib import contextmanager
+
+        @contextmanager
+        def connection():
+            yield Connection()
+
+        with patch("coordinator_work_orders.database.connection", side_effect=connection):
+            result = PostgresWorkOrderStore().complete(
+                "00000000-0000-4000-8000-000000000001",
+                "worker-1",
+                {"verified": True, "evidence_ref": "test://result"},
+            )
+        self.assertTrue(result)
+        self.assertTrue(any("INSERT INTO concierge_coordinator_runtime_events" in sql for sql, _ in statements))
+
     def test_work_order_approval_persists_authenticated_actor_audit(self):
         statements = []
 
