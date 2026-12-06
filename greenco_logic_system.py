@@ -32,7 +32,7 @@ SECTORS = {
         "guardrail": "Distinguish legal authority, corporate authority, delegated authority, and owner permission.",
     },
     "system_management": {
-        "terms": ("system", "server", "network", "infrastructure", "database", "monitor",
+        "terms": ("system", "systems", "server", "network", "infrastructure", "database", "monitor",
                   "deployment", "service", "security", "recovery", "uptime", "cloud"),
         "methods": ("dependency and architecture mapping", "health and capacity analysis",
                     "least-privilege threat modelling", "failure-mode and recovery analysis",
