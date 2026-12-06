@@ -32,7 +32,7 @@ Every route requires the existing owner authentication session. The current API 
 - No paid resources, external providers, cloud worker instances, new subscriptions, production releases, or public service exposure are created.
 - The $300 initial capital ceiling remains a hard limit; it is not spending authorization.
 - The resource registry can record only internal, isolated, zero-cost logical resources through this API.
-- Worker records and their workspaces are logical registrations. No model, code-execution, browser, shell, or external-service adapter is connected. The API explicitly reports `execution_started: false`; assigned tasks are not represented as completed work.
+- Worker records and their workspaces are logical registrations. New records default to `registered` with `executor_enabled=false`; the Coordinator's SQL dispatcher excludes them until an execution adapter has been separately implemented, tested and enabled. No model, code-execution, browser, shell, or external-service adapter is connected. The API explicitly reports `execution_started: false`; assigned tasks are not represented as completed work.
 - The supervisor routes and recovers work, but does not execute task payloads. A separate least-privilege worker adapter is required before specialist AI tasks can run.
 - Worker claims and task completion are owner-authenticated prototype endpoints, not production machine-to-machine worker credentials. Do not expose them to customers or external workers.
 - Existing production deployment and environment variables are unchanged.
