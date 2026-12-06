@@ -357,7 +357,8 @@ def build_worker_adapter():
                 ai_id, task, jurisdiction_code=payload.get("jurisdiction_code")
             )
             return {
-                "verified": True, "completion_kind": "task_knowledge_coverage_draw",
+                "verified": result.get("knowledge_check_passed") is True,
+                "completion_kind": "task_knowledge_coverage_draw",
                 "result": result, "evidence_ref": "librarian-draw:" + job["work_order_id"],
             }
         return base(job)
