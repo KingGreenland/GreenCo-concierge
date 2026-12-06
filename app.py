@@ -11,6 +11,7 @@ from urllib.parse import parse_qs, urlparse
 
 import database
 import orchestration
+import librarian
 import complaint_reporting
 import owner_auth
 import secrets
@@ -320,7 +321,7 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 try:
                     orchestration.initialize()
-                    self.json_response(200, orchestration.list_overview("greenco"))
+                    self.json_response(200, librarian.inventory_snapshot("greenco"))
                 except Exception:
                     self.json_response(503, {"error": "Orchestration registry is temporarily unavailable"})
         elif re.fullmatch(r"/api/admin/orchestration/tasks/[A-Za-z0-9._:-]+/events", path):
@@ -332,7 +333,7 @@ class Handler(BaseHTTPRequestHandler):
                 task_id = path.split("/")[-2]
                 try:
                     orchestration.initialize()
-                    self.json_response(200, {"events": orchestration.task_events(task_id, "greenco")})
+                    self.json_response(200, {"events": librarian.task_history(task_id, "greenco")})
                 except Exception:
                     self.json_response(503, {"error": "Task event history is temporarily unavailable"})
         elif path == "/api/admin/auth-check":
@@ -524,14 +525,14 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 orchestration.initialize()
                 if path == "/api/admin/orchestration/resources":
-                    record = orchestration.register_resource(
+                    record = librarian.register_resource(
                         "greenco", clean_text(payload.get("resource_kind"), 60),
                         clean_text(payload.get("purpose"), 240),
                         payload.get("capacity", 1), True, "internal", 0,
                     )
                     self.json_response(201, {"resource": record})
                 elif path == "/api/admin/orchestration/workers":
-                    record = orchestration.register_worker(
+                    record = librarian.register_worker(
                         "greenco", clean_text(payload.get("display_name"), 100),
                         clean_text(payload.get("role"), 80), payload.get("capabilities", []),
                         clean_text(payload.get("resource_id"), 64) or None,
@@ -565,7 +566,7 @@ class Handler(BaseHTTPRequestHandler):
                     if not component_id or not component_type:
                         self.json_response(400, {"error": "Component ID and type are required"})
                     else:
-                        orchestration.heartbeat(component_id, "greenco", component_type, status,
+                        librarian.record_component_heartbeat(component_id, "greenco", component_type, status,
                                                 payload.get("details", {}))
                         self.json_response(200, {"heartbeat": "recorded"})
                 elif re.fullmatch(r"/api/admin/orchestration/tasks/[A-Za-z0-9._:-]+/claim", path):
