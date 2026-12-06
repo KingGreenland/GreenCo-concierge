@@ -508,6 +508,36 @@ CORE_AI_COMPONENTS = (
         "module_ref": "program_creation_ai.py",
         "capabilities": ["requirements_analysis", "program_planning", "supervised_source_generation", "coding_ai_handoff"],
     },
+    {
+        "ai_id": "greenco-librarian",
+        "name": "GreenCo AI Librarian",
+        "role": "Knowledge research intake, coverage planning and approved-library indexing",
+        "working_as": "Plans bounded subject research, checks knowledge coverage, and coordinates indexing of approved GreenCo reference material; arbitrary external source acquisition remains separately gated.",
+        "domain": "knowledge",
+        "version": "greenco-librarian/0.2.0",
+        "module_ref": "librarian_orchestrator.py",
+        "capabilities": ["research_task_intake", "knowledge_matrix_index", "knowledge_retrieval", "knowledge_coverage_checks"],
+    },
+    {
+        "ai_id": "greenco-creator-agent",
+        "name": "GreenCo Creator Agent",
+        "role": "Requirements-to-design and parametric starter-model planning",
+        "working_as": "Converts approved ideas and technical specifications into requirements, design plans and parametric starter models; vision-provider, external CAD integrations and physical plant actuation are not enabled.",
+        "domain": "creator",
+        "version": "greenco-creator-agent/0.1.0",
+        "module_ref": "creator_agent.py",
+        "capabilities": ["requirements_to_design", "parametric_starter_models", "workflow_automation_planning", "cad_automation_planning", "industrial_read_only_design"],
+    },
+    {
+        "ai_id": "greenco-video-evolution-ai",
+        "name": "GreenCo Video Evolution AI",
+        "role": "Video production planning and feedback-governed revision proposals",
+        "working_as": "Builds video production briefs and bounded revision proposals from approved feedback; it does not render media, call paid providers, train models or publish content.",
+        "domain": "video",
+        "version": "greenco-video-evolution-ai/0.1.0",
+        "module_ref": "video_evolution.py",
+        "capabilities": ["video_request_detection", "production_brief_planning", "feedback_revision_proposals"],
+    },
 )
 
 
