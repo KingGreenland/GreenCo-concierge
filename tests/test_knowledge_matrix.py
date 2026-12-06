@@ -187,3 +187,48 @@ class KnowledgeMatrixUnitTests(unittest.TestCase):
 
 
 if __name__=="__main__": unittest.main()
+
+
+class WebDesignKnowledgeAcceptanceTests(unittest.TestCase):
+    def test_web_design_guide_is_populated_and_lexically_retrievable(self):
+        from pathlib import Path
+        import greenco_knowledge_retrieval as retrieval
+
+        guide_path = Path(__file__).resolve().parents[1] / "knowledge" / "developer" / "secure-web-design-and-modern-ui.md"
+        body = guide_path.read_text(encoding="utf-8")
+        required_sections = (
+            "## 2. Discovery, requirements and information architecture",
+            "## 4. Semantic HTML and progressive enhancement",
+            "## 6. Responsive and mobile-first design",
+            "## 8. Accessibility engineering",
+            "## 9. Performance and connection resilience",
+            "## 10. Frontend and web application security",
+            "## 12. Testing and acceptance",
+        )
+        for section in required_sections:
+            self.assertIn(section, body)
+        results = retrieval.search(
+            "responsive semantic HTML WCAG keyboard accessibility performance",
+            limit=5,
+        )
+        self.assertTrue(results)
+        self.assertIn(
+            "knowledge/developer/secure-web-design-and-modern-ui.md",
+            [item["source"] for item in results],
+        )
+
+    def test_web_design_source_manifest_is_rights_gated_and_link_only(self):
+        import json
+        from pathlib import Path
+
+        manifest_path = Path(__file__).resolve().parents[1] / "knowledge" / "external-source-metadata.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        web_sources = [item for item in manifest["sources"] if "web_design" in item["topics"]]
+        urls = {item["canonical_url"] for item in web_sources}
+        self.assertGreaterEqual(len(web_sources), 8)
+        self.assertIn("https://www.w3.org/WAI/ARIA/apg/", urls)
+        self.assertIn("https://web.dev/performance/", urls)
+        for item in web_sources:
+            self.assertEqual(item["license_status"], "link_only")
+            self.assertEqual(item["review_status"], "pending")
+            self.assertFalse(item["metadata"]["content_stored"])
