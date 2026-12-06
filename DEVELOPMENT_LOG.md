@@ -844,3 +844,14 @@ This section supersedes any older status statements elsewhere in this document t
 - This is curriculum/work-order scheduling, not actual speech-model training, audio recording, voice cloning, paid provider activation, or proof that any AI can already speak. The default research direction is browser-native/local/no-cost capability first. Personal voice recording or cloning requires verified speaker consent, disclosure, secure storage, and revocation/deletion.
 - Added regression coverage for all-eligible-AI assignment independent of the bounded source-review batch. Exact-head CI and the post-deploy cycle report remain required verification.
 - Scope: development branch and isolated test service only. Production branch/service, secrets, provider configuration, payment settings, permissions, and paid services are unchanged.
+
+
+## 2026-12-06 — Language AI vocabulary and language-identification foundation
+
+- Created development branch `feature/language-ai-foundation` from the isolated coordinator development branch.
+- Added a source/license manifest for Project Gutenberg Webster #29765, the publisher-stated CC BY 4.0 SlangLane JSONL reference corpus, and fastText's compact 176-language lid.176.ftz model (CC BY-SA 3.0).
+- Added an explicit database bootstrap script that creates isolated language-resource tables, stores Webster as full-text-searchable chunks, keeps slang entries in a separate unreviewed table, and stores the compact detector artifact with SHA-256 metadata.
+- Added parsing/chunking unit tests and a staged Language AI architecture note. Argos Translate is documented as a future candidate only; no translation packages are installed.
+- Opened draft PR #115 against the coordinator development branch: https://github.com/KingGreenland/GreenCo-concierge/pull/115
+- **Not yet downloaded or imported into PostgreSQL.** The bootstrap script has not been run because the Render database connector available here is read-only and no one-off execution path/approved database credential is available. Live slang schema validation, fastText inference tests, and database import verification remain outstanding.
+- No production deployment, PR merge, paid provider, external API, voice capture, or model-weight training was performed.
