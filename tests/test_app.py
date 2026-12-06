@@ -61,6 +61,7 @@ class ConciergeHTTPTests(unittest.TestCase):
             patch.object(app.coordinator_work_orders.PostgresWorkOrderStore, "runtime_status", return_value=runtime_status),
             patch.object(app.coordinator_work_orders.PostgresWorkOrderStore, "runtime_events", return_value=runtime_events),
             patch.object(app.coordinator_work_orders.PostgresWorkOrderStore, "recent_evolution_handoffs", return_value=[]),
+            patch.object(app.coordinator_work_orders.PostgresWorkOrderStore, "recent_dead_letter_work_orders", return_value=[]),
             patch.object(app.coordinator_work_orders, "capability_report", return_value=worker_status),
             patch.object(app.central_federation_worker, "capability_report", return_value=federation_status),
         ):
@@ -72,6 +73,7 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertEqual(result["coordinator_control"]["active"], app._COORDINATOR_WORKER_ENABLED.is_set())
         self.assertEqual(result["runtime_monitor"], runtime_status)
         self.assertEqual(result["recent_runtime_events"], runtime_events)
+        self.assertEqual(result["dead_letter_work_orders"], [])
         self.assertEqual(result["federation_worker"], federation_status)
 
     def test_research_task_status_reports_actual_worker_state(self):
