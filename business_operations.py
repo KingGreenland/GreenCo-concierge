@@ -185,6 +185,7 @@ def build_development_plan(clean):
         "description": clean["description"],
         "constraints": [clean["constraints"]] if clean.get("constraints") else [],
         "data_sensitivity": "unknown",
+        "_knowledge_domain": "business",
     }
     try:
         plan = asdict(create_program_plan(payload))
