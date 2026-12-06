@@ -235,3 +235,15 @@ The repair candidate is therefore not a small, isolated patch against the code c
 7. **Only after current workflow passes:** begin the next workflow—populate the isolated Matrix with approved information; map and evolve each AI's role-specific knowledge and specialization; integrate language/speech output with selectable voice, gender presentation and dialect where licensed/provider-supported; then create and test each AI's scoped tool nodes.
 
 No Render deploy, service state change, merge, branch deletion, database write/migration, queue mutation, external allowlist change, purchase or paid resource was performed.
+
+
+### Branch-count correction after audit commits — 2026-12-06
+
+The two documentation-only audit commits advanced the repair branch after the first comparison. Re-running GitHub compare on the current branch head gives the authoritative current counts:
+
+- Against active Render test-service branch `feature/concierge-evolution-coordinator`: **351 ahead / 6 behind**, 117 files in the compare.
+- Against PR base `feature/adaptive-ai-workspaces-2026-12-06`: **227 ahead / 0 behind**, 83 files in the compare.
+- Against `main`: **2,187 ahead / 18 behind**, 300 files in the compare.
+- Against `development`: **1,250 ahead / 111 behind**, 273 files in the compare.
+
+The PR's 83-file change set and the 117-file comparison against the active service branch are different comparison bases and must not be conflated. The broad branch also contains language-foundation resources and other platform work, reinforcing the need to inventory existing components before the later voice/tool-node workflow.
