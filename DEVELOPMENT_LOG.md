@@ -903,3 +903,13 @@ This section supersedes any older status statements elsewhere in this document t
 - Draft PR #121: https://github.com/KingGreenland/GreenCo-concierge/pull/121
 - A second fail-closed boundary now requires `GREENCO_DATABASE_ENVIRONMENT=isolated-test`, an explicit expected database name, and a read-only `current_database()` match before any workspace DDL. HTTP metric columns are also added only after this identity check; older/unverified databases keep the original monitor schema and the capacity manager holds.
 - Status: development source only. No production database connection, schema migration, test deployment, merge, service provisioning, purchase or production change. Isolated PostgreSQL integration testing remains blocked until a separate test database is provisioned and verified.
+
+
+### 2026-12-06 — Interruption recovery: adaptive workspace regression repairs
+- Resumed the adaptive per-AI workspace and telemetry-governed capacity task chain on draft PR #121.
+- Repaired the coordinator's Librarian outage fallback so specialist adapters receive the same safe `knowledge_state=unavailable` context through both supported context fields.
+- Persisted the bounded Librarian knowledge-gap work-order receipt on the completed parent work order; retrieved excerpts are not duplicated into the durable result.
+- Corrected regression tests for the additional per-AI speech curriculum, priority-specific evolution curriculum selection, registry-sized knowledge draw-point coverage (13 registered draw points), and SQL whitespace formatting.
+- Commits: `ed180e1`, `da5c25d`, `4b2a8fb`, `ff7ed69`, `8115e32`.
+- Validation remains pending: the latest commit has no GitHub Actions run or commit status. The preceding exact-head run recorded 1,062 tests with 4 failures, 1 error, and 25 skips. Do not describe the new commits as passing until CI is run on the exact latest SHA.
+- No merge, Render deploy, live database migration, public release, spending, provider activation, or payment change was performed.
