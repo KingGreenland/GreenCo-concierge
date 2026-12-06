@@ -105,7 +105,9 @@ def review_evolution_handoff(packet: dict) -> dict:
                     continue
                 safe_worker = json.loads(json.dumps(worker, default=str))
                 stable = hashlib.sha256(
-                    (finding_key + "|" + str(safe_worker.get("worker_id"))).encode("utf-8")
+                    (str(safe_worker.get("worker_id")) + "|"
+                     + str(safe_worker.get("last_error_code")) + "|"
+                     + str(safe_worker.get("last_work_order_id"))).encode("utf-8")
                 ).hexdigest()
                 try:
                     queued = coordinator_work_orders.enqueue_work_order(
@@ -114,7 +116,7 @@ def review_evolution_handoff(packet: dict) -> dict:
                         objective=("Master-directed Fix Coding AI diagnosis: " + title + ". "
                                    + detail)[:500],
                         priority=95 if severity == "critical" else 85 if severity == "high" else 70,
-                        idempotency_key="master-evolution-diagnostic:v1:" + stable,
+                        idempotency_key="evolution-code-diagnostic:" + stable,
                         required_capabilities=["code_diagnostics", "code_repair_proposal"],
                         requires_approval=False,
                         payload={
@@ -167,7 +169,9 @@ def review_evolution_handoff(packet: dict) -> dict:
                 requested_by=MASTER_CONTROL_AI_ID,
                 priority=95 if severity == "critical" else 85 if severity == "high" else 70,
                 source="specialist_module",
-                idempotency_key="master-evolution-librarian:v1:" + finding_key,
+                idempotency_key="program-evolution-librarian:" + hashlib.sha256(
+                    (category + "|" + title).encode("utf-8")
+                ).hexdigest(),
                 requires_approval=False,
             )
             queued = json.loads(json.dumps(queued, default=str))
