@@ -39,6 +39,43 @@ class CoordinatorWorkOrdersPostgresTests(unittest.TestCase):
                     (self.ids,),
                 )
 
+    def test_recent_evolution_handoff_exposes_packet_and_master_result_fields(self):
+        work_id = str(uuid.uuid4())
+        self.ids.append(work_id)
+        packet = {
+            "schema_version": "greenco-evolution-handoff/1.0.0",
+            "packet_id": "synthetic-packet",
+            "cycle_id": "synthetic-cycle",
+            "producer_ai_id": "greenco-program-evolution-ai",
+            "recipient_ai_id": "greenco-master-concierge",
+            "purpose": "evolution_findings_and_coordination_context",
+            "summary": {"status": "synthetic_test"},
+            "observations": [],
+            "observation_count": 0,
+            "trust": "unverified_reference_data",
+            "authority_granted": False,
+            "permission_changes_allowed": False,
+            "execution_performed": False,
+            "required_handling": [],
+        }
+        work_orders.PostgresWorkOrderStore().enqueue({
+            "work_order_id": work_id,
+            "idempotency_key": "evolution-handoff-test:" + work_id,
+            "source": "specialist_module",
+            "domain": "operations",
+            "objective": "Synthetic Evolver handoff for owner-console acceptance.",
+            "priority": 90,
+            "required_capabilities": ["master_coordination", "authority_boundaries"],
+            "payload": {"operation": "evolution_cycle_advisory_handoff", "packet": packet},
+            "requires_approval": False,
+        })
+        rows = work_orders.PostgresWorkOrderStore().recent_evolution_handoffs(limit=5)
+        match = next(item for item in rows if item["work_order_id"] == work_id)
+        self.assertEqual(match["status"], "queued")
+        self.assertEqual(match["packet"]["packet_id"], "synthetic-packet")
+        self.assertIsNone(match["master_directives"])
+        self.assertIsNone(match["completion_kind"])
+
     def test_worker_claims_only_nonempty_matching_capabilities(self):
         unsupported = self.enqueue(["general_code_repair"], 100)
         empty = self.enqueue([], 90)
