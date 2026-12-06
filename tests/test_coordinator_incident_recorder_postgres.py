@@ -52,11 +52,34 @@ class CoordinatorIncidentRecorderPostgresTests(unittest.TestCase):
             self.assertIn(ai_id, [item["ai_id"] for item in own_items])
 
     def test_event_sink_failure_does_not_block_specialist_dispatch(self):
-        with mock.patch.object(recorder, "_append_event", return_value="pending_local_checkpoint"):
+        with database.connection() as conn:
+            conn.execute("""
+                CREATE OR REPLACE FUNCTION test_reject_incident_event_insert()
+                RETURNS trigger AS $$
+                BEGIN
+                    RAISE EXCEPTION 'simulated event-sink outage';
+                END;
+                $$ LANGUAGE plpgsql
+            """)
+            conn.execute("""
+                CREATE TRIGGER test_reject_incident_event_insert
+                BEFORE INSERT ON greenco_critical_incident_events
+                FOR EACH ROW EXECUTE FUNCTION test_reject_incident_event_insert()
+            """)
+        try:
             result = self.activate()
-        self.assertEqual(len(result["commands"]), 6)
-        self.assertTrue(all(item["status"] == "pending" for item in result["commands"]))
-        self.assertFalse(result["uses_routine_work_order_queue"])
+            self.assertEqual(len(result["commands"]), 6)
+            self.assertEqual(result["event_log_outbox_pending"], 7)
+            self.assertFalse(result["uses_routine_work_order_queue"])
+        finally:
+            with database.connection() as conn:
+                conn.execute("DROP TRIGGER IF EXISTS test_reject_incident_event_insert ON greenco_critical_incident_events")
+                conn.execute("DROP FUNCTION IF EXISTS test_reject_incident_event_insert()")
+        self.assertEqual(recorder.flush_pending_events(), 7)
+        detail = recorder.get_incident(result["incident"]["incident_id"])
+        self.assertEqual(detail["event_log_outbox_pending"], 0)
+        self.assertGreaterEqual(len(detail["events"]), 7)
+
 
     def test_activation_is_explicit_and_idempotent(self):
         key = "incident-idempotency:" + str(uuid.uuid4())
@@ -113,6 +136,7 @@ class CoordinatorIncidentRecorderPostgresTests(unittest.TestCase):
             idempotency_key="clearance-1",
         )
         self.assertFalse(clearance["executed"])
+        self.assertTrue(clearance["clearance_recorded"])
         self.assertEqual(clearance["clearance"]["mode"], "read_only")
         with self.assertRaises(recorder.IncidentRecorderError):
             recorder.issue_clearance(
@@ -166,6 +190,7 @@ class CoordinatorIncidentRecorderPostgresTests(unittest.TestCase):
             closed_by="owner@example.test",
         )
         self.assertEqual(closed["incident"]["status"], "closed")
+        self.assertEqual(closed["stand_down_event_persistence"], "durable")
         self.assertEqual(closed["incident"]["incident_type"], recorder.INCIDENT_TYPE)
 
 
