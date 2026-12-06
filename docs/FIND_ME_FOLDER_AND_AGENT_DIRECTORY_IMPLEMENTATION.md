@@ -11,6 +11,7 @@ The earlier repository work contains `docs/FIND_ME_DATABASE_AND_EMERGENCY_ACCEPT
 - `find_me/__init__.py`
 - `find_me/directory.py`
 - `find_me/profiles.py` (stable profiles for all 13 registered AIs)
+- `find_me/runtime.py` (owner-opt-in startup registration gate, invoked from `app.py`)
 - `tests/test_greenco_find_me.py` (included in CI's `test_greenco_*.py` discovery pattern)
 
 The directory package stores only stable AI identity, role, module reference, service identity, tenant scope, approved channel identifier, descriptive capabilities, availability, authenticated heartbeat, lease, revocation and audit events.
@@ -27,6 +28,10 @@ The package requires all of the following before it can connect:
 - The database must be distinct from `DATABASE_URL` and the protected shared database.
 
 No Render, production, or shared database is created, migrated, connected, or written by this development change. CI creates a separate ephemeral PostgreSQL database solely for acceptance tests; its local-only exception requires an explicit test flag and localhost host, and it cannot be used by the deployed service. Do not configure production values until the owner-designated Find Me database identity and connection scope are confirmed.
+
+## Runtime registration gate
+
+`app.py` calls the Find Me startup adapter during AI self-registration. It does nothing unless `GREENCO_FIND_ME_REGISTRATION_ENABLED=true`, the dedicated database configuration passes validation, and `RENDER_SERVICE_ID`, `GREENCO_FIND_ME_TENANT_SCOPE`, and `GREENCO_FIND_ME_APPROVED_CHANNEL_ID` are all present. If those conditions are met, it registers the 13 known identities idempotently. Registration alone does not renew a heartbeat, establish a direct channel, or prove an AI is reachable. No Find Me production environment variables have been configured by this development change.
 
 ## How the three data systems remain separate
 
@@ -64,7 +69,7 @@ Emergency procedures remain dormant by default with `EMERGENCY_PROCEDURES_INACTI
 2. Configure its dedicated secret privately; never place the DSN in source control or logs.
 3. Run schema creation, identity conflict, heartbeat, tenant-scope, lease, discovery and revocation tests against the separate ephemeral PostgreSQL CI database.
 4. Verify authenticated heartbeats, lease expiry, revocation and tenant-scoped discovery.
-5. After the owner-designated database is confirmed, connect the actual authenticated AI runtime identities to registration and heartbeat.
+5. After the owner-designated database is confirmed, connect the actual authenticated AI runtime identities to registration and heartbeat. Startup registration is now wired behind explicit owner opt-in; authenticated heartbeat renewal and challenge/acknowledgement transport remain pending.
 6. Verify direct authenticated contact and challenge-bound acknowledgement; discovery alone is not proof of reachability.
 7. Run the full worker, Librarian, Matrix, work-order, permission and regression suite on this branch.
 8. Verify the live clone only after CI passes and with explicit approval for clone deployment.
