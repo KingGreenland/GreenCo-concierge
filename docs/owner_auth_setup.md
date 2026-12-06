@@ -18,7 +18,7 @@ The production service already has OWNER_EMAILS and OWNER_SESSION_SECRET configu
 
 1. Open the OAuth 2.0 client for the GreenCo web application.
 2. Add the exact service origin to Authorized JavaScript origins if required by the client configuration.
-3. Add the exact callback URL above to Authorized redirect URIs. The path must be /auth/callback.
+3. Add the exact callback URL above to Authorized redirect URIs. The path must be /auth/callback. For the current Render services, the exact callback URLs are:\n- Production: https://greenco-concierge.onrender.com/auth/callback\n- Evolution test: https://greenco-concierge-evolution-test.onrender.com/auth/callback\nAdd both URLs to the Google OAuth client's Authorized redirect URIs if the same client is used for both services.
 4. Copy the client ID and secret directly into the corresponding Render environment variables.
 5. Set GOOGLE_REDIRECT_URI to the exact same callback URL, including scheme, host, and path.
 6. Confirm OWNER_EMAILS contains the verified Google account email that should administer the service.
