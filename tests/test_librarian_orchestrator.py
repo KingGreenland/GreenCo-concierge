@@ -151,13 +151,41 @@ class LibrarianOrchestratorTests(unittest.TestCase):
             patch.object(ai_workspace_manager, "list_pending_notes_for_librarian", return_value=[note]),
             patch.object(ai_workspace_manager, "mark_note_filed") as mark,
             patch.object(librarian.matrix, "stage_agent_note", return_value={
-                "verified": True, "status": "quarantined", "searchable": False,
+                "note_id": note["note_id"], "verified": True,
+                "status": "quarantined", "searchable": False,
             }),
         ):
             result = librarian.file_pending_agent_notes()
         self.assertTrue(result["complete"])
         self.assertEqual(result["notes_quarantined"], 1)
         mark.assert_called_once_with(note["note_id"], status="quarantined")
+
+    def test_unverified_matrix_receipt_keeps_note_in_retryable_outbox(self):
+        import ai_workspace_manager
+        note = {
+            "note_id": "00000000-0000-4000-8000-000000000125",
+            "ai_id": "greenco-librarian",
+            "workspace_id": "00000000-0000-4000-8000-000000000456",
+            "work_order_id": None, "note_type": "observation",
+            "note_text": "Keep this note durable", "evidence": {},
+        }
+        with (
+            patch.object(ai_workspace_manager, "enabled", return_value=True),
+            patch.object(ai_workspace_manager, "enqueue_existing_notes_for_librarian",
+                         side_effect=[{"pending": 1}, {"pending": 1}]),
+            patch.object(ai_workspace_manager, "list_pending_notes_for_librarian", return_value=[note]),
+            patch.object(ai_workspace_manager, "mark_note_filed") as mark,
+            patch.object(librarian.matrix, "stage_agent_note", return_value={
+                "note_id": note["note_id"], "verified": False,
+                "status": "pending_review", "searchable": False,
+            }),
+        ):
+            result = librarian.file_pending_agent_notes()
+        self.assertFalse(result["complete"])
+        self.assertEqual(result["remaining_pending"], 1)
+        self.assertEqual(result["errors"][0]["error_code"], "LibrarianRequestError")
+        self.assertEqual(mark.call_args.kwargs["status"], "retry")
+        self.assertNotEqual(mark.call_args.kwargs["status"], "filed")
 
     def test_index_worker_cannot_pass_when_agent_note_outbox_is_incomplete(self):
         with (
