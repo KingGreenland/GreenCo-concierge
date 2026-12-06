@@ -178,6 +178,33 @@ class ConciergeCoordinationAITests(unittest.TestCase):
         self.assertIn("No source write", package["specialist_findings"][1]["limitations"])
         self.assertFalse(package["authority"]["automatic_external_actions_authorized"])
 
+    def test_coordinate_request_allows_supervised_program_generation_handoff(self):
+        from unittest.mock import patch
+        from concierge_coordination_ai import coordinate_request
+        task = {
+            "handoff_type": "program_generate",
+            "title": "Safe helper",
+            "description": "Create a small safe Python helper.",
+            "language": "python",
+            "data_sensitivity": "public",
+            "provider_processing_approved": True,
+            "model_usage_cost_approved": True,
+        }
+        expected = {
+            "handoff": "program_creation_ai",
+            "result": {"status": "generated_for_review"},
+            "source_written": False,
+            "execution_enabled": False,
+            "deployment_enabled": False,
+        }
+        with patch("concierge_ai_bridge.dispatch_handoff", return_value=expected) as dispatch:
+            package = coordinate_request(self.base(specialist_tasks=[task]), persist=False)
+        dispatch.assert_called_once_with(task)
+        finding = package["specialist_findings"][-1]
+        self.assertIn("program_creation_ai", finding["specialist"])
+        self.assertIn("No source write", finding["limitations"])
+        self.assertFalse(package["authority"]["automatic_external_actions_authorized"])
+
     def test_coordinate_request_rejects_unknown_specialist_task(self):
         from concierge_coordination_ai import coordinate_request
         with self.assertRaises(CoordinationError):
