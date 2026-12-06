@@ -9,6 +9,8 @@ class ReasoningCoreTests(unittest.TestCase):
         result = core.analyze("Plan a safe test")
         self.assertEqual(result["status"], "reasoned")
         self.assertEqual(result["engine"], core.VERSION)
+        self.assertIn("cross_sector_logic", result)
+        self.assertEqual(result["cross_sector_logic"]["status"], "blueprint_created")
         self.assertFalse(result["execution_performed"])
         self.assertEqual(core.analyze("x" * 1201)["status"], "invalid")
 
