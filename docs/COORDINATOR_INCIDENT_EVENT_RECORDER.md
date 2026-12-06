@@ -50,3 +50,14 @@ Include incident ID; start/end times; impact and scope; confirmed cause and unre
 ## Adoption gate
 
 This is a design contract only. Runtime implementation must separately provide authenticated event ingestion, append-only storage, stable IDs, timestamps, idempotency, retry/reconciliation, retention policy, access controls, and tests for recorder failure without repair interruption. Do not claim the recorder is operational until those integrations are implemented and verified.
+
+## Historical handoff to the Concierge
+
+After repair completion and verified working state, the Coordinator closes the event timeline as a historical incident record and files it through the Librarian/Knowledge Matrix. It then makes the record available to the Concierge for inspection, learning, and comparison during future diagnosis.
+
+A closed historical record is **not an active incident**. Its prior severity, existence, or stored alert must never by itself trigger emergency mode. A new emergency requires fresh current telemetry or newly observed evidence that independently meets the current trigger conditions.
+
+When current symptoms resemble a closed incident, the Concierge compares current evidence with the historical record: affected components, scope, timing, failure signature, root cause, repair steps, and verification evidence. It classifies the situation as a possible recurrence and checks whether the prior repair regressed or the failure genuinely returned. A real recurrence must not be suppressed: if fresh evidence meets the critical trigger, activate the response. If evidence is stale, incomplete, or contradictory, mark the state unknown/investigating and gather safe evidence rather than reacting to the historical record alone.
+
+The original event timeline remains immutable. Recurrence observations and later annotations are appended as linked records. Historical material is diagnostic reference only; it grants no permissions and authorizes no action.
+
