@@ -73,6 +73,25 @@ class WorkerRoutingTests(unittest.TestCase):
         self.assertEqual(sum(assignments), 1)
         self.assertLessEqual(worker.active_tasks, worker.max_concurrency)
 
+    def test_two_projects_route_to_distinct_available_workers(self):
+        workers = [
+            self.worker("worker-python", caps=("python",), maximum=1),
+            self.worker("worker-research", caps=("research",), maximum=1),
+        ]
+        project_tasks = [
+            ("project-alpha", "task-alpha", ["python"]),
+            ("project-beta", "task-beta", ["research"]),
+        ]
+        assignments = {}
+        for project_id, task_id, required in project_tasks:
+            selected = choose_worker(workers, "greenco", required)
+            self.assertIsNotNone(selected)
+            assignments[task_id] = (project_id, selected.worker_id)
+            object.__setattr__(selected, "active_tasks", selected.active_tasks + 1)
+        self.assertEqual(assignments["task-alpha"], ("project-alpha", "worker-python"))
+        self.assertEqual(assignments["task-beta"], ("project-beta", "worker-research"))
+        self.assertEqual(len({value[1] for value in assignments.values()}), 2)
+
     def test_independent_projects_keep_tenant_scopes_separate(self):
         workers = [
             self.worker("greenco-worker", tenant="greenco"),
