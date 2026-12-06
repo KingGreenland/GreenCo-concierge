@@ -653,7 +653,7 @@ def run_cycle() -> dict:
             summary["observation_ids"] = [x["observation_id"] for x in recorded]
             conn.execute("""
                 UPDATE greenco_program_evolution_cycles
-                SET state='completed', completed_at=NOW(), summary=%s::jsonb
+                SET state='running', summary=%s::jsonb
                 WHERE cycle_id=%s::uuid
             """, (json.dumps(summary, default=str), cycle_id))
         except Exception as exc:
@@ -726,7 +726,9 @@ def run_cycle() -> dict:
     try:
         with database.connection() as conn:
             conn.execute(
-                "UPDATE greenco_program_evolution_cycles SET summary=%s::jsonb WHERE cycle_id=%s::uuid",
+                """UPDATE greenco_program_evolution_cycles
+                   SET state='completed', completed_at=NOW(), summary=%s::jsonb
+                   WHERE cycle_id=%s::uuid""",
                 (json.dumps(summary, default=str), cycle_id),
             )
     except Exception as exc:
