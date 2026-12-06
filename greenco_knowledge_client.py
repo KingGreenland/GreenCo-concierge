@@ -182,12 +182,21 @@ def context_for_module(domain: str, task: str, *, payload: dict[str, Any] | None
     for item in rows[:limit]:
         if not isinstance(item, dict):
             continue
+        matched_terms = item.get("matched_terms", [])
         bounded.append({
             "title": str(item.get("title") or "Untitled reference")[:240],
             "source": str(item.get("source") or item.get("source_id") or "")[:500],
             "excerpt": str(item.get("excerpt") or "")[:1200],
             "score": item.get("score"),
             "authority_level": str(item.get("authority_level") or "")[:80] or None,
+            "source_id": str(item.get("source_id") or "")[:160] or None,
+            "chunk_id": str(item.get("chunk_id") or "")[:160] or None,
+            "publisher": str(item.get("publisher") or "")[:240] or None,
+            "jurisdiction_code": str(item.get("jurisdiction_code") or "")[:40] or None,
+            "version": str(item.get("version") or "")[:80] or None,
+            "retrieved_at": str(item.get("retrieved_at") or "")[:80] or None,
+            "matched_terms": [str(term)[:80] for term in matched_terms[:10]]
+                if isinstance(matched_terms, list) else [],
         })
     return _sign_context({
         "ai_id": expected_ai_id[:120],
