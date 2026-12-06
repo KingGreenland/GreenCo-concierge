@@ -8,6 +8,7 @@ from __future__ import annotations
 import hashlib
 import json
 from concurrent.futures import ThreadPoolExecutor
+import threading
 import os
 import time
 import uuid
@@ -21,6 +22,7 @@ MAX_PAYLOAD_BYTES = 64_000
 DEFAULT_LEASE_SECONDS = 180
 DEFAULT_MAX_ATTEMPTS = 6
 MAX_RETRY_SECONDS = 1800
+WORK_ORDER_HEARTBEAT_INTERVAL_SECONDS = 30
 
 
 class WorkOrderError(ValueError):
@@ -102,6 +104,34 @@ def initialize() -> None:
             )
         """)
         conn.execute("CREATE INDEX IF NOT EXISTS concierge_work_order_approval_audit_idx ON concierge_work_order_approval_audit (work_order_id, created_at DESC)")
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS concierge_coordinator_runtime_state (
+                worker_id VARCHAR(180) PRIMARY KEY,
+                service_id VARCHAR(120) NOT NULL,
+                instance_id VARCHAR(120),
+                state VARCHAR(16) NOT NULL DEFAULT 'running'
+                    CHECK (state IN ('running','paused','stopped')),
+                started_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                last_heartbeat_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                last_checkpoint_at TIMESTAMPTZ,
+                last_work_order_id UUID REFERENCES concierge_work_orders(work_order_id) ON DELETE SET NULL,
+                last_error_code VARCHAR(80),
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            )
+        """)
+        conn.execute("CREATE INDEX IF NOT EXISTS concierge_coordinator_runtime_service_idx ON concierge_coordinator_runtime_state (service_id, last_heartbeat_at DESC)")
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS concierge_coordinator_runtime_events (
+                event_id BIGSERIAL PRIMARY KEY,
+                worker_id VARCHAR(180) NOT NULL,
+                service_id VARCHAR(120) NOT NULL,
+                event_type VARCHAR(32) NOT NULL,
+                work_order_id UUID REFERENCES concierge_work_orders(work_order_id) ON DELETE SET NULL,
+                details JSONB NOT NULL DEFAULT '{}'::jsonb,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            )
+        """)
+        conn.execute("CREATE INDEX IF NOT EXISTS concierge_coordinator_runtime_events_idx ON concierge_coordinator_runtime_events (service_id, created_at DESC)")
         conn.execute("""
             CREATE TABLE IF NOT EXISTS concierge_coordinator_training_examples (
                 example_id BIGSERIAL PRIMARY KEY,
@@ -268,6 +298,11 @@ class PostgresWorkOrderStore:
                 WHERE work_order_id=%s::uuid AND status='processing' AND lease_owner=%s
                 RETURNING work_order_id
             """, (json.dumps(result), evidence, _uuid(work_order_id), worker_id)).fetchone()
+            if row is not None:
+                self._record_runtime_checkpoint(
+                    conn, worker_id, _uuid(work_order_id), "work_order_completed",
+                    {"status": "completed", "evidence_ref": evidence},
+                )
         return row is not None
 
     def fail(self, work_order_id: str, worker_id: str, attempts: int, max_attempts: int, error_code: str) -> str:
@@ -282,7 +317,176 @@ class PostgresWorkOrderStore:
                 RETURNING status
             """, (status, delay, _clean_text(error_code, "error_code", 80),
                   _uuid(work_order_id), worker_id)).fetchone()
+            if row is not None:
+                self._record_runtime_checkpoint(
+                    conn, worker_id, _uuid(work_order_id),
+                    "work_order_dead_lettered" if row["status"] == "dead_letter" else "work_order_retried",
+                    {"status": row["status"], "error_code": error_code, "retry_delay_seconds": delay},
+                )
         return row["status"] if row else "lease_lost"
+
+    def start_worker(self, worker_id: str, service_id: str, instance_id: str | None = None,
+                    stale_after_seconds: int = 180) -> dict:
+        worker = _clean_text(worker_id, "worker_id", 180)
+        service = _clean_text(service_id, "service_id", 120)
+        instance = _clean_text(instance_id or "", "instance_id", 120, required=False)
+        if isinstance(stale_after_seconds, bool) or not isinstance(stale_after_seconds, int) or not 30 <= stale_after_seconds <= 3600:
+            raise WorkOrderError("stale_after_seconds must be between 30 and 3600.")
+        with database.connection() as conn:
+            stale = conn.execute("""
+                UPDATE concierge_coordinator_runtime_state
+                SET state='paused', updated_at=NOW()
+                WHERE service_id=%s AND worker_id<>%s AND state='running'
+                  AND last_heartbeat_at < NOW()-(%s * INTERVAL '1 second')
+                RETURNING worker_id, last_work_order_id::text AS last_work_order_id,
+                          last_checkpoint_at, last_heartbeat_at
+            """, (service, worker, stale_after_seconds)).fetchall()
+            for previous in stale:
+                conn.execute("""
+                    INSERT INTO concierge_coordinator_runtime_events
+                        (worker_id, service_id, event_type, work_order_id, details)
+                    VALUES (%s, %s, 'worker_interrupted', %s::uuid, %s::jsonb)
+                """, (
+                    previous["worker_id"], service, previous["last_work_order_id"],
+                    json.dumps({
+                        "reason": "heartbeat_expired",
+                        "last_checkpoint_at": str(previous["last_checkpoint_at"]) if previous["last_checkpoint_at"] else None,
+                        "last_heartbeat_at": str(previous["last_heartbeat_at"]) if previous["last_heartbeat_at"] else None,
+                        "resume_policy": "unfinished work orders return to the retry queue after their lease expires",
+                    }),
+                ))
+            conn.execute("""
+                INSERT INTO concierge_coordinator_runtime_state
+                    (worker_id, service_id, instance_id, state, started_at, last_heartbeat_at,
+                     last_error_code, updated_at)
+                VALUES (%s, %s, %s, 'running', NOW(), NOW(), NULL, NOW())
+                ON CONFLICT (worker_id) DO UPDATE SET
+                    instance_id=EXCLUDED.instance_id, state='running',
+                    last_heartbeat_at=NOW(), last_error_code=NULL, updated_at=NOW()
+            """, (worker, service, instance or None))
+            event_type = "worker_resumed" if stale else "worker_started"
+            conn.execute("""
+                INSERT INTO concierge_coordinator_runtime_events
+                    (worker_id, service_id, event_type, details)
+                VALUES (%s, %s, %s, %s::jsonb)
+            """, (worker, service, event_type, json.dumps({
+                "recovered_stale_workers": [item["worker_id"] for item in stale],
+                "recovered_worker_count": len(stale),
+            })))
+        return {"worker_id": worker, "service_id": service, "state": "running",
+                "recovered_worker_count": len(stale)}
+
+    def heartbeat_worker(self, worker_id: str) -> bool:
+        worker = _clean_text(worker_id, "worker_id", 180)
+        with database.connection() as conn:
+            row = conn.execute("""
+                UPDATE concierge_coordinator_runtime_state
+                SET state='running', last_heartbeat_at=NOW(), updated_at=NOW()
+                WHERE worker_id=%s
+                RETURNING worker_id
+            """, (worker,)).fetchone()
+        return row is not None
+
+    def mark_stale_workers(self, service_id: str, current_worker_id: str,
+                           stale_after_seconds: int = 90) -> int:
+        service = _clean_text(service_id, "service_id", 120)
+        current = _clean_text(current_worker_id, "current_worker_id", 180)
+        if isinstance(stale_after_seconds, bool) or not isinstance(stale_after_seconds, int) or not 30 <= stale_after_seconds <= 3600:
+            raise WorkOrderError("stale_after_seconds must be between 30 and 3600.")
+        with database.connection() as conn:
+            stale = conn.execute("""
+                UPDATE concierge_coordinator_runtime_state
+                SET state='paused', updated_at=NOW()
+                WHERE service_id=%s AND worker_id<>%s AND state='running'
+                  AND last_heartbeat_at < NOW()-(%s * INTERVAL '1 second')
+                RETURNING worker_id, last_work_order_id::text AS last_work_order_id,
+                          last_checkpoint_at, last_heartbeat_at
+            """, (service, current, stale_after_seconds)).fetchall()
+            for previous in stale:
+                conn.execute("""
+                    INSERT INTO concierge_coordinator_runtime_events
+                        (worker_id, service_id, event_type, work_order_id, details)
+                    VALUES (%s, %s, 'worker_interrupted', %s::uuid, %s::jsonb)
+                """, (
+                    previous["worker_id"], service, previous["last_work_order_id"],
+                    json.dumps({
+                        "reason": "heartbeat_expired",
+                        "last_checkpoint_at": str(previous["last_checkpoint_at"]) if previous["last_checkpoint_at"] else None,
+                        "last_heartbeat_at": str(previous["last_heartbeat_at"]) if previous["last_heartbeat_at"] else None,
+                        "resume_policy": "unfinished work orders return to the retry queue after their lease expires",
+                    }),
+                ))
+        return len(stale)
+
+    def record_worker_error(self, worker_id: str, service_id: str, error_code: str) -> None:
+        worker = _clean_text(worker_id, "worker_id", 180)
+        service = _clean_text(service_id, "service_id", 120)
+        error = _clean_text(error_code, "error_code", 80)
+        with database.connection() as conn:
+            conn.execute("""
+                UPDATE concierge_coordinator_runtime_state
+                SET last_error_code=%s, updated_at=NOW()
+                WHERE worker_id=%s
+            """, (error, worker))
+            conn.execute("""
+                INSERT INTO concierge_coordinator_runtime_events
+                    (worker_id, service_id, event_type, details)
+                VALUES (%s, %s, 'worker_error', %s::jsonb)
+            """, (worker, service, json.dumps({"error_code": error})))
+
+    @staticmethod
+    def _record_runtime_checkpoint(conn, worker_id: str, work_order_id: str,
+                                   event_type: str, details: dict) -> None:
+        conn.execute("""
+            UPDATE concierge_coordinator_runtime_state
+            SET last_work_order_id=%s::uuid, last_checkpoint_at=NOW(),
+                last_heartbeat_at=NOW(), updated_at=NOW()
+            WHERE worker_id=%s
+        """, (work_order_id, worker_id))
+        conn.execute("""
+            INSERT INTO concierge_coordinator_runtime_events
+                (worker_id, service_id, event_type, work_order_id, details)
+            SELECT %s, service_id, %s, %s::uuid, %s::jsonb
+            FROM concierge_coordinator_runtime_state WHERE worker_id=%s
+        """, (worker_id, event_type, work_order_id, json.dumps(details), worker_id))
+
+    def runtime_status(self, stale_after_seconds: int = 90, service_id: str | None = None) -> dict:
+        if isinstance(stale_after_seconds, bool) or not isinstance(stale_after_seconds, int) or not 30 <= stale_after_seconds <= 3600:
+            raise WorkOrderError("stale_after_seconds must be between 30 and 3600.")
+        service = _clean_text(service_id, "service_id", 120, required=False) if service_id else None
+        with database.connection() as conn:
+            row = conn.execute("""
+                SELECT worker_id, service_id, instance_id, state,
+                       EXTRACT(EPOCH FROM (NOW()-last_heartbeat_at)) AS heartbeat_age_seconds,
+                       last_heartbeat_at, last_checkpoint_at,
+                       last_work_order_id::text AS last_work_order_id, last_error_code,
+                       CASE WHEN state='running'
+                                  AND last_heartbeat_at < NOW()-(%s * INTERVAL '1 second')
+                            THEN 'paused' ELSE state END AS effective_state
+                FROM concierge_coordinator_runtime_state
+                WHERE (%s::text IS NULL OR service_id=%s)
+                ORDER BY last_heartbeat_at DESC LIMIT 1
+            """, (stale_after_seconds, service, service)).fetchone()
+        if not row:
+            return {"state": "not_started", "worker_id": None, "last_checkpoint_at": None}
+        result = dict(row)
+        result["state"] = result.pop("effective_state")
+        result["heartbeat_age_seconds"] = float(result["heartbeat_age_seconds"] or 0)
+        return result
+
+    def runtime_events(self, limit: int = 20, service_id: str | None = None) -> list[dict]:
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 100:
+            raise WorkOrderError("limit must be between 1 and 100.")
+        service = _clean_text(service_id, "service_id", 120, required=False) if service_id else None
+        with database.connection() as conn:
+            rows = conn.execute("""
+                SELECT event_id, worker_id, service_id, event_type,
+                       work_order_id::text AS work_order_id, details, created_at
+                FROM concierge_coordinator_runtime_events
+                WHERE (%s::text IS NULL OR service_id=%s)
+                ORDER BY created_at DESC LIMIT %s
+            """, (service, service, limit)).fetchall()
+        return [dict(row) for row in rows]
 
     def metrics(self) -> dict:
         with database.connection() as conn:
@@ -334,42 +538,61 @@ class CoordinatorWorker:
             final = self.store.fail(job["work_order_id"], self.worker_id, job["attempts"], job["max_attempts"], "adapter_unavailable")
             stats["dead_lettered" if final == "dead_letter" else "retried"] += 1
             return stats
-        try:
-            # Adapter must return a structured evidence-bearing result; no shell/eval path exists.
-            result = handler(dict(job))
-            if not isinstance(result, dict) or result.get("verified") is not True:
-                raise WorkOrderError("Adapter did not return a verified structured result.")
-            # Every non-knowledge work-order completion schedules an
-            # asynchronous Librarian evidence draw. The task worker never waits
-            # on retrieval or research; the idempotent knowledge job owns that work.
-            if job["domain"] != "knowledge":
+
+        stop_heartbeat = threading.Event()
+
+        def renew_lease():
+            while not stop_heartbeat.wait(WORK_ORDER_HEARTBEAT_INTERVAL_SECONDS):
                 try:
-                    payload = job.get("payload") if isinstance(job.get("payload"), dict) else {}
-                    ai_id = payload.get("ai_id", "greenco-master-concierge")
-                    librarian_job = enqueue_work_order(
-                        source="specialist_module", domain="knowledge",
-                        objective="Librarian completion evidence draw: " + job.get("objective", "completed work order")[:430],
-                        priority=50,
-                        idempotency_key="task-knowledge-draw:" + job["work_order_id"],
-                        required_capabilities=["knowledge_matrix_index", "knowledge_retrieval", "research_task_intake"],
-                        requires_approval=False,
-                        payload={
-                            "operation": "completion_draw",
-                            "ai_id": ai_id,
-                            "task": job.get("objective", "completed work order"),
-                        },
-                    )
-                    result["knowledge_draw_work_order"] = librarian_job
-                except Exception as exc:
-                    result["knowledge_draw_work_order"] = {
-                        "status": "queue_failed", "error_code": type(exc).__name__,
-                    }
-            if self.store.complete(job["work_order_id"], self.worker_id, result):
-                stats["completed"] = 1
-        except Exception as exc:
-            code = "adapter_error_" + hashlib.sha256(type(exc).__name__.encode()).hexdigest()[:12]
-            final = self.store.fail(job["work_order_id"], self.worker_id, job["attempts"], job["max_attempts"], code)
-            stats["dead_lettered" if final == "dead_letter" else "retried"] += 1
+                    if not self.store.heartbeat(job["work_order_id"], self.worker_id):
+                        return
+                except Exception:
+                    # A transient heartbeat failure must not leak secrets or stop
+                    # the adapter; the durable lease still bounds recovery.
+                    return
+
+        heartbeat_thread = threading.Thread(target=renew_lease, name="work-order-lease-heartbeat", daemon=True)
+        heartbeat_thread.start()
+        try:
+            try:
+                # Adapter must return a structured evidence-bearing result; no shell/eval path exists.
+                result = handler(dict(job))
+                if not isinstance(result, dict) or result.get("verified") is not True:
+                    raise WorkOrderError("Adapter did not return a verified structured result.")
+                # Every non-knowledge work-order completion schedules an
+                # asynchronous Librarian evidence draw. The task worker never waits
+                # on retrieval or research; the idempotent knowledge job owns that work.
+                if job["domain"] != "knowledge":
+                    try:
+                        payload = job.get("payload") if isinstance(job.get("payload"), dict) else {}
+                        ai_id = payload.get("ai_id", "greenco-master-concierge")
+                        librarian_job = enqueue_work_order(
+                            source="specialist_module", domain="knowledge",
+                            objective="Librarian completion evidence draw: " + job.get("objective", "completed work order")[:430],
+                            priority=50,
+                            idempotency_key="task-knowledge-draw:" + job["work_order_id"],
+                            required_capabilities=["knowledge_matrix_index", "knowledge_retrieval", "research_task_intake"],
+                            requires_approval=False,
+                            payload={
+                                "operation": "completion_draw",
+                                "ai_id": ai_id,
+                                "task": job.get("objective", "completed work order"),
+                            },
+                        )
+                        result["knowledge_draw_work_order"] = librarian_job
+                    except Exception as exc:
+                        result["knowledge_draw_work_order"] = {
+                            "status": "queue_failed", "error_code": type(exc).__name__,
+                        }
+                if self.store.complete(job["work_order_id"], self.worker_id, result):
+                    stats["completed"] = 1
+            except Exception as exc:
+                code = "adapter_error_" + hashlib.sha256(type(exc).__name__.encode()).hexdigest()[:12]
+                final = self.store.fail(job["work_order_id"], self.worker_id, job["attempts"], job["max_attempts"], code)
+                stats["dead_lettered" if final == "dead_letter" else "retried"] += 1
+        finally:
+            stop_heartbeat.set()
+            heartbeat_thread.join(timeout=1)
         return stats
 
     def run_once(self, batch_size: int = 10) -> dict:

@@ -89,15 +89,38 @@ def coordinator_worker_control_status():
 
 def coordinator_worker_loop():
     worker = None
+    service_id = os.environ.get("RENDER_SERVICE_ID") or os.environ.get("RENDER_SERVICE_NAME") or "greenco-local"
+    instance_id = os.environ.get("RENDER_INSTANCE_ID") or str(os.getpid())
+    worker_id = (service_id + ":" + instance_id + ":" + str(os.getpid()))[:180]
+    heartbeat_started = False
+    heartbeat_stop = threading.Event()
     while True:
         if not _COORDINATOR_WORKER_ENABLED.wait(timeout=1):
             continue
         try:
             if worker is None:
+                coordinator_work_orders.initialize()
                 worker = coordinator_work_orders.CoordinatorWorker(
-                    adapters=coordinator_work_orders.build_default_adapters()
+                    adapters=coordinator_work_orders.build_default_adapters(),
+                    worker_id=worker_id,
                 )
-            coordinator_work_orders.initialize()
+                runtime_start = worker.store.start_worker(worker_id, service_id, instance_id)
+                print("GreenCo coordinator runtime monitor started: " + json.dumps(runtime_start, default=str))
+                if not heartbeat_started:
+                    def runtime_heartbeat():
+                        while not heartbeat_stop.wait(60):
+                            try:
+                                if not worker.store.heartbeat_worker(worker_id):
+                                    print("Coordinator runtime heartbeat lost its worker record")
+                                worker.store.mark_stale_workers(service_id, worker_id)
+                            except Exception as heartbeat_error:
+                                print("Coordinator runtime heartbeat failed: " + type(heartbeat_error).__name__)
+                    threading.Thread(
+                        target=runtime_heartbeat,
+                        name="coordinator-runtime-heartbeat",
+                        daemon=True,
+                    ).start()
+                    heartbeat_started = True
             if os.environ.get("GREENCO_COORDINATOR_TRAINING_ENABLED", "").strip().lower() == "true":
                 import coordinator_training
                 order = coordinator_training.seed_baseline_training_order()
@@ -105,6 +128,11 @@ def coordinator_worker_loop():
             worker.run_once()
         except Exception as exc:
             print("Coordinator worker cycle failed: " + type(exc).__name__)
+            if worker is not None:
+                try:
+                    worker.store.record_worker_error(worker_id, service_id, type(exc).__name__)
+                except Exception:
+                    pass
         time.sleep(10)
 
 def register_runtime_ai_status():
@@ -488,7 +516,8 @@ class Handler(BaseHTTPRequestHandler):
         return hmac.compare_digest(supplied[7:], configured)
 
     def do_GET(self):
-        path = urlparse(self.path).path.rstrip("/") or "/"
+        parsed = urlparse(self.path)
+        path = parsed.path.rstrip("/") or "/"
         if path == "/api/admin/ai-status":
             if not self.same_origin_request():
                 self.json_response(403, {"error": "Cross-origin request rejected"})
@@ -1374,13 +1403,17 @@ class Handler(BaseHTTPRequestHandler):
                         "in_process_poller_enabled_by_environment": _COORDINATOR_WORKER_ENABLED.is_set(),
                     },
                     "coordinator_control": coordinator_worker_control_status(),
+                    "runtime_monitor": {"state": "not_configured", "last_checkpoint_at": None},
+                    "recent_runtime_events": [],
                     "federation_worker": central_federation_worker.capability_report(),
                     "queue_error": "Coordinator work-order database is not configured",
                 })
             else:
                 try:
                     coordinator_work_orders.initialize()
-                    metrics = coordinator_work_orders.PostgresWorkOrderStore().metrics()
+                    store = coordinator_work_orders.PostgresWorkOrderStore()
+                    metrics = store.metrics()
+                    runtime_service_id = os.environ.get("RENDER_SERVICE_ID") or os.environ.get("RENDER_SERVICE_NAME")
                     self.json_response(200, {
                         "queue": metrics,
                         "persistence": "postgres",
@@ -1389,6 +1422,8 @@ class Handler(BaseHTTPRequestHandler):
                             "in_process_poller_enabled_by_environment": _COORDINATOR_WORKER_ENABLED.is_set(),
                         },
                         "coordinator_control": coordinator_worker_control_status(),
+                        "runtime_monitor": store.runtime_status(service_id=runtime_service_id),
+                        "recent_runtime_events": store.runtime_events(limit=20, service_id=runtime_service_id),
                         "federation_worker": central_federation_worker.capability_report(),
                     })
                 except Exception:
