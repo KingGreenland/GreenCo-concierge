@@ -7,7 +7,9 @@ It never silently edits, runs, publishes, or deploys a program.
 from __future__ import annotations
 
 import ast
+import io
 import re
+import tokenize
 from datetime import datetime, timezone
 
 MAX_SOURCE_CHARS = 100_000
@@ -49,7 +51,17 @@ def _python_findings(source):
     for node in ast.walk(tree):
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
             body = node.body
-            if len(body) == 1 and isinstance(body[0], ast.Pass):
+            exception_class = isinstance(node, ast.ClassDef) and any(
+                (isinstance(base, ast.Name) and (
+                    base.id in {"BaseException", "Exception"} or
+                    base.id.endswith(("Error", "Exception"))
+                )) or (
+                    isinstance(base, ast.Attribute) and
+                    base.attr.endswith(("Error", "Exception"))
+                )
+                for base in node.bases
+            )
+            if len(body) == 1 and isinstance(body[0], ast.Pass) and not exception_class:
                 findings.append({
                     "code": "EMPTY_IMPLEMENTATION", "severity": "medium",
                     "message": "Declaration '" + node.name + "' contains only pass.",
@@ -63,14 +75,19 @@ def _python_findings(source):
                 "line": getattr(node, "lineno", None),
                 "repair": "Replace dynamic evaluation with explicit parsing and allowlisted operations."
             })
-    for line_no, line in enumerate(source.splitlines(), 1):
-        if re.search(r"\b(TODO|FIXME|XXX)\b", line, re.I):
-            findings.append({
-                "code": "UNRESOLVED_MARKER", "severity": "low",
-                "message": "Unresolved development marker remains in source.",
-                "line": line_no,
-                "repair": "Resolve the marker or document it as a deliberately deferred item."
-            })
+    try:
+        comment_tokens = tokenize.generate_tokens(io.StringIO(source).readline)
+        for token in comment_tokens:
+            if token.type == tokenize.COMMENT and re.search(r"\b(TODO|FIXME|XXX)\b", token.string, re.I):
+                findings.append({
+                    "code": "UNRESOLVED_MARKER", "severity": "low",
+                    "message": "Unresolved development marker remains in a source comment.",
+                    "line": token.start[0],
+                    "repair": "Resolve the marker or document it as a deliberately deferred item."
+                })
+    except (tokenize.TokenError, IndentationError):
+        # ast.parse already reports syntax errors; comment scanning must not mask that result.
+        pass
     return findings
 
 
@@ -177,8 +194,7 @@ def review_source(payload):
         "source_language": language,
         "source_title": title,
         "artifact_id": artifact_id or None,
-        "project_context": project_context,
-        "file_manifest": safe_manifest,
+        "project_context": project_context,        "file_manifest": safe_manifest,
         "findings": findings,
         "instructions": repair_instructions,
         "constraints": [
@@ -189,7 +205,7 @@ def review_source(payload):
             "Run only allowlisted validation and tests in the isolated maintenance workspace; never publish or deploy production.",
             "Include regression tests and explain each repair."
         ],
-        "requires_human_review": False,
+        "requires_human_review": True,
         "machine_validation_required": True,
         "execution_authorized": False,
         "deployment_authorized": False,
@@ -241,7 +257,7 @@ def review_source(payload):
         ],
         "controls": {
             "source_modified": False, "execution": False, "deployment": False,
-            "external_provider_calls": False, "human_review_required": False,
+            "external_provider_calls": False, "human_review_required": True,
             "machine_validation_required": True
         },
     }
