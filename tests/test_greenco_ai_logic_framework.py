@@ -28,6 +28,23 @@ class UniversalAILogicFrameworkTests(unittest.TestCase):
         self.assertEqual(contract["role_profile"]["role"], "Temporary Research Worker")
         self.assertIn("self_grant_permissions", contract["role_profile"]["must_not"])
 
+    def test_entry_point_decorator_attaches_contract_to_structured_results(self):
+        @framework.with_operating_contract("greenco-reasoning-core")
+        def sample():
+            return {"status": "planned"}
+
+        result = sample()
+        self.assertEqual(result["status"], "planned")
+        self.assertEqual(result["operating_contract"]["ai_id"], "greenco-reasoning-core")
+        self.assertEqual(len(result["operating_contract"]["universal_stages"]), 12)
+
+    def test_entry_point_decorator_preserves_non_mapping_results(self):
+        @framework.with_operating_contract("greenco-librarian")
+        def sample():
+            return "unchanged"
+
+        self.assertEqual(sample(), "unchanged")
+
     def test_contract_is_detached_from_global_profile(self):
         contract = framework.build_operating_contract("greenco-master-concierge")
         contract["role_profile"]["focus"].append("unapproved")
