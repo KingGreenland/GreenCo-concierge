@@ -108,6 +108,8 @@ class LibrarianOrchestratorTests(unittest.TestCase):
         )
         self.assertEqual(create_or_get.call_count, 2)
         self.assertEqual(result["subjects_registered"], 2)
+        self.assertFalse(result["knowledge_stored"])
+        self.assertEqual(result["storage_state"], "pending_indexing")
         self.assertFalse(result["research_tasks"][0]["created"])
         self.assertEqual(result["index_work_order"]["work_order_id"], "index-1")
         self.assertEqual(enqueue.call_args.args, ())
