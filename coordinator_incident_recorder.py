@@ -308,6 +308,63 @@ def flush_pending_events(limit: int = 100) -> int:
     return moved
 
 
+def _append_event(conn, incident_id: str, event_type: str, actor_id: str,
+                  actor_role: str, payload: dict, idempotency_key: str,
+                  target_ai_id: str | None = None, target_role: str | None = None) -> str:
+    """Use a savepoint so timeline sink errors never roll back specialist commands."""
+    event_id = str(uuid.uuid4())
+    values = (event_id,incident_id,idempotency_key,event_type,actor_id,
+              actor_role,target_ai_id,target_role,_json(payload))
+    try:
+        conn.execute("SAVEPOINT greenco_incident_event_write")
+        try:
+            conn.execute("""
+                INSERT INTO greenco_critical_incident_events (
+                    event_id,incident_id,idempotency_key,event_type,actor_id,
+                    actor_role,target_ai_id,target_role,payload
+                ) VALUES (%s::uuid,%s::uuid,%s,%s,%s,%s,%s,%s,%s::jsonb)
+                ON CONFLICT (incident_id,idempotency_key) DO NOTHING
+            """, values)
+            conn.execute("RELEASE SAVEPOINT greenco_incident_event_write")
+            return "durable"
+        except Exception:
+            conn.execute("ROLLBACK TO SAVEPOINT greenco_incident_event_write")
+            try:
+                conn.execute("""
+                    INSERT INTO greenco_incident_event_outbox (
+                        event_id,incident_id,idempotency_key,event_type,actor_id,
+                        actor_role,target_ai_id,target_role,payload
+                    ) VALUES (%s::uuid,%s::uuid,%s,%s,%s,%s,%s,%s,%s::jsonb)
+                    ON CONFLICT (incident_id,idempotency_key) DO NOTHING
+                """, values)
+                conn.execute("RELEASE SAVEPOINT greenco_incident_event_write")
+                return "pending_outbox"
+            except Exception:
+                conn.execute("ROLLBACK TO SAVEPOINT greenco_incident_event_write")
+                conn.execute("RELEASE SAVEPOINT greenco_incident_event_write")
+                with _LOCAL_EVENT_LOCK:
+                    if len(_LOCAL_EVENT_CHECKPOINTS) < _MAX_LOCAL_EVENT_CHECKPOINTS:
+                        _LOCAL_EVENT_CHECKPOINTS.append({
+                            "event_id":event_id,"incident_id":incident_id,
+                            "idempotency_key":idempotency_key,"event_type":event_type,
+                            "actor_id":actor_id,"actor_role":actor_role,
+                            "target_ai_id":target_ai_id,"target_role":target_role,
+                            "payload":payload,"recorded_at":"local-checkpoint",
+                        })
+                return "pending_local_checkpoint"
+    except Exception:
+        with _LOCAL_EVENT_LOCK:
+            if len(_LOCAL_EVENT_CHECKPOINTS) < _MAX_LOCAL_EVENT_CHECKPOINTS:
+                _LOCAL_EVENT_CHECKPOINTS.append({
+                    "event_id":event_id,"incident_id":incident_id,
+                    "idempotency_key":idempotency_key,"event_type":event_type,
+                    "actor_id":actor_id,"actor_role":actor_role,
+                    "target_ai_id":target_ai_id,"target_role":target_role,
+                    "payload":payload,"recorded_at":"local-checkpoint",
+                })
+        return "pending_local_checkpoint"
+
+
 def activate_critical_incident(*, title: str, scope: dict, evidence_refs: list,
                                declared_by: str, idempotency_key: str,
                                confirmation: str, severity: str = "critical") -> dict:
@@ -563,10 +620,23 @@ def get_incident(incident_id: str) -> dict | None:
             SELECT event_id::text AS event_id,idempotency_key,event_type,actor_id,
                    actor_role,target_ai_id,target_role,payload,recorded_at
             FROM greenco_critical_incident_events
-            WHERE incident_id=%s::uuid ORDER BY recorded_at,event_id
-        """, (incident_id,)).fetchall()
+            WHERE incident_id=%s::uuid
+            UNION ALL
+            SELECT event_id::text AS event_id,idempotency_key,event_type,actor_id,
+                   actor_role,target_ai_id,target_role,payload,created_at AS recorded_at
+            FROM greenco_incident_event_outbox
+            WHERE incident_id=%s::uuid
+            ORDER BY recorded_at,event_id
+        """, (incident_id,incident_id)).fetchall()
+    local_events = [x for x in _LOCAL_EVENT_CHECKPOINTS if x["incident_id"] == incident_id]
+    try:
+        flush_pending_events()
+    except Exception:
+        pass
     return {"incident":dict(incident),"commands":[dict(x) for x in commands],
-            "events":[dict(x) for x in events],"event_log_append_only":True,
+            "events":[dict(x) for x in events] + local_events,
+            "event_log_append_only":True,
+            "event_log_outbox_pending":sum(1 for x in events if x.get("event_type")),
             "uses_routine_work_order_queue":False}
 
 
