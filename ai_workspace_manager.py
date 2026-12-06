@@ -35,6 +35,7 @@ LOW_LOAD_QUEUE_THRESHOLD = 3
 LOW_LOAD_SITE_P95_MS = 250
 LOW_LOAD_DATABASE_MS = 100
 LOW_LOAD_HOLD_SECONDS = 900
+SCALE_ACTION_COOLDOWN_SECONDS = 300
 BURST_RETENTION_DAYS = 7
 ALLOWED_NOTE_TYPES = {"self_report", "assignment", "progress", "result", "handoff", "observation", "decision"}
 
@@ -408,8 +409,8 @@ def decide_capacity(metrics: dict, *, current_concurrency: int = DEFAULT_CONCURR
     if not isinstance(metrics, dict) or not metrics.get("available") or not metrics.get("fresh"):
         return {"decision": "hold", "reason": "missing_or_stale_evolver_telemetry",
                 "desired_concurrency": current_concurrency, "create_burst_workspace": False}
-    required = ("database_latency_ms", "http_latency_p95_ms", "queued_work_orders",
-                "processing_work_orders", "dead_letter_work_orders", "health_state")
+    required = ("database_latency_ms", "http_latency_p95_ms", "http_error_rate",
+                "queued_work_orders", "processing_work_orders", "dead_letter_work_orders", "health_state")
     if any(metrics.get(key) is None for key in required):
         return {"decision": "hold", "reason": "required_site_or_database_metric_missing",
                 "desired_concurrency": current_concurrency, "create_burst_workspace": False}
@@ -418,7 +419,10 @@ def decide_capacity(metrics: dict, *, current_concurrency: int = DEFAULT_CONCURR
     queued = int(metrics["queued_work_orders"])
     processing = int(metrics["processing_work_orders"])
     dead = int(metrics["dead_letter_work_orders"])
-    if metrics["health_state"] != "healthy" or dead > 0 or site_p95 >= OVERLOAD_SITE_P95_MS or db_ms >= OVERLOAD_DATABASE_MS:
+    error_rate = float(metrics["http_error_rate"])
+    if (metrics["health_state"] != "healthy" or dead > 0
+            or site_p95 >= OVERLOAD_SITE_P95_MS or db_ms >= OVERLOAD_DATABASE_MS
+            or error_rate > 0.05):
         target = max(1, current_concurrency - 1)
         return {"decision": "scale_down" if target < current_concurrency else "hold",
                 "reason": "protect_site_latency_database_or_reliability",
@@ -426,7 +430,8 @@ def decide_capacity(metrics: dict, *, current_concurrency: int = DEFAULT_CONCURR
     queue_wait = metrics.get("avg_queue_wait_seconds")
     if (queued >= SCALE_UP_QUEUE_THRESHOLD
             and queue_wait is not None and float(queue_wait) >= SCALE_UP_QUEUE_WAIT_SECONDS
-            and site_p95 <= SCALE_UP_SITE_P95_MS and db_ms <= SCALE_UP_DATABASE_MS):
+            and site_p95 <= SCALE_UP_SITE_P95_MS and db_ms <= SCALE_UP_DATABASE_MS
+            and error_rate <= 0.02):
         target = min(MAX_CONCURRENCY, current_concurrency + 1)
         return {"decision": "scale_up" if target > current_concurrency else "hold",
                 "reason": "sustained_queue_pressure_with_healthy_site_and_database",
@@ -468,7 +473,7 @@ def reconcile_capacity(*, requester_ai_id: str, metrics: dict | None = None) -> 
     metrics = metrics or latest_capacity_metrics()
     with database.connection() as conn:
         current = conn.execute("""
-            SELECT desired_concurrency,low_load_since,active_burst_workspaces
+            SELECT desired_concurrency,low_load_since,active_burst_workspaces,last_scale_action_at
             FROM greenco_ai_capacity_state WHERE service_id=%s FOR UPDATE
         """, (SERVICE_ID,)).fetchone()
         if current is None:
@@ -479,10 +484,12 @@ def reconcile_capacity(*, requester_ai_id: str, metrics: dict | None = None) -> 
             current_concurrency = DEFAULT_CONCURRENCY
             low_since = None
             active_bursts = 0
+            last_scale_action_at = None
         else:
             current_concurrency = int(current["desired_concurrency"])
             low_since = current["low_load_since"]
             active_bursts = int(current["active_burst_workspaces"])
+            last_scale_action_at = current["last_scale_action_at"]
         low_seconds = (datetime.now(timezone.utc) - low_since).total_seconds() if low_since else 0
         if metrics.get("available") and metrics.get("fresh") and int(metrics.get("queued_work_orders") or 0) < LOW_LOAD_QUEUE_THRESHOLD:
             if low_since is None:
@@ -492,6 +499,19 @@ def reconcile_capacity(*, requester_ai_id: str, metrics: dict | None = None) -> 
             conn.execute("UPDATE greenco_ai_capacity_state SET low_load_since=NULL WHERE service_id=%s", (SERVICE_ID,))
             low_seconds = 0
         decision = decide_capacity(metrics, current_concurrency=current_concurrency, low_load_seconds=low_seconds)
+        if last_scale_action_at is not None:
+            if last_scale_action_at.tzinfo is None:
+                last_scale_action_at = last_scale_action_at.replace(tzinfo=timezone.utc)
+            since_action = (datetime.now(timezone.utc) - last_scale_action_at.astimezone(timezone.utc)).total_seconds()
+            is_protective_downscale = (
+                decision["decision"] == "scale_down"
+                and decision["reason"] == "protect_site_latency_database_or_reliability"
+            )
+            if since_action < SCALE_ACTION_COOLDOWN_SECONDS and not is_protective_downscale:
+                decision = {**decision, "decision": "hold",
+                            "reason": "scale_action_cooldown",
+                            "desired_concurrency": current_concurrency,
+                            "create_burst_workspace": False}
         target = int(decision["desired_concurrency"])
         created_workspace = None
         if decision["create_burst_workspace"] and active_bursts < MAX_BURST_WORKSPACES:
