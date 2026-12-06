@@ -524,19 +524,25 @@ def seed_concierge_administration_curriculum() -> dict:
         "GLOBAL": JURISDICTION_CURRICULA["GLOBAL"],
     }
     for jurisdiction, subjects in jurisdiction_subjects.items():
-        results.append(librarian_orchestrator.submit_request(
-            objective=objective,
-            subjects=subjects,
-            requested_by=AI_ID,
-            jurisdiction_code=jurisdiction,
-            priority=98,
-            source="specialist_module",
-            idempotency_key="program-evolution:concierge-administration-curriculum:v2:" + jurisdiction.lower(),
-            requires_approval=False,
-        ))
+        # Librarian accepts at most 40 subjects per request; split larger curricula
+        # into idempotent chunks rather than losing the entire jurisdiction batch.
+        chunks = [subjects[i:i + 40] for i in range(0, len(subjects), 40)]
+        for chunk_index, chunk in enumerate(chunks):
+            results.append(librarian_orchestrator.submit_request(
+                objective=objective,
+                subjects=chunk,
+                requested_by=AI_ID,
+                jurisdiction_code=jurisdiction,
+                priority=98,
+                source="specialist_module",
+                idempotency_key=("program-evolution:concierge-administration-curriculum:v3:"
+                                 + jurisdiction.lower() + ":" + str(chunk_index)),
+                requires_approval=False,
+            ))
     return {"status": "queued" if all(x.get("status") == "queued" for x in results) else "submitted",
             "curricula": results, "jurisdictions": list(jurisdiction_subjects),
-            "subject_count": sum(len(x) for x in jurisdiction_subjects.values())}
+            "subject_count": sum(len(x) for x in jurisdiction_subjects.values()),
+            "request_count": len(results)}
 
 LOGIC_SYSTEM_CURRICULUM = [
     "General problem framing: goals, stakeholders, scope, success criteria, and problem statements",
