@@ -434,39 +434,104 @@ def _network_needs(observations):
 
 
 # Priority curriculum for improving the Master Concierge before broader evolution.
+# Priority curriculum for improving the Master Concierge before broader evolution.
+# Subject coverage is intentionally cross-disciplinary; each legal subject must be
+# researched against the jurisdiction actually governing the specific activity.
 ADMINISTRATION_CURRICULUM = [
     "Federal and Pennsylvania business law: statutes, regulations, agency guidance, and court decisions",
-    "Pennsylvania corporation governance, records, registered office, annual filings, and officer authority",
-    "Regulatory compliance: agency identification, obligations, deadlines, exemptions, and enforcement",
-    "Patent administration: invention disclosures, prior art, patentability workflow, prosecution, maintenance, assignments",
-    "Trademark, copyright, trade-secret ownership, registration, licensing, and enforcement",
-    "Intellectual-property licensing: scope, territory, field of use, royalties, sublicensing, and termination",
-    "Contract administration: authority, obligations, deliverables, renewals, breach, and dispute escalation",
-    "Business administration: policies, delegation, approvals, procurement, vendors, and internal controls",
-    "Employment and contractor administration, classification, agreements, payroll, and records",
-    "Federal and Pennsylvania tax and accounting administration for corporations",
-    "Privacy and data protection: inventory, notices, retention, access requests, and breach response",
-    "Cybersecurity and information governance: identity, least privilege, incident response, change control",
-    "Insurance, risk management, workplace safety, and environmental compliance",
-    "Government licensing, permits, registrations, renewals, and regulated-business workflows",
-    "Administrative project management: intake, decomposition, dependencies, scheduling, work orders, closeout",
-    "Evidence-based legal research: authority, source dates, jurisdiction, exceptions, confidence, conflicts",
-    "Legal research limitations and escalation to qualified counsel or licensed professionals",
+    "Pennsylvania corporation governance, records, registered office, annual filings, fiduciary duties, and officer authority",
+    "Federal agency structure and administrative law: rulemaking, adjudication, enforcement, appeals, deadlines, and recordkeeping",
+    "Regulatory compliance systems: applicability analysis, obligation registers, controls, evidence, exemptions, renewals, and audits",
+    "Patent law and administration: invention disclosures, inventorship, ownership, prior art, patentability, prosecution, maintenance, assignments, and international filings",
+    "Trademark law: clearance, likelihood of confusion, registration, use, monitoring, licensing, and enforcement",
+    "Copyright law: authorship, work made for hire, ownership, fair use, permissions, licensing, and enforcement",
+    "Trade secrets and confidential information: reasonable secrecy measures, access controls, NDAs, and misappropriation response",
+    "IP licensing and commercialization: scope, territory, field of use, royalties, sublicensing, indemnity, termination, and open-source obligations",
+    "Contract law and administration: formation, authority, interpretation, performance, warranties, indemnities, limitation of liability, breach, remedies, and disputes",
+    "Commercial transactions, sales of goods, services, distribution, agency, franchising, and consumer protection",
+    "Corporate governance, board and shareholder processes, fiduciary duties, conflicts, minutes, resolutions, and corporate records",
+    "Business administration: policies, delegation, approvals, procurement, vendor due diligence, internal controls, and separation of duties",
+    "Employment and contractor law: classification, hiring, agreements, wages, benefits, leave, workplace rights, termination, and records",
+    "Federal, Pennsylvania, and local tax administration: entity, income, payroll, sales/use, property, excise, nexus, reporting, and audit readiness",
+    "Accounting practices: GAAP concepts, bookkeeping, chart of accounts, accruals, reconciliations, cost accounting, internal controls, and audit trails",
+    "Privacy and data protection: data inventory, lawful basis, notices, consent, retention, deletion, access rights, processors, cross-border transfers, and breach response",
+    "Cybersecurity and information governance: identity, least privilege, secrets, encryption, incident response, change control, retention, and recovery",
+    "AI governance and software regulation: automated decision risks, transparency, model evaluation, data rights, safety, documentation, and human oversight",
+    "Consumer protection, advertising, marketing claims, endorsements, accessibility, ecommerce, and website disclosures",
+    "Payment systems and financial operations: payment processor terms, PCI scope, refunds, disputes, fraud controls, reconciliation, and money-transmission issue spotting",
+    "Securities and investment law issue spotting: offerings, investor communications, broker/dealer boundaries, investment advisers, custody, disclosures, and escalation; no transaction authority",
+    "Competition and antitrust: pricing, collaboration, exclusive dealing, market conduct, and merger-control issue spotting",
+    "Import/export controls, customs, tariffs, sanctions, denied-party screening, trade documentation, and international contracting",
+    "Environmental law: waste handling, recycling, air, water, wastewater, hazardous materials, emissions, permits, and reporting",
+    "Occupational safety and health: hazard analysis, machine guarding, lockout/tagout, training, incident records, and emergency plans",
+    "Manufacturing and product compliance: product safety, testing, labeling, quality systems, recalls, traceability, and technical standards",
+    "Robotics and automation governance: machinery safety, industrial control security, human factors, maintenance, and operational risk",
+    "Energy and utilities compliance: generation, storage, interconnection, fuel, emissions, and utility requirements",
+    "Real estate and facilities: title, leases, zoning, land use, building codes, construction permits, fire codes, and property operations",
+    "Transportation and logistics: vehicle/fleet rules, shipping, hazardous materials transport, warehousing, and chain of custody",
+    "Insurance and risk management: coverage analysis, exclusions, claims, certificates, business continuity, and risk registers",
+    "Government licensing, permits, registrations, renewals, inspections, and regulated-business workflows",
+    "Records management, evidence preservation, litigation holds, retention schedules, document control, and audit readiness",
+    "Dispute prevention and resolution: negotiation, mediation, arbitration, litigation lifecycle, claims management, and escalation",
+    "Administrative project management: intake, decomposition, dependencies, scheduling, work orders, acceptance criteria, closeout, and lessons learned",
+    "Operations research and systems thinking: process mapping, bottleneck analysis, constraint management, decision trees, and optimization",
+    "Formal reasoning and decision science: logic, hypothesis testing, uncertainty, Bayesian updating, expected value, sensitivity analysis, and counterfactuals",
+    "Root-cause analysis and quality methods: five whys, fishbone analysis, FMEA, corrective/preventive action, and continuous improvement",
+    "Research methodology: source triangulation, reproducibility, version control, evidence grading, bias detection, and uncertainty reporting",
+    "Evidence-based legal research: authority hierarchy, source dates, jurisdiction, applicability, exceptions, confidence, conflicts, and review dates",
+    "Legal research limitations, unauthorized-practice boundaries, and escalation to qualified counsel or licensed professionals",
 ]
 
+JURISDICTION_CURRICULA = {
+    "US": [
+        "United States Constitution, federal statutes, Code of Federal Regulations, federal courts, agency rules, and federal preemption",
+        "Federal tax, labor, intellectual property, privacy, environmental, workplace safety, trade, and consumer law",
+        "Federal agency guidance and enforcement materials: authority, legal weight, effective dates, and judicial review",
+    ],
+    "US-PA": [
+        "Pennsylvania statutes, regulations, appellate and trial court authority, local ordinances, and preemption",
+        "Pennsylvania corporation law, Department of State filings, Department of Revenue, employment, environmental, and workplace requirements",
+        "Pennsylvania local zoning, building, fire, land-use, tax, licensing, and permit requirements; identify municipality-specific gaps",
+    ],
+    "EU": [
+        "European Union treaties, regulations, directives, implementing measures, Court of Justice authority, and member-state transposition",
+        "EU privacy, AI, product safety, competition, consumer, digital services, intellectual property, and cross-border trade requirements",
+        "EU member-state law selection, competent authorities, local implementation, and cross-border compliance conflicts",
+    ],
+    "GLOBAL": [
+        "International treaties, conventions, model laws, standards, and conflict-of-laws principles",
+        "Cross-border contract, IP, privacy, trade, sanctions, customs, tax, and dispute-resolution issue spotting",
+        "Country-specific legal research methodology and escalation where local counsel or official confirmation is required",
+    ],
+}
+
 def seed_concierge_administration_curriculum() -> dict:
-    """Queue idempotent Concierge-first learning tasks in the knowledge matrix."""
+    """Queue idempotent Concierge-first curricula across relevant legal jurisdictions."""
     import librarian_orchestrator
-    return librarian_orchestrator.submit_request(
-        objective=("Priority 1: build the Master Concierge administrative knowledge matrix. Decompose each subject into jurisdiction-tagged research tasks. Capture authoritative source, URL or document ID, publication/effective date, jurisdiction, rule, applicability, exceptions, confidence, conflicts, and review date. Separate law from guidance and commentary. Flag missing sources. Return coverage and gaps to the Master Concierge; do not represent this research as legal advice."),
-        subjects=ADMINISTRATION_CURRICULUM,
-        requested_by=AI_ID,
-        jurisdiction_code="US-PA",
-        priority=98,
-        source="specialist_module",
-        idempotency_key="program-evolution:concierge-administration-curriculum:v1",
-        requires_approval=False,
-    )
+    objective = ("Priority 1: build the Master Concierge administrative and legal knowledge matrix. "
+                 "Decompose each subject into jurisdiction-tagged research tasks. Capture primary authority "
+                 "where available, official source URL or document ID, publisher, publication and effective "
+                 "dates, jurisdiction, applicability, rule, exceptions, conflicts, confidence, review date, "
+                 "and source/license status. Distinguish binding law, regulations, court decisions, official "
+                 "guidance, standards, and secondary commentary. Record contrary authority and uncertainty. "
+                 "Never infer a rule from an outdated source. Return coverage gaps and required professional "
+                 "review. This is research support, not legal advice or certification.")
+    results = []
+    for jurisdiction, subjects in (("US-PA", ADMINISTRATION_CURRICULUM),
+                                   *JURISDICTION_CURRICULA.items()):
+        results.append(librarian_orchestrator.submit_request(
+            objective=objective,
+            subjects=subjects,
+            requested_by=AI_ID,
+            jurisdiction_code=jurisdiction,
+            priority=98,
+            source="specialist_module",
+            idempotency_key="program-evolution:concierge-administration-curriculum:v2:" + jurisdiction.lower(),
+            requires_approval=False,
+        ))
+    return {"status": "queued" if all(x.get("status") == "queued" for x in results) else "submitted",
+            "curricula": results, "jurisdictions": list(JURISDICTION_CURRICULA.keys()) + ["US-PA"],
+            "subject_count": len(ADMINISTRATION_CURRICULUM) + sum(len(x) for x in JURISDICTION_CURRICULA.values())}
 
 def run_cycle() -> dict:
     ensure_schema()
