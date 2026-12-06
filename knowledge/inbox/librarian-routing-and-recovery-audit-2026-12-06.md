@@ -56,8 +56,10 @@ The following accessible Library items were copied as source-attributed Markdown
 | `greenco-global-investor-proposal-2026-11-30.md` | Library PDF `GreenCo_Global_Investor_Proposal.pdf`, file ID `file_00000000bee48212905a5f6cb506f6e7`, version 1 |
 | `greenco-global-investor-financial-plan-2026-11-30.md` | Library PDF `GreenCo_Global_Investor_Financial_Plan.pdf`, file ID `file_000000000f1c8212ae1f39efb0f01537`, version 1 |
 | `open-discovery-ai-monitoring-handoff-2026-10-16.md` | Library Markdown `Open_Discovery_Initiative_AI_Monitoring_Handoff.md`, file ID `file_000000009d0481f5a0ebd4b71c17da1c`, version 1 |
+| `open-discovery-recovery-and-outreach-2026-10-16.md` | Library Markdown `Open_Discovery_Initiative_Recovery_and_Outreach.md`, file ID `file_00000000d76481f8a1766a94d453d8df`, version 1 |
+| `open-discovery-homepage-draft-markup.md` | Library `Pasted markdown.md`, file ID `file_00000000eb5481f59b11db2d8fc3df57`, version 1 |
 
-The Library also contains a DOCX with the investor proposal's title. Its extracted text was not byte-for-byte/whitespace-normalized identical to the PDF extraction, so it is recorded as a duplicate candidate rather than declared an exact duplicate. The PDF is the one canonical copy staged in the inbox; the DOCX was not separately imported.
+The Concierge preview HTML was also recovered into `design-archive/greenco-concierge-preview-2026-12-02.html`. It is preserved as a source/design artifact, not treated as an indexable knowledge document. The Open Discovery recovery/outreach document exists twice in the Library; both extracted texts matched exactly, so one canonical copy was staged. The Library also contains DOCX variants of the investor proposal and financial plan. Their extracted text differs from the corresponding PDF versions; only the PDF versions were staged and the DOCX records remain version/duplicate candidates pending comparison.
 
 Other temporary-looking assets (such as the Concierge preview HTML and temporary access helper) are application/source artifacts, not knowledge documents. They remain source-controlled and are not copied into the knowledge corpus. Passwords, access tokens, secrets, and raw private session data must never be ingested as knowledge.
 
