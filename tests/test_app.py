@@ -259,7 +259,7 @@ class ConciergeHTTPTests(unittest.TestCase):
             patch.object(Handler, "same_origin_request", return_value=True),
             patch.object(Handler, "authorized", return_value=True),
             patch("greenco_ai_registry.ensure_schema") as ensure_schema,
-            patch("greenco_ai_registry.list_ais", return_value=expected_ais),
+            patch("greenco_ai_registry.discover_ais", return_value=expected_ais),
             patch("greenco_ai_registry.list_events", return_value=expected_events),
         ):
             status, _, body = self.get("/api/admin/ai-status")
@@ -268,6 +268,7 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertEqual(result["ais"], expected_ais)
         self.assertEqual(result["events"], expected_events)
         self.assertIn("Self-reports are component claims", result["status_semantics"])
+        self.assertIn("Fresh signals were emitted", result["discovery_semantics"])
         ensure_schema.assert_called_once()
 
     def test_concierge_handoff_requires_same_origin_and_member_session(self):
