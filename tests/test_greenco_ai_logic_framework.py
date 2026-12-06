@@ -190,6 +190,20 @@ class UniversalAILogicFrameworkTests(unittest.TestCase):
         self.assertIn("preconfigured, owner-approved emergency roster", failure)
         self.assertIn("do not invent a route", failure)
 
+    def test_draw_point_propagates_active_marker_to_each_registered_agent(self):
+        activation = {
+            "incident_id": "inc-draw-point-001",
+            "trigger": "SITE_DOWNING_CRITICAL",
+            "trigger_evidence_ref": "test-evidence://critical-trigger",
+            "activated_at": "2026-12-06T21:10:00Z",
+            "commander_id": "greenco-master-concierge",
+        }
+        for ai_id in draw.AGENT_DRAW_POINTS:
+            point = draw.draw_point_for(ai_id, emergency_activation=activation)
+            marker = point["operating_contract"]["critical_incident_mode"]["activation_marker"]
+            self.assertEqual(marker["state"], "ACTIVE")
+            self.assertEqual(marker["incident_id"], "inc-draw-point-001")
+
     def test_draw_point_embeds_framework_contract(self):
         point = draw.draw_point_for("greenco-librarian")
         self.assertEqual(point["operating_contract"]["ai_id"], "greenco-librarian")
