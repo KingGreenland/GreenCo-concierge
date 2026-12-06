@@ -246,8 +246,13 @@ class UniversalAILogicFrameworkTests(unittest.TestCase):
             self.assertTrue(mode["hard_boundaries"])
             self.assertTrue(mode["stand_down"])
 
-    def test_draw_point_embeds_framework_contract(self):
+    def test_draw_point_omits_large_contract_from_normal_retrieval_metadata(self):
         point = draw.draw_point_for("greenco-librarian")
+        self.assertNotIn("operating_contract", point)
+        self.assertEqual(point["ai_id"], "greenco-librarian")
+
+    def test_draw_point_embeds_framework_contract(self):
+        point = draw.draw_point_for("greenco-librarian", include_operating_contract=True)
         self.assertEqual(point["operating_contract"]["ai_id"], "greenco-librarian")
         self.assertEqual(point["operating_contract"]["role_profile"]["role"],
                          "AI Librarian / knowledge administration")
