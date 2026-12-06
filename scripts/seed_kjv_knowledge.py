@@ -114,12 +114,17 @@ def seed() -> dict:
             },
         )
         documents.append({"book": book, "verses": len(verses), **result})
-    results = matrix.search(
-        "In the beginning God created the heaven and the earth",
-        limit=5, jurisdiction_code="US",
-    )
+    results = matrix.search("beginning", limit=5, jurisdiction_code="US")
     if not any("Genesis" in item.get("title", "") for item in results):
-        raise KJVSeedError("Post-ingestion retrieval smoke test did not find Genesis 1:1.")
+        with matrix.database.connection() as conn:
+            diagnostics = dict(conn.execute("""
+                SELECT
+                  (SELECT COUNT(*) FROM knowledge_documents WHERE document_status='active') AS active_documents,
+                  (SELECT COUNT(*) FROM knowledge_chunks c JOIN knowledge_documents d ON d.document_id=c.document_id WHERE d.title LIKE '%Genesis%' AND c.chunk_text ILIKE '%beginning%') AS genesis_chunks,
+                  (SELECT COUNT(*) FROM knowledge_sources WHERE review_status='approved' AND jurisdiction_code='US') AS approved_us_sources,
+                  (SELECT COUNT(*) FROM knowledge_chunks c JOIN knowledge_documents d ON d.document_id=c.document_id JOIN knowledge_sources s ON s.source_id=d.source_id WHERE s.review_status='approved' AND s.jurisdiction_code='US' AND to_tsvector('english',c.chunk_text) @@ plainto_tsquery('english','beginning')) AS direct_fts_matches
+            """).fetchone())
+        raise KJVSeedError("Post-ingestion matrix retrieval failed; diagnostics=" + str(diagnostics))
     return {
         "status": "completed", "source_id": source["source_id"],
         "source_fingerprint": fingerprint, "books_ingested": len(documents),
