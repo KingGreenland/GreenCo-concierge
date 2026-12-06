@@ -419,9 +419,10 @@ class PostgresWorkOrderStore:
             FROM concierge_coordinator_runtime_state WHERE worker_id=%s
         """, (worker_id, event_type, work_order_id, json.dumps(details), worker_id))
 
-    def runtime_status(self, stale_after_seconds: int = 90) -> dict:
+    def runtime_status(self, stale_after_seconds: int = 90, service_id: str | None = None) -> dict:
         if isinstance(stale_after_seconds, bool) or not isinstance(stale_after_seconds, int) or not 30 <= stale_after_seconds <= 3600:
             raise WorkOrderError("stale_after_seconds must be between 30 and 3600.")
+        service = _clean_text(service_id, "service_id", 120, required=False) if service_id else None
         with database.connection() as conn:
             row = conn.execute("""
                 SELECT worker_id, service_id, instance_id, state,
@@ -432,8 +433,9 @@ class PostgresWorkOrderStore:
                                   AND last_heartbeat_at < NOW()-(%s * INTERVAL '1 second')
                             THEN 'paused' ELSE state END AS effective_state
                 FROM concierge_coordinator_runtime_state
+                WHERE (%s::text IS NULL OR service_id=%s)
                 ORDER BY last_heartbeat_at DESC LIMIT 1
-            """, (stale_after_seconds,)).fetchone()
+            """, (stale_after_seconds, service, service)).fetchone()
         if not row:
             return {"state": "not_started", "worker_id": None, "last_checkpoint_at": None}
         result = dict(row)
@@ -441,16 +443,18 @@ class PostgresWorkOrderStore:
         result["heartbeat_age_seconds"] = float(result["heartbeat_age_seconds"] or 0)
         return result
 
-    def runtime_events(self, limit: int = 20) -> list[dict]:
+    def runtime_events(self, limit: int = 20, service_id: str | None = None) -> list[dict]:
         if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 100:
             raise WorkOrderError("limit must be between 1 and 100.")
+        service = _clean_text(service_id, "service_id", 120, required=False) if service_id else None
         with database.connection() as conn:
             rows = conn.execute("""
                 SELECT event_id, worker_id, service_id, event_type,
                        work_order_id::text AS work_order_id, details, created_at
                 FROM concierge_coordinator_runtime_events
+                WHERE (%s::text IS NULL OR service_id=%s)
                 ORDER BY created_at DESC LIMIT %s
-            """, (limit,)).fetchall()
+            """, (service, service, limit)).fetchall()
         return [dict(row) for row in rows]
 
     def metrics(self) -> dict:
