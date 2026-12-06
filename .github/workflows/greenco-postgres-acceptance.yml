@@ -4,9 +4,11 @@ on:
     branches:
       - feature/concierge-evolution-coordinator
       - feature/knowledge-matrix-business-kjv-2026-12-06
+      - 'integration/**'
   pull_request:
     branches:
       - feature/concierge-evolution-coordinator
+      - 'integration/**'
 jobs:
   postgres-acceptance:
     runs-on: ubuntu-latest
