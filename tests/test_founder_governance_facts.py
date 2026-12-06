@@ -12,7 +12,10 @@ def test_founder_is_final_internal_approval_authority():
 def test_emergency_phrases_are_not_authentication():
     facts = founder_governance_facts()
     assert facts["phrase_is_authentication"] is False
-    assert facts["runtime_enforcement_status"] == "policy_declared_not_yet_implemented_or_tested"
+    assert facts["runtime_enforcement_status"] == "implemented_in_development_source_not_deployed_or_live_tested"
+    assert "postgres_backed_coordinator_claims" in facts["runtime_enforcement_scope"]
+    assert facts["global_emergency_stop_operational"] is False
+    assert facts["retirement_action"] == "non_destructive_request_only"
 
 
 def test_autonomous_privilege_escalation_and_external_actions_are_prohibited():
