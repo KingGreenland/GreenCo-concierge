@@ -28,7 +28,8 @@ class ConversationBlendKnowledgeTests(unittest.TestCase):
             "retrieval_mode": "postgres_full_text",
             "knowledge_state": "drawn", "gap_request": None,
         }
-        with patch("greenco_knowledge_client.retrieve_for_agent", return_value=retrieval) as draw:
+        with patch("greenco_knowledge_client._context_key", return_value="test-secret"), \
+             patch("greenco_knowledge_client.retrieve_for_agent", return_value=retrieval) as draw:
             result = blend.enrich(
                 message="Find the network administration reference",
                 conversation=[],
@@ -37,6 +38,7 @@ class ConversationBlendKnowledgeTests(unittest.TestCase):
         draw.assert_called_once_with(
             "greenco-master-concierge",
             "Find the network administration reference",
+            jurisdiction_code=None,
             limit=3,
             queue_gaps=True,
         )
