@@ -195,7 +195,7 @@ def discover_agents(*, tenant_scope: str, role_name: str | None = None,
             WHERE tenant_scope=%s AND revoked=FALSE
               AND lease_expires_at > NOW()
               AND last_authenticated_heartbeat > NOW() - (%s * INTERVAL '1 second')
-              AND (%s IS NULL OR role_name=%s)
+              AND (%s::text IS NULL OR role_name=%s)
             ORDER BY role_name, ai_id
         """, (tenant_scope, freshness_seconds, role_name, role_name)).fetchall()
     return [dict(row) for row in rows]
