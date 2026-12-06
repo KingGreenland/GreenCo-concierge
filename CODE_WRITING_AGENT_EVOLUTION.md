@@ -32,3 +32,15 @@ This is not model-weight training or autonomous production maintenance. It does 
 
 ## Non-negotiable boundaries
 The agent may discover alternatives, write adapters, repair code, and improve GreenCo-owned workflows. It must not bypass platform-holder SDK/certification requirements, licensing, access controls, privacy/consent, security controls, financial permissions, legal review, or release approval. It cannot grant itself permissions, alter its own guardrails, spend money, collect payments, publish products, or deploy itself.
+
+
+## Fix Coding AI evolution checkpoint — 2026-12-06
+
+- Expanded the bounded source-review limit from 100,000 to 500,000 characters per file and added a 4,000,000-character aggregate cap for project reviews.
+- Added multi-file project review with normalized relative paths, duplicate-path rejection, traversal protection, per-file language selection, and file-path provenance on findings.
+- Added real standard-library parsing for JSON and TOML documents.
+- The Program Creation AI handoff now includes a complete project manifest, required validation outputs, and explicit human-review / no-execution / no-deployment controls.
+- Added regression cases for multi-file provenance, traversal, duplicate paths, size limits, JSON parsing, TOML parsing, and handoff controls.
+- Latest feature-branch commit: `67e5d9a7640d4bc726d51ae79a5df9e27747ae54`.
+- **Verification status: pending.** The GitHub connector returned no workflow runs or commit status checks for this commit, and this environment could not clone the repository to execute the test suite locally. These changes are not yet validated by CI.
+- **Automation status: not enabled.** JavaScript/TypeScript and HTML/CSS remain heuristic delimiter checks rather than full compiler/parser validation. Dependency/license scanning, runtime execution, integration tests, and independently verified repair application are not implemented by this module. Do not mark the agent evolved or automatic until these gaps are addressed and the full evidence gate passes.
