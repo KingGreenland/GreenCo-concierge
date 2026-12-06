@@ -712,15 +712,26 @@ def build_default_adapters() -> dict[str, Callable[[dict], dict]]:
     import librarian_orchestrator
     adapters["knowledge"] = librarian_orchestrator.build_worker_adapter()
 
-    # The software adapter is a narrowly scoped synthetic training worker,
-    # not a general code-repair executor.
-    if os.environ.get("GREENCO_COORDINATOR_TRAINING_ENABLED", "").strip().lower() == "true":
-        import coordinator_training
+    # Software-domain diagnosis is a bounded Fix Coding AI adapter. It may
+    # prepare evidence and a repair handoff, but it never edits or deploys source.
+    import fix_coding_ai
 
-        def train_software_worker(job: dict) -> dict:
+    def software_worker(job: dict) -> dict:
+        operation = (job.get("payload") or {}).get("operation")
+        if operation == "diagnose_and_propose_repair":
+            diagnosis = fix_coding_ai.diagnose_runtime_failure(job["payload"])
+            return {
+                "verified": True,
+                "completion_kind": "coding_ai_runtime_diagnosis_and_handoff",
+                "evidence_ref": "fix-coding-runtime-diagnosis:" + job["work_order_id"],
+                "diagnosis": diagnosis,
+            }
+        if operation == "supervised_training_assignment" and os.environ.get("GREENCO_COORDINATOR_TRAINING_ENABLED", "").strip().lower() == "true":
+            import coordinator_training
             return coordinator_training.run_training_assignment(job)
+        raise WorkOrderError("Unsupported software worker operation.")
 
-        adapters["software"] = train_software_worker
+    adapters["software"] = software_worker
 
     # Do not claim video jobs unless the authenticated remote endpoint is configured.
     video_url = os.environ.get("GREENCO_VIDEO_WORKER_URL", "").strip()
@@ -736,9 +747,10 @@ def capability_report() -> dict:
     configured = {
         "research": ["evidence_staging", "conflict_detection", "discrepancy_assessment"],
         "knowledge": ["knowledge_matrix_index", "knowledge_retrieval", "research_task_intake"],
+        "software": ["code_diagnostics", "code_repair_proposal"],
     }
     if os.environ.get("GREENCO_COORDINATOR_TRAINING_ENABLED", "").strip().lower() == "true":
-        configured["software"] = ["supervised_training"]
+        configured["software"].append("supervised_training")
     if (os.environ.get("GREENCO_VIDEO_WORKER_URL", "").strip().startswith("https://")
             and len(os.environ.get("GREENCO_VIDEO_WORKER_SECRET", "")) >= 32):
         configured["video"] = ["video_quality_analysis", "render_validation"]
