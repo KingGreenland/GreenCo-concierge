@@ -269,6 +269,9 @@ def review_evolution_handoff(packet: dict) -> dict:
     working_as="Builds advisory coordination packets for the Master Concierge while preserving its final response authority and preventing unauthorized execution.",
     location="greenco_master_control.py",
 )
+import greenco_ai_logic_framework
+
+@greenco_ai_logic_framework.with_operating_contract("greenco-master-control")
 def coordinate_chat(message, history=None):
     """Build an advisory coordination packet for the current master request."""
     history = history if isinstance(history, list) else []
