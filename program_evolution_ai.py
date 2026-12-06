@@ -640,6 +640,12 @@ def run_cycle() -> dict:
             raise
     summary["master_escalations"] = _escalate_to_master_concierge(observations)
     summary["librarian_followups"] = _queue_librarian_followups(observations)
+    # Run one bounded registered-AI curriculum batch per evolution cycle.
+    try:
+        import greenco_ai_evolution_campaign
+        summary["ai_evolution_campaign"] = greenco_ai_evolution_campaign.run_campaign_cycle()
+    except Exception as exc:
+        summary["ai_evolution_campaign"] = {"status": "deferred", "error_type": type(exc).__name__}
     # Deliver the complete cycle summary and every observation to the Master Concierge.
     # This is an informational work order, not an authorization or execution request.
     try:
@@ -725,6 +731,11 @@ def start():
         logic_assessment_error = type(exc).__name__
         print("Concierge logic baseline assessment deferred: " + logic_assessment_error, flush=True)
     monitor_result = greenco_system_monitor.start()
+    try:
+        import greenco_ai_evolution_campaign
+        evolution_campaign = greenco_ai_evolution_campaign.run_campaign_cycle()
+    except Exception as exc:
+        evolution_campaign = {"status": "deferred", "error_type": type(exc).__name__}
     # Send startup curriculum intake and competency-assessment results to the Concierge too.
     # This makes the Evolution -> Concierge path cover both startup learning and later cycles.
     try:
@@ -740,6 +751,7 @@ def start():
                 "logic_assessment": logic_assessment,
                 "logic_assessment_error": logic_assessment_error,
                 "system_monitor": monitor_result,
+                "ai_evolution_campaign": evolution_campaign,
             },
             observations=[],
         )
@@ -775,7 +787,7 @@ def start():
     )
     thread = threading.Thread(target=maintenance_loop, name="greenco-program-evolution-ai", daemon=True)
     thread.start()
-    return {"started": True, "priority_objective": "master_concierge_cross_sector_reasoning_and_administrative_knowledge", "administration_curriculum": curriculum, "administration_curriculum_error": curriculum_error, "logic_curriculum": logic_curriculum, "logic_curriculum_error": logic_curriculum_error, "logic_assessment": logic_assessment, "logic_assessment_error": logic_assessment_error, "system_monitor": monitor_result, "concierge_handoff": concierge_handoff, "presence": {k:v for k,v in presence.items() if k not in {"thread", "stop_event"}}, "interval_seconds": max(60, min(int(os.environ.get("GREENCO_PROGRAM_EVOLUTION_INTERVAL_SECONDS", DEFAULT_INTERVAL)), 3600))}
+    return {"started": True, "priority_objective": "master_concierge_cross_sector_reasoning_and_administrative_knowledge", "administration_curriculum": curriculum, "administration_curriculum_error": curriculum_error, "logic_curriculum": logic_curriculum, "logic_curriculum_error": logic_curriculum_error, "logic_assessment": logic_assessment, "logic_assessment_error": logic_assessment_error, "system_monitor": monitor_result, "ai_evolution_campaign": evolution_campaign, "concierge_handoff": concierge_handoff, "presence": {k:v for k,v in presence.items() if k not in {"thread", "stop_event"}}, "interval_seconds": max(60, min(int(os.environ.get("GREENCO_PROGRAM_EVOLUTION_INTERVAL_SECONDS", DEFAULT_INTERVAL)), 3600))}
 
 
 if __name__ == "__main__":
