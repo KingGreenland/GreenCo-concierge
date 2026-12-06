@@ -304,6 +304,24 @@ def run_campaign_cycle(*, limit: int = MAX_AIS_PER_CYCLE) -> dict:
         )
         key = "ai-evolution-curriculum:v1:" + hashlib.sha256(ai_id.encode("utf-8")).hexdigest()
         source_review = _inspect_ai_source(ai)
+        import greenco_ai_evolution_gate
+        source_files = source_review.get("files", [])
+        source_review_passed = bool(source_files) and source_review.get("syntax_ok") is True and all(
+            isinstance(item.get("fix_coding_review"), dict)
+            and item["fix_coding_review"].get("status") == "static_review_passed"
+            and item["fix_coding_review"].get("repair_required") is False
+            for item in source_files
+        )
+        completion_gate = greenco_ai_evolution_gate.evaluate_evolution_completion({
+            "source_review_passed": source_review_passed,
+            "curriculum_completed": False,
+            "domain_logic_validated": False,
+            "unit_tests_passed": False,
+            "integration_tests_passed": False,
+            "regression_tests_passed": False,
+            "security_review_passed": False,
+            "open_critical_findings_zero": False,
+        })
         try:
             queued = librarian_orchestrator.submit_request(
                 objective=objective,
@@ -317,11 +335,13 @@ def run_campaign_cycle(*, limit: int = MAX_AIS_PER_CYCLE) -> dict:
             results.append({
                 "ai": ai, "status": "curriculum_queued", "work_order": queued,
                 "source_review": source_review,
+                "completion_gate": completion_gate,
             })
         except Exception as exc:
             results.append({
                 "ai": ai, "status": "deferred", "error_type": type(exc).__name__,
                 "source_review": source_review,
+                "completion_gate": completion_gate,
             })
 
     return {
