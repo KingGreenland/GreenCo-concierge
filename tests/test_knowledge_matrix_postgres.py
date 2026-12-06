@@ -122,5 +122,51 @@ class KnowledgeMatrixPostgresAcceptanceTests(unittest.TestCase):
                 self.assertEqual(documents["count"], 0, item["canonical_url"])
 
 
+    def test_software_engineering_guide_ingests_and_retrieves_with_provenance(self):
+        guide_path = (
+            Path(__file__).resolve().parents[1]
+            / "knowledge"
+            / "developer"
+            / "software-engineering-and-programming-comprehensive.md"
+        )
+        content = guide_path.read_text(encoding="utf-8")
+        marker = uuid.uuid4().hex
+        canonical_url = f"https://greenco-test.invalid/knowledge/software-engineering/{marker}"
+        source = matrix.register_source(
+            canonical_url=canonical_url,
+            title="GreenCo Software Engineering and Programming Curriculum",
+            publisher="GreenCo Global",
+            source_type="internal_repository",
+            authority_level="official_guidance",
+            jurisdiction_code="GLOBAL",
+            version_label=marker,
+            license_status="internal",
+            review_status="approved",
+            metadata={"repository_path": "knowledge/developer/software-engineering-and-programming-comprehensive.md"},
+        )
+        ingested = matrix.ingest_document(
+            source["source_id"],
+            content,
+            title="Software Engineering and Programming — Comprehensive Reference",
+            metadata={"subject": "software_engineering", "test_fixture": True},
+        )
+        with database.connection() as conn:
+            conn.execute(
+                """INSERT INTO knowledge_source_topics(source_id,topic_key,confidence)
+                   VALUES(%s::uuid,'software_engineering',1.0)
+                   ON CONFLICT(source_id,topic_key) DO NOTHING""",
+                (source["source_id"],),
+            )
+        results = matrix.search(
+            "Python Git version control tests packaging concurrency secure software development",
+            limit=5,
+        )
+        matching = [item for item in results if item["source"] == canonical_url]
+        self.assertTrue(matching, "Software engineering guide was not found through PostgreSQL full-text retrieval.")
+        self.assertGreater(ingested["chunks_added"], 0)
+        self.assertEqual(matching[0]["publisher"], "GreenCo Global")
+        self.assertEqual(matching[0]["jurisdiction_code"], "GLOBAL")
+
+
 if __name__ == "__main__":
     unittest.main()

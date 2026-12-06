@@ -124,3 +124,11 @@ No paid service, plan upgrade, purchase, legal filing, customer charge, or produ
 The taxonomy seed now defines two domain-specific subcategory lanes under each of the 80 starter categories: 160 active subcategory nodes across the 20 domains. The first lane emphasizes concepts, standards, and design foundations; the second emphasizes implementation, verification, operations, and lifecycle practice, with wording tailored to each domain.
 
 These are navigational starter nodes, not proof that every subject has been fully researched. New categories and subcategories discovered from documents remain proposed until reviewed. Bootstrap reporting now exposes domain, category, and subcategory counts separately.
+
+
+## Incremental verification record — 2026-12-06
+
+| Matrix subject | Content/source state | Verification evidence | Remaining limitation |
+|---|---|---|---|
+| Web design, UX and accessibility | Expanded GreenCo-authored guide; 11 tagged source records; all external records link-only and rights-review pending | Static acceptance passed; full regression 1,064 passed / 26 skipped; disposable PostgreSQL acceptance 4/4 passed, including ingestion, retrieval, provenance and rights gates | Not yet ingested into Render because only one Render database is listed and isolation is unverified; no live DB write performed |
+| Programming and software engineering | Comprehensive GreenCo-authored guide and 11 additional source records prepared in this revision | Pending CI and disposable PostgreSQL acceptance for this subject | Not yet ingested into Render; source bodies remain link-only |

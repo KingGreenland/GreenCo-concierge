@@ -1229,6 +1229,226 @@
         "rights_review": "pending",
         "purpose": "official web design and accessibility reference"
       }
+    },
+    {
+      "canonical_url": "https://docs.python.org/3.12/tutorial/",
+      "title": "The Python Tutorial (Python 3.12)",
+      "publisher": "Python Software Foundation",
+      "source_type": "official_documentation",
+      "authority_level": "primary",
+      "jurisdiction_code": "GLOBAL",
+      "version_label": "Python-3.12",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "software_engineering"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-06",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "authoritative programming and software engineering reference"
+      }
+    },
+    {
+      "canonical_url": "https://docs.python.org/3.12/library/",
+      "title": "The Python Standard Library (Python 3.12)",
+      "publisher": "Python Software Foundation",
+      "source_type": "official_documentation",
+      "authority_level": "primary",
+      "jurisdiction_code": "GLOBAL",
+      "version_label": "Python-3.12",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "software_engineering"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-06",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "authoritative programming and software engineering reference"
+      }
+    },
+    {
+      "canonical_url": "https://docs.python.org/3.12/library/typing.html",
+      "title": "typing — Support for type hints (Python 3.12)",
+      "publisher": "Python Software Foundation",
+      "source_type": "official_documentation",
+      "authority_level": "primary",
+      "jurisdiction_code": "GLOBAL",
+      "version_label": "Python-3.12",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "software_engineering"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-06",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "authoritative programming and software engineering reference"
+      }
+    },
+    {
+      "canonical_url": "https://peps.python.org/pep-0008/",
+      "title": "PEP 8 — Style Guide for Python Code",
+      "publisher": "Python Enhancement Proposals",
+      "source_type": "language_convention",
+      "authority_level": "standards",
+      "jurisdiction_code": "GLOBAL",
+      "version_label": "PEP-8",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "software_engineering"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-06",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "authoritative programming and software engineering reference"
+      }
+    },
+    {
+      "canonical_url": "https://peps.python.org/pep-0257/",
+      "title": "PEP 257 — Docstring Conventions",
+      "publisher": "Python Enhancement Proposals",
+      "source_type": "language_convention",
+      "authority_level": "standards",
+      "jurisdiction_code": "GLOBAL",
+      "version_label": "PEP-257",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "software_engineering"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-06",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "authoritative programming and software engineering reference"
+      }
+    },
+    {
+      "canonical_url": "https://packaging.python.org/en/latest/tutorials/packaging-projects/",
+      "title": "Packaging Python Projects",
+      "publisher": "Python Packaging Authority",
+      "source_type": "official_guidance",
+      "authority_level": "official_guidance",
+      "jurisdiction_code": "GLOBAL",
+      "version_label": "accessed-2026-12-06",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "software_engineering"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-06",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "authoritative programming and software engineering reference"
+      }
+    },
+    {
+      "canonical_url": "https://packaging.python.org/en/latest/flow/",
+      "title": "The Packaging Flow",
+      "publisher": "Python Packaging Authority",
+      "source_type": "official_guidance",
+      "authority_level": "official_guidance",
+      "jurisdiction_code": "GLOBAL",
+      "version_label": "accessed-2026-12-06",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "software_engineering"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-06",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "authoritative programming and software engineering reference"
+      }
+    },
+    {
+      "canonical_url": "https://git-scm.com/book/en/v2/Getting-Started-About-Version-Control",
+      "title": "Pro Git — About Version Control",
+      "publisher": "Software Freedom Conservancy / Pro Git contributors",
+      "source_type": "official_documentation",
+      "authority_level": "primary",
+      "jurisdiction_code": "GLOBAL",
+      "version_label": "accessed-2026-12-06",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "software_engineering"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-06",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "authoritative programming and software engineering reference"
+      }
+    },
+    {
+      "canonical_url": "https://git-scm.com/docs/git-branch",
+      "title": "git-branch documentation",
+      "publisher": "Git project contributors",
+      "source_type": "official_documentation",
+      "authority_level": "primary",
+      "jurisdiction_code": "GLOBAL",
+      "version_label": "accessed-2026-12-06",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "software_engineering"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-06",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "authoritative programming and software engineering reference"
+      }
+    },
+    {
+      "canonical_url": "https://docs.github.com/en/actions/reference/security/secure-use",
+      "title": "Secure use reference for GitHub Actions",
+      "publisher": "GitHub",
+      "source_type": "official_guidance",
+      "authority_level": "official_guidance",
+      "jurisdiction_code": "GLOBAL",
+      "version_label": "accessed-2026-12-06",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "software_engineering"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-06",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "authoritative programming and software engineering reference"
+      }
+    },
+    {
+      "canonical_url": "https://docs.github.com/en/repositories/creating-and-managing-repositories/best-practices-for-repositories",
+      "title": "Best practices for repositories",
+      "publisher": "GitHub",
+      "source_type": "official_guidance",
+      "authority_level": "official_guidance",
+      "jurisdiction_code": "GLOBAL",
+      "version_label": "accessed-2026-12-06",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "software_engineering"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-06",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "authoritative programming and software engineering reference"
+      }
     }
   ]
 }

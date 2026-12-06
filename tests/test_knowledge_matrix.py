@@ -232,3 +232,51 @@ class WebDesignKnowledgeAcceptanceTests(unittest.TestCase):
             self.assertEqual(item["license_status"], "link_only")
             self.assertEqual(item["review_status"], "pending")
             self.assertFalse(item["metadata"]["content_stored"])
+
+
+class SoftwareEngineeringKnowledgeAcceptanceTests(unittest.TestCase):
+    def test_software_engineering_guide_is_populated_and_retrievable(self):
+        from pathlib import Path
+        import greenco_knowledge_retrieval as retrieval
+
+        guide_path = Path(__file__).resolve().parents[1] / "knowledge" / "developer" / "software-engineering-and-programming-comprehensive.md"
+        body = guide_path.read_text(encoding="utf-8")
+        required_sections = (
+            "## 2. Requirements and problem definition",
+            "## 5. Architecture and module design",
+            "## 7. Data, transactions and migrations",
+            "## 8. Python 3.12 engineering practices",
+            "## 9. Concurrency, asynchronous work and backpressure",
+            "## 10. Testing strategy",
+            "## 12. Git, branching and change control",
+            "## 14. CI/CD and release engineering",
+            "## 15. Secure software development",
+            "## 16. AI-assisted coding and agent governance",
+        )
+        for section in required_sections:
+            self.assertIn(section, body)
+        results = retrieval.search(
+            "Python 3.12 Git version control unit tests secure software development packaging type hints concurrency",
+            limit=5,
+        )
+        self.assertTrue(results)
+        self.assertIn(
+            "knowledge/developer/software-engineering-and-programming-comprehensive.md",
+            [item["source"] for item in results],
+        )
+
+    def test_software_engineering_sources_are_rights_gated(self):
+        import json
+        from pathlib import Path
+
+        manifest_path = Path(__file__).resolve().parents[1] / "knowledge" / "external-source-metadata.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        sources = [item for item in manifest["sources"] if "software_engineering" in item["topics"]]
+        urls = {item["canonical_url"] for item in sources}
+        self.assertGreaterEqual(len(sources), 20)
+        self.assertIn("https://docs.python.org/3.12/tutorial/", urls)
+        self.assertIn("https://git-scm.com/book/en/v2/Getting-Started-About-Version-Control", urls)
+        for item in sources:
+            self.assertEqual(item["license_status"], "link_only")
+            self.assertEqual(item["review_status"], "pending")
+            self.assertFalse(item["metadata"]["content_stored"])
