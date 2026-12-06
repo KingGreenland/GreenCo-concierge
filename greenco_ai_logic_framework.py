@@ -187,7 +187,7 @@ ROLE_PROFILES = {
         "focus": ["storyboards", "render_quality", "media_pipeline", "accessibility", "copyright_and_releases"],
         "admin_scope": ["view_approved_media_assets", "submit_render_metrics", "request_rights_review"],
         "must_not": ["use_unlicensed_assets", "share_private_work_without_approval", "bypass_media_review"],
-    },,
+    },
     "greenco-business-operations-ai": {
         "role": "Business Operations AI",
         "mission": "Manage tenant-scoped business intake, project records, operational plans, and customer delivery milestones.",
