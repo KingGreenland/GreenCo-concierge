@@ -46,6 +46,10 @@ def ensure_schema():
                 details JSONB NOT NULL DEFAULT '{}'::jsonb
             )
         """)
+        conn.execute("ALTER TABLE greenco_system_performance_log ADD COLUMN IF NOT EXISTS http_request_count INTEGER")
+        conn.execute("ALTER TABLE greenco_system_performance_log ADD COLUMN IF NOT EXISTS http_latency_p50_ms DOUBLE PRECISION")
+        conn.execute("ALTER TABLE greenco_system_performance_log ADD COLUMN IF NOT EXISTS http_latency_p95_ms DOUBLE PRECISION")
+        conn.execute("ALTER TABLE greenco_system_performance_log ADD COLUMN IF NOT EXISTS http_error_rate DOUBLE PRECISION")
         conn.execute("CREATE INDEX IF NOT EXISTS greenco_system_performance_time_idx ON greenco_system_performance_log(service_id,sampled_at DESC)")
 
 
@@ -83,6 +87,8 @@ def collect_sample():
     import coordinator_work_orders
 
     ensure_schema()
+    import greenco_request_metrics
+    http_metrics = greenco_request_metrics.snapshot()
     db_started = time.perf_counter()
     with database.connection() as conn:
         conn.execute("SELECT 1").fetchone()
@@ -110,7 +116,13 @@ def collect_sample():
         except (AttributeError, OSError):
             load1 = None
         errors = [x for x in network.get("checks", []) if x.get("state") == "unreachable"]
-        health = "degraded" if errors or db_latency_ms > 1500 or int(stats["dead_letter"] or 0) else "healthy"
+        http_p95 = http_metrics.get("p95_ms")
+        http_error_rate = http_metrics.get("error_rate")
+        health = "degraded" if (
+            errors or db_latency_ms > 1500 or int(stats["dead_letter"] or 0)
+            or (http_p95 is not None and http_p95 > 1500)
+            or (http_error_rate is not None and http_error_rate > 0.05)
+        ) else "healthy"
         sample = {
             "sample_id": str(uuid.uuid4()),
             "service_id": SERVICE_ID,
@@ -127,9 +139,13 @@ def collect_sample():
             "avg_queue_wait_seconds": float(stats["avg_queue_wait_seconds"]) if stats["avg_queue_wait_seconds"] is not None else None,
             "avg_processing_seconds": float(stats["avg_processing_seconds"]) if stats["avg_processing_seconds"] is not None else None,
             "p95_processing_seconds": float(stats["p95_processing_seconds"]) if stats["p95_processing_seconds"] is not None else None,
+            "http_request_count": http_metrics["request_count"],
+            "http_latency_p50_ms": http_metrics["p50_ms"],
+            "http_latency_p95_ms": http_metrics["p95_ms"],
+            "http_error_rate": http_metrics["error_rate"],
             "network_checks": network,
             "health_state": health,
-            "details": {"measurement_scope": "this process and its configured PostgreSQL work queue",
+            "details": {"measurement_scope": "this process, its HTTP request latency sample and configured PostgreSQL work queue",
                         "network_probe_policy": "explicit host:port allowlist only"}
         }
         conn.execute("""
@@ -138,14 +154,16 @@ def collect_sample():
              process_cpu_seconds,process_max_rss_kb,load_average_1m,
              queued_work_orders,processing_work_orders,retry_work_orders,dead_letter_work_orders,
              completed_24h,avg_queue_wait_seconds,avg_processing_seconds,p95_processing_seconds,
+             http_request_count,http_latency_p50_ms,http_latency_p95_ms,http_error_rate,
              network_checks,health_state,details)
-            VALUES (%s::uuid,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s,%s::jsonb)
+            VALUES (%s::uuid,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s,%s::jsonb)
         """, (sample["sample_id"], SERVICE_ID, sample["sample_interval_seconds"],
               sample["database_latency_ms"], sample["process_cpu_seconds"], sample["process_max_rss_kb"],
               sample["load_average_1m"], sample["queued_work_orders"], sample["processing_work_orders"],
               sample["retry_work_orders"], sample["dead_letter_work_orders"], sample["completed_24h"],
               sample["avg_queue_wait_seconds"], sample["avg_processing_seconds"], sample["p95_processing_seconds"],
-              json.dumps(network), health, json.dumps(sample["details"])))
+              sample["http_request_count"], sample["http_latency_p50_ms"], sample["http_latency_p95_ms"],
+              sample["http_error_rate"], json.dumps(network), health, json.dumps(sample["details"])))
     return sample
 
 
