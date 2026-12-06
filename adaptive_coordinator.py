@@ -112,6 +112,7 @@ class TaskSpec:
     parent_task_id: str | None = None
     resource_key: str | None = None
     lane: str = "delegated"
+    max_attempts: int = 5
 
 
 @dataclass
@@ -155,6 +156,9 @@ def _fingerprint(spec: TaskSpec) -> str:
         "payload": spec.payload,
         "parent_task_id": spec.parent_task_id,
         "run_nonce": spec.run_nonce,
+        "required_capabilities": sorted(spec.required_capabilities),
+        "requested_permissions": sorted(spec.requested_permissions),
+        "requires_approval": spec.requires_approval,
     }
     return hashlib.sha256(_canonical(material).encode()).hexdigest()
 
@@ -250,9 +254,14 @@ class AdaptiveCoordinator:
                 raise CoordinatorError("Task requests permissions outside Concierge policy.")
             if len(_canonical(spec.payload).encode()) > 64000:
                 raise CoordinatorError("Task payload exceeds 64 KB.")
-            key = spec.idempotency_key or _fingerprint(spec)
+            if not 1 <= spec.max_attempts <= 20:
+                raise CoordinatorError("max_attempts must be 1..20.")
+            fingerprint = _fingerprint(spec)
+            key = spec.idempotency_key or fingerprint
             if key in self.dedupe:
                 existing = self.tasks[self.dedupe[key]]
+                if _fingerprint(existing.spec) != fingerprint:
+                    raise CoordinatorError("Idempotency key reused with different task content.")
                 self._event("duplicate_task_suppressed", existing_task_id=existing.task_id, idempotency_key=key)
                 return existing, False
             task_id = str(uuid.uuid4())
@@ -298,6 +307,20 @@ class AdaptiveCoordinator:
             handoff.state = "acknowledged"
             handoff.acknowledged_at = self.clock()
             self._event("handoff_acknowledged", handoff_id=handoff_id, worker_id=worker_id)
+
+    def resolve_handoff(self, handoff_id: str) -> None:
+        with self._lock:
+            handoff = self.handoffs[handoff_id]
+            parent = self.tasks[handoff.parent_task_id]
+            child = self.tasks[handoff.child_task_id]
+            if handoff.state != "acknowledged" or child.state != TaskState.COMPLETED:
+                raise CoordinatorError("Handoff resolves only after acknowledgement and child completion.")
+            handoff.state = "completed"
+            if parent.state == TaskState.HANDOFF_PENDING:
+                parent.state = TaskState.RUNNING
+                parent.updated_at = self.clock()
+            self._event("handoff_completed", handoff_id=handoff_id,
+                        parent_task_id=parent.task_id, child_task_id=child.task_id)
 
     def claim(self, worker_id: str) -> TaskRecord | None:
         with self._lock:
@@ -351,13 +374,14 @@ class AdaptiveCoordinator:
             if task.state != TaskState.RUNNING or task.assigned_worker_id != worker_id:
                 raise CoordinatorError("Failure rejected: worker does not hold the task lease.")
             task.error_code = error_code[:80]
-            task.state = TaskState.RETRY_WAIT if retry else TaskState.FAILED
+            will_retry = retry and task.attempts < task.spec.max_attempts
+            task.state = TaskState.RETRY_WAIT if will_retry else TaskState.FAILED
             task.updated_at = self.clock()
             self._release(worker, task)
             self._recent_outcomes.append(False)
             self._adapt()
             self._event("task_failed", task_id=task_id, worker_id=worker_id,
-                        error_code=task.error_code, retry=retry)
+                        error_code=task.error_code, retry=will_retry)
 
     def _release(self, worker: WorkerRecord, task: TaskRecord):
         if task.spec.resource_key:
@@ -400,7 +424,7 @@ class AdaptiveCoordinator:
                 "tasks": {state.value: sum(t.state == state for t in self.tasks.values()) for state in TaskState},
                 "workers": {state.value: sum(w.state == state for w in self.workers.values()) for state in WorkerState},
                 "handoffs": {state: sum(h.state == state for h in self.handoffs.values())
-                             for state in ("pending", "acknowledged", "duplicate_reused")},
+                             for state in ("pending", "acknowledged", "completed", "duplicate_reused")},
                 "event_count": len(self.events),
             }
 
