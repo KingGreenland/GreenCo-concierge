@@ -85,6 +85,12 @@ class LibrarianOrchestratorTests(unittest.TestCase):
         self.assertEqual(result["subjects_registered"], 2)
         self.assertFalse(result["research_tasks"][0]["created"])
         self.assertEqual(result["index_work_order"]["work_order_id"], "index-1")
+        self.assertEqual(enqueue.call_args.args, ())
+        index_request = enqueue.call_args.kwargs
+        self.assertEqual(index_request["domain"], "knowledge")
+        self.assertEqual(index_request["payload"]["operation"], "index_local_library")
+        self.assertEqual(index_request["payload"]["trigger_work_order_id"], "plan-1")
+        self.assertEqual(index_request["idempotency_key"], "librarian-index:plan-1")
 
 
 if __name__ == "__main__":
