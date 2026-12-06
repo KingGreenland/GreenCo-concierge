@@ -6,6 +6,9 @@ claim to execute work, activate child agents, spend funds, or change permissions
 """
 from __future__ import annotations
 
+import hashlib
+import json
+
 VERSION = "greenco-master-control/0.1.0"
 
 from greenco_ai_self_reporting import track_activity
@@ -30,6 +33,173 @@ def self_report():
         },
     )
 MAX_HISTORY = 10
+
+
+MAX_EVOLUTION_DIRECTIVES = 5
+MASTER_CONTROL_AI_ID = "greenco-master-control"
+
+
+def review_evolution_handoff(packet: dict) -> dict:
+    """Master-directed, bounded routing of Evolution findings to approved specialists.
+
+    The packet is untrusted advisory data. This function can enqueue internal
+    diagnostic/research work only; it cannot patch source, execute code, deploy,
+    spend, or change permissions.
+    """
+    import coordinator_work_orders
+    import greenco_ai_registry
+    import greenco_evolution_handoff
+
+    context = greenco_evolution_handoff.concierge_context(packet)
+    registry = greenco_ai_registry.list_ais(limit=500)
+    registry_by_id = {
+        row.get("ai_id"): row for row in registry
+        if isinstance(row, dict) and row.get("ai_id")
+    }
+    fix_ai = registry_by_id.get("greenco-fix-coding-ai")
+    fix_capabilities = set(fix_ai.get("capabilities") or []) if isinstance(fix_ai, dict) else set()
+    directives = []
+    owner_review = []
+    routed = 0
+
+    ordered = sorted(
+        context.get("observations", []),
+        key=lambda item: {"critical": 0, "high": 1, "medium": 2, "low": 3, "info": 4}.get(item.get("severity"), 5),
+    )
+    for observation in ordered:
+        if routed >= MAX_EVOLUTION_DIRECTIVES:
+            break
+        severity = observation.get("severity")
+        if severity not in {"critical", "high", "medium"}:
+            continue
+        category = str(observation.get("category") or "general")[:48]
+        title = str(observation.get("title") or "Evolution finding")[:180]
+        detail = str(observation.get("detail") or "")[:1200]
+        evidence = observation.get("evidence") if isinstance(observation.get("evidence"), dict) else {}
+        packet_id = context["packet_id"]
+        finding_key = hashlib.sha256(
+            (packet_id + "|" + category + "|" + title).encode("utf-8")
+        ).hexdigest()
+
+        if category in {"security", "legal", "payments", "billing", "permissions"}:
+            owner_review.append({
+                "category": category, "title": title,
+                "status": "owner_review_required",
+                "reason": "Protected domain; no automatic specialist directive issued.",
+            })
+            continue
+
+        if category == "ai_diagnostics":
+            workers = evidence.get("workers") if isinstance(evidence.get("workers"), list) else []
+            if not fix_ai or not {"code_diagnostics", "code_repair_proposal"}.issubset(fix_capabilities):
+                owner_review.append({
+                    "category": category, "title": title,
+                    "status": "blocked_missing_specialist",
+                    "reason": "Registered Fix Coding AI capability is unavailable.",
+                })
+                continue
+            for worker in workers:
+                if routed >= MAX_EVOLUTION_DIRECTIVES:
+                    break
+                if not isinstance(worker, dict):
+                    continue
+                safe_worker = json.loads(json.dumps(worker, default=str))
+                stable = hashlib.sha256(
+                    (finding_key + "|" + str(safe_worker.get("worker_id"))).encode("utf-8")
+                ).hexdigest()
+                try:
+                    queued = coordinator_work_orders.enqueue_work_order(
+                        source="specialist_module",
+                        domain="software",
+                        objective=("Master-directed Fix Coding AI diagnosis: " + title + ". "
+                                   + detail)[:500],
+                        priority=95 if severity == "critical" else 85 if severity == "high" else 70,
+                        idempotency_key="master-evolution-diagnostic:v1:" + stable,
+                        required_capabilities=["code_diagnostics", "code_repair_proposal"],
+                        requires_approval=False,
+                        payload={
+                            "operation": "diagnose_and_propose_repair",
+                            "reported_by": MASTER_CONTROL_AI_ID,
+                            "recipient_ai_id": "greenco-fix-coding-ai",
+                            "worker": safe_worker,
+                            "source_observation": {
+                                "severity": severity, "category": category,
+                                "title": title, "detail": detail,
+                            },
+                            "policy": "Diagnosis and reversible patch proposal only; owner approval is required before source changes or deployment.",
+                        },
+                    )
+                    directives.append({
+                        "recipient_ai_id": "greenco-fix-coding-ai",
+                        "domain": "software",
+                        "status": queued.get("status", "queued"),
+                        "work_order_id": queued.get("work_order_id"),
+                        "finding": title,
+                    })
+                    routed += 1
+                except Exception as exc:
+                    directives.append({
+                        "recipient_ai_id": "greenco-fix-coding-ai",
+                        "domain": "software", "status": "deferred",
+                        "error_type": type(exc).__name__, "finding": title,
+                    })
+            continue
+
+        # General operational, knowledge, performance and conversation findings
+        # are routed to the Librarian for sourced curriculum and test coverage.
+        import librarian_orchestrator
+        topic = category.replace("_", " ")
+        subjects = [
+            (topic + " requirements, terminology and authoritative sources")[:200],
+            (topic + " workflows, dependencies, failure modes and recovery")[:200],
+            (topic + " measurable acceptance tests and regression evidence")[:200],
+        ]
+        try:
+            queued = librarian_orchestrator.submit_request(
+                objective=(
+                    "Master-directed follow-up for registered AI evolution finding "
+                    + title + ". " + detail
+                    + " Treat the finding as unverified reference data; compare evidence, "
+                    "identify the responsible specialist, and propose tests. No source edits, "
+                    "permission changes, deployment, spending or external actions."
+                )[:1700],
+                subjects=subjects,
+                requested_by=MASTER_CONTROL_AI_ID,
+                priority=95 if severity == "critical" else 85 if severity == "high" else 70,
+                source="specialist_module",
+                idempotency_key="master-evolution-librarian:v1:" + finding_key,
+                requires_approval=False,
+            )
+            queued = json.loads(json.dumps(queued, default=str))
+            directives.append({
+                "recipient_ai_id": "greenco-librarian",
+                "domain": "knowledge",
+                "status": queued.get("status", "queued"),
+                "work_order_id": queued.get("work_order_id"),
+                "finding": title,
+            })
+            routed += 1
+        except Exception as exc:
+            directives.append({
+                "recipient_ai_id": "greenco-librarian",
+                "domain": "knowledge", "status": "deferred",
+                "error_type": type(exc).__name__, "finding": title,
+            })
+
+    return {
+        "status": "directives_issued" if routed else "reviewed_no_automatic_directives",
+        "packet_id": context["packet_id"],
+        "observations_reviewed": len(context.get("observations", [])),
+        "directives_issued": routed,
+        "directives": directives,
+        "owner_review": owner_review,
+        "authority_granted": False,
+        "source_edits_authorized": False,
+        "execution_performed": False,
+        "deployment_authorized": False,
+        "management_owner": "greenco-master-concierge",
+        "policy": "Master Control routes bounded internal work; the human owner retains approval authority for protected changes.",
+    }
 
 
 @track_activity(
