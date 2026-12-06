@@ -8,6 +8,8 @@ from __future__ import annotations
 import hashlib
 from typing import Any
 
+import database
+
 AI_ID = "greenco-program-evolution-ai"
 CAMPAIGN_VERSION = "greenco-ai-evolution-campaign/1.0.0"
 MAX_AIS_PER_CYCLE = 8
@@ -40,6 +42,36 @@ def _status(row: dict[str, Any]) -> dict[str, Any]:
         "capabilities": row.get("capabilities") or [],
     }
 
+
+
+def _next_batch_offset(total: int, limit: int) -> int:
+    """Persist a round-robin cursor so every registered AI gets a turn."""
+    if total <= 0:
+        return 0
+    with database.connection() as conn:
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS greenco_ai_evolution_campaign_state (
+                campaign_key VARCHAR(100) PRIMARY KEY,
+                next_offset INTEGER NOT NULL DEFAULT 0,
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            )
+        """)
+        conn.execute("""
+            INSERT INTO greenco_ai_evolution_campaign_state (campaign_key, next_offset)
+            VALUES ('registered-ai-round-robin-v1', 0)
+            ON CONFLICT (campaign_key) DO NOTHING
+        """)
+        row = conn.execute("""
+            SELECT next_offset FROM greenco_ai_evolution_campaign_state
+            WHERE campaign_key='registered-ai-round-robin-v1' FOR UPDATE
+        """).fetchone()
+        offset = int(row["next_offset"] if isinstance(row, dict) else row[0]) % total
+        conn.execute("""
+            UPDATE greenco_ai_evolution_campaign_state
+            SET next_offset=%s, updated_at=NOW()
+            WHERE campaign_key='registered-ai-round-robin-v1'
+        """, ((offset + limit) % total,))
+        return offset
 
 def run_campaign_cycle(*, limit: int = MAX_AIS_PER_CYCLE) -> dict:
     """Queue curriculum for a bounded batch; repeated calls continue the registry."""
@@ -93,10 +125,25 @@ def run_campaign_cycle(*, limit: int = MAX_AIS_PER_CYCLE) -> dict:
     except Exception as exc:
         conversation_track = {"status": "deferred", "error_type": type(exc).__name__}
 
-    # Stable ordering plus idempotency means a restarted cycle does not duplicate
-    # identical curriculum requests. Pending work remains visible for later cycles.
+    # Stable ordering and a durable round-robin cursor ensure later cycles visit
+    # every registered AI rather than repeatedly selecting the first batch.
     candidates.sort(key=lambda x: (x["evolution_state"] == "evolved", x["ai_id"] or ""))
-    batch = candidates[:limit]
+    try:
+        offset = _next_batch_offset(len(candidates), limit)
+        batch = (candidates + candidates)[offset:offset + min(limit, len(candidates))]
+    except Exception as exc:
+        return {
+            "campaign_version": CAMPAIGN_VERSION,
+            "status": "deferred",
+            "registered_ai_count": len(registry),
+            "eligible_ai_count": len(candidates),
+            "processed_this_cycle": 0,
+            "remaining_count": len(candidates),
+            "results": [],
+            "conversation_language_expansion": conversation_track,
+            "error_type": type(exc).__name__,
+            "continuation": "retry after database-backed campaign cursor is available",
+        }
     results = []
     for ai in batch:
         ai_id = ai["ai_id"]
@@ -136,6 +183,8 @@ def run_campaign_cycle(*, limit: int = MAX_AIS_PER_CYCLE) -> dict:
         "eligible_ai_count": len(candidates),
         "processed_this_cycle": len(batch),
         "remaining_count": max(0, len(candidates) - len(batch)),
+        "batch_offset": offset,
+        "round_robin_cursor_persisted": True,
         "results": results,
         "conversation_language_expansion": conversation_track,
         "completion_policy": (
