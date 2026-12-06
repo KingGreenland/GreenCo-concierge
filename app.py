@@ -91,7 +91,7 @@ def coordinator_worker_loop():
     worker = None
     service_id = os.environ.get("RENDER_SERVICE_ID") or os.environ.get("RENDER_SERVICE_NAME") or "greenco-local"
     instance_id = os.environ.get("RENDER_INSTANCE_ID") or str(os.getpid())
-    worker_id = (service_id + ":" + instance_id)[:180]
+    worker_id = (service_id + ":" + instance_id + ":" + str(os.getpid()))[:180]
     last_heartbeat = 0.0
     while True:
         if not _COORDINATOR_WORKER_ENABLED.wait(timeout=1):
