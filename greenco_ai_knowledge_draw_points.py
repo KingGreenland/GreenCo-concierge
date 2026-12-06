@@ -104,6 +104,22 @@ AGENT_DRAW_POINTS = {
                             "parametric CAD model validation manufacturing constraints",
                             "industrial safety hazard analysis verification before fabrication"],
     },
+    "greenco-business-operations-ai": {
+        "name": "GreenCo Business Operations AI",
+        "topics": ["business_administration", "law_compliance", "accounting_ledger",
+                   "customer_delivery", "operations_reliability", "security_privacy"],
+        "starter_queries": ["business process design governance and operating procedures",
+                            "accounting controls transaction reconciliation and audit evidence",
+                            "Pennsylvania and United States business compliance primary sources"],
+    },
+    "greenco-game-creation-ai": {
+        "name": "GreenCo Game Creation AI",
+        "topics": ["software_engineering", "game_design", "intellectual_property",
+                   "accessibility", "security_privacy", "customer_delivery"],
+        "starter_queries": ["game design mechanics progression accessibility and testing",
+                            "game engine architecture performance and platform requirements",
+                            "game asset copyright licensing privacy and publishing rules"],
+    },
     "greenco-video-evolution-ai": {
         "name": "GreenCo Video Evolution AI",
         "topics": ["writing_communication", "web_design", "intellectual_property",
