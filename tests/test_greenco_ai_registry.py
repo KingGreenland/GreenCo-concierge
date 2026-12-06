@@ -103,7 +103,8 @@ class GreenCoAIRegistryValidationTests(unittest.TestCase):
         self.assertIn("greenco-conversation-ai", ids)
         self.assertIn("greenco-program-evolution-ai", ids)
         self.assertIn("greenco-fix-coding-ai", ids)
-        self.assertEqual(len(registry.CORE_AI_COMPONENTS), 9)
+        self.assertIn("greenco-program-creation-ai", ids)
+        self.assertEqual(len(registry.CORE_AI_COMPONENTS), 10)
         self.assertTrue(all(item["module_ref"] for item in registry.CORE_AI_COMPONENTS))
 
     def test_self_report_rejects_unknown_operational_state(self):
