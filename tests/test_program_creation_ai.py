@@ -74,7 +74,7 @@ class ProgramCreationAITests(unittest.TestCase):
     def test_generation_hands_reviewable_source_to_fix_coding_ai_without_execution(self):
         generated = {
             "title": "Safe tool", "language": "python", "model": "test-model",
-            "source": "def main():\\n    return 'ok'\\n", "provider": "openai",
+            "source": "def main():\n    return 'ok'\n", "provider": "openai",
             "execution_enabled": False, "deployment_enabled": False,
             "human_review_required": True,
         }
