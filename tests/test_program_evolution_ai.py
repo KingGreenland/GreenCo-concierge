@@ -54,6 +54,17 @@ class ProgramEvolutionAITests(unittest.TestCase):
         self.assertIn("GOOGLE_CLIENT_SECRET", report["missing_configuration_names"])
         self.assertTrue(report["https_egress_assumed_not_verified"])
 
+
+    def test_safe_error_summary_preserves_reason_and_redacts_secrets(self):
+        error = ValueError("invalid API_KEY=supersecret and postgresql://user:password@host/db")
+        summary = evolution._safe_error_summary(error)
+        self.assertIn("ValueError", summary)
+        self.assertIn("invalid", summary)
+        self.assertNotIn("supersecret", summary)
+        self.assertNotIn("password", summary)
+        self.assertIn("[REDACTED]", summary)
+        self.assertIn("[DATABASE_URL_REDACTED]", summary)
+
     def test_runtime_diagnosis_creates_safe_program_creation_handoff(self):
         import fix_coding_ai
         result = fix_coding_ai.diagnose_runtime_failure({
