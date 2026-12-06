@@ -143,3 +143,13 @@ At the start of future GreenCo Concierge development sessions:
 - The public Concierge remains read-only; authentication, durable task storage, and live agent orchestration remain unimplemented.
 - Next integration requirement: obtain/attach the database's internal connection string through Render's supported service/database linking mechanism or a user-controlled secret entry, then add authenticated session handling, CSRF protection, input validation, task CRUD, audit events, and end-to-end tests before enabling writes.
 - The temporary free database must be migrated or replaced before its expiry; do not treat it as durable production storage.
+
+
+### 2026-12-06 — Adaptive resource provisioning prototype
+- Created branch `feature/governed-resource-provisioning` from `main`; no production branch or Render service was changed.
+- Added `resource_provisioner.py`: a provider-neutral planning module that prefers compatible resource reuse, checks tenant and isolation boundaries, detects duplicate request IDs, and emits approval gates for costs, providers, production changes, external exposure, destructive actions, and unsupported resource types.
+- Added `test_resource_provisioner.py` with eight unit tests and `ADAPTIVE_RESOURCE_PROVISIONING.md` describing the lifecycle, governance, and outstanding implementation gates.
+- Ran a local logic check covering seven core behaviors; all seven checks passed. This was not a run of the complete committed test file or the repository-wide regression suite. CI validation remains pending.
+- Opened draft pull request #114: https://github.com/KingGreenland/GreenCo-concierge/pull/114.
+- The prototype is planning-only: it does not create cloud resources, call Render provisioning APIs, change permissions, expose services, spend money, or authorize execution. No paid resources were created.
+- Next steps: run the committed test file and full regression suite in CI; review the draft; only then consider merge. Persistent inventory, Coordinator integration, authenticated approvals, telemetry, provider adapters, and staging provisioning remain unimplemented.
