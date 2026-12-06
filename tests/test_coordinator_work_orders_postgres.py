@@ -55,12 +55,16 @@ class CoordinatorWorkOrdersPostgresTests(unittest.TestCase):
         self.assertEqual(result["completed"], 1)
         with database.connection() as conn:
             rows = conn.execute("""
-                SELECT work_order_id::text AS work_order_id, status
+                SELECT work_order_id::text AS work_order_id, status, result
                 FROM concierge_work_orders
                 WHERE work_order_id = ANY(%s::uuid[])
             """, (self.ids,)).fetchall()
         status = {row["work_order_id"]: row["status"] for row in rows}
+        by_id = {row["work_order_id"]: row for row in rows}
         self.assertEqual(status[supported["work_order_id"]], "completed")
+        handoff = by_id[supported["work_order_id"]]["result"]["knowledge_draw_work_order"]
+        self.assertEqual(handoff["status"], "queued")
+        self.assertIsInstance(handoff["created_at"], str)
         self.assertEqual(status[unsupported["work_order_id"]], "queued")
         self.assertEqual(status[empty["work_order_id"]], "queued")
 
