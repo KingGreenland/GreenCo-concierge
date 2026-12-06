@@ -185,3 +185,11 @@ At the start of future GreenCo Concierge development sessions:
 - The PostgreSQL tests exercised actual SQL schema and transactions, including worker workspace registration, capacity reservation, capability routing, task history, tenant isolation, concurrent dispatch and capacity limits, lease retries, and worker heartbeat recovery.
 - The test results verify the development implementation, not live Render operation. No production deployment, merge, feature-flag activation, or worker execution adapter was enabled.
 - PR #114 remains draft/open/unmerged. Owner review is still required before merge or any runtime activation.
+
+
+### 2026-12-06 — Founder Safeguard established as a foundational release blocker
+- Added `FOUNDER_SAFEGUARD.md` on `feature/governed-resource-provisioning` to record the founder's final internal governance authority, anti-self-promotion rules, separation of credentials, tamper-evident audit requirements, staged emergency containment, service retirement, and customer/collaborator data-rights protections.
+- Linked the safeguard directly into `ADAPTIVE_RESOURCE_PROVISIONING.md` as a prerequisite for every future worker executor, scheduler, payment rail, autonomous deployment, and external-action integration.
+- Explicitly documented that the existing founder command endpoint only records authenticated commands; it does not yet enforce runtime shutdown or revoke credentials. This avoids representing a queued command as an operational emergency stop.
+- The safeguard is a documented architectural requirement and release blocker, not yet an operational control. Durable fail-closed enforcement, independent emergency access, adapter-level checks, staging tests, and a runbook remain future engineering work.
+- No secret/backdoor, credential, environment setting, production database, Render configuration, deployment, or destructive deletion mechanism was created or changed. No merge, public deployment, spending, or runtime activation occurred.
