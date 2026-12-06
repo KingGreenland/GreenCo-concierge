@@ -104,7 +104,7 @@ class CoordinatorWorkerTests(unittest.TestCase):
         self.assertEqual(result["state"], "running")
         self.assertEqual(result["recovered_worker_count"], 1)
         self.assertTrue(any("'worker_interrupted'" in sql for sql, _ in statements))
-        self.assertTrue(any("'worker_resumed'" in sql for sql, _ in statements))
+        self.assertTrue(any(args and "worker_resumed" in args for _, args in statements))
 
     def test_runtime_status_reports_stale_worker_as_paused(self):
         class Cursor:
