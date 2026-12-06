@@ -41,8 +41,7 @@ def lookup_vocabulary(query: str, *, limit: int = 5) -> dict[str, Any]:
     if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 20:
         raise ValueError("limit must be between 1 and 20")
     # Ask for a wider matrix result set, then retain only the selected dictionary.
-    candidates = matrix.search(query, limit=min(20, max(limit * 4, limit)))
-    results = [item for item in candidates if item.get("source") == WEBSTER_SOURCE_URL][:limit]
+    results = matrix.search(query, limit=limit, source_url=WEBSTER_SOURCE_URL)
     return {
         "resource": "webster_1913_gutenberg_29765",
         "results": results,
@@ -56,8 +55,7 @@ def lookup_slang(query: str, *, limit: int = 5) -> dict[str, Any]:
     query = _bounded_text(query, "query")
     if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 20:
         raise ValueError("limit must be between 1 and 20")
-    candidates = matrix.search(query, limit=min(20, max(limit * 4, limit)))
-    results = [item for item in candidates if item.get("source") == SLANGLANE_SOURCE_URL][:limit]
+    results = matrix.search(query, limit=limit, source_url=SLANGLANE_SOURCE_URL)
     state = "approved" if results else "not_available_or_pending_review"
     return {
         "resource": "slanglane_open_reference_2026",
