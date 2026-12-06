@@ -525,7 +525,7 @@ def start():
         interval_seconds=120,
         activity_provider=lambda: {
             "current_activity": "Monitoring AI health, performance, work queues and upgrade proposals",
-            "active_work_order_id": "none",
+            "active_work_order_id": __import__("coordinator_work_orders").active_work_order_for_ai(AI_ID) or "none",
             "availability": "available",
             "evolution_state": "evolving",
         },
