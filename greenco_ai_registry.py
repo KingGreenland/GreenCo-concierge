@@ -498,6 +498,16 @@ CORE_AI_COMPONENTS = (
         "module_ref": "fix_coding_ai.py",
         "capabilities": ["code_diagnostics", "code_repair_proposal", "static_source_review", "program_creation_handoff"],
     },
+    {
+        "ai_id": "greenco-program-creation-ai",
+        "name": "GreenCo Program Creation AI",
+        "role": "Requirements planning and supervised program source generation",
+        "working_as": "Turns approved briefs into structured plans and, with explicit provider and cost approval, generates reviewable source artifacts for Fix Coding AI validation.",
+        "domain": "software",
+        "version": "program-creation-ai/0.2.0",
+        "module_ref": "program_creation_ai.py",
+        "capabilities": ["requirements_analysis", "program_planning", "supervised_source_generation", "coding_ai_handoff"],
+    },
 )
 
 
