@@ -321,7 +321,6 @@ ROLE_SAFETY_ASSIGNMENTS = {
     "greenco-business-operations-ai": "operations",
     "greenco-game-creation-ai": "programmer",
     "greenco-librarian": "librarian",
-    "greenco-business-operations-ai": "operations",
 }
 
 def _resolve_safety_role(role_name: str) -> str | None:
