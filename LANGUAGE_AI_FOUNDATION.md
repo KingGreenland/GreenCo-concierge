@@ -1,52 +1,56 @@
-# GreenCo Language AI — vocabulary and translation foundation
+# GreenCo Language AI — shared Knowledge Matrix foundation
 
 ## Purpose
 
-Provide a shared, provenance-aware language resource layer for the Language AI and authorized GreenCo agents. This is the first vocabulary/detection foundation, not yet a complete translation service or speech system.
+Provide vocabulary, slang context and language identification to the Language AI and authorized GreenCo agents through the existing GreenCo Knowledge Matrix and Librarian. This is a resource foundation, not yet a complete translation service or speech system.
 
 ## Initial resources
 
-| Resource | Use | Source/license | Limitation |
+| Resource | Use | Source/license | State and limitation |
 |---|---|---|---|
-| Webster's Unabridged Dictionary, Project Gutenberg #29765 | Historical English vocabulary and definitions as searchable corpus chunks | Project Gutenberg states public domain in the USA; retain notices and verify jurisdiction | Historical meanings, old spellings and transcription errors; not a modern dictionary |
-| SlangLane Open Reference Dataset | Contemporary slang, aliases, register, region and maturity metadata where supplied | Publisher states CC BY 4.0; attribute source | Small, newly published community corpus; all entries imported as unreviewed |
-| fastText lid.176.ftz | Compact language identification | Official fastText model terms: CC BY-SA 3.0 | About 917 kB; detects 176 languages, does not translate |
+| Webster's Unabridged Dictionary, Project Gutenberg #29765 | Historical English vocabulary, spelling and definitions | Project Gutenberg states public domain in the USA; retain notices and verify jurisdiction | Imported as approved, provenance-linked matrix documents/chunks when the bootstrap runs. Historical text, not a modern dictionary. |
+| SlangLane Open Reference Dataset | Contemporary slang, aliases, register, region and maturity metadata where supplied | Publisher states CC BY 4.0; retain attribution and release metadata | Downloaded, validated and staged as pending review; not searchable by agents until human approval. |
+| fastText lid.176.ftz | Compact language identification | Official fastText terms: CC BY-SA 3.0 | Stored as a model artifact linked to a matrix source; runtime inference still needs a compatible fastText package and tests. |
 
 Sources:
 - https://www.gutenberg.org/ebooks/29765
 - https://slanglane.com/data
-- https://fasttext.cc/docs/en/language-identification
+- https://fasttext.cc/docs/en/language-identification.html
 
-## Database layout
+## Storage architecture
 
-The bootstrap script creates isolated tables:
+There is one GreenCo knowledge database, not a separate Language AI database.
 
-- language_resource_registry: source, license, version hash, byte count, import time and status.
-- language_corpus_chunks: Webster text chunks with PostgreSQL full-text search index.
-- language_slang_entries: slang records, aliases and contextual metadata. Every imported row starts as unreviewed.
-- language_model_artifacts: compact language-identification model bytes and checksum.
+- `knowledge_sources` is the provenance, license, version and review registry.
+- `knowledge_documents` and `knowledge_chunks` hold approved textual material and searchable chunks.
+- Webster is stored through `greenco_knowledge_matrix.register_source()` and `ingest_document()`.
+- `knowledge_model_artifacts` is a small extension table in the same database for binary models that are not text documents. Each model is linked to a source record and checksum.
+- `knowledge_resource_staging` is a same-database quarantine/staging table for downloaded source material awaiting human review. Staged material is not exposed to normal matrix search.
+- The Librarian remains the intake and retrieval coordinator. Language AI consumers retrieve approved material through the existing matrix search interface.
 
-The importer is resource-ID based and refreshes records when run again. It does not modify existing GreenCo knowledge tables.
+Large Gutenberg text is split into documents below the Knowledge Matrix per-document size limit. The matrix performs its existing chunking, full-text indexing, provenance and audit logging. The importer does not create separate dictionary, slang, or language-ID databases.
 
 ## Bootstrap
 
-Requires the existing PostgreSQL connection and declared psycopg dependency:
+Run only inside the isolated development runtime using its existing `DATABASE_URL`:
 
-    DATABASE_URL='...' python scripts/bootstrap_language_resources.py
+    python scripts/bootstrap_language_resources.py
 
-Never put the database URL in Git, logs, or a public issue. The script has per-resource download limits and does not invoke paid services. Run it manually only after confirming the target is the intended development database.
+The script downloads resources with per-resource size limits, validates the slang JSONL shape, initializes the existing Knowledge Matrix schema, and writes only to that database. It does not accept database credentials as command-line arguments, print secrets, install a paid provider, train model weights, or change production.
+
+The SlangLane dataset is staged as `awaiting_review`. The publisher's page states CC BY 4.0 and describes 1,320 entries in the current listed release; the dataset's linked external source material is not automatically relicensed. Human review must verify the release, attribution, schema and contextual quality before the resource is promoted into searchable documents.
 
 ## Translation architecture
 
-1. Preserve the original text and normalize a separate copy.
-2. Detect probable language and retain top candidates/confidence.
+1. Preserve original text and normalize a separate copy.
+2. Detect probable language and retain top candidates and confidence.
 3. Ask for clarification when confidence is low, text is too short, or languages are mixed.
 4. Identify slang and idioms while preserving register, region and context.
 5. Translate using an installed, versioned language-pair translation model.
 6. Optionally back-translate or check terminology for high-impact content.
 7. Return translated text with source/target language, model version and quality caveats.
 
-Argos Translate is a candidate open-source offline engine. Its documentation confirms that translation models are separate .argosmodel packages and that direct or pivoted language paths must be installed. Each language package needs its own license review. Do not install every language package by default: select pairs in controlled batches after disk, memory, CPU and licensing review.
+Argos Translate is a candidate offline engine. Its translation models are separate language-pair packages. Each package needs its own license and quality review. Do not install every language pair by default; select pairs in controlled batches after disk, memory, CPU and licensing review.
 
 Candidate documentation: https://argos-translate.readthedocs.io/en/latest/
 
@@ -54,17 +58,17 @@ Candidate documentation: https://argos-translate.readthedocs.io/en/latest/
 
 - Language detection is not translation and is not evidence of a user's identity, nationality or location.
 - Preserve original input alongside normalized text.
-- Never silently treat machine translation of legal, medical, financial, safety-critical or contractual content as authoritative; mark it as a draft and require qualified human review.
-- Slang can be regional, time-sensitive, reclaimed, offensive or ambiguous. Keep contextual metadata and show uncertainty rather than treating one definition as universal.
-- Keep source attribution, license, checksum, import timestamp and review state with each resource.
+- Machine translation of legal, medical, financial, safety-critical or contractual content is a draft and requires qualified human review.
+- Slang can be regional, time-sensitive, reclaimed, offensive or ambiguous. Keep context and uncertainty; do not treat one definition as universal.
+- Keep source attribution, license, checksum, import timestamp, version and review state with every resource.
 - Do not train model weights merely because imported material is stored in the database.
 - No external speech/audio capture, voice cloning, paid provider, or production deployment is enabled by this foundation.
 
 ## Verification still required
 
-- Run the bootstrap against the isolated development PostgreSQL database.
-- Confirm Gutenberg download and encoding, chunk count and sample full-text searches.
-- Confirm the slang JSONL schema against the live release; inspect sample records, attribution and duplicates before promoting any entry from unreviewed.
-- Load the fastText artifact in an isolated test using an approved runtime package; test short, long, mixed-language and low-confidence inputs.
-- Add the Language AI adapter/API only after import and detector tests pass.
+- Execute the importer inside the isolated development service and confirm the target database is the development matrix.
+- Confirm Webster document/chunk counts and run sample full-text searches.
+- Confirm the SlangLane staging record, release metadata, checksum and pending review state. Promote only after human review.
+- Load the fastText artifact in an isolated test using a compatible runtime package; test short, long, mixed-language and low-confidence inputs.
+- Add the Language AI adapter only after import and detector tests pass.
 - Select translation language pairs and validate quality on human-reviewed examples before enabling translation.
