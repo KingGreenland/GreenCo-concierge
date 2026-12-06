@@ -26,7 +26,7 @@ Status: implementation proposed on `feature/knowledge-auto-index-orchestration-v
 
 - `librarian_orchestrator.submit_request`: structured subject/objective request intake.
 - `librarian_orchestrator.draw_for_task`: retrieve and automatically queue missing-knowledge requests.
-- `librarian_orchestrator.complete_task_knowledge_check`: evidence coverage check for task completion workflows. The coordinator worker now invokes it for every non-knowledge work-order completion and queues a Librarian gap request when no indexed material is found.
+- `librarian_orchestrator.complete_task_knowledge_check`: evidence coverage check for task completion workflows. The coordinator worker schedules it for every non-knowledge work-order completion; the Librarian worker performs retrieval and queues a gap request when no indexed material is found.
 - `greenco_ai_knowledge_draw_points.draw_and_auto_execute`: convenience entry point for automatic AI knowledge draws.
 - `coordinator_work_orders.build_default_adapters`: routes knowledge work orders through the Librarian adapter.
 
@@ -42,4 +42,4 @@ Status: implementation proposed on `feature/knowledge-auto-index-orchestration-v
 
 ## Current known gaps
 
-The coordinator work-order completion path now invokes the Librarian check for non-knowledge work orders. Direct chat turns and business-task completion paths outside the coordinator work-order queue are not yet proven to be wired. The coordinator worker must be running for queued operations to execute. The external research adapter is not implemented. Production remains unchanged.
+The coordinator work-order completion path now queues an asynchronous Librarian evidence draw for non-knowledge work orders. Direct chat turns and business-task completion paths outside the coordinator work-order queue are not yet proven to be wired. The coordinator worker must be running for queued operations to execute. The external research adapter is not implemented. Production remains unchanged.
