@@ -20,6 +20,7 @@ class FounderHoldError(RuntimeError):
     """Execution is blocked by the founder control state."""
 
 VALID_STATES = {"hold", "running", "retirement_requested"}
+HOLD_CONFIRMATION = "GREENCO: FOUNDER EMERGENCY STOP"
 RETIREMENT_CONFIRMATION = "GREENCO: FOUNDER AUTHORIZED SYSTEM RETIREMENT"
 RESUME_CONFIRMATION = "RESUME GREENCO"
 
@@ -125,6 +126,8 @@ def set_control_state(target: str, actor_email: str, reason: str,
     reason = str(reason or "").strip()[:1000]
     if not reason:
         raise FounderControlError("A reason is required for the audit record.")
+    if target == "hold" and confirmation != HOLD_CONFIRMATION:
+        raise FounderControlError("Emergency hold requires the exact confirmation text.")
     if target == "running" and confirmation != RESUME_CONFIRMATION:
         raise FounderControlError("Resume requires the exact confirmation text.")
     if target == "retirement_requested" and confirmation != RETIREMENT_CONFIRMATION:
