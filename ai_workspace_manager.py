@@ -215,6 +215,8 @@ def ensure_ai_workspace(ai_id: str, *, created_by_ai_id: str = "greenco-master-c
     """Create or return one permanent logical workspace for a registered AI."""
     ai_id = _text(ai_id, "ai_id", 80)
     created_by_ai_id = _text(created_by_ai_id, "created_by_ai_id", 80)
+    if created_by_ai_id not in {ai_id, "greenco-master-concierge"}:
+        raise WorkspaceError("Only the AI itself or the Master Concierge may create its workspace.")
     ensure_schema()
     with database.connection() as conn:
         ai = conn.execute("SELECT ai_id FROM greenco_ai_registry WHERE ai_id=%s", (ai_id,)).fetchone()
@@ -246,6 +248,9 @@ def record_note(ai_id: str, note_text: str, *, note_type: str = "progress",
     """Append an AI-owned note; existing notes are never overwritten."""
     ai_id = _text(ai_id, "ai_id", 80)
     note_text = _text(note_text, "note_text", 12000)
+    actor_ai_id = _text(actor_ai_id or ai_id, "actor_ai_id", 80)
+    if actor_ai_id not in {ai_id, "greenco-master-concierge"}:
+        raise WorkspaceError("Only the owning AI or the Master Concierge may write this workspace.")
     if note_type not in ALLOWED_NOTE_TYPES:
         raise WorkspaceError("Unsupported note type.")
     if not isinstance(evidence or {}, dict):
@@ -283,6 +288,7 @@ def record_work_order_event(ai_id: str, work_order_id: str, event: str, details:
     details = details if isinstance(details, dict) else {}
     state = "open" if event == "assigned" else "completed" if event == "completed" else "in_progress"
     title = _text(str(details.get("objective") or event.replace("_", " ").title()), "title", 240)
+    is_burst_workspace = False
     with database.connection() as conn:
         existing_item = conn.execute("""
             SELECT workspace_id::text AS workspace_id,state
@@ -297,20 +303,59 @@ def record_work_order_event(ai_id: str, work_order_id: str, event: str, details:
                 ORDER BY created_at DESC LIMIT 1
             """, (ai_id,)).fetchone()
             workspace_id = burst["workspace_id"] if burst else workspace["workspace_id"]
+            is_burst_workspace = bool(burst)
         conn.execute("""
             INSERT INTO greenco_ai_work_items
-                (item_id,workspace_id,ai_id,work_order_id,item_type,title,body,state)
-            VALUES (%s::uuid,%s::uuid,%s,%s::uuid,'work_order',%s,%s::jsonb,%s)
+                (item_id,workspace_id,ai_id,work_order_id,item_type,title,body,state,expires_at)
+            VALUES (%s::uuid,%s::uuid,%s,%s::uuid,'work_order',%s,%s::jsonb,%s,
+                    CASE WHEN %s THEN NOW()+INTERVAL '30 days' ELSE NULL END)
             ON CONFLICT (ai_id,work_order_id) WHERE work_order_id IS NOT NULL
-            DO UPDATE SET body=EXCLUDED.body,state=EXCLUDED.state,updated_at=NOW()
+            DO UPDATE SET body=EXCLUDED.body,state=EXCLUDED.state,updated_at=NOW(),
+                          expires_at=EXCLUDED.expires_at
+        conn.execute("""
+            INSERT INTO greenco_ai_workspace_events(workspace_id,ai_id,event_type,actor_ai_id,details)
+            VALUES (%s::uuid,%s,%s,'greenco-master-concierge',%s::jsonb)
         """, (str(uuid.uuid4()),workspace_id,ai_id,work_order_id,title,
-              json.dumps(details,default=str),state))
+              json.dumps(details,default=str),state,is_burst_workspace))
         conn.execute("""
             INSERT INTO greenco_ai_workspace_events(workspace_id,ai_id,event_type,actor_ai_id,details)
             VALUES (%s::uuid,%s,%s,'greenco-master-concierge',%s::jsonb)
         """, (workspace_id,ai_id,"work_order_"+event,json.dumps({"work_order_id":work_order_id,**details},default=str)))
     return record_note(ai_id, event, note_type="assignment" if event == "assigned" else "result",
                        work_order_id=work_order_id, evidence=details)
+
+
+def list_work_items(ai_id: str, *, limit: int = 100) -> list[dict]:
+    """Read only the requested AI's own work items."""
+    ai_id = _text(ai_id, "ai_id", 80)
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 500:
+        raise WorkspaceError("limit must be between 1 and 500.")
+    ensure_schema()
+    with database.connection() as conn:
+        rows = conn.execute("""
+            SELECT item_id::text AS item_id,workspace_id::text AS workspace_id,
+                   work_order_id::text AS work_order_id,item_type,title,body,state,
+                   created_at,updated_at,expires_at
+            FROM greenco_ai_work_items WHERE ai_id=%s
+            ORDER BY updated_at DESC LIMIT %s
+        """, (ai_id,limit)).fetchall()
+    return [dict(row) for row in rows]
+
+
+def list_work_notes(ai_id: str, *, limit: int = 100) -> list[dict]:
+    """Read only the requested AI's own append-only notes."""
+    ai_id = _text(ai_id, "ai_id", 80)
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 500:
+        raise WorkspaceError("limit must be between 1 and 500.")
+    ensure_schema()
+    with database.connection() as conn:
+        rows = conn.execute("""
+            SELECT note_id::text AS note_id,workspace_id::text AS workspace_id,
+                   work_order_id::text AS work_order_id,note_type,note_text,evidence,recorded_at
+            FROM greenco_ai_work_notes WHERE ai_id=%s
+            ORDER BY recorded_at DESC LIMIT %s
+        """, (ai_id,limit)).fetchall()
+    return [dict(row) for row in rows]
 
 
 def latest_capacity_metrics() -> dict:
