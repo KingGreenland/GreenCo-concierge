@@ -599,6 +599,8 @@ def stand_down_incident(*, incident_id: str, final_report: dict, closed_by: str)
         )
         if event_status == "local_checkpoint_full":
             raise IncidentRecorderError("Stand-down held because the local event checkpoint is full.")
+        if event_status == "local_checkpoint_full":
+            raise IncidentRecorderError("Stand-down held because the local event checkpoint is full.")
     result = get_incident(incident_id)
     result["stand_down_event_persistence"] = event_status
     return result
