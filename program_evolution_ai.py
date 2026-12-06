@@ -271,7 +271,7 @@ def _queue_librarian_followups(observations):
                 subjects=["GreenCo software architecture", "network and service administration",
                           "workflow continuity and reliability"],
                 requested_by=AI_ID, priority=70 if severity in ("high", "critical") else 55,
-                source="program_evolution_ai", idempotency_key="program-evolution-librarian:" + key,
+                source="specialist_module", idempotency_key="program-evolution-librarian:" + key,
                 requires_approval=False,
             )
             if result.get("status") in ("queued", "blocked_approval"):
