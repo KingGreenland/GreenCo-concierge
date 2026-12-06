@@ -156,7 +156,7 @@ def collect_sample():
              completed_24h,avg_queue_wait_seconds,avg_processing_seconds,p95_processing_seconds,
              http_request_count,http_latency_p50_ms,http_latency_p95_ms,http_error_rate,
              network_checks,health_state,details)
-            VALUES (%s::uuid,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s,%s::jsonb)
+            VALUES (%s::uuid,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s,%s::jsonb)
         """, (sample["sample_id"], SERVICE_ID, sample["sample_interval_seconds"],
               sample["database_latency_ms"], sample["process_cpu_seconds"], sample["process_max_rss_kb"],
               sample["load_average_1m"], sample["queued_work_orders"], sample["processing_work_orders"],
