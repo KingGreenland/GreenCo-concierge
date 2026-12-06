@@ -375,7 +375,8 @@ def current_operating_contract() -> dict[str, Any] | None:
 
 
 def with_operating_contract(ai_id: str, *, role_name: str | None = None,
-                           role_description: str | None = None):
+                           role_description: str | None = None,
+                           attach_to_result: bool = False):
     """Expose the role contract during execution and attach it to structured results."""
     def decorate(function):
         contract = None
@@ -397,7 +398,7 @@ def with_operating_contract(ai_id: str, *, role_name: str | None = None,
                     result = await function(*args, **kwargs)
                 finally:
                     _ACTIVE_OPERATING_CONTRACT.reset(token)
-                if isinstance(result, dict):
+                if attach_to_result and isinstance(result, dict):
                     enriched = dict(result)
                     enriched.setdefault("operating_contract", deepcopy(active))
                     return enriched
@@ -412,7 +413,7 @@ def with_operating_contract(ai_id: str, *, role_name: str | None = None,
                 result = function(*args, **kwargs)
             finally:
                 _ACTIVE_OPERATING_CONTRACT.reset(token)
-            if isinstance(result, dict):
+            if attach_to_result and isinstance(result, dict):
                 enriched = dict(result)
                 enriched.setdefault("operating_contract", deepcopy(active))
                 return enriched
