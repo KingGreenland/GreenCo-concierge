@@ -1696,7 +1696,7 @@ class Handler(BaseHTTPRequestHandler):
                 return
             actions = {"hold": "hold", "resume": "running", "retirement_request": "retirement_requested"}
             action = payload.get("action")
-            if action not in actions:
+            if not isinstance(action, str) or action not in actions:
                 self.json_response(400, {"error": "Unsupported founder-control action."})
                 return
             if action in {"resume", "retirement_request"} and not owner_auth.session_is_fresh(
