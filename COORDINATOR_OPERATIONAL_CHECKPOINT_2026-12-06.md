@@ -28,7 +28,7 @@ The earlier worker defect involving database timestamp serialization in the Libr
 - The service was resumed briefly to inspect its startup and current deployment, then suspended again when its public ingress configuration was confirmed. It is currently suspended and does not serve traffic.
 - Commit `bc41b9d56a251850e4e53d1152a14d2ff5f85ea9` built and reached Render status `live` before the service was suspended.
 - Startup logs confirmed AI self-registration, the coordinator control loop, and the knowledge maintenance loop. They did not prove a live chat round-trip or a worker heartbeat.
-- The environment variable `GREENCO_COORDINATOR_WORKER_ENABLED` was set to `true` on the development service only. The deploy that would have applied this change was canceled when the service was suspended. Therefore the worker is **not confirmed running**.
+- The environment variable `GREENCO_COORDINATOR_WORKER_ENABLED` was briefly set to `true`, but that deploy was canceled when the service was suspended. It was then reset to `false` without deploying, so an accidental resume cannot start the worker before ingress is secured. Worker activation remains pending.
 - The worker is an in-process queue poller in `app.py`; it is not a separate deployed background-worker service.
 - No authenticated admin status read, actual live work-order execution, live Librarian indexing/retrieval, or live chat round-trip was verified in this session.
 - Direct read-only SQL inspection of Render Postgres is blocked because its external IP allowlist is empty. Preserve that restriction; do not add a broad allow rule.
@@ -60,7 +60,7 @@ The local conversation engine is a GreenCo-owned Naive Bayes intent classifier p
 
 1. Restrict the development service's ingress in Render Dashboard: remove `0.0.0.0/0` and permit only the owner's approved IP, or use an approved private deployment topology. Do not resume it while unrestricted public ingress remains.
 2. Configure owner Google OIDC values and verify sign-in for the authorized owner. Do not bypass owner authentication.
-3. Resume/deploy the development branch only after the ingress boundary is verified.
+3. After ingress is secured, explicitly enable `GREENCO_COORDINATOR_WORKER_ENABLED=true`, then resume/deploy the development branch.
 4. Verify `/health`, database connectivity, authenticated `/api/admin/coordination/work-orders`, worker runtime state, and durable heartbeat.
 5. Submit a synthetic work order and verify claim, adapter result, parent completion, Librarian follow-up, duplicate suppression, retry/dead-letter, and interruption recovery against the actual Render database.
 6. Run a real Concierge chat round-trip and browser smoke test against the restricted development service.
@@ -70,4 +70,4 @@ The local conversation engine is a GreenCo-owned Naive Bayes intent classifier p
 
 ## Rollback reference
 
-The last source commit before this checkpoint is `bc41b9d56a251850e4e53d1152a14d2ff5f85ea9`. No production branch or service change was made. The development service is suspended; its settings and environment variables are retained.
+The last source commit before this checkpoint is `bc41b9d56a251850e4e53d1152a14d2ff5f85ea9`. No production branch or service change was made. The development service is suspended; its settings and environment variables are retained. The coordinator worker-enable flag is currently `false` pending private-ingress verification.
