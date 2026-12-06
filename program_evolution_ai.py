@@ -722,15 +722,15 @@ def run_cycle() -> dict:
         }
     # Persist the complete post-cycle report, including specialist campaign,
     # source reviews, logic tests and Master Control handoff status.
-    summary["cycle_summary_persisted"] = False
+    summary["cycle_summary_persisted"] = True
     try:
         with database.connection() as conn:
             conn.execute(
                 "UPDATE greenco_program_evolution_cycles SET summary=%s::jsonb WHERE cycle_id=%s::uuid",
                 (json.dumps(summary, default=str), cycle_id),
             )
-        summary["cycle_summary_persisted"] = True
     except Exception as exc:
+        summary["cycle_summary_persisted"] = False
         summary["cycle_summary_persistence_error"] = type(exc).__name__
     try:
         import greenco_ai_registry
