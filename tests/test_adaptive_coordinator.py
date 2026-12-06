@@ -121,6 +121,12 @@ class AdaptiveCoordinatorTests(unittest.TestCase):
             requested_permissions=frozenset({"repo_read"}), parent_task_id=parent.task_id,
         )
         handoff = c.create_handoff(parent.task_id, child_spec, "program_designer")
+        c.profiles["quality_assurance"] = type(BUILTIN_WORKER_PROFILES["quality_assurance"])(
+            "quality_assurance", frozenset({"architecture_design"}), frozenset({"repo_read"})
+        )
+        c.register_worker("quality_assurance", "qa-1")
+        c.activate_worker("qa-1")
+        self.assertIsNone(c.claim("qa-1"), "handoff child must be routed only to its designated role")
         c.register_worker("program_designer", "designer-1")
         c.activate_worker("designer-1")
         with self.assertRaises(CoordinatorError):
@@ -186,6 +192,8 @@ class AdaptiveCoordinatorTests(unittest.TestCase):
         self.coordinator.claim("code-1")
         self.coordinator.pause_worker("code-1", drain=True)
         self.assertEqual(self.code_worker.state, WorkerState.DRAINING)
+        with self.assertRaises(CoordinatorError):
+            self.coordinator.activate_worker("code-1")
         self.coordinator.complete("code-1", task.task_id, {"verified": True})
         self.assertEqual(self.code_worker.state, WorkerState.PAUSED)
 
