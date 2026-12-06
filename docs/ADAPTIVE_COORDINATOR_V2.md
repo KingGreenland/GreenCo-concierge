@@ -83,7 +83,7 @@ The prototype uses a conservative rolling success/failure signal to adjust inter
 
 ## Implementation delivered in this project branch
 
-- `adaptive_coordinator.py`: pure-Python orchestration kernel, worker registry, immutable Concierge policy boundary, idempotent intake, capability/permission matching, reserved capacity, resource locks, bounded adaptation, handoff protocol and event log.
+- `adaptive_coordinator.py`: pure-Python orchestration kernel, worker registry, immutable Concierge policy boundary, idempotent intake, capability/permission matching, reserved capacity, resource locks, bounded adaptation, handoff protocol, event log, worker heartbeat/stale detection, drain/resume and immediate authority revocation.
 - `tests/test_adaptive_coordinator.py`: deterministic safety and lifecycle tests.
 - This is a prototype core. It is not wired to the existing PostgreSQL work-order tables, Concierge chat, external model adapters or Render worker loop.
 
