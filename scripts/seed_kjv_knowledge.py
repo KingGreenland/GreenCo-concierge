@@ -124,12 +124,30 @@ def seed() -> dict:
     if not any("Genesis" in item.get("title", "") for item in results):
         with matrix.database.connection() as conn:
             diagnostics = dict(conn.execute("""
+                WITH RECURSIVE jurisdiction_scope(code,parent_code) AS (
+                    SELECT jurisdiction_code,parent_code FROM knowledge_jurisdictions WHERE jurisdiction_code='US'
+                    UNION ALL
+                    SELECT j.jurisdiction_code,j.parent_code FROM knowledge_jurisdictions j
+                    JOIN jurisdiction_scope p ON j.jurisdiction_code=p.parent_code
+                )
                 SELECT
                   (SELECT COUNT(*) FROM knowledge_documents WHERE document_status='active') AS active_documents,
                   (SELECT COUNT(*) FROM knowledge_chunks c JOIN knowledge_documents d ON d.document_id=c.document_id WHERE d.title LIKE '%Genesis%' AND c.chunk_text ILIKE '%beginning%') AS genesis_chunks,
                   (SELECT COUNT(*) FROM knowledge_sources WHERE review_status='approved' AND jurisdiction_code='US') AS approved_us_sources,
-                  (SELECT COUNT(*) FROM knowledge_chunks c JOIN knowledge_documents d ON d.document_id=c.document_id JOIN knowledge_sources s ON s.source_id=d.source_id WHERE s.review_status='approved' AND s.jurisdiction_code='US' AND to_tsvector('english',c.chunk_text) @@ plainto_tsquery('english','beginning')) AS direct_fts_matches
+                  (SELECT COUNT(*) FROM jurisdiction_scope) AS jurisdiction_scope_rows,
+                  (SELECT COUNT(*) FROM knowledge_chunks c JOIN knowledge_documents d ON d.document_id=c.document_id JOIN knowledge_sources s ON s.source_id=d.source_id WHERE d.document_status='active' AND s.review_status='approved' AND (s.jurisdiction_code IS NULL OR s.jurisdiction_code='GLOBAL' OR s.jurisdiction_code IN (SELECT code FROM jurisdiction_scope)) AND to_tsvector('english',c.chunk_text) @@ plainto_tsquery('english','beginning')) AS matrix_sql_matches,
+                  (SELECT COUNT(*) FROM knowledge_chunks c JOIN knowledge_documents d ON d.document_id=c.document_id JOIN knowledge_sources s ON s.source_id=d.source_id WHERE d.document_status='active' AND s.review_status='approved' AND s.jurisdiction_code='US' AND to_tsvector('english',c.chunk_text) @@ plainto_tsquery('english','beginning')) AS direct_fts_matches
             """).fetchone())
+            sample = conn.execute("""
+                SELECT d.title,c.chunk_text FROM knowledge_chunks c
+                JOIN knowledge_documents d ON d.document_id=c.document_id
+                JOIN knowledge_sources s ON s.source_id=d.source_id
+                WHERE d.title LIKE '%Genesis%' AND c.chunk_text ILIKE '%beginning%'
+                ORDER BY c.chunk_index LIMIT 1
+            """).fetchone()
+            diagnostics["sample_title"] = sample["title"] if sample else None
+            diagnostics["sample_tokens"] = matrix._tokens(sample["chunk_text"])[:30] if sample else []
+            diagnostics["query_tokens"] = matrix._tokens("beginning")
         raise KJVSeedError("Post-ingestion matrix retrieval failed; diagnostics=" + str(diagnostics))
     return {
         "status": "completed", "source_ids": source_ids,
