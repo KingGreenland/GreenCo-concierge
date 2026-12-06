@@ -359,7 +359,7 @@ def _escalate_to_master_concierge(observations):
                 source="specialist_module", domain="operations",
                 objective=("Master Concierge review required: " + title + ". " + detail)[:500],
                 priority=95 if severity == "critical" else 85,
-                idempotency_key="evolution-master-escalation:" + stable,
+                idempotency_key="evolution-master-escalation:v2:" + stable,
                 required_capabilities=[],
                 requires_approval=True,
                 payload={"operation": "master_review_and_authorization",
