@@ -131,8 +131,7 @@ def enrich(*, message: str, conversation: Any, response: dict) -> dict:
         try:
             import greenco_reasoning_core
             candidate = greenco_reasoning_core.analyze(
-                message[:MAX_QUERY_CHARS], conversation=conversation,
-                knowledge_context=knowledge_result,
+                message[:MAX_QUERY_CHARS], conversation=conversation
             )
             if candidate.get("status") == "reasoned":
                 reasoning = {
