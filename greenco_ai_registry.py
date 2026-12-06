@@ -20,7 +20,7 @@ def _database():
 VERSION = "greenco-ai-registry/0.1.0"
 AVAILABILITY_STATES = {"unknown", "available", "busy", "offline", "degraded", "restricted"}
 OPERATIONAL_STATES = {"unknown", "active", "idle", "busy", "offline", "degraded", "restricted"}
-EVOLUTION_STATES = {"unknown", "new", "evolving", "stable", "paused", "retired"}
+EVOLUTION_STATES = {"unknown", "new", "evolving", "stable", "evolved", "paused", "retired"}
 IMPLEMENTATION_STATES = {"unknown", "functional", "partially_functional", "non_functional", "planned", "fictional"}
 MAX_CAPABILITIES = 40
 
@@ -220,21 +220,77 @@ def update_availability(ai_id, availability, note=None):
     return get_ai(ai_id)
 
 
-def record_heartbeat(ai_id, note=None):
-    """Record an observed heartbeat; caller must have actually checked the AI."""
+def record_heartbeat(ai_id, note=None, presence=None):
+    """Record an observed heartbeat and optional bounded discovery metadata."""
     ai_id = _ai_id(ai_id)
     note = _text(note, "note", 500, required=False)
+    if presence is not None and not isinstance(presence, dict):
+        raise AIRegistryError("presence must be an object.")
+    presence = presence or {}
+    allowed = {"service_id", "current_location", "current_activity", "active_work_order_id",
+               "capabilities", "availability", "evolution_state"}
+    if set(presence) - allowed:
+        raise AIRegistryError("presence contains unsupported fields.")
+    clean = {}
+    for key in ("service_id", "current_location", "current_activity", "active_work_order_id", "availability", "evolution_state"):
+        if key in presence:
+            clean[key] = _text(presence[key], key, 240 if key != "current_activity" else 500)
+    if "capabilities" in presence:
+        clean["capabilities"] = _capabilities(presence["capabilities"])
     with _database().connection() as conn:
-        row = conn.execute("SELECT availability FROM greenco_ai_registry WHERE ai_id=%s FOR UPDATE", (ai_id,)).fetchone()
+        row = conn.execute("SELECT availability,current_status FROM greenco_ai_registry WHERE ai_id=%s FOR UPDATE", (ai_id,)).fetchone()
         if not row:
             raise AIRegistryError("AI is not registered.")
-        conn.execute("UPDATE greenco_ai_registry SET last_seen_at=NOW(), updated_at=NOW() WHERE ai_id=%s", (ai_id,))
+        current = dict(row["current_status"] or {})
+        current["presence"] = clean
+        conn.execute("""
+            UPDATE greenco_ai_registry
+            SET last_seen_at=NOW(), updated_at=NOW(), current_status=%s::jsonb
+            WHERE ai_id=%s
+        """, (json.dumps(current), ai_id))
         conn.execute("""
             INSERT INTO greenco_ai_registry_events
-                (ai_id,event_type,previous_availability,new_availability,note)
-            VALUES (%s,'heartbeat',%s,%s,%s)
-        """, (ai_id, row["availability"], row["availability"], note))
+                (ai_id,event_type,previous_availability,new_availability,note,report_payload)
+            VALUES (%s,'heartbeat',%s,%s,%s,%s::jsonb)
+        """, (ai_id, row["availability"], row["availability"], note, json.dumps(clean)))
     return get_ai(ai_id)
+
+
+def start_presence_heartbeat(ai_id, *, service_id, current_location, capabilities=None,
+                             interval_seconds=120, activity_provider=None, stop_event=None):
+    """Start a periodic find-me signal for a genuinely running AI module."""
+    if isinstance(interval_seconds, bool) or not isinstance(interval_seconds, int) or not 30 <= interval_seconds <= 3600:
+        raise AIRegistryError("interval_seconds must be between 30 and 3600.")
+    service_id = _text(service_id, "service_id", 120)
+    current_location = _text(current_location, "current_location", 240)
+    capabilities = _capabilities(capabilities or [])
+    stop_event = stop_event or threading.Event()
+
+    def pulse():
+        while not stop_event.is_set():
+            try:
+                activity = activity_provider() if callable(activity_provider) else {}
+                if not isinstance(activity, dict):
+                    activity = {}
+                presence = {
+                    "service_id": service_id,
+                    "current_location": current_location,
+                    "current_activity": str(activity.get("current_activity", "running; awaiting work"))[:500],
+                    "active_work_order_id": str(activity.get("active_work_order_id") or "none")[:240],
+                    "capabilities": capabilities,
+                    "availability": str(activity.get("availability", "available"))[:24],
+                    "evolution_state": str(activity.get("evolution_state", "unknown"))[:24],
+                }
+                record_heartbeat(ai_id, note="periodic find-me presence signal", presence=presence)
+            except Exception as exc:
+                # Do not claim the module is visible if the registry write failed.
+                print("AI presence heartbeat failed for " + ai_id + ": " + type(exc).__name__, flush=True)
+            stop_event.wait(interval_seconds)
+
+    thread = threading.Thread(target=pulse, name="ai-presence-" + ai_id[:40], daemon=True)
+    thread.start()
+    return {"started": True, "ai_id": ai_id, "interval_seconds": interval_seconds,
+            "signal": "find_me", "thread": thread, "stop_event": stop_event}
 
 
 
