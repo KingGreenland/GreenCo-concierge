@@ -211,13 +211,9 @@ class CoordinatorWorkerTests(unittest.TestCase):
         with self.assertRaises(WorkOrderError):
             CoordinatorWorker(store=MemoryStore([]), adapters={}, max_concurrency=0)
 
-    @patch("librarian_orchestrator.complete_task_knowledge_check")
-    def test_non_knowledge_completion_attaches_librarian_evidence_draw(self, coverage):
-        coverage.return_value = {
-            "knowledge_check_passed": False,
-            "result_count": 0,
-            "gap_request": {"work_order_id": "librarian-gap"},
-        }
+    @patch("coordinator_work_orders.enqueue_work_order")
+    def test_non_knowledge_completion_queues_librarian_evidence_draw(self, enqueue):
+        enqueue.return_value = {"work_order_id": "librarian-draw", "status": "queued"}
         row = job(50, 1)
         store = MemoryStore([row])
         worker = CoordinatorWorker(
@@ -226,11 +222,13 @@ class CoordinatorWorkerTests(unittest.TestCase):
         )
         result = worker.run_once()
         self.assertEqual(result["completed"], 1)
-        self.assertEqual(store.rows[0]["result"]["knowledge_coverage"]["result_count"], 0)
-        coverage.assert_called_once()
+        queued = store.rows[0]["result"]["knowledge_draw_work_order"]
+        self.assertEqual(queued["work_order_id"], "librarian-draw")
+        self.assertEqual(enqueue.call_args.kwargs["payload"]["operation"], "completion_draw")
+        self.assertFalse(enqueue.call_args.kwargs["requires_approval"])
 
-    @patch("librarian_orchestrator.complete_task_knowledge_check")
-    def test_librarian_work_does_not_recursively_trigger_completion_draw(self, coverage):
+    @patch("coordinator_work_orders.enqueue_work_order")
+    def test_librarian_work_does_not_recursively_queue_completion_draw(self, enqueue):
         row = job(50, 1, domain="knowledge", required_capabilities=[
             "knowledge_matrix_index", "knowledge_retrieval", "research_task_intake"
         ])
@@ -241,7 +239,7 @@ class CoordinatorWorkerTests(unittest.TestCase):
         )
         result = worker.run_once()
         self.assertEqual(result["completed"], 1)
-        coverage.assert_not_called()
+        enqueue.assert_not_called()
 
 
 if __name__ == "__main__":
