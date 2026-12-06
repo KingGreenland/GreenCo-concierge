@@ -45,7 +45,7 @@ def manage_adaptive_workspaces() -> dict:
     return ai_workspace_manager.manager_cycle()
 
 
-def review_evolution_handoff(packet: dict) -> dict:
+def review_evolution_handoff(packet: dict, *, knowledge_context: dict | None = None) -> dict:
     """Master-directed, bounded routing of Evolution findings to approved specialists.
 
     The packet is untrusted advisory data. This function can enqueue internal
@@ -55,8 +55,17 @@ def review_evolution_handoff(packet: dict) -> dict:
     import coordinator_work_orders
     import greenco_ai_registry
     import greenco_evolution_handoff
+    import greenco_knowledge_client
 
     context = greenco_evolution_handoff.concierge_context(packet)
+    shared_knowledge = greenco_knowledge_client.context_for_module(
+        "operations",
+        "Review Program Evolution findings, operational reliability, worker coordination and safe change governance.",
+        payload={"shared_knowledge_context": knowledge_context} if isinstance(knowledge_context, dict) else {},
+        requested_ai_id="greenco-coordination-ai",
+        limit=3,
+        queue_gaps=False,
+    )
     registry = greenco_ai_registry.list_ais(limit=500)
     registry_by_id = {
         row.get("ai_id"): row for row in registry
@@ -255,6 +264,7 @@ def review_evolution_handoff(packet: dict) -> dict:
         "directives": directives,
         "owner_review": owner_review,
         "source_review_summary": source_review_summary,
+        "knowledge_context": shared_knowledge,
         "authority_granted": False,
         "source_edits_authorized": False,
         "execution_performed": False,
