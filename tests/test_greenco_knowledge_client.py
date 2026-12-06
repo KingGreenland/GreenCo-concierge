@@ -1,4 +1,6 @@
 import unittest
+import json
+from datetime import datetime, timezone
 from unittest.mock import patch
 
 import greenco_knowledge_client as client
@@ -103,6 +105,29 @@ class SharedKnowledgeClientTests(unittest.TestCase):
         self.assertEqual(result["ai_id"], "greenco-reasoning-core")
         self.assertEqual(result["source_ai_id"], "greenco-master-concierge")
         self.assertEqual(result["results"][0]["title"], "Shared guide")
+
+    def test_gap_receipt_is_json_safe_and_does_not_copy_payload(self):
+        raw = {
+            "ai_id": "greenco-program-creation-ai",
+            "knowledge_state": "research_gap_queued",
+            "retrieval_mode": "local_markdown_fallback",
+            "results": [],
+            "result_count": 0,
+            "gap_request": {
+                "work_order_id": "12345678-1234-1234-1234-123456789012",
+                "status": "queued",
+                "created_at": datetime(2026, 12, 6, tzinfo=timezone.utc),
+                "payload": {"private": "must not be copied"},
+            },
+        }
+        with patch.object(client, "_context_key", return_value="test-secret"), \
+             patch.object(client, "retrieve_for_domain", return_value=raw):
+            result = client.context_for_module("program_creation", "Create a safe API")
+        encoded = json.dumps(result)
+        self.assertIn("2026-12-06", encoded)
+        self.assertNotIn("must not be copied", encoded)
+        self.assertEqual(result["gap_request"]["status"], "queued")
+        self.assertNotIn("payload", result["gap_request"])
 
     def test_context_for_module_rejects_unsigned_user_supplied_context(self):
         untrusted = {
