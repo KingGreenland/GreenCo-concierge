@@ -260,6 +260,64 @@ class KnowledgeMatrixPostgresAcceptanceTests(unittest.TestCase):
                 self.assertEqual(documents["count"], 0, item["canonical_url"])
 
 
+    def test_repository_knowledge_tree_ingests_with_hash_chunk_and_retrieval_receipts(self):
+        import hashlib
+
+        knowledge_root = matrix.KNOWLEDGE_DIR.parent
+        supported_suffixes = {".md", ".txt", ".rst", ".yaml", ".yml", ".json"}
+        expected = {
+            path.relative_to(matrix.ROOT).as_posix(): path.read_text(encoding="utf-8")
+            for path in sorted(knowledge_root.rglob("*"))
+            if path.is_file() and path.suffix.lower() in supported_suffixes
+        }
+        self.assertTrue(expected, "The repository knowledge tree must contain supported source files.")
+
+        report = matrix.index_local_library()
+        self.assertTrue(report["complete"], report["errors"])
+        self.assertEqual(report["documents_seen"], len(expected))
+        self.assertEqual(report["documents_verified"], len(expected))
+        self.assertEqual(report["documents_added"], len(expected))
+        self.assertEqual(report["documents_reused"], 0)
+        self.assertEqual(report["chunks_added"], report["chunks_seen"])
+        self.assertEqual(report["chunks_reused"], 0)
+        self.assertEqual(report["errors"], [])
+
+        with database.connection() as conn:
+            rows = conn.execute(
+                """
+                SELECT d.content_sha256,d.content_chars,
+                       d.metadata->>'repository_path' AS repository_path,
+                       COUNT(k.chunk_id)::int AS chunk_count,
+                       s.license_status,s.review_status
+                FROM knowledge_documents d
+                JOIN knowledge_sources s ON s.source_id=d.source_id
+                LEFT JOIN knowledge_chunks k ON k.document_id=d.document_id
+                WHERE s.canonical_url LIKE
+                      'https://github.com/KingGreenland/GreenCo-concierge/blob/%/knowledge/%'
+                  AND d.metadata->>'repository_path' IS NOT NULL
+                GROUP BY d.document_id,d.content_sha256,d.content_chars,d.metadata,
+                         s.license_status,s.review_status
+                """
+            ).fetchall()
+
+        stored = {row["repository_path"]: row for row in rows}
+        self.assertEqual(set(stored), set(expected))
+        for relative_path, content in expected.items():
+            row = stored[relative_path]
+            self.assertEqual(row["content_sha256"], hashlib.sha256(content.encode("utf-8")).hexdigest())
+            self.assertEqual(row["content_chars"], len(content))
+            self.assertGreater(row["chunk_count"], 0, relative_path)
+            self.assertEqual(row["license_status"], "internal")
+            self.assertEqual(row["review_status"], "approved")
+
+        results = matrix.search("Clifton Allegheny County", limit=10)
+        self.assertTrue(
+            any(item["source"].endswith(
+                "/knowledge/projects/legal-research/pennsylvania-property-tax-constitutional-research-2026-10-31.md"
+            ) for item in results),
+            "The recovered Pennsylvania research document was not retrievable from the disposable Matrix.",
+        )
+
     def test_software_engineering_guide_ingests_and_retrieves_with_provenance(self):
         guide_path = (
             Path(__file__).resolve().parents[1]
