@@ -11,6 +11,7 @@ import re
 import sys
 import urllib.request
 from pathlib import Path
+from urllib.parse import quote
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -81,31 +82,36 @@ def seed() -> dict:
         raise KJVSeedError("DATABASE_URL is required; no local-only or ephemeral fallback is allowed.")
     raw, fingerprint = download_corpus()
     books = parse_kjv_text(raw.decode("utf-8-sig"))
-    source = matrix.register_source(
-        canonical_url=SOURCE_URL,
-        title="King James Bible — Pure Cambridge Edition (66-book corpus)",
-        publisher="Public-domain-bibles corpus; source attribution in upstream README",
-        source_type="bible_moral_reference",
-        authority_level="primary",
-        jurisdiction_code="US",
-        version_label=fingerprint,
-        license_status="public_domain",
-        review_status="approved",
-        metadata={
-            "translation": "King James Version / Pure Cambridge Edition",
-            "books": EXPECTED_BOOKS,
-            "chapters": 1189,
-            "verses": EXPECTED_VERSES,
-            "rights_scope": "United States only; external distribution elsewhere is disabled pending review",
-            "source_git_blob_sha1": fingerprint,
-            "source_url": SOURCE_URL,
-            "retrieved_by": "explicit administrator-run seed command",
-        },
-    )
     documents = []
+    source_ids = []
     for book, verses in books.items():
+        book_url = SOURCE_URL + "#book=" + quote(book, safe="")
+        source = matrix.register_source(
+            canonical_url=book_url,
+            title=f"King James Bible — {book}",
+            publisher="Public-domain-bibles corpus; source attribution in upstream README",
+            source_type="bible_moral_reference",
+            authority_level="primary",
+            jurisdiction_code="US",
+            version_label=fingerprint,
+            license_status="public_domain",
+            review_status="approved",
+            metadata={
+                "collection": "King James Bible",
+                "translation": "King James Version / Pure Cambridge Edition",
+                "book": book,
+                "books_in_collection": EXPECTED_BOOKS,
+                "chapters_in_collection": 1189,
+                "verses_in_collection": EXPECTED_VERSES,
+                "rights_scope": "United States only; external distribution elsewhere is disabled pending review",
+                "source_git_blob_sha1": fingerprint,
+                "source_url": SOURCE_URL,
+                "retrieved_by": "explicit administrator-run seed command",
+            },
+        )
+        source_ids.append(source["source_id"])
         result = matrix.ingest_document(
-            source["source_id"], "\n".join(verses),
+            source["source_id"], "\\n".join(verses),
             title=f"King James Bible — {book}", language_code="en",
             metadata={
                 "collection": "King James Bible", "book": book,
@@ -126,7 +132,7 @@ def seed() -> dict:
             """).fetchone())
         raise KJVSeedError("Post-ingestion matrix retrieval failed; diagnostics=" + str(diagnostics))
     return {
-        "status": "completed", "source_id": source["source_id"],
+        "status": "completed", "source_ids": source_ids,
         "source_fingerprint": fingerprint, "books_ingested": len(documents),
         "verses_ingested": sum(item["verses"] for item in documents),
         "documents": documents, "retrieval_smoke_test": "passed", "jurisdiction": "US",
