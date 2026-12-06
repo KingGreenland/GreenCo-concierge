@@ -176,3 +176,62 @@ The previously logged 13/13 agent draw-point and 21/21 subject smoke results cam
 - The sole listed Render PostgreSQL instance remains unreachable from the hosted Render connector because its external IP allowlist is empty. Its separation from protected production data is still unverified.
 - Public Concierge service remains user-suspended.
 - No live Render ingestion, queue drain, emergency command drill, incident-recorder filing, deployment, migration, allowlist change, merge, or public release was performed.
+
+
+## 12. Exact-head CI, deployment identity and release reconciliation — 2026-12-06
+
+### Exact repair revision
+
+- Canonical repair candidate branch: `feature/librarian-routing-reconciliation-2026-12-06`.
+- Exact current repair head at this audit: `2c2db357f325c7a6e8204d58468d6de4f4f3b1b5`.
+- PR #125 remains open, draft and unmerged. Its base is `feature/adaptive-ai-workspaces-2026-12-06`.
+- Exact-head push workflows passed: disposable member acceptance run `47711988845`; regression/compile run `47711988830`.
+- Exact-head pull-request workflows passed: CodeQL run `47711994538`; regression/compile run `47711994541`.
+- Regression: **1,122 passed, 27 skipped**. The skipped database-dependent tests were exercised in the separate disposable PostgreSQL workflow.
+- Disposable PostgreSQL acceptance passed: Knowledge Matrix 10 (including full supported repository-tree ingestion/hash/chunk/retrieval); member projects 4; Coordinator network 4; complaint evidence 8; member artifacts 4; Coordinator governance 4; AI registry 4 (including durable find-me heartbeat); Coordinator work-order capabilities 4; browser/member acceptance 10.
+- Total across those disposable PostgreSQL/member groups: **52 passing tests**. CodeQL and Python compilation also passed.
+
+### Verified Render service identity (read-only inspection)
+
+- `greenco-concierge` (`srv-dc83l9tg1s2s738k9cfg`) is suspended by the user, uses `main`, and has auto-deploy enabled in its saved configuration. It was not resumed.
+- `greenco-concierge-evolution-test` (`srv-dc9j8jou01pc73a9sa10`) is **not suspended**. It still uses `feature/concierge-evolution-coordinator`, with auto-deploy disabled. Its latest live deploy is `dep-dcaqshgjo6nc73cbukd0`, commit `21bb96151b1f42e150c3585dd66386d911fa6044`.
+- The repair branch's `render.yaml` points the development service to this repair branch and requires a separately identified development database. The live Render service has not adopted that configuration.
+- The active test service returned no error-level logs in the queried window; CPU, memory, request-count and latency metrics returned empty series. These are **not** positive health evidence. No live chat round-trip or live Matrix operation was verified.
+- The main/public service remains suspended; no service was restarted, resumed, suspended, reconfigured or deployed in this pass.
+
+### Branch divergence — likely source of repeated/mismatched work
+
+GitHub compare reports the repair branch is:
+- **225 commits ahead, 0 behind** its current PR base `feature/adaptive-ai-workspaces-2026-12-06`.
+- **349 commits ahead and 6 commits behind** the branch used by the active Render test service, `feature/concierge-evolution-coordinator`.
+- **2,185 commits ahead and 18 behind** `main`.
+- **1,248 commits ahead and 111 behind** `development`.
+
+The repair candidate is therefore not a small, isolated patch against the code currently running on Render. It contains a broad accumulated development history and does not include six commits present on the active test-service branch. **Do not merge PR #125 as-is, retarget it blindly, or deploy it to the active service.** First reconcile the six active-branch commits and review the 83-file PR change set to establish one canonical release lineage. Preserve all existing branches and history while doing this comparison; no branch deletion or forced reset.
+
+### Matrix access and isolation
+
+- The only listed Render Postgres instance `dpg-dc8464h5efls73a8u210-a` reports status `available`, plan `free`, region `ohio`, and expiry `2027-01-01T16:10:58Z`. Its external IP allowlist is empty.
+- Hosted Render SQL access failed explicitly because the hosted connector has no allowlistable static IP. This does **not** mean Postgres is down.
+- The current repair branch's database guard rejects that existing shared database ID and requires a separate expected development database ID. The isolated development database has not been provisioned/configured, and its identity has not been verified.
+- No allowlist modification, database connection-string exposure, database write, migration, queue read-modification, or data import was performed.
+
+### Runtime implementation gaps confirmed by source inspection
+
+- The app has authenticated admin Matrix status/search/index routes, but no verified live request has reached them on the repair revision.
+- The generic `/api/concierge/command` route is a conversational intent handler; it is **not** the proposed direct emergency command channel to six specialists.
+- `CRITICAL_INCIDENT_MODE` and the Coordinator incident-recorder lifecycle are present in the logic framework and documentation, but there is no runtime emergency dispatch/acknowledgement API or integrated append-only incident recorder. The incident-recorder document itself correctly labels this a design contract only.
+- The runtime registry seeds 13 catalog identities, while the application self-report startup imports a smaller, explicit set of modules. Registry presence must not be interpreted as proof that every catalogued AI is independently running or listening.
+- The prior 13/13 agent-draw and 21/21 subject-smoke results remain mocked wiring checks, not role-specific knowledge acceptance.
+
+### Prioritized completion list
+
+1. **Release lineage:** reconcile the six commits missing from the repair branch, review all 83 changed files for duplicate/overlapping work, and create a reviewed, minimal integration plan against the one intended runtime lineage. Do not merge/deploy the current broad PR as-is.
+2. **Isolated development database:** provision/configure a separate development Postgres resource; set its exact expected resource ID and connection URL; prove the guard rejects the existing shared database and accepts only the isolated resource.
+3. **Matrix access:** connect only the isolated development service to that database; run read-only identity/schema/count checks first; then reconcile sources, documents, chunks, workspace-note staging, receipts, duplicates and dead-letter references before any ingestion or cleanup.
+4. **Runtime health:** deploy only after the branch/database identity gates pass; verify exact deployed commit, `/health`, authenticated admin Matrix status, Concierge chat round-trip, AI discovery, worker heartbeats, queue processing and read-back.
+5. **Emergency runtime:** implement and test the direct authenticated role-scoped specialist command/acknowledgement path, per-specialist bounded work records, and Coordinator append-only/idempotent incident event recorder; run a failure-safe emergency drill.
+6. **Knowledge relevance:** perform per-role/per-subject retrieval acceptance with provenance, source rights and meaningful relevance checks; do not use mocked search hits as coverage.
+7. **Only after current workflow passes:** begin the next workflow—populate the isolated Matrix with approved information; map and evolve each AI's role-specific knowledge and specialization; integrate language/speech output with selectable voice, gender presentation and dialect where licensed/provider-supported; then create and test each AI's scoped tool nodes.
+
+No Render deploy, service state change, merge, branch deletion, database write/migration, queue mutation, external allowlist change, purchase or paid resource was performed.
