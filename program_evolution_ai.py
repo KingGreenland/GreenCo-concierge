@@ -663,7 +663,7 @@ def run_cycle() -> dict:
                          "This is advisory intake only; do not change permissions or execute external actions."),
             priority=90,
             idempotency_key="program-evolution-master-handoff:" + packet["packet_id"],
-            required_capabilities=[],
+            required_capabilities=["master_coordination", "authority_boundaries"],
             requires_approval=False,
             payload={"operation": "evolution_cycle_advisory_handoff", "packet": packet},
         )
@@ -764,7 +764,7 @@ def start():
                        "Advisory intake only; no permission or execution authority is conveyed."),
             priority=95,
             idempotency_key="program-evolution-master-startup:" + startup_packet["packet_id"],
-            required_capabilities=[],
+            required_capabilities=["master_coordination", "authority_boundaries"],
             requires_approval=False,
             payload={"operation": "evolution_startup_advisory_handoff", "packet": startup_packet},
         )
