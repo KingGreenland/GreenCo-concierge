@@ -58,6 +58,38 @@ jobs:
           pip install -r requirements-browser.txt
       - name: Run PostgreSQL knowledge matrix acceptance tests
         run: python -m unittest discover -s tests -p 'test_knowledge_matrix_postgres.py' -v
+      - name: Test KJV parser and rights guard
+        env:
+          GREENCO_KJV_LICENSE_JURISDICTION: US
+        run: python -m unittest discover -s tests -p 'test_kjv_knowledge_seed.py' -v
+      - name: Download, fingerprint, and ingest all KJV books into disposable PostgreSQL
+        env:
+          GREENCO_KJV_LICENSE_JURISDICTION: US
+        run: python scripts/seed_kjv_knowledge.py
+      - name: Test business-source extraction and host allowlist
+        run: python -m unittest discover -s tests -p 'test_us_business_knowledge_seed.py' -v
+      - name: Download and index official U.S. business guidance into disposable PostgreSQL
+        env:
+          GREENCO_BUSINESS_KNOWLEDGE_JURISDICTION: US
+        run: python scripts/seed_us_business_knowledge.py
+      - name: Verify local business and morality guides in the disposable Matrix
+        run: |
+          python - <<'PY'
+          import greenco_knowledge_matrix as matrix
+          result = matrix.index_local_library()
+          print(result)
+          if result["errors"]:
+              raise SystemExit("Local knowledge indexing reported errors")
+          business = matrix.search("business administration governance accounting", limit=10, jurisdiction_code="US")
+          if not any("business_administration" in item["title"].lower() for item in business):
+              raise SystemExit("Business administration guide was not retrievable")
+          morality = matrix.search("truthfulness honesty stewardship", limit=10)
+          if not any("kjv_moral_reference_framework" in item["title"].lower() for item in morality):
+              raise SystemExit("KJV moral framework was not retrievable")
+          print("Local business and moral reference retrieval checks passed")
+          PY
+      - name: Verify Librarian work-order adapter against disposable PostgreSQL
+        run: python -m unittest discover -s tests -p 'test_librarian_adapter_postgres.py' -v
       - name: Create disposable encryption key
         run: |
           python -c "from cryptography.fernet import Fernet; print('MEMBER_DATA_ENCRYPTION_KEY=' + Fernet.generate_key().decode())" >> "$GITHUB_ENV"
