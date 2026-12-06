@@ -356,7 +356,8 @@ def classify_document(document_id: str, text: str, *, requested_by: str = "catal
 def scan_files() -> dict:
     ensure_schema()
     seen = set()
-    stats = {"files_seen": 0, "new_or_updated": 0, "duplicates": 0, "errors": []}
+    stats = {"files_seen": 0, "new_or_updated": 0, "duplicates": 0,
+             "duplicate_documents_deactivated": 0, "errors": []}
     candidates = []
     for root in MANAGED_ROOTS:
         if root.exists():
@@ -427,12 +428,25 @@ def scan_files() -> dict:
             "GROUP BY sha256 HAVING COUNT(*)>1"
         ).fetchall()
         for group in duplicates:
-            files = conn.execute("SELECT file_id::text AS file_id,relative_path FROM knowledge_file_registry WHERE sha256=%s ORDER BY relative_path",
+            files = conn.execute("SELECT file_id::text AS file_id,relative_path,document_id::text AS document_id FROM knowledge_file_registry WHERE sha256=%s AND file_status='indexed' ORDER BY relative_path",
                                  (group["sha256"],)).fetchall()
             canonical = files[0]["file_id"]
             for duplicate in files[1:]:
                 conn.execute("UPDATE knowledge_file_registry SET file_status='duplicate',duplicate_of=%s::uuid WHERE file_id=%s::uuid",
                              (canonical, duplicate["file_id"]))
+                # Soft-remove only the exact duplicate document from active retrieval.
+                # Keep its source, document, chunks, file and audit provenance intact.
+                if duplicate.get("document_id"):
+                    result = conn.execute(
+                        "UPDATE knowledge_documents SET document_status='superseded' "
+                        "WHERE document_id=%s::uuid AND document_status='active'",
+                        (duplicate["document_id"],),
+                    )
+                    stats["duplicate_documents_deactivated"] += max(0, getattr(result, "rowcount", 0))
+                _event(conn, "exact_duplicate_soft_removed", duplicate["relative_path"],
+                       {"canonical_file_id": canonical, "sha256": group["sha256"],
+                        "document_id": duplicate.get("document_id"),
+                        "physical_source_preserved": True}, "info")
                 stats["duplicates"] += 1
         _event(conn, "file_scan_completed", None, stats, "warning" if stats["errors"] else "info")
     return stats
@@ -481,7 +495,9 @@ def maintenance_report(*, limit: int = 100) -> dict:
     return {"version": VERSION, "counts": counts,
             "exact_duplicate_document_candidates": [dict(x) for x in duplicate_candidates],
             "recent_events": [dict(e) for e in events],
-            "maintenance_policy": "non_destructive; duplicates are reported as candidates and never auto-deleted"}
+            "maintenance_policy": ("exact duplicate files are flagged; linked duplicate documents are "
+                                   "soft-removed from active retrieval as superseded; source files, "
+                                   "document/chunk records and provenance are retained; no irreversible deletion")}
 
 def search_catalog(query: str, *, limit: int = 10, category_slug: str | None = None,
                    jurisdiction_code: str | None = None) -> list[dict]:
