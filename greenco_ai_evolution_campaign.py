@@ -116,12 +116,16 @@ def _inspect_ai_source(ai: dict[str, Any]) -> dict:
                     )[:4000],
                     "file_manifest": [candidate],
                 })
+                program_handoff = dict(coding_review.get("program_generation_handoff") or {})
+                program_handoff["requires_human_review"] = True
+                program_handoff["execution_authorized"] = False
+                program_handoff["deployment_authorized"] = False
                 item["fix_coding_review"] = {
                     "status": coding_review.get("status"),
                     "finding_count": coding_review.get("finding_count", 0),
                     "repair_required": bool(coding_review.get("repair_required")),
                     "findings": coding_review.get("findings", [])[:12],
-                    "program_generation_handoff": coding_review.get("program_generation_handoff"),
+                    "program_generation_handoff": program_handoff,
                     "owner_approval_required": True,
                     "source_modified": False,
                     "execution_authorized": False,
