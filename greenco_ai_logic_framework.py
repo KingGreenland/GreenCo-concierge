@@ -663,6 +663,12 @@ def build_operating_contract(ai_id: str, *, role_name: str | None = None,
         profile["role"] = role_name[:160]
     if role_description and isinstance(role_description, str):
         profile["mission"] = role_description[:500]
+    elif role_name and isinstance(role_name, str) and not matched_specialization:
+        profile["mission"] = (
+            "Handle assigned " + role_name[:120] +
+            " tasks using the universal 12-stage process, bounded generic scope, "
+            "evidence-based planning, validation, and human escalation."
+        )
     return {
         "framework_version": VERSION,
         "ai_id": ai_id,
