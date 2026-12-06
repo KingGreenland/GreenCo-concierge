@@ -152,3 +152,27 @@ No Render configuration, deployment, database, queue record, or customer-facing 
 - No database write or live queue mutation was performed during this recovery.
 - Mark an item complete only after a storage receipt and read-back verification match the submitted content hash and chunk count.
 - Keep all failed/uncertain records visible for human review; do not hide them by counting them as completed.
+
+
+## 11. Validation addendum — 2026-12-06
+
+The following checks were completed after the original recovery checklist was written:
+
+- Regression suite on code/test head `3c58b256c0d6d223db2d4dc505a1771e6954a301`: **1,122 passed, 27 skipped**; Python compilation passed.
+- CodeQL passed on source-code head `c7e1ff5a5d9df257cf09462e3a1b53316da4c461`. The later `3c58b256` commit changed only the PostgreSQL acceptance test file.
+- Disposable PostgreSQL Knowledge Matrix acceptance: **10 tests passed**. This includes a new full repository-tree ingestion test that indexes every supported file found under `knowledge/` and checks document count, read-back SHA-256, character count, chunk presence, internal/approved source status, and retrieval of the recovered Pennsylvania research record.
+- Disposable PostgreSQL AI registry acceptance: **4 tests passed**, including a durable find-me heartbeat write/read/discovery test.
+- Remaining disposable PostgreSQL acceptance groups passed: member projects (4), coordinator network (4), complaint evidence (8), member artifacts (4), coordinator governance (4), and coordinator work-order capabilities (4).
+- Browser/member acceptance: **10 tests passed**.
+- The repository-to-Matrix code path is therefore verified against disposable PostgreSQL. It is **not** a migration or read-back against the Render database.
+
+### Qualification of bootstrap smoke results
+
+The previously logged 13/13 agent draw-point and 21/21 subject smoke results came from `tests/test_knowledge_bootstrap.py`, which supplies a fake Matrix whose search returns a generic `test` record. Those figures verify mocked call-path wiring only. They do not prove role-specific knowledge, domain relevance, real subject coverage, live research-task creation, or queue draining. Per-subject relevance acceptance remains outstanding.
+
+### Current runtime boundary
+
+- Render development service remains on the older `feature/concierge-evolution-coordinator` branch; auto-deploy remains disabled.
+- The sole listed Render PostgreSQL instance remains unreachable from the hosted Render connector because its external IP allowlist is empty. Its separation from protected production data is still unverified.
+- Public Concierge service remains user-suspended.
+- No live Render ingestion, queue drain, emergency command drill, incident-recorder filing, deployment, migration, allowlist change, merge, or public release was performed.
