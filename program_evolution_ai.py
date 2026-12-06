@@ -242,6 +242,7 @@ def _system_performance_metrics(conn, observations):
                load_average_1m, queued_work_orders, processing_work_orders,
                retry_work_orders, dead_letter_work_orders, completed_24h,
                avg_queue_wait_seconds, avg_processing_seconds, p95_processing_seconds,
+               http_request_count,http_latency_p50_ms,http_latency_p95_ms,http_error_rate,
                network_checks, health_state
         FROM greenco_system_performance_log
         WHERE service_id=%s ORDER BY sampled_at DESC LIMIT 1
@@ -267,6 +268,10 @@ def _system_performance_metrics(conn, observations):
             "avg_queue_wait_seconds": sample.get("avg_queue_wait_seconds"),
             "avg_processing_seconds": sample.get("avg_processing_seconds"),
             "p95_processing_seconds": sample.get("p95_processing_seconds"),
+            "http_request_count": sample.get("http_request_count"),
+            "http_latency_p50_ms": sample.get("http_latency_p50_ms"),
+            "http_latency_p95_ms": sample.get("http_latency_p95_ms"),
+            "http_error_rate": sample.get("http_error_rate"),
             "completed_24h": sample.get("completed_24h")}
 
 
