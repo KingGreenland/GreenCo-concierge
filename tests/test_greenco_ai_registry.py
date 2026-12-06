@@ -97,7 +97,6 @@ class GreenCoAIRegistryValidationTests(unittest.TestCase):
     def test_core_inventory_is_seeded_as_unverified_components(self):
         ids = {item["ai_id"] for item in registry.CORE_AI_COMPONENTS}
         self.assertIn("greenco-master-concierge", ids)
-        self.assertIn("greenco-concierge-evolution-test", ids)
         self.assertIn("greenco-master-control", ids)
         self.assertIn("greenco-coordination-ai", ids)
         self.assertIn("greenco-conversation-ai", ids)
@@ -107,8 +106,14 @@ class GreenCoAIRegistryValidationTests(unittest.TestCase):
         self.assertIn("greenco-librarian", ids)
         self.assertIn("greenco-creator-agent", ids)
         self.assertIn("greenco-video-evolution-ai", ids)
-        self.assertEqual(len(registry.CORE_AI_COMPONENTS), 13)
+        self.assertEqual(len(registry.CORE_AI_COMPONENTS), 12)
         self.assertTrue(all(item["module_ref"] for item in registry.CORE_AI_COMPONENTS))
+
+    def test_test_deployment_is_not_counted_as_a_second_ai(self):
+        ids = {item["ai_id"] for item in registry.CORE_AI_COMPONENTS}
+        self.assertTrue(registry.is_deployment_only_identity("greenco-concierge-evolution-test"))
+        self.assertNotIn("greenco-concierge-evolution-test", ids)
+        self.assertFalse(registry.is_deployment_only_identity("greenco-master-concierge"))
 
     def test_self_report_rejects_unknown_operational_state(self):
         with self.assertRaises(registry.AIRegistryError):
