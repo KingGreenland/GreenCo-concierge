@@ -1,0 +1,45 @@
+{
+  "manifest_version": 1,
+  "purpose": "Initial language knowledge and language-identification resources for GreenCo Language AI.",
+  "resources": [
+    {
+      "id": "webster_1913_gutenberg_29765",
+      "kind": "dictionary_corpus",
+      "title": "Webster's Unabridged Dictionary (1913-era text)",
+      "source_url": "https://www.gutenberg.org/cache/epub/29765/pg29765.txt",
+      "source_page": "https://www.gutenberg.org/ebooks/29765",
+      "license": "Public domain in the United States; retain Project Gutenberg notices and verify local jurisdiction before redistribution.",
+      "format": "UTF-8 plain text",
+      "ingestion": "Searchable database text chunks with source/version metadata.",
+      "limitations": "Historical meanings, old spellings and transcription errors; not a modern dictionary."
+    },
+    {
+      "id": "slanglane_open_reference_2026",
+      "kind": "slang_lexicon",
+      "title": "SlangLane Open Reference Dataset",
+      "source_url": "https://slanglane.com/api/dataset.jsonl",
+      "source_page": "https://slanglane.com/data",
+      "license": "CC BY 4.0 as stated by publisher; attribution required.",
+      "format": "JSON Lines",
+      "ingestion": "Separately labeled slang entries; retain context metadata; imported as unreviewed.",
+      "limitations": "Small, newly published community reference corpus; not authoritative or exhaustive."
+    },
+    {
+      "id": "fasttext_lid_176_ftz",
+      "kind": "language_identifier_model",
+      "title": "fastText compact language identification model",
+      "source_url": "https://dl.fbaipublicfiles.com/fasttext/supervised-models/lid.176.ftz",
+      "source_page": "https://fasttext.cc/docs/en/language-identification",
+      "license": "CC BY-SA 3.0",
+      "format": "Compressed fastText model, approximately 917 kB",
+      "ingestion": "Store model bytes and SHA-256 in model artifact registry.",
+      "limitations": "Detects language, not translation; short and mixed-language inputs may be ambiguous."
+    }
+  ],
+  "translation_engine": {
+    "status": "planned_not_installed",
+    "candidate": "Argos Translate",
+    "source_page": "https://argos-translate.readthedocs.io/en/latest/",
+    "note": "Install only selected language-pair packages after separate license, size and quality review."
+  }
+}
