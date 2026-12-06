@@ -152,3 +152,11 @@ At the start of future GreenCo Concierge development sessions:
 - Therefore this pass records the target staffing structure but does not claim that any actual agent instance was deactivated or moved. No Render service was suspended, no running process was stopped, and no database records were changed.
 - Nine reserve slots are created as unassigned placeholders. No agent IDs or code versions were available to assign safely.
 - Next gate: implement/inspect a persistent agent registry and runtime inventory; identify real instance IDs, active tasks, dependencies, permissions, work tables and rollback versions; only then move confirmed redundant instances to reserve and verify the result.
+
+
+### 2026-12-06 — Clarified parked spares and elastic reserve
+- Updated AI_STAFFING_AND_RESERVE_ROSTER.md: reserve agents are parked, out-of-service spares, not additional active staff. Nine is a maximum label capacity, not a quota; Ready 8 and Ready 9 may remain empty.
+- Defined parked behavior: no customer-task assignment, no normal queue consumption, no continuous model inference or external actions; preserve version, configuration metadata, specialization history, work-table references, tests and rollback references. Secrets remain in managed secret storage.
+- Added proposed bounded scale-up behavior: use queue depth, oldest-task wait, concurrency saturation, errors and latency with sustained thresholds, cooldown/hysteresis, per-agent and system resource/budget caps, health checks, task leases, graceful drain and return to standby.
+- Clarified that parked agents improve burst capacity/recovery but do not guarantee uptime and are not backups for persistent data or source/configuration.
+- This is a documented target policy only. No verified agent runtime/registry is currently available to park, activate or load-test real agents; no live worker or service was changed.
