@@ -570,7 +570,7 @@ class Handler(BaseHTTPRequestHandler):
                 elif re.fullmatch(r"/api/admin/orchestration/tasks/[A-Za-z0-9._:-]+/claim", path):
                     task_id = path.split("/")[-2]
                     worker_id = clean_text(payload.get("worker_id"), 64)
-                    task = orchestration.claim_task(worker_id)
+                    task = orchestration.claim_task(worker_id, task_id=task_id)
                     if task is None or task["task_id"] != task_id:
                         self.json_response(409, {"error": "No matching assigned task is available to this worker"})
                     else:
