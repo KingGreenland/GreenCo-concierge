@@ -175,6 +175,7 @@ def build_worker_adapter():
     return handle
 
 
+@greenco_ai_logic_framework.with_operating_contract("greenco-librarian")
 def self_report():
     """Register this specialist with truthful capability and execution boundaries."""
     from greenco_ai_self_reporting import submit
