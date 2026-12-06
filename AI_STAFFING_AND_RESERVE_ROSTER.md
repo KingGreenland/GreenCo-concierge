@@ -1,7 +1,7 @@
 # AI Staffing and Reserve Roster
 
 **Recorded:** 2026-12-06  
-**Purpose:** Consolidate overlapping specialist responsibilities into nine accountable role definitions and preserve a controlled reserve pool for future reprogramming.
+**Purpose:** Consolidate overlapping specialist responsibilities into nine accountable role definitions and preserve a flexible, parked spare pool for future reprogramming. Nine is a maximum label capacity, not a required headcount.
 
 ## Important runtime distinction
 
@@ -25,21 +25,31 @@ These are the nine roles to retain in the target active architecture. They are l
 | 8 | Integration & Deployment | Assemble components, verify compatibility, prepare releases and deployment plans | Production deployment remains approval-gated |
 | 9 | Delivery & Customer Support | Package artifacts, documentation, handoff, customer feedback and support coordination | Consolidate delivery and support coordination without granting approval authority |
 
-## Ready for Action — reserve slots 1–9
+## Ready for Action — parked spare pool
 
-Reserve labels are stable future assignment slots. They are intentionally unassigned until a real agent instance, its source/configuration, specialization, dependencies, and last-known-good version are identified.
+The reserve is elastic. Keep only the spare agents that actually exist and have been verified; do not create empty agents merely to fill nine labels. Nine is the maximum number of reserve labels supported by this initial roster, not a staffing target or quota. Two additional labels may remain unused until needed.
 
-| Reserve slot | Status | Assignment |
+A parked spare is **out of service**: it receives no customer tasks, does not consume ordinary queue work, does not run continuous model inference, and cannot make external changes. Preserve its agent identity, code/configuration version, specialization history, work-table reference, test evidence and rollback reference. Keep secrets in managed secret storage, never in the roster. A lightweight health/status check may be used if it is inexpensive and does not activate the model workload.
+
+| Reserve label | Status | Assignment |
 |---|---|---|
-| Ready 1 | Awaiting inventory | Unassigned |
-| Ready 2 | Awaiting inventory | Unassigned |
-| Ready 3 | Awaiting inventory | Unassigned |
-| Ready 4 | Awaiting inventory | Unassigned |
-| Ready 5 | Awaiting inventory | Unassigned |
-| Ready 6 | Awaiting inventory | Unassigned |
-| Ready 7 | Awaiting inventory | Unassigned |
-| Ready 8 | Awaiting inventory | Unassigned |
-| Ready 9 | Awaiting inventory | Unassigned |
+| Ready 1 | Available for verified spare | Assign only after inventory |
+| Ready 2 | Available for verified spare | Assign only after inventory |
+| Ready 3 | Available for verified spare | Assign only after inventory |
+| Ready 4 | Available for verified spare | Assign only after inventory |
+| Ready 5 | Available for verified spare | Assign only after inventory |
+| Ready 6 | Available for verified spare | Assign only after inventory |
+| Ready 7 | Available for verified spare | Assign only after inventory |
+| Ready 8 | Unused unless needed | No agent required |
+| Ready 9 | Unused unless needed | No agent required |
+
+### Activation under workload pressure
+
+The Concierge/Operations Coordinator may request a spare when measured queue depth, oldest-task wait time, concurrency saturation, error rate or service latency crosses configured thresholds for a sustained interval. Activation must be bounded by per-agent concurrency, CPU/memory, model/API budget and total system limits. A spare must pass a health check, load its approved version and permissions, register as available, then receive a bounded task lease. When pressure falls and its tasks finish, drain it, checkpoint its state and return it to parked standby. Do not repeatedly start/stop it on brief traffic spikes; use cooldown and hysteresis.
+
+Prefer this order: (1) scale concurrency within safe limits on existing workers; (2) activate a compatible parked spare; (3) create a new specialist only when no suitable role exists and capacity/budget/approval allow it. Never scale by spawning unlimited workers. The master Concierge remains the coordinator and must not delegate its authority or approval controls to a spare.
+
+Standby spares improve burst capacity and recovery, but they do not guarantee uptime: they need compatible runtime capacity, credentials, data access, queue routing and tested startup. Keep a separate backup of source/configuration and persistent work data; a parked agent is not itself a substitute for backups.
 
 ## Duplicate retirement and reprogramming policy
 
@@ -55,7 +65,7 @@ Reserve labels are stable future assignment slots. They are intentionally unassi
 ## Current disposition
 
 - **Retained:** Nine target role definitions above.
-- **Reserve:** Nine empty Ready for Action slots established for future assignment.
+- **Reserve:** Flexible parked-spare pool; use only verified existing spares. Ready 8 and Ready 9 may remain empty.
 - **Confirmed duplicate agent instances:** None can currently be identified from the verified deployment inventory.
 - **Instances actually moved out of service:** None. The current release audit does not verify a running specialist-agent runtime to reclassify or stop.
-- **Next technical gate:** Implement or inspect a persistent agent registry and runtime inventory, then map real IDs to these roles and reserve slots before changing any live worker state.
+- **Next technical gate:** Implement or inspect a persistent agent registry and runtime inventory, map real IDs to active roles or parked spares, then implement bounded queue/latency-based activation and safe drain-to-standby. No live worker state has yet been changed.
