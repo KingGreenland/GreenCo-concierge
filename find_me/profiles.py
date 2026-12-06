@@ -1,4 +1,4 @@
-"""Stable Find Me profiles for the 13 registered GreenCo AI identities.
+"""Stable Find Me profiles for the 15 registered GreenCo AI identities.
 
 Capabilities here are descriptive discovery metadata only; they never grant
 runtime permissions. The caller must supply authenticated service identity,
@@ -21,6 +21,8 @@ PROFILES = {
     "greenco-program-creation-ai": ("GreenCo Program Creation AI", "Program Creation AI", "program_creation_ai.py", ["program_planning", "source_generation"]),
     "greenco-librarian": ("GreenCo AI Librarian", "Librarian", "librarian_orchestrator.py", ["knowledge_retrieval", "filing", "provenance"]),
     "greenco-creator-agent": ("GreenCo Creator Agent", "Creator Agent", "creator_agent.py", ["product_design", "specialist_package_creation"]),
+    "greenco-business-operations-ai": ("GreenCo Business Operations AI", "Business Operations AI", "business_operations.py", ["business_process_design", "compliance_research", "accounting_controls", "operations_reporting"]),
+    "greenco-game-creation-ai": ("GreenCo Game Creation AI", "Game Creation AI", "game_creation.py", ["game_design", "game_architecture", "game_validation", "publishing_readiness"]),
     "greenco-video-evolution-ai": ("GreenCo Video Evolution AI", "Video Evolution AI", "video_worker_client.py", ["video_job_dispatch", "media_workflow"]),
 }
 
