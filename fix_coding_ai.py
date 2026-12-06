@@ -6,6 +6,8 @@ It never silently edits, runs, publishes, or deploys a program.
 """
 from __future__ import annotations
 
+import greenco_ai_logic_framework
+
 import ast
 import io
 import json
@@ -180,7 +182,6 @@ def request_coordinator_capacity(domain, reason, capacity_report, assigned_scope
         raise FixCodingRequestError(str(exc)) from None
 
 
-import greenco_ai_logic_framework
 
 @greenco_ai_logic_framework.with_operating_contract("greenco-fix-coding-ai")
 def review_source(payload):
