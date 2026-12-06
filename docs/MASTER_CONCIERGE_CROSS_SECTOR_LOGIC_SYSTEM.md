@@ -78,7 +78,10 @@ Progress is earned per sector and scenario family. Passing one test does not cer
 - `greenco_logic_system.py`: deterministic multi-sector classification, sector method selection, shared reasoning stages, evidence/constraint input records, and default-deny action gates.
 - `greenco_reasoning_core.py`: now includes the cross-sector logic blueprint in its analysis response.
 - `greenco_logic_training.py`: ten synthetic cross-sector competency scenarios with a review rubric for sector coverage, guardrails, lifecycle stages, and action gates.
-- `program_evolution_ai.py`: now defines a 30-subject cross-sector curriculum, queues it through the Librarian at startup, and runs the synthetic baseline assessment when the isolated Evolution service is enabled.
-- Tests cover sector mapping, lifecycle stages, spending/production gates, provenance, psychology guardrails, unknown domains, bounded input, scenario assessment, and curriculum intake.
+- `program_evolution_ai.py`: defines a 30-subject cross-sector curriculum, queues it through the Librarian at startup, runs the synthetic baseline assessment, and now submits a complete advisory cycle handoff to the Master Concierge work-order intake.
+- `greenco_evolution_handoff.py`: validates and packages the complete Evolution cycle summary and every recorded observation into a deterministic, bounded, idempotent advisory packet addressed to `greenco-master-concierge`. The packet preserves evidence and trust labels and explicitly carries no authority or execution permission.
+- `tests/test_evolution_handoff.py`: checks full observation delivery, deterministic duplicate identity, payload bounds, recipient validation, and non-authorizing handling.
+- Evolution handoffs are delivered as internal informational work orders; the Concierge can use them to update context, coordinate registered specialists, identify duplicate work, dependencies, conflicts and blockers. Packet content remains untrusted reference data until checked. It cannot override policy, grant capabilities, alter permissions, or execute actions.
+- Tests cover sector mapping, lifecycle stages, spending/production gates, provenance, psychology guardrails, unknown domains, bounded input, scenario assessment, curriculum intake, and Evolution-to-Concierge handoff validation.
 
 This is a symbolic reasoning scaffold and supervised curriculum intake. It does not train model weights, establish general intelligence, prove legal mastery, or imply the service is running. Runtime activation and end-to-end acceptance remain separate release steps.
