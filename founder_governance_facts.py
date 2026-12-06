@@ -31,7 +31,13 @@ FOUNDER_GOVERNANCE_FACTS = {
     "emergency_stop_phrase": "GREENCO: FOUNDER EMERGENCY STOP",
     "authorized_retirement_phrase": "GREENCO: FOUNDER AUTHORIZED SYSTEM RETIREMENT",
     "phrase_is_authentication": False,
-    "runtime_enforcement_status": "policy_declared_not_yet_implemented_or_tested",
+    "runtime_enforcement_status": "implemented_in_development_source_not_deployed_or_live_tested",
+    "runtime_enforcement_scope": (
+        "postgres_backed_coordinator_claims",
+        "program_evolution_startup_and_cycles",
+    ),
+    "global_emergency_stop_operational": False,
+    "retirement_action": "non_destructive_request_only",
     "required_resume_controls": (
         "independent founder authentication",
         "review of preserved audit records",
