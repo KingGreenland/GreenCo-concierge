@@ -47,6 +47,19 @@ def _uuid(value: Any, field: str = "work_order_id") -> str:
         raise WorkOrderError(f"{field} must be a valid UUID.") from None
 
 
+def _json_safe_object(value: Any, field: str) -> dict:
+    """Normalize adapter/database-native values before durable JSONB persistence."""
+    if not isinstance(value, dict):
+        raise WorkOrderError(f"{field} must be an object.")
+    try:
+        normalized = json.loads(json.dumps(value, sort_keys=True, separators=(",", ":"), default=str))
+    except (TypeError, ValueError):
+        raise WorkOrderError(f"{field} must be serializable as JSON.") from None
+    if len(json.dumps(normalized, sort_keys=True, separators=(",", ":")).encode("utf-8")) > MAX_PAYLOAD_BYTES:
+        raise WorkOrderError(f"{field} exceeds the size limit.")
+    return normalized
+
+
 def _json_object(value: Any, field: str) -> dict:
     if not isinstance(value, dict):
         raise WorkOrderError(f"{field} must be an object.")
@@ -593,6 +606,10 @@ class CoordinatorWorker:
                 result = handler(dict(job))
                 if not isinstance(result, dict) or result.get("verified") is not True:
                     raise WorkOrderError("Adapter did not return a verified structured result.")
+                # PostgreSQL adapters may return datetime/date/Decimal values. Normalize
+                # once at the durable completion boundary so valid work is not retried
+                # merely because a nested result is not natively JSON serializable.
+                result = _json_safe_object(result, "adapter result")
                 # Every non-knowledge work-order completion schedules an
                 # asynchronous Librarian evidence draw. The task worker never waits
                 # on retrieval or research; the idempotent knowledge job owns that work.
@@ -622,6 +639,8 @@ class CoordinatorWorker:
                 if self.store.complete(job["work_order_id"], self.worker_id, result):
                     stats["completed"] = 1
             except Exception as exc:
+                print("Coordinator work-order adapter failed for domain=%s: %s" %
+                      (job.get("domain", "unknown"), type(exc).__name__), flush=True)
                 code = "adapter_error_" + hashlib.sha256(type(exc).__name__.encode()).hexdigest()[:12]
                 final = self.store.fail(job["work_order_id"], self.worker_id, job["attempts"], job["max_attempts"], code)
                 stats["dead_lettered" if final == "dead_letter" else "retried"] += 1
