@@ -60,6 +60,7 @@ class ConciergeHTTPTests(unittest.TestCase):
             patch.object(app.coordinator_work_orders.PostgresWorkOrderStore, "metrics", return_value=expected_queue),
             patch.object(app.coordinator_work_orders.PostgresWorkOrderStore, "runtime_status", return_value=runtime_status),
             patch.object(app.coordinator_work_orders.PostgresWorkOrderStore, "runtime_events", return_value=runtime_events),
+            patch.object(app.coordinator_work_orders.PostgresWorkOrderStore, "recent_evolution_handoffs", return_value=[]),
             patch.object(app.coordinator_work_orders, "capability_report", return_value=worker_status),
             patch.object(app.central_federation_worker, "capability_report", return_value=federation_status),
         ):

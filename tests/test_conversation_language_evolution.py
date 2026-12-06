@@ -30,7 +30,8 @@ class ConversationLanguageTrackTests(unittest.TestCase):
             result = campaign.run_campaign_cycle(limit=1)
         track = result["conversation_language_expansion"]
         self.assertEqual(track["status"], "queued")
-        self.assertEqual(len(calls), 2)
+        # The named language request and the new all-AI speech track are separate.
+        self.assertEqual(len(calls), 3)
         language = next(x for x in calls if x["priority"] == 98)
         self.assertTrue(any(x.startswith("Multilingual readiness") for x in language["subjects"]))
         self.assertTrue(any(x.startswith("Dataset governance") for x in language["subjects"]))
