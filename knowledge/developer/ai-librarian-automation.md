@@ -22,7 +22,7 @@ Status: Librarian automation is merged into `feature/concierge-evolution-coordin
 - Work-order approvals are persisted in an immutable audit table with authenticated administrator identity, database timestamp, and optional note; approvals without an authenticated identity are rejected.
 - Restricted, paid, personal, legal, financial, or otherwise consequential actions remain subject to the existing human approval policy.
 - The coordinator worker enable flag is set on the isolated test service only; production remains untouched. Runtime heartbeat verification is still pending.
-- The runtime-monitor branch records a process-specific heartbeat at least once per minute and renews active work-order leases every 30 seconds during long-running adapters. It persists completion/retry checkpoints and exposes an administrator-only status/event feed. A replacement process marks a stale worker paused and records its last checkpoint/work-order reference; unfinished leased work becomes retryable after lease expiry. These behaviors still require exact-head CI and test-service runtime verification.
+- The runtime-monitor branch records a process-specific heartbeat at least once per minute and renews active work-order leases every 30 seconds during long-running adapters. It persists completion/retry checkpoints and exposes an administrator-only status/event feed scoped to the current Render service so test and production worker records do not mix. A replacement process marks a stale worker paused and records its last checkpoint/work-order reference; unfinished leased work becomes retryable after lease expiry. These behaviors still require exact-head CI and test-service runtime verification.
 
 ## Integration seams
 
