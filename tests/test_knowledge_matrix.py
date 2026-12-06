@@ -169,6 +169,17 @@ class KnowledgeMatrixUnitTests(unittest.TestCase):
     def test_worker_rejects_unknown_operation(self):
         with self.assertRaises(matrix.KnowledgeMatrixError):
             matrix.build_worker_adapter()({"work_order_id":"x","payload":{"operation":"execute_shell"}})
+
+    def test_index_worker_does_not_verify_incomplete_reconciliation(self):
+        adapter = matrix.build_worker_adapter()
+        with patch.object(matrix, "index_local_library", return_value={
+            "complete": False, "errors": [], "documents_seen": 1,
+            "documents_verified": 0, "documents_added": 0,
+        }):
+            result = adapter({"work_order_id": "incomplete-index", "payload": {"operation": "index_local_library"}})
+        self.assertFalse(result["verified"])
+        self.assertEqual(result["storage_state"], "incomplete")
+
     def test_worker_search_returns_verified_structured_result(self):
         adapter=matrix.build_worker_adapter()
         with patch.object(matrix,"search",return_value=[{"title":"DNS"}]):
