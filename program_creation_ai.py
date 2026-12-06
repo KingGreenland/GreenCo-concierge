@@ -7,6 +7,8 @@ provider credentials, tenant controls, and approval gates are implemented.
 """
 from __future__ import annotations
 
+import greenco_ai_logic_framework
+
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 import re
@@ -163,7 +165,6 @@ def build_program_request(payload: dict[str, Any]) -> ProgramRequest:
     )
 
 
-import greenco_ai_logic_framework
 
 @greenco_ai_logic_framework.with_operating_contract("greenco-program-creation-ai")
 def create_program_plan(payload: dict[str, Any]) -> ProgramPlan:
