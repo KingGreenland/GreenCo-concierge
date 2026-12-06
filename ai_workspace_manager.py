@@ -284,25 +284,38 @@ def record_work_order_event(ai_id: str, work_order_id: str, event: str, details:
         return None
     _guard()
     ai_id = _text(ai_id, "ai_id", 80)
-    workspace = ensure_ai_workspace(ai_id)
+    work_order_id = str(uuid.UUID(str(work_order_id)))
+    if event not in {"assigned", "started", "progress", "blocked", "failed", "completed"}:
+        raise WorkspaceError("Unsupported work-order event.")
     details = details if isinstance(details, dict) else {}
-    state = "open" if event == "assigned" else "completed" if event == "completed" else "in_progress"
+    state = {
+        "assigned": "open", "started": "in_progress", "progress": "in_progress",
+        "blocked": "blocked", "failed": "blocked", "completed": "completed",
+    }[event]
+    note_type = "assignment" if event == "assigned" else "result" if event == "completed" else "progress"
     title = _text(str(details.get("objective") or event.replace("_", " ").title()), "title", 240)
-    is_burst_workspace = False
+    permanent = ensure_ai_workspace(ai_id)
     with database.connection() as conn:
-        existing_item = conn.execute("""
+        existing = conn.execute("""
             SELECT workspace_id::text AS workspace_id,state
             FROM greenco_ai_work_items WHERE ai_id=%s AND work_order_id=%s::uuid
-        """, (ai_id,work_order_id)).fetchone()
-        if existing_item:
-            workspace_id = existing_item["workspace_id"]
+        """, (ai_id, work_order_id)).fetchone()
+        if existing and existing["state"] == state:
+            return {"status": "already_recorded", "ai_id": ai_id,
+                    "work_order_id": work_order_id, "state": state}
+        if existing:
+            workspace_id = existing["workspace_id"]
+            burst_row = conn.execute("""
+                SELECT workspace_type FROM greenco_ai_workspaces WHERE workspace_id=%s::uuid
+            """, (workspace_id,)).fetchone()
+            is_burst_workspace = bool(burst_row and burst_row["workspace_type"] == "burst")
         else:
             burst = conn.execute("""
                 SELECT workspace_id::text AS workspace_id FROM greenco_ai_workspaces
                 WHERE ai_id=%s AND workspace_type='burst' AND state='active'
                 ORDER BY created_at DESC LIMIT 1
             """, (ai_id,)).fetchone()
-            workspace_id = burst["workspace_id"] if burst else workspace["workspace_id"]
+            workspace_id = burst["workspace_id"] if burst else permanent["workspace_id"]
             is_burst_workspace = bool(burst)
         conn.execute("""
             INSERT INTO greenco_ai_work_items
@@ -312,17 +325,20 @@ def record_work_order_event(ai_id: str, work_order_id: str, event: str, details:
             ON CONFLICT (ai_id,work_order_id) WHERE work_order_id IS NOT NULL
             DO UPDATE SET body=EXCLUDED.body,state=EXCLUDED.state,updated_at=NOW(),
                           expires_at=EXCLUDED.expires_at
-        conn.execute("""
-            INSERT INTO greenco_ai_workspace_events(workspace_id,ai_id,event_type,actor_ai_id,details)
-            VALUES (%s::uuid,%s,%s,'greenco-master-concierge',%s::jsonb)
         """, (str(uuid.uuid4()),workspace_id,ai_id,work_order_id,title,
               json.dumps(details,default=str),state,is_burst_workspace))
         conn.execute("""
+            UPDATE greenco_ai_workspaces
+            SET last_activity_at=NOW(),state='active',idle_since=NULL
+            WHERE workspace_id=%s::uuid
+        """, (workspace_id,))
+        conn.execute("""
             INSERT INTO greenco_ai_workspace_events(workspace_id,ai_id,event_type,actor_ai_id,details)
             VALUES (%s::uuid,%s,%s,'greenco-master-concierge',%s::jsonb)
-        """, (workspace_id,ai_id,"work_order_"+event,json.dumps({"work_order_id":work_order_id,**details},default=str)))
-    return record_note(ai_id, event, note_type="assignment" if event == "assigned" else "result",
-                       work_order_id=work_order_id, evidence=details)
+        """, (workspace_id,ai_id,"work_order_"+event,
+              json.dumps({"work_order_id":work_order_id,**details},default=str)))
+    return record_note(ai_id, event, note_type=note_type, work_order_id=work_order_id,
+                       evidence=details, actor_ai_id="greenco-master-concierge")
 
 
 def list_work_items(ai_id: str, *, limit: int = 100) -> list[dict]:
