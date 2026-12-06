@@ -515,16 +515,23 @@ def cleanup_verified_duplicate_files(*, limit: int = 100, delete_verified: bool 
                 report["verified_duplicates"] += 1
                 # Do not remove any file with document/source provenance. A future
                 # reviewed migration can reconcile those references explicitly.
-                linked = conn.execute(
+                linked_documents = conn.execute(
                     """SELECT COUNT(*) AS n FROM knowledge_documents
                        WHERE metadata->>'repository_path' IN (%s,%s)""",
                     (item["duplicate_path"], item["canonical_path"]),
                 ).fetchone()["n"]
-                if linked or item["duplicate_document_id"] or item["canonical_document_id"]:
+                linked_sources = conn.execute(
+                    """SELECT COUNT(*) AS n FROM knowledge_sources
+                       WHERE metadata->>'repository_path' IN (%s,%s)""",
+                    (item["duplicate_path"], item["canonical_path"]),
+                ).fetchone()["n"]
+                if (linked_documents or linked_sources or item["duplicate_document_id"]
+                        or item["canonical_document_id"]):
                     report["retained_referenced"] += 1
                     _event(conn, "verified_duplicate_retained_for_provenance", item["duplicate_path"],
                            {"canonical_path": item["canonical_path"], "comparison": comparison,
-                            "linked_document_count": linked, "deleted": False}, "warning")
+                            "linked_document_count": linked_documents,
+                            "linked_source_count": linked_sources, "deleted": False}, "warning")
                     continue
                 if delete_verified:
                     duplicate_path.unlink()
