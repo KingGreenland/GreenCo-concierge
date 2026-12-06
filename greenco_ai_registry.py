@@ -470,11 +470,11 @@ CORE_AI_COMPONENTS = (
     },
     {
         "ai_id": "greenco-master-control",
-        "working_as": "Enforces coordination boundaries, preserves human authority, and provides master-control and degraded-mode fallback logic.",
+        "working_as": "Enforces coordination boundaries, preserves human authority, reviews Evolution findings, and issues bounded internal specialist work orders.",
         "name": "GreenCo Master Control",
         "role": "Master Concierge coordination packet and authority-boundary layer",
         "domain": "operations",
-        "version": "greenco-master-control/0.1.0",
+        "version": "greenco-master-control/0.2.0",
         "module_ref": "greenco_master_control.py",
         "capabilities": ["master_coordination", "authority_boundaries", "degraded_fallback"],
     },
