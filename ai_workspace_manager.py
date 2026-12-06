@@ -136,6 +136,10 @@ def ensure_schema() -> None:
                 ON greenco_ai_work_items(work_order_id)
             """)
             conn.execute("""
+                CREATE UNIQUE INDEX IF NOT EXISTS greenco_ai_work_items_ai_order_idx
+                ON greenco_ai_work_items(ai_id,work_order_id) WHERE work_order_id IS NOT NULL
+            """)
+            conn.execute("""
                 CREATE TABLE IF NOT EXISTS greenco_ai_work_notes (
                     note_id UUID PRIMARY KEY,
                     workspace_id UUID NOT NULL REFERENCES greenco_ai_workspaces(workspace_id) ON DELETE RESTRICT,
@@ -172,6 +176,19 @@ def ensure_schema() -> None:
                     last_decision VARCHAR(32) NOT NULL DEFAULT 'hold',
                     last_metrics JSONB NOT NULL DEFAULT '{}'::jsonb,
                     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                )
+            """)
+            conn.execute("""
+                CREATE TABLE IF NOT EXISTS greenco_ai_capacity_slots (
+                    slot_id UUID PRIMARY KEY,
+                    service_id VARCHAR(120) NOT NULL,
+                    slot_index SMALLINT NOT NULL CHECK (slot_index BETWEEN 1 AND 4),
+                    ai_id VARCHAR(80) NOT NULL REFERENCES greenco_ai_registry(ai_id) ON DELETE RESTRICT,
+                    workspace_id UUID REFERENCES greenco_ai_workspaces(workspace_id) ON DELETE RESTRICT,
+                    state VARCHAR(16) NOT NULL CHECK (state IN ('active','retired')),
+                    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                    retired_at TIMESTAMPTZ,
+                    UNIQUE(service_id,slot_index)
                 )
             """)
             conn.execute("""
@@ -260,8 +277,26 @@ def record_work_order_event(ai_id: str, work_order_id: str, event: str, details:
     if not enabled():
         return None
     _guard()
+    ai_id = _text(ai_id, "ai_id", 80)
+    workspace = ensure_ai_workspace(ai_id)
+    details = details if isinstance(details, dict) else {}
+    state = "open" if event == "assigned" else "completed" if event == "completed" else "in_progress"
+    title = _text(str(details.get("objective") or event.replace("_", " ").title()), "title", 240)
+    with database.connection() as conn:
+        conn.execute("""
+            INSERT INTO greenco_ai_work_items
+                (item_id,workspace_id,ai_id,work_order_id,item_type,title,body,state)
+            VALUES (%s::uuid,%s::uuid,%s,%s::uuid,'work_order',%s,%s::jsonb,%s)
+            ON CONFLICT (ai_id,work_order_id) WHERE work_order_id IS NOT NULL
+            DO UPDATE SET body=EXCLUDED.body,state=EXCLUDED.state,updated_at=NOW()
+        """, (str(uuid.uuid4()),workspace["workspace_id"],ai_id,work_order_id,title,
+              json.dumps(details,default=str),state))
+        conn.execute("""
+            INSERT INTO greenco_ai_workspace_events(workspace_id,ai_id,event_type,actor_ai_id,details)
+            VALUES (%s::uuid,%s,%s,'greenco-master-concierge',%s::jsonb)
+        """, (workspace["workspace_id"],ai_id,"work_order_"+event,json.dumps({"work_order_id":work_order_id,**details},default=str)))
     return record_note(ai_id, event, note_type="assignment" if event == "assigned" else "result",
-                       work_order_id=work_order_id, evidence=details or {})
+                       work_order_id=work_order_id, evidence=details)
 
 
 def latest_capacity_metrics() -> dict:
@@ -397,6 +432,13 @@ def reconcile_capacity(*, requester_ai_id: str, metrics: dict | None = None) -> 
                     VALUES (%s::uuid,%s,%s::uuid,%s,'burst','active','greenco-master-concierge')
                     RETURNING workspace_id::text AS workspace_id,workspace_key,ai_id
                 """, (burst_id, ai_id, parent["workspace_id"], key)).fetchone()
+                conn.execute("""
+                    INSERT INTO greenco_ai_capacity_slots
+                        (slot_id,service_id,slot_index,ai_id,workspace_id,state)
+                    VALUES (%s::uuid,%s,%s,%s,%s::uuid,'active')
+                    ON CONFLICT(service_id,slot_index) DO UPDATE
+                    SET ai_id=EXCLUDED.ai_id,workspace_id=EXCLUDED.workspace_id,state='active',retired_at=NULL
+                """, (str(uuid.uuid4()),SERVICE_ID,target,ai_id,created_workspace["workspace_id"]))
                 active_bursts += 1
             else:
                 decision = {**decision, "decision": "hold", "reason": "target_ai_has_no_permanent_workspace",
@@ -409,11 +451,20 @@ def reconcile_capacity(*, requester_ai_id: str, metrics: dict | None = None) -> 
                 ORDER BY last_activity_at ASC LIMIT 1 FOR UPDATE
             """).fetchone()
             if burst:
-                conn.execute("""
-                    UPDATE greenco_ai_workspaces SET state='archived',archived_at=NOW(),idle_since=NOW()
-                    WHERE workspace_id=%s::uuid
-                """, (burst["workspace_id"],))
-                active_bursts = max(0, active_bursts - 1)
+                has_open = conn.execute("""
+                    SELECT 1 FROM greenco_ai_work_items
+                    WHERE workspace_id=%s::uuid AND state IN ('open','in_progress','blocked') LIMIT 1
+                """, (burst["workspace_id"],)).fetchone()
+                if not has_open:
+                    conn.execute("""
+                        UPDATE greenco_ai_workspaces SET state='archived',archived_at=NOW(),idle_since=NOW()
+                        WHERE workspace_id=%s::uuid
+                    """, (burst["workspace_id"],))
+                    conn.execute("""
+                        UPDATE greenco_ai_capacity_slots SET state='retired',retired_at=NOW()
+                        WHERE service_id=%s AND slot_index=%s AND state='active'
+                    """, (SERVICE_ID,current_concurrency))
+                    active_bursts = max(0, active_bursts - 1)
         conn.execute("""
             INSERT INTO greenco_ai_capacity_state
                 (service_id,desired_concurrency,active_burst_workspaces,last_scale_action_at,last_decision,last_metrics)
@@ -471,6 +522,14 @@ def archive_idle_burst_workspaces() -> int:
                 INSERT INTO greenco_ai_workspace_events(workspace_id,ai_id,event_type,actor_ai_id,details)
                 SELECT %s::uuid,%s,'burst_workspace_archived','greenco-master-concierge',%s::jsonb
             """, (row["workspace_id"],row["ai_id"],json.dumps({"reason":"idle_after_load_spike"})))
+        conn.execute("""
+            UPDATE greenco_ai_capacity_state
+            SET active_burst_workspaces=(
+                SELECT COUNT(*)::smallint FROM greenco_ai_workspaces
+                WHERE workspace_type='burst' AND state='active'
+            ),updated_at=NOW()
+            WHERE service_id=%s
+        """, (SERVICE_ID,))
     return len(rows)
 
 
