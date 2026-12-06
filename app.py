@@ -112,6 +112,7 @@ def coordinator_worker_loop():
                             try:
                                 if not worker.store.heartbeat_worker(worker_id):
                                     print("Coordinator runtime heartbeat lost its worker record")
+                                worker.store.mark_stale_workers(service_id, worker_id)
                             except Exception as heartbeat_error:
                                 print("Coordinator runtime heartbeat failed: " + type(heartbeat_error).__name__)
                     threading.Thread(
