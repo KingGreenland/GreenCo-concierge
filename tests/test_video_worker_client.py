@@ -59,10 +59,19 @@ class VideoWorkerClientTests(unittest.TestCase):
             "X-GreenCo-Response-Timestamp": timestamp,
             "X-GreenCo-Response-Signature": signature,
         })
-        with patch("video_worker_client.time.time", return_value=1893456000), \
+        expected_context = {
+            "ai_id": "greenco-video-evolution-ai", "knowledge_state": "drawn",
+            "retrieval_mode": "postgres_full_text", "results": [
+                {"title": "Video rights", "source": "rights/video.md", "excerpt": "Confirm usage rights."}
+            ], "result_count": 1, "authority": "reference_only",
+        }
+        with patch("greenco_knowledge_client.context_for_module", return_value=expected_context), \
+             patch("video_worker_client.time.time", return_value=1893456000), \
              patch("video_worker_client.urllib.request.urlopen", return_value=response) as open_url:
             actual = client.dispatch_video_job(job)
         self.assertTrue(actual["verified"])
+        self.assertEqual(actual["knowledge_context"], expected_context)
+        self.assertFalse(actual["knowledge_context_shared_with_worker"])
         self.assertEqual(actual["artifact_ref"], result["artifact_ref"])
         request = open_url.call_args.args[0]
         self.assertEqual(request.full_url, "https://video-worker.example/v1/render")
