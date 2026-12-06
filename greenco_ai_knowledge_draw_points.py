@@ -117,7 +117,7 @@ class UnknownAgentDrawPoint(ValueError):
     pass
 
 
-def draw_point_for(ai_id: str) -> dict:
+def draw_point_for(ai_id: str, *, emergency_activation: dict | None = None) -> dict:
     """Return a copy of an agent's stable starting knowledge assignment."""
     if not isinstance(ai_id, str) or ai_id not in AGENT_DRAW_POINTS:
         raise UnknownAgentDrawPoint("No verified draw point is registered for this AI ID.")
@@ -129,7 +129,9 @@ def draw_point_for(ai_id: str) -> dict:
         "topics": list(item["topics"]),
         "starter_queries": list(item["starter_queries"]),
         "knowledge_state": "assigned_to_shared_librarian_client_matrix_runtime_pending",
-        "operating_contract": greenco_ai_logic_framework.build_operating_contract(ai_id),
+        "operating_contract": greenco_ai_logic_framework.build_operating_contract(
+            ai_id, emergency_activation=emergency_activation
+        ),
     }
 
 
