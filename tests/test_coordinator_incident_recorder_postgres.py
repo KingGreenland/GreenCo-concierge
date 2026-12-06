@@ -47,6 +47,9 @@ class CoordinatorIncidentRecorderPostgresTests(unittest.TestCase):
                 (result["incident"]["incident_id"],),
             ).fetchone()["count"]
         self.assertEqual(work_items, 6)
+        for ai_id in set(recorder.SPECIALIST_ROLE_MAP.values()):
+            own_items = recorder.list_agent_emergency_work_items(ai_id)
+            self.assertIn(ai_id, [item["ai_id"] for item in own_items])
 
     def test_event_sink_failure_does_not_block_specialist_dispatch(self):
         with mock.patch.object(recorder, "_append_event", return_value="pending_local_checkpoint"):
