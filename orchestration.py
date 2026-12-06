@@ -43,8 +43,9 @@ SCHEMA = (
       display_name TEXT NOT NULL,
       role TEXT NOT NULL,
       capabilities JSONB NOT NULL DEFAULT '[]'::jsonb,
-      status TEXT NOT NULL DEFAULT 'active'
-        CHECK (status IN ('active','busy','degraded','paused','retired')),
+      status TEXT NOT NULL DEFAULT 'registered'
+        CHECK (status IN ('registered','active','busy','degraded','paused','retired')),
+      executor_enabled BOOLEAN NOT NULL DEFAULT FALSE,
       max_concurrency INTEGER NOT NULL DEFAULT 1 CHECK (max_concurrency BETWEEN 1 AND 32),
       active_tasks INTEGER NOT NULL DEFAULT 0 CHECK (active_tasks >= 0),
       heartbeat_at TIMESTAMPTZ,
@@ -52,6 +53,10 @@ SCHEMA = (
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
     """,
+    "ALTER TABLE gc_workers ADD COLUMN IF NOT EXISTS executor_enabled BOOLEAN NOT NULL DEFAULT FALSE",
+    "ALTER TABLE gc_workers ALTER COLUMN status SET DEFAULT 'registered'",
+    "ALTER TABLE gc_workers DROP CONSTRAINT IF EXISTS gc_workers_status_check",
+    "ALTER TABLE gc_workers ADD CONSTRAINT gc_workers_status_check CHECK (status IN ('registered','active','busy','degraded','paused','retired'))",
     "CREATE INDEX IF NOT EXISTS gc_workers_tenant_status_idx ON gc_workers (tenant_id, status)",
     """
     CREATE TABLE IF NOT EXISTS gc_tasks (
@@ -113,6 +118,7 @@ class WorkerCandidate:
     status: str
     active_tasks: int
     max_concurrency: int
+    executor_enabled: bool = True
 
 
 def validate_capabilities(values: Iterable[str]) -> list[str]:
@@ -139,6 +145,8 @@ def choose_worker(candidates: Iterable[WorkerCandidate], tenant_id: str,
     eligible = []
     for worker in candidates:
         if worker.tenant_id != tenant_id or worker.status != "active":
+            continue
+        if not worker.executor_enabled:
             continue
         if worker.max_concurrency < 1 or worker.active_tasks >= worker.max_concurrency:
             continue
@@ -230,10 +238,10 @@ def register_worker(tenant_id, display_name, role, capabilities,
         row = conn.execute(
             """
             INSERT INTO gc_workers
-              (worker_id, tenant_id, resource_id, display_name, role, capabilities, max_concurrency, heartbeat_at)
-            VALUES (%s,%s,%s,%s,%s,%s::jsonb,%s,NOW())
+              (worker_id, tenant_id, resource_id, display_name, role, capabilities, status, executor_enabled, max_concurrency, heartbeat_at)
+            VALUES (%s,%s,%s,%s,%s,%s::jsonb,'registered',FALSE,%s,NULL)
             RETURNING worker_id, tenant_id, resource_id, display_name, role, capabilities,
-                      status, max_concurrency, active_tasks, heartbeat_at
+                      status, executor_enabled, max_concurrency, active_tasks, heartbeat_at
             """,
             (worker_id, tenant_id, resource_id, display_name.strip()[:100], role.strip()[:80],
              json.dumps(caps), max_concurrency),
@@ -291,7 +299,7 @@ def dispatch_queued_tasks(tenant_id, limit=25, lease_seconds=300):
                 """
                 SELECT worker_id, tenant_id, capabilities, status, active_tasks, max_concurrency
                 FROM gc_workers
-                WHERE tenant_id=%s AND status='active' AND active_tasks < max_concurrency
+                WHERE tenant_id=%s AND status='active' AND executor_enabled=TRUE AND active_tasks < max_concurrency
                 ORDER BY active_tasks::numeric / max_concurrency, active_tasks, worker_id
                 FOR UPDATE SKIP LOCKED
                 """,
@@ -400,8 +408,9 @@ def heartbeat(component_id, tenant_id, component_type, status="healthy", details
                     status=CASE
                         WHEN %s='paused' THEN 'paused'
                         WHEN %s='degraded' THEN 'degraded'
-                        WHEN active_tasks >= max_concurrency THEN 'busy'
-                        ELSE 'active'
+                        WHEN executor_enabled AND active_tasks >= max_concurrency THEN 'busy'
+                        WHEN executor_enabled THEN 'active'
+                        ELSE 'registered'
                     END,
                     updated_at=NOW()
                 WHERE worker_id=%s AND tenant_id=%s
@@ -488,7 +497,7 @@ def list_overview(tenant_id, limit=100):
             (tenant_id, limit),
         ).fetchall()
         workers = conn.execute(
-            "SELECT worker_id, resource_id, display_name, role, capabilities, status, max_concurrency, active_tasks, heartbeat_at FROM gc_workers WHERE tenant_id=%s ORDER BY created_at DESC LIMIT %s",
+            "SELECT worker_id, resource_id, display_name, role, capabilities, status, executor_enabled, max_concurrency, active_tasks, heartbeat_at FROM gc_workers WHERE tenant_id=%s ORDER BY created_at DESC LIMIT %s",
             (tenant_id, limit),
         ).fetchall()
         tasks = conn.execute(
