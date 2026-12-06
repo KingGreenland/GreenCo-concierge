@@ -3,9 +3,9 @@ name: GreenCo Concierge security and regression tests
 on:
   workflow_dispatch:
   push:
-    branches: ['main', 'feature/concierge-evolution-coordinator']
+    branches: ['main', 'feature/concierge-evolution-coordinator', 'project/**']
   pull_request:
-    branches: ['main', 'integration/**', 'feature/concierge-evolution-coordinator']
+    branches: ['main', 'integration/**', 'feature/concierge-evolution-coordinator', 'project/**']
     types: [opened, synchronize, reopened]
 
 concurrency:
