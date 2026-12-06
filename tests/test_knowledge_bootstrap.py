@@ -120,8 +120,10 @@ class KnowledgeBootstrapTests(unittest.TestCase):
         self.assertEqual(result["research_task_queue"]["errors"], [])
         self.assertEqual(result["subject_retrieval_smoke"]["total"], 21)
         self.assertEqual(result["subject_retrieval_smoke"]["passed"], 21)
-        self.assertEqual(result["agent_drawpoint_smoke"]["total"], 7)
-        self.assertEqual(result["agent_drawpoint_smoke"]["passed"], 7)
+        from greenco_ai_knowledge_draw_points import AGENT_DRAW_POINTS
+        expected_agents = len(AGENT_DRAW_POINTS)
+        self.assertEqual(result["agent_drawpoint_smoke"]["total"], expected_agents)
+        self.assertEqual(result["agent_drawpoint_smoke"]["passed"], expected_agents)
         self.assertEqual(result["catalog_diagnostics"]["uncategorized_documents"], [])
         self.assertEqual(result["external_ingestion"], "not_enabled")
 
