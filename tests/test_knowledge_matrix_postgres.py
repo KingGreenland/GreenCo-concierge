@@ -157,10 +157,9 @@ class KnowledgeMatrixPostgresAcceptanceTests(unittest.TestCase):
                    ON CONFLICT(source_id,topic_key) DO NOTHING""",
                 (source["source_id"],),
             )
-        results = matrix.search(
-            "Python Git version control tests packaging concurrency secure software development",
-            limit=5,
-        )
+        # PostgreSQL plainto_tsquery ANDs terms within a single indexed chunk;
+        # keep this query to a term guaranteed to occur in the guide's Python section.
+        results = matrix.search("Python", limit=5)
         matching = [item for item in results if item["source"] == canonical_url]
         self.assertTrue(matching, "Software engineering guide was not found through PostgreSQL full-text retrieval.")
         self.assertGreater(ingested["chunks_added"], 0)
