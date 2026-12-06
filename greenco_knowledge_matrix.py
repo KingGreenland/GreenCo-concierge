@@ -394,6 +394,9 @@ def matrix_status():
         out={k:c.execute("SELECT COUNT(*) AS n FROM "+t).fetchone()["n"] for t,k in (("knowledge_sources","sources"),("knowledge_documents","documents"),("knowledge_chunks","chunks"),("knowledge_research_tasks","research_tasks"),("knowledge_test_cases","test_cases"))}
         out["approved_sources"]=c.execute("SELECT COUNT(*) AS n FROM knowledge_sources WHERE review_status='approved'").fetchone()["n"]
         out["pending_sources"]=c.execute("SELECT COUNT(*) AS n FROM knowledge_sources WHERE review_status='pending'").fetchone()["n"]
+        out["agent_notes_pending_review"]=c.execute("SELECT COUNT(*) AS n FROM knowledge_agent_note_staging WHERE status='pending_review'").fetchone()["n"]
+        out["agent_notes_quarantined"]=c.execute("SELECT COUNT(*) AS n FROM knowledge_agent_note_staging WHERE status='quarantined'").fetchone()["n"]
+        out["agent_notes_approved"]=c.execute("SELECT COUNT(*) AS n FROM knowledge_agent_note_staging WHERE status='approved'").fetchone()["n"]
     return {"version":VERSION,"database_schema":"initialized",**out}
 
 def build_worker_adapter():
