@@ -128,6 +128,7 @@ def draw_point_for(ai_id: str) -> dict:
         "topics": list(item["topics"]),
         "starter_queries": list(item["starter_queries"]),
         "knowledge_state": "assigned_in_code_not_yet_runtime_wired",
+        "operating_contract": __import__("greenco_ai_logic_framework").build_operating_contract(ai_id),
     }
 
 
@@ -187,6 +188,7 @@ def get_agent_knowledge(ai_id: str, task: str, *, limit: int = 5,
 
     return {
         "ai_id": ai_id,
+        "operating_contract": __import__("greenco_ai_logic_framework").build_operating_contract(ai_id),
         "draw_point": point,
         "task": task,
         "retrieval_mode": retrieval_mode,
