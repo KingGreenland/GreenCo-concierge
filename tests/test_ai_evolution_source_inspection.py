@@ -28,6 +28,11 @@ class AIEvolutionSourceInspectionTests(unittest.TestCase):
         self.assertIn("test_agent.py", result["files"][0]["matching_test_files"])
         self.assertFalse(result["source_execution"])
         self.assertIn("not_run_in_runtime", result["test_execution"])
+        coding_review = result["files"][0]["fix_coding_review"]
+        self.assertEqual(coding_review["status"], "static_review_passed")
+        self.assertFalse(coding_review["repair_required"])
+        self.assertTrue(coding_review["owner_approval_required"])
+        self.assertFalse(coding_review["source_modified"])
 
     def test_source_review_flags_syntax_errors_and_rejects_path_escape(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -45,6 +50,8 @@ class AIEvolutionSourceInspectionTests(unittest.TestCase):
         self.assertEqual(syntax_result["status"], "incomplete")
         self.assertFalse(syntax_result["syntax_ok"])
         self.assertEqual(syntax_result["files"][0]["status"], "syntax_error")
+        self.assertTrue(syntax_result["files"][0]["fix_coding_review"]["repair_required"])
+        self.assertFalse(syntax_result["files"][0]["fix_coding_review"]["source_modified"])
         self.assertIn(escape_result["files"][0]["status"], {"missing", "rejected_path"})
         self.assertFalse(escape_result["source_execution"])
 
