@@ -515,6 +515,7 @@ def diagnose_runtime_failure(payload):
 
 
 
+@greenco_ai_logic_framework.with_operating_contract("greenco-fix-coding-ai")
 def self_report():
     """Publish the Fix Coding AI's truthful lifecycle and capability status."""
     import greenco_ai_registry
