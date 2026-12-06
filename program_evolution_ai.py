@@ -23,6 +23,11 @@ DEFAULT_INTERVAL = 300
 MAX_REPORT_ROWS = 200
 
 
+def _json_safe(value):
+    """Normalize database-native values before crossing JSONB work-order boundaries."""
+    return json.loads(json.dumps(value, default=str))
+
+
 def _enabled() -> bool:
     return (
         os.environ.get("GREENCO_PROGRAM_EVOLUTION_ENABLED", "").strip().lower() == "true"
@@ -298,7 +303,7 @@ def _diagnose_ai_runtime_errors(conn, observations):
                     requires_approval=False,
                     payload={"operation": "diagnose_and_propose_repair",
                              "reported_by": AI_ID, "recipient_ai_id": "greenco-fix-coding-ai",
-                             "worker": item,
+                             "worker": _json_safe(item),
                              "policy": "Fix Coding AI may diagnose and prepare a Program Creation AI handoff; Master approval is required before applying any patch"}
                 )
                 if result.get("status") in ("blocked_approval", "queued"):
@@ -360,7 +365,7 @@ def _escalate_to_master_concierge(observations):
                 payload={"operation": "master_review_and_authorization",
                          "reported_by": AI_ID, "severity": severity,
                          "category": category, "title": title,
-                         "evidence": evidence,
+                         "evidence": _json_safe(evidence),
                          "policy": "No major change, permission change, production change, purchase or external action until explicit owner approval."}
             )
             if result.get("status") in ("blocked_approval", "queued"):
