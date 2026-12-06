@@ -77,7 +77,8 @@ Progress is earned per sector and scenario family. Passing one test does not cer
 
 - `greenco_logic_system.py`: deterministic multi-sector classification, sector method selection, shared reasoning stages, evidence/constraint input records, and default-deny action gates.
 - `greenco_reasoning_core.py`: now includes the cross-sector logic blueprint in its analysis response.
-- `program_evolution_ai.py`: now defines a 30-subject cross-sector curriculum and queues it through the Librarian at startup when the isolated Evolution service is enabled.
-- Tests cover sector mapping, lifecycle stages, spending/production gates, provenance, psychology guardrails, unknown domains, bounded input, and curriculum intake.
+- `greenco_logic_training.py`: ten synthetic cross-sector competency scenarios with a review rubric for sector coverage, guardrails, lifecycle stages, and action gates.
+- `program_evolution_ai.py`: now defines a 30-subject cross-sector curriculum, queues it through the Librarian at startup, and runs the synthetic baseline assessment when the isolated Evolution service is enabled.
+- Tests cover sector mapping, lifecycle stages, spending/production gates, provenance, psychology guardrails, unknown domains, bounded input, scenario assessment, and curriculum intake.
 
 This is a symbolic reasoning scaffold and supervised curriculum intake. It does not train model weights, establish general intelligence, prove legal mastery, or imply the service is running. Runtime activation and end-to-end acceptance remain separate release steps.
