@@ -547,6 +547,19 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         parsed = urlparse(self.path)
         path = parsed.path.rstrip("/") or "/"
+        if path == "/api/admin/founder-control":
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            try:
+                import founder_runtime_guard
+                self.json_response(200, founder_runtime_guard.get_status())
+            except Exception:
+                self.json_response(503, {"error": "Founder control state is unavailable; execution remains fail-closed"})
+            return
         if path == "/api/admin/ai-status":
             if not self.same_origin_request():
                 self.json_response(403, {"error": "Cross-origin request rejected"})
@@ -1670,6 +1683,43 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlparse(self.path).path.rstrip("/")
+        if path == "/api/admin/founder-control":
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            payload = self.read_json(3000)
+            if not isinstance(payload, dict) or set(payload) - {"action", "reason", "confirmation"}:
+                self.json_response(400, {"error": "Send only action, reason, and confirmation."})
+                return
+            actions = {"hold": "hold", "resume": "running", "retirement_request": "retirement_requested"}
+            action = payload.get("action")
+            if action not in actions:
+                self.json_response(400, {"error": "Unsupported founder-control action."})
+                return
+            try:
+                import founder_runtime_guard
+                status = founder_runtime_guard.set_control_state(
+                    actions[action], self.authenticated_email(),
+                    payload.get("reason", ""), payload.get("confirmation", "")
+                )
+                self.json_response(200, {
+                    "founder_control": status,
+                    "message": (
+                        "Runtime hold recorded. New work claims and Evolver cycles are blocked; already-running work may finish."
+                        if action == "hold" else
+                        "Founder retirement request recorded as a non-destructive hold. Manual review is required; no data was deleted."
+                        if action == "retirement_request" else
+                        "Founder resume recorded. Runtime work may proceed under existing service and feature flags."
+                    )
+                })
+            except founder_runtime_guard.FounderControlError as exc:
+                self.json_response(403, {"error": str(exc)})
+            except Exception:
+                self.json_response(503, {"error": "Founder control change could not be recorded; runtime remains fail-closed"})
+            return
         if path == "/api/admin/knowledge/librarian/request":
             if not self.same_origin_request():
                 self.json_response(403, {"error": "Cross-origin request rejected"})
