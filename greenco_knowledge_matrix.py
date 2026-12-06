@@ -14,10 +14,10 @@ CHUNK_OVERLAP=240
 TOKEN_RE=re.compile(r"[a-z0-9_+#.-]+", re.I)
 STOP={"a","an","the","is","are","to","for","of","in","on","it","this","that","with","and","or","be","we","our","how","what","why","when","where"}
 SENSITIVE_NOTE_RE=re.compile(
-    r"(?i)(?:\\b(?:sk_live|sk_test|rk_live|rk_test)_[A-Za-z0-9]{12,}\\b|"
-    r"\\bgh[pousr]_[A-Za-z0-9]{20,}\\b|\\bAKIA[0-9A-Z]{16}\\b|"
+    r"(?i)(?:\b(?:sk_live|sk_test|rk_live|rk_test)_[A-Za-z0-9]{12,}\b|"
+    r"\bgh[pousr]_[A-Za-z0-9]{20,}\b|\bAKIA[0-9A-Z]{16}\b|"
     r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|"
-    r"\\b(?:password|passwd|api[_ -]?key|access[_ -]?token|secret)\\s*[:=]\\s*\\S+)"
+    r"\b(?:password|passwd|api[_ -]?key|access[_ -]?token|secret)\s*[:=]\s*\S+)"
 )
 TOPICS=(
 ("web_design","Web design, UX and accessibility"),("software_engineering","Programming and software engineering"),
@@ -198,8 +198,8 @@ def stage_agent_note(*, note_id, ai_id, workspace_id, work_order_id=None,
     if not isinstance(evidence or {},dict):
         raise KnowledgeMatrixError("Agent note evidence must be an object.")
     evidence_json=json.dumps(evidence or {},sort_keys=True,separators=(",",":"),default=str)
-    digest=hashlib.sha256((note_text+"\\n"+evidence_json).encode("utf-8")).hexdigest()
-    sensitive=bool(SENSITIVE_NOTE_RE.search(note_text+"\\n"+evidence_json))
+    digest=hashlib.sha256((note_text+"\n"+evidence_json).encode("utf-8")).hexdigest()
+    sensitive=bool(SENSITIVE_NOTE_RE.search(note_text+"\n"+evidence_json))
     status="quarantined" if sensitive else "pending_review"
     stored_text=None if sensitive else note_text
     stored_evidence={"quarantine_reason":"potential_secret_detected"} if sensitive else (evidence or {})
