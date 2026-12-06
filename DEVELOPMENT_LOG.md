@@ -987,3 +987,15 @@ This section supersedes any older status statements elsewhere in this document t
 - Runtime remains blocked: the Render development service still points to the older `feature/concierge-evolution-coordinator` branch with auto-deploy disabled. The sole listed Render PostgreSQL instance has an empty external IP allowlist and has not been proven isolated from protected production data. The public Concierge service remains user-suspended.
 - Direct emergency command activation, live specialist acknowledgements/execution, and Coordinator incident-recorder/history filing remain design/documentation only. No runtime drill has proven the complete critical-incident chain.
 - No Render deployment, database write/migration, allowlist change, merge, public release, purchase, or paid resource was performed.
+
+
+### 2026-12-06 — Full repository knowledge ingestion acceptance
+
+- Added a disposable-PostgreSQL acceptance test for `greenco_knowledge_matrix.index_local_library()`. It discovers every supported file under `knowledge/`, verifies that every file receives a stored document receipt, checks SHA-256 and character-count read-back, confirms chunks exist and source records are internal/approved, and retrieves the recovered Pennsylvania research record.
+- The new repository-tree ingestion test passed as part of **10 PostgreSQL Knowledge Matrix acceptance tests**.
+- Full disposable member acceptance passed: Knowledge Matrix (10), member projects (4), coordinator network (4), complaint evidence (8), member artifacts (4), coordinator governance (4), AI registry (4, including find-me heartbeat discovery), coordinator work-order capabilities (4), and browser/member scenarios (10).
+- Regression suite: **1,122 passed, 27 skipped**; Python compilation passed. CodeQL passed on the immediately preceding source-code head; the subsequent commit added only a PostgreSQL test.
+- Important distinction: this proves the repository-to-Matrix ingestion code against disposable CI PostgreSQL. It does not prove ingestion or read-back against Render's database.
+- The reported 13/13 agent and 21/21 subject smoke figures are mocked wiring checks, not relevance or live-agent acceptance; all synthetic queries receive a generic `test` record. Real subject-by-subject relevance testing remains open.
+- Live integration remains blocked by the unverified Render database boundary, empty external IP allowlist, old development-service branch, and disabled auto-deploy. Direct emergency command execution and Coordinator incident recording remain unimplemented at runtime.
+- No Render deployment, database write, migration, allowlist modification, merge, public release, purchase, or paid resource was performed.
