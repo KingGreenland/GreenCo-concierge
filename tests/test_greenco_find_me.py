@@ -23,9 +23,9 @@ class FindMeConfigurationTests(unittest.TestCase):
             "GREENCO_FIND_ME_DATABASE_URL": dsn,
             "GREENCO_FIND_ME_EXPECTED_DATABASE_ID": "dpg-findme-123",
             "GREENCO_FIND_ME_DATABASE_ID": "dpg-findme-123",
-            "DATABASE_URL": dsn,
+            "DATABASE_URL": "postgresql://u:p@dpg-findme-123.ohio-postgres.render.com/app",
         }, clear=False):
-            with self.assertRaisesRegex(directory.FindMeError, "must not reuse"):
+            with self.assertRaisesRegex(directory.FindMeError, "separate database resource"):
                 directory._database_config()
 
     def test_resource_id_must_match_database_host(self):
