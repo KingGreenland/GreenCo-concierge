@@ -1,6 +1,6 @@
 # GreenCo Universal AI Logic Framework — Installation Contract
 
-Version: 1.0.0  
+Version: 1.2.0  
 Status: installed in development source branch; runtime activation requires the branch's normal integration and deployment gates.
 
 ## Purpose
@@ -66,7 +66,7 @@ The live Matrix migration, database-backed end-to-end validation, merge, and pub
 
 ## Critical Incident Mode — Matrix/Librarian site-downing failure
 
-A Matrix/Librarian failure that removes dependable knowledge retrieval or filing is classified as **SITE_DOWNING_CRITICAL**. The Master Concierge is incident commander and immediately activates Programmer, Coder, Librarian, Operations/SRE, QA, and Evolver concurrently. Independent diagnosis, monitoring, source protection, and verification preparation must not wait in a serial queue.
+A Matrix/Librarian failure that removes dependable knowledge retrieval or filing may qualify as **SITE_DOWNING_CRITICAL** when fresh current evidence supports the trigger. Emergency procedures are dormant by default for every AI. The framework emits `EMERGENCY_PROCEDURES_INACTIVE` with `visible_marker=false`. The `activate_critical_incident(ai_id, activation_record)` function emits `EMERGENCY_PROCEDURES_ACTIVE` only when the caller supplies a complete, timezone-aware, fresh activation record containing incident ID, recognized trigger code, evidence reference, activation timestamp, evidence-observed timestamp, and incident commander. The function emits a status marker only; it does not authenticate callers, contact agents, grant permissions, or execute emergency actions.
 
 The Concierge issues real-time, scoped clearances and proceed/hold commands for actions already defined in the pre-approved emergency action catalog. When the action, target, preconditions, role, stop threshold, and recovery path are verified, execution proceeds immediately; no routine PRWO or maintenance-window wait is required. The clearance and result are recorded in the incident timeline.
 
@@ -76,4 +76,4 @@ Stand-down requires verified Matrix routing and retrieval, durable persistence, 
 
 ## Direct emergency command path
 
-For a Matrix/Librarian SITE_DOWNING_CRITICAL event, Concierge bypasses routine work-order protocols on the activation and command path. It establishes a direct authenticated command link to all six specialist roles and activates them concurrently. No routine work-order creation, queue, assignment approval, or handoff cycle may delay activation. Specialists acknowledge directly and log work in their own work tables; a shared incident timeline records commands and evidence but does not gate execution. Pre-approved actions proceed immediately after their preconditions are verified. Only the specific action outside the approved emergency catalog is held for required approval; safe parallel work continues.
+Only after the complete fresh-evidence activation record has been accepted may the separately implemented, authenticated runtime transport attempt parallel specialist activation. This repository change does not yet provide that live transport or prove direct agent reachability. If later enabled, specialists must authenticate and acknowledge over owner-approved channels, log work in their own work tables, and use a shared non-blocking incident timeline. A directory lookup or active marker alone is not proof of contact or permission.
