@@ -602,26 +602,53 @@ class CoordinatorWorker:
         heartbeat_thread.start()
         try:
             try:
+                # Give every specialist direct, bounded access to the shared Librarian
+                # before work begins. Knowledge retrieval is reference-only and cannot
+                # authorize actions. A missing knowledge service must not silently grant
+                # authority or corrupt the work order; it is recorded as unavailable.
+                execution_job = dict(job)
+                if job.get("domain") != "knowledge":
+                    try:
+                        import greenco_knowledge_client
+                        payload = job.get("payload") if isinstance(job.get("payload"), dict) else {}
+                        execution_job["knowledge_context"] = greenco_knowledge_client.retrieve_for_domain(
+                            job.get("domain", "general"),
+                            job.get("objective", "work order"),
+                            requested_ai_id=payload.get("ai_id"),
+                            jurisdiction_code=payload.get("jurisdiction_code"),
+                            limit=5,
+                            queue_gaps=True,
+                        )
+                    except Exception as exc:
+                        execution_job["knowledge_context"] = {
+                            "knowledge_state": "unavailable",
+                            "retrieval_mode": "client_error",
+                            "results": [],
+                            "result_count": 0,
+                            "authority": "reference_only",
+                            "error_code": type(exc).__name__,
+                        }
+
                 # Adapter must return a structured evidence-bearing result; no shell/eval path exists.
-                result = handler(dict(job))
+                result = handler(execution_job)
                 if not isinstance(result, dict) or result.get("verified") is not True:
                     raise WorkOrderError("Adapter did not return a verified structured result.")
                 # PostgreSQL adapters may return datetime/date/Decimal values. Normalize
                 # once at the durable completion boundary so valid work is not retried
                 # merely because a nested result is not natively JSON serializable.
                 result = _json_safe_object(result, "adapter result")
-                # Every non-knowledge work-order completion schedules an
-                # asynchronous Librarian evidence draw. The task worker never waits
-                # on retrieval or research; the idempotent knowledge job owns that work.
-                if job["domain"] != "knowledge":
+                # Additional post-task knowledge work is opt-in. The preflight draw
+                # above already supplied direct context and queued a gap when absent;
+                # avoid flooding the Librarian queue with duplicate completion draws.
+                payload = job.get("payload") if isinstance(job.get("payload"), dict) else {}
+                if job.get("domain") != "knowledge" and payload.get("request_knowledge_followup") is True:
                     try:
-                        payload = job.get("payload") if isinstance(job.get("payload"), dict) else {}
                         ai_id = payload.get("ai_id", "greenco-master-concierge")
                         librarian_job = enqueue_work_order(
                             source="specialist_module", domain="knowledge",
-                            objective="Librarian completion evidence draw: " + job.get("objective", "completed work order")[:430],
+                            objective="Librarian completion evidence follow-up: " + job.get("objective", "completed work order")[:430],
                             priority=50,
-                            idempotency_key="task-knowledge-draw:" + job["work_order_id"],
+                            idempotency_key="task-knowledge-followup:" + job["work_order_id"],
                             required_capabilities=["knowledge_matrix_index", "knowledge_retrieval", "research_task_intake"],
                             requires_approval=False,
                             payload={
@@ -630,10 +657,9 @@ class CoordinatorWorker:
                                 "task": job.get("objective", "completed work order"),
                             },
                         )
-                        # Enqueue returns database timestamps; normalize the row before JSONB persistence.
-                        result["knowledge_draw_work_order"] = json.loads(json.dumps(librarian_job, default=str))
+                        result["knowledge_followup_work_order"] = json.loads(json.dumps(librarian_job, default=str))
                     except Exception as exc:
-                        result["knowledge_draw_work_order"] = {
+                        result["knowledge_followup_work_order"] = {
                             "status": "queue_failed", "error_code": type(exc).__name__,
                         }
                 if self.store.complete(job["work_order_id"], self.worker_id, result):
