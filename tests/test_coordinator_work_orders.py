@@ -3,7 +3,7 @@ import unittest
 import uuid
 from unittest.mock import patch
 
-from coordinator_work_orders import CoordinatorWorker, WorkOrderError, ALLOWED_DOMAINS
+from coordinator_work_orders import CoordinatorWorker, PostgresWorkOrderStore, WorkOrderError, ALLOWED_DOMAINS
 
 
 class MemoryStore:
@@ -64,6 +64,46 @@ def job(priority, created, domain="software", **kwargs):
 
 
 class CoordinatorWorkerTests(unittest.TestCase):
+    def test_work_order_approval_persists_authenticated_actor_audit(self):
+        statements = []
+
+        class Cursor:
+            def __init__(self, row=None):
+                self.row = row
+
+            def fetchone(self):
+                return self.row
+
+        class Connection:
+            def execute(self, sql, args=None):
+                statements.append((sql, args))
+                if "UPDATE concierge_work_orders" in sql:
+                    return Cursor({"work_order_id": "00000000-0000-4000-8000-000000000001"})
+                return Cursor()
+
+        from contextlib import contextmanager
+
+        @contextmanager
+        def connection():
+            yield Connection()
+
+        with patch("coordinator_work_orders.database.connection", side_effect=connection):
+            approved = PostgresWorkOrderStore().approve(
+                "00000000-0000-4000-8000-000000000001",
+                approved_by="owner@example.test",
+                note="Reviewed the scoped local-index operation",
+            )
+        self.assertTrue(approved)
+        audit = next(args for sql, args in statements if "INSERT INTO concierge_work_order_approval_audit" in sql)
+        self.assertEqual(audit[1], "owner@example.test")
+        self.assertEqual(audit[2], "Reviewed the scoped local-index operation")
+
+    def test_work_order_approval_requires_authenticated_actor(self):
+        with self.assertRaises(WorkOrderError):
+            PostgresWorkOrderStore().approve(
+                "00000000-0000-4000-8000-000000000001", approved_by=""
+            )
+
     def test_issue_work_order_and_governance_domain_allowlists_stay_aligned(self):
         from concierge_coordination_ai import ALLOWED_DOMAINS as issue_domains
         from coordinator_governance import ALLOWED_DOMAINS as governance_domains
