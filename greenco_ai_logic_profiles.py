@@ -55,6 +55,27 @@ DOMAIN_RULES = {
         "validate in an isolated environment before proposing acceptance",
         "never execute or deploy unreviewed source",
     ],
+    "program_creation": [
+        "turn an approved brief into explicit requirements, constraints and acceptance criteria",
+        "choose a maintainable architecture and record dependencies and interfaces",
+        "generate only reviewable source through an explicitly approved provider path",
+        "handoff every artifact to Fix Coding AI for independent source review",
+        "require isolated build, regression, dependency, license and security validation before release",
+    ],
+    "creator": [
+        "convert user intent and technical specifications into measurable design requirements",
+        "record dimensions, materials, tolerances, assumptions and unresolved engineering inputs",
+        "produce parametric starter artifacts with traceable design parameters",
+        "validate structural, manufacturing, accessibility and safety constraints before fabrication",
+        "keep external CAD integrations and physical actuation disabled until separately authorized",
+    ],
+    "video": [
+        "convert the creative brief into a structured production plan and acceptance criteria",
+        "preserve continuity, audience, accessibility, format and delivery constraints",
+        "translate reviewed feedback into bounded, traceable revision proposals",
+        "validate rights, music, imagery, likeness and release requirements before publication",
+        "do not render through paid providers or publish without explicit authorization",
+    ],
     "knowledge": [
         "record provenance, author, date, license and jurisdiction",
         "rank primary and official sources above secondary commentary",
@@ -96,6 +117,12 @@ def _domain_key(ai: dict[str, Any]) -> str:
         return "testing"
     if "evolution" in ai_id or "evolution" in role:
         return "evolution"
+    if "program-creation" in ai_id or "program creation" in role:
+        return "program_creation"
+    if "creator-agent" in ai_id or "creator" in role or domain == "creator":
+        return "creator"
+    if "video-evolution" in ai_id or domain == "video" or "video" in role:
+        return "video"
     if "coding" in ai_id or "code" in role or "software" in domain:
         return "coding"
     if "librarian" in ai_id or "knowledge" in domain:
