@@ -1,0 +1,103 @@
+# Librarian Routing and Recovery Audit — 2026-12-06
+
+**Status:** Development recovery record. No Render database writes or deployments were performed.
+**Branch:** `feature/librarian-routing-reconciliation-2026-12-06`
+**Base revision:** `c142d93a4d137aa2573eca3b41c938cdc730b874`
+
+## 1. Canonical request route
+
+The intended agent path is:
+
+`agent → greenco_knowledge_client.retrieve_for_agent/retrieve_for_domain → librarian_orchestrator.draw_for_task → greenco_ai_knowledge_draw_points.get_agent_knowledge → Knowledge Matrix search`
+
+The retrieval helper queries PostgreSQL first and can fall back to checked-in Markdown when the database is unavailable or returns no results. The Librarian is the only supported orchestration boundary exposed to specialist agents through the shared client.
+
+### Confirmed routing defect and code repair
+
+Before this recovery branch, `draw_for_task()` queued a research gap only when `result_count == 0`. A non-empty `local_markdown_fallback` response therefore appeared successful, even though it did not prove the same material was stored and retrievable in PostgreSQL. That caused two problems:
+
+- Local fallback could be mistaken for durable Matrix knowledge.
+- The Librarian could skip the filing/reconciliation request because the fallback had returned a passage.
+
+This branch changes the contract:
+
+- A draw is considered Matrix-backed only when retrieval mode is `postgres_full_text` and at least one result is returned.
+- Any fallback-only or empty result queues the idempotent Librarian gap request.
+- The result is labeled `fallback_unverified_gap_queued` when fallback text exists but Matrix verification is absent.
+- Task knowledge acceptance passes only on Matrix-backed retrieval; local fallback is a continuity aid, not proof of filing.
+
+## 2. Ingestion accounting and verification repair
+
+The prior indexer reported every processed document as `documents_added` and counted every expected chunk as `chunks_added`, including reused records. This made repeat indexing reports look like new storage activity.
+
+This branch changes the ingestion contract:
+
+- Distinguishes documents created from documents reused.
+- Distinguishes chunks newly added from chunks reused.
+- Verifies stored document SHA-256, character count, and exact chunk count before issuing a successful receipt.
+- Reports a run as incomplete/partial if any document is not verified or any error is recorded.
+- Uses a source URL and version label tied to the configured repository revision instead of always claiming the source is on `main`.
+
+## 3. Catalog scanner repair
+
+The file catalog previously had two scan-boundary hazards:
+
+- For a file larger than 25 MB, the code marked it unsupported but then referenced `raw`, which was never assigned. That could terminate the scan.
+- If more than `MAX_SCAN_FILES` existed, the scan silently truncated the list and then marked registered files beyond the cap as missing, even though they had not been examined.
+
+This branch now records file size from the filesystem metadata and skips missing-file marking whenever the scan was truncated. No file is deleted or moved.
+
+## 4. Temporary Library material recovered into the Matrix inbox
+
+The following accessible Library items were copied as source-attributed Markdown into `knowledge/inbox/`, which is included by the recursive Knowledge Matrix indexer:
+
+| Canonical inbox file | Recovered source |
+|---|---|
+| `greenco-global-investor-proposal-2026-11-30.md` | Library PDF `GreenCo_Global_Investor_Proposal.pdf`, file ID `file_00000000bee48212905a5f6cb506f6e7`, version 1 |
+| `greenco-global-investor-financial-plan-2026-11-30.md` | Library PDF `GreenCo_Global_Investor_Financial_Plan.pdf`, file ID `file_000000000f1c8212ae1f39efb0f01537`, version 1 |
+| `open-discovery-ai-monitoring-handoff-2026-10-16.md` | Library Markdown `Open_Discovery_Initiative_AI_Monitoring_Handoff.md`, file ID `file_000000009d0481f5a0ebd4b71c17da1c`, version 1 |
+
+The Library also contains a DOCX with the investor proposal's title. Its extracted text was not byte-for-byte/whitespace-normalized identical to the PDF extraction, so it is recorded as a duplicate candidate rather than declared an exact duplicate. The PDF is the one canonical copy staged in the inbox; the DOCX was not separately imported.
+
+Other temporary-looking assets (such as the Concierge preview HTML and temporary access helper) are application/source artifacts, not knowledge documents. They remain source-controlled and are not copied into the knowledge corpus. Passwords, access tokens, secrets, and raw private session data must never be ingested as knowledge.
+
+**Important:** these three documents are staged in the repository inbox. They have not yet been ingested into the live PostgreSQL Matrix because the database target/isolation has not been independently verified and direct read-only SQL access is blocked by the empty external IP allowlist.
+
+## 5. Librarian and coordinator failure evidence
+
+The available recovery checklist and Render log samples show a changing backlog, not one stable snapshot:
+
+- Recovery checklist baseline: approximately 27–30 queued work orders, 2 processing, 2 retry, 16 dead-letter, and 7 blocked-approval; Librarian queue reported as 378 queued.
+- Render Evolver log at 2026-12-06 03:07 UTC: 11 queued, 14 retry-wait, 1 dead-letter, 2 blocked-approval, 1 processing; Librarian queue reported 198 queued. The health state was degraded, with database latency 170.75 ms and average queue wait about 330 seconds.
+- Render system-monitor samples around 2026-12-06 05:51–05:53 UTC: approximately 27–29 queued, 2 retry, 16 dead-letter, 2 processing; queue wait about 320–326 seconds and p95 processing about 634 seconds. The monitor reported degraded health.
+
+These snapshots prove that retry/dead-letter/backlog conditions occurred, but they do not identify the exact error for each item. The available Render SQL query path cannot inspect the work-order and Librarian tables because the database's external IP allowlist is empty. The sole listed PostgreSQL instance also has not been proven separate from production. No queue record was cleared, retried, reassigned, or modified.
+
+## 6. Known historical CI failure evidence
+
+- Earlier portable-knowledge PR #115 run: 1,029 tests, 3 failures, 1 error, 25 skipped.
+- Adaptive workspace PR #121 earlier run: 1,062 tests, 4 failures, 1 error, 25 skipped. The documented failure families included Librarian outage-context propagation, knowledge-gap receipt persistence, curriculum selection, draw-point count assumptions, and whitespace-sensitive SQL assertions.
+- Follow-up commits repaired those known test issues, but the latest adaptive branch head did not have exact-head CI confirmation at the last recorded checkpoint.
+- This recovery branch's changes still require exact-head CI and disposable PostgreSQL integration tests.
+
+## 7. Remaining missing pieces — in priority order
+
+1. **Safe database identity and read-only inspection:** independently verify the development database identity and separation before any write. Do not alter the IP allowlist or use the only unverified database for migration.
+2. **Per-item failure export:** export all queued, retry, blocked-approval, and dead-letter work-order records with IDs, owners, idempotency keys, attempts, last error codes, timestamps, and parent/child links. Redact secrets and private content.
+3. **Librarian queue routing:** trace all 198/378 reported Librarian queue records to their parent work orders and identify whether they are waiting on unsupported external acquisition, missing capability registration, worker starvation, retries, or duplicate submissions.
+4. **Persistent submission receipts:** every submitted document or agent note needs an immutable receipt with source, version, hash, byte/character count, chunk count, status, and verification timestamp.
+5. **Durable ingestion queue:** interrupted or failed ingestion must remain retryable and visible; successful task completion must require a verified receipt.
+6. **Repository-to-Matrix reconciliation:** compare every supported file under `knowledge/` with active document hashes and chunk counts; report missing, changed, duplicate, superseded, rejected, and unlicensed records separately.
+7. **Cross-source duplicate detection:** exact hashes across sources, canonical URL/version identity, and near-duplicate similarity. Do not delete; retain canonical links and provenance.
+8. **Agent note routing:** prove that every AI's durable notes/work results enter the shared Matrix or an explicitly governed agent-workspace store with a Librarian filing receipt. Current per-agent workspace notes are not automatically proof of Matrix filing.
+9. **External-source acquisition:** source metadata is deliberately link-only/pending and `content_stored=false`. Verify source terms and rights before any body download/storage. Add a separate acquisition, quarantine, malware scan, extraction, review, and ingestion pipeline.
+10. **Per-subject retrieval acceptance:** run relevant beginner, operational, and boundary tests for every Matrix domain; a non-empty generic result is not a pass.
+11. **Queue recovery policy:** classify each dead letter and retry item; do not bulk retry or discard. Retry only after root cause and side effects are understood.
+12. **Monitoring and alerting:** current daily automation is a periodic report, not continuous live monitoring. Add durable alerts for ingestion failure, queue aging, retry loops, dead-letter growth, scan truncation, and Matrix mismatch.
+
+## 8. Safety and completion gates
+
+- No production promotion, public-facing test, paid service, purchase, payment activation, or database destructive action is authorized.
+- No database write or live queue mutation was performed during this recovery.
+- Mark an item complete only after a storage receipt and read-back verification match the submitted content hash and chunk count.
+- Keep all failed/uncertain records visible for human review; do not hide them by counting them as completed.
