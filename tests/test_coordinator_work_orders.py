@@ -64,6 +64,40 @@ def job(priority, created, domain="software", **kwargs):
 
 
 class CoordinatorWorkerTests(unittest.TestCase):
+    def test_long_running_adapter_renews_its_work_order_lease(self):
+        import time
+
+        class Store:
+            def __init__(self):
+                self.heartbeats = 0
+
+            def heartbeat(self, work_order_id, worker_id):
+                self.heartbeats += 1
+                return True
+
+            def complete(self, work_order_id, worker_id, result):
+                return True
+
+            def fail(self, *args):
+                return "retry_wait"
+
+        store = Store()
+
+        def slow_adapter(job):
+            time.sleep(0.06)
+            return {"verified": True, "evidence_ref": "test://lease-renewal"}
+
+        worker = CoordinatorWorker(store=store, adapters={"knowledge": slow_adapter})
+        job = {
+            "work_order_id": "00000000-0000-4000-8000-000000000001",
+            "domain": "knowledge", "objective": "Test lease renewal",
+            "attempts": 1, "max_attempts": 3, "payload": {},
+        }
+        with patch("coordinator_work_orders.WORK_ORDER_HEARTBEAT_INTERVAL_SECONDS", 0.01):
+            result = worker._dispatch_claimed(job)
+        self.assertEqual(result["completed"], 1)
+        self.assertGreaterEqual(store.heartbeats, 1)
+
     def test_start_worker_records_interruption_and_resume_checkpoint(self):
         statements = []
         stale = [{
