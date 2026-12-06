@@ -40,7 +40,7 @@ def _database_config() -> tuple[str, str]:
     if app_parsed and parsed.hostname == app_parsed.hostname:
         same_local_host = parsed.hostname in {"localhost", "127.0.0.1"}
         if not (local_test_allowed and same_local_host and parsed.path != app_parsed.path):
-            raise FindMeError("Find Me must use a separate database resource from the application and Matrix database.")
+            raise FindMeError("Find Me must not reuse the application or Matrix database; it requires a separate database resource.")
     if actual_id not in parsed.hostname:
         if not local_test_allowed or parsed.hostname not in {"localhost", "127.0.0.1"}:
             raise FindMeError("Find Me database host does not prove the approved resource identity.")
