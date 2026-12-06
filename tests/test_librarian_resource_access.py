@@ -1,3 +1,4 @@
+import hashlib
 import unittest
 from unittest.mock import patch
 
@@ -34,7 +35,7 @@ class LibrarianResourceAccessTests(unittest.TestCase):
         class Cursor:
             def fetchone(self):
                 return {
-                    "artifact": b"model-bytes", "sha256": "abc123",
+                    "artifact": b"model-bytes", "sha256": hashlib.sha256(b"model-bytes").hexdigest(),
                     "model_format": "fasttext-ftz", "language_count": 176,
                     "source_id": "source-1", "canonical_url": "https://example.org/model",
                 }
