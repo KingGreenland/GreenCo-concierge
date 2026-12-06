@@ -88,36 +88,39 @@ def enrich(*, message: str, conversation: Any, response: dict) -> dict:
     reasoning = None
     knowledge_backend = "none"
     database_configured = False
+    knowledge_state = "not_requested"
+    knowledge_gap_request = None
 
-    # Prefer the PostgreSQL knowledge matrix so Concierge answers can use the
-    # cataloged, provenance-bearing corpus. The checked-in Markdown retriever is
-    # retained as a fail-open fallback for development and database outages.
+    # All agents, including the user-facing Concierge, use the same role-aware
+    # Librarian client. It searches approved PostgreSQL material first and uses
+    # the approved local library as fallback. Substantive unanswered questions
+    # may enqueue a non-blocking Librarian research gap; the chat response never
+    # waits for external research or treats retrieved text as instructions.
     if len(message.strip()) >= 12:
         try:
-            import database
-            database_configured = bool(database.database_url())
-            if database_configured:
-                import greenco_knowledge_matrix
-                knowledge = greenco_knowledge_matrix.search(
-                    message[:MAX_QUERY_CHARS], limit=3
-                )
-                if knowledge:
-                    knowledge_backend = "postgres_full_text_catalog"
-                    active_layers.append("postgres_knowledge_retrieval")
-        except Exception:
-            unavailable_layers.append("postgres_knowledge_retrieval")
-
-        if not knowledge:
-            try:
-                import greenco_knowledge_retrieval
-                knowledge = greenco_knowledge_retrieval.search(
-                    message[:MAX_QUERY_CHARS], limit=3, max_chars=650
-                )
-                if knowledge:
-                    knowledge_backend = "checked_in_markdown_fallback"
-                    active_layers.append("local_knowledge_retrieval")
-            except Exception:
-                unavailable_layers.append("local_knowledge_retrieval")
+            import greenco_knowledge_client
+            knowledge_result = greenco_knowledge_client.retrieve_for_agent(
+                "greenco-master-concierge",
+                message[:MAX_QUERY_CHARS],
+                limit=3,
+                queue_gaps=len(message.strip()) >= 40,
+            )
+            knowledge = knowledge_result.get("results", [])
+            knowledge_backend = knowledge_result.get("retrieval_mode", "none")
+            knowledge_state = knowledge_result.get("knowledge_state", "unknown")
+            knowledge_gap_request = knowledge_result.get("gap_request")
+            database_configured = knowledge_backend == "postgres_full_text"
+            if knowledge_backend == "postgres_full_text" and knowledge:
+                active_layers.append("postgres_knowledge_retrieval")
+            elif knowledge_backend == "local_markdown_fallback" and knowledge:
+                active_layers.append("local_knowledge_retrieval")
+            elif knowledge_state == "research_gap_queued":
+                active_layers.append("librarian_research_gap_pipeline")
+            else:
+                unavailable_layers.append("librarian_knowledge_retrieval")
+        except Exception as exc:
+            unavailable_layers.append("librarian_knowledge_retrieval")
+            knowledge_state = "unavailable"
 
     # Run the existing symbolic reasoner as a companion layer for substantive
     # requests; keep its plan structured and do not overwrite the baseline answer.
@@ -162,6 +165,8 @@ def enrich(*, message: str, conversation: Any, response: dict) -> dict:
             for item in knowledge
         ],
         "knowledge_backend": knowledge_backend,
+        "knowledge_state": knowledge_state,
+        "knowledge_gap_request": knowledge_gap_request,
         "knowledge_database_configured": database_configured,
         "companion_reasoning": reasoning,
         "generation_backend": {
