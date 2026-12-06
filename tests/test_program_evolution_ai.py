@@ -37,6 +37,14 @@ class ProgramEvolutionAITests(unittest.TestCase):
         self.assertFalse(result["started"])
         self.assertIn("founder runtime control", result["reason"])
 
+    def test_evolver_cycle_is_blocked_before_work_when_founder_hold_is_active(self):
+        with patch("founder_runtime_guard.ensure_schema"), patch(
+            "founder_runtime_guard.assert_execution_allowed",
+            side_effect=RuntimeError("held")
+        ):
+            with self.assertRaises(RuntimeError):
+                evolution.run_cycle()
+
     def test_network_report_lists_missing_names_not_secret_values(self):
         secret = "do-not-disclose-this-secret"
         with patch.dict(os.environ, {"DATABASE_URL": "postgresql://user:" + secret + "@host/db"}, clear=True):
