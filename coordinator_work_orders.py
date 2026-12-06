@@ -326,7 +326,7 @@ class PostgresWorkOrderStore:
         return row["status"] if row else "lease_lost"
 
     def start_worker(self, worker_id: str, service_id: str, instance_id: str | None = None,
-                    stale_after_seconds: int = 90) -> dict:
+                    stale_after_seconds: int = 180) -> dict:
         worker = _clean_text(worker_id, "worker_id", 180)
         service = _clean_text(service_id, "service_id", 120)
         instance = _clean_text(instance_id or "", "instance_id", 120, required=False)
