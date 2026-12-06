@@ -10,7 +10,7 @@ This change connects the founder-governance declaration to the coordinator's dur
 - `running`: execution may proceed, but only under the existing service feature flags, adapter allowlists, and approval gates.
 - `retirement_requested`: non-destructive terminal hold in this interface. It does not delete data, revoke credentials, or shut down infrastructure. Manual retirement review is required.
 
-Already-running adapter work may finish. A hold is checked before each new claim; this is not a hard process kill and cannot safely interrupt arbitrary code already executing.
+Already-running adapter work may finish. A hold is checked before each new claim; this is not a hard process kill and cannot safely interrupt arbitrary code already executing. This implementation is not a global kill switch: it does not yet block every direct HTTP action endpoint, revoke credentials, suspend Render, or stop every application process. If the Evolver was held at application startup, changing state to RUNNING does not automatically start its maintenance thread; a controlled process restart is required.
 
 ## Founder identity and authentication
 
@@ -36,7 +36,7 @@ The mutation handler independently checks the exact founder email; ordinary admi
 
 ## Execution enforcement
 
-- The production Postgres-backed coordinator worker checks the founder state before a batch and before each individual claim.
+- The Postgres-backed coordinator worker checks the founder state before a batch and before each individual claim.
 - Program Evolution AI checks the founder state before startup curriculum intake and before every evolution cycle.
 - Missing control state or database errors deny execution.
 - This does not authorize deployments, payments, purchases, external messages, source self-modification, permission changes, or arbitrary shell execution.
@@ -51,6 +51,17 @@ The mutation handler independently checks the exact founder email; ordinary admi
 6. Confirm a database backup and restore into a disposable test database before any migration or import.
 7. Keep this change unmerged and undeployed until CI passes and the test database boundary is independently confirmed.
 
+## CI evidence — 2026-12-06
+
+On head commit `206d8aaee919d271ffe2a73f8642962d30093d4d`, Python compilation passed. The full suite ran 1,043 tests: all founder-control tests passed, but the suite overall failed with four failures and one error already present in the earlier portable-knowledge baseline:
+- Librarian outage payload context was `None`.
+- Conversation language curriculum queued 3 calls rather than 2.
+- Specialist logic curriculum did not include the expected self-assessment subject.
+- Knowledge bootstrap returned 13 drawpoints rather than 7.
+- Model artifact retrieval test expected a whitespace-insensitive SQL substring; current query includes spaces around `=`.
+
+CodeQL completed successfully on the source implementation commit `81de21d90c9c4ab3496a50741a1b35c5dc11e9d5`. These results do not constitute a green full regression suite.
+
 ## Current status
 
-Source implementation and unit tests are staged on a safety branch. No production deployment, test-service deployment, database migration, live founder identity configuration, or live stop/resume action has been performed by this change. Git branches protect source history only; they are not database backups.
+Source implementation and unit tests are staged on a draft safety PR. No production deployment, test-service deployment, database migration, live founder identity configuration, or live stop/resume action has been performed by this change. Git branches protect source history only; they are not database backups. The live service therefore does not yet have this runtime control. Do not rely on this source change as an overnight live safety mechanism until isolated database identity is verified, founder identity is configured, and the code is deployed and exercised in the isolated test service.
