@@ -19,6 +19,7 @@ Status: implementation proposed on `feature/knowledge-auto-index-orchestration-v
 - External research requests are registered in the research queue. Actual external acquisition still requires a separately implemented and tested research adapter, source allowlisting, SSRF protections, license review, provenance capture, and source approval.
 - Third-party content is not automatically copied into the database.
 - Source ingestion continues to require approved review and a storage-permitting license.
+- Work-order approvals are persisted in an immutable audit table with authenticated administrator identity, database timestamp, and optional note; approvals without an authenticated identity are rejected.
 - Restricted, paid, personal, legal, financial, or otherwise consequential actions remain subject to the existing human approval policy.
 - Queue execution requires the coordinator worker to be explicitly enabled in the target environment. This change does not turn it on.
 
