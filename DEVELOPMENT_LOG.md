@@ -153,3 +153,15 @@ At the start of future GreenCo Concierge development sessions:
 - Opened draft pull request #114: https://github.com/KingGreenland/GreenCo-concierge/pull/114.
 - The prototype is planning-only: it does not create cloud resources, call Render provisioning APIs, change permissions, expose services, spend money, or authorize execution. No paid resources were created.
 - Next steps: run the committed test file and full regression suite in CI; review the draft; only then consider merge. Persistent inventory, Coordinator integration, authenticated approvals, telemetry, provider adapters, and staging provisioning remain unimplemented.
+
+### 2026-12-06 — Adaptive Librarian, Coordinator and worker orchestration milestone
+- Expanded the resource-provisioning PR with a PostgreSQL-backed registry for resources, workers, tasks, task events and component heartbeats.
+- Added `librarian.py` as the registry facade and connected Concierge registry/history endpoints through it.
+- Added `orchestration.py` with tenant-scoped task creation, capability matching, least-loaded capacity-aware dispatch, task-specific worker claims, completion/failure recording, expiring leases, bounded retry recovery, stale-worker monitoring and heartbeats.
+- Added owner-authenticated API routes for resource/worker registration, task creation, dispatch, worker claim/finish, heartbeat, registry overview and task history. Added a coordinator supervisor loop, enabled only when `ORCHESTRATION_ENABLED=true`.
+- The resource API permits only isolated, internal, zero-cost logical resources. No cloud resources, paid services, external providers, public exposure or production deployment were created or changed.
+- Added pure policy/concurrency/recovery tests in `tests/test_orchestration.py`, API security/feature-flag tests in `tests/test_app.py`, and `tests/__init__.py` so unittest discovery includes the package.
+- Updated `ADAPTIVE_RESOURCE_PROVISIONING.md` and README with scope, API contracts, boundaries and release gates.
+- **Not yet verified:** GitHub Actions has not yet returned a passing result for the latest PR head. PostgreSQL integration, multi-project DB stress, crash/restart staging tests and code execution adapters remain outstanding.
+- `ORCHESTRATION_ENABLED` remains off by default. No Render environment variables, production service, main branch, paid resource or deployment were changed. The existing free PostgreSQL expiry and migration requirement remain.
+- Next: inspect exact PR diff, wait for CI on latest head, correct any failures, and request owner review. Do not merge or deploy under this milestone.
