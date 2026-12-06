@@ -133,7 +133,8 @@ def retrieve_for_domain(domain: str, task: str, *, requested_ai_id: str | None =
 
 
 def context_for_module(domain: str, task: str, *, payload: dict[str, Any] | None = None,
-                       requested_ai_id: str | None = None, limit: int = 3) -> dict[str, Any]:
+                       requested_ai_id: str | None = None, limit: int = 3,
+                       queue_gaps: bool = True) -> dict[str, Any]:
     """Return a bounded, reference-only context, reusing Coordinator preflight when present.
 
     Standalone specialist calls use the same Librarian client as Coordinator work orders.
@@ -145,6 +146,8 @@ def context_for_module(domain: str, task: str, *, payload: dict[str, Any] | None
         raise KnowledgeClientError("task must be non-empty text of at most 2000 characters.")
     if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= MAX_RESULTS:
         raise KnowledgeClientError("limit must be an integer from 1 to 5.")
+    if not isinstance(queue_gaps, bool):
+        raise KnowledgeClientError("queue_gaps must be a boolean.")
     supplied = payload if isinstance(payload, dict) else {}
     existing = supplied.get("shared_knowledge_context") or supplied.get("knowledge_context")
     if _is_trusted_context(existing):
@@ -154,7 +157,7 @@ def context_for_module(domain: str, task: str, *, payload: dict[str, Any] | None
             source = retrieve_for_domain(
                 domain, task, requested_ai_id=requested_ai_id,
                 jurisdiction_code=supplied.get("jurisdiction_code"),
-                limit=limit, queue_gaps=True,
+                limit=limit, queue_gaps=queue_gaps,
             )
         except Exception as exc:
             source = {
