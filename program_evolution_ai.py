@@ -322,6 +322,35 @@ def _stage_upgrade_research(conn, observations):
     return staged
 
 
+def _escalate_to_master_concierge(observations):
+    """Create idempotent approval-gated work orders for material changes and incidents."""
+    import coordinator_work_orders
+    created = 0
+    for severity, category, title, detail, evidence in observations:
+        if severity not in ("high", "critical"):
+            continue
+        stable = hashlib.sha256((category + "|" + title).encode()).hexdigest()
+        try:
+            result = coordinator_work_orders.enqueue_work_order(
+                source="specialist_module", domain="operations",
+                objective=("Master Concierge review required: " + title + ". " + detail)[:500],
+                priority=95 if severity == "critical" else 85,
+                idempotency_key="evolution-master-escalation:" + stable,
+                required_capabilities=[],
+                requires_approval=True,
+                payload={"operation": "master_review_and_authorization",
+                         "reported_by": AI_ID, "severity": severity,
+                         "category": category, "title": title,
+                         "evidence": evidence,
+                         "policy": "No major change, permission change, production change, purchase or external action until explicit owner approval."}
+            )
+            if result.get("status") in ("blocked_approval", "queued"):
+                created += 1
+        except Exception as exc:
+            print("Program Evolution AI Master escalation deferred: " + type(exc).__name__, flush=True)
+    return {"approval_gated_requests": created}
+
+
 def _librarian_queue_metrics(conn, observations):
     if not _table_exists(conn, "knowledge_research_tasks"):
         return {"available": False}
@@ -427,6 +456,7 @@ def run_cycle() -> dict:
                 WHERE cycle_id=%s::uuid
             """, (type(exc).__name__, cycle_id))
             raise
+    summary["master_escalations"] = _escalate_to_master_concierge(observations)
     summary["librarian_followups"] = _queue_librarian_followups(observations)
     try:
         import greenco_ai_registry
