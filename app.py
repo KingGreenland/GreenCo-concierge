@@ -4493,6 +4493,24 @@ def start_knowledge_background_tasks():
 
 if __name__ == "__main__":
     register_runtime_ai_status()
+    try:
+        _presence_service_id = os.environ.get("RENDER_SERVICE_ID") or os.environ.get("RENDER_SERVICE_NAME") or "greenco-local"
+        greenco_ai_registry.start_presence_heartbeat(
+            "greenco-master-concierge",
+            service_id=_presence_service_id,
+            current_location="app.py / Master Concierge runtime",
+            capabilities=["user_conversation", "request_intake", "master_control", "coordination_fallback"],
+            interval_seconds=120,
+            activity_provider=lambda: {
+                "current_activity": "Master Concierge process online; coordinator worker "
+                    + ("enabled" if _COORDINATOR_WORKER_ENABLED.is_set() else "waiting for authorization"),
+                "active_work_order_id": "none",
+                "availability": "available",
+                "evolution_state": "stable",
+            },
+        )
+    except Exception as _presence_error:
+        print("Master Concierge presence startup deferred: " + type(_presence_error).__name__, flush=True)
     if os.environ.get("RENDER_SERVICE_ID", "").strip() == "srv-dc9j8jou01pc73a9sa10":
         threading.Thread(target=start_knowledge_background_tasks,
                          name="greenco-knowledge-bootstrap", daemon=True).start()
