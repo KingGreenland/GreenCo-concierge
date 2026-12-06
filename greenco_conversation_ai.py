@@ -383,6 +383,9 @@ def _respond_base(message: str, conversation=None, current_path: str = "/") -> d
     working_as="Interprets user messages, identifies intent, maintains bounded conversation context, and generates responses using GreenCo-owned logic.",
     location="greenco_conversation_ai.py",
 )
+import greenco_ai_logic_framework
+
+@greenco_ai_logic_framework.with_operating_contract("greenco-conversation-ai")
 def respond(message: str, conversation=None, current_path: str = "/") -> dict:
     """Public additive blend: preserve the baseline answer and attach local intelligence layers."""
     result = _respond_base(message, conversation=conversation, current_path=current_path)
