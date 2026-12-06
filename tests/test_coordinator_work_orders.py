@@ -459,14 +459,16 @@ class CoordinatorWorkerTests(unittest.TestCase):
         }
 
         def adapter(item):
-            observed.update(item.get("knowledge_context", {}))
+            observed["top_level"] = item.get("knowledge_context", {})
+            observed["payload"] = item.get("payload", {}).get("shared_knowledge_context", {})
             return {"verified": True, "evidence_ref": "test-result"}
 
         with patch("greenco_knowledge_client.retrieve_for_domain", return_value=context) as retrieve:
             worker = CoordinatorWorker(store=store, adapters={"software": adapter})
             result = worker.run_once()
         self.assertEqual(result["completed"], 1)
-        self.assertEqual(observed, context)
+        self.assertEqual(observed["top_level"], context)
+        self.assertEqual(observed["payload"], context)
         retrieve.assert_called_once_with(
             "software", "synthetic test", requested_ai_id=None,
             jurisdiction_code=None, limit=5, queue_gaps=True,
