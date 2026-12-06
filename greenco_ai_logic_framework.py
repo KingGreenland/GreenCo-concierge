@@ -320,6 +320,29 @@ UNIVERSAL_SIGHT = {
     "authority_rule": "Visibility does not confer action permission, ownership, approval authority, or permission to modify another agent's workspace.",
 }
 
+def with_operating_contract(ai_id: str, *, role_name: str | None = None,
+                           role_description: str | None = None):
+    """Decorate a worker entry point so its structured result carries its logic contract."""
+    from functools import wraps
+
+    def decorate(function):
+        @wraps(function)
+        def wrapped(*args, **kwargs):
+            result = function(*args, **kwargs)
+            if isinstance(result, dict):
+                enriched = dict(result)
+                enriched.setdefault(
+                    "operating_contract",
+                    build_operating_contract(
+                        ai_id, role_name=role_name, role_description=role_description
+                    ),
+                )
+                return enriched
+            return result
+        return wrapped
+    return decorate
+
+
 def build_operating_contract(ai_id: str, *, role_name: str | None = None,
                              role_description: str | None = None) -> dict[str, Any]:
     """Build a detached universal + role-specific operating contract."""
