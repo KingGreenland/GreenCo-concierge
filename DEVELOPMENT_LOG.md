@@ -165,3 +165,14 @@ At the start of future GreenCo Concierge development sessions:
 - **Not yet verified:** GitHub Actions has not yet returned a passing result for the latest PR head. PostgreSQL integration, multi-project DB stress, crash/restart staging tests and code execution adapters remain outstanding.
 - `ORCHESTRATION_ENABLED` remains off by default. No Render environment variables, production service, main branch, paid resource or deployment were changed. The existing free PostgreSQL expiry and migration requirement remain.
 - Next: inspect exact PR diff, wait for CI on latest head, correct any failures, and request owner review. Do not merge or deploy under this milestone.
+
+
+### 2026-12-06 — Verification and PostgreSQL integration expansion
+- Added `tests/test_orchestration_db.py` and a dedicated GitHub Actions job using disposable PostgreSQL 16. The database tests exercise schema initialization, isolated worker workspace creation, resource capacity reservation, capability-based routing, project task event history, tenant isolation, concurrent dispatch capacity, bounded lease recovery and stale-worker heartbeat recovery.
+- The PostgreSQL integration job passed on candidate commit `42b1c215`: 7 tests, all passing. The general unit/regression suite passed on candidate `341784e1`: 137 tests, all passing.
+- The first regression runs exposed stale legacy homepage/status/route assertions and a test-discovery issue. Updated tests to reflect the current GreenCo homepage and status contract, restored the Hugging Face shortcut, and marked DB-only tests to skip outside the disposable-PostgreSQL job.
+- Worker registrations now begin as `registered` with `executor_enabled=false`. The SQL dispatcher excludes them until a separately reviewed/tested execution adapter is enabled. This prevents logical worker records from being mistaken for running AI agents.
+- The latest candidate at this log update is `f7684cc4`; its general tests and PostgreSQL integration tests are running. CodeQL is also running. Do not mark the final candidate fully TESTED until those exact-head checks finish.
+- Draft PR #114 remains open and unmerged: https://github.com/KingGreenland/GreenCo-concierge/pull/114.
+- No merge, Render environment change, public deployment, paid provisioning, or external service commitment was made. `ORCHESTRATION_ENABLED` remains off by default.
+- Remaining operational work: real worker runtime and authenticated machine identity; model/tool/sandbox adapters; owner admin UI; backup/restore and migration plan before the existing free PostgreSQL database expiry; staging end-to-end and restart tests; owner release approval.
