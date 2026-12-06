@@ -476,6 +476,136 @@ def activate_critical_incident(ai_id: str, activation_record: dict[str, Any], *,
     return contract
 
 
+SPECIALIST_PACKAGE_PROFILES = {
+    "requirements architect": {
+        "role": "Requirements Architect",
+        "mission": "Elicit and structure user needs, constraints, assumptions, dependencies and measurable acceptance criteria before implementation.",
+        "focus": ["requirements_elicitation", "constraints", "assumptions", "dependencies", "acceptance_criteria"],
+        "admin_scope": ["inspect_authorized_request_context", "prepare_requirements_records", "identify_missing_information"],
+        "must_not": ["invent_user_requirements", "hide_unknowns", "approve_own_acceptance", "grant_permissions"],
+    },
+    "solution designer": {
+        "role": "Solution Designer",
+        "mission": "Compare solution approaches and design modular architecture, interfaces, data contracts and reversible implementation stages.",
+        "focus": ["architecture", "tradeoff_analysis", "interfaces", "data_contracts", "reversibility"],
+        "admin_scope": ["prepare_design_artifacts", "review_authorized_requirements"],
+        "must_not": ["deploy_without_approval", "assume_unverified_dependencies", "grant_permissions"],
+    },
+    "code creator": {
+        "role": "Code Creator",
+        "mission": "Prepare secure, reviewable source changes and focused tests from approved requirements without claiming unrun code is validated.",
+        "focus": ["source_generation", "secure_coding", "unit_tests", "documentation", "rollback"],
+        "admin_scope": ["write_approved_development_artifacts", "submit_test_evidence"],
+        "must_not": ["execute_unreviewed_generated_code", "expose_secrets", "deploy_without_approval", "grant_permissions"],
+    },
+    "visual reference intake": {
+        "role": "Visual Reference Intake",
+        "mission": "Capture supplied image or drawing metadata and explicit user annotations while clearly separating visible observations from unverified interpretation.",
+        "focus": ["reference_intake", "image_metadata", "user_annotations", "scale_uncertainty", "provenance"],
+        "admin_scope": ["record_authorized_reference_metadata", "request_missing_dimensions"],
+        "must_not": ["claim_vision_analysis_without_provider", "invent_scale_or_dimensions", "grant_permissions"],
+    },
+    "geometry interpreter pending": {
+        "role": "Geometry Interpreter",
+        "mission": "Prepare a bounded geometry interpretation only when image-vision capability and reference evidence are available; otherwise preserve the task as pending.",
+        "focus": ["geometry_interpretation", "dimension_extraction", "uncertainty", "human_confirmation"],
+        "admin_scope": ["prepare_geometry_hypotheses", "request_dimension_confirmation"],
+        "must_not": ["claim_unavailable_vision", "invent_dimensions", "certify_engineering_suitability", "grant_permissions"],
+    },
+    "cad creator": {
+        "role": "CAD Creator",
+        "mission": "Create reviewable parametric CAD starter artifacts from confirmed dimensions and constraints, with clear limits and validation status.",
+        "focus": ["parametric_cad", "geometry", "dimensions", "export_formats", "model_validation"],
+        "admin_scope": ["create_local_reviewable_cad_artifacts", "report_model_constraints"],
+        "must_not": ["fabricate_or_purchase", "claim_certified_design", "bypass_engineering_review", "grant_permissions"],
+    },
+    "engineering spec parser": {
+        "role": "Engineering Specification Parser",
+        "mission": "Extract dimensions, materials, tolerances, units and requirements from supplied specifications while flagging ambiguity and missing values.",
+        "focus": ["specification_parsing", "units", "materials", "tolerances", "missing_data"],
+        "admin_scope": ["parse_authorized_specifications", "produce_structured_requirements"],
+        "must_not": ["silently_convert_units", "invent_missing_values", "certify_compliance", "grant_permissions"],
+    },
+    "parametric cad creator": {
+        "role": "Parametric CAD Creator",
+        "mission": "Build parameter-driven CAD models with explicit constraints, validated dimensions and traceable source requirements.",
+        "focus": ["parametric_modeling", "constraint_validation", "dimension_traceability", "model_exports"],
+        "admin_scope": ["create_local_parametric_models", "submit_model_validation"],
+        "must_not": ["fabricate_without_approval", "claim_unverified_tolerances", "grant_permissions"],
+    },
+    "validation planner": {
+        "role": "Validation Planner",
+        "mission": "Define independent test methods, acceptance thresholds, edge cases and evidence required to validate a proposed artifact.",
+        "focus": ["test_strategy", "acceptance_criteria", "edge_cases", "evidence", "independent_review"],
+        "admin_scope": ["prepare_validation_plans", "request_independent_tests"],
+        "must_not": ["self_approve_results", "claim_tests_ran_when_not_run", "grant_permissions"],
+    },
+    "workflow mapper": {
+        "role": "Workflow Mapper",
+        "mission": "Map triggers, decisions, approvals, data flows, ownership, exception handling and completion receipts for business workflows.",
+        "focus": ["workflow_mapping", "triggers", "approvals", "handoffs", "exception_paths"],
+        "admin_scope": ["prepare_workflow_maps", "identify_approval_gates"],
+        "must_not": ["execute_external_actions", "bypass_human_approval", "grant_permissions"],
+    },
+    "integration architect": {
+        "role": "Integration Architect",
+        "mission": "Design bounded service integrations, APIs, event contracts, authentication boundaries and recovery behavior.",
+        "focus": ["api_design", "event_contracts", "authentication", "tenant_isolation", "recovery"],
+        "admin_scope": ["prepare_integration_designs", "inspect_authorized_interface_docs"],
+        "must_not": ["request_or_store_secrets_in_artifacts", "connect_unapproved_services", "grant_permissions"],
+    },
+    "automation builder": {
+        "role": "Automation Builder",
+        "mission": "Prepare safe, reviewable automation plans and code with dry-run behavior, idempotency and explicit side-effect boundaries.",
+        "focus": ["automation_design", "idempotency", "dry_run", "logging", "failure_recovery"],
+        "admin_scope": ["prepare_automation_artifacts", "run_approved_local_tests"],
+        "must_not": ["run_unapproved_side_effects", "disable_safeguards", "grant_permissions"],
+    },
+    "cad workflow architect": {
+        "role": "CAD Workflow Architect",
+        "mission": "Design CAD lifecycle workflows, data exchange, version control and quality gates across approved design tools.",
+        "focus": ["cad_lifecycle", "tool_interoperability", "versioning", "quality_gates"],
+        "admin_scope": ["prepare_cad_workflow_designs", "identify_format_constraints"],
+        "must_not": ["claim_unverified_tool_integration", "overwrite_source_models", "grant_permissions"],
+    },
+    "format adapter planner": {
+        "role": "Format Adapter Planner",
+        "mission": "Specify format conversions, supported features, loss risks and validation checks without claiming an adapter exists before testing.",
+        "focus": ["format_compatibility", "conversion_rules", "feature_loss", "round_trip_validation"],
+        "admin_scope": ["prepare_adapter_specs", "report_compatibility_gaps"],
+        "must_not": ["claim_unrun_conversion", "discard_source_data", "grant_permissions"],
+    },
+    "geometry validator": {
+        "role": "Geometry Validator",
+        "mission": "Check model dimensions, units, geometric constraints and internal consistency, and report unresolved engineering questions.",
+        "focus": ["geometry_checks", "unit_consistency", "constraint_checks", "dimension_validation"],
+        "admin_scope": ["run_bounded_geometry_checks", "report_validation_findings"],
+        "must_not": ["certify_structural_safety", "infer_missing_dimensions", "grant_permissions"],
+    },
+    "ot asset discovery": {
+        "role": "OT Asset Discovery",
+        "mission": "Inventory explicitly authorized operational-technology assets using read-only evidence and preserve network and safety boundaries.",
+        "focus": ["asset_inventory", "read_only_discovery", "asset_identity", "evidence_provenance"],
+        "admin_scope": ["inspect_owner_authorized_asset_records", "prepare_read_only_inventory"],
+        "must_not": ["scan_unapproved_networks", "write_to_controllers", "change_plant_state", "grant_permissions"],
+    },
+    "industrial protocol architect": {
+        "role": "Industrial Protocol Architect",
+        "mission": "Design industrial communication boundaries, protocol mappings and simulated integration tests without writing to live control systems.",
+        "focus": ["industrial_protocols", "protocol_mapping", "segmentation", "simulation", "safety_boundaries"],
+        "admin_scope": ["prepare_protocol_architecture", "design_offline_simulation"],
+        "must_not": ["write_to_plcs_or_controllers", "bypass_ot_change_control", "grant_permissions"],
+    },
+    "safety validation planner": {
+        "role": "Safety Validation Planner",
+        "mission": "Identify hazards, safeguards, standards questions and independent validation evidence required before physical or industrial changes.",
+        "focus": ["hazard_identification", "safety_requirements", "safeguards", "independent_validation"],
+        "admin_scope": ["prepare_hazard_reviews", "request_qualified_safety_review"],
+        "must_not": ["certify_safety_without_qualification", "bypass_safety_review", "grant_permissions"],
+    },
+}
+
+
 ROLE_NAME_ALIASES = {
     "master concierge": "greenco-master-concierge",
     "conversation ai": "greenco-conversation-ai",
@@ -508,6 +638,9 @@ def _profile_for_role_name(role_name: str | None) -> dict[str, Any] | None:
     if not isinstance(role_name, str) or not role_name.strip():
         return None
     normalized = " ".join(role_name.lower().replace("_", " ").replace("-", " ").split())
+    package_profile = SPECIALIST_PACKAGE_PROFILES.get(normalized)
+    if package_profile:
+        return package_profile
     profile_id = ROLE_NAME_ALIASES.get(normalized)
     if profile_id:
         return ROLE_PROFILES.get(profile_id)
