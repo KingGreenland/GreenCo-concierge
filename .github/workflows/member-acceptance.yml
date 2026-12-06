@@ -3,9 +3,9 @@ name: GreenCo disposable member acceptance
 on:
   workflow_dispatch:
   push:
-    branches: ['main', 'feature/concierge-evolution-coordinator']
+    branches: ['main', 'feature/concierge-evolution-coordinator', 'feature/adaptive-ai-workspaces-2026-12-06']
   pull_request:
-    branches: ['main', 'integration/**']
+    branches: ['main', 'integration/**', 'safety/founder-runtime-enforcement-2026-12-06']
     types: [opened, synchronize, reopened]
 
 concurrency:
@@ -61,6 +61,8 @@ jobs:
           python -c "from cryptography.fernet import Fernet; print('MEMBER_ARTIFACT_ENCRYPTION_KEY=' + Fernet.generate_key().decode())" >> "$GITHUB_ENV"
       - name: Install Chromium
         run: python -m playwright install --with-deps chromium
+      - name: Run PostgreSQL knowledge matrix acceptance tests
+        run: python -m unittest discover -s tests -p 'test_knowledge_matrix_postgres.py' -v
       - name: Run PostgreSQL project persistence tests
         run: python -m unittest discover -s tests -p 'test_member_projects_postgres.py' -v
       - name: Run PostgreSQL coordinator network acceptance tests
