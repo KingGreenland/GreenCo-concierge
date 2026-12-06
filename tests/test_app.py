@@ -67,6 +67,28 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertEqual(result["coordinator_control"]["active"], app._COORDINATOR_WORKER_ENABLED.is_set())
         self.assertEqual(result["federation_worker"], federation_status)
 
+    def test_research_task_status_reports_actual_worker_state(self):
+        original_state = app._COORDINATOR_WORKER_ENABLED.is_set()
+        tasks = [{"task_id": "task-1", "status": "queued"}]
+        try:
+            app._COORDINATOR_WORKER_ENABLED.set()
+            with (
+                patch.object(Handler, "authorized", return_value=True),
+                patch.object(app.database, "database_url", return_value="postgresql://configured"),
+                patch("greenco_knowledge_matrix.list_research_tasks", return_value=tasks),
+            ):
+                status, _, body = self.get("/api/admin/knowledge/research-tasks")
+            result = json.loads(body)
+            self.assertEqual(status, 200)
+            self.assertEqual(result["tasks"], tasks)
+            self.assertEqual(result["worker_status"], "active")
+            self.assertTrue(result["coordinator_control"]["active"])
+        finally:
+            if original_state:
+                app._COORDINATOR_WORKER_ENABLED.set()
+            else:
+                app._COORDINATOR_WORKER_ENABLED.clear()
+
     def test_owner_can_activate_and_deactivate_coordinator_worker(self):
         original_state = app._COORDINATOR_WORKER_ENABLED.is_set()
         with (
