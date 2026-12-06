@@ -6,11 +6,15 @@ external providers. Specialist execution adapters are deliberately separate.
 import json
 import os
 import time
+import threading
 import uuid
 from dataclasses import dataclass
 from typing import Iterable
 
 import database
+
+_SCHEMA_READY = False
+_SCHEMA_LOCK = threading.Lock()
 
 SCHEMA = (
     """
@@ -154,9 +158,16 @@ def choose_worker(candidates: Iterable[WorkerCandidate], tenant_id: str,
 
 
 def initialize():
-    with database.connection() as conn:
-        for statement in SCHEMA:
-            conn.execute(statement)
+    global _SCHEMA_READY
+    if _SCHEMA_READY:
+        return
+    with _SCHEMA_LOCK:
+        if _SCHEMA_READY:
+            return
+        with database.connection() as conn:
+            for statement in SCHEMA:
+                conn.execute(statement)
+        _SCHEMA_READY = True
 
 
 def register_resource(tenant_id, resource_kind, purpose, capacity=1,
