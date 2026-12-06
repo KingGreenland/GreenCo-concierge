@@ -440,8 +440,8 @@ def build_default_adapters() -> dict[str, Callable[[dict], dict]]:
 
     # Knowledge operations are limited to reviewed-library indexing, lexical retrieval,
     # research-task intake and status. This adapter does not fetch arbitrary URLs.
-    import greenco_knowledge_matrix
-    adapters["knowledge"] = greenco_knowledge_matrix.build_worker_adapter()
+    import librarian_orchestrator
+    adapters["knowledge"] = librarian_orchestrator.build_worker_adapter()
 
     # The software adapter is a narrowly scoped synthetic training worker,
     # not a general code-repair executor.
