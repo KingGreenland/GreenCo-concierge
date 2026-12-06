@@ -18,6 +18,7 @@ DOMAIN_AGENT_DEFAULTS = {
     "manufacturing": "greenco-creator-agent",
     "video": "greenco-video-evolution-ai",
     "knowledge": "greenco-librarian",
+    "program_evolution": "greenco-program-evolution-ai",
     "research": "greenco-reasoning-core",
     "legal": "greenco-reasoning-core",
     "investment": "greenco-reasoning-core",
