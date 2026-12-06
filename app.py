@@ -140,6 +140,12 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urlparse(self.path).path.rstrip("/") or "/"
+        if path == "/huggingface":
+            self.send_response(302)
+            self.send_header("Location", "https://huggingface.co/KingGreenland")
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            return
         if path == "/api/founder/authority":
             email = self.authenticated_email()
             if not email or not owner_auth.is_founder(email):
