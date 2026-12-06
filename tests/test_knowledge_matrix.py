@@ -22,6 +22,84 @@ class KnowledgeMatrixUnitTests(unittest.TestCase):
             with self.assertRaises(matrix.KnowledgeMatrixError): matrix._url(bad)
     def test_tokens_remove_common_words(self):
         self.assertEqual(matrix._tokens("How to configure DNS records"),["configure","dns","records"])
+    def test_create_or_get_research_task_reuses_active_task_after_advisory_lock(self):
+        existing = {
+            "task_id": "task-existing", "query_text": "DNS: configure resolver",
+            "jurisdiction_code": "US", "requested_by": "owner", "status": "queued",
+            "priority": 60, "created_at": None, "updated_at": None,
+        }
+        statements = []
+
+        class Cursor:
+            def __init__(self, row=None):
+                self.row = row
+
+            def fetchone(self):
+                return self.row
+
+        class Connection:
+            def execute(self, sql, args=None):
+                statements.append((sql, args))
+                if "SELECT task_id::text" in sql:
+                    return Cursor(existing)
+                return Cursor()
+
+        @contextmanager
+        def connection():
+            yield Connection()
+
+        with (
+            patch.object(matrix, "ensure_schema"),
+            patch.object(matrix.database, "connection", side_effect=connection),
+        ):
+            result = matrix.create_or_get_research_task(
+                "DNS: configure resolver", jurisdiction_code="US", requested_by="owner"
+            )
+        self.assertFalse(result["created"])
+        self.assertEqual(result["task"]["task_id"], "task-existing")
+        self.assertIn("pg_advisory_xact_lock", statements[0][0])
+        self.assertFalse(any("INSERT INTO knowledge_research_tasks" in sql for sql, _ in statements))
+
+    def test_create_or_get_research_task_inserts_and_audits_when_missing(self):
+        created = {
+            "task_id": "task-new", "query_text": "DNS: configure resolver",
+            "jurisdiction_code": "US", "requested_by": "owner", "status": "queued",
+            "priority": 60, "created_at": None, "updated_at": None,
+        }
+        statements = []
+
+        class Cursor:
+            def __init__(self, row=None):
+                self.row = row
+
+            def fetchone(self):
+                return self.row
+
+        class Connection:
+            def execute(self, sql, args=None):
+                statements.append((sql, args))
+                if "SELECT task_id::text" in sql:
+                    return Cursor(None)
+                if "INSERT INTO knowledge_research_tasks" in sql:
+                    return Cursor(created)
+                return Cursor()
+
+        @contextmanager
+        def connection():
+            yield Connection()
+
+        with (
+            patch.object(matrix, "ensure_schema"),
+            patch.object(matrix.database, "connection", side_effect=connection),
+        ):
+            result = matrix.create_or_get_research_task(
+                "DNS: configure resolver", jurisdiction_code="US", requested_by="owner"
+            )
+        self.assertTrue(result["created"])
+        self.assertEqual(result["task"]["task_id"], "task-new")
+        self.assertTrue(any("INSERT INTO knowledge_research_tasks" in sql for sql, _ in statements))
+        self.assertTrue(any("research_task_create" in sql for sql, _ in statements))
+
     def test_new_document_version_supersedes_old_active_version(self):
         source_id = str(uuid.uuid4())
         document_id = str(uuid.uuid4())
