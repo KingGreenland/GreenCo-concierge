@@ -1,5 +1,6 @@
 import uuid
 import unittest
+from unittest import mock
 
 import database
 import greenco_ai_registry
@@ -46,6 +47,13 @@ class CoordinatorIncidentRecorderPostgresTests(unittest.TestCase):
                 (result["incident"]["incident_id"],),
             ).fetchone()["count"]
         self.assertEqual(work_items, 6)
+
+    def test_event_sink_failure_does_not_block_specialist_dispatch(self):
+        with mock.patch.object(recorder, "_append_event", return_value="pending_local_checkpoint"):
+            result = self.activate()
+        self.assertEqual(len(result["commands"]), 6)
+        self.assertTrue(all(item["status"] == "pending" for item in result["commands"]))
+        self.assertFalse(result["uses_routine_work_order_queue"])
 
     def test_activation_is_explicit_and_idempotent(self):
         key = "incident-idempotency:" + str(uuid.uuid4())
