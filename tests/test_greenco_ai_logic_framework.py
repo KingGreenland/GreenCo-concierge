@@ -82,6 +82,23 @@ class UniversalAILogicFrameworkTests(unittest.TestCase):
             )
             self.assertIn("does not grant IAM permissions", contract["authority_note"])
 
+    def test_critical_incident_mode_is_immediate_all_hands_and_bounded(self):
+        contract = framework.build_operating_contract("greenco-master-concierge")
+        mode = contract["critical_incident_mode"]
+        self.assertIn("SITE_DOWNING_CRITICAL", mode["trigger"])
+        self.assertIn("immediately", mode["activation"])
+        self.assertIn("without routine PRWO", mode["clearance_model"]["no_delay_rule"])
+        self.assertEqual(set(mode["parallel_roles"]), {"concierge", "programmer", "coder", "librarian", "operations", "qa", "evolver"})
+        self.assertTrue(mode["hard_boundaries"])
+        self.assertTrue(mode["stand_down"])
+
+    def test_every_registered_agent_receives_critical_incident_contract(self):
+        for ai_id in draw.AGENT_DRAW_POINTS:
+            mode = framework.build_operating_contract(ai_id)["critical_incident_mode"]
+            self.assertTrue(mode["activation"])
+            self.assertTrue(mode["hard_boundaries"])
+            self.assertTrue(mode["stand_down"])
+
     def test_draw_point_embeds_framework_contract(self):
         point = draw.draw_point_for("greenco-librarian")
         self.assertEqual(point["operating_contract"]["ai_id"], "greenco-librarian")
