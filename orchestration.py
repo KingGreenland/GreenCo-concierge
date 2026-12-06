@@ -199,6 +199,12 @@ def register_worker(tenant_id, display_name, role, capabilities,
             ).fetchone()
             if not resource or resource["tenant_id"] != tenant_id or resource["status"] != "active" or not resource["isolated"]:
                 raise OrchestrationError("Worker resource is unavailable or outside this tenant.")
+            capacity_row = conn.execute(
+                "UPDATE gc_resources SET used_capacity=used_capacity+1, updated_at=NOW() WHERE resource_id=%s AND used_capacity < capacity RETURNING resource_id",
+                (resource_id,),
+            ).fetchone()
+            if not capacity_row:
+                raise OrchestrationError("Worker resource has no unused capacity.")
         row = conn.execute(
             """
             INSERT INTO gc_workers
@@ -300,7 +306,7 @@ def dispatch_queued_tasks(tenant_id, limit=25, lease_seconds=300):
     return assigned
 
 
-def claim_task(worker_id, lease_seconds=300):
+def claim_task(worker_id, lease_seconds=300, task_id=None):
     with database.connection() as conn:
         row = conn.execute(
             """
@@ -309,12 +315,13 @@ def claim_task(worker_id, lease_seconds=300):
             WHERE task_id = (
               SELECT task_id FROM gc_tasks
               WHERE assigned_worker_id=%s AND status='assigned'
+                AND (%s IS NULL OR task_id=%s)
               ORDER BY priority DESC, created_at
               LIMIT 1 FOR UPDATE SKIP LOCKED
             )
             RETURNING task_id, tenant_id, project_id, title, description, payload
             """,
-            (lease_seconds, worker_id),
+            (lease_seconds, worker_id, task_id, task_id),
         ).fetchone()
         if row:
             conn.execute(
