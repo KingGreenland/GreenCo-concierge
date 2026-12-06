@@ -56,3 +56,8 @@ Every route requires the existing owner authentication session. The current API 
 - No dedicated admin UI for resource/worker/task management exists; the owner-authenticated API is the current interface.
 - The existing Render free database has a previously recorded expiry of 2027-01-01; durability beyond that date requires a separately approved plan.
 - Runtime activation, merge and public deployment remain separate owner decisions.
+
+
+## Foundational governance dependency
+
+The Founder Safeguard in [`FOUNDER_SAFEGUARD.md`](FOUNDER_SAFEGUARD.md) is a release blocker for every future worker executor, scheduler, payment rail, autonomous deployment, and external-action integration. The current founder command endpoint is audit/queue only and does not enforce runtime shutdown. No such integration may be enabled until a durable, fail-closed governance gate is implemented across all execution paths, independently reviewed, staging-tested, and explicitly approved by the founder. Emergency containment must preserve audit evidence and respect customer/collaborator data rights; no covert backdoor or destructive data-wipe mechanism is permitted.
