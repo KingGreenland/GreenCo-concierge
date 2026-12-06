@@ -316,8 +316,24 @@ def record_note(ai_id: str, note_text: str, *, note_type: str = "progress",
             INSERT INTO greenco_ai_knowledge_outbox(note_id,ai_id,status)
             VALUES (%s::uuid,%s,'pending') ON CONFLICT(note_id) DO NOTHING
         """, (row["note_id"], ai_id))
+    filing_trigger = "not_queued"
+    try:
+        # Queue only the batch operation; omit ai_id from its payload so the
+        # coordinator does not create another AI-workspace note for the trigger.
+        import coordinator_work_orders
+        coordinator_work_orders.enqueue_work_order(
+            source="specialist_module", domain="knowledge",
+            objective="File pending AI workspace notes through the Librarian",
+            priority=65, idempotency_key="librarian-agent-note:" + row["note_id"],
+            required_capabilities=["knowledge_matrix_index", "knowledge_retrieval"],
+            requires_approval=False, payload={"operation": "file_agent_notes"},
+        )
+        filing_trigger = "queued"
+    except Exception as error:
+        print("Librarian note filing trigger deferred: " + type(error).__name__, flush=True)
     return {"note_id": row["note_id"], "ai_id": ai_id, "workspace_id": workspace["workspace_id"],
-            "recorded_at": row["recorded_at"], "knowledge_filing_state": "pending"}
+            "recorded_at": row["recorded_at"], "knowledge_filing_state": "pending",
+            "librarian_trigger": filing_trigger}
 
 
 def enqueue_existing_notes_for_librarian() -> dict:
