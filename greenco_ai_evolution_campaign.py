@@ -57,6 +57,42 @@ def run_campaign_cycle(*, limit: int = MAX_AIS_PER_CYCLE) -> dict:
             continue
         candidates.append(item)
 
+    # Conversation/language capability is a named priority track, not merely a generic AI curriculum.
+    conversation_track = None
+    try:
+        conversation_ai = next((x for x in candidates if x["ai_id"] == "greenco-conversation-ai"), None)
+        if conversation_ai:
+            language_subjects = [
+                "Conversational intent classification and utterance diversity",
+                "English language expansion: paraphrases, dialect variation, spelling noise, punctuation, abbreviations and speech-like phrasing",
+                "Multilingual readiness: language identification, Unicode, tokenization, morphology, accents and script-aware handling",
+                "Conversation state, pronoun resolution, reference tracking, follow-up interpretation and topic changes",
+                "Dialogue acts: clarification, correction, acknowledgement, refusal, consent and authorization distinction",
+                "Inclusive plain-language responses, accessibility, reading levels and localization",
+                "Adversarial and ambiguous language, prompt injection in retrieved text, hallucination controls and safe fallback",
+                "Dataset governance: provenance, licensing, privacy, deduplication, bias review and human approval",
+                "Offline evaluation: per-intent precision/recall, confusion matrix, multilingual test splits and regression thresholds",
+                "Conversation quality acceptance tests: continuity, factual grounding, language detection, graceful uncertainty and no unauthorized actions",
+            ]
+            conversation_track = librarian_orchestrator.submit_request(
+                objective=(
+                    "Priority conversation development and language expansion program for greenco-conversation-ai. "
+                    "Assess the existing rules and Naive Bayes classifier; expand reviewed examples and test sets "
+                    "across paraphrases, dialects, spelling variation and multilingual readiness. Build a versioned "
+                    "language roadmap, evaluation harness and regression suite. Do not silently ingest private chats, "
+                    "use unlicensed corpora, alter model weights, or claim language support without measured tests. "
+                    "Require human review of training examples and record per-language/per-intent metrics."
+                ),
+                subjects=language_subjects,
+                requested_by=AI_ID,
+                priority=98,
+                source="specialist_module",
+                idempotency_key="conversation-language-expansion:v1:greenco-conversation-ai",
+                requires_approval=False,
+            )
+    except Exception as exc:
+        conversation_track = {"status": "deferred", "error_type": type(exc).__name__}
+
     # Stable ordering plus idempotency means a restarted cycle does not duplicate
     # identical curriculum requests. Pending work remains visible for later cycles.
     candidates.sort(key=lambda x: (x["evolution_state"] == "evolved", x["ai_id"] or ""))
@@ -101,6 +137,7 @@ def run_campaign_cycle(*, limit: int = MAX_AIS_PER_CYCLE) -> dict:
         "processed_this_cycle": len(batch),
         "remaining_count": max(0, len(candidates) - len(batch)),
         "results": results,
+        "conversation_language_expansion": conversation_track,
         "completion_policy": (
             "curriculum_queued is not evolved or complete; completion requires implementation-specific "
             "acceptance tests, evidence review, and an explicit lifecycle status update"
