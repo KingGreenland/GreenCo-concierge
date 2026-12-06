@@ -97,11 +97,11 @@ class CoordinatorWorkOrdersPostgresTests(unittest.TestCase):
             conn.execute(
                 """
                 INSERT INTO concierge_coordinator_runtime_events
-                    (work_order_id, event_type, details)
-                VALUES (%s, %s, %s::jsonb)
+                    (worker_id, service_id, work_order_id, event_type, details)
+                VALUES (%s, %s, %s, %s, %s::jsonb)
                 """,
                 (
-                    work_id, "work_order_dead_lettered",
+                    "synthetic-worker", "synthetic-service", work_id, "work_order_dead_lettered",
                     json.dumps({"status": "dead_letter", "error_code": "synthetic_type_error", "retry_delay_seconds": 120}),
                 ),
             )
