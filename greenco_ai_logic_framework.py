@@ -8,6 +8,9 @@ grant runtime permissions or bypass database/tenant authorization.
 from __future__ import annotations
 
 from copy import deepcopy
+from contextvars import ContextVar
+from functools import wraps
+from inspect import iscoroutinefunction
 from typing import Any
 
 VERSION = "greenco-universal-ai-logic/1.2.0"
@@ -362,23 +365,56 @@ UNIVERSAL_SIGHT = {
     "authority_rule": "Visibility does not confer action permission, ownership, approval authority, or permission to modify another agent's workspace.",
 }
 
+_ACTIVE_OPERATING_CONTRACT = ContextVar("greenco_active_operating_contract", default=None)
+
+
+def current_operating_contract() -> dict[str, Any] | None:
+    """Return a detached copy of the contract active inside a decorated worker call."""
+    contract = _ACTIVE_OPERATING_CONTRACT.get()
+    return deepcopy(contract) if contract is not None else None
+
+
 def with_operating_contract(ai_id: str, *, role_name: str | None = None,
                            role_description: str | None = None):
-    """Decorate a worker entry point so its structured result carries its logic contract."""
-    from functools import wraps
-
+    """Expose the role contract during execution and attach it to structured results."""
     def decorate(function):
+        contract = None
+
+        def get_contract():
+            nonlocal contract
+            if contract is None:
+                contract = build_operating_contract(
+                    ai_id, role_name=role_name, role_description=role_description
+                )
+            return contract
+
+        if iscoroutinefunction(function):
+            @wraps(function)
+            async def async_wrapped(*args, **kwargs):
+                active = deepcopy(get_contract())
+                token = _ACTIVE_OPERATING_CONTRACT.set(active)
+                try:
+                    result = await function(*args, **kwargs)
+                finally:
+                    _ACTIVE_OPERATING_CONTRACT.reset(token)
+                if isinstance(result, dict):
+                    enriched = dict(result)
+                    enriched.setdefault("operating_contract", deepcopy(active))
+                    return enriched
+                return result
+            return async_wrapped
+
         @wraps(function)
         def wrapped(*args, **kwargs):
-            result = function(*args, **kwargs)
+            active = deepcopy(get_contract())
+            token = _ACTIVE_OPERATING_CONTRACT.set(active)
+            try:
+                result = function(*args, **kwargs)
+            finally:
+                _ACTIVE_OPERATING_CONTRACT.reset(token)
             if isinstance(result, dict):
                 enriched = dict(result)
-                enriched.setdefault(
-                    "operating_contract",
-                    build_operating_contract(
-                        ai_id, role_name=role_name, role_description=role_description
-                    ),
-                )
+                enriched.setdefault("operating_contract", deepcopy(active))
                 return enriched
             return result
         return wrapped
