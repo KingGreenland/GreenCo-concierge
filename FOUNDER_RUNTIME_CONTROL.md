@@ -1,4 +1,4 @@
-# Founder runtime control: implementation and test boundary
+# Founder runtime control — FINALIZED PENDING ISOLATED TESTING
 
 ## Purpose
 
@@ -62,6 +62,6 @@ On head commit `206d8aaee919d271ffe2a73f8642962d30093d4d`, Python compilation pa
 
 CodeQL completed successfully on the source implementation commit `81de21d90c9c4ab3496a50741a1b35c5dc11e9d5`. These results do not constitute a green full regression suite.
 
-## Current status
+## Current status — FINALIZED PENDING ISOLATED TESTING
 
-Source implementation and unit tests are staged on a draft safety PR. No production deployment, test-service deployment, database migration, live founder identity configuration, or live stop/resume action has been performed by this change. Git branches protect source history only; they are not database backups. The live service therefore does not yet have this runtime control. Do not rely on this source change as an overnight live safety mechanism until isolated database identity is verified, founder identity is configured, and the code is deployed and exercised in the isolated test service.
+The development-source implementation and unit tests are finalized for the current scope and staged on a draft safety PR. No production deployment, test-service deployment, database migration, live founder identity configuration, or live stop/resume action has been performed by this change. Git branches protect source history only; they are not database backups. The live service therefore does not yet have this runtime control. The separate test database has not yet been provisioned or verified; Render currently lists one PostgreSQL database in the workspace, and both services expose a DATABASE_URL variable whose value was not read. Do not treat the existing database as isolated. Do not rely on this source change as an overnight live safety mechanism until isolated database identity is verified, founder identity is configured, and the code is deployed and exercised in the isolated test service.
