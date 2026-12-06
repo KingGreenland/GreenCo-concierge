@@ -34,6 +34,20 @@ class ProgramEvolutionAITests(unittest.TestCase):
         self.assertIn("GOOGLE_CLIENT_SECRET", report["missing_configuration_names"])
         self.assertTrue(report["https_egress_assumed_not_verified"])
 
+    def test_runtime_diagnosis_creates_safe_program_creation_handoff(self):
+        import fix_coding_ai
+        result = fix_coding_ai.diagnose_runtime_failure({
+            "operation": "diagnose_and_propose_repair",
+            "worker": {"worker_id": "worker-1", "state": "paused",
+                       "last_error_code": "TimeoutError",
+                       "last_work_order_id": "00000000-0000-0000-0000-000000000001"},
+        })
+        self.assertEqual(result["status"], "diagnosis_prepared")
+        self.assertEqual(result["coding_handoff"]["recipient"], "program_creation_ai")
+        self.assertFalse(result["coding_handoff"]["execution_authorized"])
+        self.assertFalse(result["controls"]["source_modified"])
+        self.assertTrue(result["controls"]["approval_required_for_patch"])
+
     def test_research_staging_protects_production_and_financial_controls(self):
         # The protected-area policy is enforced by the SQL payload created for owner review.
         protected = ["production", "main branch", "authentication", "permissions",
