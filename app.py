@@ -208,6 +208,13 @@ def register_runtime_ai_status():
             "reported_by": "greenco-master-concierge",
             "evidence": "Application startup self-report",
         })
+        try:
+            from find_me.runtime import register_runtime_agents
+            find_me_result = register_runtime_agents()
+            print("GreenCo Find Me registration status: " + str(find_me_result.get("status", "unknown"))
+                  + "; registered=" + str(find_me_result.get("registered", 0)))
+        except Exception as find_me_error:
+            print("GreenCo Find Me registration deferred: " + type(find_me_error).__name__)
         print("GreenCo AI self-registration completed")
     except Exception as exc:
         print("GreenCo AI self-registration deferred: %s" % type(exc).__name__)
