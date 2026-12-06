@@ -148,9 +148,10 @@ def context_for_module(domain: str, task: str, *, payload: dict[str, Any] | None
         raise KnowledgeClientError("limit must be an integer from 1 to 5.")
     if not isinstance(queue_gaps, bool):
         raise KnowledgeClientError("queue_gaps must be a boolean.")
+    expected_ai_id = resolve_agent_id(domain, requested_ai_id)
     supplied = payload if isinstance(payload, dict) else {}
     existing = supplied.get("shared_knowledge_context") or supplied.get("knowledge_context")
-    if _is_trusted_context(existing):
+    if _is_trusted_context(existing) and existing.get("ai_id") == expected_ai_id:
         source = existing
     else:
         try:
@@ -182,7 +183,7 @@ def context_for_module(domain: str, task: str, *, payload: dict[str, Any] | None
             "authority_level": str(item.get("authority_level") or "")[:80] or None,
         })
     return _sign_context({
-        "ai_id": str(source.get("ai_id") or requested_ai_id or resolve_agent_id(domain))[:120],
+        "ai_id": expected_ai_id[:120],
         "knowledge_state": str(source.get("knowledge_state") or "unknown")[:80],
         "retrieval_mode": str(source.get("retrieval_mode") or "unknown")[:80],
         "results": bounded,
