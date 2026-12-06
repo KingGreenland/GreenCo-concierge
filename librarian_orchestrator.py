@@ -54,8 +54,11 @@ def submit_request(*, objective: str, subjects: list[str], requested_by: str = "
         raise LibrarianRequestError("priority must be an integer from 0 to 100.")
     if jurisdiction_code is not None:
         jurisdiction_code = _clean(jurisdiction_code, "jurisdiction_code", 32)
-    if source not in {"master_concierge", "specialist_module", "administrator"}:
+    if not isinstance(source, str) or source not in {"master_concierge", "specialist_module", "administrator"}:
         raise LibrarianRequestError("Unsupported Librarian request source.")
+    allowed_jurisdictions = {code for code, _, _ in matrix.JURISDICTIONS} | {"US-PA"}
+    if jurisdiction_code is not None and jurisdiction_code not in allowed_jurisdictions:
+        raise LibrarianRequestError("Unsupported jurisdiction code.")
     stable_key = idempotency_key or "librarian:" + hashlib.sha256(
         (objective + "|" + "|".join(subjects) + "|" + str(jurisdiction_code)).encode("utf-8")
     ).hexdigest()
@@ -86,6 +89,7 @@ def plan_request(payload: dict, *, work_order_id: str) -> dict:
     if isinstance(priority, bool) or not isinstance(priority, int) or not 0 <= priority <= 100:
         raise LibrarianRequestError("priority must be an integer from 0 to 100.")
 
+    matrix.ensure_schema()
     research = []
     for subject in subjects:
         query = f"{subject}: {objective}"
