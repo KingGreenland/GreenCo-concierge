@@ -69,6 +69,15 @@ class UniversalAILogicFrameworkTests(unittest.TestCase):
         self.assertEqual(contract["safety_role_profile"], {})
         self.assertIn("does not grant IAM permissions", contract["authority_note"])
 
+    def test_registered_agents_receive_only_their_mapped_safety_charter(self):
+        for ai_id, safety_key in framework.ROLE_SAFETY_ASSIGNMENTS.items():
+            contract = framework.build_operating_contract(ai_id)
+            self.assertEqual(
+                contract["safety_role_profile"]["mission"],
+                framework.SAFETY_ROLE_PROFILES[safety_key]["mission"],
+            )
+            self.assertIn("does not grant IAM permissions", contract["authority_note"])
+
     def test_draw_point_embeds_framework_contract(self):
         point = draw.draw_point_for("greenco-librarian")
         self.assertEqual(point["operating_contract"]["ai_id"], "greenco-librarian")
