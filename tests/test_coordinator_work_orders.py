@@ -140,6 +140,39 @@ class CoordinatorWorkerTests(unittest.TestCase):
         self.assertTrue(any("'worker_interrupted'" in sql for sql, _ in statements))
         self.assertTrue(any(args and "worker_resumed" in args for _, args in statements))
 
+    def test_live_monitor_marks_stale_prior_worker_paused(self):
+        statements = []
+        stale = [{
+            "worker_id": "old-worker",
+            "last_work_order_id": "00000000-0000-4000-8000-000000000001",
+            "last_checkpoint_at": None,
+            "last_heartbeat_at": None,
+        }]
+
+        class Cursor:
+            def fetchall(self):
+                return stale
+
+        class Connection:
+            def execute(self, sql, args=None):
+                statements.append((sql, args))
+                if "UPDATE concierge_coordinator_runtime_state" in sql:
+                    return Cursor()
+                return Cursor()
+
+        from contextlib import contextmanager
+
+        @contextmanager
+        def connection():
+            yield Connection()
+
+        with patch("coordinator_work_orders.database.connection", side_effect=connection):
+            count = PostgresWorkOrderStore().mark_stale_workers(
+                "test-service", "current-worker", stale_after_seconds=90
+            )
+        self.assertEqual(count, 1)
+        self.assertTrue(any("'worker_interrupted'" in sql for sql, _ in statements))
+
     def test_runtime_status_filters_to_requested_service(self):
         captured = {}
 
