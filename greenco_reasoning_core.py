@@ -167,6 +167,9 @@ def analyze(message: str, conversation: Any = None) -> dict:
     except Exception:
         knowledge = []
 
+    import greenco_logic_system
+    logic_blueprint = greenco_logic_system.analyze(text, conversation=context_turns)
+
     checks = [
         "The proposed steps directly address the stated goal.",
         "Every detected constraint is reflected in the approach or called out as unresolved.",
@@ -201,6 +204,7 @@ def analyze(message: str, conversation: Any = None) -> dict:
         "verification": checks,
         "knowledge_sources": knowledge,
         "knowledge_library_version": "greenco-developer-library/1.0.0",
+        "cross_sector_logic": logic_blueprint,
         "message": summary,
         "actions": [],
         "execution_performed": False,
