@@ -13,7 +13,7 @@ class FixCodingAITests(unittest.TestCase):
         self.assertTrue(result["repair_required"])
         self.assertEqual(result["findings"][0]["code"], "PYTHON_SYNTAX_ERROR")
         self.assertEqual(result["program_generation_handoff"]["recipient"], "program_creation_ai")
-        self.assertFalse(result["program_generation_handoff"]["requires_human_review"])
+        self.assertTrue(result["program_generation_handoff"]["requires_human_review"])
         self.assertTrue(result["program_generation_handoff"]["machine_validation_required"])
         self.assertEqual(result["concierge_handoff"]["payload"]["items"][0]["class"], "verification_gap")
 
@@ -24,6 +24,23 @@ class FixCodingAITests(unittest.TestCase):
         })
         self.assertTrue(any(x["code"] == "EMPTY_IMPLEMENTATION" for x in result["findings"]))
         self.assertFalse(any(x["code"] == "MISSING_FINAL_NEWLINE" for x in result["findings"]))
+
+    def test_exception_classes_with_pass_are_not_reported_as_empty_implementations(self):
+        result = fix_coding_ai.review_source({
+            "language": "python",
+            "source": "class CoordinationError(Exception):\n    pass\n",
+            "file_manifest": ["errors.py"]
+        })
+        self.assertFalse(any(x["code"] == "EMPTY_IMPLEMENTATION" for x in result["findings"]))
+
+    def test_marker_detector_ignores_its_own_pattern_and_flags_todo_comments(self):
+        source = "import re\npattern = r'\\\\b(TODO|FIXME|XXX)\\\\b'\n# TODO: replace temporary adapter\n"
+        result = fix_coding_ai.review_source({
+            "language": "python", "source": source, "file_manifest": ["review.py"]
+        })
+        markers = [x for x in result["findings"] if x["code"] == "UNRESOLVED_MARKER"]
+        self.assertEqual(len(markers), 1)
+        self.assertEqual(markers[0]["line"], 3)
 
     def test_clean_source_is_not_claimed_as_runtime_verified(self):
         result = fix_coding_ai.review_source({
