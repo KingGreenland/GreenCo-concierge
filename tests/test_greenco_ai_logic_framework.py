@@ -79,7 +79,7 @@ class UniversalAILogicFrameworkTests(unittest.TestCase):
         self.assertIn("self_grant_permissions", unknown["role_profile"]["must_not"])
 
     def test_entry_point_decorator_attaches_contract_to_structured_results(self):
-        @framework.with_operating_contract("greenco-reasoning-core")
+        @framework.with_operating_contract("greenco-reasoning-core", attach_to_result=True)
         def sample():
             return {"status": "planned"}
 
@@ -97,7 +97,8 @@ class UniversalAILogicFrameworkTests(unittest.TestCase):
             return {"status": "planned"}
 
         result = sample()
-        self.assertEqual(result["operating_contract"]["ai_id"], "greenco-reasoning-core")
+        self.assertEqual(result["status"], "planned")
+        self.assertNotIn("operating_contract", result)
         self.assertIsNone(framework.current_operating_contract())
 
     def test_entry_point_decorator_preserves_non_mapping_results(self):
