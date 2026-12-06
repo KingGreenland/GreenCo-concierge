@@ -331,7 +331,7 @@ def _stage_upgrade_research(conn, observations):
                 (proposal_id,title,domain,rationale,proposed_change,protected_areas,
                  blocked_areas,status,execution_authorized,deployment_authorized)
             VALUES (%s,%s,%s,%s,%s,%s::jsonb,%s::jsonb,
-                    'research_needed_owner_review',FALSE,FALSE)
+                    'awaiting_owner_review',FALSE,FALSE)
             ON CONFLICT (proposal_id) DO NOTHING
             RETURNING proposal_id
         """, (proposal_id, ("Evolution research: " + title)[:140], domain, rationale,
