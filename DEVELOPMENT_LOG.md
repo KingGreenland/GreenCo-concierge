@@ -906,3 +906,14 @@ This section supersedes any older status statements elsewhere in this document t
 - Disposable PostgreSQL acceptance verified the 66-book / 31,102-verse KJV import and Genesis retrieval; four official SBA/IRS sources; 38 local knowledge files indexed into 234 chunks with zero errors and zero duplicates; business and moral-guide retrieval; Librarian work-order adapter; coordinator and AI-registry PostgreSQL tests.
 - Owner-auth status reporting and setup documentation are included. Live Google OAuth remains unconfigured until the owner adds the missing Google client variables in Render.
 - No live Render database writes, deployment, public release, paid resource creation, or billing change occurred. Live matrix seeding and queue recovery remain paused pending an isolated Render database or an approved secure in-network execution path.
+
+
+### 2026-12-06 — Master Concierge dead-letter evidence review merged
+- PR #124 was squash-merged into feature/concierge-evolution-coordinator as commit 1952378bfd58c023f49eca9871eb9760113402fb. Development-branch merge only; not deployed.
+- Added a bounded, read-only recent dead-letter query to the coordinator store and authenticated admin queue-status API. It returns work-order identity, source/domain/objective, priority, attempts/max attempts, last error code, timestamps, and up to three recent runtime events.
+- Runtime event details are sanitized to status, error code, and retry delay. Raw payloads and arbitrary event details are not exposed.
+- Added a dedicated Master Oversight panel for dead-letter evidence. It is read-only and does not retry, reset, delete, or requeue any work order.
+- Added PostgreSQL integration coverage for dead-letter records, recent runtime evidence, and bounded limits, plus an API response test and Owner Console markup test.
+- Latest validation passed: 1,030 regression tests (29 skipped), Conversation-AI tests, CodeQL, 9 coordinator PostgreSQL tests, 3 AI-registry PostgreSQL tests, and the separate KJV/business/local-library/Librarian adapter acceptance.
+- Two initial PostgreSQL test-fixture failures were corrected before merge: the runtime event ID is database-generated BIGINT, and worker_id/service_id are required. The final disposable PostgreSQL acceptance passed.
+- No live Render database inspection, mutation, deployment, public release, paid resource creation, or billing change occurred. Dead-letter recovery remains a separate owner-reviewed action after the records are inspected.
