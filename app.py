@@ -10,6 +10,8 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 import database
+import orchestration
+import librarian
 import complaint_reporting
 import owner_auth
 import secrets
@@ -35,6 +37,13 @@ TERMS = """<!doctype html><html lang="en"><meta charset="utf-8"><meta name="view
 def intake_enabled():
     return (
         os.environ.get("INTAKE_ENABLED", "").strip().lower() == "true"
+        and bool(database.database_url())
+    )
+
+
+def orchestration_enabled():
+    return (
+        os.environ.get("ORCHESTRATION_ENABLED", "").strip().lower() == "true"
         and bool(database.database_url())
     )
 
@@ -131,6 +140,12 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urlparse(self.path).path.rstrip("/") or "/"
+        if path == "/huggingface":
+            self.send_response(302)
+            self.send_header("Location", "https://huggingface.co/KingGreenland")
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            return
         if path == "/api/founder/authority":
             email = self.authenticated_email()
             if not email or not owner_auth.is_founder(email):
@@ -304,6 +319,29 @@ class Handler(BaseHTTPRequestHandler):
                 self.respond(200, "text/html", page)
             except OSError:
                 self.respond(500, "text/plain", "Participation registration is unavailable")
+        elif path == "/api/admin/orchestration":
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+            elif not orchestration_enabled():
+                self.json_response(503, {"error": "Orchestration is not enabled; no tasks or workers were changed"})
+            else:
+                try:
+                    orchestration.initialize()
+                    self.json_response(200, librarian.inventory_snapshot("greenco"))
+                except Exception:
+                    self.json_response(503, {"error": "Orchestration registry is temporarily unavailable"})
+        elif re.fullmatch(r"/api/admin/orchestration/tasks/[A-Za-z0-9._:-]+/events", path):
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+            elif not orchestration_enabled():
+                self.json_response(503, {"error": "Orchestration is not enabled"})
+            else:
+                task_id = path.split("/")[-2]
+                try:
+                    orchestration.initialize()
+                    self.json_response(200, {"events": librarian.task_history(task_id, "greenco")})
+                except Exception:
+                    self.json_response(503, {"error": "Task event history is temporarily unavailable"})
         elif path == "/api/admin/auth-check":
             if not self.authorized():
                 self.json_response(401, {"error": "Administrator authentication required"})
@@ -457,7 +495,7 @@ class Handler(BaseHTTPRequestHandler):
                     "inquiry_storage": storage_ready,
                     "admin_queue": storage_ready and owner_auth.configured(),
                     "owner_authentication": owner_auth.configured(),
-                    "accounts": False, "payments": False, "transaction_billing": False, "provider_webhooks": False, "participation_registration": participation_intake_enabled(), "ai_agent_runtime": False, "program_creation_planning": True, "program_code_generation": False, "program_code_execution": False, "program_deployment": False, "ip_clearance_gate": False, "ip_clearance_database_connected": db_connected, "independent_ip_guard_token_configured": bool(independent_ip_guard_token()), "independent_ip_guard_active": False
+                    "accounts": False, "payments": False, "transaction_billing": False, "provider_webhooks": False, "participation_registration": participation_intake_enabled(), "ai_agent_runtime": False, "task_orchestration": orchestration_enabled() and db_connected, "resource_registry": orchestration_enabled() and db_connected, "worker_registry": orchestration_enabled() and db_connected, "durable_task_queue": orchestration_enabled() and db_connected, "automatic_dispatch": orchestration_enabled() and db_connected, "lease_recovery": orchestration_enabled() and db_connected, "worker_execution_adapter": False, "program_creation_planning": True, "program_code_generation": False, "program_code_execution": False, "program_deployment": False, "ip_clearance_gate": False, "ip_clearance_database_connected": db_connected, "independent_ip_guard_token_configured": bool(independent_ip_guard_token()), "independent_ip_guard_active": False
                 },
                 # These flags remain false until each payment rail is integrated,
                 # provider-approved, tested and explicitly enabled for launch.
@@ -479,6 +517,88 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlparse(self.path).path.rstrip("/")
+        if path.startswith("/api/admin/orchestration/"):
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            if not orchestration_enabled():
+                self.json_response(503, {"error": "Orchestration is not enabled; request was not accepted"})
+                return
+            payload = self.read_json(12000)
+            if not isinstance(payload, dict):
+                self.json_response(400, {"error": "Provide a valid orchestration request"})
+                return
+            try:
+                orchestration.initialize()
+                if path == "/api/admin/orchestration/resources":
+                    record = librarian.register_resource(
+                        "greenco", clean_text(payload.get("resource_kind"), 60),
+                        clean_text(payload.get("purpose"), 240),
+                        payload.get("capacity", 1), True, "internal", 0,
+                    )
+                    self.json_response(201, {"resource": record})
+                elif path == "/api/admin/orchestration/workers":
+                    record = librarian.register_worker(
+                        "greenco", clean_text(payload.get("display_name"), 100),
+                        clean_text(payload.get("role"), 80), payload.get("capabilities", []),
+                        clean_text(payload.get("resource_id"), 64) or None,
+                        payload.get("max_concurrency", 1),
+                    )
+                    self.json_response(201, {"worker": record, "execution_adapter": "not_configured"})
+                elif path == "/api/admin/orchestration/tasks":
+                    task = orchestration.create_task(
+                        "greenco", clean_text(payload.get("project_id"), 80),
+                        clean_text(payload.get("title"), 180),
+                        clean_text(payload.get("description"), 4000),
+                        payload.get("required_capabilities", []),
+                        payload.get("priority", 5), payload.get("payload", {}),
+                        payload.get("max_attempts", 3),
+                    )
+                    assigned = orchestration.dispatch_queued_tasks("greenco", limit=25)
+                    self.json_response(201, {"task": task, "dispatch": assigned,
+                                             "execution_started": False})
+                elif path == "/api/admin/orchestration/dispatch":
+                    recovered = orchestration.recover_expired_tasks("greenco")
+                    stale_workers = orchestration.monitor_stale_workers("greenco")
+                    assigned = orchestration.dispatch_queued_tasks("greenco", limit=25)
+                    orchestration.heartbeat("coordinator", "greenco", "coordinator", "healthy",
+                                             {"recovered": len(recovered), "stale_workers": len(stale_workers), "assigned": len(assigned)})
+                    self.json_response(200, {"recovered": recovered, "assigned": assigned,
+                                             "execution_started": False})
+                elif path == "/api/admin/orchestration/heartbeat":
+                    component_id = clean_text(payload.get("component_id"), 100)
+                    component_type = clean_text(payload.get("component_type"), 60)
+                    status = clean_text(payload.get("status") or "healthy", 20)
+                    if not component_id or not component_type:
+                        self.json_response(400, {"error": "Component ID and type are required"})
+                    else:
+                        librarian.record_component_heartbeat(component_id, "greenco", component_type, status,
+                                                payload.get("details", {}))
+                        self.json_response(200, {"heartbeat": "recorded"})
+                elif re.fullmatch(r"/api/admin/orchestration/tasks/[A-Za-z0-9._:-]+/claim", path):
+                    task_id = path.split("/")[-2]
+                    worker_id = clean_text(payload.get("worker_id"), 64)
+                    task = orchestration.claim_task(worker_id, task_id=task_id)
+                    if task is None or task["task_id"] != task_id:
+                        self.json_response(409, {"error": "No matching assigned task is available to this worker"})
+                    else:
+                        self.json_response(200, {"task": task, "execution_started": False})
+                elif re.fullmatch(r"/api/admin/orchestration/tasks/[A-Za-z0-9._:-]+/finish", path):
+                    task_id = path.split("/")[-2]
+                    worker_id = clean_text(payload.get("worker_id"), 64)
+                    result = orchestration.finish_task(
+                        task_id, worker_id, payload.get("result", {}),
+                        payload.get("failed") is True,
+                        clean_text(payload.get("error_code"), 80) or None,
+                    )
+                    self.json_response(200, result)
+                else:
+                    self.json_response(404, {"error": "Unknown orchestration endpoint"})
+            except orchestration.OrchestrationError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception:
+                self.json_response(503, {"error": "Orchestration request could not be completed"})
+            return
         if path == "/api/founder/override":
             email = self.authenticated_email()
             if not email or not owner_auth.is_founder(email):
@@ -933,7 +1053,33 @@ class Handler(BaseHTTPRequestHandler):
         print("%s - %s" % (self.address_string(), fmt % args))
 
 
+def run_orchestration_supervisor():
+    """Best-effort coordinator loop; routes work but never executes task payloads."""
+    while orchestration_enabled():
+        try:
+            orchestration.initialize()
+            recovered = orchestration.recover_expired_tasks("greenco")
+            stale_workers = orchestration.monitor_stale_workers("greenco")
+            assigned = orchestration.dispatch_queued_tasks("greenco", limit=25)
+            orchestration.heartbeat(
+                "coordinator", "greenco", "coordinator", "healthy",
+                {"recovered": len(recovered), "stale_workers": len(stale_workers), "assigned": len(assigned)},
+            )
+        except Exception as exc:
+            print("GreenCo orchestration supervisor cycle failed: %s" % type(exc).__name__)
+            try:
+                orchestration.heartbeat(
+                    "coordinator", "greenco", "coordinator", "degraded",
+                    {"error_type": type(exc).__name__},
+                )
+            except Exception:
+                pass
+        time.sleep(20)
+
+
 if __name__ == "__main__":
+    if orchestration_enabled():
+        threading.Thread(target=run_orchestration_supervisor, daemon=True, name="greenco-coordinator").start()
     port = int(os.environ.get("PORT", "10000"))
     server = ThreadingHTTPServer(("0.0.0.0", port), Handler)
     print("GreenCo Concierge v%s listening on port %s" % (VERSION, port))

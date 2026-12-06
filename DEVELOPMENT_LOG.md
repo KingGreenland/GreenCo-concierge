@@ -143,3 +143,53 @@ At the start of future GreenCo Concierge development sessions:
 - The public Concierge remains read-only; authentication, durable task storage, and live agent orchestration remain unimplemented.
 - Next integration requirement: obtain/attach the database's internal connection string through Render's supported service/database linking mechanism or a user-controlled secret entry, then add authenticated session handling, CSRF protection, input validation, task CRUD, audit events, and end-to-end tests before enabling writes.
 - The temporary free database must be migrated or replaced before its expiry; do not treat it as durable production storage.
+
+
+### 2026-12-06 — Adaptive resource provisioning prototype
+- Created branch `feature/governed-resource-provisioning` from `main`; no production branch or Render service was changed.
+- Added `resource_provisioner.py`: a provider-neutral planning module that prefers compatible resource reuse, checks tenant and isolation boundaries, detects duplicate request IDs, and emits approval gates for costs, providers, production changes, external exposure, destructive actions, and unsupported resource types.
+- Added `test_resource_provisioner.py` with eight unit tests and `ADAPTIVE_RESOURCE_PROVISIONING.md` describing the lifecycle, governance, and outstanding implementation gates.
+- Ran a local logic check covering seven core behaviors; all seven checks passed. This was not a run of the complete committed test file or the repository-wide regression suite. CI validation remains pending.
+- Opened draft pull request #114: https://github.com/KingGreenland/GreenCo-concierge/pull/114.
+- The prototype is planning-only: it does not create cloud resources, call Render provisioning APIs, change permissions, expose services, spend money, or authorize execution. No paid resources were created.
+- Next steps: run the committed test file and full regression suite in CI; review the draft; only then consider merge. Persistent inventory, Coordinator integration, authenticated approvals, telemetry, provider adapters, and staging provisioning remain unimplemented.
+
+### 2026-12-06 — Adaptive Librarian, Coordinator and worker orchestration milestone
+- Expanded the resource-provisioning PR with a PostgreSQL-backed registry for resources, workers, tasks, task events and component heartbeats.
+- Added `librarian.py` as the registry facade and connected Concierge registry/history endpoints through it.
+- Added `orchestration.py` with tenant-scoped task creation, capability matching, least-loaded capacity-aware dispatch, task-specific worker claims, completion/failure recording, expiring leases, bounded retry recovery, stale-worker monitoring and heartbeats.
+- Added owner-authenticated API routes for resource/worker registration, task creation, dispatch, worker claim/finish, heartbeat, registry overview and task history. Added a coordinator supervisor loop, enabled only when `ORCHESTRATION_ENABLED=true`.
+- The resource API permits only isolated, internal, zero-cost logical resources. No cloud resources, paid services, external providers, public exposure or production deployment were created or changed.
+- Added pure policy/concurrency/recovery tests in `tests/test_orchestration.py`, API security/feature-flag tests in `tests/test_app.py`, and `tests/__init__.py` so unittest discovery includes the package.
+- Updated `ADAPTIVE_RESOURCE_PROVISIONING.md` and README with scope, API contracts, boundaries and release gates.
+- **Not yet verified:** GitHub Actions has not yet returned a passing result for the latest PR head. PostgreSQL integration, multi-project DB stress, crash/restart staging tests and code execution adapters remain outstanding.
+- `ORCHESTRATION_ENABLED` remains off by default. No Render environment variables, production service, main branch, paid resource or deployment were changed. The existing free PostgreSQL expiry and migration requirement remain.
+- Next: inspect exact PR diff, wait for CI on latest head, correct any failures, and request owner review. Do not merge or deploy under this milestone.
+
+
+### 2026-12-06 — Verification and PostgreSQL integration expansion
+- Added `tests/test_orchestration_db.py` and a dedicated GitHub Actions job using disposable PostgreSQL 16. The database tests exercise schema initialization, isolated worker workspace creation, resource capacity reservation, capability-based routing, project task event history, tenant isolation, concurrent dispatch capacity, bounded lease recovery and stale-worker heartbeat recovery.
+- The PostgreSQL integration job passed on candidate commit `42b1c215`: 7 tests, all passing. The general unit/regression suite passed on candidate `341784e1`: 137 tests, all passing.
+- The first regression runs exposed stale legacy homepage/status/route assertions and a test-discovery issue. Updated tests to reflect the current GreenCo homepage and status contract, restored the Hugging Face shortcut, and marked DB-only tests to skip outside the disposable-PostgreSQL job.
+- Worker registrations now begin as `registered` with `executor_enabled=false`. The SQL dispatcher excludes them until a separately reviewed/tested execution adapter is enabled. This prevents logical worker records from being mistaken for running AI agents.
+- The latest candidate at this log update is `f7684cc4`; its general tests and PostgreSQL integration tests are running. CodeQL is also running. Do not mark the final candidate fully TESTED until those exact-head checks finish.
+- Draft PR #114 remains open and unmerged: https://github.com/KingGreenland/GreenCo-concierge/pull/114.
+- No merge, Render environment change, public deployment, paid provisioning, or external service commitment was made. `ORCHESTRATION_ENABLED` remains off by default.
+- Remaining operational work: real worker runtime and authenticated machine identity; model/tool/sandbox adapters; owner admin UI; backup/restore and migration plan before the existing free PostgreSQL database expiry; staging end-to-end and restart tests; owner release approval.
+
+
+### 2026-12-06 — Final candidate verification
+- Exact candidate commit `8e9ec244`: GitHub Actions regression suite passed — 144 discovered tests, 7 PostgreSQL-only tests skipped in the unit job as intended.
+- Exact candidate commit `8e9ec244`: disposable PostgreSQL 16 integration job passed — 7 tests, all passing.
+- Exact candidate commit `8e9ec244`: CodeQL analysis passed.
+- The PostgreSQL tests exercised actual SQL schema and transactions, including worker workspace registration, capacity reservation, capability routing, task history, tenant isolation, concurrent dispatch and capacity limits, lease retries, and worker heartbeat recovery.
+- The test results verify the development implementation, not live Render operation. No production deployment, merge, feature-flag activation, or worker execution adapter was enabled.
+- PR #114 remains draft/open/unmerged. Owner review is still required before merge or any runtime activation.
+
+
+### 2026-12-06 — Founder Safeguard established as a foundational release blocker
+- Added `FOUNDER_SAFEGUARD.md` on `feature/governed-resource-provisioning` to record the founder's final internal governance authority, anti-self-promotion rules, separation of credentials, tamper-evident audit requirements, staged emergency containment, service retirement, and customer/collaborator data-rights protections.
+- Linked the safeguard directly into `ADAPTIVE_RESOURCE_PROVISIONING.md` as a prerequisite for every future worker executor, scheduler, payment rail, autonomous deployment, and external-action integration.
+- Explicitly documented that the existing founder command endpoint only records authenticated commands; it does not yet enforce runtime shutdown or revoke credentials. This avoids representing a queued command as an operational emergency stop.
+- The safeguard is a documented architectural requirement and release blocker, not yet an operational control. Durable fail-closed enforcement, independent emergency access, adapter-level checks, staging tests, and a runbook remain future engineering work.
+- No secret/backdoor, credential, environment setting, production database, Render configuration, deployment, or destructive deletion mechanism was created or changed. No merge, public deployment, spending, or runtime activation occurred.

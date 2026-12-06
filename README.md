@@ -4,6 +4,12 @@ The controlling five-way audit rule is [MASTER_AUDIT_DISCREPANCY_RULE.md](MASTER
 
 # GreenCo Concierge
 
+## Adaptive resource registry and task orchestration (development branch)
+
+The development branch contains a PostgreSQL-backed Librarian registry and Coordinator task-routing foundation. It records isolated logical resources, specialist worker roles/capabilities, project tasks, task event history and runtime heartbeats. The Coordinator matches queued tasks to active workers by tenant, required capabilities and available concurrency, and uses expiring leases with bounded recovery. Owner-authenticated routes are documented in [ADAPTIVE_RESOURCE_PROVISIONING.md](ADAPTIVE_RESOURCE_PROVISIONING.md).
+
+**Important status:** this is development-branch code only. `ORCHESTRATION_ENABLED` defaults to off; the public deployment and environment variables have not been changed. Logical worker registrations do not execute AI or customer code: model/tool/sandbox adapters and machine-to-machine worker authentication are not connected. No paid resources are created, and the initial $300 capital ceiling remains subject to explicit owner approval.
+
 A responsive business website and staged concierge application foundation.
 
 ## Run locally

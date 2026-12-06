@@ -24,3 +24,33 @@ jobs:
         run: pip install -r requirements.txt
       - name: Run regression tests
         run: python -m unittest -v
+
+  orchestration-integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: greenco
+          POSTGRES_PASSWORD: greenco-test
+          POSTGRES_DB: greenco_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U greenco -d greenco_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://greenco:greenco-test@localhost:5432/greenco_test
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Run PostgreSQL orchestration integration tests
+        run: python -m unittest -v tests.test_orchestration_db
