@@ -89,7 +89,7 @@ class UniversalAILogicFrameworkTests(unittest.TestCase):
         self.assertIn("direct emergency command channel", mode["activation"])
         self.assertIn("bypass all routine work-order protocols", mode["clearance_model"]["no_delay_rule"])
         self.assertIn("do not create routine parent/child work orders", " ".join(mode["execution_rules"]))
-        self.assertIn("without routine PRWO", mode["clearance_model"]["no_delay_rule"])
+        self.assertIn("without PRWO", mode["clearance_model"]["no_delay_rule"])
         self.assertEqual(set(mode["parallel_roles"]), {"concierge", "programmer", "coder", "librarian", "operations", "qa", "evolver"})
         self.assertTrue(mode["hard_boundaries"])
         self.assertTrue(mode["stand_down"])
