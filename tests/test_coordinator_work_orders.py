@@ -529,5 +529,50 @@ class CoordinatorWorkerTests(unittest.TestCase):
         enqueue.assert_not_called()
 
 
+    def test_dispatch_mirrors_assignment_and_result_to_the_specialists_own_work_table(self):
+        class WorkTableStore:
+            def __init__(self):
+                self.events = []
+
+            def record_assignment(self, ai_id, item):
+                self.events.append(("assigned", ai_id, item["work_order_id"]))
+
+            def mark_started(self, ai_id, work_order_id, attempts):
+                self.events.append(("started", ai_id, work_order_id))
+                return True
+
+            def record_result(self, ai_id, work_order_id, result):
+                self.events.append(("result", ai_id, work_order_id))
+                return True
+
+            def mark_completed(self, ai_id, work_order_id):
+                self.events.append(("completed", ai_id, work_order_id))
+                return True
+
+            def mark_failure(self, ai_id, work_order_id, status, error_code):
+                self.events.append(("failed", ai_id, work_order_id, status))
+
+        row = job(
+            70, 1, domain="knowledge",
+            required_capabilities=["knowledge_matrix_index", "knowledge_retrieval", "research_task_intake"],
+        )
+        row["payload"]["ai_id"] = "greenco-librarian"
+        table = WorkTableStore()
+        worker = CoordinatorWorker(
+            store=MemoryStore([row]),
+            adapters={"knowledge": lambda item: {
+                "verified": True, "completion_kind": "test_complete",
+                "evidence_ref": "test://librarian-work-table",
+            }},
+            work_table_store=table,
+        )
+        result = worker.run_once()
+        self.assertEqual(result["completed"], 1)
+        self.assertEqual([event[0] for event in table.events],
+                         ["assigned", "started", "result", "completed"])
+        self.assertTrue(all(event[1] == "greenco-librarian" for event in table.events))
+
+
+
 if __name__ == "__main__":
     unittest.main()
