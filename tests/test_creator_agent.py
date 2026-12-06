@@ -110,7 +110,7 @@ class CreatorAgentTests(unittest.TestCase):
 
     def test_new_creator_packages_inherit_universal_and_specialist_logic(self):
         plan = creator_agent.create_creator_plan(self.base(mode="workflow_automation"))
-        self.assertEqual(plan.operating_contract["framework_version"], "greenco-universal-ai-logic/1.1.0")
+        self.assertEqual(plan.operating_contract["framework_version"], "greenco-universal-ai-logic/1.2.0")
         self.assertEqual(len(plan.operating_contract["universal_stages"]), 12)
         self.assertEqual(set(plan.specialist_contracts), set(plan.recommended_agents))
         for specialist, contract in plan.specialist_contracts.items():
