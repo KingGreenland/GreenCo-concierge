@@ -9,7 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 
-VERSION = "greenco-master-control/0.1.0"
+VERSION = "greenco-master-control/0.2.0"
 
 from greenco_ai_self_reporting import track_activity
 
@@ -23,12 +23,12 @@ def self_report():
         implementation_state="partially_functional",
         current_location="greenco_master_control.py",
         current_activity="Loaded in the parent Concierge process; waiting for an invocation. This is not an independent worker.",
-        evolution_notes="Creates advisory coordination packets and preserves master authority; specialist execution remains disabled.",
+        evolution_notes="Reviews Evolution findings and routes bounded internal diagnostics and research through allowlisted adapters; source edits, permissions, deployment, spending and external actions remain approval-gated.",
         evidence="Module import and self-report hook in feature branch feature/concierge-evolution-coordinator",
         registration={
             "ai_id": "greenco-master-control", "name": "GreenCo Master Control",
-            "role": "Master Concierge coordination packet and authority-boundary layer", "working_as": "Builds advisory coordination packets for the Master Concierge while preserving its final response authority and preventing unauthorized execution.",
-            "domain": "operations", "version": "greenco-master-control/0.1.0",
+            "role": "Master Concierge coordination packet and authority-boundary layer", "working_as": "Builds advisory coordination packets, reviews Evolution findings, and issues bounded internal specialist work orders while preserving Master Concierge authority.",
+            "domain": "operations", "version": "greenco-master-control/0.2.0",
             "module_ref": "greenco_master_control.py", "capabilities": ["master_coordination","authority_boundaries","degraded_fallback"],
         },
     )
@@ -206,7 +206,7 @@ def review_evolution_handoff(packet: dict) -> dict:
     "greenco-master-control",
     registration={
         "ai_id": "greenco-master-control", "name": "GreenCo Master Control",
-        "role": "Master Concierge coordination packet and authority-boundary layer", "working_as": "Builds advisory coordination packets for the Master Concierge while preserving its final response authority and preventing unauthorized execution.",
+        "role": "Master Concierge coordination packet and authority-boundary layer", "working_as": "Builds advisory coordination packets, reviews Evolution findings, and issues bounded internal specialist work orders while preserving Master Concierge authority.",
         "domain": "operations", "version": "greenco-master-control/0.1.0",
         "module_ref": "greenco_master_control.py", "capabilities": ["master_coordination","authority_boundaries","degraded_fallback"],
     },
