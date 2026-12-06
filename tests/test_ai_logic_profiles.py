@@ -14,6 +14,9 @@ class AILogicProfileTests(unittest.TestCase):
             ("greenco-program-evolution-ai", "Evolution scheduler", "operations", "evolution"),
             ("greenco-concierge-evolution-test", "Isolated test service", "testing", "testing"),
             ("greenco-fix-coding-ai", "Software repair", "software", "coding"),
+            ("greenco-program-creation-ai", "Program Creation source generator", "software", "program_creation"),
+            ("greenco-creator-agent", "Creator Agent", "creator", "creator"),
+            ("greenco-video-evolution-ai", "Video production planner", "video", "video"),
             ("greenco-librarian", "Knowledge retrieval", "knowledge", "knowledge"),
             ("greenco-test-ai", "QA test engine", "quality", "testing"),
         ]
