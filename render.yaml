@@ -11,10 +11,17 @@ services:
     autoDeployTrigger: off
     healthCheckPath: /health
     envVars:
+      # Never auto-link the development service to the protected shared database.
+      # Supply the connection string and exact new Postgres resource ID only after
+      # the isolated development database has been provisioned and verified.
       - key: DATABASE_URL
-        fromDatabase:
-          name: greenco-concierge-db
-          property: connectionString
+        sync: false
+      - key: GREENCO_DEV_DATABASE_ISOLATED_REQUIRED
+        value: "true"
+      - key: GREENCO_DEV_DATABASE_EXPECTED_ID
+        sync: false
+      - key: GREENCO_DEV_DATABASE_FORBIDDEN_ID
+        value: "dpg-dc8464h5efls73a8u210-a"
 
 databases:
   - name: greenco-concierge-db
