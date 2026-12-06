@@ -286,7 +286,50 @@ SCHEMA_STATEMENTS = (
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
     """,
-    "CREATE INDEX IF NOT EXISTS founder_authority_events_created_idx ON founder_authority_events (created_at DESC)"
+    "CREATE INDEX IF NOT EXISTS founder_authority_events_created_idx ON founder_authority_events (created_at DESC)",
+    """
+    CREATE TABLE IF NOT EXISTS specialist_registry (
+        specialist_id VARCHAR(80) PRIMARY KEY,
+        primary_specialty VARCHAR(80) NOT NULL,
+        evolved_version VARCHAR(120) NOT NULL,
+        capability_ids JSONB NOT NULL DEFAULT '[]'::jsonb,
+        protected_policy_version VARCHAR(80) NOT NULL DEFAULT '1',
+        lifecycle_status VARCHAR(16) NOT NULL DEFAULT 'active'
+            CHECK (lifecycle_status IN ('active', 'standby', 'disabled')),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS librarian_capability_packages (
+        id BIGSERIAL PRIMARY KEY,
+        package_id VARCHAR(100) NOT NULL,
+        version VARCHAR(80) NOT NULL,
+        specialty VARCHAR(80) NOT NULL,
+        package_json JSONB NOT NULL,
+        package_sha256 CHAR(64) NOT NULL,
+        approval_status VARCHAR(16) NOT NULL DEFAULT 'pending'
+            CHECK (approval_status IN ('pending', 'approved', 'rejected')),
+        approved_by VARCHAR(180),
+        approved_at TIMESTAMPTZ,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        UNIQUE (package_id, version)
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS cross_specialization_candidates (
+        id BIGSERIAL PRIMARY KEY,
+        specialist_id VARCHAR(80) NOT NULL REFERENCES specialist_registry(specialist_id) ON DELETE RESTRICT,
+        package_id VARCHAR(100) NOT NULL,
+        package_version VARCHAR(80) NOT NULL,
+        package_sha256 CHAR(64) NOT NULL,
+        baseline_evolved_version VARCHAR(120) NOT NULL,
+        candidate_json JSONB NOT NULL,
+        candidate_status VARCHAR(24) NOT NULL DEFAULT 'validated_candidate'
+            CHECK (candidate_status IN ('validated_candidate', 'rejected', 'promoted', 'rolled_back')),
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+    """,
+    "CREATE INDEX IF NOT EXISTS cross_specialization_candidates_specialist_idx ON cross_specialization_candidates (specialist_id, created_at DESC)"
 )
 
 
