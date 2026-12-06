@@ -82,18 +82,18 @@ class ProgramCreationAITests(unittest.TestCase):
             "status": "static_review_passed", "repair_required": False,
             "findings": [], "validation_level": "parser_validated",
         }
-        with patch("model_gateway.generate_source", return_value=generated) as provider, \\
-             patch("fix_coding_ai.review_source", return_value=reviewed) as coding:
-            result = generate_program_source({
-                "title": "Safe tool",
-                "description": "Create a small safe Python helper.",
-                "category": "custom",
-                "language": "python",
-                "data_sensitivity": "public",
-                "provider_processing_approved": True,
-                "model_usage_cost_approved": True,
-                "constraints": ["Use standard library"],
-            })
+        with patch("model_gateway.generate_source", return_value=generated) as provider:
+            with patch("fix_coding_ai.review_source", return_value=reviewed) as coding:
+                result = generate_program_source({
+                    "title": "Safe tool",
+                    "description": "Create a small safe Python helper.",
+                    "category": "custom",
+                    "language": "python",
+                    "data_sensitivity": "public",
+                    "provider_processing_approved": True,
+                    "model_usage_cost_approved": True,
+                    "constraints": ["Use standard library"],
+                })
         provider.assert_called_once()
         self.assertTrue(provider.call_args.args[0]["provider_processing_approved"])
         self.assertTrue(provider.call_args.args[0]["model_usage_cost_approved"])
