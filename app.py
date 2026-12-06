@@ -1709,7 +1709,9 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(400, {"error": "A work_order_id is required"})
                 return
             try:
-                approved = coordinator_work_orders.PostgresWorkOrderStore().approve(payload["work_order_id"])
+                approved = coordinator_work_orders.PostgresWorkOrderStore().approve(
+                    payload["work_order_id"], approved_by=self.authenticated_email()
+                )
                 if not approved:
                     self.json_response(404, {"error": "No approval-blocked work order matched that ID"})
                 else:
