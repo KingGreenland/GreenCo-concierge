@@ -6,7 +6,7 @@ import greenco_ai_knowledge_draw_points as draw
 
 class UniversalAILogicFrameworkTests(unittest.TestCase):
     def test_all_registered_agents_receive_universal_and_role_specific_contracts(self):
-        self.assertEqual(set(draw.AGENT_DRAW_POINTS), set(framework.ROLE_PROFILES))
+        self.assertTrue(set(draw.AGENT_DRAW_POINTS).issubset(set(framework.ROLE_PROFILES)))
         for ai_id in draw.AGENT_DRAW_POINTS:
             contract = framework.build_operating_contract(ai_id)
             self.assertEqual(contract["framework_version"], framework.VERSION)
@@ -19,6 +19,19 @@ class UniversalAILogicFrameworkTests(unittest.TestCase):
                 self.assertTrue(contract["safety_role_profile"]["stop_conditions"])
             else:
                 self.assertEqual(contract["safety_role_profile"], {})
+
+    def test_created_specialist_packages_have_dedicated_role_profiles(self):
+        expected = {
+            "greenco-business-operations-ai", "greenco-game-creation-ai",
+            "greenco-language-ai", "greenco-video-worker",
+            "greenco-programmer", "greenco-coder",
+        }
+        self.assertTrue(expected.issubset(set(framework.ROLE_PROFILES)))
+        for ai_id in expected:
+            contract = framework.build_operating_contract(ai_id)
+            self.assertEqual(contract["registration_scope"], "registered_role")
+            self.assertTrue(contract["role_profile"]["mission"])
+            self.assertTrue(contract["role_profile"]["must_not"])
 
     def test_unknown_dynamic_role_gets_constrained_generic_profile(self):
         contract = framework.build_operating_contract(
