@@ -2,6 +2,7 @@ import json
 import http.client
 import threading
 import unittest
+from unittest.mock import patch
 from http.server import ThreadingHTTPServer
 from urllib.request import urlopen
 from urllib.error import HTTPError
@@ -98,6 +99,21 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertIn('id="import"', page)
         self.assertIn("GreenCoConciergeCharacter", page)
         self.assertIn("text/html", headers.get("Content-Type", ""))
+
+    def test_orchestration_is_disabled_by_default(self):
+        with patch.dict("os.environ", {"ORCHESTRATION_ENABLED": "false"}):
+            status, _, body = self.get("/api/status")
+        data = json.loads(body)
+        self.assertEqual(status, 200)
+        self.assertFalse(data["capabilities"]["task_orchestration"])
+        self.assertFalse(data["capabilities"]["resource_registry"])
+        self.assertFalse(data["capabilities"]["worker_registry"])
+        self.assertFalse(data["capabilities"]["automatic_dispatch"])
+
+    def test_orchestration_registry_requires_owner_authentication(self):
+        with self.assertRaises(HTTPError) as error:
+            urlopen(self.base_url + "/api/admin/orchestration", timeout=3)
+        self.assertEqual(error.exception.code, 401)
 
     def test_unknown_route_returns_404(self):
         with self.assertRaises(HTTPError) as error:
