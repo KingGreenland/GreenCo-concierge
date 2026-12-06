@@ -440,7 +440,7 @@ class ConciergeCoordinationAITests(unittest.TestCase):
             )
         self.assertTrue(result["recorded"])
         self.assertEqual(result["outcome"], "completed")
-        self.assertEqual(result["operating_contract"]["ai_id"], "greenco-coordination-ai")
+        self.assertEqual(result, expected)
         finish.assert_called_once()
         with self.assertRaises(CoordinationError):
             release_workload("not-a-uuid")
