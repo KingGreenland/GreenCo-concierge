@@ -39,19 +39,26 @@ class EvolutionCampaignTests(unittest.TestCase):
         self.assertEqual(result["eligible_ai_count"], 2)
         self.assertEqual(result["processed_this_cycle"], 1)
         self.assertEqual(result["remaining_count"], 1)
-        self.assertEqual(len(self.queued), 1)
-        self.assertEqual(self.queued[0]["source"], "specialist_module")
-        self.assertEqual(self.queued[0]["priority"], 88)
-        self.assertFalse(self.queued[0]["requires_approval"])
-        self.assertIn("acceptance tests", self.queued[0]["objective"])
-        self.assertTrue(self.queued[0]["idempotency_key"].startswith("ai-evolution-curriculum:v2:"))
+        speech = [x for x in self.queued if x["idempotency_key"].startswith("ai-speech-communication:v1:")]
+        general = next(x for x in self.queued if x["idempotency_key"].startswith("ai-evolution-curriculum:v2:"))
+        self.assertEqual(len(self.queued), 3)
+        self.assertEqual(len(speech), 2)  # all eligible AIs, independent of the one-AI source-review batch
+        self.assertTrue(all(x["priority"] == 96 for x in speech))
+        self.assertTrue(all("spoken input" in x["objective"] and "spoken responses" in x["objective"] for x in speech))
+        self.assertTrue(all(not x["requires_approval"] for x in speech))
+        self.assertEqual(general["source"], "specialist_module")
+        self.assertEqual(general["priority"], 88)
+        self.assertFalse(general["requires_approval"])
+        self.assertIn("acceptance tests", general["objective"])
+        self.assertTrue(general["idempotency_key"].startswith("ai-evolution-curriculum:v2:"))
 
     def test_successive_cycles_advance_through_registered_ai_directory(self):
         rows = self.rows[:2]
         registry = types.SimpleNamespace(list_ais=lambda limit: rows)
         assigned = []
         def submit_request(**kwargs):
-            assigned.append(kwargs["objective"].split("registered AI ", 1)[1].split(".", 1)[0])
+            if kwargs["idempotency_key"].startswith("ai-evolution-curriculum:v2:"):
+                assigned.append(kwargs["objective"].split("registered AI ", 1)[1].split(".", 1)[0])
             return {"status": "queued"}
         librarian = types.SimpleNamespace(submit_request=submit_request)
         with patch.dict("sys.modules", {
@@ -63,6 +70,27 @@ class EvolutionCampaignTests(unittest.TestCase):
         self.assertEqual(first["results"][0]["ai"]["ai_id"], "ai-alpha")
         self.assertEqual(second["results"][0]["ai"]["ai_id"], "ai-beta")
         self.assertEqual(len(assigned), 2)
+
+
+    def test_speech_curriculum_covers_every_eligible_ai_even_when_batch_is_bounded(self):
+        registry = types.SimpleNamespace(list_ais=lambda limit: self.rows)
+        def submit_request(**kwargs):
+            self.queued.append(kwargs)
+            return {"status": "queued", "work_order_id": "speech-" + kwargs["idempotency_key"][-8:]}
+        librarian = types.SimpleNamespace(submit_request=submit_request)
+        with patch.dict("sys.modules", {
+            "greenco_ai_registry": registry,
+            "librarian_orchestrator": librarian,
+        }), patch.object(campaign, "_next_batch_offset", return_value=0):
+            result = campaign.run_campaign_cycle(limit=1)
+        speech = [x for x in self.queued if x["idempotency_key"].startswith("ai-speech-communication:v1:")]
+        self.assertEqual({x["ai_id"] for x in result["speech_communication_track"]}, {"ai-alpha", "ai-beta"})
+        self.assertEqual(len(speech), 2)
+        self.assertTrue(all(len(x["subjects"]) <= 40 for x in speech))
+        self.assertTrue(all("microphone permission" in x["subjects"][0] for x in speech))
+        self.assertTrue(all("verified speaker consent" in x["objective"] for x in speech))
+        self.assertIn("speech_communication_track", result)
+        self.assertIn("not proof of speech capability", result["speech_communication_policy"])
 
     def test_rejects_unbounded_batch_size(self):
         with self.assertRaises(ValueError):
