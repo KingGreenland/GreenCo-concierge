@@ -49,6 +49,36 @@ class GreenCoAIRegistryPostgresTests(unittest.TestCase):
         self.assertEqual(current["working_as"], "Tests durable AI self-report communication with PostgreSQL.")
         self.assertTrue(any(event["event_type"] == "self_report" for event in events))
 
+    def test_find_me_heartbeat_round_trip_is_discoverable(self):
+        registry.record_heartbeat(
+            self.ai_id,
+            note="disposable find-me heartbeat integration test",
+            presence={
+                "service_id": "disposable-test-service",
+                "current_location": "greenco_librarian / test runtime",
+                "current_activity": "Available for a bounded test assignment",
+                "active_work_order_id": "none",
+                "capabilities": ["knowledge_retrieval"],
+                "availability": "available",
+                "evolution_state": "evolving",
+            },
+        )
+        discovered = registry.discover_ais(stale_after_seconds=300, limit=200)
+        item = next(entry for entry in discovered if entry["ai_id"] == self.ai_id)
+        self.assertTrue(item["signal_fresh"])
+        self.assertEqual(
+            item["current_status"]["presence"]["current_location"],
+            "greenco_librarian / test runtime",
+        )
+        self.assertEqual(
+            item["current_status"]["presence"]["active_work_order_id"],
+            "none",
+        )
+        self.assertEqual(
+            item["current_status"]["presence"]["availability"],
+            "available",
+        )
+
     def test_schema_migrates_legacy_event_constraint_to_allow_self_reports(self):
         with database.connection() as conn:
             conn.execute("DELETE FROM greenco_ai_registry_events WHERE event_type='self_report'")
