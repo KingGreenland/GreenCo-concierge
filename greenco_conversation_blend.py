@@ -86,6 +86,7 @@ def enrich(*, message: str, conversation: Any, response: dict) -> dict:
     unavailable_layers = ["general_purpose_language_model", "persistent_memory"]
     knowledge = []
     reasoning = None
+    knowledge_result = None
     knowledge_backend = "none"
     database_configured = False
     knowledge_state = "not_requested"
@@ -128,7 +129,8 @@ def enrich(*, message: str, conversation: Any, response: dict) -> dict:
         try:
             import greenco_reasoning_core
             candidate = greenco_reasoning_core.analyze(
-                message[:MAX_QUERY_CHARS], conversation=conversation
+                message[:MAX_QUERY_CHARS], conversation=conversation,
+                knowledge_context=knowledge_result,
             )
             if candidate.get("status") == "reasoned":
                 reasoning = {
