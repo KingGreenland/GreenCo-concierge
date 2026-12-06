@@ -42,6 +42,28 @@ class UniversalAILogicFrameworkTests(unittest.TestCase):
         self.assertEqual(contract["role_profile"]["role"], "Temporary Research Worker")
         self.assertIn("self_grant_permissions", contract["role_profile"]["must_not"])
 
+    def test_new_dynamic_packages_get_role_specific_profiles_without_registry_identity(self):
+        coder = framework.build_operating_contract(
+            "greenco-dynamic-coder-42", role_name="Coder"
+        )
+        self.assertEqual(coder["registration_scope"], "generic_specialist_fallback")
+        self.assertIn("implementation specialist", coder["role_profile"]["role"])
+        self.assertIn("unit_tests", coder["role_profile"]["focus"])
+        self.assertIn("change_protected_branch_without_approval", coder["role_profile"]["must_not"])
+
+        program_creator = framework.build_operating_contract(
+            "greenco-dynamic-program-creator-42", role_name="Program Creation AI"
+        )
+        self.assertEqual(program_creator["registration_scope"], "generic_specialist_fallback")
+        self.assertIn("application design", program_creator["role_profile"]["role"])
+        self.assertIn("architecture", program_creator["role_profile"]["focus"])
+
+        unknown = framework.build_operating_contract(
+            "greenco-dynamic-research-42", role_name="Temporary Research Worker"
+        )
+        self.assertEqual(unknown["role_profile"]["role"], "Temporary Research Worker")
+        self.assertIn("self_grant_permissions", unknown["role_profile"]["must_not"])
+
     def test_entry_point_decorator_attaches_contract_to_structured_results(self):
         @framework.with_operating_contract("greenco-reasoning-core")
         def sample():
