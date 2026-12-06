@@ -35,6 +35,7 @@ class AIPresenceAndLifecycleTests(unittest.TestCase):
         self.assertIn("ai.current_status->>'evolution_state' = 'evolved'", source)
         self.assertIn("ai.ai_id = 'greenco-program-evolution-ai'", source)
         self.assertIn("active.status = 'processing'", source)
+        self.assertIn("def active_work_order_for_ai", source)
         self.assertIn("active.payload->>'ai_id' = q.payload->>'ai_id'", source)
         self.assertIn("pg_advisory_xact_lock", source)
 
