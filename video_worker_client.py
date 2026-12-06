@@ -5,6 +5,8 @@ secret are server-side environment variables. The adapter fails closed if absent
 """
 from __future__ import annotations
 
+import greenco_ai_logic_framework
+
 import hashlib
 import hmac
 import json
@@ -23,7 +25,6 @@ def _signature(secret: str, timestamp: str, body: bytes) -> str:
                     hashlib.sha256).hexdigest()
 
 
-import greenco_ai_logic_framework
 
 @greenco_ai_logic_framework.with_operating_contract("greenco-video-evolution-ai")
 def dispatch_video_job(job: dict) -> dict:
