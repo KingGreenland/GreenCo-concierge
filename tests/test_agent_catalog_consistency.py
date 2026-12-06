@@ -8,7 +8,7 @@ import greenco_ai_registry
 class AgentCatalogConsistencyTests(unittest.TestCase):
     def test_every_registered_core_agent_has_a_logic_profile_and_knowledge_draw_point(self):
         agents = greenco_ai_registry.CORE_AI_COMPONENTS
-        self.assertEqual(len(agents), 13)
+        self.assertEqual(len(agents), 15)
         seen = set()
         for agent in agents:
             ai_id = agent["ai_id"]
