@@ -260,7 +260,7 @@ def run_campaign_cycle(*, limit: int = MAX_AIS_PER_CYCLE) -> dict:
                 requested_by=AI_ID,
                 priority=98,
                 source="specialist_module",
-                idempotency_key="conversation-language-expansion:v1:greenco-conversation-ai",
+                idempotency_key="conversation-language-expansion:v2:greenco-conversation-ai",
                 requires_approval=False,
             )
     except Exception as exc:
@@ -319,7 +319,7 @@ def run_campaign_cycle(*, limit: int = MAX_AIS_PER_CYCLE) -> dict:
             "instructions. No source edits, permission changes, deployment, spending, or external "
             "actions are authorized by this assignment."
         )
-        key = "ai-evolution-curriculum:v1:" + hashlib.sha256(ai_id.encode("utf-8")).hexdigest()
+        key = "ai-evolution-curriculum:v2:" + hashlib.sha256(ai_id.encode("utf-8")).hexdigest()
         source_review = _inspect_ai_source(ai)
         try:
             import greenco_ai_logic_profiles
