@@ -8,7 +8,7 @@ from __future__ import annotations
 from pathlib import Path
 import re
 
-VERSION = "greenco-knowledge-retrieval/0.1.0"
+VERSION = "greenco-knowledge-retrieval/0.2.0"
 ROOT = Path(__file__).resolve().parent
 KNOWLEDGE_DIR = ROOT / "knowledge" / "developer"
 TOKEN_RE = re.compile(r"[a-z0-9_+#.-]+", re.I)
@@ -53,7 +53,8 @@ def search(query: str, *, limit: int = 3, max_chars: int = 900) -> list[dict]:
         score += len(matched) * 1.5
         # A precise title/path match should outrank broad cross-domain documents.
         metadata_terms = set(_tokens(doc["title"] + " " + doc["path"]))
-        score += len(terms.intersection(metadata_terms)) * 3.0
+        # Strongly favor a domain-specific title/path over broad cross-domain references.
+        score += len(terms.intersection(metadata_terms)) * 8.0
         lines = doc["body"].splitlines()
         best_index = 0
         best_line_score = -1

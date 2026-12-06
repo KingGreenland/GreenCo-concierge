@@ -1,3 +1,4 @@
+# Retrieval relevance regression included in subject-by-subject matrix acceptance.
 # Matrix subject tests run on this development branch; public deployment remains disabled.
 # Knowledge Matrix subject acceptance is included in this development-branch suite.
 name: GreenCo Concierge security and regression tests

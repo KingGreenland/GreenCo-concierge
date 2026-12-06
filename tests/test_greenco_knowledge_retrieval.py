@@ -14,7 +14,7 @@ class DeveloperKnowledgeTests(unittest.TestCase):
         self.assertTrue(results)
         self.assertIn("source", results[0])
         self.assertIn("excerpt", results[0])
-        self.assertTrue(any("security" in item["source"] for item in results))
+        self.assertIn("knowledge/developer/web-api-security.md", [item["source"] for item in results])
 
     def test_search_is_bounded_and_handles_bad_input(self):
         self.assertEqual(retrieval.search(""), [])
@@ -30,6 +30,12 @@ class DeveloperKnowledgeTests(unittest.TestCase):
     def test_irrelevant_query_does_not_invent_a_reference(self):
         results = retrieval.search("quasar spectroscopy redshift")
         self.assertEqual(results, [])
+
+
+    def test_domain_specific_document_outranks_broad_cross_domain_guide(self):
+        results = retrieval.search("Python API authentication authorization security", limit=5)
+        paths = [item["source"] for item in results]
+        self.assertIn("knowledge/developer/web-api-security.md", paths)
 
 
 if __name__ == "__main__":
