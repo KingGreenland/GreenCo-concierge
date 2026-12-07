@@ -201,7 +201,7 @@ def submit_research_candidate(*, url: str, requested_by: str = "greenco-program-
     return coordinator_work_orders.enqueue_work_order(
         source="specialist_module",
         domain="knowledge",
-        objective="Librarian: fetch allowlisted research candidate for Evolver review",
+        objective="Librarian: register allowlisted source metadata candidate for review; no network fetch",
         priority=priority,
         idempotency_key="librarian-research-candidate:" + hashlib.sha256(url.encode()).hexdigest(),
         required_capabilities=LIBRARIAN_CAPABILITIES,
@@ -281,7 +281,7 @@ def build_worker_adapter():
             )
             return {
                 "verified": True,
-                "completion_kind": "librarian_research_candidate",
+                "completion_kind": "librarian_source_candidate_registered",
                 "result": result,
                 "evidence_ref": "librarian-research-candidate:" + job["work_order_id"],
             }
