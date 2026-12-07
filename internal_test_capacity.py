@@ -45,6 +45,7 @@ def run_local_capacity_smoke(*, owner_approved: bool,
     cpu_before = usage_before.ru_utime + usage_before.ru_stime
     latencies = []
     statuses = []
+    attempts = 0
     errors = []
 
     for _ in range(MAX_REQUESTS):
@@ -55,6 +56,7 @@ def run_local_capacity_smoke(*, owner_approved: bool,
         try:
             connection = connection_factory("127.0.0.1", port, timeout=REQUEST_TIMEOUT_SECONDS)
             request_started = clock()
+            attempts += 1
             connection.request("GET", "/health", headers={"Connection": "close"})
             response = connection.getresponse()
             response.read(4096)
@@ -92,7 +94,7 @@ def run_local_capacity_smoke(*, owner_approved: bool,
         "target": "127.0.0.1",
         "port": port,
         "path": "/health",
-        "requests_sent": len(statuses),
+        "requests_sent": attempts,
         "responses": statuses,
         "latencies_seconds": latencies,
         "total_elapsed_seconds": round(elapsed_total, 4),
