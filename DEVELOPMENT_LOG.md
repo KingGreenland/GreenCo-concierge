@@ -999,3 +999,13 @@ This section supersedes any older status statements elsewhere in this document t
 - Added an HTTP regression test asserting HEAD / returns 200, no response body, and a nonzero content length.
 - The code checkpoint for this correction is `e5462ac6d6a087e673e21dc015550b6ceadf5df2`. CI verification for this additional correction is pending.
 - This change does not alter application data, database schema, service capacity, or production configuration.
+
+
+### 2026-12-07 — Apply build and commercial rules to customer program creation
+- Extended `program_creation_ai.create_program_plan` and reviewable source-generation results to carry the same `greenco-adjacent-build-v1` requirements used by specialist worker contracts.
+- Program plans now expose the agreed commercial direction: **no customer upfront program-creation fee** and **5% (500 basis points) participation on eligible settled revenue attributable to a GreenCo-created or materially adapted program**.
+- Collection remains disabled. The plan explicitly requires accepted written terms, provider-supported transaction attribution and signed webhooks, refund/dispute/reconciliation handling, legal/tax/accounting review, and explicit owner activation approval before any collection.
+- Model-provider processing remains a separate per-request cost approval gate; the customer commercial policy does not silently pass model costs through as an upfront customer fee.
+- Added regression tests for adjacent-build propagation, zero upfront creation fee, 500-basis-point policy, and disabled collection in both planning and source-generation result contracts.
+- These fields describe policy and workflow gates; they do not activate Stripe, billing, webhooks, payouts, model usage, code execution or deployment.
+- Code checkpoint for this extension: `e74e2086b11f08a1a4f630f2e724bd52e794f677`. Exact-head CI and test deployment verification are pending.
