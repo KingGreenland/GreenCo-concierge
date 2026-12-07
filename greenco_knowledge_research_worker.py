@@ -6,12 +6,14 @@ when the local matrix has no evidence. Transient errors receive bounded retries.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import threading
 
 import database
 import greenco_knowledge_matrix as matrix
+import greenco_operational_log as operational_log
 
 BATCH_SIZE = 1
 POLL_SECONDS = 60
@@ -64,6 +66,15 @@ def process_one_task() -> dict:
         return {"processed": False, "reason": "queue_empty"}
 
     task = dict(row)
+    operational_log.record_event(
+        "greenco-librarian-research-worker", "research_task.claimed",
+        metadata={
+            "task_id": task["task_id"],
+            "attempt_count": task.get("attempt_count", 1),
+            "requested_by": task.get("requested_by"),
+            "query_sha256": hashlib.sha256(task["query_text"].encode("utf-8")).hexdigest(),
+        },
+    )
     try:
         evidence = matrix.search(
             task["query_text"], limit=5,
@@ -117,6 +128,13 @@ def process_one_task() -> dict:
                     }),
                 ),
             )
+        operational_log.record_event(
+            "greenco-librarian-research-worker", "research_task.triaged",
+            severity="info" if status == "awaiting_review" else "warning",
+            metadata={"task_id": task["task_id"], "status": status,
+                      "evidence_count": len(evidence_refs),
+                      "attempt_count": task.get("attempt_count", 1)},
+        )
         return {
             "processed": True, "task_id": task["task_id"],
             "status": status, "evidence_count": len(evidence_refs),
@@ -125,6 +143,12 @@ def process_one_task() -> dict:
     except Exception as exc:
         error_code = type(exc).__name__[:80]
         terminal = task.get("attempt_count", 1) >= MAX_ATTEMPTS
+        operational_log.record_error(
+            "greenco-librarian-research-worker", "process_one_task", exc,
+            severity="error",
+            metadata={"task_id": task["task_id"], "terminal": terminal,
+                      "attempt_count": task.get("attempt_count", 1)},
+        )
         with database.connection() as conn:
             conn.execute(
                 """
@@ -179,6 +203,10 @@ def start() -> dict:
             target=worker_loop, name="greenco-knowledge-research-worker", daemon=True
         )
         _worker_thread.start()
+    operational_log.record_startup(
+        "greenco-librarian-research-worker", version="greenco-knowledge-research-worker/1.0",
+        instance_id=os.environ.get("GREENCO_INSTANCE_ID") or os.environ.get("GREENCO_SERVICE_ID") or "greenco-local",
+    )
     return {"started": True, "poll_seconds": POLL_SECONDS, "batch_size": BATCH_SIZE}
 
 
@@ -188,3 +216,7 @@ def stop() -> None:
     thread = _worker_thread
     if thread and thread.is_alive():
         thread.join(timeout=POLL_SECONDS + 5)
+    operational_log.record_event(
+        "greenco-librarian-research-worker", "worker.stop_requested",
+        metadata={"thread_alive_after_join": bool(thread and thread.is_alive())},
+    )
