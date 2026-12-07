@@ -34,7 +34,7 @@ class CheckerStorePolicyTests(unittest.TestCase):
         cc._auto_close(drained, "sid")
         self.assertTrue(any("UPDATE connection_checker_sessions SET status='closed'" in query
                             for query, _ in drained.calls))
-        self.assertTrue(any(args and args[2] == "session_auto_closed" for query, args in drained.calls))
+        self.assertTrue(any(len(args) > 2 and args[2] == "session_auto_closed" for query, args in drained.calls))
 
 
 if __name__ == "__main__":
