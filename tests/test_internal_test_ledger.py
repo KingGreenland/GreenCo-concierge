@@ -16,6 +16,16 @@ class InternalTestLedgerTests(unittest.TestCase):
         self.assertEqual(safe["nested"]["password"], "[REDACTED]")
         self.assertEqual(safe["nested"]["status"], "ok")
 
+    def test_free_text_redacts_credentials_and_personal_identifiers(self):
+        scrubbed = ledger._scrub_text(
+            "token=do-not-store contact person@example.test phone 555-123-4567"
+        )
+        self.assertNotIn("do-not-store", scrubbed)
+        self.assertNotIn("person@example.test", scrubbed)
+        self.assertNotIn("555-123-4567", scrubbed)
+        self.assertIn("[REDACTED_EMAIL]", scrubbed)
+        self.assertIn("[REDACTED_PHONE]", scrubbed)
+
     def test_invalid_actor_and_event_type_are_rejected(self):
         with self.assertRaises(ledger.LedgerError):
             ledger.record_event(event_type="agent_operation", actor_id="../owner", summary="x")
