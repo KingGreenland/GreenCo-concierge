@@ -13,6 +13,10 @@ import component_autoconnect
 
 INQUIRY_RETENTION_DAYS = 365
 
+INTERNAL_TEST_LEDGER_SCHEMA = (
+    *INTERNAL_TEST_LEDGER_SCHEMA,
+)
+
 SCHEMA_STATEMENTS = (
     """
     CREATE TABLE IF NOT EXISTS inquiries (
@@ -452,6 +456,27 @@ def connection():
         raise RuntimeError("DATABASE_URL is not configured")
     with component_autoconnect.database_connection(url) as conn:
         yield conn
+
+
+@contextmanager
+def ledger_connection():
+    """Open a direct PostgreSQL connection for the dedicated audit ledger only.
+
+    Bypasses the general reconnect wrapper so test/agent log writes do not
+    generate additional Matrix connection-telemetry writes.
+    """
+    url = database_url()
+    if not url:
+        raise RuntimeError("DATABASE_URL is not configured")
+    with psycopg.connect(url, row_factory=dict_row, connect_timeout=5) as conn:
+        yield conn
+
+
+def initialize_internal_test_ledger():
+    """Create only the internal test ledger table and indexes; no Matrix DDL."""
+    with ledger_connection() as conn:
+        for statement in INTERNAL_TEST_LEDGER_SCHEMA:
+            conn.execute(statement)
 
 
 @contextmanager
