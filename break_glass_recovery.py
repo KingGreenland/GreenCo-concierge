@@ -43,7 +43,7 @@ def _unb64(value: str) -> bytes:
 
 def issue_token(*, action: str, ttl_seconds: int = 300, now: int | None = None) -> str:
     """Offline operator helper; requires the secret in the caller's secure environment."""
-    if action not in ALLOWED_ACTIONS:
+    if not isinstance(action, str) or action not in ALLOWED_ACTIONS:
         raise RecoveryAuthError("Recovery action is not permitted.")
     if not isinstance(ttl_seconds, int) or not 1 <= ttl_seconds <= MAX_TTL_SECONDS:
         raise RecoveryAuthError("Recovery token lifetime is outside policy.")
