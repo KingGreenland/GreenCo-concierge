@@ -43,6 +43,12 @@ class BreakGlassRecoveryTests(unittest.TestCase):
         with self.assertRaises(recovery.RecoveryAuthError):
             recovery.issue_token(action="diagnostics", ttl_seconds=901)
 
+    def test_boolean_ttl_and_unhashable_action_are_rejected_cleanly(self):
+        with self.assertRaises(recovery.RecoveryAuthError):
+            recovery.issue_token(action="diagnostics", ttl_seconds=True)
+        with self.assertRaises(recovery.RecoveryAuthError):
+            recovery.verify_token("invalid", action=["diagnostics"], now=1000)
+
     def test_missing_or_short_secret_fails_closed(self):
         with patch.dict(os.environ, {"BREAK_GLASS_RECOVERY_SECRET": "short"}):
             with self.assertRaises(recovery.RecoveryAuthError):
