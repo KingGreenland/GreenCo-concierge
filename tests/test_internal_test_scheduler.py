@@ -40,6 +40,26 @@ class InternalTestSchedulerTests(unittest.TestCase):
         self.assertEqual(result["ledger_status"], "unavailable")
         self.assertEqual(result["ledger_error_type"], "RuntimeError")
 
+    def test_failed_suite_gets_one_automatic_retest(self):
+        with patch.object(scheduler, "run_scheduled_suite", side_effect=[
+            {"status": "failed", "ledger_status": "persisted"},
+            {"status": "passed", "ledger_status": "persisted"},
+        ]) as run:
+            result = scheduler.run_with_single_retest(".")
+        self.assertEqual(result["status"], "passed")
+        self.assertEqual(result["attempt_count"], 2)
+        self.assertTrue(result["initial_failure_preserved"])
+        self.assertEqual(run.call_count, 2)
+        self.assertEqual(run.call_args_list[1].kwargs["actor_id"], "greenco-test-retest")
+
+    def test_inconclusive_suite_is_not_retried_as_if_it_were_a_test_failure(self):
+        with patch.object(scheduler, "run_scheduled_suite", return_value={
+            "status": "inconclusive", "ledger_status": "unavailable",
+        }) as run:
+            result = scheduler.run_with_single_retest(".")
+        self.assertEqual(result["attempt_count"], 1)
+        run.assert_called_once()
+
     def test_scheduler_startup_contract_is_offline_only(self):
         source = open(scheduler.__file__, encoding="utf-8").read()
         self.assertIn('"static", "synthetic"', source)
