@@ -159,7 +159,7 @@ Overall readiness is fail-closed:
 
 ## Shared agent-facing service (development branch)
 
-The shared agent interface is implemented in `internal_test_access.py` and is injected into every specialist module loaded by the Concierge's runtime AI registration loop as `module.internal_test_access`. The Evolver is included in that registration list and also receives a local adapter in its cycle summary.
+The shared agent interface is implemented in `internal_test_access.py` and is injected into each specialist module loaded by the Concierge's runtime AI registration loop as `module.internal_test_access`. The Master Concierge application imports the interface directly. Program Evolution AI has a separate lifecycle entry point, so the Concierge binds the interface directly to its module without routing it through the generic `self_report()` hook; the Evolver also records a compact adapter snapshot in its cycle summary.
 
 Common agent methods:
 - `service_capabilities()`: reports available and unavailable operations.
