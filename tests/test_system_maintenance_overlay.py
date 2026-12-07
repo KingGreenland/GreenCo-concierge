@@ -81,6 +81,10 @@ class SystemMaintenanceOverlayTests(unittest.TestCase):
             self.assertEqual(bad["error_code"], "tester_overlay_sync_failed")
             self.assertFalse(good["upgrade_pending"])
             self.assertEqual(good["overlay_version"], OVERLAY_VERSION)
+            status_rows = maintenance.registered_tester_status()
+            bad_status = next(row for row in status_rows if row["ai_id"] == broken.ai_id)
+            self.assertEqual(bad_status["state"], "degraded")
+            self.assertEqual(bad_status["error_code"], "tester_status_unavailable")
         finally:
             maintenance._REGISTERED_TESTERS.pop(broken.ai_id, None)
             maintenance._REGISTERED_TESTERS.pop(healthy.ai_id, None)
