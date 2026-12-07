@@ -529,6 +529,20 @@ CORE_AI_COMPONENTS = (
         "capabilities": ["requirements_to_design", "parametric_starter_models", "workflow_automation_planning", "cad_automation_planning", "industrial_read_only_design"],
     },
     {
+        "ai_id": "greenco-integration-deployment-ai",
+        "name": "GreenCo Integration & Deployment AI",
+        "role": "Component compatibility, release readiness, health evidence and rollback planning",
+        "working_as": "Performs deterministic metadata validation and prepares evidence-backed release recommendations; production deployment remains human-approved and disconnected.",
+        "domain": "engineering",
+        "version": "integration-deployment-ai/0.1.0",
+        "module_ref": "integration_deployment_ai.py",
+        "capabilities": [
+            "component_contract_validation", "release_manifest_validation",
+            "dependency_audit_evidence_review", "migration_validation_evidence_review",
+            "health_check_evidence_review", "rollback_plan_evidence_review",
+        ],
+    },
+    {
         "ai_id": "greenco-video-evolution-ai",
         "name": "GreenCo Video Evolution AI",
         "role": "Video production planning and feedback-governed revision proposals",
