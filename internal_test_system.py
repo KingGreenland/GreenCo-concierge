@@ -333,6 +333,11 @@ def run_offline_suite(root):
            "Parsed %d Python source modules; %d syntax/read errors; %d files exceeded the 1 MB limit."
            % (parsed, len(syntax_errors), len(oversized)))
 
+    import_time_findings = audit_import_time_side_effects(base)
+    record("static.no_high_risk_import_time_side_effects", not import_time_findings,
+           "No high-risk database, network, subprocess, or thread startup calls are evaluated during module import."
+           if not import_time_findings else "Review required: " + json.dumps(import_time_findings[:30], sort_keys=True))
+
     # The simulator is test-owned code with fake adapters; it does not import
     # production modules or contact live services.
     try:
@@ -360,10 +365,12 @@ def run_offline_suite(root):
             "simulation_tests_run":simulation_summary["tests_run"],
             "simulation_tests_passed":simulation_summary["passed"],
             "simulation_tests_failed":simulation_summary["failed"],
+            "import_time_side_effect_findings":len(import_time_findings),
         },
         "tests":results,
         "syntax_errors":syntax_errors[:100],
         "oversized_sources":oversized[:100],
+        "import_time_side_effect_findings":import_time_findings[:100],
         "safety":{
             "network_accessed":False,
             "database_accessed":False,
