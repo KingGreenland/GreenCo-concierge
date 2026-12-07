@@ -509,6 +509,10 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertEqual(result["artifact"]["download_url"], "/api/programs/artifacts/" + stored["artifact_id"])
         self.assertTrue(result["review_required"])
         self.assertEqual(result["execution"], "not_run")
+        self.assertEqual(result["adjacent_build_rule"]["rule_id"], "greenco-adjacent-build-v1")
+        self.assertEqual(result["commercial_terms"]["customer_upfront_creation_fee_minor"], 0)
+        self.assertEqual(result["commercial_terms"]["participation_rate_bps"], 500)
+        self.assertFalse(result["commercial_terms"]["collection_enabled"])
         save.assert_called_once()
         self.assertEqual(save.call_args.args[0]["owner_email"], "owner@example.com")
 
