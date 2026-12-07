@@ -135,3 +135,71 @@ def assess_synthetic_assignment() -> dict:
         "authority_granted": False,
         "source_execution": False,
     }
+
+
+def build_supervised_upgrade_plan(assessment: dict) -> dict:
+    """Convert rubric findings into testable, reversible owner-review proposals.
+
+    This is planning only: no source is read or changed, no test is executed,
+    and no work order, deployment, permission change, or purchase is initiated.
+    """
+    if not isinstance(assessment, dict):
+        assessment = {}
+    recommendations = assessment.get("recommendations")
+    if not isinstance(recommendations, list):
+        recommendations = []
+    proposals = []
+    for item in recommendations:
+        if not isinstance(item, dict):
+            continue
+        gap = item.get("gap")
+        if gap == "incomplete_cycle_evidence":
+            test_cases = [
+                "Provide a complete synthetic cycle report and verify every required evidence field is recognized.",
+                "Remove each required field one at a time and verify the exact field is reported missing.",
+                "Set each required field to null and verify it is not treated as evidence.",
+            ]
+            acceptance = "All required evidence is present and non-null; incomplete reports remain blocked."
+            rollback = "Discard the proposal and retain the prior rubric unchanged."
+        elif gap == "logic_baseline_not_verified":
+            test_cases = [
+                "Run the approved deterministic logic baseline against known-good synthetic cases.",
+                "Inject one failed case and verify the assessment blocks advancement.",
+                "Inject malformed and missing result fields and verify fail-closed behavior without a crash.",
+            ]
+            acceptance = "Known-good baseline passes; failed, malformed, or deferred results block advancement."
+            rollback = "Restore the previous baseline/rubric version and rerun its regression suite."
+        elif gap == "master_handoff_not_verified":
+            test_cases = [
+                "Submit a synthetic advisory handoff and verify a structured receipt is returned.",
+                "Simulate an unavailable handoff service and verify the result is marked deferred.",
+                "Verify handoff content grants no execution, reassignment, or permission authority.",
+            ]
+            acceptance = "A valid receipt is recorded, or the handoff is explicitly deferred; no authority is granted."
+            rollback = "Disable the proposed handoff change and restore the prior advisory-only path."
+        else:
+            continue
+        proposals.append({
+            "proposal_type": "supervised_upgrade_design",
+            "gap": gap,
+            "problem_statement": str(item.get("next_step") or "Resolve the verified competency gap."),
+            "test_plan": test_cases,
+            "acceptance_criteria": acceptance,
+            "rollback_plan": rollback,
+            "required_review": "Master Concierge and human owner",
+            "execution_state": "not_executed",
+            "source_edits": False,
+            "database_writes": False,
+            "deployment": False,
+            "spending": False,
+            "permissions_changed": False,
+        })
+    return {
+        "status": "proposals_ready_for_review" if proposals else "no_upgrade_proposal_needed",
+        "proposal_count": len(proposals),
+        "proposals": proposals,
+        "approval_required_before_execution": True,
+        "authority_granted": False,
+        "execution_performed": False,
+        "safety_gates": dict(NON_NEGOTIABLE_GATES),
+    }
