@@ -1,4 +1,4 @@
-"""Run GreenCo's monthly system-wide regression and maintenance discovery."""
+"""Run GreenCo's monthly full-system maintenance and upgrade discovery."""
 from __future__ import annotations
 
 import json
@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
 
 
 def run(command):
@@ -18,10 +19,16 @@ def run(command):
 
 
 def main():
+    from greenco_agent_tester import SERVICE_TESTER_PROFILES, create_agent_tester
+    from greenco_system_maintenance import (
+        build_monthly_maintenance_report, install_tester_overlay,
+    )
+    from internal_test_system import build_system_assessment
+
     checks = {}
     checks["compile"] = run([sys.executable, "-m", "compileall", "-q", "."])
     checks["unit_tests"] = run([sys.executable, "-m", "unittest", "discover", "-v"])
-    # Dependency discovery is read-only. Dependabot creates reviewed update PRs.
+    checks["dependency_consistency"] = run([sys.executable, "-m", "pip", "check"])
     checks["outdated_dependencies"] = run([
         sys.executable, "-m", "pip", "list", "--outdated", "--format=json"
     ])
@@ -30,24 +37,79 @@ def main():
     ]) if Path("requirements.txt").exists() else {
         "returncode": 0, "stdout": "requirements.txt not present", "stderr": ""
     }
+
+    # Exercise the current overlay against every registered service-level AI profile.
+    testers = [create_agent_tester(ai_id) for ai_id in SERVICE_TESTER_PROFILES]
+    tester_runs = []
+    for tester in testers:
+        overlay = install_tester_overlay(tester)
+        report = tester.run()
+        tester_runs.append({
+            "ai_id": tester.ai_id,
+            "overlay": overlay,
+            "test_state": report["state"],
+            "passed": report["passed"],
+            "failed": report["failed"],
+        })
+    checks["tester_overlay"] = {
+        "returncode": 0 if all(row["test_state"] == "ready"
+                               and not row["overlay"].get("upgrade_pending")
+                               for row in tester_runs) else 1,
+        "tester_count": len(tester_runs),
+        "testers": tester_runs,
+    }
+
+    assessment = build_system_assessment(ROOT)
+    checks["source_inventory"] = {
+        "status": assessment["overall_status"],
+        "source_module_count": assessment["source_module_count"],
+        "unclassified_source_modules": assessment["unclassified_source_modules"],
+        "registry_errors": assessment["inventory"]["registry_errors"],
+        "coverage_complete": assessment["source_inventory_complete"],
+    }
+
+    overlay_report = build_monthly_maintenance_report()
     report = {
         "generated_at": datetime.now(timezone.utc).isoformat(),
-        "scope": ["all Python modules", "unit/regression tests", "dependency freshness",
-                  "known dependency vulnerabilities", "GitHub Actions monthly update PRs"],
+        "scope": [
+            "all registered Python service modules",
+            "all registered service-level AI tester profiles",
+            "full unit/regression suite and Python compilation",
+            "dependency consistency, freshness and known vulnerabilities",
+            "source inventory and unclassified coverage gaps",
+            "monthly Dependabot discovery for Python and GitHub Actions",
+        ],
         "checks": checks,
+        "tester_overlay_report": overlay_report,
         "automatic_actions": [
             "run full compile and regression suite",
-            "discover outdated dependencies",
+            "check every registered service AI tester profile",
+            "discover outdated Python dependencies",
             "audit known dependency vulnerabilities",
-            "publish a maintenance report artifact"
+            "identify source modules without explicit test-domain mapping",
+            "publish a maintenance report artifact",
         ],
-        "changes_policy": "Dependency and workflow updates are proposed as pull requests; no automatic production deployment or paid activation.",
-        "success": all(item.get("returncode", 1) == 0 for item in checks.values())
+        "changes_policy": (
+            "Source, dependency and workflow upgrades are proposed as reviewed pull requests; "
+            "no automatic production deployment, secret changes, network policy changes or paid activation."
+        ),
+        "success": all(
+            item.get("returncode", 0) == 0
+            for key, item in checks.items()
+            if isinstance(item, dict) and "returncode" in item
+        ) and overlay_report["tester_parity"],
+        "production_deploy_authorized": False,
+        "paid_services_authorized": False,
     }
     out = ROOT / "maintenance-reports" / "monthly-latest.json"
     out.parent.mkdir(exist_ok=True)
     out.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-    print(json.dumps({"report": str(out.relative_to(ROOT)), "success": report["success"]}))
+    print(json.dumps({
+        "report": str(out.relative_to(ROOT)),
+        "success": report["success"],
+        "tester_count": len(tester_runs),
+        "source_coverage_complete": assessment["source_inventory_complete"],
+    }))
     return 0 if report["success"] else 1
 
 
