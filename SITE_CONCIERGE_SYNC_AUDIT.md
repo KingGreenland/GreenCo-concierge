@@ -76,4 +76,4 @@ Final branch head `375eb672ff02d990aa70a06c13f697df1a7d8699` passed:
 - Disposable PostgreSQL coordinator and AI-registry acceptance
 - KJV/business/local-library/Librarian PostgreSQL acceptance
 
-The draft pull request remains unmerged. The Render test service still tracks the original clone branch and auto-deploy remains disabled; no deployment was performed.
+Pull request #130 was merged into the isolated clone branch as commit `504181537dd869eb97b6f7aea0d0d8e1901178f0`. The Render test service still tracks that clone branch with auto-deploy disabled; no deployment was performed.
