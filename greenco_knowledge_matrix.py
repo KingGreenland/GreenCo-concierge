@@ -39,9 +39,20 @@ def _text(value, field, maximum, required=True):
     return value or None
 
 def _url(value):
-    value=_text(value,"canonical_url",2000); p=urlparse(value)
-    if p.scheme not in {"https","http"} or not p.netloc or p.username or p.password:
-        raise KnowledgeMatrixError("canonical_url must be HTTP(S), without embedded credentials.")
+    value = _text(value, "canonical_url", 2000)
+    try:
+        parsed = urlparse(value)
+        hostname = parsed.hostname
+        port = parsed.port
+    except ValueError:
+        raise KnowledgeMatrixError("canonical_url is malformed.") from None
+    if (parsed.scheme.lower() != "https" or not hostname or parsed.username
+            or parsed.password or port not in (None, 443)):
+        raise KnowledgeMatrixError("canonical_url must be credential-free HTTPS on the standard port.")
+    sensitive_query_keys = {"token", "access_token", "api_key", "key", "signature", "sig", "password", "secret", "session"}
+    query_keys = {part.split("=", 1)[0].casefold() for part in parsed.query.split("&") if part}
+    if sensitive_query_keys & query_keys:
+        raise KnowledgeMatrixError("canonical_url cannot contain credential-like query parameters.")
     return value
 
 def _tokens(value):
