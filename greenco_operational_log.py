@@ -25,6 +25,11 @@ _SECRET_KEY_PARTS = (
     "connection_string", "dsn", "access_key", "refresh_key",
 )
 _MAX_METADATA_BYTES = 16384
+_SECRET_PATTERNS = (
+    re.compile(r"(?i)\\bBearer\\s+[^\\s,;]+"),
+    re.compile(r"(?i)(://)[^/@\\s:]+:[^/@\\s]+@"),
+    re.compile(r"(?i)\\b(sk-[A-Za-z0-9_-]{12,})\\b"),
+)
 _SCHEMA_READY = set()
 _SCHEMA_LOCK = threading.Lock()
 
@@ -39,7 +44,11 @@ def _safe_value(value: Any, depth: int = 0):
     if value is None or isinstance(value, (bool, int, float)):
         return value
     if isinstance(value, str):
-        return value[:1000]
+        safe_text = value[:1000]
+        safe_text = _SECRET_PATTERNS[0].sub("Bearer [REDACTED]", safe_text)
+        safe_text = _SECRET_PATTERNS[1].sub(r"\\1[REDACTED]@", safe_text)
+        safe_text = _SECRET_PATTERNS[2].sub("[REDACTED]", safe_text)
+        return safe_text
     if isinstance(value, dict):
         result = {}
         for key, item in list(value.items())[:80]:
@@ -105,6 +114,10 @@ def ensure_schema() -> None:
             conn.execute("""
                 CREATE INDEX IF NOT EXISTS greenco_operational_events_system_time_idx
                 ON greenco_operational_events(system_id, occurred_at DESC, event_id)
+            """)
+            conn.execute("""
+                CREATE INDEX IF NOT EXISTS greenco_operational_events_system_seq_idx
+                ON greenco_operational_events(system_id, event_seq DESC)
             """)
             conn.execute("""
                 CREATE INDEX IF NOT EXISTS greenco_operational_events_type_time_idx
@@ -227,10 +240,11 @@ def read_events(system_id: str, *, limit: int = 100,
                        severity,actor_id,correlation_id,metadata,previous_hash,event_hash
                 FROM greenco_operational_events
                 WHERE system_id=%s AND event_seq < (
-                    SELECT event_seq FROM greenco_operational_events WHERE event_id=%s::uuid
+                    SELECT event_seq FROM greenco_operational_events
+                    WHERE event_id=%s::uuid AND system_id=%s
                 )
                 ORDER BY event_seq DESC LIMIT %s
-            """, (system_id, before_event_id, limit)).fetchall()
+            """, (system_id, before_event_id, system_id, limit)).fetchall()
         else:
             rows = conn.execute("""
                 SELECT event_seq,event_id::text AS event_id,system_id,occurred_at,event_type,
