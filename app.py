@@ -595,7 +595,8 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 connection_checker_store.initialize()
                 self.json_response(200, {"version": connection_checker_store.VERSION,
-                    "mode": "temporary_postgres_control_plane", "outbound_fetch_enabled": False,
+                    "mode": "temporary_postgres_control_plane", "outbound_fetch_enabled": True,
+                    "outbound_fetch_mode": "owner_initiated_bounded_https_quarantine",
                     "inbound_matrix_access": "unchanged_and_restricted",
                     "sessions": connection_checker_store.recent(),
                     "quarantine": connection_checker_fetch.list_quarantine()})
@@ -1840,7 +1841,7 @@ class Handler(BaseHTTPRequestHandler):
                     result = connection_checker_store.close(payload.get("session_id"), actor); code = 200
                 else:
                     self.json_response(400, {"error": "Unsupported Connection Checker action"}); return
-                self.json_response(code, {"checker": result, "outbound_fetch_enabled": False})
+                self.json_response(code, {"checker": result, "outbound_fetch_enabled": True, "quarantine_only": True})
             except connection_checker_store.CheckerError as exc:
                 self.json_response(400, {"error": str(exc)})
             except Exception:
