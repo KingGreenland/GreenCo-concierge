@@ -19,6 +19,9 @@ SAFE_WORKER_ID = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9_.:-]{1,99}$")
 SAFE_TASK_REF = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9_.:-]{1,99}$")
 ALLOWED_LIFECYCLE = {"planned", "registered", "standby"}
 ALLOWED_RUNTIME_STATUS = {"active", "idle", "draining"}
+WORKER_MAX_CONCURRENCY = 3
+WORKER_HEARTBEAT_MAX_AGE_SECONDS = 120
+TASK_LEASE_SECONDS = 300
 
 
 def _validate_identifier(value: str, pattern: re.Pattern, label: str) -> str:
@@ -173,6 +176,12 @@ def route_next_task(required_specialty: str, actor_ref: str = "master_control") 
               AND w.role_id = ANY(%s)
               AND h.heartbeat_at >= NOW() - INTERVAL '120 seconds'
               AND h.runtime_status IN ('active', 'idle')
+              AND h.active_task_count < ${WORKER_MAX_CONCURRENCY}
+              AND (
+                  SELECT COUNT(*) FROM ai_work_items active_items
+                  WHERE active_items.assigned_worker_id = w.worker_id
+                    AND active_items.status IN ('assigned', 'running')
+              ) < ${WORKER_MAX_CONCURRENCY}
             ORDER BY h.active_task_count, w.worker_id
             LIMIT 1
             """,
@@ -236,3 +245,91 @@ def record_work_note(worker_id: str, note_type: str, summary: str,
             (table["id"], task_ref, note_type, summary.strip(), artifact_ref, json.dumps(evidence_refs)),
         ).fetchone()
         return dict(row)
+
+
+def transition_work_item(task_ref: str, worker_id: str, target_status: str,
+                         result_ref: str | None = None, failure_code: str | None = None) -> dict:
+    """Advance a task only by its currently assigned worker and valid state transition."""
+    _validate_identifier(task_ref, SAFE_TASK_REF, "task_ref")
+    _validate_identifier(worker_id, SAFE_WORKER_ID, "worker_id")
+    allowed = {
+        "assigned": {"running", "blocked"},
+        "running": {"completed", "failed", "blocked"},
+    }
+    if target_status not in {"running", "completed", "failed", "blocked"}:
+        raise WorkforceValidationError("Unsupported task transition")
+    if result_ref is not None and (not isinstance(result_ref, str) or len(result_ref) > 500):
+        raise WorkforceValidationError("Invalid result reference")
+    if failure_code is not None and (not isinstance(failure_code, str) or len(failure_code) > 80):
+        raise WorkforceValidationError("Invalid failure code")
+    with database.connection() as conn:
+        current = conn.execute(
+            """
+            SELECT id, status FROM ai_work_items
+            WHERE task_ref = %s AND assigned_worker_id = %s FOR UPDATE
+            """,
+            (task_ref, worker_id),
+        ).fetchone()
+        if current is None:
+            raise ValueError("Task is not assigned to this worker")
+        if target_status not in allowed.get(current["status"], set()):
+            raise WorkforceValidationError("Invalid task state transition")
+        row = conn.execute(
+            """
+            UPDATE ai_work_items
+            SET status = %s, result_ref = COALESCE(%s, result_ref),
+                failure_code = COALESCE(%s, failure_code),
+                lease_expires_at = CASE WHEN %s IN ('completed', 'failed', 'blocked')
+                                        THEN NULL ELSE NOW() + INTERVAL '5 minutes' END,
+                updated_at = NOW()
+            WHERE id = %s
+            RETURNING id, task_ref, status, assigned_worker_id, result_ref, failure_code
+            """,
+            (target_status, result_ref, failure_code, target_status, current["id"]),
+        ).fetchone()
+        conn.execute(
+            """
+            INSERT INTO ai_work_routing_events (task_id, worker_id, event_type, actor_ref, details)
+            VALUES (%s, %s, %s, %s, %s::jsonb)
+            """,
+            (current["id"], worker_id, target_status, worker_id,
+             json.dumps({"result_ref": result_ref, "failure_code": failure_code})),
+        )
+        return dict(row)
+
+
+def requeue_expired_leases(limit: int = 100) -> int:
+    """Recover abandoned leases; preserve routing history and never discard task data."""
+    if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 500:
+        raise WorkforceValidationError("Recovery batch limit must be between 1 and 500")
+    with database.connection() as conn:
+        rows = conn.execute(
+            """
+            SELECT id, task_ref, assigned_worker_id
+            FROM ai_work_items
+            WHERE status IN ('assigned', 'running')
+              AND lease_expires_at < NOW()
+            ORDER BY lease_expires_at
+            FOR UPDATE SKIP LOCKED
+            LIMIT %s
+            """,
+            (limit,),
+        ).fetchall()
+        for row in rows:
+            conn.execute(
+                """
+                UPDATE ai_work_items
+                SET status = 'queued', assigned_worker_id = NULL,
+                    lease_expires_at = NULL, updated_at = NOW()
+                WHERE id = %s
+                """,
+                (row["id"],),
+            )
+            conn.execute(
+                """
+                INSERT INTO ai_work_routing_events (task_id, worker_id, event_type, actor_ref, details)
+                VALUES (%s, %s, 'lease_expired_requeued', 'system_recovery', '{}'::jsonb)
+                """,
+                (row["id"], row["assigned_worker_id"]),
+            )
+        return len(rows)
