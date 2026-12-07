@@ -1,10 +1,9 @@
 """Internal GreenCo recovery controller.
 
-This controller is deliberately independent of hosting-provider access. It
-inspects the checked-out source tree and local agent tester registry, produces
-bounded recovery plans, and runs synthetic isolation drills. It never reads
-secrets, contacts a database/network, deploys, restores production data, or
-mutates the running system.
+This controller is independent of hosting-provider access. It inspects the
+checked-out source tree and local tester registry, produces bounded plans, and
+runs synthetic isolation drills. It does not query application data or mutate
+production state. It may append redacted operational audit events to PostgreSQL.
 """
 from __future__ import annotations
 
@@ -44,15 +43,17 @@ class InternalRecoveryError(ValueError):
 def _record_operational_event(requester, event_type, metadata=None, severity="info"):
     try:
         import greenco_operational_log as log
-        log.record_event(
+        controller_result = log.record_event(
             "greenco-internal-recovery", event_type,
             severity=severity, actor_id=requester, metadata=metadata or {},
         )
+        requester_result = {"recorded": True}
         if requester and requester != "greenco-internal-recovery":
-            log.record_event(
+            requester_result = log.record_event(
                 requester, "recovery." + event_type.split(".")[-1],
                 severity=severity, metadata={"controller": VERSION, **(metadata or {})},
             )
+        return bool(controller_result.get("recorded") and requester_result.get("recorded"))
     except Exception:
         # Operational logging must never expand the controller's recovery authority.
         return False
@@ -71,7 +72,7 @@ def build_recovery_snapshot(repository_root=None, *, requester="greenco-master-c
     root = _trusted_root(repository_root)
     if not isinstance(requester, str) or not requester.strip() or len(requester) > 80:
         raise InternalRecoveryError("A bounded requester identity is required.")
-    _record_operational_event(requester, "recovery.snapshot_requested")
+    log_recorded = _record_operational_event(requester, "recovery.snapshot_requested")
     assessment = test_system.build_system_assessment(root)
     testers = registered_tester_status()
     by_id = {row["ai_id"]: row for row in testers}
@@ -125,6 +126,8 @@ def build_recovery_snapshot(repository_root=None, *, requester="greenco-master-c
         "safety": {
             "network_accessed": False,
             "database_accessed": False,
+            "operational_log_database_accessed": log_recorded,
+            "operational_log_write_attempted": True,
             "secrets_read": False,
             "production_state_changed": False,
             "deployment_performed": False,
@@ -197,7 +200,7 @@ def plan_recovery(failure_code: str, repository_root=None, *, requester="greenco
 def run_synthetic_recovery_drill(repository_root=None, *, requester="greenco-master-concierge") -> dict:
     """Prove tester isolation with throwaway in-memory testers and no live resources."""
     _trusted_root(repository_root)
-    _record_operational_event(requester, "recovery.synthetic_drill_requested")
+    log_recorded = _record_operational_event(requester, "recovery.synthetic_drill_requested")
     failing = create_agent_tester("greenco-recovery-drill-failing", "synthetic")
     healthy = create_agent_tester("greenco-recovery-drill-healthy", "synthetic")
     failing.register_check("injected_synthetic_failure", lambda context: False)
@@ -231,6 +234,8 @@ def run_synthetic_recovery_drill(repository_root=None, *, requester="greenco-mas
         "safety": {
             "network_accessed": False,
             "database_accessed": False,
+            "operational_log_database_accessed": log_recorded,
+            "operational_log_write_attempted": True,
             "production_state_changed": False,
             "registered_agent_pool_changed": False,
             "secrets_read": False,
