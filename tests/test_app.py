@@ -117,6 +117,19 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertFalse(report["safety"]["project_code_executed"])
         self.assertFalse(report["safety"]["matrix_changed"])
 
+    def test_bootstrap_health_route_is_loopback_only_and_has_no_database_side_effects(self):
+        self.assertTrue(app.is_loopback_client_address(("127.0.0.1", 12345)))
+        self.assertTrue(app.is_loopback_client_address(("::1", 12345)))
+        self.assertFalse(app.is_loopback_client_address(("10.0.0.8", 12345)))
+        self.assertFalse(app.is_loopback_client_address(("not-an-ip", 12345)))
+        with patch.object(app.database, "ping", side_effect=AssertionError("database ping must not run")):
+            status, _, body = self.get("/_internal/bootstrap-health")
+        result = json.loads(body)
+        self.assertEqual(status, 200)
+        self.assertEqual(result["status"], "listener_alive")
+        self.assertFalse(result["database_probed"])
+        self.assertFalse(result["side_effects"])
+
     def test_capacity_smoke_endpoint_is_owner_authenticated(self):
         with patch.object(Handler, "authorized", return_value=False):
             status, _, _ = self.get("/api/admin/internal-testing/capacity-smoke")
