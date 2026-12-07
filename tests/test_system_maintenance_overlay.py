@@ -1,8 +1,10 @@
 import unittest
 
-from greenco_agent_tester import create_agent_tester
+import greenco_system_maintenance as maintenance
+from greenco_agent_tester import SERVICE_TESTER_PROFILES, create_agent_tester
 from greenco_system_maintenance import (
     OVERLAY_VERSION, install_tester_overlay, build_monthly_maintenance_report,
+    synchronize_registered_testers,
 )
 
 
@@ -15,8 +17,9 @@ class SystemMaintenanceOverlayTests(unittest.TestCase):
         self.assertEqual(first_report["overlay_version"], OVERLAY_VERSION)
         self.assertEqual(second_report["overlay_version"], OVERLAY_VERSION)
         self.assertIsNot(first._checks, second._checks)
-        self.assertIn("system_overlay_compatibility", first._checks)
-        self.assertIn("system_overlay_compatibility", second._checks)
+        versioned_check = "system_overlay_compatibility_" + OVERLAY_VERSION.replace(".", "_")
+        self.assertIn(versioned_check, first._checks)
+        self.assertIn(versioned_check, second._checks)
 
     def test_overlay_install_is_idempotent(self):
         tester = create_agent_tester("greenco-librarian")
@@ -24,13 +27,48 @@ class SystemMaintenanceOverlayTests(unittest.TestCase):
         install_tester_overlay(tester)
         self.assertEqual(tester.status()["check_count"], 2)
 
+    def test_concierge_overlay_upgrade_synchronizes_stale_testers(self):
+        first = create_agent_tester("test-overlay-evolver", "evolution_integrity")
+        second = create_agent_tester("test-overlay-concierge", "conversation_coordination")
+        install_tester_overlay(first)
+        install_tester_overlay(second)
+        previous = maintenance.OVERLAY_VERSION
+        try:
+            maintenance.OVERLAY_VERSION = "1.2.0"
+            install_tester_overlay(second)
+            self.assertEqual(first.overlay_version, "1.2.0")
+            self.assertEqual(second.overlay_version, "1.2.0")
+            self.assertIn("system_overlay_compatibility_1_2_0", first._checks)
+            self.assertIn("system_overlay_compatibility_1_2_0", second._checks)
+        finally:
+            maintenance.OVERLAY_VERSION = previous
+            synchronize_registered_testers()
+
+    def test_all_active_service_agents_have_profiles(self):
+        active_ids = {
+            "greenco-master-concierge",
+            "greenco-program-evolution-ai",
+            "greenco-fix-coding-ai",
+            "greenco-program-creation-ai",
+            "greenco-librarian",
+            "greenco-conversation-ai",
+            "greenco-reasoning-core",
+            "greenco-conversation-blend",
+            "greenco-coordination-ai",
+            "greenco-master-control",
+            "greenco-creator-agent",
+            "greenco-video-evolution-ai",
+            "greenco-integration-deployment-ai",
+        }
+        self.assertTrue(active_ids.issubset(SERVICE_TESTER_PROFILES))
+
     def test_monthly_report_includes_all_testers_and_no_deploy_authority(self):
         testers = [
-            create_agent_tester("greenco-program-evolution-ai"),
-            create_agent_tester("greenco-master-concierge"),
+            create_agent_tester("test-monthly-evolver", "evolution_integrity"),
+            create_agent_tester("test-monthly-concierge", "conversation_coordination"),
         ]
         report = build_monthly_maintenance_report(testers)
-        self.assertEqual(report["tester_count"], 2)
+        self.assertGreaterEqual(report["tester_count"], 2)
         self.assertTrue(report["tester_parity"])
         self.assertFalse(report["production_deploy_authorized"])
         self.assertFalse(report["paid_services_authorized"])
