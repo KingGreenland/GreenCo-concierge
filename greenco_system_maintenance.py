@@ -10,6 +10,8 @@ import threading
 from datetime import datetime, timezone
 from typing import Iterable
 
+import greenco_operational_log as operational_log
+
 OVERLAY_VERSION = "1.1.0"
 REQUIRED_TESTER_METHODS = ("run", "status", "history", "register_check")
 REQUIRED_SYSTEM_AREAS = (
@@ -53,11 +55,22 @@ def _apply_overlay(tester):
 
 def _synchronize_one(tester):
     """Report one tester's overlay failure without blocking independent peers."""
+    ai_id = getattr(tester, "ai_id", "unknown")
     try:
-        return _apply_overlay(tester)
+        report = _apply_overlay(tester)
+        operational_log.record_event(
+            "greenco-system-maintenance", "maintenance.tester_overlay_checked",
+            metadata={"ai_id": ai_id, "overlay_version": report.get("overlay_version"),
+                      "upgrade_pending": report.get("upgrade_pending", False)},
+        )
+        return report
     except Exception as exc:
+        operational_log.record_error(
+            "greenco-system-maintenance", "tester_overlay_sync", exc,
+            severity="warning", metadata={"ai_id": ai_id},
+        )
         return {
-            "ai_id": getattr(tester, "ai_id", "unknown"),
+            "ai_id": ai_id,
             "overlay_version": getattr(tester, "overlay_version", None),
             "target_overlay_version": OVERLAY_VERSION,
             "state": getattr(tester, "state", "unknown"),
@@ -121,6 +134,12 @@ def build_monthly_maintenance_report(testers: Iterable[object] | None = None, *,
     ids = [item["ai_id"] for item in tester_reports]
     parity = bool(tester_reports) and len(versions) == 1 and len(ids) == len(set(ids)) \
         and not any(item.get("upgrade_pending") for item in tester_reports)
+    operational_log.record_event(
+        "greenco-system-maintenance", "maintenance.monthly_report_generated",
+        severity="info" if parity else "warning",
+        metadata={"overlay_version": OVERLAY_VERSION, "tester_count": len(tester_reports),
+                  "tester_parity": parity},
+    )
     return {
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "overlay_version": OVERLAY_VERSION,
