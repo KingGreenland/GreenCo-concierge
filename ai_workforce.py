@@ -117,6 +117,27 @@ FLOOR_CATALOG = (
 
 ROLE_BY_ID = {role["role_id"]: role for role in ROLE_CATALOG}
 
+ADJACENT_BUILD_RULE = {
+    "rule_id": "greenco-adjacent-build-v1",
+    "required_artifacts": [
+        "universal_logic_and_specialization_logic",
+        "persistent_worker_work_table",
+        "append_only_matrix_completion_reporting",
+        "runtime_identity_and_fresh_heartbeat_registration",
+        "bounded_task_routing_and_concurrency_limits",
+        "automated_regression_and_security_tests",
+        "versioned_change_log_and_rollback_checkpoint",
+    ],
+    "release_gate": "all_required_artifacts_present_or_explicitly_marked_not_applicable",
+    "prohibited_automatic_actions": [
+        "paid_resource_creation",
+        "external_spending",
+        "production_deployment",
+        "permission_or_approval_escalation",
+        "unapproved_independent_worker_activation",
+    ],
+}
+
 
 class WorkforceValidationError(ValueError):
     """Raised when a worker or task violates the workforce contract."""
@@ -145,6 +166,11 @@ def build_work_contract(role_id: str) -> dict:
         "universal_logic": list(UNIVERSAL_WORKER_RULES),
         "specialization_logic": list(role["specialized_logic"]),
         "advancement_classification": advancement_policy_as_dict(),
+        "adjacent_build_rule": {
+            **ADJACENT_BUILD_RULE,
+            "required_artifacts": list(ADJACENT_BUILD_RULE["required_artifacts"]),
+            "prohibited_automatic_actions": list(ADJACENT_BUILD_RULE["prohibited_automatic_actions"]),
+        },
         "protected_from_worker_modification": [
             "identity", "permissions", "approval_policy", "spending_limits", "tenant_isolation"
         ],
@@ -186,5 +212,10 @@ def catalog_as_dict() -> dict:
         ],
         "universal_worker_logic": list(UNIVERSAL_WORKER_RULES),
         "advancement_classification": advancement_policy_as_dict(),
+        "adjacent_build_rule": {
+            **ADJACENT_BUILD_RULE,
+            "required_artifacts": list(ADJACENT_BUILD_RULE["required_artifacts"]),
+            "prohibited_automatic_actions": list(ADJACENT_BUILD_RULE["prohibited_automatic_actions"]),
+        },
         "runtime_instances_verified": False,
     }
