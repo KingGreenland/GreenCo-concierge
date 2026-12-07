@@ -368,3 +368,10 @@ GreenCo's intended 5% participation is per transaction on income attributable to
 ## Concierge Evolution & Conflict Resolution
 
 The active site navigation links to `/concierge-evolution`. The authenticated `POST /api/concierge/evolution/assess` endpoint accepts a bounded set of documented discrepancy records, validates the discrepancy class and current lifecycle stage, ranks review priority using declared impact/urgency/evidence-confidence/effort scores, and proposes a specialist work package (requirements, architecture, security, QA, integration, reliability, release, documentation or software development). This is a planning-only coordinator. It does not discover repository discrepancies automatically, persist an issue queue, create branches/PRs, modify source, execute generated programs, award monetary bids, change permissions, spend, or deploy. Proposed work remains unassigned until human approval. The API requires a signed-in member and same-origin request. See `concierge_evolution_coordinator.py` and `tests/test_concierge_evolution_coordinator.py`.
+
+
+## Site-to-clone workforce reconciliation (2026-12-06)
+
+The isolated clone now includes the site's nine-role universal/specialized work-contract catalog and a read-only bridge to the clone's existing AI registry. The authenticated founder endpoint `GET /api/admin/coordination/workforce-roles` reports logical roles, mapped component IDs, and fresh registry signals. It does not create workers or claim a role is a separately running AI. The Integration & Deployment role is intentionally left unassigned until a dedicated component is validated.
+
+Cross-specialization candidate planning is available as a pure validation module in `cross_specialization.py`; it does not execute downloaded code, promote capabilities, or modify live agents. The existing clone registry, work-order queue, coordinator runtime, and knowledge matrix remain the only runtime systems. See [SITE_CONCIERGE_SYNC_AUDIT.md](SITE_CONCIERGE_SYNC_AUDIT.md) for the exact comparison, imported site-only material, and remaining integration gates.

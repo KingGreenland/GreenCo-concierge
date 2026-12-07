@@ -1460,6 +1460,20 @@ class Handler(BaseHTTPRequestHandler):
                     })
                 except Exception:
                     self.json_response(503, {"error": "Coordinator work-order queue status is unavailable"})
+        elif path == "/api/admin/coordination/workforce-roles":
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+            else:
+                try:
+                    from workforce_role_adapter import build_workforce_inventory, load_workforce_inventory
+                    if database.database_url():
+                        self.json_response(200, load_workforce_inventory())
+                    else:
+                        inventory = build_workforce_inventory([])
+                        inventory["registry_status"] = "not_configured"
+                        self.json_response(200, inventory)
+                except Exception:
+                    self.json_response(503, {"error": "Workforce role inventory is temporarily unavailable"})
         elif path == "/api/admin/knowledge/matrix":
             if not self.authorized():
                 self.json_response(401, {"error": "Administrator authentication required"})

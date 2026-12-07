@@ -45,6 +45,22 @@ class ConciergeHTTPTests(unittest.TestCase):
         connection.close()
         return result
 
+    def test_workforce_role_inventory_is_authenticated_and_read_only(self):
+        with patch.object(Handler, "authorized", return_value=False):
+            status, _, _ = self.get("/api/admin/coordination/workforce-roles")
+        self.assertEqual(status, 401)
+
+        with (
+            patch.object(Handler, "authorized", return_value=True),
+            patch.object(app.database, "database_url", return_value=""),
+        ):
+            status, _, body = self.get("/api/admin/coordination/workforce-roles")
+        result = json.loads(body)
+        self.assertEqual(status, 200)
+        self.assertEqual(result["role_count"], 9)
+        self.assertEqual(result["registry_status"], "not_configured")
+        self.assertFalse(result["runtime_instances_verified"])
+
     def test_owner_console_exposes_read_only_dead_letter_review(self):
         html_path = Path(__file__).resolve().parents[1] / "owner-console.html"
         html = html_path.read_text(encoding="utf-8")
