@@ -1061,3 +1061,16 @@ This section supersedes any older status statements elsewhere in this document t
 - CodeQL and browser-smoke checks were previously successful on checkpoint b050b1f1093976bd42fa39855a6d994cfa993b18. They have not been rerun against the newest registry-throttle and agreement-key changes.
 - No deployment was triggered. The test service still needs its Render Internal Database URL assigned to DATABASE_URL; the available Render read-only service and Postgres metadata tools do not reveal that secret value. Production remains suspended; payments remain disabled.
 - Verification-only PR #137 was closed after its prior CodeQL/browser-smoke checks and current feature-branch push acceptance checks; it was not merged. Production/main was not changed.
+
+
+### 2026-12-07 — Network Mapper implementation and validation
+
+- Added `network_mapper.py`, unit tests and `NETWORK_MAPPER.md` on isolated branch `feature/greenco-network-mapper`; draft PR #138 targets `feature/concierge-evolution-coordinator`.
+- Mapper is read-only. It discovers `DATABASE_URL`, additional `*_DATABASE_URL` and `*_DB_URL` variables, and explicit Redis/Key Value endpoint names. PostgreSQL receives a read-only `SELECT 1`; Redis receives a bounded TCP probe. Reports redact credentials and endpoint hostnames.
+- Corrected an initial status ambiguity: a configured URL is not reported as a reachable connection unless its probe succeeds. Code-declared components are explicitly not counted as independent running AIs.
+- Expanded tests for missing configuration, reachable/unreachable PostgreSQL, alternate Matrix URL discovery, Redis reachability, redaction and component status.
+- CI on the initial mapper commit `abe36ba2f8045c957f1a35e4e23335ba71080868` passed conversation AI, CodeQL, full regression and disposable PostgreSQL acceptance.
+- The upgraded mapper commit `c29524053c0829a5de99ca5641fcf6e33999657a` has conversation AI passed; CodeQL, regression and disposable PostgreSQL/KJV acceptance are still running at log time. Do not treat earlier checks as verification of the upgraded commit.
+- Render test service configuration currently points to `feature/concierge-evolution-coordinator`, has auto-deploy disabled, and is live on its prior deployment. Its directly listed environment keys include `DATABASE_URL` but no separate Matrix/secondary database URL; linked environment-group keys are not exposed by the read-only key-list tool. Recent service logs report `database_url_missing` during registry and health self-report attempts.
+- The service configuration toolset has no operation to switch the existing test service's Git branch. Therefore the mapper has not yet been installed or run inside Render. Do not change the branch or deploy without confirming the intended isolated test target. No production service, database permission, environment value, or paid resource was changed.
+- Next validation: run the mapper inside the isolated Render test process, then independently verify Matrix schema/records, Librarian ingestion, registry heartbeats, queue state and actual worker presence. A basic database probe alone is insufficient.
