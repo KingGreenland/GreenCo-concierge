@@ -1462,7 +1462,9 @@ class Handler(BaseHTTPRequestHandler):
                 except Exception:
                     self.json_response(503, {"error": "Coordinator work-order queue status is unavailable"})
         elif path == "/api/admin/coordination/worker-notes":
-            if not self.authorized():
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+            elif not self.authorized():
                 self.json_response(401, {"error": "Administrator authentication required"})
             elif not database.database_url():
                 self.json_response(503, {"error": "Worker note database is not configured"})
@@ -1482,7 +1484,9 @@ class Handler(BaseHTTPRequestHandler):
                 except Exception:
                     self.json_response(503, {"error": "Worker notes are temporarily unavailable"})
         elif path == "/api/admin/advancement/reviews":
-            if not self.authorized():
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+            elif not self.authorized():
                 self.json_response(401, {"error": "Administrator authentication required"})
             elif not database.database_url():
                 self.json_response(503, {"error": "Advancement review database is not configured"})
@@ -1498,7 +1502,9 @@ class Handler(BaseHTTPRequestHandler):
                 except Exception:
                     self.json_response(503, {"error": "Advancement reviews are temporarily unavailable"})
         elif path == "/api/admin/advancement/status":
-            if not self.authorized():
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+            elif not self.authorized():
                 self.json_response(401, {"error": "Administrator authentication required"})
             elif not database.database_url():
                 self.json_response(503, {"error": "Advancement review database is not configured"})
