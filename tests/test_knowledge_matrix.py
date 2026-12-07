@@ -24,6 +24,41 @@ class KnowledgeMatrixUnitTests(unittest.TestCase):
             "https://example.gov/x?api_key=secret", "https://[::1",
         ):
             with self.assertRaises(matrix.KnowledgeMatrixError): matrix._url(bad)
+    def test_local_index_reader_preserves_hash_and_rejects_symlinks(self):
+        import hashlib
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "knowledge"
+            root.mkdir()
+            path = root / "guide.md"
+            content = "A local knowledge source."
+            path.write_text(content, encoding="utf-8")
+            loaded, digest = matrix._read_local_knowledge_file(path, root)
+            self.assertEqual(loaded, content)
+            self.assertEqual(digest, hashlib.sha256(content.encode()).hexdigest())
+
+            link = root / "linked.md"
+            try:
+                link.symlink_to(path)
+            except (OSError, NotImplementedError):
+                self.skipTest("Symlinks are unavailable in this test environment.")
+            with self.assertRaises(matrix.KnowledgeMatrixError):
+                matrix._read_local_knowledge_file(link, root)
+
+    def test_local_index_reader_rejects_files_outside_knowledge_root(self):
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "knowledge"
+            root.mkdir()
+            outside = Path(tmp) / "outside.md"
+            outside.write_text("not inside the knowledge tree", encoding="utf-8")
+            with self.assertRaises(matrix.KnowledgeMatrixError):
+                matrix._read_local_knowledge_file(outside, root)
+
     def test_tokens_remove_common_words(self):
         self.assertEqual(matrix._tokens("How to configure DNS records"),["configure","dns","records"])
     def test_create_or_get_research_task_reuses_active_task_after_advisory_lock(self):
