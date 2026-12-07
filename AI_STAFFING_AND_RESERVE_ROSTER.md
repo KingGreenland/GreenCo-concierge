@@ -118,3 +118,4 @@ The separate machine-readable reserve inventory is maintained in [READY_FOR_ACTI
 - Task assignment now locks a candidate worker and rechecks the latest heartbeat and active task count after acquiring the lock. Six simultaneous router calls are integration-tested against the three-task per-worker ceiling.
 - Heartbeat history is pruned to the latest 100 records per worker; work notes, Matrix records and lifecycle history remain durable audit data.
 - Exact commit `a16d53abe33b4faee23e392349ca792efabbfa4b` passed 154 PostgreSQL 16-backed tests and CodeQL. No live worker process was created by these tests.
+- Follow-up exact commit `d8fee2b0bc9c147623598229bd2fc8d8a3a2bffe` passed 155 PostgreSQL 16-backed tests and CodeQL. The founder inventory test verifies that each registered worker's own universal and specialization contract is visible in the authenticated inventory. No live worker process was created by these tests.
