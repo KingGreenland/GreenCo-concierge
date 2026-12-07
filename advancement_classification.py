@@ -49,5 +49,5 @@ def advancement_policy_as_dict() -> dict:
         "governance_rules": list(ADVANCEMENT_GOVERNANCE_RULES),
         "promotion_mode": "evidence_based_human_review_required",
         "automatic_permission_escalation": False,
-        "runtime_status": "policy_definition_only",
+        "runtime_status": "policy_and_review_workflow_source_implemented_runtime_unverified",
     }
