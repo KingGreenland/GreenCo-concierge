@@ -123,6 +123,114 @@ RETURNING source_id::text AS source_id,review_status,license_status""",(sid,url,
         c.execute("INSERT INTO knowledge_access_audit(actor,action,object_type,object_ref,details) VALUES('system','source_register','source',%s,%s::jsonb)",(row["source_id"],json.dumps({"url":url,"review_status":row["review_status"]})))
     return dict(row)
 
+def approve_source(source_id, admission, *, reviewer, note):
+    """Persist a traceable human approval only after scanner/rights evidence matches."""
+    try:
+        source_id = str(uuid.UUID(str(source_id)))
+    except (TypeError, ValueError, AttributeError):
+        raise KnowledgeMatrixError("source_id must be a UUID.") from None
+    reviewer = _text(reviewer, "reviewer", 160)
+    note = _text(note, "review_note", 2000)
+    if not isinstance(admission, dict) or admission.get("decision") != "GOOD_TO_FILE":
+        raise KnowledgeMatrixError("A completed Librarian admission proof is required.")
+    digest = admission.get("sha256")
+    scanner_version = admission.get("scanner_version")
+    canonical_url = admission.get("canonical_url")
+    license_status = admission.get("license_status")
+    approval_ref = admission.get("approval_ref")
+    if (not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest)
+            or not isinstance(scanner_version, str) or not scanner_version.strip()
+            or len(scanner_version) > 80
+            or not isinstance(canonical_url, str)
+            or license_status not in {"approved_storage", "public_domain", "internal"}
+            or admission.get("approved_by") != reviewer
+            or not isinstance(approval_ref, str) or not approval_ref.strip()
+            or len(approval_ref) > 240):
+        raise KnowledgeMatrixError("Admission proof is incomplete or not attributable to the reviewer.")
+    ensure_schema()
+    with database.connection() as c:
+        source = c.execute(
+            "SELECT source_id::text AS source_id,canonical_url,source_type,review_status,metadata "
+            "FROM knowledge_sources WHERE source_id=%s::uuid FOR UPDATE",
+            (source_id,),
+        ).fetchone()
+        if not source:
+            raise KnowledgeMatrixError("Source was not found.")
+        if source["review_status"] != "pending":
+            raise KnowledgeMatrixError("Only a pending source can be reviewed.")
+        if source.get("source_type") == "internal_repository":
+            raise KnowledgeMatrixError("First-party repository sources use the internal indexing policy.")
+        if source["canonical_url"] != canonical_url:
+            raise KnowledgeMatrixError("Admission proof URL does not match the registered source.")
+        metadata = source.get("metadata") or {}
+        if not isinstance(metadata, dict):
+            metadata = {}
+        metadata = {**metadata, "admission": dict(admission)}
+        c.execute(
+            "UPDATE knowledge_sources SET review_status='approved',license_status=%s,"
+            "source_sha256=%s,metadata=%s::jsonb,updated_at=NOW() WHERE source_id=%s::uuid",
+            (license_status, digest, json.dumps(metadata), source_id),
+        )
+        review_id = str(uuid.uuid4())
+        c.execute(
+            "INSERT INTO knowledge_reviews(review_id,object_type,object_id,reviewer,decision,note) "
+            "VALUES(%s::uuid,'source',%s::uuid,%s,'approved',%s)",
+            (review_id, source_id, reviewer, note),
+        )
+        c.execute(
+            "INSERT INTO knowledge_access_audit(actor,action,object_type,object_ref,details) "
+            "VALUES(%s,'source_approve','source',%s,%s::jsonb)",
+            (reviewer, source_id, json.dumps({
+                "review_id": review_id, "content_sha256": digest,
+                "scanner_version": scanner_version, "license_status": license_status,
+                "approval_ref": approval_ref,
+            })),
+        )
+    return {
+        "source_id": source_id, "review_id": review_id,
+        "review_status": "approved", "license_status": license_status,
+        "content_sha256": digest,
+    }
+
+
+def reject_source(source_id, *, reviewer, note):
+    """Record a human rejection; rejected sources remain unavailable to retrieval."""
+    try:
+        source_id = str(uuid.UUID(str(source_id)))
+    except (TypeError, ValueError, AttributeError):
+        raise KnowledgeMatrixError("source_id must be a UUID.") from None
+    reviewer = _text(reviewer, "reviewer", 160)
+    note = _text(note, "review_note", 2000)
+    ensure_schema()
+    with database.connection() as c:
+        source = c.execute(
+            "SELECT source_id::text AS source_id,review_status FROM knowledge_sources "
+            "WHERE source_id=%s::uuid FOR UPDATE",
+            (source_id,),
+        ).fetchone()
+        if not source:
+            raise KnowledgeMatrixError("Source was not found.")
+        if source["review_status"] != "pending":
+            raise KnowledgeMatrixError("Only a pending source can be reviewed.")
+        c.execute(
+            "UPDATE knowledge_sources SET review_status='rejected',updated_at=NOW() "
+            "WHERE source_id=%s::uuid",
+            (source_id,),
+        )
+        review_id = str(uuid.uuid4())
+        c.execute(
+            "INSERT INTO knowledge_reviews(review_id,object_type,object_id,reviewer,decision,note) "
+            "VALUES(%s::uuid,'source',%s::uuid,%s,'rejected',%s)",
+            (review_id, source_id, reviewer, note),
+        )
+        c.execute(
+            "INSERT INTO knowledge_access_audit(actor,action,object_type,object_ref,details) "
+            "VALUES(%s,'source_reject','source',%s,%s::jsonb)",
+            (reviewer, source_id, json.dumps({"review_id": review_id})),
+        )
+    return {"source_id": source_id, "review_id": review_id, "review_status": "rejected"}
+
+
 def ingest_document(source_id,content,*,title=None,language_code="en",metadata=None):
     try: source_id=str(uuid.UUID(str(source_id)))
     except (TypeError,ValueError,AttributeError): raise KnowledgeMatrixError("source_id must be a UUID.") from None
