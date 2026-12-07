@@ -1,5 +1,6 @@
 import unittest
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import component_autoconnect as auto
 
@@ -13,6 +14,10 @@ class FakeConnection:
         return True
     def close(self):
         self.closed = True
+    def __enter__(self):
+        return self
+    def __exit__(self, *args):
+        self.close()
 
 
 class AutoConnectTests(unittest.TestCase):
@@ -69,19 +74,17 @@ class AutoConnectTests(unittest.TestCase):
         called = []
         opted = SimpleNamespace(GREENCO_AUTOCONNECT_ENABLED=True, autoconnect=lambda: called.append("yes") or "ok")
         not_opted = SimpleNamespace(autoconnect=lambda: called.append("no") or "bad")
-        result = auto.connect_opted_in_components(
-            ["opted", "not_opted"], {"opted": opted, "not_opted": not_opted}
-        )
+        result = auto.connect_opted_in_components(["opted", "not_opted"], {"opted": opted, "not_opted": not_opted})
         self.assertEqual(called, ["yes"])
         self.assertEqual(result[0]["connection_state"], "connected")
 
-    def test_connection_context_closes_connection(self):
+    def test_database_connection_context_closes_connection(self):
         conn = FakeConnection()
         controller = auto.DatabaseReconnectController(connector=lambda *a, **k: conn)
-        with auto.database_connection.__globals__["DATABASE_RECONNECT"].__class__(
-            connector=lambda *a, **k: conn
-        ) as unused if False else open("/dev/null", "r"):
-            pass
+        with patch.object(auto, "DATABASE_RECONNECT", controller):
+            with auto.database_connection("postgresql://u:p@db.internal/db") as active:
+                self.assertIs(active, conn)
+        self.assertTrue(conn.closed)
 
 
 if __name__ == "__main__":
