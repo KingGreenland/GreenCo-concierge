@@ -39,14 +39,14 @@ These are separate gates. A source list is not a full knowledge package; a docum
 | Copyright, trademarks, software/model/data licenses | `legal-compliance-ip-patents-and-product-licensing.md`; `researched-subject-source-register.md` | Documented; source-specific rights review remains required |
 | Research methods, scientific evidence, measurement, reproducibility | `research-scientific-method-and-technical-evidence.md` | Documented |
 | Product engineering, manufacturing, robotics, lifecycle | `product-engineering-manufacturing-and-lifecycle.md` | Documented; site/product designs require engineering verification |
-| Industrial safety, quality, environmental compliance | `industrial-safety-quality-and-environmental-compliance.md` | Documented; site-specific expert and regulator review required |
-| Operations reliability, monitoring, incident response, continuity | `operations-reliability-incident-management-and-continuity.md` | Documented; only manual session monitoring is active for the test service |
+| Industrial safety, quality, environmental compliance | `industrial-safety-quality-and-environmental-compliance.md`; `industrial-robotics-safety-and-environmental-compliance.md` | Expanded screening guidance documented; site-specific expert and regulator review required |
+| Operations reliability, monitoring, incident response, continuity | `operations-reliability-incident-management-and-continuity.md`; `integration-deployment-and-runtime-acceptance.md` | Documented; runtime monitoring and deployment acceptance remain environment-specific gates |
 | Customer delivery, technical writing, support | `customer-delivery-technical-writing-and-support.md` | Documented |
 | GreenCo recycling campus, robotics, physics research concepts | `product-engineering-manufacturing-and-lifecycle.md`; existing project records and research documents | Requirements captured; hypotheses/designs remain unvalidated |
 
 ## Source register
 
-The external-source metadata manifest contained 53 official references at the 2026-12-05 checkpoint. On 2026-12-07, four database/security references were added, bringing the manifest to 57 records across programming, AI, web standards, security, databases, networking, operations, business, law/IP, science, manufacturing, safety, and environment.
+The external-source metadata manifest contained 53 official references at the 2026-12-05 checkpoint. On 2026-12-07, four database/security references were added, bringing the manifest to 65 records across programming, AI, web standards, security, databases, networking, operations, business, law/IP, science, manufacturing, safety, and environment.
 
 All external entries are deliberately marked:
 - `license_status=link_only`
@@ -139,3 +139,12 @@ Four source metadata records were added:
 All four remain metadata-only, link-only, pending rights review, and `content_stored=false`. No external source body was copied into the repository.
 
 **Section status:** Documented and source-registered. Not yet confirmed indexed in the live Matrix and not yet passed the full section acceptance suite. The repository indexer must be run against the reviewed revision in an isolated test service, then the beginner, operational, boundary, security, and recovery cases must be recorded with exact retrieval provenance.
+
+
+## Integration and industrial safety knowledge sections — 2026-12-07
+
+Added two internal guides directly under `knowledge/developer` so the current non-recursive Markdown indexer can discover them:
+- `integration-deployment-and-runtime-acceptance.md`: component contracts, CI evidence, integration sequencing, release gates, health semantics, distributed work, observability, rollback and acceptance cases.
+- `industrial-robotics-safety-and-environmental-compliance.md`: robot-cell risk assessment, safeguarding, hazardous energy, standards scope, Pennsylvania residual-waste permitting, federal environmental interfaces, process controls and project gates.
+
+Eight new authoritative references were registered (manifest count 57 → 65); all remain metadata-only, link-only, pending rights review, and `content_stored=false`. The guides are repository content, not proof of live indexing, regulatory applicability, engineered design or agent task acceptance.
