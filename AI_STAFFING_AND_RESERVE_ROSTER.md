@@ -69,3 +69,26 @@ Standby spares improve burst capacity and recovery, but they do not guarantee up
 - **Confirmed duplicate agent instances:** None can currently be identified from the verified deployment inventory.
 - **Instances actually moved out of service:** None. The current release audit does not verify a running specialist-agent runtime to reclassify or stop.
 - **Next technical gate:** Implement or inspect a persistent agent registry and runtime inventory, map real IDs to active roles or parked spares, then implement bounded queue/latency-based activation and safe drain-to-standby. No live worker state has yet been changed.
+
+
+## December 7 — workforce registry and all-floor routing foundation
+
+The source now contains a versioned logical workforce catalog for all nine retained roles, grouped into seven proposed logical floors: Command & Coordination, Research & Information, Requirements & Planning, Architecture & API Discovery, Programming & Product Creation, QA/Security/Integration, and Delivery/Customer Support. This is a routing taxonomy for implementation; it does not claim that seven deployed floor services exist.
+
+Implemented source components:
+- `ai_workforce.py`: one universal worker contract applied to every role, plus distinct specialization logic for each of the nine roles. The universal contract covers typed task contracts, least privilege, untrusted input, protected permissions/approval policy, human approval for consequential actions, evidence and failure logging, individual work-table reporting, Matrix reporting, and tenant isolation.
+- `ai_workforce_store.py`: persistent worker registration, automatic individual work-table creation, append-only heartbeat history, bounded task assignment, task state transitions, work-note recording, and expired-lease recovery.
+- `database.py`: schema for floor and worker registries, per-worker work tables and notes, heartbeats, task queue, and routing events.
+- `app.py`: founder-only inventory route reports every logical floor, registered worker, heartbeat freshness, individual work-table count, task status counts, and cross-specialization/Librarian records.
+- Tests cover role/floor completeness, universal and specialized logic, fail-closed routing, heartbeat freshness, input validation, schema presence, and unauthenticated access denial.
+
+Safety and runtime boundaries:
+- Worker registration does not create a process or model instance.
+- A worker is counted as runtime-verified only with an active registry status and a heartbeat no older than 120 seconds from an identified runtime instance.
+- Task routing refuses to assign work without a matching healthy worker heartbeat and caps a worker at three concurrent tasks.
+- New workers cannot be registered directly as active; a registered worker must send a valid heartbeat.
+- Standby workers cannot send active heartbeats or receive queued tasks through this router.
+- Task leases expire after five minutes; expired assignments can be safely returned to the queue with a routing audit event.
+- No model provider, external Librarian connector, automatic reserve activation, or production deployment is connected yet.
+
+The exact-head GitHub Actions test and CodeQL results must be checked before this checkpoint is marked verified. Render remains intentionally suspended; database migration and live runtime verification are therefore pending. No AI process was fabricated, activated, stopped, or deleted.
