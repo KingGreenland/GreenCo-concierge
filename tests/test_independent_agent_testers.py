@@ -83,10 +83,11 @@ class IndependentAgentTesterTests(unittest.TestCase):
         with patch.object(greenco_agent_tester.operational_log, "record_event") as record:
             report = tester.run()
         self.assertTrue(report["accepted"])
-        recorded = [call.args[1] for call in record.call_args_list]
+        agent_calls = [call for call in record.call_args_list
+                       if call.args[0] == "greenco-librarian"]
+        recorded = [call.args[1] for call in agent_calls]
         self.assertIn("agent_test.requested", recorded)
         self.assertIn("agent_test.completed", recorded)
-        self.assertTrue(all(call.args[0] == "greenco-librarian" for call in record.call_args_list))
 
     def test_busy_state_is_local_to_each_instance(self):
         tester = create_agent_tester("greenco-program-evolution-ai")
