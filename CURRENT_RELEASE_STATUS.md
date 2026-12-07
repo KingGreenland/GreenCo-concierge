@@ -307,3 +307,8 @@ The next verification gate is exact-head CI and CodeQL, followed by a controlled
 - The founder-only AI floor inventory route was also exercised against that test database and returned all seven logical floors successfully.
 - This proves the source and schema work in the isolated CI database, not in Render. Render is still suspended, its database has not been migrated, and no production worker has been registered or launched.
 - Exact-head CodeQL was still in progress when recorded.
+### Bounded network/load smoke test and reserve-pool record
+
+- Added a CI HTTP concurrency test that sends 60 `/health` requests through 12 concurrent clients to the local threaded test server. All 60 returned HTTP 200 on exact commit `99cc7a5dd1221b651ee72c3f508c558fbb790466`.
+- That exact commit passed **151 tests** with the PostgreSQL 16 CI service and passed CodeQL. This is synthetic local load testing only; Render has not been load-tested because the production service remains suspended.
+- Created `READY_FOR_ACTION.md` with nine empty reserve slots and explicit evidence requirements. It records zero verified production workers and zero assigned reserve instances.
