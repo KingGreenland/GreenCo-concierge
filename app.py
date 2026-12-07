@@ -588,61 +588,6 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         parsed = urlparse(self.path)
         path = parsed.path.rstrip("/") or "/"
-        if path == "/api/recovery/break-glass":
-            if not self.secure_transport_request():
-                self.json_response(400, {"error": "HTTPS is required"}); return
-            if rate_limited(self.client_address[0], bucket_name="break-glass-recovery", maximum=5):
-                self.json_response(429, {"error": "Recovery request limit reached"}); return
-            payload = self.read_json(2000)
-            if not isinstance(payload, dict) or set(payload) != {"action"}:
-                self.json_response(400, {"error": "A single allowed recovery action is required"}); return
-            authorization = self.headers.get("Authorization", "")
-            if not authorization.startswith("Bearer "):
-                self.json_response(401, {"error": "Recovery authorization required"}); return
-            action = payload.get("action")
-            try:
-                claims = break_glass_recovery.verify_token(authorization[7:], action=action)
-            except break_glass_recovery.RecoveryAuthError:
-                self.json_response(401, {"error": "Recovery authorization rejected"}); return
-            try:
-                # Audit and one-time token consumption are committed before data is returned.
-                with database.connection() as conn:
-                    conn.execute("""
-                        CREATE TABLE IF NOT EXISTS break_glass_recovery_events (
-                            id BIGSERIAL PRIMARY KEY,
-                            token_jti VARCHAR(80) NOT NULL UNIQUE,
-                            action VARCHAR(40) NOT NULL,
-                            outcome VARCHAR(20) NOT NULL,
-                            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-                        )
-                    """)
-                    conn.execute(
-                        "INSERT INTO break_glass_recovery_events (token_jti, action, outcome) VALUES (%s, %s, %s)",
-                        (claims["jti"], action, "authorized"),
-                    )
-                if action == "diagnostics":
-                    result = {
-                        "service": "GreenCo Concierge",
-                        "version": VERSION,
-                        "process_uptime_seconds": max(0, int(time.time() - STARTED_AT)),
-                        "database_configured": bool(database.database_url()),
-                        "recovery_mode": "restricted_read_only",
-                    }
-                elif action == "recovery_manifest":
-                    result = {
-                        "repository": "KingGreenland/GreenCo-concierge",
-                        "development_branch": "feature/connection-checker-live-feed",
-                        "pull_request": 140,
-                        "recovery_instructions": "Use the owner's authenticated GitHub and hosting-provider control-plane accounts. No deployment or restart is performed by this endpoint.",
-                    }
-                else:
-                    self.json_response(400, {"error": "Recovery action is not permitted"}); return
-                self.json_response(200, {"recovery": result, "token_expires_at": claims["expires_at"]})
-            except Exception as exc:
-                # A duplicate token identifier is treated as replay; all audit failures fail closed.
-                self.json_response(409 if "unique" in str(exc).lower() else 503,
-                    {"error": "Recovery token already used or durable audit unavailable"})
-            return
         if path == "/api/admin/connection-checker":
             if not self.same_origin_request():
                 self.json_response(403, {"error": "Cross-origin request rejected"}); return
