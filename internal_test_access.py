@@ -42,7 +42,6 @@ def service_capabilities() -> dict:
             "read_safety_invariants",
             "plan_offline_tests",
             "run_offline_static_and_synthetic_suite",
-            "read_safety_invariants",
         ],
         "unavailable_capabilities": [
             "protected_database_queries",
