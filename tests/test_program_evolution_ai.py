@@ -294,6 +294,21 @@ class ProgramEvolutionAITests(unittest.TestCase):
         self.assertIn("research_sources_require_human_review",
                       result["upgrade_blueprint"]["blockers"])
         self.assertFalse(result["upgrade_blueprint"]["source_edits"])
+    def test_sandbox_readiness_probe_is_local_and_fail_closed(self):
+        with patch("sandbox_runner.status", return_value={
+            "provider": "render_sandboxes", "sandbox_group_configured": False,
+            "enabled": False, "execution_enabled": False,
+        }):
+            result = evolution._sandbox_readiness_status()
+        self.assertFalse(result["sandbox_group_configured"])
+        self.assertFalse(result["enabled"])
+
+    def test_sandbox_readiness_probe_reports_unavailable_without_raising(self):
+        with patch("sandbox_runner.status", side_effect=RuntimeError("provider should not be called")):
+            result = evolution._sandbox_readiness_status()
+        self.assertEqual(result["status"], "unavailable")
+        self.assertEqual(result["error_type"], "RuntimeError")
+
 
 if __name__ == "__main__":
     unittest.main()
