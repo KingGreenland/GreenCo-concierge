@@ -197,6 +197,9 @@ class MemberCommercialTests(unittest.TestCase):
                 12500,
                 10000,
                 "USD",
+                settlement_status="settled",
+                settlement_evidence_ref="provider-event-123",
+                agreement_ref="signed-agreement-123",
                 metadata={"channel": "external_store"},
             )
         self.assertEqual(result, "event-1")
@@ -225,6 +228,9 @@ class MemberCommercialTests(unittest.TestCase):
                 100,
                 100,
                 "USD",
+                settlement_status="pending",
+                settlement_evidence_ref="provider-event-1",
+                agreement_ref="agreement-1",
             )
         with self.assertRaises(member_commercial.CommercialAccessError):
             member_commercial.associate_program_income(
@@ -234,6 +240,9 @@ class MemberCommercialTests(unittest.TestCase):
                 100,
                 100,
                 "USD",
+                settlement_status="settled",
+                settlement_evidence_ref="provider-event-1",
+                agreement_ref="agreement-1",
             )
 
     def test_creation_and_communication_are_distinct_associations(self):
