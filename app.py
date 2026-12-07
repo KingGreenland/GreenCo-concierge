@@ -176,6 +176,45 @@ def coordinator_worker_loop():
                     pass
         time.sleep(10)
 
+def _install_independent_agent_tester(module, ai_id):
+    """Give one service-level AI its own test runner, lock, state and history."""
+    from greenco_agent_tester import create_agent_tester
+
+    tester = create_agent_tester(ai_id)
+    if ai_id == "greenco-program-evolution-ai":
+        tester.register_check(
+            "evolver_runtime_contract",
+            lambda context, m=module: all(callable(getattr(m, name, None))
+                                          for name in ("ensure_schema", "_enabled", "_table_exists")),
+        )
+    elif ai_id == "greenco-fix-coding-ai":
+        def coding_check(context, m=module):
+            valid = m._python_findings("value = 1") == []
+            invalid = any(item.get("code") == "PYTHON_SYNTAX_ERROR"
+                          for item in m._python_findings("def broken(:"))
+            return valid and invalid
+        tester.register_check("code_review_parser", coding_check)
+    elif ai_id == "greenco-program-creation-ai":
+        tester.register_check(
+            "program_planning_contract",
+            lambda context, m=module: callable(getattr(m, "build_program_request", None))
+                                      and callable(getattr(m, "create_program_plan", None)),
+        )
+    elif ai_id == "greenco-librarian":
+        tester.register_check(
+            "knowledge_subject_normalization",
+            lambda context, m=module: m.normalize_subjects(["GreenCo"]) == ["GreenCo"],
+        )
+    elif ai_id == "greenco-master-concierge":
+        tester.register_check(
+            "concierge_control_contract",
+            lambda context: isinstance(coordinator_worker_control_status(), dict)
+                            and isinstance(coordinator_worker_control_status().get("active"), bool),
+        )
+    module.agent_tester = tester
+    return tester.run()
+
+
 def register_runtime_ai_status():
     """Seed known components and collect one self-report from each loaded module."""
     try:
@@ -187,6 +226,7 @@ def register_runtime_ai_status():
             ("greenco_conversation_blend", "greenco-conversation-blend"),
             ("concierge_coordination_ai", "greenco-coordination-ai"),
             ("greenco_master_control", "greenco-master-control"),
+            ("program_evolution_ai", "greenco-program-evolution-ai"),
             ("fix_coding_ai", "greenco-fix-coding-ai"),
             ("program_creation_ai", "greenco-program-creation-ai"),
             ("librarian_orchestrator", "greenco-librarian"),
@@ -201,6 +241,10 @@ def register_runtime_ai_status():
                 # Give every loaded active specialist the same shared, read-only test interface.
                 # Agent identity is attribution only; this does not grant privileged access.
                 module.internal_test_access = internal_test_access
+                _tester_report = _install_independent_agent_tester(module, ai_id)
+                print("GreenCo independent AI tester %s: %s (%s passed, %s failed)" % (
+                    ai_id, _tester_report["state"], _tester_report["passed"], _tester_report["failed"]
+                ), flush=True)
                 module.self_report()
                 _registered_ai = greenco_ai_registry.get_ai(ai_id)
                 if _registered_ai:
@@ -239,6 +283,13 @@ def register_runtime_ai_status():
                 "reported_by": "greenco-concierge-evolution-test",
                 "evidence": "Render service process startup on feature branch",
             })
+        _concierge_tester_report = _install_independent_agent_tester(
+            sys.modules[__name__], "greenco-master-concierge"
+        )
+        print("GreenCo independent AI tester %s: %s (%s passed, %s failed)" % (
+            "greenco-master-concierge", _concierge_tester_report["state"],
+            _concierge_tester_report["passed"], _concierge_tester_report["failed"]
+        ), flush=True)
         greenco_ai_registry.report_self_status("greenco-master-concierge", {
             "operational_state": "idle",
             "evolution_state": "evolving",
