@@ -929,7 +929,7 @@ This section supersedes any older status statements elsewhere in this document t
 - Deliberately did not import the site's separate `ai_workforce_store.py` or `cross_specialization_store.py`: the clone already has `greenco_ai_registry`, `coordinator_work_orders`, coordinator runtime events, and the Librarian knowledge matrix. Copying the site stores unchanged would create duplicate registries, task queues, and Matrix stores. The remaining per-worker work-note persistence and cross-specialization candidate persistence must be integrated additively against the clone's existing records.
 - The role adapter maps eight logical roles to existing registry component IDs; the dedicated Integration & Deployment role remains unassigned. Registry mappings are not evidence of separate running AI processes.
 - Added `SITE_CONCIERGE_SYNC_AUDIT.md` documenting provenance, differences, imported material, non-duplicated systems, and remaining gates.
-- Source changes are on the isolated branch only. Full regression, PostgreSQL integration, CodeQL, and runtime checks are pending; no tests or deployment are claimed successful until CI evidence is retrieved.
+- Source changes were developed on the isolated branch and merged into the clone branch only after full regression, PostgreSQL acceptance, Conversation-AI tests, and CodeQL passed. No runtime deployment was performed.
 
 
 ### 2026-12-06 — Isolated clone reconciliation verification
@@ -941,16 +941,16 @@ This section supersedes any older status statements elsewhere in this document t
 - CodeQL passed for the final reconciliation branch head `375eb672ff02d990aa70a06c13f697df1a7d8699` after an earlier cancelled attempt.
 - The test service configuration was inspected only: `greenco-concierge-evolution-test` remains configured for `feature/concierge-evolution-coordinator` with auto-deploy disabled. No Render setting, environment variable, deployment, service state, or production resource was changed.
 - The clone test service currently reports `not_suspended` and its ingress allowlist is `0.0.0.0/0`. The new source branch has not been deployed to that service. Network exposure is a separate security issue; this code reconciliation did not alter it.
-- The draft PR remains open and unmerged. The source upgrade is isolated on `feature/site-concierge-sync-2026-12-06`; no production merge or deployment occurred.
+- Pull request #130 was merged into `feature/concierge-evolution-coordinator` as commit `504181537dd869eb97b6f7aea0d0d8e1901178f0`. This updated the clone branch only; no production branch or deployment was touched.
 
 
 ### Final verification — isolated clone branch head
 
-- Final reconciliation branch head: `375eb672ff02d990aa70a06c13f697df1a7d8699`.
+- Tested source commit: `375eb672ff02d990aa70a06c13f697df1a7d8699`; clone-only squash merge commit: `504181537dd869eb97b6f7aea0d0d8e1901178f0`.
 - Full regression and compile workflow: **1,141 tests passed**; compileall passed.
 - Conversation-AI workflow: passed.
 - CodeQL security analysis: passed.
 - Disposable PostgreSQL coordinator and AI-registry acceptance: passed.
 - KJV/business/local-library/Librarian PostgreSQL acceptance: passed.
 - The only changes after the 1,141-test source commit were documentation clarifications; the final branch head also completed the same regression workflow successfully.
-- Pull request #130 remains draft and unmerged. Render test service was not deployed or changed. Public production branch/service/database were not modified.
+- Pull request #130 was merged into the isolated clone branch. Render test service was not deployed or changed. Public production branch/service/database were not modified.
