@@ -799,6 +799,9 @@ def run_cycle() -> dict:
     try:
         import evolver_training
         summary["evolver_training"] = evolver_training.assess_cycle(summary)
+        summary["evolver_supervised_upgrade_plan"] = (
+            evolver_training.build_supervised_upgrade_plan(summary["evolver_training"])
+        )
         summary["evolver_training_self_test"] = evolver_training.assess_synthetic_assignment()
     except Exception as exc:
         summary["evolver_training"] = {
