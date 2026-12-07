@@ -4715,6 +4715,15 @@ def start_knowledge_background_tasks():
         print("GreenCo knowledge bootstrap failed: " + type(exc).__name__, flush=True)
 
 
+def start_evolver_connection_diagnostic_background():
+    """Run the explicit read-only connection diagnostic after the dev listener is bound."""
+    try:
+        result = program_evolution_ai.run_connection_diagnostic()
+        print("GreenCo Evolver connection diagnostic: " + json.dumps(result, default=str), flush=True)
+    except Exception as exc:
+        print("GreenCo Evolver connection diagnostic failed: " + type(exc).__name__, flush=True)
+
+
 def start_program_evolution_ai_background():
     """Initialize the opt-in development Evolver without blocking HTTP port binding."""
     try:
@@ -4773,4 +4782,11 @@ if __name__ == "__main__":
     port = int(os.environ.get("PORT", "10000"))
     server = ThreadingHTTPServer(("0.0.0.0", port), Handler)
     print("GreenCo Concierge v%s listening on port %s" % (VERSION, port))
+    if (os.environ.get("RENDER_SERVICE_ID", "").strip() == program_evolution_ai.SERVICE_ID
+            and os.environ.get("GREENCO_EVOLVER_CONNECTION_DIAGNOSTIC_ON_START", "").strip().lower() == "true"):
+        threading.Thread(
+            target=start_evolver_connection_diagnostic_background,
+            name="greenco-evolver-connection-diagnostic",
+            daemon=True,
+        ).start()
     server.serve_forever()
