@@ -662,6 +662,27 @@ class CoordinatorWorker:
             return stats
 
         stop_heartbeat = threading.Event()
+        payload_for_note = job.get("payload") if isinstance(job.get("payload"), dict) else {}
+        specialist_ai_id = payload_for_note.get("ai_id") if isinstance(payload_for_note.get("ai_id"), str) else None
+
+        def write_worker_note(event_type, summary, evidence_ref=None, details=None):
+            try:
+                import greenco_worker_notes
+                greenco_worker_notes.record_note(
+                    work_order_id=job["work_order_id"],
+                    worker_id=self.worker_id,
+                    specialist_ai_id=specialist_ai_id,
+                    event_type=event_type,
+                    domain=job["domain"],
+                    summary=summary,
+                    evidence_ref=evidence_ref,
+                    details=details or {},
+                )
+            except Exception as note_error:
+                print("Coordinator worker note could not be persisted: work_order_id=%s error_type=%s"
+                      % (str(job.get("work_order_id", "unknown"))[:80], type(note_error).__name__), flush=True)
+
+        write_worker_note("started", "Specialist work order claimed and adapter execution started.")
 
         def renew_lease():
             while not stop_heartbeat.wait(WORK_ORDER_HEARTBEAT_INTERVAL_SECONDS):
@@ -747,6 +768,7 @@ class CoordinatorWorker:
                         }
                 if self.store.complete(job["work_order_id"], self.worker_id, result):
                     stats["completed"] = 1
+                    write_worker_note("completed", "Specialist adapter returned a verified result and the work order was marked completed.", result.get("evidence_ref"), {"completion_kind": result.get("completion_kind", "unspecified")})
             except Exception as exc:
                 # Include a bounded exception message and work-order reference so
                 # adapter defects can be diagnosed without logging the payload.
@@ -764,6 +786,7 @@ class CoordinatorWorker:
                 code = "adapter_error_" + hashlib.sha256(type(exc).__name__.encode()).hexdigest()[:12]
                 final = self.store.fail(job["work_order_id"], self.worker_id, job["attempts"], job["max_attempts"], code)
                 stats["dead_lettered" if final == "dead_letter" else "retried"] += 1
+                write_worker_note("failed", "Specialist adapter failed; work order was scheduled for retry or dead-lettered.", None, {"error_type": type(exc).__name__, "error_code": code, "next_status": final})
         finally:
             stop_heartbeat.set()
             heartbeat_thread.join(timeout=1)
