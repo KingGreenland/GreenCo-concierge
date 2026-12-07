@@ -32,7 +32,7 @@ class NetworkMapperTests(unittest.TestCase):
     def test_discovers_custom_matrix_database_url_without_exposing_value(self):
         env = {"GREENCO_MATRIX_DATABASE_URL": "postgresql://user:secret@matrix.invalid/greenco"}
         result = network_mapper.build_network_map(environ=env, postgres_probe=lambda _: "reachable")
-        node = next(n for n in result["nodes"] if n["environment_key"] == "GREENCO_MATRIX_DATABASE_URL")
+        node = next(n for n in result["nodes"] if n.get("environment_key") == "GREENCO_MATRIX_DATABASE_URL")
         self.assertEqual(node["status"], "reachable")
         self.assertNotIn("secret", repr(result))
         self.assertNotIn("matrix.invalid", repr(result))
@@ -42,7 +42,7 @@ class NetworkMapperTests(unittest.TestCase):
         result = network_mapper.build_network_map(environ=env, tcp_probe=lambda host, port: True)
         edge = next(e for e in result["edges"] if e["to"] == "configured_endpoint_redis_url")
         self.assertEqual(edge["status"], "tcp_reachable")
-        self.assertIn("does not prove", edge["note"])
+        self.assertIn("do not prove", edge["note"])
         self.assertNotIn("secret", repr(result))
         self.assertNotIn("cache.invalid", repr(result))
 
