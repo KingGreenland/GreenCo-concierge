@@ -119,7 +119,7 @@ def build_recovery_snapshot(repository_root=None, *, requester="greenco-master-c
 def plan_recovery(failure_code: str, repository_root=None, *, requester="greenco-master-concierge") -> dict:
     """Return a deterministic, non-mutating recovery plan for a known failure class."""
     _trusted_root(repository_root)
-    if failure_code not in _FAILURE_CODES:
+    if not isinstance(failure_code, str) or failure_code not in _FAILURE_CODES:
         raise InternalRecoveryError("Unsupported recovery failure category.")
     steps = {
         "source_syntax_failure": [
