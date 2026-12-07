@@ -1,0 +1,56 @@
+# Site-to-clone reconciliation — 2026-12-06
+
+## Scope and isolation
+
+- Reference: public site source branch `main`.
+- Development target: isolated Concierge clone branch `feature/concierge-evolution-coordinator`.
+- This reconciliation is authored on `feature/site-concierge-sync-2026-12-06`, branched from the isolated clone.
+- Production `main` and the public Render service were not modified.
+- The clone's Render test service was not resumed, deployed, or reconfigured.
+
+## Comparison result
+
+The clone is a substantially larger and more developed codebase than the public-site branch: the root inventory contained 247 entries on the clone branch and 84 on `main`. The branches have diverged; a wholesale merge would be unsafe and would introduce competing implementations.
+
+The clone already contains richer counterparts for several site-side concepts:
+
+| Site-side capability | Clone implementation retained |
+|---|---|
+| AI registry and availability | `greenco_ai_registry.py`, presence heartbeats and lifecycle events |
+| Task assignment, leases, retries and dead-letter handling | `coordinator_work_orders.py` |
+| Coordinator capacity and governance | `coordinator_governance.py`, `COORDINATOR_GOVERNANCE.md` |
+| Librarian and shared knowledge retrieval | `librarian_orchestrator.py`, `greenco_knowledge_matrix.py` |
+| Evolution evidence gates and supervised evolution | `greenco_ai_evolution_gate.py`, `greenco_ai_evolution_campaign.py`, `evolution_governance.py` |
+| Master Concierge coordination and bounded specialist handoffs | `greenco_master_control.py`, `concierge_coordination_ai.py` |
+
+The clone's existing systems remain the single runtime registry, queue, and knowledge system. The smaller site-side `ai_workforce_store.py` was deliberately not copied: it would create a second worker registry, task queue, heartbeat ledger, work-note store, and information-matrix ledger alongside the clone's established systems.
+
+## Site-only material brought into this clone
+
+- `AI_STAFFING_AND_RESERVE_ROSTER.md`: nine logical specialist roles, universal worker rules, reserve-slot definitions, and staffing boundaries.
+- `READY_FOR_ACTION.md`: reserve roster and readiness/assignment conventions.
+- `ai_workforce.py`: pure nine-role catalog and universal-plus-specialized work-contract definitions.
+- `workforce_role_adapter.py`: read-only mapping of the nine roles onto existing clone registry entries. It creates no duplicate workers or queue.
+- `cross_specialization.py`: pure validation and candidate-planning logic for compatible Librarian capability overlays. It does not execute code or promote capabilities.
+- `FOUNDER_AUTHORITY_RUNTIME.md` and `governance/MASTER_OWNERSHIP.md`: founder authority hierarchy, reserved actions, and explicit distinction between repository policy and runtime enforcement.
+- `PAYMENT_RAIL_RESEARCH_2026-12-05.md` and `PAYMENT_RAIL_RESEARCH_2026-12-06.md`: payment-provider and rail research snapshots; reference material only.
+
+## Important remaining differences and gates
+
+1. **Per-worker work tables:** the site branch has a separate table-per-worker abstraction linked to Matrix entries. The clone currently uses shared work orders, coordinator runtime events, AI registry events, and the Librarian knowledge matrix. These are not identical to dedicated per-worker work tables. Do not create a second full queue/registry to imitate them. A future additive note/event table should attach worker IDs to the existing work-order lifecycle and preserve the current queue as the source of truth.
+2. **Cross-specialization persistence:** the pure planner is now present, but the site's separate `cross_specialization_store.py` and its parallel specialist registry were not imported. Candidate persistence, package approval endpoints, and promotion/rollback integration still need to be implemented against the clone's existing AI registry and governance model.
+3. **Nine-role assignment:** the read-only adapter maps eight roles to existing component IDs. The dedicated Integration & Deployment role remains unassigned rather than being fabricated or double-counted. A mapped component is not proof of a separately running AI.
+4. **Founder authority:** the charter is imported as repository policy. It does not by itself implement or prove authenticated runtime override enforcement or corporate adoption.
+5. **Payments:** the research documents do not activate Stripe, Bitcoin, checkout, commission collection, or payouts. Provider onboarding and all financial actions remain gated.
+6. **No autonomous model claim:** this reconciliation does not add a model provider, credentials, separate processes, or paid services.
+
+## Source provenance
+
+The imported code and documents were read from the site's `main` branch at the time of this comparison. The isolated clone remains the development base. Files copied as reference snapshots must be reviewed again before any later production merge.
+
+## Verification status
+
+- Source files and documentation added to the isolated development branch.
+- Pure logic tests added for the site workforce catalog, cross-specialization planner, and clone role adapter.
+- Full clone regression, PostgreSQL integration, CodeQL, and Render runtime checks are pending CI results.
+- No deployment was performed.
