@@ -179,8 +179,10 @@ def coordinator_worker_loop():
 def _install_independent_agent_tester(module, ai_id):
     """Give one service-level AI its own test runner, lock, state and history."""
     from greenco_agent_tester import create_agent_tester
+    from greenco_system_maintenance import install_tester_overlay
 
     tester = create_agent_tester(ai_id)
+    install_tester_overlay(tester)
     if ai_id == "greenco-program-evolution-ai":
         tester.register_check(
             "evolver_runtime_contract",
