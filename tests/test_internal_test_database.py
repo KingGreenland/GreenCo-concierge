@@ -17,7 +17,7 @@ class InternalTestDatabaseTests(unittest.TestCase):
                 self.assertIs(conn, connection_context.__enter__.return_value)
         connect.assert_called_once_with(
             "postgresql://configured", row_factory=database.dict_row,
-            connect_timeout=5, options="-c default_transaction_read_only=on",
+            connect_timeout=5, options="-c default_transaction_read_only=on -c statement_timeout=3000 -c lock_timeout=1000",
         )
 
     def test_owner_and_clone_gates_block_before_database_access(self):
