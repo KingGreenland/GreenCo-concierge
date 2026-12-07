@@ -77,3 +77,12 @@ Tested source commit `375eb672ff02d990aa70a06c13f697df1a7d8699` passed:
 - KJV/business/local-library/Librarian PostgreSQL acceptance
 
 Pull request #130 was merged into the isolated clone branch as commit `504181537dd869eb97b6f7aea0d0d8e1901178f0`. The Render test service still tracks that clone branch with auto-deploy disabled; no deployment was performed.
+
+
+## Clone follow-up — 2026-12-07
+
+- The previously unbound Integration & Deployment role now has a dedicated source component, specialist logic profile, Librarian draw point, registry entry, startup self-report hook, and capability-filtered coordinator adapter. Its operations are metadata/evidence validation only; it cannot execute tests, run source, migrate production data, change traffic, or deploy.
+- PostgreSQL-backed coordinator lifecycle notes are appended to greenco_ai_worker_notes and mirrored to the clone's existing Librarian knowledge_access_audit table. Audit records restrict work-order deletion; disposable CI tests explicitly clean only their own note rows.
+- The advancement classification policy is now returned in every role build contract and workforce inventory. The clone adds owner-reviewed sequential rank proposals, evidence fingerprints, append-only decisions, and owner-only API visibility for registered investment agents.
+- CI found and prompted correction of two stale component-count expectations, one missing specialist knowledge draw point/profile, and a disposable-test teardown conflict. The PostgreSQL workflow now includes explicit advancement and worker-note acceptance tests. Exact-head CI is pending; no final pass is claimed.
+- No new source has been deployed to Render. The test service ingress exposure issue remains unmodified and must be addressed before any test-service deployment. The production service remains suspended.
