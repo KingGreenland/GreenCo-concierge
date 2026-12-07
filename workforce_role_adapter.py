@@ -18,7 +18,7 @@ ROLE_BINDINGS = {
     "software_architecture": ("greenco-reasoning-core",),
     "programming_product_creation": ("greenco-creator-agent",),
     "qa_security_compliance": ("greenco-fix-coding-ai",),
-    "integration_deployment": (),
+    "integration_deployment": ("greenco-integration-deployment-ai",),
     "delivery_customer_support": ("greenco-conversation-ai",),
 }
 
