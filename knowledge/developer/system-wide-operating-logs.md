@@ -17,7 +17,7 @@ Each event stores:
 - bounded, recursively sanitized JSON metadata
 - previous-event hash and SHA-256 event hash
 
-A PostgreSQL trigger rejects ordinary `UPDATE` and `DELETE` operations on event rows. Per-system advisory transaction locks serialize hash-chain writes. The hash chain is tamper-evident, not a substitute for independent database backups or administrator-level protection.
+PostgreSQL triggers reject `UPDATE`, `DELETE`, and `TRUNCATE` operations on the event store. Per-system advisory transaction locks serialize hash-chain writes. The hash chain is tamper-evident, not a substitute for independent database backups or administrator-level protection.
 
 ## Secret and payload policy
 
