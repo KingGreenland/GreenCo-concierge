@@ -1888,6 +1888,22 @@ class Handler(BaseHTTPRequestHandler):
             self.json_response(200, {"service": "greenmail", "address_domain": "greenmail.com", "address_format": "username@greenmail.com", "providers": email_service.provider_status(), "send_policy": "member_recipient_grant_and_explicit_send_and_cost_confirmation", "mailbox_access": False})
         elif path == "/api/games/platforms":
             self.json_response(200, game_platforms.list_platforms())
+        elif path == "/_internal/bootstrap-health":
+            import ipaddress
+            try:
+                _client_ip = ipaddress.ip_address(self.client_address[0])
+                _loopback = _client_ip.is_loopback
+            except (ValueError, TypeError, IndexError):
+                _loopback = False
+            if not _loopback:
+                self.json_response(404, {"error": "Not found"})
+            else:
+                self.json_response(200, {
+                    "status": "listener_alive",
+                    "database_probed": False,
+                    "external_network_used": False,
+                    "side_effects": False,
+                })
         elif path in ("/health", "/api/status"):
             registry_write_ready = report_deployment_health() if path == "/health" else None
             storage_ready = intake_enabled()
