@@ -180,8 +180,23 @@ def coordinator_worker_loop():
                 import coordinator_training
                 order = coordinator_training.seed_baseline_training_order()
                 print("Coordinator supervised training order: " + str(order.get("status", "unknown")))
-            worker.run_once()
+            cycle_result = worker.run_once()
+            operational_log.record_event(
+                "greenco-master-control", "coordinator.worker_cycle_completed",
+                metadata={
+                    "worker_id": worker_id,
+                    "claimed": cycle_result.get("claimed", 0) if isinstance(cycle_result, dict) else 0,
+                    "completed": cycle_result.get("completed", 0) if isinstance(cycle_result, dict) else 0,
+                    "retried": cycle_result.get("retried", 0) if isinstance(cycle_result, dict) else 0,
+                    "dead_lettered": cycle_result.get("dead_lettered", 0) if isinstance(cycle_result, dict) else 0,
+                    "unhandled": cycle_result.get("unhandled", 0) if isinstance(cycle_result, dict) else 0,
+                },
+            )
         except Exception as exc:
+            operational_log.record_error(
+                "greenco-master-control", "coordinator_worker_cycle", exc,
+                metadata={"worker_id": worker_id, "service_id": service_id},
+            )
             print("Coordinator worker cycle failed: " + type(exc).__name__)
             if worker is not None:
                 try:
@@ -404,7 +419,7 @@ def register_runtime_ai_status():
             "greenco-program-evolution-ai", _evolver_tester_report["state"],
             _evolver_tester_report["passed"], _evolver_tester_report["failed"]
         ), flush=True)
-        _presence_service_id = os.environ.get("RENDER_SERVICE_ID") or os.environ.get("RENDER_SERVICE_NAME") or "greenco-local"
+        _presence_service_id = os.environ.get("GREENCO_INSTANCE_ID") or os.environ.get("GREENCO_SERVICE_ID") or "greenco-local"
         for module_name, ai_id in component_modules:
             try:
                 module = __import__(module_name)
@@ -5075,7 +5090,7 @@ if __name__ == "__main__":
     register_runtime_ai_status()
     try:
         import greenco_ai_registry
-        _presence_service_id = os.environ.get("RENDER_SERVICE_ID") or os.environ.get("RENDER_SERVICE_NAME") or "greenco-local"
+        _presence_service_id = os.environ.get("GREENCO_INSTANCE_ID") or os.environ.get("GREENCO_SERVICE_ID") or "greenco-local"
         greenco_ai_registry.start_presence_heartbeat(
             "greenco-master-concierge",
             service_id=_presence_service_id,
