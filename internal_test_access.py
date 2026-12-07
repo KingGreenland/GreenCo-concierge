@@ -150,3 +150,65 @@ def evolver_test_snapshot(repository_root) -> dict:
         "deployment_verified": False,
         "protected_runtime_verified": False,
     }
+
+
+class AgentTestAccess:
+    """Per-agent facade over the shared fail-closed test service.
+
+    Each agent receives its own facade instance and attribution identity. The
+    underlying offline service is stateless; this object grants no extra rights.
+    """
+
+    def __init__(self, agent_id: str):
+        self.agent_id = _requester(agent_id)
+        self.service_version = VERSION
+
+    def service_capabilities(self) -> dict:
+        return service_capabilities()
+
+    def list_components(self) -> dict:
+        return list_components(self.agent_id)
+
+    def plan_tests(self, component_id: Optional[str] = None) -> dict:
+        return plan_agent_tests(self.agent_id, component_id)
+
+    def assess_source_inventory(self, repository_root) -> dict:
+        return assess_source_inventory(self.agent_id, repository_root)
+
+    def read_safety_invariants(self, repository_root) -> dict:
+        return read_safety_invariants(self.agent_id, repository_root)
+
+    def run_offline_suite(self, repository_root) -> dict:
+        return run_shared_offline_suite(self.agent_id, repository_root)
+
+    def evolver_test_snapshot(self, repository_root) -> dict:
+        if self.agent_id != "greenco-program-evolution-ai":
+            raise AgentTestAccessError("The Evolver snapshot adapter is reserved for the Evolver test identity.")
+        return evolver_test_snapshot(repository_root)
+
+
+def create_agent_access(agent_id: str) -> AgentTestAccess:
+    """Create a distinct, non-privileged test-access facade for one agent."""
+    return AgentTestAccess(agent_id)
+
+
+def bind_loaded_modules(modules, repository_root=None) -> list[str]:
+    """Attach independent facades to already-loaded modules inside this source tree."""
+    root = Path(repository_root or _TRUSTED_REPOSITORY_ROOT).resolve()
+    if root != _TRUSTED_REPOSITORY_ROOT:
+        raise AgentTestAccessError("Module binding is restricted to the Concierge repository root.")
+    bound = []
+    for module_name, module in tuple(modules.items()):
+        module_path = getattr(module, "__file__", None)
+        if not module_path:
+            continue
+        try:
+            resolved = Path(module_path).resolve()
+            if root not in resolved.parents or resolved.is_symlink():
+                continue
+            safe_name = re.sub(r"[^A-Za-z0-9._:-]", "-", str(module_name))[:60] or "unknown"
+            setattr(module, "internal_test_access", create_agent_access("greenco-module-" + safe_name))
+            bound.append(str(module_name))
+        except (OSError, TypeError, ValueError):
+            continue
+    return sorted(set(bound))
