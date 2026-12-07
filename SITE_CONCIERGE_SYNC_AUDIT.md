@@ -62,6 +62,18 @@ The imported code and documents were read from the site's `main` branch at the t
 - Conversation-AI workflow passed.
 - Disposable PostgreSQL coordinator and AI-registry acceptance passed.
 - KJV/knowledge acceptance workflow passed.
-- CodeQL was rerun after an initial cancelled run; final result was still pending at this checkpoint.
+- CodeQL passed for final reconciliation branch head `375eb672ff02d990aa70a06c13f697df1a7d8699`.
 - The Render test service was inspected but not changed. It remains configured to the original clone branch with auto-deploy disabled; this reconciliation branch is not deployed.
 - No production branch, service, database, environment variable, payment provider, or model provider was changed.
+
+
+## Final verification checkpoint
+
+Final branch head `375eb672ff02d990aa70a06c13f697df1a7d8699` passed:
+- 1,141 full regression tests and Python compilation
+- Conversation-AI tests
+- CodeQL security analysis
+- Disposable PostgreSQL coordinator and AI-registry acceptance
+- KJV/business/local-library/Librarian PostgreSQL acceptance
+
+The draft pull request remains unmerged. The Render test service still tracks the original clone branch and auto-deploy remains disabled; no deployment was performed.
