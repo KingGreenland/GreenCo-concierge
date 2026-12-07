@@ -4698,8 +4698,8 @@ def start_knowledge_background_tasks():
 
 
 if __name__ == "__main__":
-    register_runtime_ai_status()
     print("GreenCo component auto-connect controller: " + json.dumps(component_autoconnect.start_background_recovery()), flush=True)
+    register_runtime_ai_status()
     try:
         import greenco_ai_registry
         _presence_service_id = os.environ.get("RENDER_SERVICE_ID") or os.environ.get("RENDER_SERVICE_NAME") or "greenco-local"
