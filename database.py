@@ -357,6 +357,18 @@ SCHEMA_STATEMENTS = (
     "ALTER TABLE ai_worker_registry ADD COLUMN IF NOT EXISTS work_contract JSONB NOT NULL DEFAULT '{}'::jsonb",
     "CREATE INDEX IF NOT EXISTS ai_worker_registry_floor_status_idx ON ai_worker_registry (floor_id, lifecycle_status)",
     """
+    CREATE TABLE IF NOT EXISTS ai_worker_lifecycle_events (
+        id BIGSERIAL PRIMARY KEY,
+        worker_id VARCHAR(100) NOT NULL REFERENCES ai_worker_registry(worker_id) ON DELETE RESTRICT,
+        previous_status VARCHAR(16) NOT NULL,
+        new_status VARCHAR(16) NOT NULL,
+        actor_ref VARCHAR(180) NOT NULL,
+        reason VARCHAR(500) NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+    """,
+    "CREATE INDEX IF NOT EXISTS ai_worker_lifecycle_events_worker_idx ON ai_worker_lifecycle_events (worker_id, created_at DESC)",
+    """
     CREATE TABLE IF NOT EXISTS ai_worker_work_tables (
         id BIGSERIAL PRIMARY KEY,
         worker_id VARCHAR(100) NOT NULL UNIQUE REFERENCES ai_worker_registry(worker_id) ON DELETE RESTRICT,
