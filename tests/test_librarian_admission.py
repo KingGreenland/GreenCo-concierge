@@ -118,7 +118,7 @@ class AdmissionTests(unittest.TestCase):
         self.assertEqual(assess_information(**data)["decision"], "HUMAN_REVIEW")
 
     def test_good_content_requires_matching_scan_and_traceable_human_approval(self):
-        path = self.make_file(data=GOOD["text"].strip().encode("utf-8"))
+        path = self.make_file(data=GOOD["text"].encode("utf-8"))
         security = self.scan(path)
         quality = assess_information(**GOOD)
         self.assertEqual(final_admission(security, quality)["decision"], "HUMAN_REVIEW")
@@ -129,6 +129,16 @@ class AdmissionTests(unittest.TestCase):
         self.assertEqual(admitted["decision"], "GOOD_TO_FILE")
         self.assertEqual(admitted["sha256"], quality["content_sha256"])
         self.assertEqual(admitted["approved_by"], "owner@example.org")
+
+    def test_quality_hash_preserves_exact_source_whitespace(self):
+        raw_text = "  " + GOOD["text"] + "\\n"
+        path = self.make_file(data=raw_text.encode("utf-8"))
+        security = self.scan(path)
+        quality = assess_information(**dict(GOOD, text=raw_text))
+        self.assertEqual(security["sha256"], quality["content_sha256"])
+        self.assertEqual(
+            final_admission(security, quality)["decision"], "HUMAN_REVIEW"
+        )
 
     def test_scan_and_quality_hash_must_match(self):
         security = self.scan(self.make_file())
