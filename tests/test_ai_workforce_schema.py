@@ -23,7 +23,6 @@ class WorkforceSchemaTests(unittest.TestCase):
         self.assertIn("planned", schema)
         self.assertIn("standby", schema)
         self.assertIn("lease_expires_at", schema)
-        self.assertIn("FOR UPDATE", schema) if False else None
         self.assertIn("ON DELETE RESTRICT", schema)
 
 
