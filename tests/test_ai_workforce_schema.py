@@ -25,6 +25,8 @@ class WorkforceSchemaTests(unittest.TestCase):
         self.assertIn("standby", schema)
         self.assertIn("lease_expires_at", schema)
         self.assertIn("ON DELETE RESTRICT", schema)
+        self.assertIn("work_contract JSONB", schema)
+        self.assertIn("matrix_entry_id", schema)
 
 
 if __name__ == "__main__":
