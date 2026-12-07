@@ -245,6 +245,53 @@ class MemberCommercialTests(unittest.TestCase):
                 agreement_ref="agreement-1",
             )
 
+    def test_program_income_requires_settlement_and_agreement_evidence(self):
+        member_id = "00000000-0000-0000-0000-000000000001"
+        valid = {
+            "settlement_status": "settled",
+            "settlement_evidence_ref": "provider-event-1",
+            "agreement_ref": "accepted-agreement-1",
+        }
+        cases = [
+            {**valid, "settlement_evidence_ref": ""},
+            {**valid, "agreement_ref": ""},
+            {**valid, "settlement_status": "settled "},
+        ]
+        for index, evidence in enumerate(cases):
+            with self.subTest(case=index):
+                with patch("member_commercial.record_commercial_event") as record:
+                    with self.assertRaises(member_commercial.CommercialAccessError):
+                        member_commercial.associate_program_income(
+                            member_id, f"transaction-evidence-{index}", "program-1",
+                            100, 100, "USD", **evidence,
+                        )
+                    record.assert_not_called()
+
+    def test_program_income_metadata_cannot_override_audit_evidence(self):
+        with patch("member_commercial.record_commercial_event", return_value="event-2") as record:
+            member_commercial.associate_program_income(
+                "00000000-0000-0000-0000-000000000001",
+                "transaction-evidence-override",
+                "program-authoritative",
+                100,
+                100,
+                "USD",
+                settlement_status="settled",
+                settlement_evidence_ref="verified-provider-event",
+                agreement_ref="accepted-agreement",
+                metadata={
+                    "program_ref": "forged-program",
+                    "settlement_status": "pending",
+                    "settlement_evidence_ref": "forged-evidence",
+                    "agreement_ref": "forged-agreement",
+                },
+            )
+        metadata = record.call_args.kwargs["metadata"]
+        self.assertEqual(metadata["program_ref"], "program-authoritative")
+        self.assertEqual(metadata["settlement_status"], "settled")
+        self.assertEqual(metadata["settlement_evidence_ref"], "verified-provider-event")
+        self.assertEqual(metadata["agreement_ref"], "accepted-agreement")
+
     def test_creation_and_communication_are_distinct_associations(self):
         with patch("member_commercial.record_commercial_event", side_effect=["c1", "m1"]) as record:
             self.assertEqual(member_commercial.associate_creation("member", "creation-1"), "c1")
