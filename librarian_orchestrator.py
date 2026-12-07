@@ -121,14 +121,23 @@ def draw_for_task(ai_id: str, task: str, *, jurisdiction_code: str | None = None
     """Draw relevant knowledge; if coverage is absent, create a Librarian request."""
     draw = get_agent_knowledge(ai_id, task, limit=limit, jurisdiction_code=jurisdiction_code)
     gap_request = None
-    if queue_gaps and draw.get("result_count", 0) == 0:
+    retrieval_mode = draw.get("retrieval_mode", "unknown")
+    retrieval_available = retrieval_mode not in {"unavailable", "unknown", "client_error"}
+    if queue_gaps and draw.get("result_count", 0) == 0 and retrieval_available:
         gap_request = submit_request(
             objective=task, subjects=AGENT_DRAW_POINTS[ai_id]["topics"],
             requested_by=ai_id, jurisdiction_code=jurisdiction_code,
             idempotency_key="draw-gap:" + hashlib.sha256((ai_id + "|" + task).encode()).hexdigest(),
         )
-    return {**draw, "gap_request": gap_request,
-            "knowledge_state": "drawn" if draw.get("result_count", 0) else "research_gap_queued" if gap_request else "not_found"}
+    if draw.get("result_count", 0):
+        knowledge_state = "drawn"
+    elif not retrieval_available:
+        knowledge_state = "retrieval_unavailable"
+    elif gap_request:
+        knowledge_state = "research_gap_queued"
+    else:
+        knowledge_state = "not_found"
+    return {**draw, "gap_request": gap_request, "knowledge_state": knowledge_state}
 
 
 def complete_task_knowledge_check(ai_id: str, task: str, *, jurisdiction_code: str | None = None) -> dict:
