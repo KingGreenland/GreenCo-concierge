@@ -5,7 +5,7 @@ on:
   push:
     branches: ['main', 'feature/concierge-evolution-coordinator', 'feature/site-concierge-sync-2026-12-06', 'fix/librarian-retrieval-observability-and-gap-gating', 'feature/internal-testing-system-foundation', 'feature/independent-agent-testers-2026-12-07']
   pull_request:
-    branches: ['main', 'integration/**', 'feature/concierge-evolution-coordinator', 'fix/librarian-retrieval-observability-and-gap-gating']
+    branches: ['main', 'integration/**', 'feature/concierge-evolution-coordinator', 'fix/librarian-retrieval-observability-and-gap-gating', 'feature/internal-testing-system-foundation']
     types: [opened, synchronize, reopened]
 
 concurrency:
