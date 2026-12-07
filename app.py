@@ -156,6 +156,8 @@ class Handler(BaseHTTPRequestHandler):
                 return
             try:
                 database.initialize()
+                from ai_workforce import catalog_as_dict
+                workforce_catalog = catalog_as_dict()
                 with database.connection() as conn:
                     floors = conn.execute(
                         """
@@ -230,6 +232,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(200, {
                     "inventory_scope": "all_registered_specialists_and_workers_across_all_logical_floors",
                     "logical_floor_catalog": floors,
+                    "role_definitions": workforce_catalog["roles"],
+                    "universal_worker_logic": workforce_catalog["universal_worker_logic"],
                     "worker_registry": workers,
                     "registered_worker_count": len(workers),
                     "runtime_verified_worker_count": verified_count,
