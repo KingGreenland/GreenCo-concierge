@@ -91,6 +91,11 @@ def program_commercial_terms() -> dict[str, Any]:
         "billing_trigger": "eligible settled transaction after an accepted agreement",
         "collection_enabled": False,
         "preview_ledger_adapter": "member_commercial.associate_program_income",
+        "required_preview_inputs": [
+            "settlement_status=settled",
+            "settlement_evidence_ref",
+            "accepted_agreement_ref",
+        ],
         "ledger_behavior": "5 percent attribution preview only; no charge, collection, split, transfer or payout",
         "provider_usage_costs": "separate owner-approved per-request cost; never an automatic customer charge",
         "activation_requirements": [
