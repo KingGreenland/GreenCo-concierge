@@ -83,3 +83,14 @@ This file is the reserve-pool source of truth until an authenticated inventory f
 - Verified independent AI worker processes: 0. Logical specialist roles: 9. Reserve assignments: 0 of 9. CI test workers are temporary and are not production/clone workers. No worker was activated, reassigned, stopped or deleted.
 - Stress testing remains blocked by the absence of live metrics and verified database-backed worker heartbeats. No stress test or load increase was attempted.
 - The existing free Render PostgreSQL instance reports an expiry date of 2027-01-01. No paid upgrade or replacement resource has been authorized; preserve the data and decide on a durable database plan before that date.
+## Follow-up verification — December 7, 2026
+
+- Latest verified code checkpoint: b1d4ba3a531848432a5a5546c8b0c4531dcf96b9.
+- Full regression workflow: passed, 1,185 tests passed and 37 skipped; Python compilation passed.
+- Conversation AI workflow: passed.
+- Disposable PostgreSQL acceptance: passed.
+- Disposable member acceptance: passed.
+- Program-income adapter now accepts accepted_agreement_ref, matching the program-generation contract. Preview audit metadata records accepted_agreement_ref; existing membership agreement_ref fields are unchanged.
+- AI component registry-report failures now retry as before, but repeated identical failure messages are throttled to one per AI/error per five minutes. Successful reporting clears that AI's throttle state.
+- CodeQL and browser-smoke checks have not been rerun on the newest code checkpoint; earlier checks passed on b050b1f1093976bd42fa39855a6d994cfa993b18.
+- No new test or production deploy occurred. Live Render DATABASE_URL remains unconfigured in the running process; exact internal connection value must be set on the test service by the owner through the Render Dashboard. No worker activation, reserve assignment, production resume, or payment collection occurred.
