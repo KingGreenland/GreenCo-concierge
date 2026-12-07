@@ -262,6 +262,7 @@ def build_system_assessment(root):
 def run_offline_suite(root):
     """Run bounded syntax and synthetic policy tests without importing project code."""
     import ast
+    import json
 
     base = Path(root).resolve()
     source_rows = discover_source_inventory(base)
