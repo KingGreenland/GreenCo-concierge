@@ -1,5 +1,7 @@
 import ast
 import unittest
+
+import greenco_ai_registry
 from pathlib import Path
 
 
@@ -34,6 +36,18 @@ class SharedTestAccessBootstrapTests(unittest.TestCase):
         self.assertIn('repository_root = os.path.realpath(os.path.dirname(__file__))', source)
         self.assertIn('setattr(module, "internal_test_access", internal_test_access)', source)
         self.assertIn("_bind_shared_internal_test_access()", source)
+
+    def test_active_agent_registry_advertises_shared_test_access(self):
+        capabilities = greenco_ai_registry._runtime_capabilities(
+            ["user_conversation"], "available"
+        )
+        self.assertIn("internal_test_access", capabilities)
+
+    def test_inactive_catalog_entry_is_not_mislabeled_as_live_access(self):
+        capabilities = greenco_ai_registry._runtime_capabilities(
+            ["user_conversation"], "unknown"
+        )
+        self.assertNotIn("internal_test_access", capabilities)
 
 
 if __name__ == "__main__":
