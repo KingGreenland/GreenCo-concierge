@@ -253,7 +253,7 @@ def associate_sale(member_id, transaction_ref, gross_amount_minor,
 def associate_program_income(member_id, transaction_ref, program_ref,
                              gross_amount_minor, eligible_revenue_minor,
                              currency, *, settlement_status,
-                             settlement_evidence_ref, agreement_ref,
+                             settlement_evidence_ref, accepted_agreement_ref,
                              metadata=None):
     """Record a 5% preview attribution with settlement and agreement references.
 
@@ -269,7 +269,7 @@ def associate_program_income(member_id, transaction_ref, program_ref,
     settlement_evidence_ref = _clean_audit_text(
         settlement_evidence_ref, "Settlement evidence reference", 180
     )
-    agreement_ref = _clean_audit_text(agreement_ref, "Accepted agreement reference", 180)
+    accepted_agreement_ref = _clean_audit_text(accepted_agreement_ref, "Accepted agreement reference", 180)
     if metadata is not None and not isinstance(metadata, dict):
         raise CommercialAccessError("Event metadata must be an object.")
     safe_metadata = dict(metadata or {})
@@ -277,7 +277,7 @@ def associate_program_income(member_id, transaction_ref, program_ref,
         "program_ref": program_ref,
         "settlement_status": settlement_status,
         "settlement_evidence_ref": settlement_evidence_ref,
-        "agreement_ref": agreement_ref,
+        "accepted_agreement_ref": accepted_agreement_ref,
     })
     return record_commercial_event(
         member_id,
