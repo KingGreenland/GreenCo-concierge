@@ -62,6 +62,29 @@ class SystemMaintenanceOverlayTests(unittest.TestCase):
         }
         self.assertTrue(active_ids.issubset(SERVICE_TESTER_PROFILES))
 
+    def test_broken_tester_overlay_does_not_block_healthy_peers(self):
+        class BrokenTester:
+            ai_id = "test-broken-overlay-agent"
+            overlay_version = None
+            state = "degraded"
+
+        broken = BrokenTester()
+        maintenance._REGISTERED_TESTERS[broken.ai_id] = broken
+        healthy = create_agent_tester("test-healthy-overlay-agent", "knowledge_integrity")
+        try:
+            report = install_tester_overlay(healthy)
+            self.assertEqual(report["overlay_version"], OVERLAY_VERSION)
+            reports = synchronize_registered_testers()
+            bad = next(row for row in reports if row["ai_id"] == broken.ai_id)
+            good = next(row for row in reports if row["ai_id"] == healthy.ai_id)
+            self.assertTrue(bad["upgrade_pending"])
+            self.assertEqual(bad["error_code"], "tester_overlay_sync_failed")
+            self.assertFalse(good["upgrade_pending"])
+            self.assertEqual(good["overlay_version"], OVERLAY_VERSION)
+        finally:
+            maintenance._REGISTERED_TESTERS.pop(broken.ai_id, None)
+            maintenance._REGISTERED_TESTERS.pop(healthy.ai_id, None)
+
     def test_monthly_report_includes_all_testers_and_no_deploy_authority(self):
         testers = [
             create_agent_tester("test-monthly-evolver", "evolution_integrity"),
