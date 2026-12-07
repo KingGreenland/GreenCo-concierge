@@ -275,7 +275,7 @@ IMPROVEMENT_ONLY_POLICY = {
     "production_authority": False,
 }
 RESEARCH_SOURCE_TYPES = {
-    "official_primary", "peer_reviewed", "vendor_documentation",
+    "official_primary", "official_guidance", "peer_reviewed", "vendor_documentation",
     "standards_body", "secondary_analysis",
 }
 
@@ -366,8 +366,10 @@ def build_research_brief(research_package: dict) -> dict:
         claim for claim, evidence in claims.items()
         if evidence["supporting_sources"] and evidence["contradicting_sources"]
     ]
+    pending_review = any(item.get("review_status") not in {"approved"} for item in accepted)
     return {
-        "status": "usable_with_gaps" if accepted else "no_usable_sources",
+        "status": ("awaiting_review" if accepted and pending_review else
+                   "usable_with_gaps" if accepted else "no_usable_sources"),
         "research_objective": research_package.get("objective"),
         "accepted_sources": accepted,
         "rejected_sources": rejected,
@@ -424,6 +426,8 @@ def build_upgrade_blueprint(
         blockers.append("measurable_acceptance_criteria_required")
     if research and research.get("conflicting_claims"):
         blockers.append("research_conflicts_require_human_review")
+    if research and research.get("status") == "awaiting_review":
+        blockers.append("research_sources_require_human_review")
     return {
         "status": "blocked" if blockers else "blueprint_ready_for_review",
         "mandate": "existing_component_improvement_only",
