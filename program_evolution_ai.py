@@ -28,6 +28,16 @@ def _json_safe(value):
     return json.loads(json.dumps(value, default=str))
 
 
+def _internal_testing_snapshot() -> dict:
+    """Run the shared offline test profile for Evolver; no live probes or execution."""
+    try:
+        import internal_test_access
+        return internal_test_access.evolver_test_snapshot(os.path.dirname(os.path.abspath(__file__)))
+    except Exception as exc:
+        return {"status": "deferred", "error_type": type(exc).__name__,
+                "deployment_verified": False, "protected_runtime_verified": False}
+
+
 def _sandbox_readiness_status() -> dict:
     """Read local Render Sandbox configuration without contacting the provider."""
     try:
@@ -797,6 +807,8 @@ def run_cycle() -> dict:
     # Report local sandbox configuration to Evolver; this is a read-only check.
     # It does not contact Render, create a sandbox, execute code, or open network access.
     summary["sandbox_status"] = _sandbox_readiness_status()
+    # Evolver receives a local adapter to the same shared service used by all agents.
+    summary["internal_testing"] = _internal_testing_snapshot()
     # Run one bounded registered-AI curriculum batch per evolution cycle.
     try:
         import greenco_ai_evolution_campaign
