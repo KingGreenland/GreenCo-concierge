@@ -184,6 +184,22 @@ def get_agent_knowledge(ai_id: str, task: str, *, limit: int = 5,
                 ))
                 if len(results) >= min(limit, 5):
                     break
+            # plainto_tsquery uses AND semantics. If a multiword task and both
+            # starter phrases are too restrictive, retry bounded individual
+            # high-signal terms against PostgreSQL before considering local files.
+            if not results:
+                retry_terms = []
+                for query in queries:
+                    for term in re.findall(r"[a-zA-Z0-9_+#.-]{3,}", query):
+                        folded = term.casefold()
+                        if folded not in retry_terms:
+                            retry_terms.append(folded)
+                for term in retry_terms[:12]:
+                    add_rows(greenco_knowledge_matrix.search(
+                        term, limit=min(limit, 5), jurisdiction_code=jurisdiction_code
+                    ))
+                    if len(results) >= min(limit, 5):
+                        break
             diagnostics["postgres_succeeded"] = True
             if results:
                 retrieval_mode = "postgres_full_text"
