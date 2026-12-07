@@ -20,9 +20,11 @@ class GreenCoSystemMonitorTests(unittest.TestCase):
                 patch.object(monitor.database, "ping", return_value=True),
                 patch.object(monitor.threading, "Thread", FakeThread),
             ):
-                result = monitor.start()
+                with patch.object(monitor.operational_log, "record_startup") as record_startup:
+                    result = monitor.start()
                 self.assertTrue(result["started"])
                 self.assertEqual(monitor.service_id(), "greenco-local")
+                record_startup.assert_called_once()
 
     def test_monitor_does_not_start_without_explicit_flag(self):
         with patch.dict(os.environ, {}, clear=True):
