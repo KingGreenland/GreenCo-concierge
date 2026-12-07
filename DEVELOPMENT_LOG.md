@@ -1017,3 +1017,12 @@ This section supersedes any older status statements elsewhere in this document t
 - Generation still checks durable database initialization before any external model call, requires administrator authentication and rate limiting, and stores artifacts owner-scoped. Execution remains separately approval-gated; deployment remains disabled.
 - The policy metadata does not enable payment processing, billing, webhooks, payouts or provider usage. Model usage still requires the explicit per-request provider-processing and cost approvals and the server-side enablement gate.
 - Latest code checkpoint for this endpoint integration: `a6f25acd36de20dc14744ec0891697ecd89e1780`. Exact-head CI and test deployment verification are pending.
+
+
+### 2026-12-07 — Program-income 5% preview attribution adapter
+- Added `member_commercial.associate_program_income` for trusted server workflows to record an idempotent program-income attribution event with a separate program reference, transaction reference, gross amount, eligible revenue base and currency.
+- The existing commission calculation applies 5% to the explicitly supplied eligible revenue base. The adapter is a preview ledger only; it does not charge, collect, split, transfer or pay out funds.
+- Added tests for transaction/program reference validation, metadata attribution, idempotency key, eligible revenue base and the five-percent calculation path.
+- Program plan commercial metadata now identifies this preview adapter and explicitly states that collection remains disabled.
+- Live transaction attribution still requires an approved provider integration, verified signed webhooks, accepted customer terms and explicit owner activation. No live payment or payout path was enabled.
+- Code checkpoint: `9fc340386d1db1e0ec199ffb320ceca62d5a7a34`. Exact-head CI and test deployment verification are pending.
