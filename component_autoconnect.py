@@ -20,7 +20,7 @@ DISCOVERABLE_MODULES = (
     "concierge_coordination_ai", "greenco_master_control", "fix_coding_ai",
     "program_creation_ai", "librarian_orchestrator", "creator_agent", "video_evolution",
     "integration_deployment_ai", "coordinator_work_orders", "greenco_ai_registry",
-    "greenco_knowledge_bootstrap", "program_evolution_ai",
+    "greenco_knowledge_bootstrap", "program_evolution_ai", "database",
 )
 
 
@@ -58,6 +58,11 @@ class DatabaseReconnectController:
         for attempt in range(len(self.delays) + 1):
             try:
                 conn = self.connector(url, row_factory=dict_row, connect_timeout=5)
+                try:
+                    conn.execute("SELECT 1")
+                except Exception:
+                    conn.close()
+                    raise
                 with self._lock:
                     self._attempts += 1
                     self._last_good_fingerprint = fingerprint
@@ -174,10 +179,7 @@ def start_background_recovery(interval_seconds=30):
             if url:
                 try:
                     conn = DATABASE_RECONNECT.connect(url)
-                    try:
-                        conn.execute("SELECT 1")
-                    finally:
-                        conn.close()
+                    conn.close()
                 except Exception:
                     pass
             connect_opted_in_components()
