@@ -1373,21 +1373,14 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(401, {"error": "Administrator authentication required"})
             else:
                 try:
-                    import internal_test_system
-                    import internal_test_ledger
-                    report = internal_test_system.run_offline_suite(ROOT)
-                    ledger_record = internal_test_ledger.record_test_run(
-                        actor_id="greenco-admin",
-                        status=report["status"],
-                        summary="Admin-triggered offline static and synthetic test suite",
-                        code_revision=os.environ.get("RENDER_GIT_COMMIT"),
-                        environment_id=os.environ.get("RENDER_SERVICE_ID") or "local",
-                        profile=report["suite"],
-                        details=report["summary"],
+                    import internal_test_scheduler
+                    report = internal_test_scheduler.run_scheduled_suite(
+                        ROOT, actor_id="greenco-admin",
                     )
-                    report["ledger_status"] = "persisted"
-                    report["ledger"] = ledger_record
-                    self.json_response(200, report)
+                    if report.get("ledger_status") != "persisted":
+                        self.json_response(503, report)
+                    else:
+                        self.json_response(200, report)
                 except Exception as exc:
                     self.json_response(503, {
                         "status": "inconclusive",
