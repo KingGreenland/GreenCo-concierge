@@ -93,11 +93,16 @@ def main():
             "Source, dependency and workflow upgrades are proposed as reviewed pull requests; "
             "no automatic production deployment, secret changes, network policy changes or paid activation."
         ),
-        "success": all(
-            item.get("returncode", 0) == 0
-            for key, item in checks.items()
-            if isinstance(item, dict) and "returncode" in item
-        ) and overlay_report["tester_parity"],
+        "success": (
+            all(
+                item.get("returncode", 0) == 0
+                for key, item in checks.items()
+                if isinstance(item, dict) and "returncode" in item
+            )
+            and overlay_report["tester_parity"]
+            and checks["source_inventory"]["coverage_complete"]
+            and not checks["source_inventory"]["registry_errors"]
+        ),
         "production_deploy_authorized": False,
         "paid_services_authorized": False,
     }
