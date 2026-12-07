@@ -28,6 +28,13 @@ class SharedTestAccessBootstrapTests(unittest.TestCase):
             source.index("module.self_report()"),
         )
 
+    def test_loaded_network_data_and_specialist_modules_receive_shared_service(self):
+        source = (Path(__file__).resolve().parents[1] / "app.py").read_text(encoding="utf-8")
+        self.assertIn("def _bind_shared_internal_test_access():", source)
+        self.assertIn('repository_root = os.path.realpath(os.path.dirname(__file__))', source)
+        self.assertIn('setattr(module, "internal_test_access", internal_test_access)', source)
+        self.assertIn("_bind_shared_internal_test_access()", source)
+
 
 if __name__ == "__main__":
     unittest.main()
