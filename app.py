@@ -85,7 +85,7 @@ def _bind_shared_internal_test_access():
     bound_modules = []
     for module in tuple(sys.modules.values()):
         module_path = getattr(module, "__file__", None)
-        if not module_path:
+        if not module_path or getattr(module, "__name__", "") == "__main__":
             continue
         try:
             if os.path.dirname(os.path.realpath(module_path)) == repository_root:
