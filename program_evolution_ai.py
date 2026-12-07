@@ -28,6 +28,15 @@ def _json_safe(value):
     return json.loads(json.dumps(value, default=str))
 
 
+def _sandbox_readiness_status() -> dict:
+    """Read local Render Sandbox configuration without contacting the provider."""
+    try:
+        import sandbox_runner
+        return sandbox_runner.status()
+    except Exception as exc:
+        return {"status": "unavailable", "error_type": type(exc).__name__}
+
+
 def _enabled() -> bool:
     return (
         os.environ.get("GREENCO_PROGRAM_EVOLUTION_ENABLED", "").strip().lower() == "true"
@@ -787,11 +796,7 @@ def run_cycle() -> dict:
     summary["librarian_followups"] = _queue_librarian_followups(observations)
     # Report local sandbox configuration to Evolver; this is a read-only check.
     # It does not contact Render, create a sandbox, execute code, or open network access.
-    try:
-        import sandbox_runner
-        summary["sandbox_status"] = sandbox_runner.status()
-    except Exception as exc:
-        summary["sandbox_status"] = {"status": "unavailable", "error_type": type(exc).__name__}
+    summary["sandbox_status"] = _sandbox_readiness_status()
     # Run one bounded registered-AI curriculum batch per evolution cycle.
     try:
         import greenco_ai_evolution_campaign
