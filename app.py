@@ -448,7 +448,7 @@ def start_program_sandbox_job(run_id, owner_email, artifact_id, source_text):
 
 
 class Handler(BaseHTTPRequestHandler):
-    def respond(self, status, content_type, body, no_store=False):
+    def respond(self, status, content_type, body, no_store=False, head_only=False):
         request_path = urlparse(self.path).path
         private_pages = {"/admin", "/admin/complaints", "/ip-clearance", "/concierge-widget", "/emergency-call", "/member", "/owner-app"}
         if content_type == "text/html" and request_path not in private_pages and "</body>" in body:
@@ -482,10 +482,11 @@ class Handler(BaseHTTPRequestHandler):
         if no_store or content_type == "application/json":
             self.send_header("Cache-Control", "no-store")
         self.end_headers()
-        try:
-            self.wfile.write(data)
-        except (BrokenPipeError, ConnectionResetError):
-            return
+        if not head_only:
+            try:
+                self.wfile.write(data)
+            except (BrokenPipeError, ConnectionResetError):
+                return
 
     def json_response(self, status, payload):
         self.respond(status, "application/json", json.dumps(payload, default=str), no_store=True)
@@ -566,6 +567,17 @@ class Handler(BaseHTTPRequestHandler):
         if not configured or not supplied.startswith("Bearer "):
             return False
         return hmac.compare_digest(supplied[7:], configured)
+
+    def do_HEAD(self):
+        path = urlparse(self.path).path.rstrip("/") or "/"
+        if path in ("/", "/index.html"):
+            try:
+                page = (ROOT / "index.html").read_text(encoding="utf-8")
+                self.respond(200, "text/html", page, head_only=True)
+            except OSError:
+                self.respond(500, "text/plain", "Website page unavailable", head_only=True)
+        else:
+            self.respond(404, "text/plain", "Page not found", head_only=True)
 
     def do_GET(self):
         parsed = urlparse(self.path)
