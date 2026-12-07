@@ -65,6 +65,7 @@ import coordinator_auto_start
 import coordinator_intake
 import concierge_ai_bridge
 import program_evolution_ai
+import internal_test_access
 from dataclasses import asdict
 from program_creation_ai import (
     ProgramRequestError, ProgramSafetyBlock, build_program_request, create_program_plan,
@@ -173,11 +174,15 @@ def register_runtime_ai_status():
             ("creator_agent", "greenco-creator-agent"),
             ("video_evolution", "greenco-video-evolution-ai"),
             ("integration_deployment_ai", "greenco-integration-deployment-ai"),
+            ("program_evolution_ai", "greenco-program-evolution-ai"),
         )
         _presence_service_id = os.environ.get("RENDER_SERVICE_ID") or os.environ.get("RENDER_SERVICE_NAME") or "greenco-local"
         for module_name, ai_id in component_modules:
             try:
                 module = __import__(module_name)
+                # Give every loaded active specialist the same shared, read-only test interface.
+                # Agent identity is attribution only; this does not grant privileged access.
+                module.internal_test_access = internal_test_access
                 module.self_report()
                 _registered_ai = greenco_ai_registry.get_ai(ai_id)
                 if _registered_ai:
