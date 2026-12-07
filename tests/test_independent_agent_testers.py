@@ -1,0 +1,80 @@
+import threading
+import unittest
+
+from greenco_agent_tester import (
+    BUSY, DEGRADED, OFFLINE, READY, AgentTester, AgentTesterError,
+    create_agent_tester,
+)
+
+
+class IndependentAgentTesterTests(unittest.TestCase):
+    def test_required_service_agents_receive_distinct_instances(self):
+        ids = (
+            "greenco-program-evolution-ai",
+            "greenco-fix-coding-ai",
+            "greenco-program-creation-ai",
+            "greenco-librarian",
+            "greenco-master-concierge",
+        )
+        testers = [create_agent_tester(ai_id) for ai_id in ids]
+        self.assertEqual(len({id(tester) for tester in testers}), len(ids))
+        self.assertEqual([tester.state for tester in testers], [READY] * len(ids))
+        for tester, ai_id in zip(testers, ids):
+            self.assertEqual(tester.ai_id, ai_id)
+            self.assertTrue(tester.run()["accepted"])
+
+    def test_state_and_history_are_not_shared(self):
+        first = create_agent_tester("greenco-librarian")
+        second = create_agent_tester("greenco-fix-coding-ai")
+        first.set_offline("maintenance")
+        self.assertEqual(first.state, OFFLINE)
+        self.assertEqual(second.state, READY)
+        self.assertEqual(first.history(), [])
+        self.assertEqual(second.history(), [])
+
+    def test_failed_check_marks_only_own_tester_degraded(self):
+        first = create_agent_tester("greenco-program-creation-ai")
+        second = create_agent_tester("greenco-librarian")
+        first.register_check("known_failure", lambda context: False)
+        report = first.run()
+        self.assertEqual(report["state"], DEGRADED)
+        self.assertEqual(second.state, READY)
+
+    def test_exception_text_is_not_exposed(self):
+        tester = create_agent_tester("greenco-fix-coding-ai")
+        tester.register_check("raises", lambda context: (_ for _ in ()).throw(RuntimeError("secret")))
+        report = tester.run()
+        self.assertEqual(report["results"][-1]["status"], "error")
+        self.assertEqual(report["results"][-1]["detail"], "RuntimeError")
+        self.assertNotIn("secret", str(report))
+
+    def test_duplicate_check_rejected(self):
+        tester = create_agent_tester("greenco-librarian")
+        with self.assertRaises(AgentTesterError):
+            tester.register_check("tester_identity", lambda context: True)
+
+    def test_busy_state_is_local_to_each_instance(self):
+        tester = create_agent_tester("greenco-program-evolution-ai")
+        other = create_agent_tester("greenco-master-concierge")
+        entered = threading.Event()
+        release = threading.Event()
+
+        def wait_check(context):
+            entered.set()
+            release.wait(2)
+            return True
+
+        tester.register_check("wait", wait_check)
+        thread = threading.Thread(target=tester.run)
+        thread.start()
+        self.assertTrue(entered.wait(1))
+        self.assertEqual(tester.state, BUSY)
+        self.assertEqual(other.state, READY)
+        release.set()
+        thread.join(2)
+        self.assertFalse(thread.is_alive())
+        self.assertEqual(tester.state, READY)
+
+
+if __name__ == "__main__":
+    unittest.main()
