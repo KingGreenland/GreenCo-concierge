@@ -52,6 +52,34 @@ def run_scheduled_suite(repository_root, *, actor_id: str = "greenco-test-schedu
     return result
 
 
+def run_database_read_only_acceptance(*, owner_approved: bool,
+                                    service_id: str | None = None,
+                                    service_name: str | None = None) -> dict:
+    """Run SELECT-only clone DB checks and log only to an already-existing ledger."""
+    import internal_test_database
+    result = internal_test_database.run_read_only_acceptance(
+        owner_approved=owner_approved, service_id=service_id,
+        service_name=service_name,
+    )
+    try:
+        import internal_test_ledger
+        record = internal_test_ledger.record_test_run(
+            actor_id="greenco-admin", status=result["status"],
+            summary="GreenCo clone read-only PostgreSQL acceptance",
+            code_revision=os.environ.get("RENDER_GIT_COMMIT"),
+            environment_id=service_id or service_name or "unknown",
+            profile="database_read_only", details=result,
+            initialize_schema=False,
+        )
+        result["ledger_status"] = "persisted"
+        result["ledger"] = record
+    except Exception as exc:
+        result["status"] = "inconclusive"
+        result["ledger_status"] = "unavailable"
+        result["ledger_error_type"] = type(exc).__name__
+    return result
+
+
 def run_network_probe(host: str, port: int, *, owner_approved: bool,
                      service_id: str | None = None,
                      service_name: str | None = None) -> dict:
