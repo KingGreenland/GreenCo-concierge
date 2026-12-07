@@ -174,6 +174,25 @@ def evolver_test_snapshot(repository_root) -> dict:
         raise AgentTestAccessError("Evolver tests are restricted to the Concierge repository root.")
     assessment = test_system.build_system_assessment(root)
     suite = test_system.run_offline_suite(root)
+    ledger_status = "not_configured"
+    run_record = None
+    if os.environ.get("DATABASE_URL", "").strip():
+        try:
+            import internal_test_ledger
+            run_record = internal_test_ledger.record_test_run(
+                actor_id="greenco-evolver", status=suite["status"],
+                summary="Evolver shared offline test snapshot",
+                code_revision=os.environ.get("RENDER_GIT_COMMIT"),
+                environment_id=os.environ.get("RENDER_SERVICE_ID") or "local",
+                profile=suite["suite"], details=suite["summary"],
+            )
+            ledger_status = "persisted"
+        except Exception as exc:
+            ledger_status = "unavailable"
+            suite["status"] = "inconclusive"
+            suite["ledger_error_type"] = type(exc).__name__
+    else:
+        suite["status"] = "inconclusive"
     return {
         "service_version": VERSION,
         "assessment_status": assessment["overall_status"],
@@ -182,8 +201,10 @@ def evolver_test_snapshot(repository_root) -> dict:
         "unclassified_source_modules": assessment["unclassified_source_modules"],
         "offline_suite_status": suite["status"],
         "offline_suite_summary": suite["summary"],
+        "ledger_status": ledger_status,
+        "ledger": run_record,
         "safety": suite["safety"],
-        "evidence": "Local source inventory, AST parsing, and synthetic policy checks only; no live network, database, model, sandbox, or Matrix access.",
+        "evidence": "Local source inventory, AST parsing, and synthetic policy checks only; no live network, database, model, sandbox, or Matrix access. Durable run record is required for a passed result.",
         "deployment_verified": False,
         "protected_runtime_verified": False,
     }
