@@ -175,7 +175,13 @@ def _install_independent_agent_tester(module, ai_id):
     """Give one service-level AI its own test runner, lock, state and history."""
     from greenco_agent_tester import create_agent_tester
     from greenco_system_maintenance import install_tester_overlay
+    import greenco_operational_log
 
+    module.operational_log = greenco_operational_log.create_system_log(ai_id)
+    greenco_operational_log.record_startup(
+        ai_id, version=str(getattr(module, "VERSION", "unknown")),
+        instance_id=os.environ.get("GREENCO_INSTANCE_ID") or os.environ.get("GREENCO_SERVICE_ID") or "greenco-local",
+    )
     tester = create_agent_tester(ai_id)
     install_tester_overlay(tester)
     tester.register_check(
@@ -5038,6 +5044,14 @@ def start_program_evolution_ai_background():
 
 
 if __name__ == "__main__":
+    try:
+        import greenco_operational_log
+        greenco_operational_log.record_startup(
+            "greenco-master-concierge", version=VERSION,
+            instance_id=os.environ.get("GREENCO_INSTANCE_ID") or os.environ.get("GREENCO_SERVICE_ID") or "greenco-local",
+        )
+    except Exception:
+        pass
     print("GreenCo component auto-connect controller: " + json.dumps(component_autoconnect.start_background_recovery()), flush=True)
     register_runtime_ai_status()
     try:
