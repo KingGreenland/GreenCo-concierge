@@ -67,24 +67,18 @@ import coordinator_intake
 import concierge_ai_bridge
 import program_evolution_ai
 import internal_test_access
-# The Evolver has its own lifecycle entry point (not the generic self_report hook).
-program_evolution_ai.internal_test_access = internal_test_access
-
 def _bind_shared_internal_test_access():
-    """Attach the common read-only testing interface to every loaded GreenCo module."""
+    """Attach a distinct, fail-closed test-access facade to every loaded GreenCo module."""
     repository_root = os.path.realpath(os.path.dirname(__file__))
-    for module in tuple(sys.modules.values()):
-        module_path = getattr(module, "__file__", None)
-        if not module_path:
-            continue
-        try:
-            if os.path.dirname(os.path.realpath(module_path)) == repository_root:
-                setattr(module, "internal_test_access", internal_test_access)
-        except (OSError, TypeError, ValueError):
-            continue
+    return internal_test_access.bind_loaded_modules(sys.modules, repository_root)
 
 
 _bind_shared_internal_test_access()
+# These two identities are explicit system roles rather than generic module facades.
+internal_test_access = internal_test_access.create_agent_access("greenco-master-concierge")
+program_evolution_ai.internal_test_access = internal_test_access.create_agent_access(
+    "greenco-program-evolution-ai"
+)
 from dataclasses import asdict
 from program_creation_ai import (
     ProgramRequestError, ProgramSafetyBlock, build_program_request, create_program_plan,
@@ -260,7 +254,7 @@ def register_runtime_ai_status():
                 module = __import__(module_name)
                 # Give every loaded active specialist the same shared, read-only test interface.
                 # Agent identity is attribution only; this does not grant privileged access.
-                module.internal_test_access = internal_test_access
+                module.internal_test_access = internal_test_access.create_agent_access(ai_id)
                 _tester_report = _install_independent_agent_tester(module, ai_id)
                 print("GreenCo independent AI tester %s: %s (%s passed, %s failed)" % (
                     ai_id, _tester_report["state"], _tester_report["passed"], _tester_report["failed"]
