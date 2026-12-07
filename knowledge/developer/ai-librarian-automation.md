@@ -1,5 +1,17 @@
 # GreenCo AI Librarian Automation
 
+## Current internal-development status — 2026-12-07
+
+The active continuation branch is `feature/librarian-system-completion-2026-12-07`, tracked in draft PR #145 against the independent-agent testing foundation. This work is being verified through repository-level tests and the internal test architecture. Render is not the recovery authority and is not required for this work; no Render changes or deployments are part of this task.
+
+The current branch hardens staged-file admission, exact-byte hash matching, source provenance, storage-rights enforcement, audited human approval/rejection, first-party local indexing, catalog file safety, and bounded research-queue retries. The application starts bootstrap, maintenance, and research workers only through explicit owner-controlled feature flags, independent of hosting-provider identity.
+
+External source acquisition remains deliberately disabled. Candidate source registration is metadata-only; the legacy direct `urllib` fetch path is disabled. A maintained malware-scanner engine, pinned-IP/redirect-safe Connection Checker fetch adapter, quarantine storage, isolated parser sandbox, and external end-to-end acceptance are not yet connected. The admission code accepts an injected scanner and fails closed when none is supplied; it does not claim to provide antivirus signatures itself. External sources cannot be ingested or retrieved without matching scanner/rights/human-approval evidence.
+
+The current branch has not yet passed its full regression and security workflow. Do not merge or describe the system as operational until the exact PR head passes the full suite and all remaining integration gates are evidenced.
+
+## Historical checkpoint — 2026-12-06 (superseded)
+
 Status: Librarian automation and the coordinator heartbeat/recovery monitor are merged into `feature/concierge-evolution-coordinator`. The monitor was deployed to the Render test service and the web process passed its internal `/health` check. The test service was then suspended because Render configuration showed public internet access (`0.0.0.0/0` and enabled public subdomain), contrary to the owner's no-public-deployment instruction. The corrected Librarian completion-handoff serialization is merged at `6fb47bc29ea3352e9c6eb04a723562f5c1ac0d18`; CI passed on that exact commit. The correction has not been deployed because the test service must first be made private.
 
 ## Latest full-system test checkpoint — 2026-12-06
