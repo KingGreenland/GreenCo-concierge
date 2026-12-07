@@ -187,12 +187,18 @@ class WorkforcePostgresIntegrationTests(unittest.TestCase):
         reactivated = transition_worker_lifecycle(worker_id, "registered", "founder_test", "Approved standby return")
         self.assertEqual(reactivated["lifecycle_status"], "registered")
         self.assertIsNone(reactivated["runtime_instance_id"])
+        disabled = transition_worker_lifecycle(worker_id, "disabled", "founder_test", "Retired after test")
+        self.assertEqual(disabled["lifecycle_status"], "disabled")
         with database.connection() as conn:
             events = conn.execute(
                 "SELECT COUNT(*) AS count FROM ai_worker_lifecycle_events WHERE worker_id = %s",
                 (worker_id,),
             ).fetchone()["count"]
-        self.assertEqual(events, 2)
+            floor = conn.execute(
+                "SELECT floor_status FROM ai_floor_registry WHERE floor_id = 'creation'"
+            ).fetchone()["floor_status"]
+        self.assertEqual(events, 3)
+        self.assertEqual(floor, "disabled")
 
     def test_parallel_routing_respects_worker_concurrency_cap(self):
         worker_id = self.unique("it-parallel")
