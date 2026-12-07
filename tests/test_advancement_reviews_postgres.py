@@ -81,6 +81,26 @@ class AdvancementReviewsPostgresTests(unittest.TestCase):
                 reviewed_by="test-owner", note=None,
             )
 
+    def test_tampered_evidence_snapshot_cannot_be_approved(self):
+        review = advancement_reviews.propose_advancement(
+            ai_id=self.ai_id,
+            proposed_rank="Analyst",
+            evidence=self.evidence(),
+            period_start="2026-01-01",
+            period_end="2026-04-01",
+            proposed_by="test-owner",
+        )
+        with database.connection() as conn:
+            conn.execute(
+                "UPDATE ai_advancement_reviews SET evidence=jsonb_set(evidence,'{0,summary}','\\"tampered\\"'::jsonb) WHERE review_id=%s::uuid",
+                (review["review_id"],),
+            )
+        with self.assertRaises(advancement_reviews.AdvancementReviewError):
+            advancement_reviews.decide_review(
+                review_id=review["review_id"], decision="approved",
+                reviewed_by="test-owner", note="Attempted tampered approval",
+            )
+
     def test_nonsequential_rank_is_rejected(self):
         with self.assertRaises(advancement_reviews.AdvancementReviewError):
             advancement_reviews.propose_advancement(
