@@ -176,16 +176,16 @@ def route_next_task(required_specialty: str, actor_ref: str = "master_control") 
               AND w.role_id = ANY(%s)
               AND h.heartbeat_at >= NOW() - INTERVAL '120 seconds'
               AND h.runtime_status IN ('active', 'idle')
-              AND h.active_task_count < ${WORKER_MAX_CONCURRENCY}
+              AND h.active_task_count < %s
               AND (
                   SELECT COUNT(*) FROM ai_work_items active_items
                   WHERE active_items.assigned_worker_id = w.worker_id
                     AND active_items.status IN ('assigned', 'running')
-              ) < ${WORKER_MAX_CONCURRENCY}
+              ) < %s
             ORDER BY h.active_task_count, w.worker_id
             LIMIT 1
             """,
-            (role_ids,),
+            (role_ids, WORKER_MAX_CONCURRENCY, WORKER_MAX_CONCURRENCY),
         ).fetchone()
         if worker is None:
             return None
