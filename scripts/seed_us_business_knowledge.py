@@ -14,7 +14,6 @@ import re
 import sys
 from pathlib import Path
 from urllib.parse import urlparse
-import urllib.request
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -99,28 +98,11 @@ def extract_visible_text(html: str) -> str:
 
 
 def fetch_page(source: dict) -> tuple[str, str]:
-    url = source["url"]
-    host = urlparse(url).hostname
-    if host not in ALLOWED_HOSTS:
-        raise BusinessSourceError("Source host is not allowlisted.")
-    request = urllib.request.Request(
-        url, headers={"User-Agent": "GreenCo-Knowledge-Matrix/1.0", "Accept": "text/html"},
+    """Fail closed until the pinned-IP Connection Checker adapter is integrated."""
+    raise BusinessSourceError(
+        "Direct urllib acquisition is disabled. Use the approved Connection Checker "
+        "fetch-and-quarantine path before Librarian content review."
     )
-    with urllib.request.urlopen(request, timeout=45) as response:
-        final_host = urlparse(response.geturl()).hostname
-        if final_host not in ALLOWED_HOSTS:
-            raise BusinessSourceError("Redirect left the official-source allowlist.")
-        content_type = response.headers.get("Content-Type", "")
-        if "text/html" not in content_type.lower():
-            raise BusinessSourceError("Expected an HTML source page.")
-        raw = response.read(MAX_PAGE_BYTES + 1)
-    if len(raw) > MAX_PAGE_BYTES:
-        raise BusinessSourceError("Source page exceeded the bounded download size.")
-    try:
-        html = raw.decode("utf-8")
-    except UnicodeDecodeError:
-        html = raw.decode("utf-8", errors="replace")
-    return extract_visible_text(html), final_host
 
 
 def seed() -> dict:
