@@ -32,6 +32,7 @@ class InternalTestDatabaseTests(unittest.TestCase):
         with patch("database.read_only_connection") as connection:
             result = diagnostic.run_read_only_acceptance(
                 owner_approved=True, service_id="production-service",
+                service_name="greenco-concierge-evolution-test",
             )
         self.assertEqual(result["status"], "blocked")
         connection.assert_not_called()
