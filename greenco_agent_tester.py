@@ -7,6 +7,7 @@ The site-level acceptance tester is intentionally outside this module.
 from __future__ import annotations
 
 import threading
+from copy import deepcopy
 from collections import deque
 from datetime import datetime, timezone
 from types import MappingProxyType
@@ -164,9 +165,9 @@ class AgentTester:
             }
             with self._state_lock:
                 self._state = finished_state
-                self._last_run = report
-                self._history.append(report)
-            return report
+                self._last_run = deepcopy(report)
+                self._history.append(deepcopy(report))
+            return deepcopy(report)
         finally:
             self._run_lock.release()
 
@@ -178,13 +179,13 @@ class AgentTester:
                 "state": self._state,
                 "ready": self._state == READY,
                 "check_count": len(self._checks),
-                "last_run": self._last_run,
+                "last_run": deepcopy(self._last_run),
                 "history_count": len(self._history),
             }
 
     def history(self) -> list[dict[str, Any]]:
         with self._state_lock:
-            return list(self._history)
+            return deepcopy(list(self._history))
 
 
 def create_agent_tester(ai_id: str, profile: str | None = None) -> AgentTester:
