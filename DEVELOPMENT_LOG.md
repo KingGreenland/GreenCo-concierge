@@ -1026,3 +1026,10 @@ This section supersedes any older status statements elsewhere in this document t
 - Program plan commercial metadata now identifies this preview adapter and explicitly states that collection remains disabled.
 - Live transaction attribution still requires an approved provider integration, verified signed webhooks, accepted customer terms and explicit owner activation. No live payment or payout path was enabled.
 - Code checkpoint: `9fc340386d1db1e0ec199ffb320ceca62d5a7a34`. Exact-head CI and test deployment verification are pending.
+
+
+### 2026-12-07 — PostgreSQL acceptance for program-income attribution
+- Added a disposable-PostgreSQL integration test for `member_commercial.associate_program_income`.
+- The test creates an isolated member fixture, writes an attributed program-income event, verifies the 5% amount against the eligible revenue base, confirms the event remains `unbilled`, and repeats the same transaction to verify idempotency.
+- Added the integration test to the PostgreSQL acceptance workflow. The test cleans up its member fixture and does not create payment-provider activity or payouts.
+- Code checkpoint: `7d4f8fd93bb3c215aae6fad06c56d10f413e91e0`. Exact-head CI and test deployment verification are pending.
