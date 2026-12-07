@@ -10,6 +10,7 @@ Create one coherent internal verification system for GreenCo and its connected s
 
 The installed development-branch foundation is deliberately offline and side-effect free:
 - internal_test_system.py maintains the critical component registry, discovers repository Python modules, classifies modules by test domain, and enforces test-mode policy.
+- The AST-only startup audit identifies high-risk database, network, subprocess, thread, and code-execution calls evaluated during module import. It skips function bodies and the guarded main entry point; findings are surfaced for startup reliability review without importing source modules.
 - build_system_assessment() produces a repository inventory report.
 - run_offline_suite() parses discovered Python source with the AST parser and checks synthetic policy invariants. It does not import project modules, execute project code, contact PostgreSQL, open sockets, call a model provider, invoke agents, or write the Matrix.
 - app.py exposes owner-authenticated GET endpoints at /api/admin/internal-testing/assessment and /api/admin/internal-testing/run-offline.
