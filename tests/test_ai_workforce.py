@@ -1,6 +1,12 @@
 import unittest
 from datetime import datetime, timedelta, timezone
 
+from advancement_classification import (
+    ADVANCEMENT_EVIDENCE_CRITERIA,
+    ADVANCEMENT_GOVERNANCE_RULES,
+    INVESTMENT_ADVANCEMENT_RANKS,
+    advancement_policy_as_dict,
+)
 from ai_workforce import (
     FLOOR_CATALOG,
     ROLE_CATALOG,
@@ -29,6 +35,16 @@ class WorkforceCatalogTests(unittest.TestCase):
                 self.assertEqual(contract["universal_logic"], list(UNIVERSAL_WORKER_RULES))
                 self.assertEqual(contract["specialization_logic"], list(role["specialized_logic"]))
                 self.assertIn("approval_policy", contract["protected_from_worker_modification"])
+                self.assertEqual(contract["advancement_classification"], advancement_policy_as_dict())
+
+    def test_advancement_classification_is_performance_earned_and_bounded(self):
+        policy = advancement_policy_as_dict()
+        self.assertEqual(policy["investment_agent_rank_ladder"], list(INVESTMENT_ADVANCEMENT_RANKS))
+        self.assertIn("risk_management_and_limit_adherence", ADVANCEMENT_EVIDENCE_CRITERIA)
+        self.assertIn("advancement_requires_sustained_verified_evidence_and_human_review", ADVANCEMENT_GOVERNANCE_RULES)
+        self.assertFalse(policy["automatic_permission_escalation"])
+        self.assertEqual(policy["promotion_mode"], "evidence_based_human_review_required")
+        self.assertEqual(catalog_as_dict()["advancement_classification"], policy)
 
     def test_unknown_role_is_rejected(self):
         with self.assertRaises(WorkforceValidationError):
