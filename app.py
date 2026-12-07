@@ -4891,9 +4891,11 @@ def start_program_evolution_ai_background():
 
 
 def start_internal_test_scheduler():
+    _service_id = os.environ.get("RENDER_SERVICE_ID", "").strip()
+    _service_name = os.environ.get("RENDER_SERVICE_NAME", "").strip()
     _test_service = (
-        os.environ.get("RENDER_SERVICE_ID", "").strip() == "srv-dc9j8jou01pc73a9sa10"
-        or os.environ.get("RENDER_SERVICE_NAME", "").strip() == "greenco-concierge-evolution-test"
+        _service_id == "srv-dc9j8jou01pc73a9sa10"
+        if _service_id else _service_name == "greenco-concierge-evolution-test"
     )
     if not _test_service or os.environ.get("GREENCO_INTERNAL_TESTING_ENABLED", "true").strip().lower() != "true":
         return {"started": False, "status": "disabled_or_not_test_clone"}
