@@ -42,6 +42,15 @@ class AdvancementEvidenceTests(unittest.TestCase):
         with self.assertRaises(AdvancementReviewError):
             _normalize_evidence(evidence)
 
+    def test_owner_must_attest_to_evidence_review_before_approval(self):
+        import uuid
+        from advancement_reviews import decide_review
+        with self.assertRaises(AdvancementReviewError):
+            decide_review(
+                review_id=str(uuid.uuid4()), decision="approved",
+                reviewed_by="owner@example.test", note=None,
+            )
+
     def test_rank_ladder_is_ordered_and_bounded(self):
         self.assertEqual(INVESTMENT_ADVANCEMENT_RANKS[0], "Observer")
         self.assertEqual(INVESTMENT_ADVANCEMENT_RANKS[-1], "Principal Agent")
