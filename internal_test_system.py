@@ -162,7 +162,8 @@ def audit_import_time_side_effects(root):
         "requests.get", "requests.post", "httpx.get", "httpx.post",
         "urllib.request.urlopen", "subprocess.run", "subprocess.Popen",
         "threading.Thread", "Thread", "ThreadingHTTPServer", "HTTPServer",
-        "asyncio.run",
+        "asyncio.run", "asyncio.create_task", "os.system", "os.popen",
+        "eval", "exec", "builtins.eval", "builtins.exec", "ThreadPoolExecutor",
     }
     base = Path(root).resolve()
     findings = []
@@ -178,6 +179,10 @@ def audit_import_time_side_effects(root):
                 self.visit(default)
 
         visit_AsyncFunctionDef = visit_FunctionDef
+
+        def visit_Lambda(self, node):
+            for default in list(node.args.defaults) + [item for item in node.args.kw_defaults if item is not None]:
+                self.visit(default)
 
         def visit_ClassDef(self, node):
             for decorator in node.decorator_list:
