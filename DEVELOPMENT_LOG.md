@@ -1061,3 +1061,29 @@ This section supersedes any older status statements elsewhere in this document t
 - CodeQL and browser-smoke checks were previously successful on checkpoint b050b1f1093976bd42fa39855a6d994cfa993b18. They have not been rerun against the newest registry-throttle and agreement-key changes.
 - No deployment was triggered. The test service still needs its Render Internal Database URL assigned to DATABASE_URL; the available Render read-only service and Postgres metadata tools do not reveal that secret value. Production remains suspended; payments remain disabled.
 - Verification-only PR #137 was closed after its prior CodeQL/browser-smoke checks and current feature-branch push acceptance checks; it was not merged. Production/main was not changed.
+
+
+### 2026-12-07 — Three major projects registered; work paused at documentation checkpoint
+
+The owner has asked that the three separately started projects be tracked as **In Progress — Creation**, handled one at a time. This entry records scope and known status; it does not claim completion or runtime verification.
+
+1. **Matrix / Concierge repair and evolution — IN PROGRESS (Creation).**
+   - Scope: repair the development clone's Matrix/Concierge connection and coordination; complete Librarian integration, retrieval/indexing, AI registry and workforce coordination, adaptive language intelligence, logging, security gates, and end-to-end operational verification.
+   - Known boundary: the old Master Concierge remains parked/suspended and is not part of current repair work. The clone is the successor development system, with a future controlled replacement of the Master after full validation.
+   - Current verification limits: live database connection, actual Matrix indexing/retrieval, live AI routing, and full deployed runtime remain to be verified. Do not describe the system as fully operational until those checks pass.
+
+2. **Information Library population — IN PROGRESS (Creation).**
+   - Scope: populate every Library section with high-quality, relevant, well-sourced information; preserve provenance, rights, review state, and quality/security controls; then test indexing, retrieval, and usefulness through the newly completed systems.
+   - Known boundary: existing metadata/catalog and several developer guides are present, but live indexing and complete retrieval across all sections are not yet verified.
+   - Sequencing: bulk/high-quality population is intentionally scheduled after the newly created systems are finished and tested. The Library is then used as a practical test workload for those systems.
+
+3. **Video Developer / evolved Video Creator — IN PROGRESS (Creation).**
+   - Scope: develop the separate video-development and evolved video-creation capability as its own major project, with its own implementation, testing, and completion evidence.
+   - Known boundary: existing video-related source files are present in the repository, but their full capability, integration, and operational readiness have not been established here. Do not treat the presence of files as proof of a finished system.
+   - Completion/installation rule previously stated: keep it separate until independently completed and tested; only then replace the relevant placeholder in the Master Concierge as a finished feature during the eventual controlled successor rollout.
+
+**Pause / resume checkpoint:** Stop here after registering and documenting the three started projects. Do not begin the next implementation task until the project-start documentation is reviewed/recorded. Resume from this checkpoint, handle the projects one at a time, and preserve their independent status and completion evidence. Once the newly created systems are complete and tested, proceed to the planned high-quality population of every Information Library section and use that populated Library as a real test of the new systems.
+
+**Ordering note:** The owner will choose/confirm which of the three projects is handled first when work resumes. No project is marked complete by this entry.
+
+**Safety and change controls remain in force:** development branch only; no production/main changes, no PR #139 merge, no deployment or activation without explicit authorization, no paid resources or purchases without approval, and no external research/download ingestion until its security/admission controls are fully integrated.
