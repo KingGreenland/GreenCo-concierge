@@ -500,7 +500,7 @@ def list_research_tasks(*, status=None, limit=50):
     with database.connection() as c:
         rows = c.execute(
             """SELECT task_id::text AS task_id,query_text,jurisdiction_code,requested_by,
-                      status,priority,result_summary,created_at,updated_at
+                      status,priority,attempt_count,last_error_code,result_summary,created_at,updated_at
                FROM knowledge_research_tasks
                WHERE (%s::text IS NULL OR status=%s)
                ORDER BY priority DESC,created_at ASC
