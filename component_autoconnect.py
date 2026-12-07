@@ -8,6 +8,7 @@ import importlib
 import os
 import threading
 import time
+import sys
 from contextlib import contextmanager
 from urllib.parse import urlparse
 
@@ -98,10 +99,8 @@ DATABASE_RECONNECT = DatabaseReconnectController()
 def database_connection(url):
     """Open a managed connection; caller owns and closes the returned connection."""
     conn = DATABASE_RECONNECT.connect(url)
-    try:
+    with conn:
         yield conn
-    finally:
-        conn.close()
 
 
 def discover_components(module_names=None, modules=None):
@@ -112,9 +111,8 @@ def discover_components(module_names=None, modules=None):
     for name in names:
         module = candidates.get(name)
         if module is None:
-            try:
-                module = importlib.import_module(name)
-            except Exception:
+            module = sys.modules.get(name)
+            if module is None:
                 continue
         if not any(callable(getattr(module, attr, None)) for attr in ("self_report", "health_check", "ping", "connect")):
             continue
@@ -137,9 +135,8 @@ def connect_opted_in_components(module_names=None, modules=None):
     for name in names:
         module = candidates.get(name)
         if module is None:
-            try:
-                module = importlib.import_module(name)
-            except Exception:
+            module = sys.modules.get(name)
+            if module is None:
                 continue
         connector = getattr(module, "autoconnect", None)
         if getattr(module, "GREENCO_AUTOCONNECT_ENABLED", False) is not True or not callable(connector):
