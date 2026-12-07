@@ -21,6 +21,13 @@ DDL = (
  requested_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
  registered_at TIMESTAMPTZ)""",
 "CREATE INDEX IF NOT EXISTS connection_checker_transfers_session_idx ON connection_checker_transfers(session_id, status)",
+"""CREATE TABLE IF NOT EXISTS connection_checker_quarantine (
+ quarantine_id UUID PRIMARY KEY, session_id UUID NOT NULL REFERENCES connection_checker_sessions(session_id),
+ transfer_id UUID NOT NULL REFERENCES connection_checker_transfers(transfer_id),
+ requested_url TEXT NOT NULL, final_url TEXT NOT NULL, content_type VARCHAR(120) NOT NULL,
+ byte_count BIGINT NOT NULL, sha256 CHAR(64) NOT NULL, content BYTEA NOT NULL,
+ review_status VARCHAR(16) NOT NULL DEFAULT 'pending' CHECK(review_status IN ('pending','approved','rejected')),
+ reviewed_by VARCHAR(180), reviewed_at TIMESTAMPTZ, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())""",
 """CREATE TABLE IF NOT EXISTS connection_checker_events (
  event_id BIGSERIAL PRIMARY KEY, session_id UUID NOT NULL, transfer_id UUID,
  event_type VARCHAR(48) NOT NULL, actor VARCHAR(180) NOT NULL, details JSONB NOT NULL DEFAULT '{}'::jsonb,
