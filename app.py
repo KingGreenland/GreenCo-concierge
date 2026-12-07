@@ -207,8 +207,32 @@ def _install_independent_agent_tester(module, ai_id):
     elif ai_id == "greenco-librarian":
         tester.register_check(
             "knowledge_subject_normalization",
-            lambda context, m=module: m.normalize_subjects(["GreenCo"]) == ["GreenCo"],
+            lambda context, m=module: (
+                m.normalize_subjects([" GreenCo ", "greenco", "Librarian"])
+                == ["GreenCo", "Librarian"]
+            ),
         )
+        def librarian_admission_check(context):
+            import greenco_librarian_admission as admission
+            information = admission.assess_information(
+                text=("This synthetic source describes a bounded reference topic with "
+                      "traceable claims, revision context, and supporting details. " * 4),
+                title="Synthetic authoritative reference",
+                publisher="GreenCo Test Publisher",
+                canonical_url="https://example.org/reference",
+                published_date="2026-01-01",
+                citations=["https://example.org/reference#section-1"],
+                authority_level="primary",
+                license_status="approved_storage",
+            )
+            result = admission.final_admission(
+                {"decision": "SECURITY_CLEAR_PENDING_QUALITY", "sha256": "a" * 64},
+                information,
+                human_approved=False,
+            )
+            return information.get("decision") == "GOOD_TO_FILE_PENDING_HUMAN_APPROVAL" \
+                and result.get("decision") == "HUMAN_REVIEW"
+        tester.register_check("knowledge_admission_requires_human_approval", librarian_admission_check)
     elif ai_id == "greenco-master-concierge":
         tester.register_check(
             "concierge_control_contract",
