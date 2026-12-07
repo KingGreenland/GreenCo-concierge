@@ -21,6 +21,13 @@ class FakeConnection:
 
 
 class AutoConnectTests(unittest.TestCase):
+    def test_recovery_telemetry_uses_internal_instance_identity(self):
+        import os
+        with patch.dict(os.environ, {"GREENCO_INSTANCE_ID": "internal-recovery"}, clear=True):
+            event = auto.DATABASE_RECONNECT._event("connected")
+        self.assertEqual(event["service_id"], "internal-recovery")
+        self.assertNotIn("RENDER_SERVICE_ID", os.environ)
+
     def test_database_retries_then_records_verified_endpoint_without_secret(self):
         attempts = []
         conn = FakeConnection()
