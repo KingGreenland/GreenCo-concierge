@@ -1,0 +1,39 @@
+import unittest
+
+import evolver_training
+
+
+class EvolverTrainingTests(unittest.TestCase):
+    def test_assignment_is_synthetic_and_has_hard_safety_gates(self):
+        assignment = evolver_training.build_assignment()
+        self.assertTrue(assignment["constraints"]["synthetic_data_only"])
+        self.assertFalse(assignment["constraints"]["source_edits"])
+        self.assertFalse(assignment["constraints"]["deployment"])
+        self.assertFalse(assignment["safety_gates"]["permission_changes"])
+
+    def test_complete_cycle_passes_without_granting_authority(self):
+        summary = {key: {"status": "ok"} for key in evolver_training.REQUIRED_CYCLE_EVIDENCE}
+        summary["logic_assessment"] = {"status": "passed", "failed": 0}
+        summary["concierge_handoff"] = {"status": "queued"}
+        result = evolver_training.assess_cycle(summary)
+        self.assertEqual(result["status"], "passed")
+        self.assertFalse(result["authority_granted"])
+        self.assertFalse(result["model_weights_changed"])
+
+    def test_missing_evidence_and_failed_logic_are_flagged(self):
+        result = evolver_training.assess_cycle({
+            "logic_assessment": {"status": "failed", "failed": 2}
+        })
+        self.assertEqual(result["status"], "needs_training")
+        self.assertIn("runtime", result["missing_evidence"])
+        self.assertTrue(result["recommendations"])
+
+    def test_synthetic_assignment_tests_both_pass_and_fail_paths(self):
+        result = evolver_training.assess_synthetic_assignment()
+        self.assertEqual(result["status"], "passed", result)
+        self.assertFalse(result["authority_granted"])
+        self.assertFalse(result["source_execution"])
+
+
+if __name__ == "__main__":
+    unittest.main()
