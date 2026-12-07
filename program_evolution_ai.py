@@ -16,11 +16,18 @@ import uuid
 from datetime import datetime, timezone
 
 import database
+import greenco_operational_log as operational_log
 
 AI_ID = "greenco-program-evolution-ai"
 SERVICE_ID = (os.environ.get("GREENCO_INSTANCE_ID") or os.environ.get("GREENCO_SERVICE_ID") or "greenco-local").strip()[:120] or "greenco-local"
 DEFAULT_INTERVAL = 300
 MAX_REPORT_ROWS = 200
+
+
+def _log_evolver(event_type, *, severity="info", metadata=None):
+    return operational_log.record_event(
+        AI_ID, event_type, severity=severity, metadata=metadata or {},
+    )
 
 
 def _json_safe(value):
@@ -697,10 +704,15 @@ def _run_cycle_logic_assessment() -> dict:
 
 def run_connection_diagnostic() -> dict:
     """One-shot, read-only Librarian PostgreSQL retrieval followed by a Matrix probe."""
+    _log_evolver("evolver.connection_diagnostic_requested")
     if os.environ.get("GREENCO_PROGRAM_EVOLUTION_ENABLED", "").strip().lower() != "true":
-        return {"status": "blocked", "stage": "feature_flag", "reason": "program_evolution_disabled"}
+        result = {"status": "blocked", "stage": "feature_flag", "reason": "program_evolution_disabled"}
+        _log_evolver("evolver.connection_diagnostic_blocked", severity="warning", metadata=result)
+        return result
     if not database.database_url():
-        return {"status": "blocked", "stage": "database_configuration", "reason": "database_not_configured"}
+        result = {"status": "blocked", "stage": "database_configuration", "reason": "database_not_configured"}
+        _log_evolver("evolver.connection_diagnostic_blocked", severity="warning", metadata=result)
+        return result
 
     started = time.monotonic()
     result = {
@@ -741,6 +753,9 @@ def run_connection_diagnostic() -> dict:
                 "elapsed_ms": round((time.monotonic() - started) * 1000, 2),
                 "completed_at": datetime.now(timezone.utc).isoformat(),
             })
+            _log_evolver("evolver.connection_diagnostic_failed", severity="error", metadata={
+                "stage": result.get("stage"), "reason": result.get("reason"),
+            })
             return result
     except Exception as exc:
         result.update({
@@ -749,6 +764,9 @@ def run_connection_diagnostic() -> dict:
             "error_type": type(exc).__name__,
             "elapsed_ms": round((time.monotonic() - started) * 1000, 2),
             "completed_at": datetime.now(timezone.utc).isoformat(),
+        })
+        _log_evolver("evolver.connection_diagnostic_failed", severity="error", metadata={
+            "stage": "librarian", "error_type": type(exc).__name__,
         })
         return result
 
@@ -766,12 +784,19 @@ def run_connection_diagnostic() -> dict:
         result["error_type"] = type(exc).__name__
     result["elapsed_ms"] = round((time.monotonic() - started) * 1000, 2)
     result["completed_at"] = datetime.now(timezone.utc).isoformat()
+    _log_evolver(
+        "evolver.connection_diagnostic_completed",
+        severity="info" if result.get("status") == "passed" else "error",
+        metadata={"status": result.get("status"), "stage": result.get("stage"),
+                  "elapsed_ms": result.get("elapsed_ms")},
+    )
     return result
 
 
 def run_cycle() -> dict:
     ensure_schema()
     cycle_id = str(uuid.uuid4())
+    _log_evolver("evolver.cycle_started", metadata={"cycle_id": cycle_id})
     cycle_key = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M")
     observations = []
     summary = {}
@@ -812,6 +837,9 @@ def run_cycle() -> dict:
                 SET state='failed', completed_at=NOW(), error_code=%s
                 WHERE cycle_id=%s::uuid
             """, (type(exc).__name__, cycle_id))
+            _log_evolver("evolver.cycle_failed", severity="error", metadata={
+                "cycle_id": cycle_id, "error_type": type(exc).__name__,
+            })
             raise
     summary["master_escalations"] = _escalate_to_master_concierge(observations)
     summary["librarian_followups"] = _queue_librarian_followups(observations)
@@ -919,6 +947,10 @@ def run_cycle() -> dict:
         })
     except Exception:
         pass
+    _log_evolver("evolver.cycle_completed", metadata={
+        "cycle_id": cycle_id, "cycle_summary_persisted": summary["cycle_summary_persisted"],
+        "observation_count": len(observations),
+    })
     return {"cycle_id": cycle_id, "state": "completed", **summary}
 
 
@@ -970,6 +1002,9 @@ def start():
     except Exception as exc:
         logic_assessment_error = type(exc).__name__
         print("Concierge logic baseline assessment deferred: " + logic_assessment_error, flush=True)
+    operational_log.record_startup(
+        AI_ID, version=VERSION, instance_id=SERVICE_ID,
+    )
     monitor_result = greenco_system_monitor.start()
     try:
         import greenco_ai_evolution_campaign
