@@ -177,6 +177,13 @@ def _install_independent_agent_tester(module, ai_id):
 
     tester = create_agent_tester(ai_id)
     install_tester_overlay(tester)
+    tester.register_check(
+        "internal_test_access_contract",
+        lambda context, m=module, expected=ai_id: (
+            getattr(m, "internal_test_access", None) is not None
+            and getattr(m.internal_test_access, "agent_id", None) == expected
+        ),
+    )
     if ai_id == "greenco-program-evolution-ai":
         tester.register_check(
             "evolver_runtime_contract",
