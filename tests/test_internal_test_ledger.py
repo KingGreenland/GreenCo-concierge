@@ -63,7 +63,10 @@ class InternalTestLedgerTests(unittest.TestCase):
             def __exit__(self, *args): return False
             def execute(self, query, params): return cursor.execute(query, params)
         cursor = Cursor()
-        with patch("database.connection", return_value=Connection(), create=True):
+        with (
+            patch("database.initialize_once", return_value=None, create=True),
+            patch("database.connection", return_value=Connection(), create=True),
+        ):
             result = ledger.record_event(
                 event_type="agent_operation", actor_id="greenco-evolver",
                 component_id="evolver", summary="completed offline check",
