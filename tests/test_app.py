@@ -56,6 +56,16 @@ class ConciergeHTTPTests(unittest.TestCase):
             "registry_operation_failed",
         )
 
+    def test_head_homepage_returns_success_without_a_response_body(self):
+        connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
+        connection.request("HEAD", "/")
+        response = connection.getresponse()
+        body = response.read()
+        self.assertEqual(response.status, 200)
+        self.assertEqual(body, b"")
+        self.assertGreater(int(response.getheader("Content-Length", "0")), 0)
+        connection.close()
+
     def test_workforce_role_inventory_is_authenticated_and_read_only(self):
         with patch.object(Handler, "authorized", return_value=False):
             status, _, _ = self.get("/api/admin/coordination/workforce-roles")
