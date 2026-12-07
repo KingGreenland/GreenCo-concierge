@@ -49,7 +49,9 @@ def _safe_value(value: Any, depth: int = 0):
             else:
                 result[name] = _safe_value(item, depth + 1)
         return result
-    if isinstance(value, (list, tuple, set)):
+    if isinstance(value, set):
+        value = sorted(value, key=lambda item: str(item))
+    if isinstance(value, (list, tuple)):
         return [_safe_value(item, depth + 1) for item in list(value)[:80]]
     return type(value).__name__
 
@@ -231,7 +233,7 @@ def read_events(system_id: str, *, limit: int = 100,
             """, (system_id, before_event_id, limit)).fetchall()
         else:
             rows = conn.execute("""
-                SELECT event_id::text AS event_id,system_id,occurred_at,event_type,
+                SELECT event_seq,event_id::text AS event_id,system_id,occurred_at,event_type,
                        severity,actor_id,correlation_id,metadata,previous_hash,event_hash
                 FROM greenco_operational_events WHERE system_id=%s
                 ORDER BY event_seq DESC LIMIT %s
