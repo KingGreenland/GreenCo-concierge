@@ -53,6 +53,18 @@ class IndependentAgentTesterTests(unittest.TestCase):
         with self.assertRaises(AgentTesterError):
             tester.register_check("tester_identity", lambda context: True)
 
+    def test_returned_reports_cannot_mutate_private_history(self):
+        tester = create_agent_tester("greenco-librarian")
+        report = tester.run()
+        report["results"][0]["status"] = "tampered"
+        history = tester.history()
+        self.assertEqual(history[0]["results"][0]["status"], "passed")
+        history[0]["results"][0]["status"] = "tampered_again"
+        self.assertEqual(tester.history()[0]["results"][0]["status"], "passed")
+        status = tester.status()
+        status["last_run"]["results"][0]["status"] = "tampered_status"
+        self.assertEqual(tester.status()["last_run"]["results"][0]["status"], "passed")
+
     def test_busy_state_is_local_to_each_instance(self):
         tester = create_agent_tester("greenco-program-evolution-ai")
         other = create_agent_tester("greenco-master-concierge")
