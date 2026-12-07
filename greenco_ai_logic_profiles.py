@@ -90,6 +90,14 @@ DOMAIN_RULES = {
         "record reproducible evidence and regression baselines",
         "block completion when a required test class is absent or failing",
     ],
+    "integration_deployment": [
+        "validate component contracts, versions, dependencies and interface compatibility before proposing integration",
+        "require reproducible test evidence, dependency and secret scans, and migration validation evidence",
+        "prepare release manifests with explicit rollback and health-check evidence",
+        "block readiness when required evidence is missing or unresolved security findings remain",
+        "separate release readiness from execution; never deploy, migrate production data or change traffic without owner approval",
+        "record release decisions, evidence references and limitations for Librarian audit",
+    ],
     "general": [
         "clarify the objective and identify the responsible specialist",
         "map relevant sectors, constraints and dependencies",
@@ -113,6 +121,8 @@ def _domain_key(ai: dict[str, Any]) -> str:
         return "master_control"
     if "coordination" in ai_id or "coordinator" in role:
         return "coordination"
+    if "integration-deployment" in ai_id or "integration & deployment" in role or domain == "engineering":
+        return "integration_deployment"
     if "test" in ai_id or "test" in role or "qa" in domain:
         return "testing"
     if "program-creation" in ai_id or "program creation" in role:
