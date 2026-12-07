@@ -71,7 +71,7 @@ def verify_token(token: str, *, action: str, now: int | None = None) -> dict:
             raise RecoveryAuthError("Recovery authorization is invalid.")
         if not isinstance(payload.get("iat"), int) or not isinstance(payload.get("exp"), int):
             raise RecoveryAuthError("Recovery authorization is invalid.")
-        if payload["iat"] > current + 30 or payload["exp"] <= current:
+        if payload["iat"] > current or payload["exp"] <= current:
             raise RecoveryAuthError("Recovery authorization has expired or is not yet valid.")
         if payload["exp"] - payload["iat"] > MAX_TTL_SECONDS:
             raise RecoveryAuthError("Recovery authorization lifetime exceeds policy.")
