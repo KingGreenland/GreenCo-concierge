@@ -223,6 +223,7 @@ def evaluate_cycle_training(summary: dict) -> dict:
     assessment = assess_cycle(summary)
     plan = build_supervised_upgrade_plan(assessment)
     self_test = assess_synthetic_assignment()
+    sandbox_readiness = assess_sandbox_readiness(summary.get("sandbox_status") or {})
     research_brief = build_research_brief(summary.get("research_package") or {})
     improvement_request = assess_improvement_discipline(
         summary.get("improvement_request") or {}
@@ -245,6 +246,7 @@ def evaluate_cycle_training(summary: dict) -> dict:
         "improvement_scope": improvement_request,
         "upgrade_blueprint": blueprint,
         "self_test": self_test,
+        "sandbox_readiness": sandbox_readiness,
         "status": (
             "passed" if self_test.get("status") == "passed"
             and assessment.get("status") in {"passed", "needs_training"}
@@ -491,4 +493,37 @@ def assess_improvement_discipline(request: dict) -> dict:
         ),
         "policy": dict(IMPROVEMENT_ONLY_POLICY),
         "authority_granted": False,
+    }
+
+
+
+def assess_sandbox_readiness(status: dict) -> dict:
+    """Fail closed unless the isolated code-test boundary is explicitly ready.
+
+    This checks reported configuration only; it does not contact Render, create a
+    sandbox, execute source, or grant permission to run a test.
+    """
+    if not isinstance(status, dict):
+        status = {}
+    checks = {
+        "provider_is_render_sandboxes": status.get("provider") == "render_sandboxes",
+        "sdk_installed": status.get("sdk_installed") is True,
+        "credentials_configured": status.get("credentials_configured") is True,
+        "explicit_sandbox_group_selected": status.get("sandbox_group_configured") is True
+            and status.get("group_selection") == "explicit_configured_group",
+        "execution_explicitly_enabled": status.get("enabled") is True
+            and status.get("execution_enabled") is True,
+        "network_egress_denied": status.get("network_policy") == "deny-all",
+        "guest_receives_no_provider_key": status.get("guest_receives_render_api_key") is False,
+        "owner_and_per_run_approval_required": status.get("requires_authenticated_owner_and_per_run_approval") is True,
+    }
+    ready = all(checks.values())
+    return {
+        "status": "ready_for_owner_approved_test" if ready else "blocked",
+        "checks": checks,
+        "missing_or_failed_checks": [key for key, passed in checks.items() if not passed],
+        "sandbox_created": False,
+        "source_executed": False,
+        "authority_granted": False,
+        "owner_approval_still_required": True,
     }
