@@ -1,0 +1,57 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+import internal_test_access as access
+
+
+class SharedAgentTestAccessTests(unittest.TestCase):
+    def test_service_is_available_with_explicit_non_privileged_boundary(self):
+        result = access.service_capabilities()
+        self.assertTrue(result["available_to_active_agents"])
+        self.assertTrue(result["agent_identity_is_attribution_not_authorization"])
+        self.assertIn("protected_database_queries", result["unavailable_capabilities"])
+        self.assertFalse(result["network_accessed"])
+        self.assertFalse(result["database_accessed"])
+
+    def test_any_valid_agent_can_read_shared_component_registry(self):
+        result = access.list_components("greenco-network-monitor")
+        self.assertEqual(result["access"], "read_only")
+        self.assertGreaterEqual(len(result["components"]), 15)
+        self.assertEqual(result["registry_errors"], [])
+
+    def test_agent_cannot_elevate_to_protected_or_execution_profiles(self):
+        result = access.plan_agent_tests("greenco-evolver", "matrix_database")
+        self.assertEqual(result["allowed_modes"], ["static", "synthetic"])
+        self.assertFalse(result["execution_authorized"])
+        self.assertFalse(result["elevation_possible_from_agent_api"])
+
+    def test_unknown_component_is_blocked(self):
+        result = access.plan_agent_tests("greenco-librarian", "not-a-component")
+        self.assertEqual(result["status"], "blocked")
+        self.assertEqual(result["allowed_modes"], [])
+
+    def test_invalid_agent_identity_is_rejected(self):
+        with self.assertRaises(access.AgentTestAccessError):
+            access.list_components("../owner")
+
+    def test_shared_offline_suite_reports_attribution_and_no_side_effects(self):
+        root = Path(__file__).resolve().parents[1]
+        result = access.run_shared_offline_suite("greenco-program-creation-ai", root)
+        self.assertIn("requested_by_agent", result)
+        self.assertEqual(result["status"], "passed", result["tests"])
+        self.assertFalse(result["safety"]["network_accessed"])
+        self.assertFalse(result["safety"]["database_accessed"])
+        self.assertFalse(result["safety"]["matrix_changed"])
+        self.assertFalse(result["execution_authorized"])
+
+    def test_evolver_adapter_uses_shared_service_and_disclaims_live_verification(self):
+        with tempfile.TemporaryDirectory() as root:
+            result = access.evolver_test_snapshot(root)
+        self.assertEqual(result["service_version"], access.VERSION)
+        self.assertFalse(result["deployment_verified"])
+        self.assertFalse(result["protected_runtime_verified"])
+
+
+if __name__ == "__main__":
+    unittest.main()
