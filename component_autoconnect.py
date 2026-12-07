@@ -92,6 +92,10 @@ class DatabaseReconnectController:
             return True
         except Exception:
             # Telemetry must never prevent a verified application connection.
+            try:
+                conn.rollback()
+            except Exception:
+                pass
             return False
 
     def connect(self, url):
