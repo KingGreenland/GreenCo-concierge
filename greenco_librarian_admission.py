@@ -189,7 +189,9 @@ def assess_information(
         )
     if authority_level in {"community", "secondary"}:
         return _result("HUMAN_REVIEW", "secondary_or_community_source_needs_corroboration")
-    digest = hashlib.sha256(content.encode("utf-8")).hexdigest()
+    # Bind quality evidence to the exact bytes that the scanner inspected;
+    # trimming is only for content checks, never for the admission hash.
+    digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
     return _result(
         "GOOD_TO_FILE_PENDING_HUMAN_APPROVAL",
         "automated_checks_passed_human_review_still_required",
