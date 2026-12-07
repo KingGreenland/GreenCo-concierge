@@ -8,8 +8,7 @@ from __future__ import annotations
 
 import re
 import json
-from datetime import datetime, timezone
-from contextlib import contextmanager
+import secrets
 
 import database
 from ai_workforce import ROLE_BY_ID, WorkforceValidationError
@@ -29,6 +28,35 @@ def _validate_identifier(value: str, pattern: re.Pattern, label: str) -> str:
         raise WorkforceValidationError("Invalid " + label)
     return value
 
+
+def _append_note_to_matrix(conn, worker_id, work_table_id, note_type, summary, task_ref=None, artifact_ref=None, evidence_refs=None, project_ref=None):
+    evidence_refs = evidence_refs or []
+    note = conn.execute(
+        """
+        INSERT INTO ai_worker_work_notes
+            (work_table_id, task_ref, note_type, summary, artifact_ref, evidence_refs)
+        VALUES (%s, %s, %s, %s, %s, %s::jsonb)
+        RETURNING id, task_ref, note_type, summary, artifact_ref, created_at
+        """,
+        (work_table_id, task_ref, note_type, summary.strip(), artifact_ref, json.dumps(evidence_refs)),
+    ).fetchone()
+    matrix_ref = "MTR-" + secrets.token_hex(12)
+    matrix = conn.execute(
+        """
+        INSERT INTO ai_information_matrix_entries
+            (matrix_ref, source_worker_id, source_work_note_id, task_ref, project_ref,
+             entry_type, summary, artifact_ref, evidence_refs, visibility_scope)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s)
+        RETURNING id, matrix_ref
+        """,
+        (matrix_ref, worker_id, note["id"], task_ref, project_ref, note_type,
+         summary.strip(), artifact_ref, json.dumps(evidence_refs),
+         "project_scoped" if project_ref else "internal"),
+    ).fetchone()
+    conn.execute("UPDATE ai_worker_work_notes SET matrix_entry_id = %s WHERE id = %s", (matrix["id"], note["id"]))
+    result = dict(note)
+    result["matrix_ref"] = matrix["matrix_ref"]
+    return result
 
 def register_worker(worker_id: str, role_id: str, lifecycle_status: str = "registered",
                     runtime_instance_id: str | None = None, worker_version: str = "1") -> dict:
@@ -235,16 +263,9 @@ def record_work_note(worker_id: str, note_type: str, summary: str,
         ).fetchone()
         if table is None:
             raise ValueError("Worker work table is not registered")
-        row = conn.execute(
-            """
-            INSERT INTO ai_worker_work_notes
-                (work_table_id, task_ref, note_type, summary, artifact_ref, evidence_refs)
-            VALUES (%s, %s, %s, %s, %s, %s::jsonb)
-            RETURNING id, task_ref, note_type, summary, artifact_ref, created_at
-            """,
-            (table["id"], task_ref, note_type, summary.strip(), artifact_ref, json.dumps(evidence_refs)),
-        ).fetchone()
-        return dict(row)
+        return _append_note_to_matrix(
+            conn, worker_id, table["id"], note_type, summary, task_ref, artifact_ref, evidence_refs
+        )
 
 
 def transition_work_item(task_ref: str, worker_id: str, target_status: str,
@@ -294,6 +315,16 @@ def transition_work_item(task_ref: str, worker_id: str, target_status: str,
             """,
             (current["id"], worker_id, target_status, worker_id,
              json.dumps({"result_ref": result_ref, "failure_code": failure_code})),
+        )
+        table = conn.execute(
+            "SELECT id FROM ai_worker_work_tables WHERE worker_id = %s",
+            (worker_id,),
+        ).fetchone()
+        if table is None:
+            raise ValueError("Worker work table is not registered")
+        _append_note_to_matrix(
+            conn, worker_id, table["id"], "task_" + target_status,
+            "Task " + task_ref + " moved to " + target_status, task_ref, result_ref, []
         )
         return dict(row)
 
