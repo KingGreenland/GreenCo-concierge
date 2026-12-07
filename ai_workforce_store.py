@@ -202,7 +202,7 @@ def route_next_task(required_specialty: str, actor_ref: str = "master_control") 
             ) h ON TRUE
             WHERE w.lifecycle_status = 'active'
               AND w.role_id = ANY(%s)
-              AND h.heartbeat_at >= NOW() - INTERVAL '120 seconds'
+              AND h.heartbeat_at >= NOW() - (%s * INTERVAL '1 second')
               AND h.runtime_status IN ('active', 'idle')
               AND h.active_task_count < %s
               AND (
@@ -213,7 +213,7 @@ def route_next_task(required_specialty: str, actor_ref: str = "master_control") 
             ORDER BY h.active_task_count, w.worker_id
             LIMIT 1
             """,
-            (role_ids, WORKER_MAX_CONCURRENCY, WORKER_MAX_CONCURRENCY),
+            (role_ids, WORKER_HEARTBEAT_MAX_AGE_SECONDS, WORKER_MAX_CONCURRENCY, WORKER_MAX_CONCURRENCY),
         ).fetchone()
         if worker is None:
             return None
@@ -221,11 +221,11 @@ def route_next_task(required_specialty: str, actor_ref: str = "master_control") 
             """
             UPDATE ai_work_items
             SET status = 'assigned', assigned_worker_id = %s,
-                lease_expires_at = NOW() + INTERVAL '5 minutes', updated_at = NOW()
+                lease_expires_at = NOW() + (%s * INTERVAL '1 second'), updated_at = NOW()
             WHERE id = %s AND status = 'queued'
             RETURNING id, task_ref, required_specialty, status, assigned_worker_id, lease_expires_at
             """,
-            (worker["worker_id"], task["id"]),
+            (worker["worker_id"], TASK_LEASE_SECONDS, task["id"]),
         ).fetchone()
         if updated is None:
             return None
@@ -304,12 +304,12 @@ def transition_work_item(task_ref: str, worker_id: str, target_status: str,
             SET status = %s, result_ref = COALESCE(%s, result_ref),
                 failure_code = COALESCE(%s, failure_code),
                 lease_expires_at = CASE WHEN %s IN ('completed', 'failed', 'blocked')
-                                        THEN NULL ELSE NOW() + INTERVAL '5 minutes' END,
+                                        THEN NULL ELSE NOW() + (%s * INTERVAL '1 second') END,
                 updated_at = NOW()
             WHERE id = %s
             RETURNING id, task_ref, status, assigned_worker_id, result_ref, failure_code
             """,
-            (target_status, result_ref, failure_code, target_status, current["id"]),
+            (target_status, result_ref, failure_code, target_status, TASK_LEASE_SECONDS, current["id"]),
         ).fetchone()
         conn.execute(
             """
