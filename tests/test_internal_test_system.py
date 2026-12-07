@@ -18,6 +18,23 @@ class InternalTestSystemTests(unittest.TestCase):
         self.assertFalse(report["modules_imported"])
         self.assertFalse(report["source_executed"])
 
+    def test_import_time_side_effect_audit_skips_function_bodies_and_main_guard(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "fixture.py"
+            source.write_text(
+                "import database\\n"
+                "database.connection()\\n"
+                "def safe_function():\\n    database.connection()\\n"
+                "if __name__ == '__main__':\\n    database.initialize()\\n"
+                "class UnsafeImport:\\n    database.initialize_once()\\n",
+                encoding="utf-8",
+            )
+            findings = testing.audit_import_time_side_effects(tmp)
+        self.assertEqual(len(findings), 2)
+        self.assertEqual({item["call"] for item in findings}, {
+            "database.connection", "database.initialize_once",
+        })
+
     def test_unknown_component_is_blocked(self):
         result = testing.plan_test_modes("not-a-real-component", owner_approved=True,
                                          protected_environment_confirmed=True)
