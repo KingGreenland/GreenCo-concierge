@@ -10,6 +10,7 @@ from ai_workforce_store import (
     record_work_note,
     register_worker,
     requeue_expired_leases,
+    requeue_blocked_work_item,
     route_next_task,
     transition_work_item,
     transition_worker_lifecycle,
@@ -153,6 +154,29 @@ class WorkforcePostgresIntegrationTests(unittest.TestCase):
                 (task_ref,),
             ).fetchone()
         self.assertEqual(row["status"], "queued")
+
+    def test_blocked_task_must_be_requeued_before_worker_parks(self):
+        worker_id = self.unique("it-blocked")
+        task_ref = self.unique("task")
+        register_worker(worker_id, "research_information")
+        record_heartbeat(worker_id, self.unique("proc"), "test-1", "idle", 0)
+        enqueue_work_item(task_ref, "source_review", "research", project_ref="blocked-project")
+        self.assertEqual(route_next_task("research")["assigned_worker_id"], worker_id)
+        transition_work_item(task_ref, worker_id, "running")
+        transition_work_item(task_ref, worker_id, "blocked", failure_code="source_unavailable")
+
+        with self.assertRaises(WorkforceValidationError):
+            transition_worker_lifecycle(worker_id, "standby", "founder_test", "Blocked work still assigned")
+
+        queued = requeue_blocked_work_item(task_ref, "master_control", "Reviewed blocker; returned to queue")
+        self.assertEqual(queued["status"], "queued")
+        self.assertIsNone(queued["assigned_worker_id"])
+        parked = transition_worker_lifecycle(worker_id, "standby", "founder_test", "All assigned work drained")
+        self.assertEqual(parked["lifecycle_status"], "standby")
+
+        entries = list_matrix_entries(source_worker_id=worker_id, entry_type="task_requeued")
+        self.assertEqual(len(entries), 1)
+        self.assertIn("returned to the queue", entries[0]["summary"])
 
     def test_heartbeat_history_is_bounded(self):
         worker_id = self.unique("it-heartbeat")
