@@ -5,6 +5,21 @@ import internal_test_database as diagnostic
 
 
 class InternalTestDatabaseTests(unittest.TestCase):
+    def test_database_read_only_connection_sets_session_read_only(self):
+        import database
+        connection_context = Mock()
+        connection_context.__enter__.return_value = Mock()
+        with (
+            patch.dict("os.environ", {"DATABASE_URL": "postgresql://configured"}),
+            patch("database.psycopg.connect", return_value=connection_context) as connect,
+        ):
+            with database.read_only_connection() as conn:
+                self.assertIs(conn, connection_context.__enter__.return_value)
+        connect.assert_called_once_with(
+            "postgresql://configured", row_factory=database.dict_row,
+            connect_timeout=5, options="-c default_transaction_read_only=on",
+        )
+
     def test_owner_and_clone_gates_block_before_database_access(self):
         with patch("database.read_only_connection") as connection:
             result = diagnostic.run_read_only_acceptance(
