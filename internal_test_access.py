@@ -8,6 +8,7 @@ separate runtime controls and are intentionally unavailable through this API.
 """
 from __future__ import annotations
 
+import os
 import re
 from copy import deepcopy
 from pathlib import Path
@@ -42,6 +43,8 @@ def service_capabilities() -> dict:
             "read_safety_invariants",
             "plan_offline_tests",
             "run_offline_static_and_synthetic_suite",
+            "append_agent_operating_log",
+            "append_central_test_run_record",
         ],
         "unavailable_capabilities": [
             "protected_database_queries",
@@ -127,8 +130,42 @@ def run_shared_offline_suite(agent_id: str, repository_root) -> dict:
     result["requested_by_agent"] = requester
     result["access_service_version"] = VERSION
     result["execution_authorized"] = False
+    # The source-only suite remains runnable without credentials. In a configured
+    # Concierge runtime, persist the result centrally before reporting it complete.
+    if os.environ.get("DATABASE_URL", "").strip():
+        try:
+            import internal_test_ledger
+            record = internal_test_ledger.record_test_run(
+                actor_id=requester, status=result["status"],
+                summary="Shared offline static and synthetic suite",
+                code_revision=os.environ.get("RENDER_GIT_COMMIT"),
+                environment_id=os.environ.get("RENDER_SERVICE_ID") or "local",
+                profile=result["suite"], details=result["summary"],
+            )
+            result["ledger_status"] = "persisted"
+            result["ledger"] = record
+        except Exception as exc:
+            result["ledger_status"] = "unavailable"
+            result["ledger_error_type"] = type(exc).__name__
+            result["status"] = "inconclusive"
+    else:
+        result["ledger_status"] = "not_configured"
+        result["status"] = "inconclusive"
     return result
 
+
+
+def record_agent_operation(agent_id: str, component_id: str, summary: str,
+                           status: str = "completed", details: Optional[dict] = None) -> dict:
+    """Append a redacted operation entry to this agent's durable operating log."""
+    requester = _requester(agent_id)
+    if not isinstance(component_id, str) or not component_id.strip():
+        raise AgentTestAccessError("A component identifier is required")
+    import internal_test_ledger
+    return internal_test_ledger.record_agent_operation(
+        actor_id=requester, component_id=component_id.strip(),
+        summary=str(summary)[:500], status=status, details=details,
+    )
 
 def evolver_test_snapshot(repository_root) -> dict:
     """Evolver adapter: compact shared-system view plus its offline check evidence."""
