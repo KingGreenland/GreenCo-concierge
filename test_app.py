@@ -177,6 +177,8 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(payload["inventory_scope"], "all_registered_specialists_and_workers_across_all_logical_floors")
         self.assertEqual(len(payload["logical_floor_catalog"]), 7)
+        self.assertEqual(len(payload["role_definitions"]), 9)
+        self.assertGreater(len(payload["universal_worker_logic"]), 0)
         self.assertIn("registered_worker_count", payload)
         self.assertIn("individual_work_table_count", payload)
         self.assertIn("central_matrix_entry_count", payload)
