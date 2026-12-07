@@ -938,7 +938,19 @@ This section supersedes any older status statements elsewhere in this document t
 - The GreenCo conversation-AI workflow passed for the same source commit.
 - Disposable PostgreSQL acceptance passed for the same source commit, including coordinator PostgreSQL and AI-registry PostgreSQL acceptance. The KJV/knowledge acceptance workflow also completed successfully.
 - The first full-discovery run exposed three stale root-suite expectations/fixtures (local Concierge runtime semantics and missing required IP evidence fields). The root tests were corrected to match the existing capability contract and current fail-closed IP evidence requirements; the final 1,141-test run passed.
-- CodeQL was rerun after an initial cancelled workflow attempt; its final result is pending at this log checkpoint.
+- CodeQL passed for the final reconciliation branch head `375eb672ff02d990aa70a06c13f697df1a7d8699` after an earlier cancelled attempt.
 - The test service configuration was inspected only: `greenco-concierge-evolution-test` remains configured for `feature/concierge-evolution-coordinator` with auto-deploy disabled. No Render setting, environment variable, deployment, service state, or production resource was changed.
 - The clone test service currently reports `not_suspended` and its ingress allowlist is `0.0.0.0/0`. The new source branch has not been deployed to that service. Network exposure is a separate security issue; this code reconciliation did not alter it.
 - The draft PR remains open and unmerged. The source upgrade is isolated on `feature/site-concierge-sync-2026-12-06`; no production merge or deployment occurred.
+
+
+### Final verification — isolated clone branch head
+
+- Final reconciliation branch head: `375eb672ff02d990aa70a06c13f697df1a7d8699`.
+- Full regression and compile workflow: **1,141 tests passed**; compileall passed.
+- Conversation-AI workflow: passed.
+- CodeQL security analysis: passed.
+- Disposable PostgreSQL coordinator and AI-registry acceptance: passed.
+- KJV/business/local-library/Librarian PostgreSQL acceptance: passed.
+- The only changes after the 1,141-test source commit were documentation clarifications; the final branch head also completed the same regression workflow successfully.
+- Pull request #130 remains draft and unmerged. Render test service was not deployed or changed. Public production branch/service/database were not modified.
