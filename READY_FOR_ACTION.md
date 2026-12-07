@@ -4,6 +4,9 @@
 
 **Current state:** No production AI worker instances have been verified or registered. Therefore every slot below is an empty reserve position, not an AI agent. The nine retained specialist roles are role definitions, not live instances.
 
+
+**Clone reconciliation note (2026-12-06):** The isolated clone has a source-level coordinator runtime and specialist modules, but this does not verify nine separate AI workers. The nine reserve slots remain empty until individual worker identities and fresh runtime heartbeats are verified. The public production service suspension and the separate clone test-service state are distinct; this document does not authorize resuming or deploying either service.
+
 ## Reserve slots
 
 | Slot | State | Assigned worker ID | Role | Runtime ID | Work-table reference |
