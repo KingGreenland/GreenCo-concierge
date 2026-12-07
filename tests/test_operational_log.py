@@ -77,6 +77,8 @@ class OperationalLogTests(unittest.TestCase):
         sql = "\n".join(statement for statement, _ in fake.statements)
         self.assertIn("greenco_operational_events_immutable", sql)
         self.assertIn("BEFORE UPDATE OR DELETE", sql)
+        self.assertIn("greenco_operational_events_no_truncate", sql)
+        self.assertIn("BEFORE TRUNCATE", sql)
 
     def test_database_unavailable_never_claims_durable_record(self):
         with patch.object(logs.database, "database_url", return_value=""):
