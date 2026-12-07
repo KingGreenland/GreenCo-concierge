@@ -19,6 +19,9 @@ class InternalRecoveryControllerTests(unittest.TestCase):
         self.assertFalse(result["safety"]["secrets_read"])
         self.assertFalse(result["runtime_recovery_verified"])
         self.assertFalse(result["live_matrix_access_verified"])
+        self.assertIn("operational_logs", result)
+        self.assertIn(result["operational_logs"]["index_status"], {"available", "unavailable"})
+        self.assertEqual(result["operational_logs"]["durability_source"], "PostgreSQL")
 
     def test_recovery_requests_are_written_to_controller_and_requester_streams(self):
         with patch.object(recovery, "_record_operational_event", return_value=True) as record:
@@ -62,6 +65,8 @@ class InternalRecoveryControllerTests(unittest.TestCase):
         self.assertEqual(manifest["repository"], "KingGreenland/GreenCo-concierge")
         self.assertNotIn("BREAK_GLASS_RECOVERY_SECRET", str(manifest))
         self.assertIn("production_deployment", manifest["blocked"])
+        self.assertEqual(manifest["operational_log_store"]["table"], "greenco_operational_events")
+        self.assertFalse(manifest["operational_log_store"]["backup_restore_verified"])
 
     def test_agent_facade_exposes_recovery_with_its_own_attribution(self):
         librarian = access.create_agent_access("greenco-librarian")
