@@ -72,8 +72,8 @@ class InternalTestLedgerTests(unittest.TestCase):
             def execute(self, query, params): return cursor.execute(query, params)
         cursor = Cursor()
         with (
-            patch("database.initialize_once", return_value=None, create=True),
-            patch("database.connection", return_value=Connection(), create=True),
+            patch("database.initialize_internal_test_ledger", return_value=None, create=True),
+            patch("database.ledger_connection", return_value=Connection(), create=True),
         ):
             result = ledger.record_event(
                 event_type="agent_operation", actor_id="greenco-evolver",
