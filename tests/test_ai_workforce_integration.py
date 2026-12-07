@@ -119,6 +119,18 @@ class WorkforcePostgresIntegrationTests(unittest.TestCase):
             ).fetchone()
         self.assertEqual(row["status"], "queued")
 
+    def test_heartbeat_history_is_bounded(self):
+        worker_id = self.unique("it-heartbeat")
+        register_worker(worker_id, "master_control")
+        for _ in range(105):
+            record_heartbeat(worker_id, self.unique("proc"), "test-1", "idle", 0)
+        with database.connection() as conn:
+            row = conn.execute(
+                "SELECT COUNT(*) AS count FROM ai_worker_heartbeats WHERE worker_id = %s",
+                (worker_id,),
+            ).fetchone()
+        self.assertEqual(row["count"], 100)
+
     def test_worker_lifecycle_requires_drain_and_a_fresh_heartbeat(self):
         worker_id = self.unique("it-lifecycle")
         task_ref = self.unique("task")
