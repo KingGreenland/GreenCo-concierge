@@ -16,6 +16,7 @@ from datetime import datetime, timezone
 
 import database
 import component_autoconnect
+import greenco_operational_log as operational_log
 
 DEFAULT_SERVICE_ID = "greenco-local"
 DEFAULT_INTERVAL = 60
@@ -158,6 +159,18 @@ def collect_sample():
               sample["retry_work_orders"], sample["dead_letter_work_orders"], sample["completed_24h"],
               sample["avg_queue_wait_seconds"], sample["avg_processing_seconds"], sample["p95_processing_seconds"],
               json.dumps(network), health, json.dumps(sample["details"])))
+    operational_log.record_event(
+        "greenco-system-monitor", "monitor.sample_collected",
+        severity="warning" if health != "healthy" else "info",
+        metadata={
+            "service_id": service_id(),
+            "health_state": health,
+            "database_latency_ms": db_latency_ms,
+            "queued_work_orders": sample["queued_work_orders"],
+            "dead_letter_work_orders": sample["dead_letter_work_orders"],
+            "configured_network_targets": len(network.get("checks", [])),
+        },
+    )
     return sample
 
 
@@ -171,6 +184,10 @@ def monitor_loop(stop_event=None):
                 result = collect_sample()
                 print("GreenCo system monitor sample: " + json.dumps(result, default=str), flush=True)
             except Exception as exc:
+                operational_log.record_error(
+                    "greenco-system-monitor", "collect_sample", exc,
+                    metadata={"service_id": service_id()},
+                )
                 print("GreenCo system monitor sample failed: " + type(exc).__name__, flush=True)
         interval = max(15, min(int(os.environ.get("GREENCO_SYSTEM_MONITOR_INTERVAL_SECONDS", DEFAULT_INTERVAL)), 900))
         stop_event.wait(interval)
@@ -189,4 +206,8 @@ def start():
         return {"started": False, "reason": "database_unavailable"}
     thread = threading.Thread(target=monitor_loop, name="greenco-system-performance-monitor", daemon=True)
     thread.start()
+    operational_log.record_startup(
+        "greenco-system-monitor", version="greenco-system-monitor/1.0",
+        instance_id=service_id(),
+    )
     return {"started": True, "interval_seconds": max(15, min(int(os.environ.get("GREENCO_SYSTEM_MONITOR_INTERVAL_SECONDS", DEFAULT_INTERVAL)), 900))}
