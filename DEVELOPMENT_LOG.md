@@ -954,3 +954,14 @@ This section supersedes any older status statements elsewhere in this document t
 - KJV/business/local-library/Librarian PostgreSQL acceptance: passed.
 - The only changes after the 1,141-test source commit were documentation clarifications; the final branch head also completed the same regression workflow successfully.
 - Pull request #130 was merged into the isolated clone branch. Render test service was not deployed or changed. Public production branch/service/database were not modified.
+
+
+### 2026-12-06 — Advancement classification added as a standing build rule
+
+- Added versioned policy module `advancement_classification.py` with the investment-agent ladder: Observer, Analyst, Strategist, Senior Strategist, Lead Investment Agent, Principal Agent.
+- The policy defines evidence criteria: sustained verified performance, net profitability where applicable, consistency, risk management and limit adherence, forecast accuracy, research contribution, collaboration, and integrity/audit completeness.
+- Integrated the policy into every logical worker's build contract and the workforce catalog in `ai_workforce.py`; added universal safeguards requiring evidence-based advancement and preventing rank from changing permissions or approval authority.
+- Added `ADVANCEMENT_CLASSIFICATION_BUILD_RULE.md` as the durable build standard and regression tests in `tests/test_ai_workforce.py`.
+- This is a build-time classification rule, not a live promotion system. Investment-agent promotions require sustained verified evidence and human review. Other specialist roles inherit the governance safeguards without being assigned investment-specific titles.
+- Implementation commits: `d48f676c85d6bec7ff7011125a4ee8abd4647d81`, `6e639c9846d51416e1f1d757d44f76f0f2ccd2f1`, `1b8dbd9747273c0378e3e66f0c767d74c07e8832`, `3eb01975a79bb9a6af586d9de44ce389af80bc34`.
+- Changes are confined to `feature/concierge-evolution-coordinator`. Tests have been added but their execution is pending CI verification. No live worker was promoted or changed; no production deployment, paid resource, or financial action occurred.
