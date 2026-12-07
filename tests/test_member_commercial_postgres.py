@@ -34,6 +34,9 @@ class ProgramIncomePostgresTests(unittest.TestCase):
                 gross_amount_minor=12500,
                 eligible_revenue_minor=10000,
                 currency="USD",
+                settlement_status="settled",
+                settlement_evidence_ref="provider-event-acceptance-1",
+                agreement_ref="signed-agreement-acceptance-1",
                 metadata={"channel": "external_store"},
             )
             second = member_commercial.associate_program_income(
@@ -43,6 +46,9 @@ class ProgramIncomePostgresTests(unittest.TestCase):
                 gross_amount_minor=12500,
                 eligible_revenue_minor=10000,
                 currency="USD",
+                settlement_status="settled",
+                settlement_evidence_ref="provider-event-acceptance-1",
+                agreement_ref="signed-agreement-acceptance-1",
                 metadata={"channel": "external_store"},
             )
         self.assertEqual(first, second)
