@@ -274,3 +274,24 @@ All standing constraints remain: $300 initial capital ceiling; no spending, paid
 - Added `tests/test_cross_specialization_store.py` for active-specialist gating, package digest mismatch blocking and successful candidate staging. Regression suite passed on exact source commit `73ab4ed2252b8b02593caa4ba3f2a66c33bb2169`.
 - CodeQL analysis for that exact commit was still running at the time of this note.
 - This is now a persistent database-backed staging bridge, but it is not yet connected to an external Librarian API, a live specialist/model runtime, or a production approval UI. No actual AI was cross-trained or activated. The existing live Render deployment was not verified as containing these changes.
+
+## December 7, 2026 — all-floor workforce implementation checkpoint
+
+**Source implementation added; production runtime not yet active.**
+
+- Nine specialist role definitions are now represented in a code-level catalog and grouped into seven proposed logical floors.
+- All nine roles receive the same universal worker logic contract plus individual specialization logic.
+- Added persistent schema for floor registry, worker registry, one individual work table per registered worker, work notes, heartbeat history, work queue, and routing audit events.
+- Worker routing requires a fresh heartbeat (maximum age 120 seconds), active lifecycle status, matching specialty, and available concurrency under a three-task cap. Assignment uses a five-minute lease. Expired leases can be requeued without deleting task history.
+- Added founder-only `/api/founder/ai-floors` inventory with worker/floor/work-table/queue counts and explicit runtime verification based on fresh heartbeats.
+- Added regression tests for role catalog integrity, universal/specialized logic, heartbeat checks, task routing policy, input validation, schema presence, and access control.
+
+**Not yet verified or active:**
+- No worker process, model instance, or provider is connected.
+- No live worker has been registered and no real task has been routed.
+- The Render PostgreSQL schema has not been migrated or queried from the app.
+- The founder inventory endpoint has not been exercised against a migrated live database.
+- No deployment has been made. Render service remains intentionally suspended by the owner.
+- No reserve worker activation, autonomous scaling, cross-specialization promotion, or production execution is enabled.
+
+The next verification gate is exact-head CI and CodeQL, followed by a controlled database migration and owner-authenticated inventory check only after the service is intentionally returned to operation. Do not open database networking broadly or bypass the suspended service state.
