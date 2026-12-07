@@ -1087,3 +1087,17 @@ The owner has asked that the three separately started projects be tracked as **I
 **Ordering note:** The owner will choose/confirm which of the three projects is handled first when work resumes. No project is marked complete by this entry.
 
 **Safety and change controls remain in force:** development branch only; no production/main changes, no PR #139 merge, no deployment or activation without explicit authorization, no paid resources or purchases without approval, and no external research/download ingestion until its security/admission controls are fully integrated.
+
+
+### 2026-12-07 — Internal testing system foundation (development branch only)
+
+- Created branch `feature/internal-testing-system-foundation` from baseline `3903bca8553875d276629a109eccc7f18ed5fb91`.
+- Added `internal_test_system.py`: a side-effect-free component registry, test-mode policy, local source-presence assessment, and safety-invariant report.
+- Added `tests/test_internal_test_system.py`: registry, inventory, unknown-component, protected-read-only approval, sandbox-isolation, and fail-closed report tests.
+- Added `INTERNAL_TEST_SYSTEM_ARCHITECTURE.md`: research basis, whole-system coverage map, test layers, component test families, permission boundaries, evidence model, rollout sequence, and operational acceptance criteria.
+- Initial registry covers 16 critical component groups: clone concierge, network governance/monitoring, infrastructure, connectivity/relay, Matrix/database, coordinator/work orders, AI registry/workforce, master control/concierge AI, Program Creation, Evolver, Coder, Librarian/knowledge, logic/training, sandbox gate, and recovery/incident response.
+- This is explicitly a foundation, not a complete inventory or active in-clone test service. The registry must be reconciled against every source module, route, worker, scheduled process, and database table.
+- Verification status: no local execution environment was available through the repository connector. GitHub Actions had no run associated with the latest commit at the time checked. Therefore the new tests are **not yet verified**; do not mark them passed.
+- No Render control-plane/runtime testing, no database access, no Matrix reads or writes, no network probes, no sandbox execution, no secret access, no deployment, and no production changes.
+- Old Master Concierge remains suspended. Active evolution-test clone remains the only intended development target. Deployment remains disabled and requires separate owner authorization.
+- Next: reconcile the complete module/route/worker/table inventory, then add offline static checks and synthetic contract tests before any protected clone-local diagnostics.
