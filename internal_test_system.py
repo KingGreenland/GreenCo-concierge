@@ -157,6 +157,8 @@ def audit_import_time_side_effects(root):
 
     risky = {
         "database.connection", "database.initialize", "database.initialize_once",
+        "database.ledger_connection", "database.read_only_connection",
+        "database.initialize_internal_test_ledger",
         "psycopg.connect", "psycopg2.connect", "socket.socket",
         "socket.create_connection", "socket.getaddrinfo",
         "requests.get", "requests.post", "httpx.get", "httpx.post",
