@@ -226,7 +226,6 @@ def register_runtime_ai_status():
             ("greenco_conversation_blend", "greenco-conversation-blend"),
             ("concierge_coordination_ai", "greenco-coordination-ai"),
             ("greenco_master_control", "greenco-master-control"),
-            ("program_evolution_ai", "greenco-program-evolution-ai"),
             ("fix_coding_ai", "greenco-fix-coding-ai"),
             ("program_creation_ai", "greenco-program-creation-ai"),
             ("librarian_orchestrator", "greenco-librarian"),
@@ -234,6 +233,13 @@ def register_runtime_ai_status():
             ("video_evolution", "greenco-video-evolution-ai"),
             ("integration_deployment_ai", "greenco-integration-deployment-ai"),
         )
+        _evolver_tester_report = _install_independent_agent_tester(
+            program_evolution_ai, "greenco-program-evolution-ai"
+        )
+        print("GreenCo independent AI tester %s: %s (%s passed, %s failed)" % (
+            "greenco-program-evolution-ai", _evolver_tester_report["state"],
+            _evolver_tester_report["passed"], _evolver_tester_report["failed"]
+        ), flush=True)
         _presence_service_id = os.environ.get("RENDER_SERVICE_ID") or os.environ.get("RENDER_SERVICE_NAME") or "greenco-local"
         for module_name, ai_id in component_modules:
             try:
