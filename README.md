@@ -372,7 +372,7 @@ The active site navigation links to `/concierge-evolution`. The authenticated `P
 
 ## Site-to-clone workforce reconciliation (2026-12-06)
 
-The isolated clone now includes the site's nine-role universal/specialized work-contract catalog and a read-only bridge to the clone's existing AI registry. The authenticated founder endpoint `GET /api/admin/coordination/workforce-roles` reports logical roles, mapped component IDs, and fresh registry signals. It does not create workers or claim a role is a separately running AI. The Integration & Deployment role is intentionally left unassigned until a dedicated component is validated.
+The isolated clone now includes the site's nine-role universal/specialized work-contract catalog and a read-only bridge to the clone's existing AI registry. The authenticated founder endpoint `GET /api/admin/coordination/workforce-roles` reports logical roles, mapped component IDs, and fresh registry signals. It does not create workers or claim a role is a separately running AI. The Integration & Deployment role now maps to a dedicated source component and coordinator adapter, but is not a separately verified running worker until a real runtime instance and fresh heartbeat are recorded.
 
 Cross-specialization candidate planning is available as a pure validation module in `cross_specialization.py`; it does not execute downloaded code, promote capabilities, or modify live agents. The existing clone registry, work-order queue, coordinator runtime, and knowledge matrix remain the only runtime systems. See [SITE_CONCIERGE_SYNC_AUDIT.md](SITE_CONCIERGE_SYNC_AUDIT.md) for the exact comparison, imported site-only material, and remaining integration gates.
 
