@@ -1196,6 +1196,166 @@
         "rights_review": "pending",
         "purpose": "track draft updates to storage security guidance; explicitly not final publication"
       }
+    },
+    {
+      "canonical_url": "https://www.nist.gov/itl/executive-order-14028-improving-nations-cybersecurity/software-supply-chain-security-guidance-2",
+      "title": "Recommended Minimum Standards for Vendor or Developer Verification of Software",
+      "publisher": "NIST",
+      "source_type": "official_guidance",
+      "authority_level": "official_guidance",
+      "jurisdiction_code": "US",
+      "version_label": "2026-07-08",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "software_engineering"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-07",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "official subject reference"
+      }
+    },
+    {
+      "canonical_url": "https://pages.nist.gov/nccoe-devsecops/notational-reference-model.html",
+      "title": "NIST NCCoE DevSecOps Notional Reference Model",
+      "publisher": "NIST NCCoE",
+      "source_type": "official_guidance",
+      "authority_level": "official_guidance",
+      "jurisdiction_code": "US",
+      "version_label": "current-2026-12-07",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "operations_reliability"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-07",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "official subject reference"
+      }
+    },
+    {
+      "canonical_url": "https://www.osha.gov/robotics/standards",
+      "title": "OSHA Robotics Standards and Related Requirements",
+      "publisher": "OSHA",
+      "source_type": "official_guidance",
+      "authority_level": "official_guidance",
+      "jurisdiction_code": "US",
+      "version_label": "accessed-2026-12-07",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "safety_quality_environment"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-07",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "official subject reference"
+      }
+    },
+    {
+      "canonical_url": "https://www.osha.gov/otm/section-4-safety-hazards/chapter-4",
+      "title": "OSHA Technical Manual: Industrial Robot Systems and Safety",
+      "publisher": "OSHA",
+      "source_type": "official_guidance",
+      "authority_level": "official_guidance",
+      "jurisdiction_code": "US",
+      "version_label": "accessed-2026-12-07",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "safety_quality_environment"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-07",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "official subject reference"
+      }
+    },
+    {
+      "canonical_url": "https://www.pa.gov/agencies/dep/programs-and-services/business/residual-waste-permitting",
+      "title": "Pennsylvania DEP Residual Waste Permitting",
+      "publisher": "Pennsylvania Department of Environmental Protection",
+      "source_type": "official_guidance",
+      "authority_level": "official_guidance",
+      "jurisdiction_code": "US-PA",
+      "version_label": "accessed-2026-12-07",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "law_compliance"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-07",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "official subject reference"
+      }
+    },
+    {
+      "canonical_url": "https://www.pa.gov/agencies/dep/programs-and-services/waste-programs/solid-waste-programs/residual-waste-program",
+      "title": "Pennsylvania DEP Residual Waste Program",
+      "publisher": "Pennsylvania Department of Environmental Protection",
+      "source_type": "official_guidance",
+      "authority_level": "official_guidance",
+      "jurisdiction_code": "US-PA",
+      "version_label": "accessed-2026-12-07",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "law_compliance"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-07",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "official subject reference"
+      }
+    },
+    {
+      "canonical_url": "https://www.epa.gov/rcra",
+      "title": "EPA Resource Conservation and Recovery Act Program",
+      "publisher": "US Environmental Protection Agency",
+      "source_type": "official_guidance",
+      "authority_level": "official_guidance",
+      "jurisdiction_code": "US",
+      "version_label": "accessed-2026-12-07",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "safety_quality_environment"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-07",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "official subject reference"
+      }
+    },
+    {
+      "canonical_url": "https://www.epa.gov/npdes",
+      "title": "EPA National Pollutant Discharge Elimination System",
+      "publisher": "US Environmental Protection Agency",
+      "source_type": "official_guidance",
+      "authority_level": "official_guidance",
+      "jurisdiction_code": "US",
+      "version_label": "accessed-2026-12-07",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "safety_quality_environment"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-07",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "official subject reference"
+      }
     }
   ]
 }
