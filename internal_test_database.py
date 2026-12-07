@@ -29,7 +29,7 @@ def run_read_only_acceptance(*, owner_approved: bool,
 
     import database
     try:
-        with database.connection() as conn:
+        with database.read_only_connection() as conn:
             connection = conn.execute("SELECT 1 AS connection_ok").fetchone()
             objects = conn.execute(
                 """
