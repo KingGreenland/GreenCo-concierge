@@ -46,6 +46,26 @@ class ProgramCreationAITests(unittest.TestCase):
             plan.required_approvals,
         )
 
+    def test_plan_includes_adjacent_build_bundle_and_nonactive_revenue_share_terms(self):
+        plan = create_program_plan({
+            "description": "Create a small inventory tracking program."
+        })
+        self.assertEqual(
+            plan.adjacent_build_rule["rule_id"],
+            "greenco-adjacent-build-v1",
+        )
+        self.assertIn(
+            "persistent_worker_work_table",
+            plan.adjacent_build_rule["required_artifacts"],
+        )
+        self.assertEqual(plan.commercial_terms["customer_upfront_creation_fee_minor"], 0)
+        self.assertEqual(plan.commercial_terms["participation_rate_bps"], 500)
+        self.assertFalse(plan.commercial_terms["collection_enabled"])
+        self.assertIn(
+            "accepted written customer agreement",
+            plan.commercial_terms["activation_requirements"],
+        )
+
     def test_rejects_oversized_description(self):
         with self.assertRaises(ProgramRequestError):
             build_program_request({"description": "x" * 12001})
@@ -104,6 +124,9 @@ class ProgramCreationAITests(unittest.TestCase):
         self.assertFalse(result["execution_enabled"])
         self.assertFalse(result["deployment_enabled"])
         self.assertTrue(result["human_review_required"])
+        self.assertEqual(result["adjacent_build_rule"]["rule_id"], "greenco-adjacent-build-v1")
+        self.assertEqual(result["commercial_terms"]["participation_rate_bps"], 500)
+        self.assertFalse(result["commercial_terms"]["collection_enabled"])
 
     def test_rejects_control_characters_in_brief_and_lists(self):
         for description in ("bad\x00brief", "bad\x01brief", "bad\x7fbrief"):
