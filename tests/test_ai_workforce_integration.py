@@ -12,7 +12,7 @@ from ai_workforce_store import (
     route_next_task,
     transition_work_item,
 )
-from ai_workforce import WorkforceValidationError
+from ai_workforce import UNIVERSAL_WORKER_RULES, WorkforceValidationError
 
 
 class WorkforcePostgresIntegrationTests(unittest.TestCase):
@@ -31,7 +31,9 @@ class WorkforcePostgresIntegrationTests(unittest.TestCase):
         runtime_id = self.unique("proc")
         task_ref = self.unique("task")
         project_ref = self.unique("project")
-        register_worker(worker_id, "research_information")
+        registered = register_worker(worker_id, "research_information")
+        self.assertEqual(registered["work_contract"]["universal_logic"], list(UNIVERSAL_WORKER_RULES))
+        self.assertIn("retain_citations_and_dates", registered["work_contract"]["specialization_logic"])
         record_heartbeat(worker_id, runtime_id, "test-1", "idle", 0)
 
         queued = enqueue_work_item(
