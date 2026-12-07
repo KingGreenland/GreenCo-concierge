@@ -16,6 +16,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 import database
+import greenco_operational_log as operational_log
 import component_autoconnect
 import email_validation
 import complaint_reporting
@@ -125,8 +126,8 @@ def coordinator_worker_control_status():
 
 def coordinator_worker_loop():
     worker = None
-    service_id = os.environ.get("RENDER_SERVICE_ID") or os.environ.get("RENDER_SERVICE_NAME") or "greenco-local"
-    instance_id = os.environ.get("RENDER_INSTANCE_ID") or str(os.getpid())
+    service_id = os.environ.get("GREENCO_INSTANCE_ID") or os.environ.get("GREENCO_SERVICE_ID") or "greenco-local"
+    instance_id = os.environ.get("GREENCO_INSTANCE_ID") or str(os.getpid())
     worker_id = (service_id + ":" + instance_id + ":" + str(os.getpid()))[:180]
     heartbeat_started = False
     heartbeat_stop = threading.Event()
@@ -141,15 +142,33 @@ def coordinator_worker_loop():
                     worker_id=worker_id,
                 )
                 runtime_start = worker.store.start_worker(worker_id, service_id, instance_id)
+                operational_log.record_startup(
+                    "greenco-master-control", version="coordinator-worker/1.0",
+                    instance_id=instance_id,
+                )
+                operational_log.record_event(
+                    "greenco-master-control", "coordinator.worker_started",
+                    metadata={"worker_id": worker_id, "service_id": service_id,
+                              "runtime_status": runtime_start.get("status") if isinstance(runtime_start, dict) else "started"},
+                )
                 print("GreenCo coordinator runtime monitor started: " + json.dumps(runtime_start, default=str))
                 if not heartbeat_started:
                     def runtime_heartbeat():
                         while not heartbeat_stop.wait(60):
                             try:
                                 if not worker.store.heartbeat_worker(worker_id):
+                                    operational_log.record_event(
+                                        "greenco-master-control", "coordinator.worker_heartbeat_lost",
+                                        severity="warning", metadata={"worker_id": worker_id},
+                                    )
                                     print("Coordinator runtime heartbeat lost its worker record")
                                 worker.store.mark_stale_workers(service_id, worker_id)
                             except Exception as heartbeat_error:
+                                operational_log.record_error(
+                                    "greenco-master-control", "coordinator_worker_heartbeat",
+                                    heartbeat_error, severity="warning",
+                                    metadata={"worker_id": worker_id},
+                                )
                                 print("Coordinator runtime heartbeat failed: " + type(heartbeat_error).__name__)
                     threading.Thread(
                         target=runtime_heartbeat,
