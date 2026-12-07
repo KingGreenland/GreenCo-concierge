@@ -12,6 +12,7 @@ from contextlib import contextmanager
 from urllib.parse import urlparse
 
 import psycopg
+from psycopg.rows import dict_row
 
 RETRY_DELAYS = (0.25, 0.75, 1.5)
 DISCOVERABLE_MODULES = (
@@ -56,7 +57,7 @@ class DatabaseReconnectController:
         last_error = None
         for attempt in range(len(self.delays) + 1):
             try:
-                conn = self.connector(url, connect_timeout=5)
+                conn = self.connector(url, row_factory=dict_row, connect_timeout=5)
                 with self._lock:
                     self._attempts += 1
                     self._last_good_fingerprint = fingerprint
