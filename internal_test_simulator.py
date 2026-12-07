@@ -28,7 +28,7 @@ class FakeWorkOrderQueue:
 
     def claim(self, job_id, worker_id):
         job = self.jobs[job_id]
-        if job["status"] != "queued":
+        if job["status"] not in {"queued", "retry_wait"}:
             return False
         job["status"] = "processing"
         job["attempts"] += 1
