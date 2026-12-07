@@ -168,7 +168,13 @@ class Handler(BaseHTTPRequestHandler):
                                          AND h.runtime_status IN ('active', 'idle')
                                          AND w.lifecycle_status = 'active'
                                    ) > 0 THEN 'active'
-                                   WHEN COUNT(DISTINCT w.worker_id) > 0 THEN 'registered'
+                                   WHEN COUNT(DISTINCT w.worker_id) FILTER (
+                                       WHERE w.lifecycle_status IN ('registered', 'standby')
+                                   ) > 0 THEN 'registered'
+                                   WHEN COUNT(DISTINCT w.worker_id) FILTER (
+                                       WHERE w.lifecycle_status = 'planned'
+                                   ) > 0 THEN 'planned'
+                                   WHEN COUNT(DISTINCT w.worker_id) > 0 THEN 'disabled'
                                    ELSE 'planned'
                                END AS floor_status,
                                COUNT(DISTINCT w.worker_id) AS registered_worker_count,
