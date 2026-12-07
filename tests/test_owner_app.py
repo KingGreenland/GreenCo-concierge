@@ -47,7 +47,7 @@ class OwnerAppPwaTests(unittest.TestCase):
         self.assertIn("/api/admin/internal-testing/assessment", page)
         self.assertIn("/api/admin/internal-testing/run-offline", page)
         self.assertIn("Run GreenCo tests", page)
-        self.assertIn("Offline test results", page)
+        self.assertIn("Offline and synthetic test results", page)
         self.assertIn('id="internalTestingAssessment"', page)
         self.assertIn("Modules needing classification", page)
         self.assertIn("does not execute production code", page)
