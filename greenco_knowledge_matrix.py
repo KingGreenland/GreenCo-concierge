@@ -4,6 +4,7 @@ import hashlib, json, re, uuid, os, stat
 from pathlib import Path
 from urllib.parse import urlparse
 import database
+import greenco_operational_log as operational_log
 
 VERSION="greenco-knowledge-matrix/0.1.0"
 ROOT=Path(__file__).resolve().parent
@@ -123,6 +124,11 @@ VALUES(%s::uuid,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb)
 ON CONFLICT(canonical_url,version_label) DO UPDATE SET title=EXCLUDED.title,publisher=EXCLUDED.publisher,updated_at=NOW()
 RETURNING source_id::text AS source_id,review_status,license_status""",(sid,url,title,publisher,source_type,authority_level,jurisdiction_code,version_label,license_status,review_status,json.dumps(metadata or {}))).fetchone()
         c.execute("INSERT INTO knowledge_access_audit(actor,action,object_type,object_ref,details) VALUES('system','source_register','source',%s,%s::jsonb)",(row["source_id"],json.dumps({"url":url,"review_status":row["review_status"]})))
+    operational_log.record_event(
+        "greenco-librarian", "librarian.source_registered",
+        metadata={"source_id": row["source_id"], "review_status": row["review_status"],
+                  "license_status": row["license_status"]},
+    )
     return dict(row)
 
 def approve_source(source_id, admission, *, reviewer, note):
@@ -188,6 +194,13 @@ def approve_source(source_id, admission, *, reviewer, note):
                 "approval_ref": approval_ref,
             })),
         )
+    operational_log.record_event(
+        "greenco-librarian", "librarian.source_approved",
+        actor_id=reviewer,
+        metadata={"source_id": source_id, "review_id": review_id,
+                  "license_status": license_status, "content_sha256": digest,
+                  "scanner_version": scanner_version},
+    )
     return {
         "source_id": source_id, "review_id": review_id,
         "review_status": "approved", "license_status": license_status,
@@ -230,6 +243,11 @@ def reject_source(source_id, *, reviewer, note):
             "VALUES(%s,'source_reject','source',%s,%s::jsonb)",
             (reviewer, source_id, json.dumps({"review_id": review_id})),
         )
+    operational_log.record_event(
+        "greenco-librarian", "librarian.source_rejected",
+        severity="warning", actor_id=reviewer,
+        metadata={"source_id": source_id, "review_id": review_id},
+    )
     return {"source_id": source_id, "review_id": review_id, "review_status": "rejected"}
 
 
@@ -285,6 +303,11 @@ RETURNING document_id::text AS document_id""",(str(uuid.uuid4()),source_id,_text
             c.execute("""INSERT INTO knowledge_chunks(chunk_id,document_id,chunk_index,chunk_text,token_count,content_sha256)
 VALUES(%s::uuid,%s::uuid,%s,%s,%s,%s) ON CONFLICT(document_id,chunk_index) DO UPDATE SET chunk_text=EXCLUDED.chunk_text,token_count=EXCLUDED.token_count,content_sha256=EXCLUDED.content_sha256""",(str(uuid.uuid4()),did,i,chunk,len(_tokens(chunk)),hashlib.sha256(chunk.encode()).hexdigest()))
         c.execute("INSERT INTO knowledge_access_audit(actor,action,object_type,object_ref,details) VALUES('system','document_ingest','document',%s,%s::jsonb)",(did,json.dumps({"source_id":source_id,"chunks":len(chunks),"sha256":digest})))
+    operational_log.record_event(
+        "greenco-librarian", "librarian.document_ingested",
+        metadata={"source_id": source_id, "document_id": did,
+                  "content_sha256": digest, "chunks_added": len(chunks)},
+    )
     return {"document_id":did,"content_sha256":digest,"chunks_added":len(chunks)}
 
 def _read_local_knowledge_file(path, knowledge_root):
