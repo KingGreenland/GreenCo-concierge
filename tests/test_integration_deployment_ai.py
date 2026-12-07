@@ -68,6 +68,14 @@ class IntegrationDeploymentTests(unittest.TestCase):
         self.assertFalse(result["database_migration_performed"])
         self.assertFalse(result["traffic_changed"])
 
+    def test_default_coordinator_registers_engineering_specialist_adapter(self):
+        from coordinator_work_orders import build_default_adapters, capability_report
+        adapters = build_default_adapters()
+        self.assertIn("engineering", adapters)
+        report = capability_report()
+        self.assertIn("engineering", report["configured_adapter_domains"])
+        self.assertIn("release_manifest_validation", report["adapter_capabilities"]["engineering"])
+
     def test_work_order_adapter_is_allowlisted_and_evidence_bearing(self):
         result = handle_job({
             "work_order_id": "test-work-order",
