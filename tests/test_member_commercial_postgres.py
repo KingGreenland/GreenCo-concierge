@@ -36,7 +36,7 @@ class ProgramIncomePostgresTests(unittest.TestCase):
                 currency="USD",
                 settlement_status="settled",
                 settlement_evidence_ref="provider-event-acceptance-1",
-                agreement_ref="signed-agreement-acceptance-1",
+                accepted_agreement_ref="signed-agreement-acceptance-1",
                 metadata={"channel": "external_store"},
             )
             second = member_commercial.associate_program_income(
@@ -48,7 +48,7 @@ class ProgramIncomePostgresTests(unittest.TestCase):
                 currency="USD",
                 settlement_status="settled",
                 settlement_evidence_ref="provider-event-acceptance-1",
-                agreement_ref="signed-agreement-acceptance-1",
+                accepted_agreement_ref="signed-agreement-acceptance-1",
                 metadata={"channel": "external_store"},
             )
         self.assertEqual(first, second)
@@ -84,7 +84,7 @@ class ProgramIncomePostgresTests(unittest.TestCase):
                 currency="USD",
                 settlement_status="settled",
                 settlement_evidence_ref="provider-event-acceptance-1",
-                agreement_ref="signed-agreement-acceptance-1",
+                accepted_agreement_ref="signed-agreement-acceptance-1",
             )
             with self.assertRaises(member_commercial.CommercialAccessError):
                 member_commercial.associate_program_income(
@@ -96,7 +96,7 @@ class ProgramIncomePostgresTests(unittest.TestCase):
                     currency="USD",
                     settlement_status="settled",
                     settlement_evidence_ref="provider-event-acceptance-1",
-                    agreement_ref="signed-agreement-acceptance-1",
+                    accepted_agreement_ref="signed-agreement-acceptance-1",
                 )
         with database.connection() as conn:
             rows = conn.execute(
