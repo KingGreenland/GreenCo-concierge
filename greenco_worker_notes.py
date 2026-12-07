@@ -46,7 +46,7 @@ def normalize_note(*, work_order_id, worker_id, event_type, domain, summary,
         raise WorkerNoteError("details exceed the size limit")
     return {
         "work_order_id": work_order_id,
-        "worker_id": _text(worker_id, "worker_id", 180),
+        "worker_id": _text(worker_id, "worker_id", 160),
         "specialist_ai_id": _text(specialist_ai_id, "specialist_ai_id", 80, False),
         "event_type": event_type,
         "domain": _text(domain, "domain", 40),
@@ -63,7 +63,7 @@ def ensure_schema():
             CREATE TABLE IF NOT EXISTS greenco_ai_worker_notes (
                 note_id UUID PRIMARY KEY,
                 work_order_id UUID NOT NULL REFERENCES concierge_work_orders(work_order_id) ON DELETE RESTRICT,
-                worker_id VARCHAR(180) NOT NULL,
+                worker_id VARCHAR(160) NOT NULL,
                 specialist_ai_id VARCHAR(80) REFERENCES greenco_ai_registry(ai_id) ON DELETE RESTRICT,
                 event_type VARCHAR(20) NOT NULL CHECK (event_type IN ('started','completed','failed')),
                 domain VARCHAR(40) NOT NULL,
