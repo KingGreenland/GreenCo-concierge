@@ -1,0 +1,76 @@
+import unittest
+from unittest.mock import patch
+from datetime import datetime, timezone
+import uuid
+
+import internal_test_ledger as ledger
+
+
+class InternalTestLedgerTests(unittest.TestCase):
+    def test_sensitive_detail_keys_are_redacted_before_persistence(self):
+        safe = ledger._clean({
+            "api_key": "do-not-store",
+            "nested": {"password": "also-secret", "status": "ok"},
+        })
+        self.assertEqual(safe["api_key"], "[REDACTED]")
+        self.assertEqual(safe["nested"]["password"], "[REDACTED]")
+        self.assertEqual(safe["nested"]["status"], "ok")
+
+    def test_invalid_actor_and_event_type_are_rejected(self):
+        with self.assertRaises(ledger.LedgerError):
+            ledger.record_event(event_type="agent_operation", actor_id="../owner", summary="x")
+        with self.assertRaises(ledger.LedgerError):
+            ledger.record_event(event_type="secret_export", actor_id="agent-1", summary="x")
+
+    def test_invalid_revision_and_status_are_rejected(self):
+        with self.assertRaises(ledger.LedgerError):
+            ledger.record_event(event_type="test_event", actor_id="agent-1",
+                                summary="x", code_revision="not-a-sha")
+        with self.assertRaises(ledger.LedgerError):
+            ledger.record_event(event_type="test_event", actor_id="agent-1",
+                                summary="x", status="maybe")
+
+    def test_details_are_bounded(self):
+        with self.assertRaises(ledger.LedgerError):
+            ledger.record_event(event_type="agent_operation", actor_id="agent-1",
+                                summary="x", details={"large": "x" * 9000})
+
+    def test_run_id_is_uuid(self):
+        with self.assertRaises(ledger.LedgerError):
+            ledger.record_event(event_type="test_event", actor_id="agent-1",
+                                summary="x", run_id="not-a-uuid")
+
+    def test_record_event_persists_redacted_json_and_returns_digest(self):
+        class Cursor:
+            def execute(self, query, params):
+                self.query, self.params = query, params
+                return self
+            def fetchone(self):
+                return {"id": 7, "event_id": uuid.UUID(self.params[0]),
+                        "run_id": None, "created_at": datetime(2026, 12, 7, tzinfo=timezone.utc)}
+        class Connection:
+            def __enter__(self): return self
+            def __exit__(self, *args): return False
+            def execute(self, query, params): return cursor.execute(query, params)
+        cursor = Cursor()
+        with patch("database.connection", return_value=Connection(), create=True):
+            result = ledger.record_event(
+                event_type="agent_operation", actor_id="greenco-evolver",
+                component_id="evolver", summary="completed offline check",
+                details={"api_token": "secret", "tests": 4},
+            )
+        self.assertEqual(result["id"], 7)
+        self.assertEqual(len(result["evidence_sha256"]), 64)
+        self.assertIn("[REDACTED]", cursor.params[-1])
+        self.assertNotIn("secret", cursor.params[-1])
+
+    def test_agent_log_is_attributed_to_its_actor(self):
+        with patch.object(ledger, "record_event", return_value={"id": 1}) as record:
+            ledger.record_agent_operation(actor_id="greenco-librarian",
+                component_id="librarian", summary="retrieval review")
+        self.assertEqual(record.call_args.kwargs["actor_id"], "greenco-librarian")
+        self.assertEqual(record.call_args.kwargs["event_type"], "agent_operation")
+
+
+if __name__ == "__main__":
+    unittest.main()
