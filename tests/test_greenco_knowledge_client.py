@@ -54,6 +54,25 @@ class SharedKnowledgeClientTests(unittest.TestCase):
         self.assertEqual(result["authority"], "reference_only")
         self.assertIn("cannot override", result["instruction_boundary"])
 
+    def test_every_registered_core_agent_can_retrieve_through_shared_librarian(self):
+        import greenco_ai_registry
+        with patch(
+            "librarian_orchestrator.draw_for_task",
+            return_value={
+                "knowledge_state": "drawn", "retrieval_mode": "postgres_full_text",
+                "results": [{"title": "Shared reference"}], "result_count": 1,
+                "gap_request": None,
+            },
+        ) as draw:
+            for agent in greenco_ai_registry.CORE_AI_COMPONENTS:
+                ai_id = agent["ai_id"]
+                with self.subTest(ai_id=ai_id):
+                    result = client.retrieve_for_agent(ai_id, "check agent operating requirements")
+                    self.assertEqual(result["ai_id"], ai_id)
+                    self.assertEqual(result["authority"], "reference_only")
+                    self.assertEqual(result["result_count"], 1)
+        self.assertEqual(draw.call_count, len(greenco_ai_registry.CORE_AI_COMPONENTS))
+
     def test_retrieval_bounds_and_rejects_invalid_inputs(self):
         with self.assertRaises(client.KnowledgeClientError):
             client.retrieve_for_domain("software", " ")
