@@ -1121,3 +1121,6 @@ The owner has asked that the three separately started projects be tracked as **I
 
 - Opened draft PR #141 to the active clone development line (`fix/librarian-retrieval-observability-and-gap-gating`). It is intentionally unmerged pending CI evidence and inventory review.
 - Draft PR: https://github.com/KingGreenland/GreenCo-concierge/pull/141
+
+
+- Follow-up safety refinement: sandbox-execution test eligibility is now limited to the Program Creation, Evolver, Coder/repair, and sandbox-gate components; ordinary data/network/control components cannot be assigned the execution profile even if approval and isolation flags are supplied. Added a regression test proving the Matrix database component remains ineligible. This is a code-level policy test only; execution remains disabled and CI is still required.
