@@ -86,47 +86,47 @@ def ensure_schema() -> None:
         if database_url in _SCHEMA_READY:
             return
         with database.connection() as conn:
-        conn.execute("""
-            CREATE TABLE IF NOT EXISTS greenco_operational_events (
-                event_id UUID PRIMARY KEY,
-                system_id VARCHAR(120) NOT NULL,
-                occurred_at TIMESTAMPTZ NOT NULL,
-                event_type VARCHAR(80) NOT NULL,
-                severity VARCHAR(12) NOT NULL CHECK (severity IN ('info','warning','error','critical')),
-                actor_id VARCHAR(120),
-                correlation_id VARCHAR(120),
-                metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
-                previous_hash CHAR(64),
-                event_hash CHAR(64) NOT NULL UNIQUE,
-                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-            )
-        """)
-        conn.execute("""
-            CREATE INDEX IF NOT EXISTS greenco_operational_events_system_time_idx
-            ON greenco_operational_events(system_id, occurred_at DESC, event_id)
-        """)
-        conn.execute("""
-            CREATE INDEX IF NOT EXISTS greenco_operational_events_type_time_idx
-            ON greenco_operational_events(event_type, occurred_at DESC)
-        """)
-        conn.execute("""
-            CREATE OR REPLACE FUNCTION greenco_reject_operational_event_mutation()
-            RETURNS trigger AS $$
-            BEGIN
-                RAISE EXCEPTION 'GreenCo operational events are append-only';
-            END;
-            $$ LANGUAGE plpgsql
-        """)
-        conn.execute("""
-            DROP TRIGGER IF EXISTS greenco_operational_events_immutable
-            ON greenco_operational_events
-        """)
-        conn.execute("""
-            CREATE TRIGGER greenco_operational_events_immutable
-            BEFORE UPDATE OR DELETE ON greenco_operational_events
-            FOR EACH ROW EXECUTE FUNCTION greenco_reject_operational_event_mutation()
-        """)
-
+            conn.execute("""
+                CREATE TABLE IF NOT EXISTS greenco_operational_events (
+                    event_id UUID PRIMARY KEY,
+                    system_id VARCHAR(120) NOT NULL,
+                    occurred_at TIMESTAMPTZ NOT NULL,
+                    event_type VARCHAR(80) NOT NULL,
+                    severity VARCHAR(12) NOT NULL CHECK (severity IN ('info','warning','error','critical')),
+                    actor_id VARCHAR(120),
+                    correlation_id VARCHAR(120),
+                    metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
+                    previous_hash CHAR(64),
+                    event_hash CHAR(64) NOT NULL UNIQUE,
+                    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                )
+            """)
+            conn.execute("""
+                CREATE INDEX IF NOT EXISTS greenco_operational_events_system_time_idx
+                ON greenco_operational_events(system_id, occurred_at DESC, event_id)
+            """)
+            conn.execute("""
+                CREATE INDEX IF NOT EXISTS greenco_operational_events_type_time_idx
+                ON greenco_operational_events(event_type, occurred_at DESC)
+            """)
+            conn.execute("""
+                CREATE OR REPLACE FUNCTION greenco_reject_operational_event_mutation()
+                RETURNS trigger AS $$
+                BEGIN
+                    RAISE EXCEPTION 'GreenCo operational events are append-only';
+                END;
+                $$ LANGUAGE plpgsql
+            """)
+            conn.execute("""
+                DROP TRIGGER IF EXISTS greenco_operational_events_immutable
+                ON greenco_operational_events
+            """)
+            conn.execute("""
+                CREATE TRIGGER greenco_operational_events_immutable
+                BEFORE UPDATE OR DELETE ON greenco_operational_events
+                FOR EACH ROW EXECUTE FUNCTION greenco_reject_operational_event_mutation()
+            """)
+        _SCHEMA_READY.add(database_url)
 
 def _canonical_event(event_id, system_id, occurred_at, event_type, severity,
                      actor_id, correlation_id, metadata, previous_hash):
