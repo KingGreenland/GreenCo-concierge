@@ -365,3 +365,35 @@ Research checked against official pages on 2026-12-05. These are source-backed s
 ### Source status
 
 All URLs in this section are registered as external source metadata only. Unless a separate ingestion record says otherwise, no external full-text body has been copied into the GreenCo database. This section is an original summary and points back to official sources for verification.
+
+
+## 16. Database operations, Matrix integrity, retrieval quality, and auditability
+
+### Subject knowledge baseline
+- Model the knowledge Matrix with stable source, document-version, chunk, topic, evidence, review, AI registry, work-order, Librarian queue, and audit identifiers.
+- Preserve lineage from every answer excerpt back to the exact document version and section locator.
+- Treat database connectivity, schema integrity, data integrity, retrieval relevance, and successful agent task execution as separate acceptance gates.
+- Use private networking and least-privilege database identities; never broaden ingress to the public internet as a shortcut for diagnostics.
+- Make migrations versioned and tested. Never run destructive initialization or cleanup as a diagnostic.
+- Distinguish successful empty retrieval from backend unavailability. Create research-gap work only after a successful search establishes a genuine gap.
+- Use exact hashes to identify duplicates. Similarity is only a review signal; preserve prior versions and audit history.
+- Keep work queues stateful and traceable. Dead-letter replay requires an understood failure class and idempotency evidence.
+- Test backup restoration in isolation. A successful backup job alone does not establish recoverability.
+- Log operational and security events with actor, action, target, timestamp, correlation ID, and outcome; redact secrets, connection strings, payment details, and unnecessary personal data.
+
+### Authoritative starting references
+- PostgreSQL official documentation: https://www.postgresql.org/docs/current/
+- PostgreSQL full-text search: https://www.postgresql.org/docs/current/textsearch.html
+- PostgreSQL EXPLAIN: https://www.postgresql.org/docs/current/using-explain.html
+- PostgreSQL backup and restore: https://www.postgresql.org/docs/current/backup.html
+- OWASP Database Security Cheat Sheet: https://cheatsheetseries.owasp.org/cheatsheets/Database_Security_Cheat_Sheet.html
+- OWASP Logging Cheat Sheet: https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html
+- OWASP Secrets Management Cheat Sheet: https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html
+- NIST SP 800-209: https://csrc.nist.gov/pubs/sp/800/209/final
+- NIST SP 800-209 Revision 1 initial public draft: https://csrc.nist.gov/pubs/sp/800/209/r1/ipd (draft status only)
+
+### Draw point
+`database_information`, `records_cataloging`, `operations_reliability`, `security_privacy`, `ai_agent_engineering`.
+
+### Completion gate
+A section is not complete until the current guide is indexed, representative searches return expected source/version/section provenance, permission boundaries are tested, and an assigned AI completes beginner, operational, and boundary tasks. Do not infer live Matrix state from repository contents or a health endpoint alone.
