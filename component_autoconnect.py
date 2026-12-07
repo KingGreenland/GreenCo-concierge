@@ -43,6 +43,56 @@ class DatabaseReconnectController:
         self._last_good_at = None
         self._last_failure = None
         self._attempts = 0
+        self._pending_events = []
+        self._persisted_last_good_at = None
+
+    def _event(self, state, fingerprint=None, error_category=None, latency_ms=None):
+        return {
+            "service_id": os.environ.get("RENDER_SERVICE_ID", "unknown")[:120],
+            "component": "matrix_postgresql",
+            "state": state,
+            "endpoint_fingerprint": fingerprint,
+            "error_category": error_category,
+            "latency_ms": latency_ms,
+            "occurred_at": time.time(),
+        }
+
+    def _persist_events(self, conn, events):
+        """Persist connection history in the Matrix-backed network maintenance log."""
+        try:
+            conn.execute("""
+                CREATE TABLE IF NOT EXISTS greenco_network_connection_log (
+                    event_id BIGSERIAL PRIMARY KEY,
+                    service_id VARCHAR(120) NOT NULL,
+                    component VARCHAR(80) NOT NULL,
+                    connection_state VARCHAR(32) NOT NULL,
+                    endpoint_fingerprint CHAR(16),
+                    error_category VARCHAR(120),
+                    latency_ms DOUBLE PRECISION,
+                    occurred_at TIMESTAMPTZ NOT NULL,
+                    recorded_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                )
+            """)
+            conn.execute("""
+                CREATE INDEX IF NOT EXISTS greenco_network_connection_log_time_idx
+                ON greenco_network_connection_log(service_id, component, occurred_at DESC)
+            """)
+            for event in events:
+                conn.execute("""
+                    INSERT INTO greenco_network_connection_log
+                    (service_id, component, connection_state, endpoint_fingerprint,
+                     error_category, latency_ms, occurred_at)
+                    VALUES (%s, %s, %s, %s, %s, %s,
+                            TO_TIMESTAMP(%s))
+                """, (
+                    event["service_id"], event["component"], event["state"],
+                    event["endpoint_fingerprint"], event["error_category"],
+                    event["latency_ms"], event["occurred_at"],
+                ))
+            return True
+        except Exception:
+            # Telemetry must never prevent a verified application connection.
+            return False
 
     def connect(self, url):
         if not isinstance(url, str) or not url.strip():
@@ -56,24 +106,39 @@ class DatabaseReconnectController:
             raise RuntimeError("DATABASE_URL does not contain a valid database host")
         last_error = None
         for attempt in range(len(self.delays) + 1):
+            started = time.perf_counter()
+            conn = None
             try:
                 conn = self.connector(url, row_factory=dict_row, connect_timeout=5)
-                try:
-                    conn.execute("SELECT 1")
-                except Exception:
-                    conn.close()
-                    raise
+                conn.execute("SELECT 1")
+                latency_ms = round((time.perf_counter() - started) * 1000, 2)
+                event = self._event("connected", fingerprint, latency_ms=latency_ms)
                 with self._lock:
                     self._attempts += 1
                     self._last_good_fingerprint = fingerprint
-                    self._last_good_at = time.time()
+                    self._last_good_at = event["occurred_at"]
                     self._last_failure = None
+                    pending = list(self._pending_events)
+                    self._pending_events.clear()
+                # Flush failed attempts as well as this success into the Matrix log.
+                if not self._persist_events(conn, pending + [event]):
+                    with self._lock:
+                        self._pending_events = pending + [event] + self._pending_events
                 return conn
             except Exception as exc:
+                if conn is not None:
+                    try:
+                        conn.close()
+                    except Exception:
+                        pass
                 last_error = exc
+                event = self._event("retry_required", fingerprint, type(exc).__name__,
+                                    round((time.perf_counter() - started) * 1000, 2))
                 with self._lock:
                     self._attempts += 1
                     self._last_failure = type(exc).__name__
+                    self._pending_events.append(event)
+                    self._pending_events = self._pending_events[-100:]
                 if attempt < len(self.delays):
                     self.sleeper(self.delays[attempt])
         raise last_error
@@ -89,6 +154,8 @@ class DatabaseReconnectController:
                 ),
                 "last_good_endpoint_fingerprint": self._last_good_fingerprint,
                 "last_good_at_unix": self._last_good_at,
+                "history_store": "greenco_network_connection_log",
+                "pending_history_events": len(self._pending_events),
                 "last_failure_category": self._last_failure,
                 "connection_attempts": self._attempts,
                 "credential_source": "current DATABASE_URL environment variable",
