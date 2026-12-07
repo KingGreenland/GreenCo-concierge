@@ -4715,6 +4715,15 @@ def start_knowledge_background_tasks():
         print("GreenCo knowledge bootstrap failed: " + type(exc).__name__, flush=True)
 
 
+def start_program_evolution_ai_background():
+    """Initialize the opt-in development Evolver without blocking HTTP port binding."""
+    try:
+        evolution_start = program_evolution_ai.start()
+        print("Program Evolution AI background startup: " + json.dumps(evolution_start, default=str), flush=True)
+    except Exception as exc:
+        print("Program Evolution AI background startup failed: " + type(exc).__name__, flush=True)
+
+
 if __name__ == "__main__":
     print("GreenCo component auto-connect controller: " + json.dumps(component_autoconnect.start_background_recovery()), flush=True)
     register_runtime_ai_status()
@@ -4753,10 +4762,14 @@ if __name__ == "__main__":
         daemon=True,
     ).start()
     print("GreenCo coordinator control loop started; activation is owner-controlled.")
-    # Program Evolution AI is opt-in and additionally restricted to the isolated test service.
+    # Start the web listener first; Evolver initialization may perform bounded database work.
+    # Keep that work off the critical port-binding path so Render health checks can reach the clone.
     if os.environ.get("GREENCO_PROGRAM_EVOLUTION_ENABLED", "").strip().lower() == "true":
-        evolution_start = program_evolution_ai.start()
-        print("Program Evolution AI feature flag requested: " + json.dumps(evolution_start, default=str), flush=True)
+        threading.Thread(
+            target=start_program_evolution_ai_background,
+            name="greenco-program-evolution-startup",
+            daemon=True,
+        ).start()
     port = int(os.environ.get("PORT", "10000"))
     server = ThreadingHTTPServer(("0.0.0.0", port), Handler)
     print("GreenCo Concierge v%s listening on port %s" % (VERSION, port))
