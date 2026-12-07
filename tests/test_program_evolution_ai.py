@@ -72,5 +72,41 @@ class ProgramEvolutionAITests(unittest.TestCase):
         self.assertIn("plant-control writes", protected)
 
 
+
+    def test_connection_diagnostic_requires_development_service(self):
+        with patch.dict(os.environ, {"RENDER_SERVICE_ID": "production-service",
+                                    "DATABASE_URL": "postgresql://test"}, clear=True):
+            result = evolution.run_connection_diagnostic()
+        self.assertEqual(result["status"], "blocked")
+        self.assertEqual(result["stage"], "service_boundary")
+
+    def test_connection_diagnostic_runs_librarian_before_read_only_matrix_probe(self):
+        from unittest.mock import MagicMock
+        librarian = MagicMock(return_value={"retrieval_mode": "postgres_full_text", "result_count": 1})
+        connection = MagicMock()
+        connection.__enter__.return_value.execute.return_value.fetchone.return_value = {"connection_ok": 1}
+        with patch.dict(os.environ, {"RENDER_SERVICE_ID": evolution.SERVICE_ID,
+                                    "DATABASE_URL": "postgresql://test"}, clear=True):
+            with patch("librarian_orchestrator.draw_for_task", librarian):
+                with patch.object(evolution.database, "connection", return_value=connection):
+                    result = evolution.run_connection_diagnostic()
+        self.assertEqual(result["status"], "passed")
+        self.assertEqual(result["stage"], "complete")
+        self.assertEqual(librarian.call_args.kwargs["queue_gaps"], False)
+        self.assertFalse(result["writes_performed"])
+        self.assertFalse(result["work_orders_created"])
+        self.assertEqual(connection.__enter__.return_value.execute.call_args.args[0], "SELECT 1 AS connection_ok")
+
+    def test_connection_diagnostic_stops_if_librarian_is_unavailable(self):
+        with patch.dict(os.environ, {"RENDER_SERVICE_ID": evolution.SERVICE_ID,
+                                    "DATABASE_URL": "postgresql://test"}, clear=True):
+            with patch("librarian_orchestrator.draw_for_task",
+                       return_value={"retrieval_mode": "unavailable", "result_count": 0}):
+                with patch.object(evolution.database, "connection") as connection:
+                    result = evolution.run_connection_diagnostic()
+        self.assertEqual(result["status"], "failed")
+        self.assertEqual(result["stage"], "librarian")
+        connection.assert_not_called()
+
 if __name__ == "__main__":
     unittest.main()
