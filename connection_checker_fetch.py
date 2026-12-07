@@ -98,13 +98,30 @@ def fetch_to_quarantine(session_id,transfer_id,actor):
   if isinstance(exc,FetchError): raise
   raise FetchError("fetch_failed") from exc
 
-def quarantine_review(quarantine_id,decision,actor):
+def quarantine_review(quarantine_id,decision,actor,*,scanner=None):
  if decision not in {"approved","rejected"}: raise FetchError("invalid_review_decision")
+ if decision=="approved" and not callable(scanner):
+  raise FetchError("malware_scanner_unavailable")
  with database.connection() as db:
-  row=db.execute("UPDATE connection_checker_quarantine SET review_status=%s,reviewed_by=%s,reviewed_at=NOW() WHERE quarantine_id=%s AND review_status='pending' RETURNING quarantine_id,review_status",
-                 (decision,actor,quarantine_id)).fetchone()
-  if not row: raise FetchError("quarantine_item_not_found_or_already_reviewed")
-  return {"quarantine_id":str(row["quarantine_id"]),"review_status":row["review_status"]}
+  row=db.execute(
+   "SELECT quarantine_id,content,review_status FROM connection_checker_quarantine WHERE quarantine_id=%s FOR UPDATE",
+   (quarantine_id,)
+  ).fetchone()
+  if not row or row["review_status"]!="pending":
+   raise FetchError("quarantine_item_not_found_or_already_reviewed")
+  if decision=="approved":
+   try:
+    clean=scanner(bytes(row["content"]))
+   except Exception as exc:
+    raise FetchError("malware_scan_failed") from exc
+   if clean is not True:
+    raise FetchError("malware_not_cleared")
+  updated=db.execute(
+   "UPDATE connection_checker_quarantine SET review_status=%s,reviewed_by=%s,reviewed_at=NOW() WHERE quarantine_id=%s AND review_status='pending' RETURNING quarantine_id,review_status",
+   (decision,actor,quarantine_id)
+  ).fetchone()
+  if not updated: raise FetchError("quarantine_item_not_found_or_already_reviewed")
+  return {"quarantine_id":str(updated["quarantine_id"]),"review_status":updated["review_status"]}
 
 def read_quarantine(quarantine_id):
  with database.connection() as db:
