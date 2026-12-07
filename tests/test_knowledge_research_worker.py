@@ -133,6 +133,7 @@ class ResearchWorkerTests(unittest.TestCase):
         with patch.dict(os.environ, {"GREENCO_KNOWLEDGE_RESEARCH_WORKER_ENABLED": "true"}, clear=True):
             with (
                 patch.object(worker.database, "database_url", return_value="postgresql://configured"),
+                patch.object(worker.database, "ping", return_value=True),
                 patch.object(worker.threading, "Thread", FakeThread),
             ):
                 result = worker.start()
@@ -141,10 +142,19 @@ class ResearchWorkerTests(unittest.TestCase):
                 worker.stop()
         worker._worker_thread = None
 
+    def test_worker_refuses_to_start_when_database_is_unavailable(self):
+        import os
+        with patch.dict(os.environ, {"GREENCO_KNOWLEDGE_RESEARCH_WORKER_ENABLED": "true"}, clear=True):
+            with (
+                patch.object(worker.database, "database_url", return_value="postgresql://configured"),
+                patch.object(worker.database, "ping", return_value=False),
+            ):
+                self.assertEqual(worker.start(), {"started": False, "reason": "database_unavailable"})
+
     def test_worker_remains_disabled_without_explicit_feature_flag(self):
         import os
         with patch.dict(os.environ, {}, clear=True):
-            with patch.object(worker.database, "database_url", return_value="postgresql://configured"):
+            with patch.object(worker.database, "database_url", return_value="postgresql://configured"), patch.object(worker.database, "ping", return_value=True):
                 self.assertEqual(worker.start(), {"started": False, "reason": "feature_flag_disabled"})
 
     def test_librarian_adapter_exposes_queue_triage_operation(self):
