@@ -1,0 +1,31 @@
+name: GreenCo component auto-connect tests
+
+on:
+  push:
+    branches: ['fix/librarian-retrieval-observability-and-gap-gating']
+  pull_request:
+    branches: ['feature/concierge-evolution-coordinator']
+    paths:
+      - 'component_autoconnect.py'
+      - 'database.py'
+      - 'app.py'
+      - 'tests/test_component_autoconnect.py'
+      - '.github/workflows/component-autoconnect.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  component-autoconnect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install runtime dependencies
+        run: pip install -r requirements.txt
+      - name: Compile changed modules
+        run: python -m py_compile component_autoconnect.py database.py app.py tests/test_component_autoconnect.py
+      - name: Run auto-connect regression tests
+        run: python -m unittest -v tests.test_component_autoconnect
