@@ -271,6 +271,13 @@ def recovery_manifest(repository_root=None) -> dict:
         "internal_test_foundation_branch": "feature/internal-testing-system-foundation",
         "recovery_controller": "internal_recovery_controller.py",
         "recovery_policy": "read-only diagnostics and reviewed development changes only",
+        "operational_log_store": {
+            "table": "greenco_operational_events",
+            "append_only": True,
+            "central_index": "greenco_operational_log.list_systems",
+            "chain_verification": "greenco_operational_log.verify_chain",
+            "backup_restore_verified": False,
+        },
         "known_good_revision_policy": "Use the last CI-passing commit recorded in the repository; never infer a good revision from branch name.",
         "blocked": list(_BLOCKED_ACTIONS),
     }
