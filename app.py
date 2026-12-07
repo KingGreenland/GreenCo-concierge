@@ -75,9 +75,14 @@ import internal_test_access
 # The Evolver has its own lifecycle entry point (not the generic self_report hook).
 program_evolution_ai.internal_test_access = internal_test_access
 
+_SHARED_TEST_BOUND_MODULES = []
+
+
 def _bind_shared_internal_test_access():
     """Attach the common read-only testing interface to every loaded GreenCo module."""
+    global _SHARED_TEST_BOUND_MODULES
     repository_root = os.path.realpath(os.path.dirname(__file__))
+    bound_modules = []
     for module in tuple(sys.modules.values()):
         module_path = getattr(module, "__file__", None)
         if not module_path:
@@ -85,8 +90,10 @@ def _bind_shared_internal_test_access():
         try:
             if os.path.dirname(os.path.realpath(module_path)) == repository_root:
                 setattr(module, "internal_test_access", internal_test_access)
+                bound_modules.append(getattr(module, "__name__", "unknown_module"))
         except (OSError, TypeError, ValueError):
             continue
+    _SHARED_TEST_BOUND_MODULES = sorted(set(bound_modules))
 
 
 _bind_shared_internal_test_access()
@@ -4905,6 +4912,15 @@ def start_internal_test_scheduler():
 
 def initialize_runtime():
     """Start non-HTTP services only after the bootstrap listener is already bound."""
+    try:
+        import internal_test_ledger
+        _system_log_result = internal_test_ledger.record_system_startup_events(
+            _SHARED_TEST_BOUND_MODULES,
+            service_id=os.environ.get("RENDER_SERVICE_ID") or os.environ.get("RENDER_SERVICE_NAME") or "greenco-local",
+        )
+        print("GreenCo system operating logs initialized: %s modules" % _system_log_result["recorded"], flush=True)
+    except Exception as _system_log_error:
+        print("GreenCo system operating logs unavailable: " + type(_system_log_error).__name__, flush=True)
     start_internal_test_scheduler()
     try:
         print("GreenCo component auto-connect controller: " + json.dumps(component_autoconnect.start_background_recovery()), flush=True)
