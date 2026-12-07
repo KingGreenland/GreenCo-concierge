@@ -95,3 +95,14 @@ This file is the reserve-pool source of truth until an authenticated inventory f
 - CodeQL and browser-smoke checks have not been rerun on the newest code checkpoint; earlier checks passed on b050b1f1093976bd42fa39855a6d994cfa993b18.
 - No new test or production deploy occurred. Live Render DATABASE_URL remains unconfigured in the running process; exact internal connection value must be set on the test service by the owner through the Render Dashboard. No worker activation, reserve assignment, production resume, or payment collection occurred.
 - Verification-only PR #137 was closed after its prior CodeQL/browser-smoke checks and current feature-branch push acceptance checks; it was not merged. Production/main was not changed.
+
+
+## Network Mapper — December 7, 2026
+
+- Added a read-only Network Mapper on draft PR #138 / branch `feature/greenco-network-mapper`.
+- Upgraded endpoint discovery to include custom `*_DATABASE_URL` and `*_DB_URL` variables; PostgreSQL uses a read-only query probe and Redis uses a bounded TCP probe. Credentials and hostnames are redacted.
+- Initial mapper commit passed all four CI gates. Upgraded commit `c29524053c0829a5de99ca5641fcf6e33999657a`: conversation AI passed; CodeQL, regression and PostgreSQL/KJV acceptance were still running at log time.
+- Test service logs still show `database_url_missing` for registry/health self-report. The direct environment-key listing shows `DATABASE_URL` but no separate Matrix/secondary database key; linked environment groups are not visible in that listing, so alternate connectivity remains unverified.
+- The existing test service is configured to the baseline branch and auto-deploy is disabled. The available Render tools cannot switch its Git branch. Mapper is not yet deployed or executed in Render.
+- Production remains suspended and untouched. No live DB permissions, environment values, workers, paid resources or payment functions were changed.
+- Next: arrange safe isolated test-branch execution, then verify Matrix tables/records, Librarian ingestion, registry heartbeat and work-order processing before declaring any network link operational.
