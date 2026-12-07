@@ -25,6 +25,26 @@ class WorkforcePostgresIntegrationTests(unittest.TestCase):
         database.initialize()
         database.initialize()  # Verify schema initialization is repeatable/idempotent.
 
+    def setUp(self):
+        # Each integration case gets an empty workforce database namespace.
+        # This database is an ephemeral CI-only PostgreSQL service.
+        with database.connection() as conn:
+            conn.execute(
+                """
+                TRUNCATE TABLE
+                    ai_work_routing_events,
+                    ai_work_items,
+                    ai_worker_lifecycle_events,
+                    ai_information_matrix_entries,
+                    ai_worker_work_notes,
+                    ai_worker_heartbeats,
+                    ai_worker_work_tables,
+                    ai_worker_registry
+                RESTART IDENTITY CASCADE
+                """
+            )
+            conn.execute("UPDATE ai_floor_registry SET floor_status = 'planned'")
+
     def unique(self, prefix):
         return prefix + "-" + secrets.token_hex(6)
 
