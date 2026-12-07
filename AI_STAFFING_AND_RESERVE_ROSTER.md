@@ -92,3 +92,9 @@ Safety and runtime boundaries:
 - No model provider, external Librarian connector, automatic reserve activation, or production deployment is connected yet.
 
 The exact-head GitHub Actions test and CodeQL results must be checked before this checkpoint is marked verified. Render remains intentionally suspended; database migration and live runtime verification are therefore pending. No AI process was fabricated, activated, stopped, or deleted.
+
+### Central Matrix and Librarian handoff
+
+Every recorded worker note and task-state transition now writes a corresponding entry to `ai_information_matrix_entries` in the same database transaction as its individual work-table note. Matrix records carry the worker identity, task/project reference, short summary, artifact/evidence references and an internal or project-scoped visibility label. The worker-note row links back to the Matrix entry. Bounded internal retrieval is provided by `list_matrix_entries`; the existing Librarian capability-package registry remains the approved source for cross-specialization packages.
+
+This is a durable database-backed information path in source code, not proof that a Librarian AI or worker runtime is connected. It has not been migrated or exercised against the suspended Render database. Matrix entries are metadata/reference records; do not store secrets or raw credentials in summaries.
