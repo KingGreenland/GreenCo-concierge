@@ -658,7 +658,7 @@ def run_connection_diagnostic() -> dict:
             "postgres_succeeded": postgres_ok,
             "local_fallback_used": retrieval_diagnostics.get("local_attempted") is True,
         }
-        if not postgres_ok or mode not in {"postgres_full_text", "postgres_no_matches"}:
+        if not postgres_ok:
             result.update({
                 "status": "failed",
                 "stage": "librarian_postgres",
