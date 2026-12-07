@@ -967,7 +967,7 @@ This section supersedes any older status statements elsewhere in this document t
 - Changes are confined to `feature/concierge-evolution-coordinator`. Tests have been added but their execution is pending CI verification. No live worker was promoted or changed; no production deployment, paid resource, or financial action occurred.
 
 
-### 2026-12-07 — Integration & Deployment specialist, worker notes, and advancement review
+### 2026-12-06 — Integration & Deployment specialist, worker notes, and advancement review
 
 - Added integration_deployment_ai.py as the ninth specialist component for the previously unbound Integration & Deployment role. It validates component contracts and release manifests, requires compatibility/test/dependency/secret/migration/rollback/health evidence, blocks unresolved security findings, and returns a release-readiness assessment. The adapter does not execute source, run tests, migrate databases, change traffic, or deploy.
 - Registered the component in the clone's existing greenco_ai_registry, added startup self-report loading, mapped the logical role, and connected the allowlisted engineering adapter to coordinator_work_orders. The existing registry and queue remain the only runtime systems.
