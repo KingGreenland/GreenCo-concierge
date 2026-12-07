@@ -87,13 +87,28 @@ def install_tester_overlay(tester):
 
 
 def registered_tester_status():
-    """Return sanitized tester versions and states for health/maintenance reporting."""
+    """Return sanitized tester versions and states without letting one broken entry hide peers."""
     with _REGISTRY_LOCK:
-        return [
-            {"ai_id": tester.ai_id, "overlay_version": tester.overlay_version,
-             "state": tester.state, "check_count": tester.status()["check_count"]}
-            for tester in tuple(_REGISTERED_TESTERS.values())
-        ]
+        testers = tuple(_REGISTERED_TESTERS.values())
+    reports = []
+    for tester in testers:
+        try:
+            reports.append({
+                "ai_id": tester.ai_id,
+                "overlay_version": tester.overlay_version,
+                "state": tester.state,
+                "check_count": tester.status()["check_count"],
+            })
+        except Exception as exc:
+            reports.append({
+                "ai_id": getattr(tester, "ai_id", "unknown"),
+                "overlay_version": getattr(tester, "overlay_version", None),
+                "state": "degraded",
+                "check_count": None,
+                "error_type": type(exc).__name__,
+                "error_code": "tester_status_unavailable",
+            })
+    return reports
 
 
 def build_monthly_maintenance_report(testers: Iterable[object] | None = None, *, checks=None):
