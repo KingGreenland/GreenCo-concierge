@@ -106,3 +106,9 @@ This is a durable database-backed information path in source code, not proof tha
 - CodeQL for the exact commit was still running at the time this note was added.
 
 The separate machine-readable reserve inventory is maintained in [READY_FOR_ACTION.md](READY_FOR_ACTION.md). It contains nine empty slot labels and is not a claim that spare AI instances exist.
+
+### Final workforce verification checkpoint
+
+- Exact commit `99cc7a5dd1221b651ee72c3f508c558fbb790466` passed 151 CI tests with disposable PostgreSQL 16 and passed CodeQL.
+- The same run passed the bounded local HTTP load smoke test: 60 health requests, 12 concurrent clients, all HTTP 200. This does not establish Render's live capacity.
+- The dedicated reserve-pool file is `READY_FOR_ACTION.md`; all nine slots remain empty pending verified production agent IDs and runtime heartbeats.
