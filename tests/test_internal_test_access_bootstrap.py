@@ -38,6 +38,13 @@ class SharedTestAccessBootstrapTests(unittest.TestCase):
         self.assertIn('"greenco-program-evolution-ai"', source)
         self.assertIn("GreenCo agent operating log unavailable", source)
 
+    def test_every_loaded_system_module_gets_an_operating_log_identity(self):
+        source = (Path(__file__).resolve().parents[1] / "app.py").read_text(encoding="utf-8")
+        self.assertIn("_SHARED_TEST_BOUND_MODULES = []", source)
+        self.assertIn("bound_modules.append(getattr(module, \"__name__\", \"unknown_module\"))", source)
+        self.assertIn("record_system_startup_events(", source)
+        self.assertIn("GreenCo system operating logs initialized", source)
+
     def test_loaded_network_data_and_specialist_modules_receive_shared_service(self):
         source = (Path(__file__).resolve().parents[1] / "app.py").read_text(encoding="utf-8")
         self.assertIn("def _bind_shared_internal_test_access():", source)
