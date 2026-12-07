@@ -15,6 +15,7 @@ import uuid
 from datetime import datetime, timezone
 
 import database
+import component_autoconnect
 
 SERVICE_ID = "srv-dc9j8jou01pc73a9sa10"
 DEFAULT_INTERVAL = 60
@@ -103,6 +104,7 @@ def collect_sample():
             FROM concierge_work_orders
         """).fetchone()
         network = _network_checks()
+        network["database_connection_recovery"] = component_autoconnect.DATABASE_RECONNECT.status(database.database_url())
         rss = int(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)
         cpu = float(resource.getrusage(resource.RUSAGE_SELF).ru_utime + resource.getrusage(resource.RUSAGE_SELF).ru_stime)
         try:
