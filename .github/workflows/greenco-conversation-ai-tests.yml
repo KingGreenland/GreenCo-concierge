@@ -8,6 +8,11 @@ on:
     branches:
       - feature/concierge-evolution-coordinator
       - fix/librarian-retrieval-observability-and-gap-gating
+
+concurrency:
+  group: greenco-conversation-ai-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
     runs-on: ubuntu-latest
