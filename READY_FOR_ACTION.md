@@ -21,7 +21,7 @@
 | Ready 8 | Unused | — | — | — | — |
 | Ready 9 | Unused | — | — | — | — |
 
-**Integration & Deployment component note (2026-12-07):** The clone now contains a dedicated source component (`greenco-integration-deployment-ai`) and maps the logical role to it. This is a component definition and coordinator adapter, not proof of an independently running AI process. Ready 1 remains Open until a real worker/runtime ID and fresh heartbeat are verified; no reserve slot has been assigned.
+**Integration & Deployment component note (2026-12-06):** The clone now contains a dedicated source component (`greenco-integration-deployment-ai`) and maps the logical role to it. This is a component definition and coordinator adapter, not proof of an independently running AI process. Ready 1 remains Open until a real worker/runtime ID and fresh heartbeat are verified; no reserve slot has been assigned.
 
 ## Requirements before assigning a slot
 
