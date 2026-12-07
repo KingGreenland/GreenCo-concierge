@@ -73,5 +73,45 @@ class ProgramIncomePostgresTests(unittest.TestCase):
         self.assertEqual(rows[0]["metadata"]["program_ref"], self.program_ref)
 
 
+    def test_replayed_transaction_cannot_change_program_or_commission_base(self):
+        with patch("member_identity.record_event"):
+            member_commercial.associate_program_income(
+                self.member_id,
+                self.transaction_ref,
+                self.program_ref,
+                gross_amount_minor=12500,
+                eligible_revenue_minor=10000,
+                currency="USD",
+                settlement_status="settled",
+                settlement_evidence_ref="provider-event-acceptance-1",
+                agreement_ref="signed-agreement-acceptance-1",
+            )
+            with self.assertRaises(member_commercial.CommercialAccessError):
+                member_commercial.associate_program_income(
+                    self.member_id,
+                    self.transaction_ref,
+                    self.program_ref + "-changed",
+                    gross_amount_minor=12500,
+                    eligible_revenue_minor=9000,
+                    currency="USD",
+                    settlement_status="settled",
+                    settlement_evidence_ref="provider-event-acceptance-1",
+                    agreement_ref="signed-agreement-acceptance-1",
+                )
+        with database.connection() as conn:
+            rows = conn.execute(
+                """
+                SELECT commission_base_minor, commission_amount_minor, metadata
+                FROM member_commercial_events
+                WHERE member_id=%s::uuid AND idempotency_key=%s
+                """,
+                (self.member_id, "program-income:" + self.transaction_ref),
+            ).fetchall()
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["commission_base_minor"], 10000)
+        self.assertEqual(rows[0]["commission_amount_minor"], 500)
+        self.assertEqual(rows[0]["metadata"]["program_ref"], self.program_ref)
+
+
 if __name__ == "__main__":
     unittest.main()
