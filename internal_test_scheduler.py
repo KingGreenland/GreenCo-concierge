@@ -193,7 +193,7 @@ def start_background_scheduler(repository_root, *, interval_seconds: int = 21600
         "status": "scheduled",
         "interval_seconds": interval_seconds,
         "initial_delay_seconds": initial_delay_seconds,
-        "profiles": ["static", "synthetic"],
+        "profiles": ["static", "synthetic", "integration_simulation"],
         "network_accessed": False,
         "database_queries_performed": False,
         "matrix_changed": False,
