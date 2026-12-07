@@ -57,7 +57,6 @@ def _record_operational_event(requester, event_type, metadata=None, severity="in
     except Exception:
         # Operational logging must never expand the controller's recovery authority.
         return False
-    return True
 
 
 def _trusted_root(repository_root=None) -> Path:
