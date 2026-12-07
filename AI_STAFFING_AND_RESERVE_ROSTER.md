@@ -112,3 +112,9 @@ The separate machine-readable reserve inventory is maintained in [READY_FOR_ACTI
 - Exact commit `99cc7a5dd1221b651ee72c3f508c558fbb790466` passed 151 CI tests with disposable PostgreSQL 16 and passed CodeQL.
 - The same run passed the bounded local HTTP load smoke test: 60 health requests, 12 concurrent clients, all HTTP 200. This does not establish Render's live capacity.
 - The dedicated reserve-pool file is `READY_FOR_ACTION.md`; all nine slots remain empty pending verified production agent IDs and runtime heartbeats.
+### Lifecycle, concurrency and database-growth controls — December 7
+
+- Added an auditable lifecycle transition ledger. A worker cannot enter standby or disabled while assigned/running work remains. Returning a parked worker changes it to `registered`, clears the prior runtime ID and requires a fresh heartbeat before routing.
+- Task assignment now locks a candidate worker and rechecks the latest heartbeat and active task count after acquiring the lock. Six simultaneous router calls are integration-tested against the three-task per-worker ceiling.
+- Heartbeat history is pruned to the latest 100 records per worker; work notes, Matrix records and lifecycle history remain durable audit data.
+- Exact commit `a16d53abe33b4faee23e392349ca792efabbfa4b` passed 154 PostgreSQL 16-backed tests and CodeQL. No live worker process was created by these tests.
