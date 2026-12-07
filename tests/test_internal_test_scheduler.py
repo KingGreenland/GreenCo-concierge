@@ -60,6 +60,28 @@ class InternalTestSchedulerTests(unittest.TestCase):
         self.assertEqual(result["attempt_count"], 1)
         run.assert_called_once()
 
+    def test_network_probe_requires_clone_identity_and_explicit_allowlists(self):
+        with (
+            patch.dict("os.environ", {
+                "GREENCO_INTERNAL_TEST_TARGETS": "matrix.internal",
+                "GREENCO_INTERNAL_TEST_PORTS": "5432",
+            }),
+            patch("internal_test_network.probe_explicit_target", return_value={
+                "status": "blocked", "reason": "owner_and_clone_gates_required",
+                "network_probe_performed": False,
+            }) as probe,
+            patch("internal_test_ledger.record_test_run", return_value={"run_id": "run-2"}),
+        ):
+            result = scheduler.run_network_probe(
+                "matrix.internal", 5432, owner_approved=True,
+                service_id="wrong-service", service_name="other-service",
+            )
+        self.assertEqual(result["status"], "blocked")
+        self.assertFalse(probe.call_args.kwargs["environment_verified"])
+        self.assertEqual(probe.call_args.kwargs["allowed_targets"], ["matrix.internal"])
+        self.assertEqual(probe.call_args.kwargs["allowed_ports"], [5432])
+        self.assertEqual(result["ledger_status"], "persisted")
+
     def test_scheduler_startup_contract_is_offline_only(self):
         source = open(scheduler.__file__, encoding="utf-8").read()
         self.assertIn('"static", "synthetic"', source)
