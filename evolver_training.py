@@ -217,13 +217,33 @@ def build_supervised_upgrade_plan(assessment: dict) -> dict:
 
 
 def evaluate_cycle_training(summary: dict) -> dict:
-    """Run the complete bounded competency and upgrade-planning evaluation."""
+    """Evaluate cycle competence and consume optional Librarian research evidence."""
+    if not isinstance(summary, dict):
+        summary = {}
     assessment = assess_cycle(summary)
     plan = build_supervised_upgrade_plan(assessment)
     self_test = assess_synthetic_assignment()
+    research_brief = build_research_brief(summary.get("research_package") or {})
+    improvement_request = assess_improvement_discipline(
+        summary.get("improvement_request") or {}
+    )
+    blueprint = None
+    if improvement_request["status"] == "accepted":
+        blueprint = build_upgrade_blueprint(
+            target_component=improvement_request["target_component"],
+            objective=improvement_request["reason"] or
+                      summary["improvement_request"]["objective"],
+            current_baseline=summary.get("current_baseline") or {},
+            proposed_measurements=summary.get("proposed_measurements") or [],
+            research_brief=research_brief,
+            specialist_registry=summary.get("specialist_registry") or [],
+        )
     return {
         "assessment": assessment,
         "supervised_upgrade_plan": plan,
+        "research_brief": research_brief,
+        "improvement_scope": improvement_request,
+        "upgrade_blueprint": blueprint,
         "self_test": self_test,
         "status": (
             "passed" if self_test.get("status") == "passed"
