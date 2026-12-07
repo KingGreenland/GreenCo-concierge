@@ -75,7 +75,7 @@ class LanguageServiceTests(unittest.TestCase):
         self.service.create_package(
             language_id="link-lang", version="1.0.0", kind="human", display_name="Link",
             specification={"grammar": "x"}, examples=[1], conformance_tests=[1],
-            provenance=[1], rights_status="link_only")
+            provenance=[{"source": "internal test specification", "reference": "test://link-rights-case"}], rights_status="link_only")
         for state in ("research", "validation", "pending_approval"):
             self.service.advance_state("link-lang", "1.0.0", state)
         with self.assertRaises(LanguageServiceError):
@@ -129,7 +129,7 @@ class LanguageServiceTests(unittest.TestCase):
         self.service.create_package(
             language_id="sample-lang", version="2.0.0", kind="programming",
             display_name="Sample Language 2", specification={"grammar": "v2"},
-            examples=[2], conformance_tests=[2], provenance=[2], rights_status="internal")
+            examples=[2], conformance_tests=[2], provenance=[{"source": "internal test specification", "reference": "test://rollback-case"}], rights_status="internal")
         self.service.register_agent("worker", role="specialist")
         with self.assertRaises(LanguageServiceError):
             self.service.rollback("sample-lang", "2.0.0", agent_id="worker",
