@@ -66,6 +66,49 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertGreater(int(response.getheader("Content-Length", "0")), 0)
         connection.close()
 
+    def test_internal_testing_assessment_is_owner_authenticated(self):
+        with patch.object(Handler, "authorized", return_value=False):
+            status, _, body = self.get("/api/admin/internal-testing/assessment")
+        self.assertEqual(status, 401)
+        self.assertIn("Administrator authentication required", body.decode())
+
+    def test_internal_testing_assessment_is_local_and_read_only(self):
+        with (
+            patch.object(Handler, "authorized", return_value=True),
+            patch.object(app.database, "database_url", side_effect=AssertionError("database must not be touched")),
+        ):
+            status, headers, body = self.get("/api/admin/internal-testing/assessment")
+        result = json.loads(body)
+        self.assertEqual(status, 200)
+        self.assertEqual(headers.get("Cache-Control"), "no-store")
+        self.assertGreater(result["source_module_count"], 50)
+        self.assertGreaterEqual(result["inventory"]["component_count"], 15)
+        self.assertFalse(result["inventory"]["network_accessed"])
+        self.assertFalse(result["inventory"]["database_accessed"])
+        self.assertFalse(result["inventory"]["modules_imported"])
+        self.assertFalse(result["inventory"]["source_executed"])
+        self.assertFalse(result["safety_invariants"]["production_matrix_write_performed"])
+        self.assertFalse(result["safety_invariants"]["automated_execution_authorized"])
+
+    def test_offline_internal_test_runner_is_owner_authenticated_and_non_mutating(self):
+        with patch.object(Handler, "authorized", return_value=False):
+            status, _, _ = self.get("/api/admin/internal-testing/run-offline")
+        self.assertEqual(status, 401)
+
+        with (
+            patch.object(Handler, "authorized", return_value=True),
+            patch.object(app.database, "database_url", side_effect=AssertionError("database must not be touched")),
+        ):
+            status, _, body = self.get("/api/admin/internal-testing/run-offline")
+        report = json.loads(body)
+        self.assertEqual(status, 200)
+        self.assertIn(report["status"], {"passed", "failed"})
+        self.assertGreater(report["summary"]["source_modules_parsed"], 50)
+        self.assertFalse(report["safety"]["network_accessed"])
+        self.assertFalse(report["safety"]["database_accessed"])
+        self.assertFalse(report["safety"]["project_code_executed"])
+        self.assertFalse(report["safety"]["matrix_changed"])
+
     def test_workforce_role_inventory_is_authenticated_and_read_only(self):
         with patch.object(Handler, "authorized", return_value=False):
             status, _, _ = self.get("/api/admin/coordination/workforce-roles")

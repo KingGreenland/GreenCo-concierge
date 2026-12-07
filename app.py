@@ -1315,6 +1315,35 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(401, {"error": "Administrator authentication required"})
             else:
                 self.json_response(200, {"authenticated": True, "email": self.authenticated_email()})
+        elif path == "/api/admin/internal-testing/assessment":
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+            else:
+                try:
+                    import internal_test_system
+                    report = internal_test_system.build_system_assessment(ROOT)
+                    self.json_response(200, report)
+                except Exception as exc:
+                    # Do not expose exception text, environment values, or credentials.
+                    self.json_response(503, {
+                        "status": "inconclusive",
+                        "error": "Internal testing inventory is temporarily unavailable",
+                        "error_type": type(exc).__name__,
+                    })
+        elif path == "/api/admin/internal-testing/run-offline":
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+            else:
+                try:
+                    import internal_test_system
+                    report = internal_test_system.run_offline_suite(ROOT)
+                    self.json_response(200, report)
+                except Exception as exc:
+                    self.json_response(503, {
+                        "status": "inconclusive",
+                        "error": "Offline internal test suite could not complete",
+                        "error_type": type(exc).__name__,
+                    })
         elif path == "/api/admin/participation-products":
             if not self.authorized():
                 self.json_response(401, {"error": "Administrator authentication required"})
