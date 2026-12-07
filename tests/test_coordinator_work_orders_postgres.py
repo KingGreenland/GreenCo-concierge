@@ -36,11 +36,15 @@ class CoordinatorWorkOrdersPostgresTests(unittest.TestCase):
         if self.ids:
             with database.connection() as conn:
                 # Durable worker notes intentionally RESTRICT work-order deletion.
-                # Remove only this test case’s disposable notes before deleting its work.
-                conn.execute(
-                    "DELETE FROM greenco_ai_worker_notes WHERE work_order_id = ANY(%s::uuid[])",
-                    (self.ids,),
-                )
+                # The note table is created lazily only when a worker note is written.
+                note_table = conn.execute(
+                    "SELECT to_regclass('public.greenco_ai_worker_notes') AS table_name"
+                ).fetchone()["table_name"]
+                if note_table is not None:
+                    conn.execute(
+                        "DELETE FROM greenco_ai_worker_notes WHERE work_order_id = ANY(%s::uuid[])",
+                        (self.ids,),
+                    )
                 conn.execute(
                     "DELETE FROM concierge_coordinator_runtime_events WHERE work_order_id = ANY(%s::uuid[])",
                     (self.ids,),
