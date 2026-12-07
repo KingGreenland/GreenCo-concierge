@@ -86,7 +86,7 @@ class AgentKnowledgeDrawPointTests(unittest.TestCase):
             )
         self.assertEqual(result["ai_id"], "greenco-master-concierge")
         self.assertEqual(result["authority"], "reference_only")
-        self.assertIn(result["retrieval_mode"], {"local_markdown_fallback", "no_results_or_unavailable"})
+        self.assertIn(result["retrieval_mode"], {"local_markdown_fallback", "no_matches"})
         self.assertLessEqual(result["result_count"], 5)
         self.assertIn("instruction_boundary", result)
 
