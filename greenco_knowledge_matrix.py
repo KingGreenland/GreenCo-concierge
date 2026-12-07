@@ -343,7 +343,7 @@ def index_local_library():
     with database.connection() as c:
         c.execute("INSERT INTO knowledge_ingestion_runs(run_id,status) VALUES(%s::uuid,'running')", (run_id,))
     knowledge_root = KNOWLEDGE_DIR.parent.resolve()
-    revision = os.environ.get("GITHUB_SHA", "").strip().lower()
+    revision = (os.environ.get("GREENCO_SOURCE_REVISION") or os.environ.get("GITHUB_SHA") or "").strip().lower()
     if not re.fullmatch(r"[0-9a-f]{40}", revision):
         revision = "main"
     allowed_suffixes = {".md", ".txt", ".rst", ".yaml", ".yml", ".json"}
