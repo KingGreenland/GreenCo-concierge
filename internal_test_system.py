@@ -29,6 +29,10 @@ TEST_MODES = {
     "protected_read_only":{"network":False,"database":"read_only","writes":False,"execution":False},
     "sandbox_execution":{"network":False,"database":False,"writes":False,"execution":"isolated_only"},
 }
+SANDBOX_EXECUTION_COMPONENTS = frozenset({
+    "program_creation_ai", "evolver", "coder_and_repair_review", "sandbox_gate",
+})
+
 FORBIDDEN_AUTOMATED_ACTIONS = frozenset({
     "open_internet_egress","change_firewall","change_access_policy","read_or_export_secrets",
     "write_production_matrix","delete_production_data","deploy","scale_paid_infrastructure",
@@ -88,7 +92,8 @@ def plan_test_modes(component_id, *, owner_approved=False,
     modes = list(component["safe_tests"])
     if owner_approved and protected_environment_confirmed:
         modes.extend(component["protected_tests"])
-    if owner_approved and sandbox_isolation_verified:
+    if (component_id in SANDBOX_EXECUTION_COMPONENTS
+            and owner_approved and sandbox_isolation_verified):
         modes.append("sandbox_execution")
     return {
         "status":"eligible_for_review","component_id":component_id,
