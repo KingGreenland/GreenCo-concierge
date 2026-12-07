@@ -76,6 +76,13 @@ class SharedAgentTestAccessTests(unittest.TestCase):
         self.assertEqual(evolver.list_components()["requester"], evolver.agent_id)
         self.assertEqual(librarian.plan_tests("matrix_database")["requester"], librarian.agent_id)
 
+    def test_each_agent_facade_is_scoped_to_its_own_operating_log(self):
+        evolver = access.create_agent_access("greenco-program-evolution-ai")
+        librarian = access.create_agent_access("greenco-librarian")
+        self.assertEqual(evolver.operational_log.system_id, evolver.agent_id)
+        self.assertEqual(librarian.operational_log.system_id, librarian.agent_id)
+        self.assertIsNot(evolver.operational_log, librarian.operational_log)
+
     def test_evolver_snapshot_is_scoped_to_evolver_facade(self):
         root = Path(__file__).resolve().parents[1]
         evolver = access.create_agent_access("greenco-program-evolution-ai")
