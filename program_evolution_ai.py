@@ -872,6 +872,14 @@ def start():
     except Exception as exc:
         logic_curriculum_error = type(exc).__name__
         print("Concierge cross-sector logic curriculum intake deferred: " + logic_curriculum_error, flush=True)
+    evolver_training_self_test = None
+    evolver_training_error = None
+    try:
+        import evolver_training
+        evolver_training_self_test = evolver_training.assess_synthetic_assignment()
+    except Exception as exc:
+        evolver_training_error = type(exc).__name__
+        print("Evolver training self-test deferred: " + evolver_training_error, flush=True)
     logic_assessment = None
     logic_assessment_error = None
     try:
@@ -900,6 +908,8 @@ def start():
                 "logic_curriculum_error": logic_curriculum_error,
                 "logic_assessment": logic_assessment,
                 "logic_assessment_error": logic_assessment_error,
+                "evolver_training_self_test": evolver_training_self_test,
+                "evolver_training_error": evolver_training_error,
                 "system_monitor": monitor_result,
                 "ai_evolution_campaign": evolution_campaign,
             },
@@ -937,7 +947,7 @@ def start():
     )
     thread = threading.Thread(target=maintenance_loop, name="greenco-program-evolution-ai", daemon=True)
     thread.start()
-    return {"started": True, "priority_objective": "master_concierge_cross_sector_reasoning_and_administrative_knowledge", "administration_curriculum": curriculum, "administration_curriculum_error": curriculum_error, "logic_curriculum": logic_curriculum, "logic_curriculum_error": logic_curriculum_error, "logic_assessment": logic_assessment, "logic_assessment_error": logic_assessment_error, "system_monitor": monitor_result, "ai_evolution_campaign": evolution_campaign, "concierge_handoff": concierge_handoff, "presence": {k:v for k,v in presence.items() if k not in {"thread", "stop_event"}}, "interval_seconds": max(60, min(int(os.environ.get("GREENCO_PROGRAM_EVOLUTION_INTERVAL_SECONDS", DEFAULT_INTERVAL)), 3600))}
+    return {"started": True, "priority_objective": "master_concierge_cross_sector_reasoning_and_administrative_knowledge", "administration_curriculum": curriculum, "administration_curriculum_error": curriculum_error, "logic_curriculum": logic_curriculum, "logic_curriculum_error": logic_curriculum_error, "logic_assessment": logic_assessment, "logic_assessment_error": logic_assessment_error, "evolver_training_self_test": evolver_training_self_test, "evolver_training_error": evolver_training_error, "system_monitor": monitor_result, "ai_evolution_campaign": evolution_campaign, "concierge_handoff": concierge_handoff, "presence": {k:v for k,v in presence.items() if k not in {"thread", "stop_event"}}, "interval_seconds": max(60, min(int(os.environ.get("GREENCO_PROGRAM_EVOLUTION_INTERVAL_SECONDS", DEFAULT_INTERVAL)), 3600))}
 
 
 if __name__ == "__main__":
