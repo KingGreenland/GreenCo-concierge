@@ -6,7 +6,7 @@ import internal_test_database as diagnostic
 
 class InternalTestDatabaseTests(unittest.TestCase):
     def test_owner_and_clone_gates_block_before_database_access(self):
-        with patch("database.connection") as connection:
+        with patch("database.read_only_connection") as connection:
             result = diagnostic.run_read_only_acceptance(
                 owner_approved=False, service_id=diagnostic.CLONE_SERVICE_ID,
             )
@@ -14,7 +14,7 @@ class InternalTestDatabaseTests(unittest.TestCase):
         connection.assert_not_called()
 
     def test_wrong_service_is_blocked(self):
-        with patch("database.connection") as connection:
+        with patch("database.read_only_connection") as connection:
             result = diagnostic.run_read_only_acceptance(
                 owner_approved=True, service_id="production-service",
             )
@@ -34,7 +34,7 @@ class InternalTestDatabaseTests(unittest.TestCase):
         connection.__enter__.return_value.execute.side_effect = [cursor1, cursor2]
         with (
             patch.dict("os.environ", {"DATABASE_URL": "postgresql://configured"}),
-            patch("database.connection", return_value=connection),
+            patch("database.read_only_connection", return_value=connection),
         ):
             result = diagnostic.run_read_only_acceptance(
                 owner_approved=True, service_id=diagnostic.CLONE_SERVICE_ID,
@@ -51,7 +51,7 @@ class InternalTestDatabaseTests(unittest.TestCase):
         connection.__enter__.return_value.execute.side_effect = RuntimeError("private connection detail")
         with (
             patch.dict("os.environ", {"DATABASE_URL": "postgresql://configured"}),
-            patch("database.connection", return_value=connection),
+            patch("database.read_only_connection", return_value=connection),
         ):
             result = diagnostic.run_read_only_acceptance(
                 owner_approved=True, service_id=diagnostic.CLONE_SERVICE_ID,
