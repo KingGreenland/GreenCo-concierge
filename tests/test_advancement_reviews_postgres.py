@@ -66,6 +66,21 @@ class AdvancementReviewsPostgresTests(unittest.TestCase):
                 review_id=review["review_id"], decision="approved", reviewed_by="test-owner"
             )
 
+    def test_approval_without_owner_evidence_attestation_is_rejected(self):
+        review = advancement_reviews.propose_advancement(
+            ai_id=self.ai_id,
+            proposed_rank="Analyst",
+            evidence=self.evidence(),
+            period_start="2026-01-01",
+            period_end="2026-04-01",
+            proposed_by="test-owner",
+        )
+        with self.assertRaises(advancement_reviews.AdvancementReviewError):
+            advancement_reviews.decide_review(
+                review_id=review["review_id"], decision="approved",
+                reviewed_by="test-owner", note=None,
+            )
+
     def test_nonsequential_rank_is_rejected(self):
         with self.assertRaises(advancement_reviews.AdvancementReviewError):
             advancement_reviews.propose_advancement(
