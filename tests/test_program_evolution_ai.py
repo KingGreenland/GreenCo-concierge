@@ -80,9 +80,14 @@ class ProgramEvolutionAITests(unittest.TestCase):
         self.assertEqual(result["status"], "blocked")
         self.assertEqual(result["stage"], "service_boundary")
 
-    def test_connection_diagnostic_runs_librarian_before_read_only_matrix_probe(self):
+    def test_connection_diagnostic_runs_postgres_librarian_before_read_only_matrix_probe(self):
         from unittest.mock import MagicMock
-        librarian = MagicMock(return_value={"retrieval_mode": "postgres_full_text", "result_count": 1})
+        librarian = MagicMock(return_value={
+            "retrieval_mode": "postgres_no_matches",
+            "result_count": 0,
+            "retrieval_diagnostics": {"postgres_attempted": True, "postgres_succeeded": True,
+                                      "local_attempted": False},
+        })
         connection = MagicMock()
         connection.__enter__.return_value.execute.return_value.fetchone.return_value = {"connection_ok": 1}
         with patch.dict(os.environ, {"RENDER_SERVICE_ID": evolution.SERVICE_ID,
@@ -92,20 +97,37 @@ class ProgramEvolutionAITests(unittest.TestCase):
                     result = evolution.run_connection_diagnostic()
         self.assertEqual(result["status"], "passed")
         self.assertEqual(result["stage"], "complete")
-        self.assertEqual(librarian.call_args.kwargs["queue_gaps"], False)
+        self.assertEqual(librarian.call_args.args[0], evolution.AI_ID)
+        self.assertFalse(librarian.call_args.kwargs["queue_gaps"])
         self.assertFalse(result["writes_performed"])
         self.assertFalse(result["work_orders_created"])
         self.assertEqual(connection.__enter__.return_value.execute.call_args.args[0], "SELECT 1 AS connection_ok")
 
-    def test_connection_diagnostic_stops_if_librarian_is_unavailable(self):
+    def test_connection_diagnostic_rejects_local_fallback_as_database_proof(self):
         with patch.dict(os.environ, {"RENDER_SERVICE_ID": evolution.SERVICE_ID,
                                     "DATABASE_URL": "postgresql://test"}, clear=True):
-            with patch("librarian_orchestrator.draw_for_task",
-                       return_value={"retrieval_mode": "unavailable", "result_count": 0}):
+            with patch("librarian_orchestrator.draw_for_task", return_value={
+                "retrieval_mode": "local_markdown_fallback", "result_count": 1,
+                "retrieval_diagnostics": {"postgres_attempted": True, "postgres_succeeded": False,
+                                          "local_attempted": True},
+            }):
                 with patch.object(evolution.database, "connection") as connection:
                     result = evolution.run_connection_diagnostic()
         self.assertEqual(result["status"], "failed")
-        self.assertEqual(result["stage"], "librarian")
+        self.assertEqual(result["stage"], "librarian_postgres")
+        connection.assert_not_called()
+
+    def test_connection_diagnostic_stops_if_librarian_is_unavailable(self):
+        with patch.dict(os.environ, {"RENDER_SERVICE_ID": evolution.SERVICE_ID,
+                                    "DATABASE_URL": "postgresql://test"}, clear=True):
+            with patch("librarian_orchestrator.draw_for_task", return_value={
+                "retrieval_mode": "unavailable", "result_count": 0,
+                "retrieval_diagnostics": {"postgres_attempted": True, "postgres_succeeded": False},
+            }):
+                with patch.object(evolution.database, "connection") as connection:
+                    result = evolution.run_connection_diagnostic()
+        self.assertEqual(result["status"], "failed")
+        self.assertEqual(result["stage"], "librarian_postgres")
         connection.assert_not_called()
 
 if __name__ == "__main__":
