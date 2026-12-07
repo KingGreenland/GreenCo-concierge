@@ -76,13 +76,14 @@ class InternalTestLedgerTests(unittest.TestCase):
             patch("database.ledger_connection", return_value=connection, create=True),
         ):
             result = ledger.record_system_startup_events(
-                ["app", "program_creation_ai"], service_id="srv-test",
+                ["app", "program_creation_ai"], service_id="srv-test", code_revision="a" * 40,
             )
         self.assertEqual(result["recorded"], 2)
         self.assertEqual({event["actor_id"] for event in result["events"]}, {
             "greenco-system-app", "greenco-system-program_creation_ai",
         })
         self.assertTrue(all("'system_event'" in call[0] for call in connection.calls))
+        self.assertTrue(all(call[1][3] == "a" * 40 for call in connection.calls))
 
     def test_record_event_persists_redacted_json_and_returns_digest(self):
         class Cursor:
