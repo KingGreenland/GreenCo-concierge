@@ -42,6 +42,11 @@ class InternalTestSystemTests(unittest.TestCase):
         self.assertIn("sandbox_execution", permitted_for_review["allowed_modes"])
         self.assertFalse(permitted_for_review["execution_authorized"])
 
+    def test_sandbox_execution_is_not_offered_to_non_execution_components(self):
+        result = testing.plan_test_modes(
+            "matrix_database", owner_approved=True, sandbox_isolation_verified=True)
+        self.assertNotIn("sandbox_execution", result["allowed_modes"])
+
     def test_missing_sources_block_inventory(self):
         with tempfile.TemporaryDirectory() as tmp:
             report = testing.assess_local_inventory(tmp)
