@@ -76,6 +76,16 @@ def _availability(value):
     return value
 
 
+def _runtime_capabilities(value, availability):
+    """Advertise the shared test interface only for agents reporting live availability."""
+    capabilities = _capabilities(value)
+    if (availability in {"available", "busy", "degraded"}
+            and "internal_test_access" not in capabilities
+            and len(capabilities) < MAX_CAPABILITIES):
+        capabilities.append("internal_test_access")
+    return capabilities
+
+
 _SCHEMA_LOCK = threading.Lock()
 _SCHEMA_READY_DATABASE_URL = None
 _SCHEMA_ADVISORY_KEY = 741092813
@@ -163,8 +173,8 @@ def register_ai(item):
     domain = _text(item.get("domain", "general"), "domain", 40)
     version = _text(item.get("version"), "version", 80, required=False)
     module_ref = _text(item.get("module_ref"), "module_ref", 240, required=False)
-    capabilities = _capabilities(item.get("capabilities", []))
     availability = _availability(item.get("availability", "unknown"))
+    capabilities = _runtime_capabilities(item.get("capabilities", []), availability)
     note = _text(item.get("availability_note"), "availability_note", 500, required=False)
     with _database().connection() as conn:
         existing = conn.execute(
