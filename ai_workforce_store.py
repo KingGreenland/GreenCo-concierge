@@ -1,0 +1,238 @@
+"""Persistent GreenCo workforce registry, per-worker notes and bounded task routing.
+
+This is the control-plane storage layer. It does not launch model processes or
+claim a worker is live; routing requires a recent heartbeat from a registered
+runtime instance.
+"""
+from __future__ import annotations
+
+import re
+import json
+from datetime import datetime, timezone
+from contextlib import contextmanager
+
+import database
+from ai_workforce import ROLE_BY_ID, WorkforceValidationError
+
+
+SAFE_WORKER_ID = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9_.:-]{1,99}$")
+SAFE_TASK_REF = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9_.:-]{1,99}$")
+ALLOWED_LIFECYCLE = {"planned", "registered", "standby"}
+ALLOWED_RUNTIME_STATUS = {"active", "idle", "draining"}
+
+
+def _validate_identifier(value: str, pattern: re.Pattern, label: str) -> str:
+    if not isinstance(value, str) or not pattern.fullmatch(value):
+        raise WorkforceValidationError("Invalid " + label)
+    return value
+
+
+def register_worker(worker_id: str, role_id: str, lifecycle_status: str = "registered",
+                    runtime_instance_id: str | None = None, worker_version: str = "1") -> dict:
+    """Register a logical worker and automatically create its individual work table."""
+    _validate_identifier(worker_id, SAFE_WORKER_ID, "worker_id")
+    role = ROLE_BY_ID.get(role_id)
+    if role is None:
+        raise WorkforceValidationError("Unknown specialist role")
+    if lifecycle_status not in ALLOWED_LIFECYCLE:
+        raise WorkforceValidationError("New workers must be planned, registered or standby")
+    if runtime_instance_id is not None:
+        _validate_identifier(runtime_instance_id, SAFE_WORKER_ID, "runtime_instance_id")
+    if not isinstance(worker_version, str) or not worker_version.strip() or len(worker_version) > 80:
+        raise WorkforceValidationError("Invalid worker version")
+    table_key = "work_" + worker_id
+    with database.connection() as conn:
+        row = conn.execute(
+            """
+            INSERT INTO ai_worker_registry
+                (worker_id, role_id, floor_id, lifecycle_status, runtime_instance_id, worker_version)
+            VALUES (%s, %s, %s, %s, %s, %s)
+            ON CONFLICT (worker_id) DO NOTHING
+            RETURNING worker_id, role_id, floor_id, lifecycle_status, worker_version
+            """,
+            (worker_id, role_id, role["floor_id"], lifecycle_status, runtime_instance_id, worker_version),
+        ).fetchone()
+        if row is None:
+            raise ValueError("Worker already exists; use a reviewed lifecycle update")
+        work_table = conn.execute(
+            """
+            INSERT INTO ai_worker_work_tables (worker_id, table_key)
+            VALUES (%s, %s)
+            RETURNING id, table_key
+            """,
+            (worker_id, table_key),
+        ).fetchone()
+        result = dict(row)
+        result["work_table"] = dict(work_table)
+        return result
+
+
+def record_heartbeat(worker_id: str, runtime_instance_id: str, worker_version: str,
+                     runtime_status: str, active_task_count: int = 0) -> dict:
+    """Persist a heartbeat; only registered/active workers can become active."""
+    _validate_identifier(worker_id, SAFE_WORKER_ID, "worker_id")
+    _validate_identifier(runtime_instance_id, SAFE_WORKER_ID, "runtime_instance_id")
+    if runtime_status not in ALLOWED_RUNTIME_STATUS:
+        raise WorkforceValidationError("Invalid runtime status")
+    if not isinstance(active_task_count, int) or isinstance(active_task_count, bool) or active_task_count < 0:
+        raise WorkforceValidationError("active_task_count must be a non-negative integer")
+    if not isinstance(worker_version, str) or not worker_version.strip() or len(worker_version) > 80:
+        raise WorkforceValidationError("Invalid worker version")
+    with database.connection() as conn:
+        worker = conn.execute(
+            """
+            SELECT lifecycle_status FROM ai_worker_registry
+            WHERE worker_id = %s FOR UPDATE
+            """,
+            (worker_id,),
+        ).fetchone()
+        if worker is None:
+            raise ValueError("Worker is not registered")
+        if worker["lifecycle_status"] not in {"registered", "active"}:
+            raise ValueError("Standby, planned or disabled workers cannot send active heartbeats")
+        row = conn.execute(
+            """
+            INSERT INTO ai_worker_heartbeats
+                (worker_id, runtime_instance_id, worker_version, runtime_status, active_task_count)
+            VALUES (%s, %s, %s, %s, %s)
+            RETURNING id, worker_id, runtime_instance_id, runtime_status, active_task_count, heartbeat_at
+            """,
+            (worker_id, runtime_instance_id, worker_version, runtime_status, active_task_count),
+        ).fetchone()
+        conn.execute(
+            """
+            UPDATE ai_worker_registry
+            SET lifecycle_status = 'active', runtime_instance_id = %s,
+                worker_version = %s, updated_at = NOW()
+            WHERE worker_id = %s
+            """,
+            (runtime_instance_id, worker_version, worker_id),
+        )
+        return dict(row)
+
+
+def enqueue_work_item(task_ref: str, task_type: str, required_specialty: str,
+                      project_ref: str | None = None, input_ref: str | None = None,
+                      priority: int = 50) -> dict:
+    _validate_identifier(task_ref, SAFE_TASK_REF, "task_ref")
+    known_specialties = {role["specialty"] for role in ROLE_BY_ID.values()}
+    if required_specialty not in known_specialties:
+        raise WorkforceValidationError("Unknown task specialty")
+    if not isinstance(task_type, str) or not task_type.strip() or len(task_type) > 100:
+        raise WorkforceValidationError("Invalid task type")
+    if not isinstance(priority, int) or isinstance(priority, bool) or not 0 <= priority <= 100:
+        raise WorkforceValidationError("Priority must be between 0 and 100")
+    for value, label in ((project_ref, "project_ref"), (input_ref, "input_ref")):
+        if value is not None and (not isinstance(value, str) or len(value) > 500):
+            raise WorkforceValidationError("Invalid " + label)
+    with database.connection() as conn:
+        row = conn.execute(
+            """
+            INSERT INTO ai_work_items
+                (task_ref, task_type, required_specialty, project_ref, input_ref, priority)
+            VALUES (%s, %s, %s, %s, %s, %s)
+            RETURNING id, task_ref, required_specialty, status, priority, created_at
+            """,
+            (task_ref, task_type.strip(), required_specialty, project_ref, input_ref, priority),
+        ).fetchone()
+        return dict(row)
+
+
+def route_next_task(required_specialty: str, actor_ref: str = "master_control") -> dict | None:
+    """Atomically lease one queued task to a matching worker with a fresh heartbeat."""
+    known_specialties = {role["specialty"] for role in ROLE_BY_ID.values()}
+    if required_specialty not in known_specialties:
+        raise WorkforceValidationError("Unknown task specialty")
+    role_ids = [role_id for role_id, role in ROLE_BY_ID.items() if role["specialty"] == required_specialty]
+    with database.connection() as conn:
+        task = conn.execute(
+            """
+            SELECT id, task_ref, required_specialty, priority
+            FROM ai_work_items
+            WHERE status = 'queued' AND required_specialty = %s
+            ORDER BY priority DESC, created_at
+            FOR UPDATE SKIP LOCKED
+            LIMIT 1
+            """,
+            (required_specialty,),
+        ).fetchone()
+        if task is None:
+            return None
+        worker = conn.execute(
+            """
+            SELECT w.worker_id, h.runtime_instance_id, h.active_task_count
+            FROM ai_worker_registry w
+            JOIN LATERAL (
+                SELECT runtime_instance_id, runtime_status, active_task_count, heartbeat_at
+                FROM ai_worker_heartbeats
+                WHERE worker_id = w.worker_id
+                ORDER BY heartbeat_at DESC
+                LIMIT 1
+            ) h ON TRUE
+            WHERE w.lifecycle_status = 'active'
+              AND w.role_id = ANY(%s)
+              AND h.heartbeat_at >= NOW() - INTERVAL '120 seconds'
+              AND h.runtime_status IN ('active', 'idle')
+            ORDER BY h.active_task_count, w.worker_id
+            LIMIT 1
+            """,
+            (role_ids,),
+        ).fetchone()
+        if worker is None:
+            return None
+        updated = conn.execute(
+            """
+            UPDATE ai_work_items
+            SET status = 'assigned', assigned_worker_id = %s,
+                lease_expires_at = NOW() + INTERVAL '5 minutes', updated_at = NOW()
+            WHERE id = %s AND status = 'queued'
+            RETURNING id, task_ref, required_specialty, status, assigned_worker_id, lease_expires_at
+            """,
+            (worker["worker_id"], task["id"]),
+        ).fetchone()
+        if updated is None:
+            return None
+        conn.execute(
+            """
+            INSERT INTO ai_work_routing_events (task_id, worker_id, event_type, actor_ref, details)
+            VALUES (%s, %s, 'assigned', %s, %s::jsonb)
+            """,
+            (task["id"], worker["worker_id"], actor_ref,
+             json.dumps({"runtime_instance_id": worker["runtime_instance_id"], "lease_seconds": 300})),
+        )
+        return dict(updated)
+
+
+def record_work_note(worker_id: str, note_type: str, summary: str,
+                     task_ref: str | None = None, artifact_ref: str | None = None,
+                     evidence_refs: list[str] | None = None) -> dict:
+    """Append a concise, non-secret note to the worker's dedicated work table."""
+    _validate_identifier(worker_id, SAFE_WORKER_ID, "worker_id")
+    if not isinstance(note_type, str) or not note_type.strip() or len(note_type) > 40:
+        raise WorkforceValidationError("Invalid note type")
+    if not isinstance(summary, str) or not summary.strip() or len(summary) > 1000:
+        raise WorkforceValidationError("Summary must be 1-1000 characters")
+    if task_ref is not None:
+        _validate_identifier(task_ref, SAFE_TASK_REF, "task_ref")
+    if artifact_ref is not None and (not isinstance(artifact_ref, str) or len(artifact_ref) > 500):
+        raise WorkforceValidationError("Invalid artifact reference")
+    evidence_refs = evidence_refs or []
+    if not isinstance(evidence_refs, list) or len(evidence_refs) > 30 or any(not isinstance(x, str) or len(x) > 500 for x in evidence_refs):
+        raise WorkforceValidationError("Invalid evidence references")
+    with database.connection() as conn:
+        table = conn.execute(
+            "SELECT id FROM ai_worker_work_tables WHERE worker_id = %s",
+            (worker_id,),
+        ).fetchone()
+        if table is None:
+            raise ValueError("Worker work table is not registered")
+        row = conn.execute(
+            """
+            INSERT INTO ai_worker_work_notes
+                (work_table_id, task_ref, note_type, summary, artifact_ref, evidence_refs)
+            VALUES (%s, %s, %s, %s, %s, %s::jsonb)
+            RETURNING id, task_ref, note_type, summary, artifact_ref, created_at
+            """,
+            (table["id"], task_ref, note_type, summary.strip(), artifact_ref, json.dumps(evidence_refs)),
+        ).fetchone()
+        return dict(row)
