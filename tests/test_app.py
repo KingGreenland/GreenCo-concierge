@@ -5,7 +5,7 @@ import threading
 import unittest
 from pathlib import Path
 from http.server import ThreadingHTTPServer
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 from urllib.error import HTTPError
 from unittest.mock import patch
 
