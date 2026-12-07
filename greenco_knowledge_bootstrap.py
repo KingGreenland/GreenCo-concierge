@@ -1,15 +1,14 @@
-"""One-time bootstrap for the isolated GreenCo evolution-test service.
+"""Feature-gated bootstrap for the GreenCo internal Librarian knowledge system.
 
-This is intentionally gated by both the exact Render service ID and an explicit
-environment switch. It initializes additive knowledge tables and indexes only the
-repository's reviewed internal Markdown library. It never downloads external URLs.
+Activation depends on explicit owner-controlled environment switches, not a hosting
+provider or service ID. It initializes additive knowledge tables and indexes only
+the repository's reviewed internal text library. It never downloads external URLs.
 """
 import json
 import os
 from pathlib import Path
 
 
-TEST_SERVICE_ID = "srv-dc9j8jou01pc73a9sa10"
 SUPPORTED_TOPIC_KEYS = {
     "web_design", "software_engineering", "ai_agent_engineering", "system_administration",
     "cloud_server_operations", "networking", "database_information", "business_administration",
@@ -22,8 +21,6 @@ SUPPORTED_JURISDICTIONS = {"GLOBAL", "US", "EU", "US-PA"}
 
 def start_maintenance_loop() -> bool:
     """Best-effort daily file registry scan while the isolated test process is alive."""
-    if os.environ.get("RENDER_SERVICE_ID", "").strip() != TEST_SERVICE_ID:
-        return False
     if os.environ.get("GREENCO_KNOWLEDGE_MAINTENANCE_ENABLED", "").strip().lower() != "true":
         return False
     import threading
