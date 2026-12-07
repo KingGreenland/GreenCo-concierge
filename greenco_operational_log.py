@@ -85,6 +85,7 @@ def ensure_schema() -> None:
         with database.connection() as conn:
             conn.execute("""
                 CREATE TABLE IF NOT EXISTS greenco_operational_events (
+                    event_seq BIGSERIAL UNIQUE,
                     event_id UUID PRIMARY KEY,
                     system_id VARCHAR(120) NOT NULL,
                     occurred_at TIMESTAMPTZ NOT NULL,
@@ -98,6 +99,7 @@ def ensure_schema() -> None:
                     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
                 )
             """)
+            conn.execute("ALTER TABLE greenco_operational_events ADD COLUMN IF NOT EXISTS event_seq BIGSERIAL")
             conn.execute("""
                 CREATE INDEX IF NOT EXISTS greenco_operational_events_system_time_idx
                 ON greenco_operational_events(system_id, occurred_at DESC, event_id)
@@ -161,7 +163,7 @@ def record_event(system_id: str, event_type: str, *, severity: str = "info",
             conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (system_id,))
             previous = conn.execute(
                 "SELECT event_hash FROM greenco_operational_events "
-                "WHERE system_id=%s ORDER BY occurred_at DESC,event_id DESC LIMIT 1",
+                "WHERE system_id=%s ORDER BY event_seq DESC LIMIT 1",
                 (system_id,),
             ).fetchone()
             previous_hash = previous["event_hash"].strip() if previous else None
@@ -219,20 +221,20 @@ def read_events(system_id: str, *, limit: int = 100,
     with database.connection() as conn:
         if before_event_id:
             rows = conn.execute("""
-                SELECT event_id::text AS event_id,system_id,occurred_at,event_type,
+                SELECT event_seq,event_id::text AS event_id,system_id,occurred_at,event_type,
                        severity,actor_id,correlation_id,metadata,previous_hash,event_hash
                 FROM greenco_operational_events
-                WHERE system_id=%s AND (occurred_at,event_id) < (
-                    SELECT occurred_at,event_id FROM greenco_operational_events WHERE event_id=%s::uuid
+                WHERE system_id=%s AND event_seq < (
+                    SELECT event_seq FROM greenco_operational_events WHERE event_id=%s::uuid
                 )
-                ORDER BY occurred_at DESC,event_id DESC LIMIT %s
+                ORDER BY event_seq DESC LIMIT %s
             """, (system_id, before_event_id, limit)).fetchall()
         else:
             rows = conn.execute("""
                 SELECT event_id::text AS event_id,system_id,occurred_at,event_type,
                        severity,actor_id,correlation_id,metadata,previous_hash,event_hash
                 FROM greenco_operational_events WHERE system_id=%s
-                ORDER BY occurred_at DESC,event_id DESC LIMIT %s
+                ORDER BY event_seq DESC LIMIT %s
             """, (system_id, limit)).fetchall()
     return [dict(row) for row in rows]
 
@@ -246,7 +248,7 @@ def list_systems(*, limit: int = 500) -> list[dict]:
         rows = conn.execute("""
             SELECT system_id,COUNT(*)::bigint AS event_count,
                    MAX(occurred_at) AS last_event_at,
-                   (ARRAY_AGG(event_type ORDER BY occurred_at DESC,event_id DESC))[1] AS last_event_type
+                   (ARRAY_AGG(event_type ORDER BY event_seq DESC))[1] AS last_event_type
             FROM greenco_operational_events
             GROUP BY system_id ORDER BY system_id LIMIT %s
         """, (limit,)).fetchall()
