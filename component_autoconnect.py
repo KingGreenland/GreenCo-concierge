@@ -1,0 +1,191 @@
+"""Safe auto-discovery and reconnect orchestration for GreenCo runtime components.
+
+Secrets are never persisted or logged. Database recovery retries only the currently
+configured DATABASE_URL; it never silently switches to a different database.
+"""
+import hashlib
+import importlib
+import os
+import threading
+import time
+from contextlib import contextmanager
+from urllib.parse import urlparse
+
+import psycopg
+
+RETRY_DELAYS = (0.25, 0.75, 1.5)
+DISCOVERABLE_MODULES = (
+    "greenco_conversation_ai", "greenco_reasoning_core", "greenco_conversation_blend",
+    "concierge_coordination_ai", "greenco_master_control", "fix_coding_ai",
+    "program_creation_ai", "librarian_orchestrator", "creator_agent", "video_evolution",
+    "integration_deployment_ai", "coordinator_work_orders", "greenco_ai_registry",
+    "greenco_knowledge_bootstrap", "program_evolution_ai",
+)
+
+
+def _endpoint_fingerprint(url):
+    """Return a non-secret identity for a configured endpoint, never the URL."""
+    parsed = urlparse(url or "")
+    identity = "|".join((parsed.scheme, parsed.hostname or "", str(parsed.port or ""), parsed.path))
+    return hashlib.sha256(identity.encode("utf-8")).hexdigest()[:16] if parsed.hostname else None
+
+
+class DatabaseReconnectController:
+    """Reconnect using the current secret source, retaining only verified identity metadata."""
+
+    def __init__(self, connector=None, sleeper=None, delays=RETRY_DELAYS):
+        self.connector = connector or psycopg.connect
+        self.sleeper = sleeper or time.sleep
+        self.delays = tuple(delays)
+        self._lock = threading.RLock()
+        self._last_good_fingerprint = None
+        self._last_good_at = None
+        self._last_failure = None
+        self._attempts = 0
+
+    def connect(self, url):
+        if not isinstance(url, str) or not url.strip():
+            with self._lock:
+                self._last_failure = "database_url_missing"
+            raise RuntimeError("DATABASE_URL is not configured")
+        fingerprint = _endpoint_fingerprint(url)
+        if not fingerprint:
+            with self._lock:
+                self._last_failure = "database_url_invalid"
+            raise RuntimeError("DATABASE_URL does not contain a valid database host")
+        last_error = None
+        for attempt in range(len(self.delays) + 1):
+            try:
+                conn = self.connector(url, connect_timeout=5)
+                with self._lock:
+                    self._attempts += attempt + 1
+                    self._last_good_fingerprint = fingerprint
+                    self._last_good_at = time.time()
+                    self._last_failure = None
+                return conn
+            except Exception as exc:
+                last_error = exc
+                with self._lock:
+                    self._attempts += 1
+                    self._last_failure = type(exc).__name__
+                if attempt < len(self.delays):
+                    self.sleeper(self.delays[attempt])
+        raise last_error
+
+    def status(self, configured_url=None):
+        fingerprint = _endpoint_fingerprint(configured_url or "")
+        with self._lock:
+            return {
+                "state": "connected_previously" if self._last_good_fingerprint else
+                         ("retry_required" if self._last_failure else "not_yet_verified"),
+                "configured_endpoint_matches_last_good": bool(
+                    fingerprint and self._last_good_fingerprint == fingerprint
+                ),
+                "last_good_endpoint_fingerprint": self._last_good_fingerprint,
+                "last_good_at_unix": self._last_good_at,
+                "last_failure_category": self._last_failure,
+                "connection_attempts": self._attempts,
+                "credential_source": "current DATABASE_URL environment variable",
+                "secret_persisted": False,
+                "fallback_to_unverified_endpoint": False,
+            }
+
+
+DATABASE_RECONNECT = DatabaseReconnectController()
+
+
+@contextmanager
+def database_connection(url):
+    """Open a managed connection; caller owns and closes the returned connection."""
+    conn = DATABASE_RECONNECT.connect(url)
+    try:
+        yield conn
+    finally:
+        conn.close()
+
+
+def discover_components(module_names=None, modules=None):
+    """Discover already-loaded or explicitly allowlisted modules without executing arbitrary imports."""
+    found = []
+    candidates = modules or {}
+    names = tuple(module_names or DISCOVERABLE_MODULES)
+    for name in names:
+        module = candidates.get(name)
+        if module is None:
+            try:
+                module = importlib.import_module(name)
+            except Exception:
+                continue
+        if not any(callable(getattr(module, attr, None)) for attr in ("self_report", "health_check", "ping", "connect")):
+            continue
+        found.append({
+            "component": name,
+            "discoverable": True,
+            "has_self_report": callable(getattr(module, "self_report", None)),
+            "has_health_check": callable(getattr(module, "health_check", None)) or callable(getattr(module, "ping", None)),
+            "autoconnect_opt_in": getattr(module, "GREENCO_AUTOCONNECT_ENABLED", False) is True,
+            "connection_state": "discovered",
+        })
+    return found
+
+
+def connect_opted_in_components(module_names=None, modules=None):
+    """Connect only components that explicitly expose and opt into their connector."""
+    results = []
+    names = tuple(module_names or DISCOVERABLE_MODULES)
+    candidates = modules or {}
+    for name in names:
+        module = candidates.get(name)
+        if module is None:
+            try:
+                module = importlib.import_module(name)
+            except Exception:
+                continue
+        connector = getattr(module, "autoconnect", None)
+        if getattr(module, "GREENCO_AUTOCONNECT_ENABLED", False) is not True or not callable(connector):
+            continue
+        try:
+            result = connector()
+            results.append({"component": name, "connection_state": "connected", "result": str(result)[:160]})
+        except Exception as exc:
+            results.append({"component": name, "connection_state": "retry_required", "error_category": type(exc).__name__})
+    return results
+
+
+def runtime_status():
+    return {
+        "database_recovery": DATABASE_RECONNECT.status(os.environ.get("DATABASE_URL", "")),
+        "components": discover_components(),
+        "autoconnect_policy": "explicit component opt-in; no arbitrary module execution",
+    }
+
+
+def start_background_recovery(interval_seconds=30):
+    """Start one daemon loop. It performs read-only database pings and opt-in component connects."""
+    if isinstance(interval_seconds, bool) or not isinstance(interval_seconds, (int, float)) or interval_seconds < 5:
+        raise ValueError("Recovery interval must be at least five seconds")
+    global _RECOVERY_THREAD
+    try:
+        if _RECOVERY_THREAD and _RECOVERY_THREAD.is_alive():
+            return {"started": False, "already_running": True}
+    except NameError:
+        pass
+
+    def loop():
+        while True:
+            url = os.environ.get("DATABASE_URL", "").strip()
+            if url:
+                try:
+                    conn = DATABASE_RECONNECT.connect(url)
+                    try:
+                        conn.execute("SELECT 1")
+                    finally:
+                        conn.close()
+                except Exception:
+                    pass
+            connect_opted_in_components()
+            time.sleep(interval_seconds)
+
+    _RECOVERY_THREAD = threading.Thread(target=loop, name="greenco-component-autoconnect", daemon=True)
+    _RECOVERY_THREAD.start()
+    return {"started": True, "interval_seconds": interval_seconds, "daemon": True}
