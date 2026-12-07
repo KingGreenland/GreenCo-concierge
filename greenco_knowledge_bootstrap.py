@@ -184,7 +184,7 @@ def register_subject_research_tasks(matrix=None) -> dict:
     import database
     if matrix is None:
         import greenco_knowledge_matrix as matrix
-    out = {"tasks_seen": len(SUBJECT_RESEARCH_TASKS), "created": 0, "already_queued": 0, "status_counts": {}, "worker_status": "not_deployed", "errors": []}
+    out = {"tasks_seen": len(SUBJECT_RESEARCH_TASKS), "created": 0, "already_queued": 0, "status_counts": {}, "worker_status": "not_started_by_bootstrap", "errors": []}
     for topic, query, jurisdiction, priority in SUBJECT_RESEARCH_TASKS:
         try:
             with database.connection() as conn:
