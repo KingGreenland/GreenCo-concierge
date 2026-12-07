@@ -90,6 +90,8 @@ def program_commercial_terms() -> dict[str, Any]:
         "participation_scope": "eligible settled revenue attributable to a GreenCo-created or materially adapted program",
         "billing_trigger": "eligible settled transaction after an accepted agreement",
         "collection_enabled": False,
+        "preview_ledger_adapter": "member_commercial.associate_program_income",
+        "ledger_behavior": "5 percent attribution preview only; no charge, collection, split, transfer or payout",
         "provider_usage_costs": "separate owner-approved per-request cost; never an automatic customer charge",
         "activation_requirements": [
             "accepted written customer agreement",
