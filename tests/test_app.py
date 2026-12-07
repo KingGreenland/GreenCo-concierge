@@ -99,6 +99,15 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertIn("GreenCoConciergeCharacter", page)
         self.assertIn("text/html", headers.get("Content-Type", ""))
 
+    def test_ai_floor_inventory_requires_founder_authentication(self):
+        with self.assertRaises(HTTPError) as error:
+            urlopen(self.base_url + "/api/founder/ai-floors", timeout=3)
+        self.assertEqual(error.exception.code, 401)
+        self.assertEqual(
+            json.loads(error.exception.read())["error"],
+            "Founder authentication required",
+        )
+
     def test_unknown_route_returns_404(self):
         with self.assertRaises(HTTPError) as error:
             urlopen(self.base_url + "/not-a-route", timeout=3)
