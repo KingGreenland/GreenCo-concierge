@@ -10,6 +10,7 @@ class SharedAgentTestAccessTests(unittest.TestCase):
         self.assertTrue(result["available_to_active_agents"])
         self.assertTrue(result["agent_identity_is_attribution_not_authorization"])
         self.assertIn("protected_database_queries", result["unavailable_capabilities"])
+        self.assertEqual(len(result["capabilities"]), len(set(result["capabilities"])))
         self.assertFalse(result["network_accessed"])
         self.assertFalse(result["database_accessed"])
 
