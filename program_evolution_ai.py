@@ -377,7 +377,7 @@ def _escalate_to_master_concierge(observations):
 
 def _librarian_queue_metrics(conn, observations):
     if not _table_exists(conn, "knowledge_research_tasks"):
-        return {"available": False}
+        return {"available": False, "research_package": {"sources": []}}
     rows = conn.execute("""
         SELECT status, COUNT(*)::int AS count,
                MIN(created_at) FILTER (WHERE status IN ('queued','researching','awaiting_review')) AS oldest_open
@@ -389,7 +389,52 @@ def _librarian_queue_metrics(conn, observations):
         observations.append(("low", "knowledge", "Librarian research backlog detected",
                              "Existing research tasks remain in the knowledge matrix. The Evolution AI will preserve them and add only idempotent follow-up research requests.",
                              {"by_status": metrics, "pending_count": pending}))
-    return {"available": True, "by_status": metrics}
+
+    # Pull only completed Librarian research-candidate work orders. These records
+    # remain review-pending and are evidence leads, not approved knowledge.
+    research_sources = []
+    if _table_exists(conn, "concierge_work_orders"):
+        candidates = conn.execute("""
+            SELECT work_order_id::text AS work_order_id,
+                   result->'result' AS candidate
+            FROM concierge_work_orders
+            WHERE status='completed'
+              AND payload->>'operation'='research_candidate'
+              AND result->'result'->>'status'='awaiting_review'
+            ORDER BY completed_at DESC
+            LIMIT 20
+        """).fetchall()
+        for row in candidates:
+            candidate = row.get("candidate")
+            if isinstance(candidate, str):
+                try:
+                    candidate = json.loads(candidate)
+                except (TypeError, ValueError):
+                    candidate = None
+            if not isinstance(candidate, dict):
+                continue
+            locator = candidate.get("canonical_url")
+            source_id = candidate.get("source_id")
+            if not locator or not source_id:
+                continue
+            research_sources.append({
+                "source_id": source_id,
+                "source_type": "official_guidance",
+                "publisher": candidate.get("publisher"),
+                "url": locator,
+                "accessed_at": candidate.get("final_host"),
+                "review_status": candidate.get("review_status", "pending"),
+                "license_status": candidate.get("license_status", "link_only"),
+                "supports": [],
+                "contradicts": [],
+                "limitations": ["Candidate only; source text has not been approved or ingested."],
+            })
+    return {
+        "available": True,
+        "by_status": metrics,
+        "research_candidates_found": len(research_sources),
+        "research_package": {"objective": "Librarian candidate sources for Evolver review", "sources": research_sources},
+    }
 
 
 def _queue_librarian_followups(observations):
@@ -713,6 +758,7 @@ def run_cycle() -> dict:
             summary["system_performance"] = _system_performance_metrics(conn, observations)
             summary["ai_diagnostics"] = _diagnose_ai_runtime_errors(conn, observations)
             summary["librarian_queue"] = _librarian_queue_metrics(conn, observations)
+            summary["research_package"] = summary["librarian_queue"].get("research_package", {"sources": []})
             summary["network"] = _network_needs(observations)
             summary["funding_reports_created"] = _registry_and_funding_reports(conn, cycle_key, observations)
             recorded = []
