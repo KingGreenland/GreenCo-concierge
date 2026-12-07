@@ -157,39 +157,79 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 database.initialize()
                 with database.connection() as conn:
+                    floors = conn.execute(
+                        """
+                        SELECT f.floor_id, f.title, f.floor_status,
+                               COUNT(DISTINCT w.worker_id) AS registered_worker_count,
+                               COUNT(DISTINCT w.worker_id) FILTER (
+                                   WHERE h.heartbeat_at >= NOW() - INTERVAL '120 seconds'
+                                     AND h.runtime_status IN ('active', 'idle')
+                                     AND w.lifecycle_status = 'active'
+                               ) AS runtime_verified_worker_count
+                        FROM ai_floor_registry f
+                        LEFT JOIN ai_worker_registry w ON w.floor_id = f.floor_id
+                        LEFT JOIN LATERAL (
+                            SELECT runtime_status, heartbeat_at
+                            FROM ai_worker_heartbeats
+                            WHERE worker_id = w.worker_id
+                            ORDER BY heartbeat_at DESC LIMIT 1
+                        ) h ON TRUE
+                        GROUP BY f.floor_id, f.title, f.floor_status
+                        ORDER BY f.floor_id
+                        """
+                    ).fetchall()
+                    workers = conn.execute(
+                        """
+                        SELECT w.worker_id, w.role_id, w.floor_id, w.lifecycle_status,
+                               w.runtime_instance_id, w.worker_version,
+                               wt.id AS work_table_id, wt.table_key,
+                               h.runtime_status, h.active_task_count, h.heartbeat_at,
+                               (w.lifecycle_status = 'active'
+                                AND h.heartbeat_at >= NOW() - INTERVAL '120 seconds'
+                                AND h.runtime_status IN ('active', 'idle')) AS runtime_verified
+                        FROM ai_worker_registry w
+                        LEFT JOIN ai_worker_work_tables wt ON wt.worker_id = w.worker_id
+                        LEFT JOIN LATERAL (
+                            SELECT runtime_status, active_task_count, heartbeat_at
+                            FROM ai_worker_heartbeats
+                            WHERE worker_id = w.worker_id
+                            ORDER BY heartbeat_at DESC LIMIT 1
+                        ) h ON TRUE
+                        ORDER BY w.floor_id, w.role_id, w.worker_id
+                        """
+                    ).fetchall()
+                    task_counts = conn.execute(
+                        "SELECT status, COUNT(*) AS count FROM ai_work_items GROUP BY status ORDER BY status"
+                    ).fetchall()
                     specialists = conn.execute(
                         """
                         SELECT specialist_id, primary_specialty, evolved_version,
-                               capability_ids, protected_policy_version,
-                               lifecycle_status, updated_at
-                        FROM specialist_registry
-                        ORDER BY primary_specialty, specialist_id
+                               capability_ids, protected_policy_version, lifecycle_status
+                        FROM specialist_registry ORDER BY primary_specialty, specialist_id
                         """
                     ).fetchall()
                     package_counts = conn.execute(
-                        """
-                        SELECT approval_status, COUNT(*) AS count
-                        FROM librarian_capability_packages
-                        GROUP BY approval_status
-                        ORDER BY approval_status
-                        """
+                        "SELECT approval_status, COUNT(*) AS count FROM librarian_capability_packages GROUP BY approval_status ORDER BY approval_status"
                     ).fetchall()
                     candidate_counts = conn.execute(
-                        """
-                        SELECT candidate_status, COUNT(*) AS count
-                        FROM cross_specialization_candidates
-                        GROUP BY candidate_status
-                        ORDER BY candidate_status
-                        """
+                        "SELECT candidate_status, COUNT(*) AS count FROM cross_specialization_candidates GROUP BY candidate_status ORDER BY candidate_status"
                     ).fetchall()
+                    work_table_count = conn.execute("SELECT COUNT(*) AS count FROM ai_worker_work_tables").fetchone()["count"]
+                verified_count = sum(int(row["runtime_verified_worker_count"]) for row in floors)
                 self.json_response(200, {
-                    "inventory_scope": "all_registered_specialists_across_all_floors",
-                    "registered_specialists": specialists,
-                    "registered_specialist_count": len(specialists),
+                    "inventory_scope": "all_registered_specialists_and_workers_across_all_logical_floors",
+                    "logical_floor_catalog": floors,
+                    "worker_registry": workers,
+                    "registered_worker_count": len(workers),
+                    "runtime_verified_worker_count": verified_count,
+                    "individual_work_table_count": work_table_count,
+                    "task_queue_by_status": task_counts,
+                    "cross_specialization_registry": specialists,
                     "librarian_packages_by_status": package_counts,
                     "cross_specialization_candidates_by_status": candidate_counts,
-                    "runtime_instances_verified": False,
-                    "runtime_note": "Registry entries are configuration records, not proof of running AI processes. Runtime inventory and worker heartbeats are not connected.",
+                    "runtime_instances_verified": verified_count > 0,
+                    "runtime_verification_rule": "A worker is counted live only with an active registry status and a heartbeat no older than 120 seconds from its identified runtime instance.",
+                    "important_limit": "A role definition or registry row is not a running AI. Only fresh worker heartbeats verify runtime presence.",
                 })
             except Exception:
                 self.json_response(503, {"error": "AI floor inventory is temporarily unavailable"})
