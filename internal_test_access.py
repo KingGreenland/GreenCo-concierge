@@ -25,6 +25,16 @@ class AgentTestAccessError(ValueError):
     """Raised when an agent requests an unsupported test operation."""
 
 
+def _record_agent_event(agent_id: str, event_type: str, metadata=None):
+    try:
+        import greenco_operational_log
+        return greenco_operational_log.record_event(
+            agent_id, event_type, metadata=metadata or {},
+        )
+    except Exception:
+        return {"recorded": False, "durable": False}
+
+
 def _requester(agent_id: str) -> str:
     if not isinstance(agent_id, str) or not _AGENT_ID.fullmatch(agent_id.strip()):
         raise AgentTestAccessError("A well-formed agent identifier is required; identity is attribution only.")
@@ -62,6 +72,7 @@ def service_capabilities() -> dict:
 def list_components(agent_id: str) -> dict:
     """Return the shared component registry for any valid agent identity."""
     requester = _requester(agent_id)
+    _record_agent_event(requester, "internal_test.component_registry_read")
     return {
         "requester": requester,
         "service_version": VERSION,
@@ -74,6 +85,7 @@ def list_components(agent_id: str) -> dict:
 def plan_agent_tests(agent_id: str, component_id: Optional[str] = None) -> dict:
     """Plan only non-privileged test profiles; agent requests cannot elevate access."""
     requester = _requester(agent_id)
+    _record_agent_event(requester, "internal_test.plan_requested", {"component_id": component_id})
     if component_id is not None:
         plan = test_system.plan_test_modes(component_id)
         modes = [mode for mode in plan.get("allowed_modes", []) if mode in _OFFLINE_PROFILES]
@@ -108,6 +120,10 @@ def assess_source_inventory(agent_id: str, repository_root) -> dict:
     if root != _TRUSTED_REPOSITORY_ROOT:
         raise AgentTestAccessError("Source inventory is restricted to the Concierge repository root.")
     report = test_system.build_system_assessment(root)
+    _record_agent_event(requester, "internal_test.source_inventory_assessed", {
+        "assessment_status": report.get("overall_status"),
+        "component_count": report.get("inventory", {}).get("component_count"),
+    })
     return {"requester": requester, "assessment": report, "access": "read_only"}
 
 
@@ -127,6 +143,10 @@ def run_shared_offline_suite(agent_id: str, repository_root) -> dict:
     result["requested_by_agent"] = requester
     result["access_service_version"] = VERSION
     result["execution_authorized"] = False
+    _record_agent_event(requester, "internal_test.offline_suite_completed", {
+        "status": result.get("status"),
+        "test_count": result.get("summary", {}).get("total"),
+    })
     return result
 
 
@@ -137,6 +157,10 @@ def evolver_test_snapshot(repository_root) -> dict:
         raise AgentTestAccessError("Evolver tests are restricted to the Concierge repository root.")
     assessment = test_system.build_system_assessment(root)
     suite = test_system.run_offline_suite(root)
+    _record_agent_event("greenco-program-evolution-ai", "internal_test.evolver_snapshot_completed", {
+        "assessment_status": assessment.get("overall_status"),
+        "offline_suite_status": suite.get("status"),
+    })
     return {
         "service_version": VERSION,
         "assessment_status": assessment["overall_status"],
