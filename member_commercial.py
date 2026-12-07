@@ -252,18 +252,32 @@ def associate_sale(member_id, transaction_ref, gross_amount_minor,
 
 def associate_program_income(member_id, transaction_ref, program_ref,
                              gross_amount_minor, eligible_revenue_minor,
-                             currency, metadata=None):
-    """Record a 5% preview attribution for one eligible program-income transaction.
+                             currency, *, settlement_status,
+                             settlement_evidence_ref, agreement_ref,
+                             metadata=None):
+    """Record a 5% preview attribution after verified settlement and accepted terms.
 
-    This writes an internal attribution/preview event only. It does not charge,
-    collect, split, transfer, or pay out funds.
+    The caller must be a trusted settlement workflow. This writes an internal
+    attribution/preview event only; it does not charge, collect, split, transfer,
+    or pay out funds.
     """
     transaction_ref = _clean_audit_text(transaction_ref, "Transaction reference", 120)
     program_ref = _clean_audit_text(program_ref, "Program reference", 120)
+    if settlement_status != "settled":
+        raise CommercialAccessError("Only settled program-income transactions may be attributed.")
+    settlement_evidence_ref = _clean_audit_text(
+        settlement_evidence_ref, "Settlement evidence reference", 180
+    )
+    agreement_ref = _clean_audit_text(agreement_ref, "Accepted agreement reference", 180)
     if metadata is not None and not isinstance(metadata, dict):
         raise CommercialAccessError("Event metadata must be an object.")
     safe_metadata = dict(metadata or {})
-    safe_metadata["program_ref"] = program_ref
+    safe_metadata.update({
+        "program_ref": program_ref,
+        "settlement_status": settlement_status,
+        "settlement_evidence_ref": settlement_evidence_ref,
+        "agreement_ref": agreement_ref,
+    })
     return record_commercial_event(
         member_id,
         "program-income:" + transaction_ref,
