@@ -133,6 +133,13 @@ def list_notes(*, specialist_ai_id=None, work_order_id=None, limit=50):
             work_id = str(uuid.UUID(str(work_order_id)))
         except (TypeError, ValueError, AttributeError):
             raise WorkerNoteError("work_order_id must be a UUID") from None
+    # Ensure the existing parent stores exist before creating/querying the note table.
+    import greenco_ai_registry
+    greenco_ai_registry.ensure_schema()
+    import coordinator_work_orders
+    coordinator_work_orders.initialize()
+    import greenco_knowledge_matrix
+    greenco_knowledge_matrix.ensure_schema()
     ensure_schema()
     with database.connection() as conn:
         rows = conn.execute("""
