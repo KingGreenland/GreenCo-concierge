@@ -242,8 +242,9 @@ def route_next_task(required_specialty: str, actor_ref: str = "master_control") 
 
 def record_work_note(worker_id: str, note_type: str, summary: str,
                      task_ref: str | None = None, artifact_ref: str | None = None,
-                     evidence_refs: list[str] | None = None) -> dict:
-    """Append a concise, non-secret note to the worker's dedicated work table."""
+                     evidence_refs: list[str] | None = None,
+                     project_ref: str | None = None) -> dict:
+    """Append a worker note and a corresponding internal/project-scoped Matrix record."""
     _validate_identifier(worker_id, SAFE_WORKER_ID, "worker_id")
     if not isinstance(note_type, str) or not note_type.strip() or len(note_type) > 40:
         raise WorkforceValidationError("Invalid note type")
@@ -253,6 +254,8 @@ def record_work_note(worker_id: str, note_type: str, summary: str,
         _validate_identifier(task_ref, SAFE_TASK_REF, "task_ref")
     if artifact_ref is not None and (not isinstance(artifact_ref, str) or len(artifact_ref) > 500):
         raise WorkforceValidationError("Invalid artifact reference")
+    if project_ref is not None and (not isinstance(project_ref, str) or len(project_ref) > 120):
+        raise WorkforceValidationError("Invalid project reference")
     evidence_refs = evidence_refs or []
     if not isinstance(evidence_refs, list) or len(evidence_refs) > 30 or any(not isinstance(x, str) or len(x) > 500 for x in evidence_refs):
         raise WorkforceValidationError("Invalid evidence references")
@@ -264,7 +267,7 @@ def record_work_note(worker_id: str, note_type: str, summary: str,
         if table is None:
             raise ValueError("Worker work table is not registered")
         return _append_note_to_matrix(
-            conn, worker_id, table["id"], note_type, summary, task_ref, artifact_ref, evidence_refs
+            conn, worker_id, table["id"], note_type, summary, task_ref, artifact_ref, evidence_refs, project_ref
         )
 
 
@@ -364,3 +367,33 @@ def requeue_expired_leases(limit: int = 100) -> int:
                 (row["id"], row["assigned_worker_id"]),
             )
         return len(rows)
+
+
+def list_matrix_entries(project_ref: str | None = None, source_worker_id: str | None = None,
+                        entry_type: str | None = None, limit: int = 100) -> list[dict]:
+    """Retrieve central Matrix records by bounded filters for authorized internal callers."""
+    if project_ref is not None and (not isinstance(project_ref, str) or len(project_ref) > 120):
+        raise WorkforceValidationError("Invalid project reference")
+    if source_worker_id is not None:
+        _validate_identifier(source_worker_id, SAFE_WORKER_ID, "worker_id")
+    if entry_type is not None and (not isinstance(entry_type, str) or not entry_type.strip() or len(entry_type) > 40):
+        raise WorkforceValidationError("Invalid entry type")
+    if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 500:
+        raise WorkforceValidationError("Matrix query limit must be between 1 and 500")
+    with database.connection() as conn:
+        rows = conn.execute(
+            """
+            SELECT matrix_ref, source_worker_id, source_work_note_id, task_ref,
+                   project_ref, entry_type, summary, artifact_ref, evidence_refs,
+                   visibility_scope, created_at
+            FROM ai_information_matrix_entries
+            WHERE (%s IS NULL OR project_ref = %s)
+              AND (%s IS NULL OR source_worker_id = %s)
+              AND (%s IS NULL OR entry_type = %s)
+            ORDER BY created_at DESC
+            LIMIT %s
+            """,
+            (project_ref, project_ref, source_worker_id, source_worker_id,
+             entry_type, entry_type, limit),
+        ).fetchall()
+        return [dict(row) for row in rows]
