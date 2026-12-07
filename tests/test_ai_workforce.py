@@ -8,6 +8,7 @@ from advancement_classification import (
     advancement_policy_as_dict,
 )
 from ai_workforce import (
+    ADJACENT_BUILD_RULE,
     FLOOR_CATALOG,
     ROLE_CATALOG,
     UNIVERSAL_WORKER_RULES,
@@ -46,6 +47,21 @@ class WorkforceCatalogTests(unittest.TestCase):
         self.assertEqual(policy["promotion_mode"], "evidence_based_human_review_required")
         self.assertEqual(policy["runtime_status"], "policy_and_review_workflow_source_implemented_runtime_unverified")
         self.assertEqual(catalog_as_dict()["advancement_classification"], policy)
+
+    def test_adjacent_build_rule_is_in_every_worker_contract_and_catalog(self):
+        required = set(ADJACENT_BUILD_RULE["required_artifacts"])
+        self.assertEqual(len(required), len(ADJACENT_BUILD_RULE["required_artifacts"]))
+        for role in ROLE_CATALOG:
+            contract = build_work_contract(role["role_id"])
+            self.assertEqual(set(contract["adjacent_build_rule"]["required_artifacts"]), required)
+            self.assertIn("persistent_worker_work_table", contract["adjacent_build_rule"]["required_artifacts"])
+            self.assertIn("append_only_matrix_completion_reporting", contract["adjacent_build_rule"]["required_artifacts"])
+            self.assertIn("paid_resource_creation", contract["adjacent_build_rule"]["prohibited_automatic_actions"])
+        self.assertEqual(catalog_as_dict()["adjacent_build_rule"]["rule_id"], "greenco-adjacent-build-v1")
+        self.assertEqual(
+            ADJACENT_BUILD_RULE["release_gate"],
+            "all_required_artifacts_present_or_explicitly_marked_not_applicable",
+        )
 
     def test_unknown_role_is_rejected(self):
         with self.assertRaises(WorkforceValidationError):
