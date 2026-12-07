@@ -80,5 +80,29 @@ class EvolverTrainingTests(unittest.TestCase):
         self.assertFalse(plan["execution_performed"])
 
 
+    def test_unified_evaluation_returns_assessment_plan_and_self_test(self):
+        summary = {key: {"status": "ok"} for key in evolver_training.REQUIRED_CYCLE_EVIDENCE}
+        summary["logic_assessment"] = {"status": "passed", "failed": 0}
+        summary["concierge_handoff"] = {"status": "queued"}
+        result = evolver_training.evaluate_cycle_training(summary)
+        self.assertEqual(result["status"], "passed")
+        self.assertEqual(result["assessment"]["status"], "passed")
+        self.assertEqual(result["supervised_upgrade_plan"]["proposal_count"], 0)
+        self.assertEqual(result["self_test"]["status"], "passed")
+        self.assertFalse(result["authority_granted"])
+        self.assertFalse(result["source_edits"])
+        self.assertFalse(result["deployment"])
+
+    def test_unified_evaluation_reports_gap_without_executing_upgrade(self):
+        result = evolver_training.evaluate_cycle_training({
+            "logic_assessment": {"status": "failed", "failed": 1}
+        })
+        self.assertEqual(result["status"], "passed")
+        self.assertEqual(result["assessment"]["status"], "needs_training")
+        self.assertGreater(result["supervised_upgrade_plan"]["proposal_count"], 0)
+        self.assertFalse(result["supervised_upgrade_plan"]["execution_performed"])
+        self.assertFalse(result["authority_granted"])
+
+
 if __name__ == "__main__":
     unittest.main()
