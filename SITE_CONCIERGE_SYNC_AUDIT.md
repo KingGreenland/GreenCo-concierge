@@ -79,7 +79,7 @@ Tested source commit `375eb672ff02d990aa70a06c13f697df1a7d8699` passed:
 Pull request #130 was merged into the isolated clone branch as commit `504181537dd869eb97b6f7aea0d0d8e1901178f0`. The Render test service still tracks that clone branch with auto-deploy disabled; no deployment was performed.
 
 
-## Clone follow-up — 2026-12-07
+## Clone follow-up — 2026-12-06
 
 - The previously unbound Integration & Deployment role now has a dedicated source component, specialist logic profile, Librarian draw point, registry entry, startup self-report hook, and capability-filtered coordinator adapter. Its operations are metadata/evidence validation only; it cannot execute tests, run source, migrate production data, change traffic, or deploy.
 - PostgreSQL-backed coordinator lifecycle notes are appended to greenco_ai_worker_notes and mirrored to the clone's existing Librarian knowledge_access_audit table. Audit records restrict work-order deletion; disposable CI tests explicitly clean only their own note rows.
