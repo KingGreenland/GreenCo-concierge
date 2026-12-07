@@ -4830,6 +4830,14 @@ def start_program_evolution_ai_background():
     """Initialize the opt-in development Evolver without blocking HTTP port binding."""
     try:
         evolution_start = program_evolution_ai.start()
+        try:
+            internal_test_access.record_agent_operation(
+                "greenco-program-evolution-ai", "program_evolution_ai",
+                "Evolver background lifecycle started", status="completed",
+                details={"lifecycle_event": "startup", "service_id": os.environ.get("RENDER_SERVICE_ID") or "local"},
+            )
+        except Exception as log_error:
+            print("GreenCo Evolver operating log unavailable: " + type(log_error).__name__, flush=True)
         print("Program Evolution AI background startup: " + json.dumps(evolution_start, default=str), flush=True)
     except Exception as exc:
         print("Program Evolution AI background startup failed: " + type(exc).__name__, flush=True)
@@ -4855,6 +4863,14 @@ if __name__ == "__main__":
                 "evolution_state": "stable",
             },
         )
+        try:
+            internal_test_access.record_agent_operation(
+                "greenco-master-concierge", "clone_concierge",
+                "Master Concierge runtime presence initialized", status="completed",
+                details={"lifecycle_event": "startup", "service_id": _presence_service_id},
+            )
+        except Exception as log_error:
+            print("GreenCo Master Concierge operating log unavailable: " + type(log_error).__name__, flush=True)
     except Exception as _presence_error:
         print("Master Concierge presence startup deferred: " + type(_presence_error).__name__, flush=True)
     if os.environ.get("RENDER_SERVICE_ID", "").strip() == "srv-dc9j8jou01pc73a9sa10":
