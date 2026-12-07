@@ -21,6 +21,7 @@ ALLOWED_RUNTIME_STATUS = {"active", "idle", "draining"}
 WORKER_MAX_CONCURRENCY = 3
 WORKER_HEARTBEAT_MAX_AGE_SECONDS = 120
 TASK_LEASE_SECONDS = 300
+WORKER_HEARTBEAT_HISTORY_LIMIT = 100
 
 
 def _validate_identifier(value: str, pattern: re.Pattern, label: str) -> str:
@@ -235,6 +236,19 @@ def record_heartbeat(worker_id: str, runtime_instance_id: str, worker_version: s
             WHERE worker_id = %s
             """,
             (runtime_instance_id, worker_version, worker_id),
+        )
+        conn.execute(
+            """
+            DELETE FROM ai_worker_heartbeats
+            WHERE worker_id = %s
+              AND id NOT IN (
+                  SELECT id FROM ai_worker_heartbeats
+                  WHERE worker_id = %s
+                  ORDER BY heartbeat_at DESC, id DESC
+                  LIMIT %s
+              )
+            """,
+            (worker_id, worker_id, WORKER_HEARTBEAT_HISTORY_LIMIT),
         )
         conn.execute(
             """
