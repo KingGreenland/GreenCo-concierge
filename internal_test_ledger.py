@@ -134,6 +134,47 @@ def record_event(*, event_type: str, actor_id: str, summary: str,
     }
 
 
+def record_system_startup_events(module_names, *, service_id: str | None = None) -> dict:
+    """Batch-create a startup log entry for each loaded GreenCo system module."""
+    names = sorted({str(name).strip() for name in module_names if str(name).strip()})
+    if not names:
+        return {"recorded": 0, "events": []}
+    import database
+    database.initialize_internal_test_ledger()
+    events = []
+    with database.ledger_connection() as conn:
+        for module_name in names:
+            component = module_name[:120]
+            if not _COMPONENT.fullmatch(component):
+                continue
+            actor = "greenco-system-" + re.sub(r"[^A-Za-z0-9._:-]", "-", module_name)[:60]
+            event_id = str(uuid.uuid4())
+            details = _clean({
+                "lifecycle_event": "module_startup_and_shared_test_access_bound",
+                "module": module_name, "service_id": service_id,
+            })
+            encoded = json.dumps(details, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+            digest = hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+            row = conn.execute(
+                """
+                INSERT INTO greenco_internal_test_events (
+                    event_id, event_type, actor_id, component_id, status,
+                    environment_id, summary, evidence_sha256, details
+                ) VALUES (%s, 'system_event', %s, %s, 'completed', %s, %s, %s, %s::jsonb)
+                RETURNING id, event_id, created_at
+                """,
+                (event_id, actor, component, str(service_id)[:120] if service_id else None,
+                 "System module loaded and shared testing interface bound", digest, encoded),
+            ).fetchone()
+            events.append({
+                "id": row["id"], "event_id": str(row["event_id"]),
+                "component_id": component, "actor_id": actor,
+                "created_at": row["created_at"].isoformat(),
+                "evidence_sha256": digest,
+            })
+    return {"recorded": len(events), "events": events}
+
+
 def record_test_run(*, actor_id: str, status: str, summary: str,
                     code_revision: str | None = None,
                     environment_id: str | None = None,
