@@ -992,3 +992,10 @@ This section supersedes any older status statements elsewhere in this document t
 - Code changes are committed on `feature/concierge-evolution-coordinator`; the current code checkpoint before this log entry is `62f49e0702b1bd4cb3234c418d68455bc78ccb4f`. GitHub Actions verification is pending for this checkpoint.
 - The test Render service remains free, one instance, and auto-deploy disabled. No production deployment, worker activation, paid resource, or external purchase was made.
 - Live Render database inspection is blocked by its empty external IP allowlist in the hosted database connector. Runtime registration failures remain unverified at the database layer until a safe in-service diagnostic deployment can report the category and the Render database connection is confirmed from the service itself.
+
+
+### 2026-12-07 — HTTP HEAD compatibility
+- Render's new test deployment emitted `HEAD /` with HTTP 501 even though the service became live. Added a bodyless homepage `HEAD` response with the same status and content-length semantics as the homepage GET.
+- Added an HTTP regression test asserting HEAD / returns 200, no response body, and a nonzero content length.
+- The code checkpoint for this correction is `e5462ac6d6a087e673e21dc015550b6ceadf5df2`. CI verification for this additional correction is pending.
+- This change does not alter application data, database schema, service capacity, or production configuration.
