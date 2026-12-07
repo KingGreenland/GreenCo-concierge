@@ -63,13 +63,13 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertIn("GreenCo Concierge", page)
         self.assertIn("Community posting is a local preview until accounts and moderation are activated.", page)
-        self.assertIn("/api/status", page)
+        self.assertIn('id="site-search"', page)
         self.assertIn("text/html", headers.get("Content-Type", ""))
 
     def test_index_alias_serves_dashboard(self):
         status, _, body = self.get("/index.html")
         self.assertEqual(status, 200)
-        self.assertIn(b"Foundation dashboard", body)
+        self.assertIn(b"GreenCo | Discover. Connect. Create.", body)
 
     def test_unconfigured_huggingface_shortcut_is_not_advertised_as_active(self):
         connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
