@@ -117,6 +117,31 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertFalse(report["safety"]["project_code_executed"])
         self.assertFalse(report["safety"]["matrix_changed"])
 
+    def test_capacity_smoke_endpoint_is_owner_authenticated(self):
+        with patch.object(Handler, "authorized", return_value=False):
+            status, _, _ = self.get("/api/admin/internal-testing/capacity-smoke")
+        self.assertEqual(status, 401)
+
+        expected = {
+            "status": "passed", "requests_sent": 5,
+            "external_network": False, "ledger_status": "persisted",
+        }
+        with (
+            patch.object(Handler, "authorized", return_value=True),
+            patch("internal_test_scheduler.run_capacity_smoke", return_value=expected) as run_check,
+        ):
+            status, _, body = self.get("/api/admin/internal-testing/capacity-smoke")
+        result = json.loads(body)
+        self.assertEqual(status, 200)
+        self.assertEqual(result["requests_sent"], 5)
+        self.assertFalse(result["external_network"])
+        run_check.assert_called_once_with(
+            owner_approved=True,
+            service_id=app.os.environ.get("RENDER_SERVICE_ID"),
+            service_name=app.os.environ.get("RENDER_SERVICE_NAME"),
+            port=int(app.os.environ.get("PORT", "10000")),
+        )
+
     def test_read_only_database_endpoint_is_owner_authenticated(self):
         with patch.object(Handler, "authorized", return_value=False):
             status, _, _ = self.get("/api/admin/internal-testing/database-read-only")
