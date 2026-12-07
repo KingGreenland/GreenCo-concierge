@@ -15,6 +15,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 import database
+import component_autoconnect
 import email_validation
 import complaint_reporting
 import adaptive_learning
@@ -585,6 +586,18 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         parsed = urlparse(self.path)
         path = parsed.path.rstrip("/") or "/"
+        if path == "/api/admin/system-components":
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            try:
+                self.json_response(200, component_autoconnect.runtime_status())
+            except Exception:
+                self.json_response(503, {"error": "System component discovery is temporarily unavailable"})
+            return
         if path == "/api/admin/ai-status":
             if not self.same_origin_request():
                 self.json_response(403, {"error": "Cross-origin request rejected"})
@@ -4686,6 +4699,7 @@ def start_knowledge_background_tasks():
 
 if __name__ == "__main__":
     register_runtime_ai_status()
+    print("GreenCo component auto-connect controller: " + json.dumps(component_autoconnect.start_background_recovery()), flush=True)
     try:
         import greenco_ai_registry
         _presence_service_id = os.environ.get("RENDER_SERVICE_ID") or os.environ.get("RENDER_SERVICE_NAME") or "greenco-local"
