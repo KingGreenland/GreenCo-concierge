@@ -377,6 +377,27 @@ SCHEMA_STATEMENTS = (
     """,
     "CREATE INDEX IF NOT EXISTS ai_worker_work_notes_table_idx ON ai_worker_work_notes (work_table_id, created_at DESC)",
     """
+    CREATE TABLE IF NOT EXISTS ai_information_matrix_entries (
+        id BIGSERIAL PRIMARY KEY,
+        matrix_ref VARCHAR(48) NOT NULL UNIQUE,
+        source_worker_id VARCHAR(100) NOT NULL REFERENCES ai_worker_registry(worker_id) ON DELETE RESTRICT,
+        source_work_note_id BIGINT NOT NULL UNIQUE REFERENCES ai_worker_work_notes(id) ON DELETE RESTRICT,
+        task_ref VARCHAR(100),
+        project_ref VARCHAR(120),
+        entry_type VARCHAR(40) NOT NULL,
+        summary VARCHAR(1000) NOT NULL,
+        artifact_ref VARCHAR(500),
+        evidence_refs JSONB NOT NULL DEFAULT '[]'::jsonb,
+        visibility_scope VARCHAR(24) NOT NULL DEFAULT 'internal'
+            CHECK (visibility_scope IN ('internal', 'project_scoped', 'public_approved')),
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+    """,
+    "CREATE INDEX IF NOT EXISTS ai_information_matrix_created_idx ON ai_information_matrix_entries (created_at DESC)",
+    "CREATE INDEX IF NOT EXISTS ai_information_matrix_project_idx ON ai_information_matrix_entries (project_ref, created_at DESC)",
+    "CREATE INDEX IF NOT EXISTS ai_information_matrix_evidence_gin_idx ON ai_information_matrix_entries USING GIN (evidence_refs)",
+    "ALTER TABLE ai_worker_work_notes ADD COLUMN IF NOT EXISTS matrix_entry_id BIGINT REFERENCES ai_information_matrix_entries(id) ON DELETE RESTRICT",
+    """
     CREATE TABLE IF NOT EXISTS ai_worker_heartbeats (
         id BIGSERIAL PRIMARY KEY,
         worker_id VARCHAR(100) NOT NULL REFERENCES ai_worker_registry(worker_id) ON DELETE RESTRICT,
