@@ -1,5 +1,6 @@
 import threading
 import unittest
+from unittest.mock import patch
 
 from greenco_agent_tester import (
     BUSY, DEGRADED, OFFLINE, READY, AgentTester, AgentTesterError,
@@ -75,6 +76,17 @@ class IndependentAgentTesterTests(unittest.TestCase):
         status = tester.status()
         status["last_run"]["results"][0]["status"] = "tampered_status"
         self.assertEqual(tester.status()["last_run"]["results"][0]["status"], "passed")
+
+    def test_agent_tester_writes_to_its_own_operating_stream(self):
+        import greenco_agent_tester
+        tester = create_agent_tester("greenco-librarian")
+        with patch.object(greenco_agent_tester.operational_log, "record_event") as record:
+            report = tester.run()
+        self.assertTrue(report["accepted"])
+        recorded = [call.args[1] for call in record.call_args_list]
+        self.assertIn("agent_test.requested", recorded)
+        self.assertIn("agent_test.completed", recorded)
+        self.assertTrue(all(call.args[0] == "greenco-librarian" for call in record.call_args_list))
 
     def test_busy_state_is_local_to_each_instance(self):
         tester = create_agent_tester("greenco-program-evolution-ai")
