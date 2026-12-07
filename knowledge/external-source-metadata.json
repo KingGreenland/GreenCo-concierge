@@ -1356,6 +1356,86 @@
         "rights_review": "pending",
         "purpose": "official subject reference"
       }
+    },
+    {
+      "canonical_url": "https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html",
+      "title": "OWASP File Upload Cheat Sheet",
+      "publisher": "OWASP",
+      "source_type": "official_guidance",
+      "authority_level": "official_guidance",
+      "jurisdiction_code": "US",
+      "version_label": "accessed-2026-12-07",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "security_privacy"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-07",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "official subject reference"
+      }
+    },
+    {
+      "canonical_url": "https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html",
+      "title": "OWASP Server-Side Request Forgery Prevention Cheat Sheet",
+      "publisher": "OWASP",
+      "source_type": "official_guidance",
+      "authority_level": "official_guidance",
+      "jurisdiction_code": "US",
+      "version_label": "accessed-2026-12-07",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "security_privacy"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-07",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "official subject reference"
+      }
+    },
+    {
+      "canonical_url": "https://cheatsheetseries.owasp.org/cheatsheets/Input_Validation_Cheat_Sheet.html",
+      "title": "OWASP Input Validation Cheat Sheet",
+      "publisher": "OWASP",
+      "source_type": "official_guidance",
+      "authority_level": "official_guidance",
+      "jurisdiction_code": "US",
+      "version_label": "accessed-2026-12-07",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "security_privacy"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-07",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "official subject reference"
+      }
+    },
+    {
+      "canonical_url": "https://www.nist.gov/itl/executive-order-14028-improving-nations-cybersecurity/software-supply-chain-security-guidance-20",
+      "title": "NIST Software Bill of Materials Guidance",
+      "publisher": "NIST",
+      "source_type": "official_guidance",
+      "authority_level": "official_guidance",
+      "jurisdiction_code": "US",
+      "version_label": "accessed-2026-12-07",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "software_engineering"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-07",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "official subject reference"
+      }
     }
   ]
 }
