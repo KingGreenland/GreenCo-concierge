@@ -104,3 +104,5 @@ This is a durable database-backed information path in source code, not proof tha
 - Exact commit `88f3d698215d2c31b002b425726ff4c9cff6c741` passed **150 tests** in GitHub Actions, including live PostgreSQL schema initialization/idempotency, worker registration with persisted universal/specialized logic, automatic per-worker work-table creation, heartbeat verification, task routing and concurrency caps, standby rejection, lease recovery, Matrix note/reporting and the founder inventory endpoint.
 - This CI database is temporary and isolated. It does not register or start any production worker and does not migrate the Render database.
 - CodeQL for the exact commit was still running at the time this note was added.
+
+The separate machine-readable reserve inventory is maintained in [READY_FOR_ACTION.md](READY_FOR_ACTION.md). It contains nine empty slot labels and is not a claim that spare AI instances exist.
