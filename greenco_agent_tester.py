@@ -108,7 +108,11 @@ class AgentTester:
     def run(self, context: Mapping[str, Any] | None = None) -> dict[str, Any]:
         # Any agent test cycle also reconciles stale overlays across the local agent pool.
         from greenco_system_maintenance import synchronize_registered_testers
-        synchronize_registered_testers()
+        synchronization = synchronize_registered_testers()
+        own_sync = next(
+            (row for row in synchronization if row.get("ai_id") == self.ai_id),
+            None,
+        )
         if not self._run_lock.acquire(blocking=False):
             return {
                 "ai_id": self.ai_id,
@@ -134,6 +138,12 @@ class AgentTester:
             supplied["profile"] = self.profile
             safe_context = MappingProxyType(supplied)
             results = []
+            if own_sync and own_sync.get("upgrade_pending"):
+                results.append({
+                    "check": "system_overlay_synchronization",
+                    "status": "error",
+                    "detail": own_sync.get("error_code", "overlay_upgrade_pending"),
+                })
             for name, check in checks:
                 try:
                     outcome = check(safe_context)
