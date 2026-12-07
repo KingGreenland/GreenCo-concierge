@@ -9,6 +9,11 @@ This is an architecture and staffing-control record, not proof that nine indepen
 
 No running service, process, model instance, or database record has been stopped or deleted as part of this roster decision. Do not suspend a Render service to simulate moving an AI role into reserve.
 
+
+## Clone-specific status correction — 2026-12-06
+
+The isolated clone contains a source-implemented Master Concierge coordination layer, PostgreSQL work-order queue, coordinator worker loop, AI component registry, heartbeat/event tracking, and Librarian knowledge matrix. Those components are more developed than the public-site branch's smaller workforce control-plane implementation. However, source code and a registry row do not prove a live model-backed agent or independent worker process. The clone's Render test service is configured with auto-deploy disabled; no deployment was performed by this reconciliation. The nine role definitions below should be mapped to the clone's existing components, not used to create duplicate registries or queue consumers.
+
 ## Nine retained operational role definitions
 
 These are the nine roles to retain in the target active architecture. They are logical responsibilities, not claims of currently running agents.
