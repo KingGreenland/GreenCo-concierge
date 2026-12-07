@@ -11,7 +11,7 @@ import json
 import secrets
 
 import database
-from ai_workforce import ROLE_BY_ID, WorkforceValidationError
+from ai_workforce import ROLE_BY_ID, WorkforceValidationError, build_work_contract
 
 
 SAFE_WORKER_ID = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9_.:-]{1,99}$")
@@ -76,12 +76,13 @@ def register_worker(worker_id: str, role_id: str, lifecycle_status: str = "regis
         row = conn.execute(
             """
             INSERT INTO ai_worker_registry
-                (worker_id, role_id, floor_id, lifecycle_status, runtime_instance_id, worker_version)
-            VALUES (%s, %s, %s, %s, %s, %s)
+                (worker_id, role_id, floor_id, lifecycle_status, runtime_instance_id, worker_version, work_contract)
+            VALUES (%s, %s, %s, %s, %s, %s, %s::jsonb)
             ON CONFLICT (worker_id) DO NOTHING
-            RETURNING worker_id, role_id, floor_id, lifecycle_status, worker_version
+            RETURNING worker_id, role_id, floor_id, lifecycle_status, worker_version, work_contract
             """,
-            (worker_id, role_id, role["floor_id"], lifecycle_status, runtime_instance_id, worker_version),
+            (worker_id, role_id, role["floor_id"], lifecycle_status, runtime_instance_id,
+             worker_version, json.dumps(build_work_contract(role_id))),
         ).fetchone()
         if row is None:
             raise ValueError("Worker already exists; use a reviewed lifecycle update")
