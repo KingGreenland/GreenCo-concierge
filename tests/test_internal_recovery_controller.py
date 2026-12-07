@@ -29,6 +29,8 @@ class InternalRecoveryControllerTests(unittest.TestCase):
         self.assertTrue(plan["steps"])
         with self.assertRaises(recovery.InternalRecoveryError):
             recovery.plan_recovery("arbitrary_shell", self.root)
+        with self.assertRaises(recovery.InternalRecoveryError):
+            recovery.plan_recovery(["database_unavailable"], self.root)
 
     def test_synthetic_failure_isolation_drill(self):
         result = recovery.run_synthetic_recovery_drill(
