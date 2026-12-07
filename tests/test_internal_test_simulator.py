@@ -11,6 +11,16 @@ class InternalTestSimulatorTests(unittest.TestCase):
         self.assertGreaterEqual(report["summary"]["tests_run"], 7)
         self.assertTrue(all(value is False for value in report["safety"].values()))
 
+    def test_capacity_governor_enforces_concurrency_and_queue_limits(self):
+        governor = simulator.FakeCapacityGovernor(max_concurrent=2, max_queued=1)
+        self.assertEqual(governor.submit("a"), "running")
+        self.assertEqual(governor.submit("b"), "running")
+        self.assertEqual(governor.submit("c"), "queued")
+        self.assertEqual(governor.submit("d"), "rejected_capacity_limit")
+        self.assertEqual(governor.complete("a"), "c")
+        self.assertEqual(len(governor.active), 2)
+        self.assertEqual(governor.queue, [])
+
     def test_matrix_write_is_never_authorized(self):
         authority = simulator.FakeAuthority()
         with self.assertRaises(PermissionError):
