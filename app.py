@@ -5059,16 +5059,21 @@ if __name__ == "__main__":
         )
     except Exception as _presence_error:
         print("Master Concierge presence startup deferred: " + type(_presence_error).__name__, flush=True)
-    if os.environ.get("RENDER_SERVICE_ID", "").strip() == "srv-dc9j8jou01pc73a9sa10":
-        threading.Thread(target=start_knowledge_background_tasks,
-                         name="greenco-knowledge-bootstrap", daemon=True).start()
-        if os.environ.get("GREENCO_KNOWLEDGE_RESEARCH_WORKER_ENABLED", "").strip().lower() == "true":
-            try:
-                import greenco_knowledge_research_worker
-                _research_worker_state = greenco_knowledge_research_worker.start()
-                print("GreenCo knowledge research worker: " + json.dumps(_research_worker_state), flush=True)
-            except Exception as _research_worker_error:
-                print("GreenCo knowledge research worker failed to start: " + type(_research_worker_error).__name__, flush=True)
+    _knowledge_bootstrap_enabled = os.environ.get("GREENCO_KNOWLEDGE_BOOTSTRAP", "").strip().lower() == "true"
+    _knowledge_maintenance_enabled = os.environ.get("GREENCO_KNOWLEDGE_MAINTENANCE_ENABLED", "").strip().lower() == "true"
+    if _knowledge_bootstrap_enabled or _knowledge_maintenance_enabled:
+        threading.Thread(
+            target=start_knowledge_background_tasks,
+            name="greenco-knowledge-bootstrap",
+            daemon=True,
+        ).start()
+    if os.environ.get("GREENCO_KNOWLEDGE_RESEARCH_WORKER_ENABLED", "").strip().lower() == "true":
+        try:
+            import greenco_knowledge_research_worker
+            _research_worker_state = greenco_knowledge_research_worker.start()
+            print("GreenCo knowledge research worker: " + json.dumps(_research_worker_state), flush=True)
+        except Exception as _research_worker_error:
+            print("GreenCo knowledge research worker failed to start: " + type(_research_worker_error).__name__, flush=True)
     threading.Thread(
         target=coordinator_worker_loop,
         name="greenco-master-coordinator-worker",
