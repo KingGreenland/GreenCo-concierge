@@ -5080,8 +5080,8 @@ if __name__ == "__main__":
         daemon=True,
     ).start()
     print("GreenCo coordinator control loop started; activation is owner-controlled.")
-    # Start the web listener first; Evolver initialization may perform bounded database work.
-    # Keep that work off the critical port-binding path so Render health checks can reach the clone.
+    # Start the web listener before optional Evolver initialization. Keep bounded
+    # database work off the critical listener-binding path for reliable startup.
     if os.environ.get("GREENCO_PROGRAM_EVOLUTION_ENABLED", "").strip().lower() == "true":
         threading.Thread(
             target=start_program_evolution_ai_background,
