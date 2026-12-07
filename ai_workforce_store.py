@@ -103,6 +103,98 @@ def register_worker(worker_id: str, role_id: str, lifecycle_status: str = "regis
         return result
 
 
+
+def transition_worker_lifecycle(worker_id: str, target_status: str, actor_ref: str, reason: str) -> dict:
+    """Safely park, re-register or disable a worker with an immutable audit event.
+
+    Returning a standby worker to registered does not activate it. A fresh
+    identified runtime heartbeat is still required before task routing.
+    """
+    _validate_identifier(worker_id, SAFE_WORKER_ID, "worker_id")
+    _validate_identifier(actor_ref, SAFE_WORKER_ID, "actor_ref")
+    if target_status not in {"registered", "standby", "disabled"}:
+        raise WorkforceValidationError("Lifecycle target must be registered, standby or disabled")
+    if not isinstance(reason, str) or not reason.strip() or len(reason) > 500:
+        raise WorkforceValidationError("A lifecycle reason of 1-500 characters is required")
+    with database.connection() as conn:
+        worker = conn.execute(
+            "SELECT floor_id, lifecycle_status FROM ai_worker_registry WHERE worker_id = %s FOR UPDATE",
+            (worker_id,),
+        ).fetchone()
+        if worker is None:
+            raise ValueError("Worker is not registered")
+        previous = worker["lifecycle_status"]
+        transitions = {
+            "planned": {"registered", "standby", "disabled"},
+            "registered": {"standby", "disabled"},
+            "active": {"standby", "disabled"},
+            "standby": {"registered", "disabled"},
+            "disabled": set(),
+        }
+        if target_status not in transitions.get(previous, set()):
+            raise WorkforceValidationError("Unsupported worker lifecycle transition")
+        if target_status in {"standby", "disabled"}:
+            active = conn.execute(
+                """
+                SELECT COUNT(*) AS count FROM ai_work_items
+                WHERE assigned_worker_id = %s AND status IN ('assigned', 'running')
+                """,
+                (worker_id,),
+            ).fetchone()["count"]
+            if active:
+                raise WorkforceValidationError("Worker must drain all assigned and running tasks before parking or disabling")
+        updated = conn.execute(
+            """
+            UPDATE ai_worker_registry
+            SET lifecycle_status = %s,
+                runtime_instance_id = CASE WHEN %s = 'registered' THEN NULL ELSE runtime_instance_id END,
+                updated_at = NOW()
+            WHERE worker_id = %s
+            RETURNING worker_id, role_id, floor_id, lifecycle_status, runtime_instance_id, worker_version
+            """,
+            (target_status, target_status, worker_id),
+        ).fetchone()
+        event = conn.execute(
+            """
+            INSERT INTO ai_worker_lifecycle_events
+                (worker_id, previous_status, new_status, actor_ref, reason)
+            VALUES (%s, %s, %s, %s, %s)
+            RETURNING id, created_at
+            """,
+            (worker_id, previous, target_status, actor_ref, reason.strip()),
+        ).fetchone()
+        conn.execute(
+            """
+            UPDATE ai_floor_registry f
+            SET floor_status = CASE
+                WHEN EXISTS (
+                    SELECT 1 FROM ai_worker_registry w
+                    JOIN LATERAL (
+                        SELECT runtime_status, heartbeat_at
+                        FROM ai_worker_heartbeats
+                        WHERE worker_id = w.worker_id
+                        ORDER BY heartbeat_at DESC LIMIT 1
+                    ) h ON TRUE
+                    WHERE w.floor_id = f.floor_id AND w.lifecycle_status = 'active'
+                      AND h.heartbeat_at >= NOW() - (%s * INTERVAL '1 second')
+                      AND h.runtime_status IN ('active', 'idle')
+                ) THEN 'active'
+                WHEN EXISTS (
+                    SELECT 1 FROM ai_worker_registry w
+                    WHERE w.floor_id = f.floor_id AND w.lifecycle_status IN ('registered', 'standby')
+                ) THEN 'registered'
+                ELSE 'planned'
+            END,
+            updated_at = NOW()
+            WHERE f.floor_id = %s
+            """,
+            (WORKER_HEARTBEAT_MAX_AGE_SECONDS, worker["floor_id"]),
+        )
+        result = dict(updated)
+        result["lifecycle_event_id"] = event["id"]
+        result["previous_status"] = previous
+        return result
+
 def record_heartbeat(worker_id: str, runtime_instance_id: str, worker_version: str,
                      runtime_status: str, active_task_count: int = 0) -> dict:
     """Persist a heartbeat; only registered/active workers can become active."""
@@ -224,6 +316,7 @@ def route_next_task(required_specialty: str, actor_ref: str = "master_control") 
                     AND active_items.status IN ('assigned', 'running')
               ) < %s
             ORDER BY h.active_task_count, w.worker_id
+            FOR UPDATE OF w SKIP LOCKED
             LIMIT 1
             """,
             (role_ids, WORKER_HEARTBEAT_MAX_AGE_SECONDS, WORKER_MAX_CONCURRENCY, WORKER_MAX_CONCURRENCY),
