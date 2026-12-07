@@ -15,6 +15,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: greenco-component-autoconnect-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   component-autoconnect:
     runs-on: ubuntu-latest
