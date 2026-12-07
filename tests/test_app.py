@@ -174,7 +174,6 @@ class ConciergeHTTPTests(unittest.TestCase):
         with (
             patch.object(Handler, "authorized", return_value=True),
             patch.object(app.database, "database_url", return_value="postgresql://configured"),
-            patch.object(app.database, "initialize"),
             patch("internal_test_ledger.list_events", return_value=expected) as list_events,
         ):
             status, _, body = self.get("/api/admin/internal-testing/events?actor_id=greenco-evolver&limit=20")
