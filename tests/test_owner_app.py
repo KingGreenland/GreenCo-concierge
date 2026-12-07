@@ -48,6 +48,8 @@ class OwnerAppPwaTests(unittest.TestCase):
             'id="advancementEvidence"', 'id="submitAdvancementProposal"',
             'id="advancementReviewId"', 'id="advancementReviewNote"',
             'id="approveAdvancement"', 'id="rejectAdvancement"',
+            'id="advancementStatusAiId"', 'id="loadAdvancementStatus"',
+            'id="advancementStatusResult"',
         ):
             self.assertIn(control, page)
         self.assertIn('request("/api/admin/advancement/reviews"', page)
