@@ -17,25 +17,26 @@ class SharedTestAccessBootstrapTests(unittest.TestCase):
         }
         self.assertIn("internal_test_access", imports)
         self.assertIn("program_evolution_ai", imports)
-        self.assertIn(
-            "program_evolution_ai.internal_test_access = internal_test_access",
-            source,
-        )
+        self.assertIn("program_evolution_ai.internal_test_access = internal_test_access_service.create_agent_access(", source)
 
     def test_runtime_specialist_loader_injects_shared_interface_before_self_report(self):
         source = (Path(__file__).resolve().parents[1] / "app.py").read_text(encoding="utf-8")
-        self.assertIn("module.internal_test_access = internal_test_access", source)
-        self.assertLess(
-            source.index("module.internal_test_access = internal_test_access"),
-            source.index("module.self_report()"),
-        )
+        binding = "module.internal_test_access = internal_test_access_service.create_agent_access(ai_id)"
+        self.assertIn(binding, source)
+        self.assertLess(source.index(binding), source.index("module.self_report()"))
 
     def test_loaded_network_data_and_specialist_modules_receive_shared_service(self):
         source = (Path(__file__).resolve().parents[1] / "app.py").read_text(encoding="utf-8")
         self.assertIn("def _bind_shared_internal_test_access():", source)
         self.assertIn('repository_root = os.path.realpath(os.path.dirname(__file__))', source)
-        self.assertIn('setattr(module, "internal_test_access", internal_test_access)', source)
+        self.assertIn("internal_test_access_service.bind_loaded_modules(sys.modules, repository_root)", source)
         self.assertIn("_bind_shared_internal_test_access()", source)
+
+    def test_evolver_and_concierge_receive_dedicated_facades(self):
+        source = (Path(__file__).resolve().parents[1] / "app.py").read_text(encoding="utf-8")
+        self.assertIn('internal_test_access = internal_test_access_service.create_agent_access("greenco-master-concierge")', source)
+        self.assertIn('program_evolution_ai.internal_test_access = internal_test_access_service.create_agent_access(', source)
+        self.assertIn('module.internal_test_access = internal_test_access_service.create_agent_access(ai_id)', source)
 
     def test_active_agent_registry_advertises_shared_test_access(self):
         capabilities = greenco_ai_registry._runtime_capabilities(
