@@ -36,11 +36,28 @@ deploy code, access external networks, incur costs, or touch production state
 must use isolated fixtures and explicit authorization. No test result alone
 authorizes a production change.
 
-## Current implementation boundary
+## Runtime wiring
 
-This change provides the independent tester runtime, profiles, and unit tests.
-Each service module must still instantiate and register its own real domain
-checks, expose its own status to the coordinator, and include the module in its
-service startup path. The site-level tester must remain separately deployed.
-Do not mark the integration operational until those service wiring changes and
-the CI acceptance checks have passed.
+The Concierge startup path creates a fresh tester instance for each of the five
+service-level AIs and attaches that instance to its owning module as
+`module.agent_tester`. The Master Concierge receives a separate instance on
+the application module. Evolver runs its own tester through its dedicated
+lifecycle path; it does not invoke the shared offline suite for its routine
+self-check.
+
+Initial domain checks validate:
+- Evolver's local monitoring/runtime contract
+- Coder's valid and invalid Python source-review behavior
+- Programmer's program-planning API contract
+- Librarian's subject-normalization behavior
+- Concierge's coordinator-control status contract
+
+Each test instance has independent locks, state, and bounded history. The
+existing shared internal test-access interface remains available for its
+separately governed system-level use; it is not used as the execution engine
+for these five agents' routine self-tests.
+
+The site-level tester remains a separate acceptance service. Do not mark the
+integration operational until CI passes, the five runtime instances report
+ready in the running clone, and a live verification confirms that one agent
+being busy does not block another agent's tester.
