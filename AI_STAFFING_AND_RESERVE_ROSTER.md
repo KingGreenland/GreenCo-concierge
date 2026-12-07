@@ -130,7 +130,7 @@ The separate machine-readable reserve inventory is maintained in [READY_FOR_ACTI
 - Exact commit `a16d53abe33b4faee23e392349ca792efabbfa4b` passed 154 PostgreSQL 16-backed tests and CodeQL. No live worker process was created by these tests.
 - Follow-up exact commit `8f380161dfda4d5ac451f5b5fadb51761b62a57f` passed 157 PostgreSQL 16-backed tests and CodeQL. Assignment, state transitions, blocked-task requeue and lease recovery all produce worker-table and Matrix notes; blocked work must be requeued before parking. No live worker process was created by these tests.
 
-### Clone follow-up — Integration & Deployment and advancement (2026-12-07)
+### Clone follow-up — Integration & Deployment and advancement (2026-12-06)
 
 - The isolated clone now registers a dedicated Integration & Deployment source component and routes bounded `engineering` work orders to its metadata/evidence validation adapter through the existing coordinator. It prepares release-readiness assessments only; test execution, database migration, traffic changes and production deployment remain outside the adapter.
 - Each PostgreSQL-backed coordinator work-order lifecycle can write an append-only worker note to `greenco_ai_worker_notes`; a corresponding event is written to the existing Librarian `knowledge_access_audit` stream. The worker identity is the actual coordinator instance ID. A separate specialist AI ID is recorded only when the work order explicitly supplies one.
