@@ -40,6 +40,15 @@ class OwnerAppPwaTests(unittest.TestCase):
         ):
             self.assertIn(path, page)
 
+    def test_console_exposes_internal_testing_assessment(self):
+        page = (ROOT / "owner-console.html").read_text()
+        self.assertIn('href="#testing"', page)
+        self.assertIn('id="testing"', page)
+        self.assertIn("/api/admin/internal-testing/assessment", page)
+        self.assertIn('id="internalTestingAssessment"', page)
+        self.assertIn("Modules needing classification", page)
+        self.assertIn("does not execute programs", page)
+
     def test_console_exposes_owner_advance_proposal_and_decision_controls(self):
         page = (ROOT / "owner-console.html").read_text()
         for control in (
