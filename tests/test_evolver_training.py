@@ -52,5 +52,33 @@ class EvolverTrainingTests(unittest.TestCase):
         self.assertFalse(result["source_execution"])
 
 
+    def test_failed_assessment_creates_testable_reversible_proposal_only(self):
+        assessment = evolver_training.assess_cycle({
+            "logic_assessment": {"status": "failed", "failed": 1}
+        })
+        plan = evolver_training.build_supervised_upgrade_plan(assessment)
+        self.assertEqual(plan["status"], "proposals_ready_for_review")
+        self.assertGreater(plan["proposal_count"], 0)
+        proposal = plan["proposals"][0]
+        self.assertTrue(proposal["test_plan"])
+        self.assertTrue(proposal["acceptance_criteria"])
+        self.assertTrue(proposal["rollback_plan"])
+        self.assertEqual(proposal["execution_state"], "not_executed")
+        self.assertFalse(plan["execution_performed"])
+        self.assertFalse(plan["authority_granted"])
+        self.assertTrue(plan["approval_required_before_execution"])
+
+    def test_passed_assessment_does_not_create_upgrade_work(self):
+        summary = {key: {"status": "ok"} for key in evolver_training.REQUIRED_CYCLE_EVIDENCE}
+        summary["logic_assessment"] = {"status": "passed", "failed": 0}
+        summary["concierge_handoff"] = {"status": "queued"}
+        plan = evolver_training.build_supervised_upgrade_plan(
+            evolver_training.assess_cycle(summary)
+        )
+        self.assertEqual(plan["status"], "no_upgrade_proposal_needed")
+        self.assertEqual(plan["proposal_count"], 0)
+        self.assertFalse(plan["execution_performed"])
+
+
 if __name__ == "__main__":
     unittest.main()
