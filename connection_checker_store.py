@@ -39,14 +39,17 @@ class CheckerError(ValueError): pass
 
 def validate_url(url):
  if not isinstance(url,str) or len(url)>2048: raise CheckerError("Invalid source URL")
- p=urlparse(url.strip())
- if p.scheme.lower()!="https" or not p.hostname or p.username or p.password: raise CheckerError("Only credential-free HTTPS URLs are permitted")
- host=p.hostname.rstrip(".").lower()
+ try:
+  p=urlparse(url.strip()); hostname=p.hostname; port=p.port
+ except ValueError:
+  raise CheckerError("Malformed source URL") from None
+ if p.scheme.lower()!="https" or not hostname or p.username or p.password: raise CheckerError("Only credential-free HTTPS URLs are permitted")
+ host=hostname.rstrip(".").lower()
  if host=="localhost" or host.endswith((".localhost",".local")): raise CheckerError("Local destinations are prohibited")
  try: ip=ipaddress.ip_address(host)
  except ValueError: ip=None
  if ip is not None and not ip.is_global: raise CheckerError("Non-public IP destinations are prohibited")
- if p.port not in (None,443): raise CheckerError("Only standard HTTPS port is permitted")
+ if port not in (None,443): raise CheckerError("Only standard HTTPS port is permitted")
  return url.strip()
 
 def initialize():
