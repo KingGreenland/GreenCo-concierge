@@ -18,6 +18,7 @@ PACKAGE_STATES = {"draft", "research", "validation", "pending_approval", "releas
                   "deprecated", "revoked"}
 AGENT_STATES = {"registered", "delivered", "installed", "validated", "ready", "failed"}
 ID_RE = re.compile(r"^[a-z][a-z0-9_.-]{1,79}$")
+VERSION_RE = re.compile(r"^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$")
 
 
 class LanguageServiceError(ValueError):
@@ -108,6 +109,8 @@ class LanguageService:
                        compatibility: dict | None = None, actor: str = "administrator") -> dict:
         language_id = _safe_id(language_id, "language_id")
         version = _required(version, "version", 40)
+        if not VERSION_RE.fullmatch(version):
+            raise LanguageServiceError("version must use semantic versioning (major.minor.patch).")
         if kind not in LANGUAGE_KINDS:
             raise LanguageServiceError("Unsupported language kind.")
         display_name = _required(display_name, "display_name", 160)
@@ -117,8 +120,16 @@ class LanguageService:
             raise LanguageServiceError("At least one reviewed example is required.")
         if not isinstance(conformance_tests, list) or not conformance_tests:
             raise LanguageServiceError("A conformance test suite is required.")
-        if not isinstance(provenance, list) or not provenance:
-            raise LanguageServiceError("Provenance is required.")
+        if not isinstance(provenance, list) or not provenance or any(not isinstance(x, (str, dict)) for x in provenance):
+            raise LanguageServiceError("Provenance must contain traceable references.")
+        if not isinstance(compatibility or {}, dict):
+            raise LanguageServiceError("compatibility must be an object.")
+        try:
+            json.dumps({"specification": specification, "examples": examples,
+                        "conformance_tests": conformance_tests, "provenance": provenance,
+                        "compatibility": compatibility or {}}, sort_keys=True, ensure_ascii=False)
+        except (TypeError, ValueError):
+            raise LanguageServiceError("Package metadata must be JSON-serializable.")
         if rights_status not in {"internal", "public_domain", "approved_storage", "link_only", "unknown"}:
             raise LanguageServiceError("Unrecognized rights status.")
         key = (language_id, version)
