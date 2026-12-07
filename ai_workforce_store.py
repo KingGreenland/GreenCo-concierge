@@ -288,14 +288,6 @@ def enqueue_work_item(task_ref: str, task_type: str, required_specialty: str,
         return dict(row)
 
 
-def database_now(conn, max_age_seconds: int):
-    """Return a SQL-side freshness cutoff for comparing PostgreSQL timestamps."""
-    return conn.execute(
-        "SELECT NOW() - (%s * INTERVAL '1 second') AS cutoff",
-        (max_age_seconds,),
-    ).fetchone()["cutoff"]
-
-
 def route_next_task(required_specialty: str, actor_ref: str = "master_control") -> dict | None:
     """Atomically lease one queued task to a matching worker with a fresh heartbeat."""
     known_specialties = {role["specialty"] for role in ROLE_BY_ID.values()}
@@ -307,7 +299,20 @@ def route_next_task(required_specialty: str, actor_ref: str = "master_control") 
             """
             SELECT id, task_ref, required_specialty, priority
             FROM ai_work_items
-            WHE        candidates = conn.execute(
+            WHERE status = 'queued' AND required_specialty = %s
+            ORDER BY priority DESC, created_at
+            FOR UPDATE SKIP LOCKED
+            LIMIT 1
+            """,
+            (required_specialty,),
+        ).fetchone()
+        if task is None:
+            return None
+
+        # First obtain an ordered candidate list. Lock each candidate separately,
+        # then re-check its heartbeat and queue load in fresh statements after the
+        # lock is held. This prevents concurrent routers over-assigning one worker.
+        candidates = conn.execute(
             """
             SELECT w.worker_id
             FROM ai_worker_registry w
@@ -327,6 +332,7 @@ def route_next_task(required_specialty: str, actor_ref: str = "master_control") 
             """,
             (role_ids, WORKER_HEARTBEAT_MAX_AGE_SECONDS, WORKER_MAX_CONCURRENCY),
         ).fetchall()
+
         worker = None
         for candidate in candidates:
             locked = conn.execute(
@@ -341,17 +347,18 @@ def route_next_task(required_specialty: str, actor_ref: str = "master_control") 
                 continue
             latest = conn.execute(
                 """
-                SELECT runtime_instance_id, runtime_status, active_task_count, heartbeat_at
+                SELECT runtime_instance_id, runtime_status, active_task_count,
+                       heartbeat_at >= NOW() - (%s * INTERVAL '1 second') AS fresh
                 FROM ai_worker_heartbeats
                 WHERE worker_id = %s
                 ORDER BY heartbeat_at DESC
                 LIMIT 1
                 """,
-                (candidate["worker_id"],),
+                (WORKER_HEARTBEAT_MAX_AGE_SECONDS, candidate["worker_id"]),
             ).fetchone()
-            if latest is None or latest["heartbeat_at"] < database_now(conn, WORKER_HEARTBEAT_MAX_AGE_SECONDS):
-                continue
-            if latest["runtime_status"] not in {"active", "idle"} or latest["active_task_count"] >= WORKER_MAX_CONCURRENCY:
+            if (latest is None or not latest["fresh"]
+                    or latest["runtime_status"] not in {"active", "idle"}
+                    or latest["active_task_count"] >= WORKER_MAX_CONCURRENCY):
                 continue
             active_count = conn.execute(
                 """
@@ -368,14 +375,7 @@ def route_next_task(required_specialty: str, actor_ref: str = "master_control") 
                 "active_task_count": latest["active_task_count"],
             }
             break
-        if worker is None:
-            return None
-ount, w.worker_id
-            FOR UPDATE OF w SKIP LOCKED
-            LIMIT 1
-            """,
-            (role_ids, WORKER_HEARTBEAT_MAX_AGE_SECONDS, WORKER_MAX_CONCURRENCY, WORKER_MAX_CONCURRENCY),
-        ).fetchone()
+
         if worker is None:
             return None
         updated = conn.execute(
@@ -396,7 +396,7 @@ ount, w.worker_id
             VALUES (%s, %s, 'assigned', %s, %s::jsonb)
             """,
             (task["id"], worker["worker_id"], actor_ref,
-             json.dumps({"runtime_instance_id": worker["runtime_instance_id"], "lease_seconds": 300})),
+             json.dumps({"runtime_instance_id": worker["runtime_instance_id"], "lease_seconds": TASK_LEASE_SECONDS})),
         )
         return dict(updated)
 
