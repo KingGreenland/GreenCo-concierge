@@ -61,6 +61,45 @@ def _clean_code(text: str) -> str:
     return value + "\n"
 
 
+def _format_program_logic_contract(contract: dict) -> str:
+    if not isinstance(contract, dict):
+        raise ModelGatewayError("Program logic contract must be an object.")
+    version = contract.get("version")
+    category = contract.get("specialization_category")
+    if not isinstance(version, str) or not re.fullmatch(r"[a-zA-Z0-9._-]{1,80}", version):
+        raise ModelGatewayError("Program logic contract version is invalid.")
+    if not isinstance(category, str) or not re.fullmatch(r"[a-z0-9_]{1,40}", category):
+        raise ModelGatewayError("Program specialization category is invalid.")
+
+    def checked_items(value, field):
+        if not isinstance(value, list) or len(value) > 20:
+            raise ModelGatewayError(f"{field} must be a bounded list.")
+        if any(not isinstance(item, str) or not re.fullmatch(r"[a-z0-9_]{1,120}", item) for item in value):
+            raise ModelGatewayError(f"{field} contains an invalid logic token.")
+        return value
+
+    universal = checked_items(contract.get("universal_logic"), "universal_logic")
+    specialization = checked_items(contract.get("specialization_logic"), "specialization_logic")
+    adjacent = contract.get("adjacent_build_rule", {})
+    if not isinstance(adjacent, dict):
+        raise ModelGatewayError("Adjacent build rule must be an object.")
+    required = checked_items(adjacent.get("required_artifacts", []), "adjacent required_artifacts")
+    prohibited = checked_items(adjacent.get("prohibited_automatic_actions", []), "adjacent prohibited actions")
+    lines = [
+        "LOGIC CONTRACT VERSION: " + version,
+        "SPECIALIZATION CATEGORY: " + category,
+        "UNIVERSAL PROGRAM LOGIC (apply to every component):",
+    ]
+    lines.extend("- " + item for item in universal)
+    lines.append("SPECIALIZATION LOGIC (apply in addition to universal logic):")
+    lines.extend("- " + item for item in specialization)
+    lines.append("ADJACENT BUILD ARTIFACTS (include or mark not applicable with a reason):")
+    lines.extend("- " + item for item in required)
+    lines.append("PROHIBITED AUTOMATIC ACTIONS:")
+    lines.extend("- " + item for item in prohibited)
+    return "\n".join(lines)
+
+
 def generate_source(payload: dict, *, opener=None) -> dict:
     """Generate source code only after explicit data-processing consent."""
     if not isinstance(payload, dict):
@@ -94,6 +133,9 @@ def generate_source(payload: dict, *, opener=None) -> dict:
         raise ModelGatewayError("Constraints must be a list of text values.")
     constraints = [x.strip()[:300] for x in constraints[:12] if x.strip()]
 
+    logic_contract = payload.get("logic_contract")
+    logic_prompt = _format_program_logic_contract(logic_contract) if logic_contract is not None else ""
+
     system_prompt = (
         "You are GreenCo's supervised software creation engine. Produce one reviewable "
         "source file only. Do not include secrets, destructive behavior, credential collection, "
@@ -105,8 +147,11 @@ def generate_source(payload: dict, *, opener=None) -> dict:
     user_prompt = (
         f"Project: {title}\nLanguage: {language}\nRequirements:\n{description.strip()}\n"
         f"Constraints:\n" + ("\n".join("- " + item for item in constraints) if constraints else "- None supplied")
+        + ("\n\n" + logic_prompt if logic_prompt else "")
         + "\nReturn source code only. Do not include markdown fences."
     )
+    if len(user_prompt) > MAX_PROMPT_CHARS + 4_000:
+        raise ModelGatewayError("The program brief and logic contract exceed the configured prompt limit.")
     body = json.dumps({
         "model": model,
         "instructions": system_prompt,
