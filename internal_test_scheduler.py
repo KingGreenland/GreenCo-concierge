@@ -52,6 +52,35 @@ def run_scheduled_suite(repository_root, *, actor_id: str = "greenco-test-schedu
     return result
 
 
+def run_capacity_smoke(*, owner_approved: bool,
+                    service_id: str | None = None,
+                    service_name: str | None = None,
+                    port: int | None = None) -> dict:
+    """Run a five-request loopback-only health/capacity smoke test."""
+    import internal_test_capacity
+    result = internal_test_capacity.run_local_capacity_smoke(
+        owner_approved=owner_approved, service_id=service_id,
+        service_name=service_name, port=port,
+    )
+    try:
+        import internal_test_ledger
+        record = internal_test_ledger.record_test_run(
+            actor_id="greenco-admin", status=result["status"],
+            summary="GreenCo bounded loopback health/capacity smoke test",
+            code_revision=os.environ.get("RENDER_GIT_COMMIT"),
+            environment_id=service_id or service_name or "unknown",
+            profile="capacity_smoke", details=result,
+            initialize_schema=False,
+        )
+        result["ledger_status"] = "persisted"
+        result["ledger"] = record
+    except Exception as exc:
+        result["status"] = "inconclusive"
+        result["ledger_status"] = "unavailable"
+        result["ledger_error_type"] = type(exc).__name__
+    return result
+
+
 def run_database_read_only_acceptance(*, owner_approved: bool,
                                     service_id: str | None = None,
                                     service_name: str | None = None) -> dict:
