@@ -156,3 +156,18 @@ Overall readiness is fail-closed:
 - No test can deploy, spend, alter access, or mutate production data.
 - Required evidence passes on the exact candidate revision.
 - Human owner approves promotion or deployment.
+
+## Shared agent-facing service (development branch)
+
+The shared agent interface is implemented in `internal_test_access.py` and is injected into every specialist module loaded by the Concierge's runtime AI registration loop as `module.internal_test_access`. The Evolver is included in that registration list and also receives a local adapter in its cycle summary.
+
+Common agent methods:
+- `service_capabilities()`: reports available and unavailable operations.
+- `list_components(agent_id)`: reads the shared component registry.
+- `plan_agent_tests(agent_id, component_id=None)`: returns only static, synthetic, and integration-simulation profiles.
+- `run_shared_offline_suite(agent_id, repository_root)`: runs the shared offline suite and attributes the request to the caller.
+- `evolver_test_snapshot(repository_root)`: compact Evolver adapter over the same assessment and offline suite.
+
+The caller-supplied agent ID is audit attribution, not authentication. All agents receive the same non-privileged interface. The interface cannot grant protected read-only access, live network probing, sandbox execution, Matrix writes, secret access, permission changes, deployment, or paid infrastructure changes. Those remain separate owner-controlled gates.
+
+Integration status: source implementation and regression tests added on the development branch. The active clone has not been deployed with this change; no live agent has yet been verified using the interface. GitHub runner checks and clone runtime verification remain outstanding.
