@@ -52,6 +52,48 @@ def run_scheduled_suite(repository_root, *, actor_id: str = "greenco-test-schedu
     return result
 
 
+def run_network_probe(host: str, port: int, *, owner_approved: bool,
+                     service_id: str | None = None,
+                     service_name: str | None = None) -> dict:
+    """Run one explicitly allowlisted private TCP probe and persist its evidence."""
+    import internal_test_network
+    targets = [item.strip() for item in os.environ.get("GREENCO_INTERNAL_TEST_TARGETS", "").split(",") if item.strip()]
+    ports = []
+    for item in os.environ.get("GREENCO_INTERNAL_TEST_PORTS", "").split(","):
+        try:
+            value = int(item.strip())
+        except (TypeError, ValueError):
+            continue
+        if 1 <= value <= 65535:
+            ports.append(value)
+    environment_verified = (
+        service_id == internal_test_network.CLONE_SERVICE_ID
+        or service_name == "greenco-concierge-evolution-test"
+    )
+    result = internal_test_network.probe_explicit_target(
+        host, port, owner_approved=owner_approved,
+        environment_verified=environment_verified,
+        allowed_targets=targets, allowed_ports=ports,
+        timeout=1.5,
+    )
+    try:
+        import internal_test_ledger
+        record = internal_test_ledger.record_test_run(
+            actor_id="greenco-admin", status=result["status"],
+            summary="GreenCo explicit-target private network diagnostic",
+            code_revision=os.environ.get("RENDER_GIT_COMMIT"),
+            environment_id=service_id or service_name or "unknown",
+            profile="network_probe", details=result,
+        )
+        result["ledger_status"] = "persisted"
+        result["ledger"] = record
+    except Exception as exc:
+        result["status"] = "inconclusive"
+        result["ledger_status"] = "unavailable"
+        result["ledger_error_type"] = type(exc).__name__
+    return result
+
+
 def run_with_single_retest(repository_root) -> dict:
     """Record a first run and, only on a verified failure, one bounded retest."""
     first = run_scheduled_suite(repository_root)
