@@ -3,11 +3,22 @@ import unittest
 
 from greenco_agent_tester import (
     BUSY, DEGRADED, OFFLINE, READY, AgentTester, AgentTesterError,
-    create_agent_tester,
+    create_agent_tester, SERVICE_TESTER_PROFILES,
 )
 
 
 class IndependentAgentTesterTests(unittest.TestCase):
+    def test_all_registered_service_ai_profiles_have_independent_resources(self):
+        testers = [create_agent_tester(ai_id) for ai_id in SERVICE_TESTER_PROFILES]
+        self.assertEqual(len(testers), 13)
+        self.assertEqual(len({id(tester) for tester in testers}), 13)
+        self.assertEqual(len({id(tester._run_lock) for tester in testers}), 13)
+        self.assertEqual(len({id(tester._history) for tester in testers}), 13)
+        self.assertEqual(len({id(tester._checks) for tester in testers}), 13)
+        for tester in testers:
+            self.assertEqual(tester.ai_id, tester.status()["ai_id"])
+            self.assertEqual(tester.state, READY)
+
     def test_required_service_agents_receive_distinct_instances(self):
         ids = (
             "greenco-program-evolution-ai",
