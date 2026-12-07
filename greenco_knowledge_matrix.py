@@ -304,6 +304,10 @@ def build_worker_adapter():
         if op=="search":
             result=search(p.get("query",""),limit=p.get("limit",5),jurisdiction_code=p.get("jurisdiction_code"))
             return {"verified":True,"completion_kind":"knowledge_retrieval","results":result,"evidence_ref":"knowledge-search:"+job["work_order_id"]}
+        if op=="process_research_queue":
+            import greenco_knowledge_research_worker
+            result=greenco_knowledge_research_worker.run_once()
+            return {"verified":True,"completion_kind":"research_queue_triage","result":result,"evidence_ref":"knowledge-research-queue:"+job["work_order_id"]}
         if op=="create_research_task":
             task=create_research_task(p.get("query",""),jurisdiction_code=p.get("jurisdiction_code"),requested_by=p.get("requested_by","coordinator"),priority=p.get("priority",50))
             return {"verified":True,"completion_kind":"research_task_registered","task":task,"evidence_ref":"knowledge-task:"+task["task_id"]}
