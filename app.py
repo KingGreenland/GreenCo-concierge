@@ -4764,58 +4764,68 @@ def start_program_evolution_ai_background():
 
 
 if __name__ == "__main__":
-    print("GreenCo component auto-connect controller: " + json.dumps(component_autoconnect.start_background_recovery()), flush=True)
-    register_runtime_ai_status()
-    try:
-        import greenco_ai_registry
-        _presence_service_id = os.environ.get("RENDER_SERVICE_ID") or os.environ.get("RENDER_SERVICE_NAME") or "greenco-local"
-        greenco_ai_registry.start_presence_heartbeat(
-            "greenco-master-concierge",
-            service_id=_presence_service_id,
-            current_location="app.py / Master Concierge runtime",
-            capabilities=["user_conversation", "request_intake", "master_control", "coordination_fallback"],
-            interval_seconds=120,
-            activity_provider=lambda: {
-                "current_activity": "Master Concierge process online; coordinator worker "
-                    + ("enabled" if _COORDINATOR_WORKER_ENABLED.is_set() else "waiting for authorization"),
-                "active_work_order_id": coordinator_work_orders.active_work_order_for_ai("greenco-master-concierge") or "none",
-                "availability": "available",
-                "evolution_state": "stable",
-            },
-        )
-    except Exception as _presence_error:
-        print("Master Concierge presence startup deferred: " + type(_presence_error).__name__, flush=True)
-    if os.environ.get("RENDER_SERVICE_ID", "").strip() == "srv-dc9j8jou01pc73a9sa10":
-        threading.Thread(target=start_knowledge_background_tasks,
-                         name="greenco-knowledge-bootstrap", daemon=True).start()
-        if os.environ.get("GREENCO_KNOWLEDGE_RESEARCH_WORKER_ENABLED", "").strip().lower() == "true":
-            try:
-                import greenco_knowledge_research_worker
-                _research_worker_state = greenco_knowledge_research_worker.start()
-                print("GreenCo knowledge research worker: " + json.dumps(_research_worker_state), flush=True)
-            except Exception as _research_worker_error:
-                print("GreenCo knowledge research worker failed to start: " + type(_research_worker_error).__name__, flush=True)
-    threading.Thread(
-        target=coordinator_worker_loop,
-        name="greenco-master-coordinator-worker",
-        daemon=True,
-    ).start()
-    print("GreenCo coordinator control loop started; activation is owner-controlled.")
-    # Start the web listener first; Evolver initialization may perform bounded database work.
-    # Keep that work off the critical port-binding path so Render health checks can reach the clone.
-    if os.environ.get("GREENCO_PROGRAM_EVOLUTION_ENABLED", "").strip().lower() == "true":
-        threading.Thread(
-            target=start_program_evolution_ai_background,
-            name="greenco-program-evolution-startup",
-            daemon=True,
-        ).start()
+    # Bind the HTTP listener before database, registry, and worker initialization.
+    # Render health checks can reach /health while optional startup tasks run.
     port = int(os.environ.get("PORT", "10000"))
     server = ThreadingHTTPServer(("0.0.0.0", port), Handler)
-    print("GreenCo Concierge v%s listening on port %s" % (VERSION, port))
-    if os.environ.get("RENDER_SERVICE_ID", "").strip() == program_evolution_ai.SERVICE_ID:
+    print("GreenCo Concierge v%s listening on port %s" % (VERSION, port), flush=True)
+
+    def initialize_runtime():
+        print("GreenCo component auto-connect controller: " + json.dumps(component_autoconnect.start_background_recovery()), flush=True)
+        register_runtime_ai_status()
+        try:
+            import greenco_ai_registry
+            _presence_service_id = os.environ.get("RENDER_SERVICE_ID") or os.environ.get("RENDER_SERVICE_NAME") or "greenco-local"
+            greenco_ai_registry.start_presence_heartbeat(
+                "greenco-master-concierge",
+                service_id=_presence_service_id,
+                current_location="app.py / Master Concierge runtime",
+                capabilities=["user_conversation", "request_intake", "master_control", "coordination_fallback"],
+                interval_seconds=120,
+                activity_provider=lambda: {
+                    "current_activity": "Master Concierge process online; coordinator worker "
+                        + ("enabled" if _COORDINATOR_WORKER_ENABLED.is_set() else "waiting for authorization"),
+                    "active_work_order_id": coordinator_work_orders.active_work_order_for_ai("greenco-master-concierge") or "none",
+                    "availability": "available",
+                    "evolution_state": "stable",
+                },
+            )
+        except Exception as _presence_error:
+            print("Master Concierge presence startup deferred: " + type(_presence_error).__name__, flush=True)
+        if os.environ.get("RENDER_SERVICE_ID", "").strip() == "srv-dc9j8jou01pc73a9sa10":
+            threading.Thread(target=start_knowledge_background_tasks,
+                             name="greenco-knowledge-bootstrap", daemon=True).start()
+            if os.environ.get("GREENCO_KNOWLEDGE_RESEARCH_WORKER_ENABLED", "").strip().lower() == "true":
+                try:
+                    import greenco_knowledge_research_worker
+                    _research_worker_state = greenco_knowledge_research_worker.start()
+                    print("GreenCo knowledge research worker: " + json.dumps(_research_worker_state), flush=True)
+                except Exception as _research_worker_error:
+                    print("GreenCo knowledge research worker failed to start: " + type(_research_worker_error).__name__, flush=True)
         threading.Thread(
-            target=start_evolver_connection_diagnostic_background,
-            name="greenco-evolver-connection-diagnostic",
+            target=coordinator_worker_loop,
+            name="greenco-master-coordinator-worker",
             daemon=True,
         ).start()
+        print("GreenCo coordinator control loop started; activation is owner-controlled.")
+        # Start the web listener first; Evolver initialization may perform bounded database work.
+        # Keep that work off the critical port-binding path so Render health checks can reach the clone.
+        if os.environ.get("GREENCO_PROGRAM_EVOLUTION_ENABLED", "").strip().lower() == "true":
+            threading.Thread(
+                target=start_program_evolution_ai_background,
+                name="greenco-program-evolution-startup",
+                daemon=True,
+            ).start()
+        if os.environ.get("RENDER_SERVICE_ID", "").strip() == program_evolution_ai.SERVICE_ID:
+            threading.Thread(
+                target=start_evolver_connection_diagnostic_background,
+                name="greenco-evolver-connection-diagnostic",
+                daemon=True,
+            ).start()
+    
+    threading.Thread(
+        target=initialize_runtime,
+        name="greenco-runtime-initialization",
+        daemon=True,
+    ).start()
     server.serve_forever()
