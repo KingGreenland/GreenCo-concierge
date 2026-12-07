@@ -219,6 +219,71 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertEqual(status, 400)
         self.assertIn("Unsupported", json.loads(body)["error"])
 
+    def test_worker_notes_endpoint_is_owner_authenticated_and_matrix_backed(self):
+        with patch.object(Handler, "authorized", return_value=False):
+            status, _, _ = self.get("/api/admin/coordination/worker-notes")
+        self.assertEqual(status, 401)
+        expected = [{"note_id": "note-1", "event_type": "completed"}]
+        with (
+            patch.object(Handler, "authorized", return_value=True),
+            patch.object(app.database, "database_url", return_value="postgresql://configured"),
+            patch("greenco_worker_notes.list_notes", return_value=expected),
+        ):
+            status, _, body = self.get("/api/admin/coordination/worker-notes")
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body)["notes"], expected)
+        self.assertEqual(json.loads(body)["matrix_reporting"], "knowledge_access_audit")
+
+    def test_advancement_reviews_endpoint_requires_owner_authentication(self):
+        with patch.object(Handler, "authorized", return_value=False):
+            status, _, body = self.get("/api/admin/advancement/reviews")
+        self.assertEqual(status, 401)
+        self.assertIn("Administrator authentication required", json.loads(body)["error"])
+
+    def test_owner_can_propose_advancement_but_rank_remains_pending(self):
+        payload = {
+            "action": "propose", "ai_id": "investment-agent-1",
+            "proposed_rank": "Analyst", "period_start": "2026-01-01",
+            "period_end": "2026-04-01",
+            "evidence": [{"criterion": "sustained_verified_performance", "evidence_ref": "test:1", "summary": "test"}],
+        }
+        expected = {"review_id": "review-1", "status": "pending", "current_rank": "Observer"}
+        with (
+            patch.object(Handler, "authorized", return_value=True),
+            patch.object(Handler, "authenticated_email", return_value="owner@example.test"),
+            patch.object(Handler, "same_origin_request", return_value=True),
+            patch.object(app.database, "database_url", return_value="postgresql://configured"),
+            patch("app.rate_limited", return_value=False),
+            patch("advancement_reviews.propose_advancement", return_value=expected) as propose,
+        ):
+            status, _, body = self.post("/api/admin/advancement/reviews", payload)
+        self.assertEqual(status, 201)
+        self.assertEqual(json.loads(body)["review"], expected)
+        propose.assert_called_once_with(
+            ai_id="investment-agent-1", proposed_rank="Analyst",
+            evidence=payload["evidence"], period_start="2026-01-01",
+            period_end="2026-04-01", proposed_by="owner@example.test",
+        )
+
+    def test_owner_approval_records_decision_without_authority_change(self):
+        payload = {"action": "approve", "review_id": "00000000-0000-4000-8000-000000000001", "note": "Evidence reviewed"}
+        expected = {"review_id": payload["review_id"], "decision": "approved", "authority_changed": False}
+        with (
+            patch.object(Handler, "authorized", return_value=True),
+            patch.object(Handler, "authenticated_email", return_value="owner@example.test"),
+            patch.object(Handler, "same_origin_request", return_value=True),
+            patch.object(app.database, "database_url", return_value="postgresql://configured"),
+            patch("app.rate_limited", return_value=False),
+            patch("advancement_reviews.decide_review", return_value=expected) as decide,
+        ):
+            status, _, body = self.post("/api/admin/advancement/reviews", payload)
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body)["decision"], expected)
+        decide.assert_called_once_with(
+            review_id=payload["review_id"], decision="approved",
+            reviewed_by="owner@example.test", note="Evidence reviewed",
+        )
+
     def test_health_is_degraded_when_database_is_up_but_master_registry_is_missing(self):
         with (
             patch.object(app, "report_deployment_health", return_value=False),
