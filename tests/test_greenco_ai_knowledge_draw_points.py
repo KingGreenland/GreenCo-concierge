@@ -46,6 +46,36 @@ class AgentKnowledgeDrawPointTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             draw.get_agent_knowledge("greenco-master-concierge", "task", limit=99)
 
+    def test_backend_failures_are_reported_without_fabricating_empty_success(self):
+        fake_database = types.SimpleNamespace(database_url=lambda: "postgres://test", ping=lambda: True)
+        fake_matrix = types.SimpleNamespace(search=lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("db unavailable")))
+        fake_local = types.SimpleNamespace(search=lambda *args, **kwargs: (_ for _ in ()).throw(OSError("library unavailable")))
+        with patch.dict(sys.modules, {
+            "database": fake_database,
+            "greenco_knowledge_matrix": fake_matrix,
+            "greenco_knowledge_retrieval": fake_local,
+        }):
+            result = draw.get_agent_knowledge(
+                "greenco-master-concierge", "project intake and source provenance"
+            )
+        self.assertEqual(result["retrieval_mode"], "unavailable")
+        self.assertEqual(result["retrieval_diagnostics"]["postgres_error_code"], "RuntimeError")
+        self.assertEqual(result["retrieval_diagnostics"]["local_error_code"], "OSError")
+        self.assertEqual(result["result_count"], 0)
+
+    def test_successful_empty_local_search_is_a_real_knowledge_gap(self):
+        fake_database = types.SimpleNamespace(database_url=lambda: None, ping=lambda: False)
+        fake_local = types.SimpleNamespace(search=lambda *args, **kwargs: [])
+        with patch.dict(sys.modules, {
+            "database": fake_database,
+            "greenco_knowledge_retrieval": fake_local,
+        }):
+            result = draw.get_agent_knowledge(
+                "greenco-master-concierge", "project intake and source provenance"
+            )
+        self.assertEqual(result["retrieval_mode"], "no_matches")
+        self.assertTrue(result["retrieval_diagnostics"]["local_succeeded"])
+
     def test_local_fallback_returns_bounded_reference_data(self):
         fake_database = types.SimpleNamespace(database_url=lambda: None, ping=lambda: False)
         with patch.dict(sys.modules, {"database": fake_database}):
