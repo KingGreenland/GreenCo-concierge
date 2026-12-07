@@ -58,6 +58,32 @@ class InternalTestLedgerTests(unittest.TestCase):
             for statement in database.SCHEMA_STATEMENTS
         ))
 
+    def test_system_startup_creates_one_log_record_per_loaded_module(self):
+        class Cursor:
+            def __init__(self, row): self.row = row
+            def fetchone(self): return self.row
+        class Connection:
+            def __init__(self): self.calls = []
+            def __enter__(self): return self
+            def __exit__(self, *args): return False
+            def execute(self, query, params):
+                self.calls.append((query, params))
+                return Cursor({"id": len(self.calls), "event_id": uuid.UUID(params[0]),
+                               "created_at": datetime(2026, 12, 7, tzinfo=timezone.utc)})
+        connection = Connection()
+        with (
+            patch("database.initialize_internal_test_ledger", return_value=None, create=True),
+            patch("database.ledger_connection", return_value=connection, create=True),
+        ):
+            result = ledger.record_system_startup_events(
+                ["app", "program_creation_ai"], service_id="srv-test",
+            )
+        self.assertEqual(result["recorded"], 2)
+        self.assertEqual({event["actor_id"] for event in result["events"]}, {
+            "greenco-system-app", "greenco-system-program_creation_ai",
+        })
+        self.assertTrue(all("'system_event'" in call[0] for call in connection.calls))
+
     def test_record_event_persists_redacted_json_and_returns_digest(self):
         class Cursor:
             def execute(self, query, params):
