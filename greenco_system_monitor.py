@@ -26,7 +26,6 @@ def service_id() -> str:
     value = (
         os.environ.get("GREENCO_INSTANCE_ID")
         or os.environ.get("GREENCO_SERVICE_ID")
-        or os.environ.get("RENDER_SERVICE_ID")
         or DEFAULT_SERVICE_ID
     )
     return value.strip()[:120] or DEFAULT_SERVICE_ID
