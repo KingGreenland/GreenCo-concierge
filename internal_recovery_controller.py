@@ -72,6 +72,16 @@ def build_recovery_snapshot(repository_root=None, *, requester="greenco-master-c
     if not isinstance(requester, str) or not requester.strip() or len(requester) > 80:
         raise InternalRecoveryError("A bounded requester identity is required.")
     log_recorded = _record_operational_event(requester, "recovery.snapshot_requested")
+    try:
+        import greenco_operational_log
+        operational_log_systems = greenco_operational_log.list_systems()
+        operational_log_index_status = "available"
+    except Exception as log_error:
+        operational_log_systems = []
+        operational_log_index_status = "unavailable"
+        operational_log_error_code = type(log_error).__name__
+    else:
+        operational_log_error_code = None
     assessment = test_system.build_system_assessment(root)
     testers = registered_tester_status()
     by_id = {row["ai_id"]: row for row in testers}
@@ -122,10 +132,20 @@ def build_recovery_snapshot(repository_root=None, *, requester="greenco-master-c
             "export_non_secret_recovery_manifest",
         ],
         "unavailable_actions": list(_BLOCKED_ACTIONS),
+        "operational_logs": {
+            "index_status": operational_log_index_status,
+            "stream_count": len(operational_log_systems),
+            "streams": operational_log_systems,
+            "error_code": operational_log_error_code,
+            "write_recorded": log_recorded,
+            "durability_source": "PostgreSQL",
+        },
         "safety": {
             "network_accessed": False,
             "database_accessed": False,
-            "operational_log_database_accessed": log_recorded,
+            "operational_log_database_accessed": (
+                log_recorded or operational_log_index_status == "available"
+            ),
             "operational_log_write_attempted": True,
             "secrets_read": False,
             "production_state_changed": False,
