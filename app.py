@@ -1438,7 +1438,6 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 try:
                     import internal_test_ledger
-                    database.initialize()
                     query = parse_qs(urlparse(self.path).query)
                     actor_id = (query.get("actor_id") or [None])[0]
                     limit_raw = (query.get("limit") or ["100"])[0]
