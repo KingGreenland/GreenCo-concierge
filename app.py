@@ -1813,11 +1813,10 @@ class Handler(BaseHTTPRequestHandler):
             if rate_limited(self.client_address[0], bucket_name="connection-checker", maximum=20):
                 self.json_response(429, {"error": "Connection Checker request limit reached"}); return
             payload = self.read_json(10000)
-            if not isinstance(payload, dict) or set(payload) - {"action","session_id","purpose","url","transfer_id","content_base64","registration_ref","error_code","quarantine_id","decision"}:
+            if not isinstance(payload, dict) or set(payload) - {"action","session_id","purpose","url","transfer_id","error_code","quarantine_id","decision"}:
                 self.json_response(400, {"error": "Invalid Connection Checker request fields"}); return
             actor = self.authenticated_email() or "owner-admin"
             try:
-                import base64
                 connection_checker_store.initialize()
                 action = payload.get("action")
                 if action == "activate":
@@ -1826,9 +1825,6 @@ class Handler(BaseHTTPRequestHandler):
                     result = connection_checker_store.request_download(payload.get("session_id"), actor, payload.get("url")); code = 201
                 elif action == "start":
                     result = connection_checker_store.update_transfer(payload.get("session_id"), payload.get("transfer_id"), actor, "start"); code = 200
-                elif action == "complete":
-                    raw = base64.b64decode(payload.get("content_base64", ""), validate=True)
-                    result = connection_checker_store.update_transfer(payload.get("session_id"), payload.get("transfer_id"), actor, "complete", content=raw, registration_ref=payload.get("registration_ref")); code = 200
                 elif action == "fail":
                     result = connection_checker_store.update_transfer(payload.get("session_id"), payload.get("transfer_id"), actor, "fail", error_code=payload.get("error_code")); code = 200
                 elif action == "fetch":
