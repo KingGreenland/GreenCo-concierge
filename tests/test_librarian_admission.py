@@ -118,7 +118,7 @@ class AdmissionTests(unittest.TestCase):
         self.assertEqual(assess_information(**data)["decision"], "HUMAN_REVIEW")
 
     def test_good_content_requires_matching_scan_and_traceable_human_approval(self):
-        path = self.make_file(data=GOOD["text"].encode("utf-8"))
+        path = self.make_file(data=GOOD["text"].strip().encode("utf-8"))
         security = self.scan(path)
         quality = assess_information(**GOOD)
         self.assertEqual(final_admission(security, quality)["decision"], "HUMAN_REVIEW")
