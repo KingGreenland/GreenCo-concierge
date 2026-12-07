@@ -98,3 +98,9 @@ The exact-head GitHub Actions test and CodeQL results must be checked before thi
 Every recorded worker note and task-state transition now writes a corresponding entry to `ai_information_matrix_entries` in the same database transaction as its individual work-table note. Matrix records carry the worker identity, task/project reference, short summary, artifact/evidence references and an internal or project-scoped visibility label. The worker-note row links back to the Matrix entry. Bounded internal retrieval is provided by `list_matrix_entries`; the existing Librarian capability-package registry remains the approved source for cross-specialization packages.
 
 This is a durable database-backed information path in source code, not proof that a Librarian AI or worker runtime is connected. It has not been migrated or exercised against the suspended Render database. Matrix entries are metadata/reference records; do not store secrets or raw credentials in summaries.
+### Automated PostgreSQL verification — December 7
+
+- The test workflow now starts a disposable PostgreSQL 16 service and discovers the root test suite plus the `tests/` package. This closes the prior discovery gap where package tests were not consistently included.
+- Exact commit `88f3d698215d2c31b002b425726ff4c9cff6c741` passed **150 tests** in GitHub Actions, including live PostgreSQL schema initialization/idempotency, worker registration with persisted universal/specialized logic, automatic per-worker work-table creation, heartbeat verification, task routing and concurrency caps, standby rejection, lease recovery, Matrix note/reporting and the founder inventory endpoint.
+- This CI database is temporary and isolated. It does not register or start any production worker and does not migrate the Render database.
+- CodeQL for the exact commit was still running at the time this note was added.
