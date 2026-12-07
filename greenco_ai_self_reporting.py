@@ -7,6 +7,39 @@ from __future__ import annotations
 
 from functools import wraps
 import inspect
+import threading
+import time
+
+
+_REPORT_FAILURE_LOCK = threading.Lock()
+_REPORT_FAILURE_LAST_LOGGED = {}
+_REPORT_FAILURE_LOG_INTERVAL_SECONDS = 300
+
+
+def _safe_report_error_code(exc):
+    try:
+        import greenco_ai_registry
+        return greenco_ai_registry.safe_error_code(exc)
+    except Exception:
+        return "registry_diagnostic_unavailable"
+
+
+def _should_log_report_failure(ai_id, error_code, now=None):
+    now = time.monotonic() if now is None else now
+    key = (ai_id, error_code)
+    with _REPORT_FAILURE_LOCK:
+        previous = _REPORT_FAILURE_LAST_LOGGED.get(key)
+        if previous is not None and now - previous < _REPORT_FAILURE_LOG_INTERVAL_SECONDS:
+            return False
+        _REPORT_FAILURE_LAST_LOGGED[key] = now
+        return True
+
+
+def _clear_report_failure(ai_id):
+    with _REPORT_FAILURE_LOCK:
+        for key in tuple(_REPORT_FAILURE_LAST_LOGGED):
+            if key[0] == ai_id:
+                _REPORT_FAILURE_LAST_LOGGED.pop(key, None)
 
 
 def submit(
@@ -95,7 +128,15 @@ def track_activity(ai_id, *, registration, working_as, location):
                 registration=registration,
             )
         except Exception as exc:
-            print("GreenCo AI activity report failed for %s: %s" % (ai_id, type(exc).__name__))
+            error_code = _safe_report_error_code(exc)
+            if _should_log_report_failure(ai_id, error_code):
+                print(
+                    "GreenCo AI activity report deferred for %s: %s (%s)"
+                    % (ai_id, type(exc).__name__, error_code),
+                    flush=True,
+                )
+        else:
+            _clear_report_failure(ai_id)
 
     def decorate(function):
         label = "%s.%s" % (location, function.__name__)
