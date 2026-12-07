@@ -63,3 +63,12 @@ This file is the reserve-pool source of truth until an authenticated inventory f
 - Workforce code checkpoint `8f380161dfda4d5ac451f5b5fadb51761b62a57f`: 157 PostgreSQL 16-backed tests passed; CodeQL passed.
 - The tests include the nine-role/seven-floor catalog, per-worker universal and specialist logic, work-table and Matrix reporting, safe standby lifecycle, concurrent assignment cap, heartbeat retention, schema upgrade behavior, and founder inventory.
 - These are CI test workers only. The production reserve remains **0 verified agents assigned across 9 slots** until a real runtime process and fresh heartbeat are observed.
+
+### Live clone check — December 7, 2026
+- Test service: `greenco-concierge-evolution-test` (`srv-dc9j8jou01pc73a9sa10`), free plan, one web-service instance, auto-deploy disabled. Latest confirmed live test deployment at this check: `dep-dcb1922vcj2c73blf8c0`, commit `6d9349c557d3eaef26cf8a2a8765fdd146a3b889`. Production remains separate and suspended.
+- Runtime startup diagnostics now identify `database_url_missing`. The `DATABASE_URL` key is listed in Render, but the running process reads it as empty/unset. AI registry registration and heartbeat writes therefore fail before a live worker can be verified.
+- Verified independent AI worker processes: **0**. Logical specialist roles: **9**. Reserve assignments: **0 of 9**. The single Render web-service instance and its imported modules are not counted as independent AI workers.
+- No idle duplicate was selected, moved to reserve, or evolved. No worker was stopped or deleted. Selection remains blocked until an actual runtime worker ID, task/queue dependencies and a fresh heartbeat can be inspected.
+- The test service's CPU, memory, request and instance metrics returned no samples; no stress test was run. The test service remains one instance on the free plan.
+- The homepage HEAD request now returns HTTP 200 (previously 501); this was confirmed in Render runtime logs. This verifies that request path only, not the external public URL or all application routes.
+- Do not fill a reserve slot, declare a worker active, or promote an agent until database registration and live heartbeat checks succeed.
