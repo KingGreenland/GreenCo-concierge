@@ -1,0 +1,65 @@
+import unittest
+from unittest.mock import Mock, patch
+
+import internal_test_database as diagnostic
+
+
+class InternalTestDatabaseTests(unittest.TestCase):
+    def test_owner_and_clone_gates_block_before_database_access(self):
+        with patch("database.connection") as connection:
+            result = diagnostic.run_read_only_acceptance(
+                owner_approved=False, service_id=diagnostic.CLONE_SERVICE_ID,
+            )
+        self.assertEqual(result["status"], "blocked")
+        connection.assert_not_called()
+
+    def test_wrong_service_is_blocked(self):
+        with patch("database.connection") as connection:
+            result = diagnostic.run_read_only_acceptance(
+                owner_approved=True, service_id="production-service",
+            )
+        self.assertEqual(result["status"], "blocked")
+        connection.assert_not_called()
+
+    def test_database_acceptance_uses_select_only_and_checks_audit_tables(self):
+        cursor1 = Mock()
+        cursor1.fetchone.return_value = {"connection_ok": 1}
+        cursor2 = Mock()
+        cursor2.fetchone.return_value = {
+            "test_ledger": "greenco_internal_test_events",
+            "worker_notes": "greenco_ai_worker_notes",
+            "librarian_audit": "knowledge_access_audit",
+        }
+        connection = Mock()
+        connection.__enter__.return_value.execute.side_effect = [cursor1, cursor2]
+        with (
+            patch.dict("os.environ", {"DATABASE_URL": "postgresql://configured"}),
+            patch("database.connection", return_value=connection),
+        ):
+            result = diagnostic.run_read_only_acceptance(
+                owner_approved=True, service_id=diagnostic.CLONE_SERVICE_ID,
+            )
+        self.assertEqual(result["status"], "passed")
+        self.assertFalse(result["writes_performed"])
+        self.assertFalse(result["ddl_performed"])
+        self.assertFalse(result["matrix_changed"])
+        queries = [call.args[0].strip().upper() for call in connection.__enter__.return_value.execute.call_args_list]
+        self.assertTrue(all(query.startswith("SELECT") for query in queries))
+
+    def test_database_errors_are_reported_without_exception_text(self):
+        connection = Mock()
+        connection.__enter__.return_value.execute.side_effect = RuntimeError("private connection detail")
+        with (
+            patch.dict("os.environ", {"DATABASE_URL": "postgresql://configured"}),
+            patch("database.connection", return_value=connection),
+        ):
+            result = diagnostic.run_read_only_acceptance(
+                owner_approved=True, service_id=diagnostic.CLONE_SERVICE_ID,
+            )
+        self.assertEqual(result["status"], "failed")
+        self.assertEqual(result["error_type"], "RuntimeError")
+        self.assertNotIn("private connection detail", str(result))
+
+
+if __name__ == "__main__":
+    unittest.main()
