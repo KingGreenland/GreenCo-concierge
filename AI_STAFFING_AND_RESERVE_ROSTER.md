@@ -136,3 +136,13 @@ The separate machine-readable reserve inventory is maintained in [READY_FOR_ACTI
 - Each PostgreSQL-backed coordinator work-order lifecycle can write an append-only worker note to `greenco_ai_worker_notes`; a corresponding event is written to the existing Librarian `knowledge_access_audit` stream. The worker identity is the actual coordinator instance ID. A separate specialist AI ID is recorded only when the work order explicitly supplies one.
 - The advancement classification build rule is now part of every universal/specialist work contract and the Concierge workforce inventory. Evidence-backed investment-agent rank proposals and owner decisions are persisted separately with an append-only event trail. Rank never expands authority.
 - These are source changes and CI acceptance tests, not live production worker instances. Ready 1–9 remain unassigned until real process identities and fresh heartbeats are observed. No production database migration or deployment occurred.
+
+
+### Live test-clone registration blocker — December 7, 2026
+- Render test service `srv-dc9j8jou01pc73a9sa10` is a single free web-service instance. It is not a fleet of independent agents.
+- The latest diagnostic deployment reports `database_url_missing`: Render lists the `DATABASE_URL` variable name, but the process reads no usable value. The registry cannot persist registrations or fresh heartbeats until the internal PostgreSQL connection URL is configured.
+- Consequently, no independent AI worker is runtime-verified. The one Master Concierge application identity, module imports, nine logical role definitions and reserve labels must not be counted as separate live agents.
+- Verified independent workers: **0**; nine logical specialist roles: **9**; reserve assignments: **0/9**.
+- No parked worker was reassigned or evolved because no idle independent worker could be proven. This avoids duplicating work or disrupting an unverified task/queue dependency.
+- The Render metrics connector returned no CPU, memory, HTTP or instance samples. No load/stress test or capacity certification is claimed.
+- The homepage HEAD probe is now handled with HTTP 200; this is a narrow request-compatibility fix, not a full route-acceptance result.
