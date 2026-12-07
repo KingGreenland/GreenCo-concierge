@@ -79,5 +79,21 @@ class ResearchWorkerTests(unittest.TestCase):
         self.assertEqual(result, {"processed": False, "reason": "queue_empty"})
 
 
+    def test_librarian_adapter_exposes_queue_triage_operation(self):
+        import greenco_knowledge_matrix as knowledge_matrix
+        with patch(
+            "greenco_knowledge_research_worker.run_once",
+            return_value={"processed": False, "reason": "queue_empty"},
+        ) as run_once:
+            result = knowledge_matrix.build_worker_adapter()({
+                "work_order_id": "test-work-order",
+                "payload": {"operation": "process_research_queue"},
+            })
+        run_once.assert_called_once_with()
+        self.assertTrue(result["verified"])
+        self.assertEqual(result["completion_kind"], "research_queue_triage")
+        self.assertEqual(result["result"]["reason"], "queue_empty")
+
+
 if __name__ == "__main__":
     unittest.main()
