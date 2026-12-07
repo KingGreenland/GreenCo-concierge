@@ -48,7 +48,7 @@ class AutoConnectTests(unittest.TestCase):
 
     def test_last_good_is_identity_only_and_does_not_fallback(self):
         attempts = []
-        def connector(url, connect_timeout):
+        def connector(url, **kwargs):
             attempts.append(url)
             if "new-host" in url:
                 raise OSError("unavailable")
