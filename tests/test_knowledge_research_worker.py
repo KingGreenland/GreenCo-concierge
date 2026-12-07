@@ -67,6 +67,40 @@ class ResearchWorkerTests(unittest.TestCase):
         self.assertEqual(result["evidence_count"], 0)
         self.assertFalse(any("'completed'" in sql for sql, _ in statements))
 
+    def test_transient_errors_retry_then_fail_after_maximum_attempts(self):
+        for attempt_count, expected_status in ((2, "queued"), (worker.MAX_ATTEMPTS, "failed")):
+            with self.subTest(attempt_count=attempt_count):
+                statements = []
+                task = {
+                    "task_id": "00000000-0000-0000-0000-000000000001",
+                    "query_text": "PostgreSQL retrieval",
+                    "jurisdiction_code": None,
+                    "requested_by": "test",
+                    "priority": 50,
+                    "attempt_count": attempt_count,
+                }
+                connections = [Connection(task, statements), Connection(None, statements)]
+
+                @contextmanager
+                def connection():
+                    yield connections.pop(0)
+
+                with (
+                    patch.object(worker.matrix, "ensure_schema"),
+                    patch.object(worker.database, "connection", side_effect=connection),
+                    patch.object(worker.matrix, "search", side_effect=RuntimeError("private error detail")),
+                    self.assertRaises(RuntimeError),
+                ):
+                    worker.process_one_task()
+                updates = [
+                    (sql, args) for sql, args in statements
+                    if "SET status=%s, result_summary=%s, last_error_code=%s" in sql
+                ]
+                self.assertEqual(len(updates), 1)
+                self.assertEqual(updates[0][1][0], expected_status)
+                self.assertEqual(updates[0][1][2], "RuntimeError")
+                self.assertNotIn("private error detail", str(updates[0][1]))
+
     def test_empty_queue_is_a_noop(self):
         statements = []
         @contextmanager
