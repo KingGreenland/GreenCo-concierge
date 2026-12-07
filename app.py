@@ -215,6 +215,8 @@ class Handler(BaseHTTPRequestHandler):
                         "SELECT candidate_status, COUNT(*) AS count FROM cross_specialization_candidates GROUP BY candidate_status ORDER BY candidate_status"
                     ).fetchall()
                     work_table_count = conn.execute("SELECT COUNT(*) AS count FROM ai_worker_work_tables").fetchone()["count"]
+                    matrix_entry_count = conn.execute("SELECT COUNT(*) AS count FROM ai_information_matrix_entries").fetchone()["count"]
+                    routing_event_count = conn.execute("SELECT COUNT(*) AS count FROM ai_work_routing_events").fetchone()["count"]
                 verified_count = sum(int(row["runtime_verified_worker_count"]) for row in floors)
                 self.json_response(200, {
                     "inventory_scope": "all_registered_specialists_and_workers_across_all_logical_floors",
@@ -223,6 +225,8 @@ class Handler(BaseHTTPRequestHandler):
                     "registered_worker_count": len(workers),
                     "runtime_verified_worker_count": verified_count,
                     "individual_work_table_count": work_table_count,
+                    "central_matrix_entry_count": matrix_entry_count,
+                    "routing_audit_event_count": routing_event_count,
                     "task_queue_by_status": task_counts,
                     "cross_specialization_registry": specialists,
                     "librarian_packages_by_status": package_counts,
