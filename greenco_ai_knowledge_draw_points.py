@@ -152,7 +152,15 @@ def get_agent_knowledge(ai_id: str, task: str, *, limit: int = 5,
     queries = [task.strip()] + point["starter_queries"][:2]
     results = []
     seen = set()
-    retrieval_mode = "no_results_or_unavailable"
+    retrieval_mode = "unavailable"
+    diagnostics = {
+        "postgres_attempted": False,
+        "postgres_succeeded": False,
+        "postgres_error_code": None,
+        "local_attempted": False,
+        "local_succeeded": False,
+        "local_error_code": None,
+    }
 
     def add_rows(rows):
         for item in rows or []:
@@ -168,6 +176,7 @@ def get_agent_knowledge(ai_id: str, task: str, *, limit: int = 5,
     try:
         import database
         if database.database_url() and database.ping():
+            diagnostics["postgres_attempted"] = True
             import greenco_knowledge_matrix
             for query in queries:
                 add_rows(greenco_knowledge_matrix.search(
@@ -175,29 +184,38 @@ def get_agent_knowledge(ai_id: str, task: str, *, limit: int = 5,
                 ))
                 if len(results) >= min(limit, 5):
                     break
+            diagnostics["postgres_succeeded"] = True
             if results:
                 retrieval_mode = "postgres_full_text"
-    except Exception:
+            else:
+                retrieval_mode = "postgres_no_matches"
+    except Exception as exc:
+        diagnostics["postgres_attempted"] = True
+        diagnostics["postgres_error_code"] = type(exc).__name__
         results = []
         seen = set()
 
     if not results:
         try:
+            diagnostics["local_attempted"] = True
             import greenco_knowledge_retrieval
             for query in queries:
                 add_rows(greenco_knowledge_retrieval.search(query, limit=min(limit, 5)))
                 if len(results) >= min(limit, 5):
                     break
-            retrieval_mode = "local_markdown_fallback" if results else "no_results_or_unavailable"
-        except Exception:
+            diagnostics["local_succeeded"] = True
+            retrieval_mode = "local_markdown_fallback" if results else "no_matches"
+        except Exception as exc:
+            diagnostics["local_error_code"] = type(exc).__name__
             results = []
-            retrieval_mode = "no_results_or_unavailable"
+            retrieval_mode = "unavailable" if not diagnostics["postgres_succeeded"] else "no_matches"
 
     return {
         "ai_id": ai_id,
         "draw_point": point,
         "task": task,
         "retrieval_mode": retrieval_mode,
+        "retrieval_diagnostics": diagnostics,
         "results": results[:min(limit, 5)],
         "result_count": min(len(results), 5),
         "authority": "reference_only",
