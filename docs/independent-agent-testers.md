@@ -61,3 +61,30 @@ The site-level tester remains a separate acceptance service. Do not mark the
 integration operational until CI passes, the five runtime instances report
 ready in the running clone, and a live verification confirms that one agent
 being busy does not block another agent's tester.
+
+
+## Complete service-level coverage and upgrade parity
+
+The runtime profile map covers every service-level AI currently registered by
+the Concierge: Master Concierge, Evolver, Coder, Program Creation, Librarian,
+Conversation AI, Reasoning Core, Conversation Blend, Coordination AI, Master
+Control, Creator, Video Evolution, and Integration/Deployment AI.
+
+Every module receives a distinct tester object. Specialized profiles run
+domain-specific checks; additional service modules receive a local module
+integrity check. The Master Concierge has its own tester and does not share the
+site-level acceptance tester.
+
+The versioned system overlay is registered centrally but applied independently
+to each tester. Registering or upgrading an overlay through one tester
+synchronizes every registered tester. Each tester also requests a pool-wide
+synchronization before running its own checks, so an agent that has not been
+upgraded recently is brought forward on its next test cycle. A busy tester is
+marked pending and is retried on the next synchronization rather than having
+its active test interrupted.
+
+The monthly maintenance workflow instantiates and checks every registered
+service-level profile, runs the full regression suite, audits dependencies,
+and records source modules that lack explicit test-domain mapping. Source,
+dependency, and workflow changes remain reviewed pull requests; no production
+deployment or paid action is automatic.
