@@ -186,6 +186,8 @@ def audit_import_time_side_effects(root):
                 self.visit(base_node)
             for keyword in node.keywords:
                 self.visit(keyword.value)
+            for statement in node.body:
+                self.visit(statement)
 
         def visit_If(self, node):
             test = node.test
