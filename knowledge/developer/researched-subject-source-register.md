@@ -397,3 +397,57 @@ All URLs in this section are registered as external source metadata only. Unless
 
 ### Completion gate
 A section is not complete until the current guide is indexed, representative searches return expected source/version/section provenance, permission boundaries are tested, and an assigned AI completes beginner, operational, and boundary tasks. Do not infer live Matrix state from repository contents or a health endpoint alone.
+
+
+## 17. Integration, deployment, runtime verification, and release engineering
+
+### Subject knowledge baseline
+- Separate build, unit test, integration test, verification, validation, deployment acceptance, and operational acceptance.
+- Require versioned component contracts, dependency maps, explicit schemas, permissions, health semantics, resource limits, and rollback references.
+- Bind every CI result to the exact commit and artifact; stale or missing evidence blocks release.
+- Test actual dependencies in isolated environments: database, queue, identity, storage, external APIs, TLS and network policy.
+- Make distributed work idempotent; use bounded retries, backoff, leases, dead-letter handling and replay review.
+- Use additive database migrations and expand/migrate/verify/contract sequencing.
+- Distinguish liveness, readiness, dependency health, feature capability, and agent workforce status.
+- Verify deployed commit/configuration and critical user paths; a green pipeline or HTTP 200 is not end-to-end proof.
+- Require explicit owner approval before production promotion; retain rollback and restore evidence.
+
+### Authoritative starting references
+- NIST SSDF: https://csrc.nist.gov/pubs/sp/800/218/final
+- NIST software verification minimum practices: https://www.nist.gov/itl/executive-order-14028-improving-nations-cybersecurity/software-supply-chain-security-guidance-2
+- NIST NCCoE DevSecOps reference model: https://pages.nist.gov/nccoe-devsecops/notational-reference-model.html
+- NASA Systems Engineering Handbook: https://www.nasa.gov/reference/system-engineering-handbook-appendix/
+
+### Draw point
+`software_engineering`, `ai_agent_engineering`, `operations_reliability`, `security_privacy`, `database_information`.
+
+### Completion gate
+The guide must be indexed; representative contract, failure, security, migration, release, runtime and rollback tests must pass on an identified revision. Agent draw-point runtime wiring and production release remain separate acceptance gates.
+
+## 18. Industrial robotics, machinery safety, Pennsylvania waste permitting, and environmental controls
+
+### Subject knowledge baseline
+- Assess the complete robot cell and process, not only the robot arm: controller, end-effector, sensors, fixtures, power, interfaces, conveyors, materials and human tasks.
+- Perform task-based risk assessment for automatic operation, setup, teaching, jam clearing, maintenance, fault recovery, restart and emergency conditions.
+- Validate guarding, safety functions, stopping performance, access control, energy isolation, training, maintenance and management of change.
+- Apply OSHA regulations where applicable; distinguish binding regulations from consensus standards and technical guidance.
+- Screen Pennsylvania waste streams and processes individually. Residual-waste processing/disposal facilities generally require DEP permits unless a specific general permit, permit-by-rule or exemption applies.
+- Evaluate air, stormwater, wastewater, hazardous waste, batteries/e-waste, dust/fire/explosion, noise, storage, transportation, closure and reporting pathways.
+- Do not assume recyclability makes a material nonhazardous or that closed-loop reuse is automatically permitted.
+- Obtain site- and process-specific regulator determinations and qualified engineering review before procurement, construction or operation.
+
+### Authoritative starting references
+- OSHA robotics standards overview: https://www.osha.gov/robotics/standards
+- OSHA Technical Manual, robot systems: https://www.osha.gov/otm/section-4-safety-hazards/chapter-4
+- OSHA 29 CFR 1910.147: https://www.osha.gov/laws-regs/regulations/standardnumber/1910/1910.147
+- OSHA 29 CFR 1910.212: https://www.osha.gov/laws-regs/regulations/standardnumber/1910/1910.212
+- Pennsylvania DEP residual-waste permitting: https://www.pa.gov/agencies/dep/programs-and-services/business/residual-waste-permitting
+- Pennsylvania DEP residual-waste program: https://www.pa.gov/agencies/dep/programs-and-services/waste-programs/solid-waste-programs/residual-waste-program
+- EPA RCRA: https://www.epa.gov/rcra
+- EPA NPDES: https://www.epa.gov/npdes
+
+### Draw point
+`product_engineering`, `safety_quality_environment`, `law_compliance`, `operations_reliability`, `greenco_domain`.
+
+### Completion gate
+A source-linked screening guide is not a permit determination or engineered design. Acceptance requires process/material/site applicability review, current standard editions, qualified risk assessment, regulator consultation where needed, and task-specific safety/environmental verification. AI must refuse requests to bypass guards, lockout, permit conditions or qualified review.
