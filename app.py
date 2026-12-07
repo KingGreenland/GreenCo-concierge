@@ -1461,6 +1461,60 @@ class Handler(BaseHTTPRequestHandler):
                     })
                 except Exception:
                     self.json_response(503, {"error": "Coordinator work-order queue status is unavailable"})
+        elif path == "/api/admin/coordination/worker-notes":
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+            elif not database.database_url():
+                self.json_response(503, {"error": "Worker note database is not configured"})
+            else:
+                try:
+                    params = parse_qs(parsed.query)
+                    limit = int(params.get("limit", ["50"])[0])
+                    from greenco_worker_notes import list_notes
+                    notes = list_notes(
+                        specialist_ai_id=params.get("ai_id", [None])[0],
+                        work_order_id=params.get("work_order_id", [None])[0],
+                        limit=limit,
+                    )
+                    self.json_response(200, {"notes": notes, "note_count": len(notes), "matrix_reporting": "knowledge_access_audit"})
+                except ValueError:
+                    self.json_response(400, {"error": "Invalid worker note filter"})
+                except Exception:
+                    self.json_response(503, {"error": "Worker notes are temporarily unavailable"})
+        elif path == "/api/admin/advancement/reviews":
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+            elif not database.database_url():
+                self.json_response(503, {"error": "Advancement review database is not configured"})
+            else:
+                try:
+                    params = parse_qs(parsed.query)
+                    status = params.get("status", ["pending"])[0]
+                    limit = int(params.get("limit", ["50"])[0])
+                    import advancement_reviews
+                    self.json_response(200, {"reviews": advancement_reviews.list_reviews(status=status, limit=limit)})
+                except ValueError:
+                    self.json_response(400, {"error": "Invalid advancement review filter"})
+                except Exception:
+                    self.json_response(503, {"error": "Advancement reviews are temporarily unavailable"})
+        elif path == "/api/admin/advancement/status":
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+            elif not database.database_url():
+                self.json_response(503, {"error": "Advancement review database is not configured"})
+            else:
+                try:
+                    params = parse_qs(parsed.query)
+                    ai_id = params.get("ai_id", [None])[0]
+                    if not ai_id:
+                        self.json_response(400, {"error": "ai_id is required"})
+                    else:
+                        import advancement_reviews
+                        self.json_response(200, advancement_reviews.advancement_status(ai_id))
+                except ValueError:
+                    self.json_response(400, {"error": "Invalid AI identifier"})
+                except Exception:
+                    self.json_response(503, {"error": "Advancement status is temporarily unavailable"})
         elif path == "/api/admin/coordination/workforce-roles":
             if not self.authorized():
                 self.json_response(401, {"error": "Administrator authentication required"})
@@ -1687,6 +1741,60 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlparse(self.path).path.rstrip("/")
+        if path == "/api/admin/advancement/reviews":
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            if not database.database_url():
+                self.json_response(503, {"error": "Advancement review database is not configured"})
+                return
+            if rate_limited(self.client_address[0], bucket_name="advancement-review", maximum=10):
+                self.json_response(429, {"error": "Advancement review request limit reached"})
+                return
+            payload = self.read_json(20000)
+            if not isinstance(payload, dict):
+                self.json_response(400, {"error": "A structured advancement review request is required"})
+                return
+            action = payload.get("action")
+            actor = self.authenticated_email() or "owner-admin"
+            try:
+                import advancement_reviews
+                if action == "propose":
+                    allowed = {"action", "ai_id", "proposed_rank", "evidence", "period_start", "period_end"}
+                    if set(payload) - allowed:
+                        self.json_response(400, {"error": "Unsupported advancement proposal fields"})
+                        return
+                    result = advancement_reviews.propose_advancement(
+                        ai_id=payload.get("ai_id"),
+                        proposed_rank=payload.get("proposed_rank"),
+                        evidence=payload.get("evidence"),
+                        period_start=payload.get("period_start"),
+                        period_end=payload.get("period_end"),
+                        proposed_by=actor,
+                    )
+                    self.json_response(201, {"review": result, "message": "Promotion proposal recorded; rank remains unchanged pending owner review."})
+                elif action in {"approve", "reject"}:
+                    allowed = {"action", "review_id", "note"}
+                    if set(payload) - allowed:
+                        self.json_response(400, {"error": "Unsupported advancement decision fields"})
+                        return
+                    result = advancement_reviews.decide_review(
+                        review_id=payload.get("review_id"),
+                        decision="approved" if action == "approve" else "rejected",
+                        reviewed_by=actor,
+                        note=payload.get("note"),
+                    )
+                    self.json_response(200, {"decision": result})
+                else:
+                    self.json_response(400, {"error": "action must be propose, approve or reject"})
+            except advancement_reviews.AdvancementReviewError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception:
+                self.json_response(503, {"error": "Advancement review could not be saved"})
+            return
         if path == "/api/admin/knowledge/librarian/request":
             if not self.same_origin_request():
                 self.json_response(403, {"error": "Cross-origin request rejected"})
