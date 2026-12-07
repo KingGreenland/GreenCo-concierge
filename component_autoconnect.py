@@ -15,6 +15,11 @@ import psycopg
 from psycopg.rows import dict_row
 
 RETRY_DELAYS = (0.25, 0.75, 1.5)
+
+
+def _service_id() -> str:
+    value = os.environ.get("GREENCO_INSTANCE_ID") or os.environ.get("GREENCO_SERVICE_ID") or "greenco-local"
+    return value.strip()[:120] or "greenco-local"
 DISCOVERABLE_MODULES = (
     "greenco_conversation_ai", "greenco_reasoning_core", "greenco_conversation_blend",
     "concierge_coordination_ai", "greenco_master_control", "fix_coding_ai",
@@ -48,7 +53,7 @@ class DatabaseReconnectController:
 
     def _event(self, state, fingerprint=None, error_category=None, latency_ms=None):
         return {
-            "service_id": os.environ.get("RENDER_SERVICE_ID", "unknown")[:120],
+            "service_id": _service_id(),
             "component": "matrix_postgresql",
             "state": state,
             "endpoint_fingerprint": fingerprint,
