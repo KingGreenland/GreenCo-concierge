@@ -18,7 +18,11 @@ class KnowledgeMatrixUnitTests(unittest.TestCase):
             matrix._chunk_text("x"*(matrix.MAX_DOCUMENT_CHARS+1))
     def test_url_validation(self):
         self.assertEqual(matrix._url("https://example.gov/rules"),"https://example.gov/rules")
-        for bad in ("file:///etc/passwd","https://user:pass@example.gov/x"):
+        for bad in (
+            "file:///etc/passwd", "http://example.gov/x",
+            "https://user:pass@example.gov/x", "https://example.gov:8443/x",
+            "https://example.gov/x?api_key=secret", "https://[::1",
+        ):
             with self.assertRaises(matrix.KnowledgeMatrixError): matrix._url(bad)
     def test_tokens_remove_common_words(self):
         self.assertEqual(matrix._tokens("How to configure DNS records"),["configure","dns","records"])
