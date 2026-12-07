@@ -1,0 +1,162 @@
+"""Durable, redacted event ledger for GreenCo internal testing and agent operations.
+
+Records are stored in the existing PostgreSQL database. This module never creates
+its own connection string, reads secrets, or performs schema changes. The table is
+created by the normal database.initialize() migration path.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+import uuid
+from typing import Any
+
+_ACTOR = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,79}$")
+_COMPONENT = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,119}$")
+_EVENT_TYPES = frozenset({"test_run", "test_event", "agent_operation", "system_event"})
+_STATUSES = frozenset({"passed", "failed", "blocked", "not_run", "inconclusive", "started", "completed"})
+_SENSITIVE_KEY = re.compile(r"(secret|password|token|credential|authorization|api.?key|private.?key|cookie)", re.I)
+_MAX_DETAILS_BYTES = 8192
+
+
+class LedgerError(ValueError):
+    """Raised when a ledger event is invalid or cannot be safely persisted."""
+
+
+def _clean(value: Any, *, depth: int = 0) -> Any:
+    if depth > 6:
+        return "[depth-limited]"
+    if value is None or isinstance(value, (bool, int, float)):
+        return value
+    if isinstance(value, str):
+        return value[:1000]
+    if isinstance(value, (list, tuple)):
+        return [_clean(item, depth=depth + 1) for item in list(value)[:50]]
+    if isinstance(value, dict):
+        result = {}
+        for key, item in list(value.items())[:100]:
+            name = str(key)[:100]
+            result[name] = "[REDACTED]" if _SENSITIVE_KEY.search(name) else _clean(item, depth=depth + 1)
+        return result
+    return "[unsupported-value]"
+
+
+def record_event(*, event_type: str, actor_id: str, summary: str,
+                 status: str = "completed", run_id: str | None = None,
+                 component_id: str | None = None, code_revision: str | None = None,
+                 environment_id: str | None = None, profile: str | None = None,
+                 details: dict | None = None) -> dict:
+    """Append one redacted event. No update/delete API is exposed."""
+    actor = str(actor_id).strip()
+    if not _ACTOR.fullmatch(actor):
+        raise LedgerError("A valid actor_id is required")
+    if event_type not in _EVENT_TYPES:
+        raise LedgerError("Unsupported ledger event type")
+    if status not in _STATUSES:
+        raise LedgerError("Unsupported ledger status")
+    if component_id is not None and not _COMPONENT.fullmatch(str(component_id)):
+        raise LedgerError("Invalid component identifier")
+    if code_revision is not None and not re.fullmatch(r"[A-Fa-f0-9]{7,64}", str(code_revision)):
+        raise LedgerError("Invalid code revision")
+    if run_id is not None:
+        try:
+            run_id = str(uuid.UUID(str(run_id)))
+        except (ValueError, TypeError, AttributeError) as exc:
+            raise LedgerError("Invalid run identifier") from exc
+
+    safe_details = _clean(details or {})
+    encoded = json.dumps(safe_details, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+    if len(encoded.encode("utf-8")) > _MAX_DETAILS_BYTES:
+        raise LedgerError("Event details exceed the permitted size")
+    digest = hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+    event_id = str(uuid.uuid4())
+
+    # Lazy import avoids coupling the offline static suite to the live database.
+    import database
+    with database.connection() as conn:
+        row = conn.execute(
+            """
+            INSERT INTO greenco_internal_test_events (
+                event_id, run_id, event_type, actor_id, component_id, status,
+                code_revision, environment_id, profile, summary,
+                evidence_sha256, details
+            ) VALUES (
+                %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb
+            )
+            RETURNING id, event_id, run_id, created_at
+            """,
+            (event_id, run_id, event_type, actor, component_id, status,
+             str(code_revision)[:64] if code_revision else None,
+             str(environment_id)[:120] if environment_id else None,
+             str(profile)[:60] if profile else None,
+             str(summary)[:500], digest, encoded),
+        ).fetchone()
+    return {
+        "id": row["id"], "event_id": str(row["event_id"]),
+        "run_id": str(row["run_id"]) if row["run_id"] else None,
+        "created_at": row["created_at"].isoformat(),
+        "evidence_sha256": digest,
+    }
+
+
+def record_test_run(*, actor_id: str, status: str, summary: str,
+                    code_revision: str | None = None,
+                    environment_id: str | None = None,
+                    profile: str = "offline_static_and_synthetic",
+                    details: dict | None = None) -> dict:
+    run_id = str(uuid.uuid4())
+    event = record_event(
+        event_type="test_run", actor_id=actor_id, run_id=run_id,
+        status=status, summary=summary, code_revision=code_revision,
+        environment_id=environment_id, profile=profile, details=details,
+    )
+    return {"run_id": run_id, **event}
+
+
+def record_agent_operation(*, actor_id: str, component_id: str,
+                           summary: str, status: str = "completed",
+                           run_id: str | None = None,
+                           details: dict | None = None) -> dict:
+    return record_event(
+        event_type="agent_operation", actor_id=actor_id,
+        component_id=component_id, summary=summary,
+        status=status, run_id=run_id, details=details,
+    )
+
+
+def list_events(*, actor_id: str | None = None, run_id: str | None = None,
+                limit: int = 100) -> list[dict]:
+    """Read recent ledger rows; bounded and read-only."""
+    limit = max(1, min(int(limit), 500))
+    if actor_id is not None and not _ACTOR.fullmatch(str(actor_id).strip()):
+        raise LedgerError("Invalid actor identifier")
+    if run_id is not None:
+        try:
+            run_id = str(uuid.UUID(str(run_id)))
+        except (ValueError, TypeError, AttributeError) as exc:
+            raise LedgerError("Invalid run identifier") from exc
+    import database
+    clauses, params = [], []
+    if actor_id is not None:
+        clauses.append("actor_id = %s")
+        params.append(str(actor_id).strip())
+    if run_id is not None:
+        clauses.append("run_id = %s")
+        params.append(run_id)
+    where = ("WHERE " + " AND ".join(clauses)) if clauses else ""
+    params.append(limit)
+    with database.connection() as conn:
+        rows = conn.execute(
+            f"""
+            SELECT id, event_id, run_id, event_type, actor_id, component_id,
+                   status, code_revision, environment_id, profile, summary,
+                   evidence_sha256, created_at
+            FROM greenco_internal_test_events
+            {where}
+            ORDER BY created_at DESC, id DESC
+            LIMIT %s
+            """,
+            tuple(params),
+        ).fetchall()
+    return [dict(row) for row in rows]
