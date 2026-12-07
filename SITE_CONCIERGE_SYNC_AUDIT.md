@@ -54,3 +54,14 @@ The imported code and documents were read from the site's `main` branch at the t
 - Pure logic tests added for the site workforce catalog, cross-specialization planner, and clone role adapter.
 - Full clone regression, PostgreSQL integration, CodeQL, and Render runtime checks are pending CI results.
 - No deployment was performed.
+
+
+## Verification update — 2026-12-06
+
+- Exact code/test commit `9ad58f13e131aff0f1a0375bb34c275f26d24847`: compileall passed; 1,141 regression tests passed.
+- Conversation-AI workflow passed.
+- Disposable PostgreSQL coordinator and AI-registry acceptance passed.
+- KJV/knowledge acceptance workflow passed.
+- CodeQL was rerun after an initial cancelled run; final result was still pending at this checkpoint.
+- The Render test service was inspected but not changed. It remains configured to the original clone branch with auto-deploy disabled; this reconciliation branch is not deployed.
+- No production branch, service, database, environment variable, payment provider, or model provider was changed.
