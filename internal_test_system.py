@@ -241,10 +241,23 @@ def run_offline_suite(root):
            "Parsed %d Python source modules; %d syntax/read errors; %d files exceeded the 1 MB limit."
            % (parsed, len(syntax_errors), len(oversized)))
 
+    # The simulator is test-owned code with fake adapters; it does not import
+    # production modules or contact live services.
+    try:
+        import internal_test_simulator
+        simulation = internal_test_simulator.run_contract_suite()
+        for item in simulation["tests"]:
+            record("simulation." + item["test_id"], item["status"] == "passed", item["detail"])
+        simulation_summary = simulation["summary"]
+    except Exception as exc:
+        simulation_summary = {"tests_run": 0, "passed": 0, "failed": 1}
+        record("simulation.contract_suite_completed", False,
+               "Synthetic integration simulator failed safely: " + type(exc).__name__)
+
     failed = sum(item["status"] == "failed" for item in results)
     return {
         "system_version":SYSTEM_VERSION,
-        "suite":"offline_static_and_synthetic",
+        "suite":"offline_static_synthetic_and_integration_simulation",
         "status":"passed" if failed == 0 else "failed",
         "summary":{
             "tests_run":len(results),
@@ -252,6 +265,9 @@ def run_offline_suite(root):
             "failed":failed,
             "source_modules_discovered":len(source_rows),
             "source_modules_parsed":parsed,
+            "simulation_tests_run":simulation_summary["tests_run"],
+            "simulation_tests_passed":simulation_summary["passed"],
+            "simulation_tests_failed":simulation_summary["failed"],
         },
         "tests":results,
         "syntax_errors":syntax_errors[:100],
