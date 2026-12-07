@@ -186,6 +186,7 @@ def record_test_run(*, actor_id: str, status: str, summary: str,
         event_type="test_run", actor_id=actor_id, run_id=run_id,
         status=status, summary=summary, code_revision=code_revision,
         environment_id=environment_id, profile=profile, details=details,
+        initialize_schema=initialize_schema,
     )
     return {"run_id": run_id, **event}
 
