@@ -1399,6 +1399,25 @@ class Handler(BaseHTTPRequestHandler):
                         "error": "Offline test result or durable audit record could not be completed",
                         "error_type": type(exc).__name__,
                     })
+        elif path == "/api/admin/internal-testing/capacity-smoke":
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+            else:
+                try:
+                    import internal_test_scheduler
+                    result = internal_test_scheduler.run_capacity_smoke(
+                        owner_approved=True,
+                        service_id=os.environ.get("RENDER_SERVICE_ID"),
+                        service_name=os.environ.get("RENDER_SERVICE_NAME"),
+                        port=int(os.environ.get("PORT", "10000")),
+                    )
+                    self.json_response(200 if result.get("ledger_status") == "persisted" else 503, result)
+                except Exception as exc:
+                    self.json_response(503, {
+                        "status": "inconclusive",
+                        "error": "Capacity smoke diagnostic is temporarily unavailable",
+                        "error_type": type(exc).__name__,
+                    })
         elif path == "/api/admin/internal-testing/database-read-only":
             if not self.authorized():
                 self.json_response(401, {"error": "Administrator authentication required"})
