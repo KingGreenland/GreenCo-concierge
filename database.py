@@ -415,6 +415,29 @@ SCHEMA_STATEMENTS = (
     )
     """,
     "CREATE INDEX IF NOT EXISTS concierge_coordinator_reservations_active_idx ON concierge_coordinator_workload_reservations (coordinator_id, status)",
+    """
+    CREATE TABLE IF NOT EXISTS greenco_internal_test_events (
+        id BIGSERIAL PRIMARY KEY,
+        event_id UUID NOT NULL UNIQUE,
+        run_id UUID,
+        event_type VARCHAR(24) NOT NULL
+            CHECK (event_type IN ('test_run','test_event','agent_operation','system_event')),
+        actor_id VARCHAR(80) NOT NULL,
+        component_id VARCHAR(120),
+        status VARCHAR(16) NOT NULL
+            CHECK (status IN ('passed','failed','blocked','not_run','inconclusive','started','completed')),
+        code_revision VARCHAR(64),
+        environment_id VARCHAR(120),
+        profile VARCHAR(60),
+        summary VARCHAR(500) NOT NULL,
+        evidence_sha256 CHAR(64) NOT NULL,
+        details JSONB NOT NULL DEFAULT '{}'::jsonb,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+    """,
+    "CREATE INDEX IF NOT EXISTS greenco_internal_test_events_actor_idx ON greenco_internal_test_events (actor_id, created_at DESC)",
+    "CREATE INDEX IF NOT EXISTS greenco_internal_test_events_run_idx ON greenco_internal_test_events (run_id, created_at ASC)",
+    "CREATE INDEX IF NOT EXISTS greenco_internal_test_events_type_idx ON greenco_internal_test_events (event_type, created_at DESC)",
 )
 
 
