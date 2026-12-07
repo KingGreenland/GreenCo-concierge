@@ -35,12 +35,17 @@ def validate_source_url(url: str) -> str:
     """
     if not isinstance(url, str) or len(url) > 2048:
         raise ConnectionCheckerError("Source URL is invalid.")
-    parsed = urlparse(url.strip())
-    if parsed.scheme.lower() not in _ALLOWED_SCHEMES or not parsed.hostname:
+    try:
+        parsed = urlparse(url.strip())
+        hostname = parsed.hostname
+        port = parsed.port
+    except ValueError:
+        raise ConnectionCheckerError("Source URL is malformed.") from None
+    if parsed.scheme.lower() not in _ALLOWED_SCHEMES or not hostname:
         raise ConnectionCheckerError("Only HTTPS source URLs are permitted.")
     if parsed.username or parsed.password:
         raise ConnectionCheckerError("Credentials embedded in source URLs are prohibited.")
-    host = parsed.hostname.rstrip(".").lower()
+    host = hostname.rstrip(".").lower()
     if host == "localhost" or host.endswith(".localhost") or host.endswith(".local"):
         raise ConnectionCheckerError("Local network destinations are prohibited.")
     try:
@@ -49,7 +54,7 @@ def validate_source_url(url: str) -> str:
         address = None
     if address is not None and (not address.is_global):
         raise ConnectionCheckerError("Non-public IP destinations are prohibited.")
-    if parsed.port not in (None, 443):
+    if port not in (None, 443):
         raise ConnectionCheckerError("Only the standard HTTPS port is permitted.")
     return url.strip()
 
