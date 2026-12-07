@@ -119,10 +119,36 @@ def ingest_document(source_id,content,*,title=None,language_code="en",metadata=N
     if not isinstance(metadata or {},dict): raise KnowledgeMatrixError("metadata must be an object.")
     digest=hashlib.sha256(content.encode()).hexdigest(); chunks=_chunk_text(content); ensure_schema()
     with database.connection() as c:
-        source=c.execute("SELECT source_id,title,license_status,review_status FROM knowledge_sources WHERE source_id=%s::uuid",(source_id,)).fetchone()
+        source=c.execute(
+            "SELECT source_id,title,canonical_url,source_type,license_status,review_status,metadata "
+            "FROM knowledge_sources WHERE source_id=%s::uuid",
+            (source_id,),
+        ).fetchone()
         if not source: raise KnowledgeMatrixError("Source was not found.")
         if source["review_status"]!="approved": raise KnowledgeMatrixError("Source must be approved before ingestion.")
-        if source["license_status"] not in {"approved_storage","public_domain","internal"}: raise KnowledgeMatrixError("Source license does not permit content storage.")
+        if source["license_status"] not in {"approved_storage","public_domain","internal"}:
+            raise KnowledgeMatrixError("Source license does not permit content storage.")
+        if source.get("source_type") == "internal_repository":
+            if source["license_status"] != "internal":
+                raise KnowledgeMatrixError("Internal repository sources must retain the internal license classification.")
+        else:
+            source_metadata = source.get("metadata") or {}
+            admission = source_metadata.get("admission") if isinstance(source_metadata, dict) else None
+            if not isinstance(admission, dict):
+                raise KnowledgeMatrixError("External source requires stored scanner, rights and human-approval evidence.")
+            if (
+                admission.get("decision") != "GOOD_TO_FILE"
+                or admission.get("sha256") != digest
+                or admission.get("canonical_url") != source["canonical_url"]
+                or admission.get("license_status") != source["license_status"]
+                or not isinstance(admission.get("scanner_version"), str)
+                or not admission.get("scanner_version").strip()
+                or not isinstance(admission.get("approved_by"), str)
+                or not admission.get("approved_by").strip()
+                or not isinstance(admission.get("approval_ref"), str)
+                or not admission.get("approval_ref").strip()
+            ):
+                raise KnowledgeMatrixError("External source admission evidence is missing or does not match this content version.")
         # Preserve prior versions for audit, but keep only the latest content for
         # this source active in retrieval. Re-ingesting a previous hash reactivates it.
         c.execute(
@@ -189,6 +215,7 @@ def search(query,*,limit=5,jurisdiction_code=None):
 SELECT c.chunk_id::text AS chunk_id,c.chunk_text,d.title,s.source_id::text AS source_id,s.canonical_url,s.publisher,s.authority_level,s.jurisdiction_code,s.version_label,s.retrieved_at
 FROM knowledge_chunks c JOIN knowledge_documents d ON d.document_id=c.document_id JOIN knowledge_sources s ON s.source_id=d.source_id
 WHERE d.document_status='active' AND s.review_status='approved'
+AND s.license_status IN ('approved_storage','public_domain','internal')
 AND (s.jurisdiction_code IS NULL OR %s::text IS NULL OR s.jurisdiction_code='GLOBAL' OR s.jurisdiction_code IN (SELECT code FROM jurisdiction_scope))
 AND to_tsvector('english',c.chunk_text) @@ plainto_tsquery('english',%s)
 ORDER BY CASE s.authority_level WHEN 'primary' THEN 1 WHEN 'official_guidance' THEN 2 WHEN 'standards' THEN 3 WHEN 'secondary' THEN 4 WHEN 'community' THEN 5 ELSE 6 END,s.retrieved_at DESC LIMIT 500""",(jurisdiction_code,jurisdiction_code,query)).fetchall()
