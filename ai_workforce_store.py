@@ -93,6 +93,10 @@ def register_worker(worker_id: str, role_id: str, lifecycle_status: str = "regis
             """,
             (worker_id, table_key),
         ).fetchone()
+        conn.execute(
+            "UPDATE ai_floor_registry SET floor_status = 'registered', updated_at = NOW() WHERE floor_id = %s AND floor_status = 'planned'",
+            (role["floor_id"],),
+        )
         result = dict(row)
         result["work_table"] = dict(work_table)
         return result
@@ -138,6 +142,14 @@ def record_heartbeat(worker_id: str, runtime_instance_id: str, worker_version: s
             WHERE worker_id = %s
             """,
             (runtime_instance_id, worker_version, worker_id),
+        )
+        conn.execute(
+            """
+            UPDATE ai_floor_registry
+            SET floor_status = 'active', updated_at = NOW()
+            WHERE floor_id = (SELECT floor_id FROM ai_worker_registry WHERE worker_id = %s)
+            """,
+            (worker_id,),
         )
         return dict(row)
 
@@ -387,9 +399,9 @@ def list_matrix_entries(project_ref: str | None = None, source_worker_id: str | 
                    project_ref, entry_type, summary, artifact_ref, evidence_refs,
                    visibility_scope, created_at
             FROM ai_information_matrix_entries
-            WHERE (%s IS NULL OR project_ref = %s)
-              AND (%s IS NULL OR source_worker_id = %s)
-              AND (%s IS NULL OR entry_type = %s)
+            WHERE (%s::varchar IS NULL OR project_ref = %s)
+              AND (%s::varchar IS NULL OR source_worker_id = %s)
+              AND (%s::varchar IS NULL OR entry_type = %s)
             ORDER BY created_at DESC
             LIMIT %s
             """,
