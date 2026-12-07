@@ -1009,3 +1009,11 @@ This section supersedes any older status statements elsewhere in this document t
 - Added regression tests for adjacent-build propagation, zero upfront creation fee, 500-basis-point policy, and disabled collection in both planning and source-generation result contracts.
 - These fields describe policy and workflow gates; they do not activate Stripe, billing, webhooks, payouts, model usage, code execution or deployment.
 - Code checkpoint for this extension: `e74e2086b11f08a1a4f630f2e724bd52e794f677`. Exact-head CI and test deployment verification are pending.
+
+
+### 2026-12-07 — Wire program-build policy into the customer generation endpoint
+- The authenticated `POST /api/programs/generate` endpoint now returns the adjacent-build contract and commercial terms alongside the stored source artifact.
+- Added route-level regression assertions that generated artifacts expose the adjacent-build rule, zero customer upfront creation fee, 500-basis-point eligible-revenue participation, and disabled collection state.
+- Generation still checks durable database initialization before any external model call, requires administrator authentication and rate limiting, and stores artifacts owner-scoped. Execution remains separately approval-gated; deployment remains disabled.
+- The policy metadata does not enable payment processing, billing, webhooks, payouts or provider usage. Model usage still requires the explicit per-request provider-processing and cost approvals and the server-side enablement gate.
+- Latest code checkpoint for this endpoint integration: `a6f25acd36de20dc14744ec0891697ecd89e1780`. Exact-head CI and test deployment verification are pending.
