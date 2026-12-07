@@ -4,6 +4,7 @@ from greenco_language_intelligence import (
     InMemoryLanguageRepository, LanguageService, LanguageServiceError,
 )
 
+# Provenance fixtures use explicit references; production validation remains strict.
 class LanguageServiceTests(unittest.TestCase):
     def setUp(self):
         self.repo = InMemoryLanguageRepository()
