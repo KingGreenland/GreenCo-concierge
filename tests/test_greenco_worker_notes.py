@@ -20,6 +20,20 @@ class WorkerNoteUnitTests(unittest.TestCase):
                 domain="engineering", summary="started",
             )
 
+    def test_note_redacts_secrets_and_personal_identifiers(self):
+        note = greenco_worker_notes.normalize_note(
+            work_order_id=str(uuid.uuid4()), worker_id="worker-1",
+            event_type="completed", domain="engineering",
+            summary="Completed; token=hidden contact person@example.test",
+            evidence_ref="report: password=hidden",
+            details={"api_key": "hidden", "contact": "person@example.test"},
+        )
+        self.assertNotIn("hidden", note["summary"])
+        self.assertNotIn("person@example.test", note["summary"])
+        self.assertNotIn("hidden", note["evidence_ref"])
+        self.assertEqual(note["details"]["api_key"], "[REDACTED]")
+        self.assertNotIn("person@example.test", note["details"]["contact"])
+
     def test_note_does_not_invent_specialist_identity(self):
         note = greenco_worker_notes.normalize_note(
             work_order_id=str(uuid.uuid4()), worker_id="coordinator-instance",

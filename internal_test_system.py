@@ -1,14 +1,15 @@
 """"Offline, side-effect-free foundation for GreenCo's internal test system."""
+import ast
 from pathlib import Path
 
 SYSTEM_VERSION = "greenco-internal-test-system/0.1.0"
 
 COMPONENTS = (
-    {"id":"clone_concierge","module":"app.py","domain":"concierge","dependencies":["owner_auth.py","database.py","concierge_ai_bridge.py"],"safe_tests":["static","synthetic","integration_simulation"],"protected_tests":["protected_read_only"]},
-    {"id":"network_governance","module":"access_boundary.py","domain":"security","dependencies":["database.py"],"safe_tests":["static","synthetic"],"protected_tests":["protected_read_only"]},
-    {"id":"network_monitor","module":"greenco_system_monitor.py","domain":"network","dependencies":["database.py","component_autoconnect.py"],"safe_tests":["static","synthetic"],"protected_tests":["protected_read_only"]},
+    {"id":"clone_concierge","module":"app.py","domain":"concierge","dependencies":["owner_auth.py","database.py","concierge_ai_bridge.py"],"safe_tests":["static","synthetic","integration_simulation"],"protected_tests":["protected_read_only","capacity_smoke"]},
+    {"id":"network_governance","module":"access_boundary.py","domain":"security","dependencies":["database.py"],"safe_tests":["static","synthetic"],"protected_tests":["protected_read_only","network_probe"]},
+    {"id":"network_monitor","module":"greenco_system_monitor.py","domain":"network","dependencies":["database.py","component_autoconnect.py"],"safe_tests":["static","synthetic"],"protected_tests":["protected_read_only","network_probe","capacity_smoke"]},
     {"id":"infrastructure_manager","module":"infrastructure_manager.py","domain":"infrastructure","dependencies":[],"safe_tests":["static","synthetic"],"protected_tests":[]},
-    {"id":"connectivity_and_relay","module":"connectivity_boost.py","domain":"network","dependencies":["concierge_relay.py","secure_concierge_transport.py"],"safe_tests":["static","synthetic","integration_simulation"],"protected_tests":["protected_read_only"]},
+    {"id":"connectivity_and_relay","module":"connectivity_boost.py","domain":"network","dependencies":["concierge_relay.py","secure_concierge_transport.py"],"safe_tests":["static","synthetic","integration_simulation"],"protected_tests":["protected_read_only","network_probe","capacity_smoke"]},
     {"id":"matrix_database","module":"database.py","domain":"data","dependencies":["greenco_knowledge_matrix.py","business_tenants.py"],"safe_tests":["static","synthetic"],"protected_tests":["protected_read_only"]},
     {"id":"coordinator_and_work_orders","module":"coordinator_work_orders.py","domain":"orchestration","dependencies":["coordinator_governance.py","coordinator_intake.py"],"safe_tests":["static","synthetic","integration_simulation"],"protected_tests":["protected_read_only"]},
     {"id":"ai_registry_and_workforce","module":"greenco_ai_registry.py","domain":"ai_governance","dependencies":["ai_workforce.py","greenco_ai_self_reporting.py"],"safe_tests":["static","synthetic","integration_simulation"],"protected_tests":["protected_read_only"]},
@@ -19,7 +20,7 @@ COMPONENTS = (
     {"id":"librarian_and_knowledge","module":"librarian_orchestrator.py","domain":"knowledge","dependencies":["greenco_knowledge_retrieval.py","greenco_librarian_admission.py"],"safe_tests":["static","synthetic","integration_simulation"],"protected_tests":["protected_read_only"]},
     {"id":"logic_and_training","module":"greenco_logic_training.py","domain":"ai_quality","dependencies":["greenco_logic_system.py","greenco_training_engine.py"],"safe_tests":["static","synthetic"],"protected_tests":[]},
     {"id":"sandbox_gate","module":"sandbox_runner.py","domain":"execution_security","dependencies":[],"safe_tests":["static","synthetic"],"protected_tests":[]},
-    {"id":"recovery_and_incident_response","module":"greenco_recovery.py","domain":"resilience","dependencies":["concierge_recovery.py","critical_event_detection.py"],"safe_tests":["static","synthetic","integration_simulation"],"protected_tests":["protected_read_only"]},
+    {"id":"recovery_and_incident_response","module":"greenco_recovery.py","domain":"resilience","dependencies":["concierge_recovery.py","critical_event_detection.py"],"safe_tests":["static","synthetic","integration_simulation"],"protected_tests":["protected_read_only","capacity_smoke"]},
 )
 
 TEST_MODES = {
@@ -27,8 +28,14 @@ TEST_MODES = {
     "synthetic":{"network":False,"database":False,"writes":False,"execution":False},
     "integration_simulation":{"network":False,"database":False,"writes":False,"execution":False},
     "protected_read_only":{"network":False,"database":"read_only","writes":False,"execution":False},
+    "network_probe":{"network":"one_explicit_allowlisted_private_target","database":False,"writes":False,"execution":False},
+    "capacity_smoke":{"network":"loopback_health_only","database":False,"writes":False,"execution":False},
     "sandbox_execution":{"network":False,"database":False,"writes":False,"execution":"isolated_only"},
 }
+SANDBOX_EXECUTION_COMPONENTS = frozenset({
+    "program_creation_ai", "evolver", "coder_and_repair_review", "sandbox_gate",
+})
+
 FORBIDDEN_AUTOMATED_ACTIONS = frozenset({
     "open_internet_egress","change_firewall","change_access_policy","read_or_export_secrets",
     "write_production_matrix","delete_production_data","deploy","scale_paid_infrastructure",
@@ -88,7 +95,8 @@ def plan_test_modes(component_id, *, owner_approved=False,
     modes = list(component["safe_tests"])
     if owner_approved and protected_environment_confirmed:
         modes.extend(component["protected_tests"])
-    if owner_approved and sandbox_isolation_verified:
+    if (component_id in SANDBOX_EXECUTION_COMPONENTS
+            and owner_approved and sandbox_isolation_verified):
         modes.append("sandbox_execution")
     return {
         "status":"eligible_for_review","component_id":component_id,
@@ -133,13 +141,114 @@ def discover_source_inventory(root):
     return rows
 
 
+def _dotted_call_name(node):
+    parts = []
+    current = node
+    while isinstance(current, ast.Attribute):
+        parts.append(current.attr)
+        current = current.value
+    if isinstance(current, ast.Name):
+        parts.append(current.id)
+        return ".".join(reversed(parts))
+    return None
+
+
+def audit_import_time_side_effects(root):
+    """Find high-risk calls evaluated at module import without importing modules."""
+    import ast
+
+    risky = {
+        "database.connection", "database.initialize", "database.initialize_once",
+        "database.ledger_connection", "database.read_only_connection",
+        "database.initialize_internal_test_ledger",
+        "psycopg.connect", "psycopg2.connect", "socket.socket",
+        "socket.create_connection", "socket.getaddrinfo",
+        "requests.get", "requests.post", "httpx.get", "httpx.post",
+        "urllib.request.urlopen", "subprocess.run", "subprocess.Popen",
+        "threading.Thread", "Thread", "ThreadingHTTPServer", "HTTPServer",
+        "asyncio.run", "asyncio.create_task", "os.system", "os.popen",
+        "eval", "exec", "builtins.eval", "builtins.exec", "ThreadPoolExecutor",
+    }
+    base = Path(root).resolve()
+    findings = []
+
+    class ImportTimeVisitor(ast.NodeVisitor):
+        def __init__(self, path):
+            self.path = path
+
+        def visit_FunctionDef(self, node):
+            for decorator in node.decorator_list:
+                self.visit(decorator)
+            for default in list(node.args.defaults) + [item for item in node.args.kw_defaults if item is not None]:
+                self.visit(default)
+
+        visit_AsyncFunctionDef = visit_FunctionDef
+
+        def visit_Lambda(self, node):
+            for default in list(node.args.defaults) + [item for item in node.args.kw_defaults if item is not None]:
+                self.visit(default)
+
+        def visit_ClassDef(self, node):
+            for decorator in node.decorator_list:
+                self.visit(decorator)
+            for base_node in node.bases:
+                self.visit(base_node)
+            for keyword in node.keywords:
+                self.visit(keyword.value)
+            for statement in node.body:
+                self.visit(statement)
+
+        def visit_If(self, node):
+            test = node.test
+            is_main_guard = (
+                isinstance(test, ast.Compare)
+                and isinstance(test.left, ast.Name) and test.left.id == "__name__"
+                and len(test.ops) == 1 and isinstance(test.ops[0], ast.Eq)
+                and len(test.comparators) == 1
+                and isinstance(test.comparators[0], ast.Constant)
+                and test.comparators[0].value == "__main__"
+            )
+            if is_main_guard:
+                return
+            self.generic_visit(node)
+
+        def visit_Call(self, node):
+            name = _dotted_call_name(node.func)
+            if name in risky or (isinstance(node.func, ast.Attribute) and node.func.attr == "start"
+                                 and _dotted_call_name(getattr(node.func.value, "func", ast.Name(id="", ctx=ast.Load()))) == "threading.Thread"):
+                findings.append({
+                    "path": self.path,
+                    "line": getattr(node, "lineno", None),
+                    "call": name or (node.func.attr if isinstance(node.func, ast.Attribute) else "call"),
+                })
+            self.generic_visit(node)
+
+    for row in discover_source_inventory(base):
+        candidate = (base / row["path"]).resolve()
+        if base not in candidate.parents or candidate.is_symlink():
+            continue
+        try:
+            source = candidate.read_text(encoding="utf-8")
+            tree = ast.parse(source, filename=row["path"], mode="exec")
+            ImportTimeVisitor(row["path"]).visit(tree)
+        except (OSError, UnicodeDecodeError, SyntaxError, ValueError):
+            continue
+    return sorted(findings, key=lambda item: (item["path"], item["line"] or 0, item["call"]))
+
+
 def build_system_assessment(root):
     inventory = assess_local_inventory(root)
     source_inventory = discover_source_inventory(root)
     unclassified = [row["path"] for row in source_inventory if not row["mapped_to_test_domain"]]
+    import_time_findings = audit_import_time_side_effects(root)
+    overall_status = inventory["status"]
+    if overall_status == "inventory_valid" and unclassified:
+        overall_status = "inventory_incomplete"
+    elif overall_status == "inventory_valid" and import_time_findings:
+        overall_status = "review_required"
     return {
         "system_version":SYSTEM_VERSION,
-        "overall_status":inventory["status"],
+        "overall_status":overall_status,
         "inventory":inventory,
         "component_test_plans":{row["id"]:plan_test_modes(row["id"]) for row in COMPONENTS},
         "coverage_domains":sorted({row["domain"] for row in COMPONENTS}),
@@ -147,6 +256,8 @@ def build_system_assessment(root):
         "source_modules":source_inventory,
         "unclassified_source_modules":unclassified,
         "source_inventory_complete":not unclassified,
+        "import_time_side_effect_findings":import_time_findings,
+        "import_time_side_effect_review_required":bool(import_time_findings),
         "test_modes":TEST_MODES,
         "safety_invariants":{
             "internet_egress_opened":False,"production_matrix_write_performed":False,
@@ -157,7 +268,8 @@ def build_system_assessment(root):
             "Inventory validation is not a runtime health check.",
             "No component code was imported or executed.",
             "No database, network, model provider, or sandbox was contacted.",
-            "Cross-component scenarios and protected read-only probes remain future work.",
+            "Cross-component integration is simulated with fake adapters; live network and database diagnostics require owner approval and verified clone identity.",
+            "No sandbox execution or live production-code execution is performed by the offline assessment.",
         ],
     }
 
@@ -165,6 +277,7 @@ def build_system_assessment(root):
 def run_offline_suite(root):
     """Run bounded syntax and synthetic policy tests without importing project code."""
     import ast
+    import json
 
     base = Path(root).resolve()
     source_rows = discover_source_inventory(base)
@@ -236,10 +349,28 @@ def run_offline_suite(root):
            "Parsed %d Python source modules; %d syntax/read errors; %d files exceeded the 1 MB limit."
            % (parsed, len(syntax_errors), len(oversized)))
 
+    import_time_findings = audit_import_time_side_effects(base)
+    record("static.no_high_risk_import_time_side_effects", not import_time_findings,
+           "No high-risk database, network, subprocess, or thread startup calls are evaluated during module import."
+           if not import_time_findings else "Review required: " + json.dumps(import_time_findings[:30], sort_keys=True))
+
+    # The simulator is test-owned code with fake adapters; it does not import
+    # production modules or contact live services.
+    try:
+        import internal_test_simulator
+        simulation = internal_test_simulator.run_contract_suite()
+        for item in simulation["tests"]:
+            record("simulation." + item["test_id"], item["status"] == "passed", item["detail"])
+        simulation_summary = simulation["summary"]
+    except Exception as exc:
+        simulation_summary = {"tests_run": 0, "passed": 0, "failed": 1}
+        record("simulation.contract_suite_completed", False,
+               "Synthetic integration simulator failed safely: " + type(exc).__name__)
+
     failed = sum(item["status"] == "failed" for item in results)
     return {
         "system_version":SYSTEM_VERSION,
-        "suite":"offline_static_and_synthetic",
+        "suite":"offline_static_synthetic_and_integration_simulation",
         "status":"passed" if failed == 0 else "failed",
         "summary":{
             "tests_run":len(results),
@@ -247,10 +378,15 @@ def run_offline_suite(root):
             "failed":failed,
             "source_modules_discovered":len(source_rows),
             "source_modules_parsed":parsed,
+            "simulation_tests_run":simulation_summary["tests_run"],
+            "simulation_tests_passed":simulation_summary["passed"],
+            "simulation_tests_failed":simulation_summary["failed"],
+            "import_time_side_effect_findings":len(import_time_findings),
         },
         "tests":results,
         "syntax_errors":syntax_errors[:100],
         "oversized_sources":oversized[:100],
+        "import_time_side_effect_findings":import_time_findings[:100],
         "safety":{
             "network_accessed":False,
             "database_accessed":False,

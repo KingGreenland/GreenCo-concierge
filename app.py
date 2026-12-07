@@ -1,3 +1,8 @@
+if __name__ == "__main__":
+    from greenco_bootstrap import run as _run_early_bootstrap
+    _run_early_bootstrap()
+    raise SystemExit(0)
+
 import asyncio
 import base64
 import hmac
@@ -6,6 +11,7 @@ import json
 import os
 import re
 import ssl
+import sys
 import threading
 import time
 import uuid
@@ -65,6 +71,32 @@ import coordinator_auto_start
 import coordinator_intake
 import concierge_ai_bridge
 import program_evolution_ai
+import internal_test_access
+# The Evolver has its own lifecycle entry point (not the generic self_report hook).
+program_evolution_ai.internal_test_access = internal_test_access
+
+_SHARED_TEST_BOUND_MODULES = []
+
+
+def _bind_shared_internal_test_access():
+    """Attach the common read-only testing interface to every loaded GreenCo module."""
+    global _SHARED_TEST_BOUND_MODULES
+    repository_root = os.path.realpath(os.path.dirname(__file__))
+    bound_modules = []
+    for module in tuple(sys.modules.values()):
+        module_path = getattr(module, "__file__", None)
+        if not module_path or getattr(module, "__name__", "") == "__main__":
+            continue
+        try:
+            if os.path.dirname(os.path.realpath(module_path)) == repository_root:
+                setattr(module, "internal_test_access", internal_test_access)
+                bound_modules.append(getattr(module, "__name__", "unknown_module"))
+        except (OSError, TypeError, ValueError):
+            continue
+    _SHARED_TEST_BOUND_MODULES = sorted(set(bound_modules))
+
+
+_bind_shared_internal_test_access()
 from dataclasses import asdict
 from program_creation_ai import (
     ProgramRequestError, ProgramSafetyBlock, build_program_request, create_program_plan,
@@ -178,7 +210,25 @@ def register_runtime_ai_status():
         for module_name, ai_id in component_modules:
             try:
                 module = __import__(module_name)
+                # Give every loaded active specialist the same shared, read-only test interface.
+                # Agent identity is attribution only; this does not grant privileged access.
+                module.internal_test_access = internal_test_access
                 module.self_report()
+                try:
+                    internal_test_access.record_agent_operation(
+                        ai_id, module_name,
+                        "Agent loaded and shared internal testing access bound",
+                        status="completed",
+                        details={"lifecycle_event": "startup_registration",
+                                 "service_id": _presence_service_id},
+                    )
+                except Exception as log_error:
+                    # Startup must remain available, but the missing durable log is visible.
+                    print(
+                        "GreenCo agent operating log unavailable for %s: %s"
+                        % (ai_id, type(log_error).__name__),
+                        flush=True,
+                    )
                 _registered_ai = greenco_ai_registry.get_ai(ai_id)
                 if _registered_ai:
                     _status = _registered_ai.get("current_status") or {}
@@ -449,6 +499,14 @@ def start_program_sandbox_job(run_id, owner_email, artifact_id, source_text):
     )
     thread.start()
 
+
+
+def is_loopback_client_address(client_address):
+    import ipaddress
+    try:
+        return ipaddress.ip_address(client_address[0]).is_loopback
+    except (ValueError, TypeError, IndexError):
+        return False
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -1335,13 +1393,101 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(401, {"error": "Administrator authentication required"})
             else:
                 try:
-                    import internal_test_system
-                    report = internal_test_system.run_offline_suite(ROOT)
-                    self.json_response(200, report)
+                    import internal_test_scheduler
+                    report = internal_test_scheduler.run_scheduled_suite(
+                        ROOT, actor_id="greenco-admin",
+                    )
+                    if report.get("ledger_status") != "persisted":
+                        self.json_response(503, report)
+                    else:
+                        self.json_response(200, report)
                 except Exception as exc:
                     self.json_response(503, {
                         "status": "inconclusive",
-                        "error": "Offline internal test suite could not complete",
+                        "error": "Offline test result or durable audit record could not be completed",
+                        "error_type": type(exc).__name__,
+                    })
+        elif path == "/api/admin/internal-testing/capacity-smoke":
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+            else:
+                try:
+                    import internal_test_scheduler
+                    result = internal_test_scheduler.run_capacity_smoke(
+                        owner_approved=True,
+                        service_id=os.environ.get("RENDER_SERVICE_ID"),
+                        service_name=os.environ.get("RENDER_SERVICE_NAME"),
+                        port=int(os.environ.get("PORT", "10000")),
+                    )
+                    self.json_response(200 if result.get("ledger_status") == "persisted" else 503, result)
+                except Exception as exc:
+                    self.json_response(503, {
+                        "status": "inconclusive",
+                        "error": "Capacity smoke diagnostic is temporarily unavailable",
+                        "error_type": type(exc).__name__,
+                    })
+        elif path == "/api/admin/internal-testing/database-read-only":
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+            else:
+                try:
+                    import internal_test_scheduler
+                    result = internal_test_scheduler.run_database_read_only_acceptance(
+                        owner_approved=True,
+                        service_id=os.environ.get("RENDER_SERVICE_ID"),
+                        service_name=os.environ.get("RENDER_SERVICE_NAME"),
+                    )
+                    self.json_response(200 if result.get("ledger_status") == "persisted" else 503, result)
+                except Exception as exc:
+                    self.json_response(503, {
+                        "status": "inconclusive",
+                        "error": "Read-only database diagnostic is temporarily unavailable",
+                        "error_type": type(exc).__name__,
+                    })
+        elif path == "/api/admin/internal-testing/network-probe":
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+            else:
+                try:
+                    query = parse_qs(urlparse(self.path).query)
+                    host = (query.get("host") or [None])[0]
+                    port = int((query.get("port") or [""])[0])
+                    if not host:
+                        raise ValueError("host is required")
+                    import internal_test_scheduler
+                    result = internal_test_scheduler.run_network_probe(
+                        host, port, owner_approved=True,
+                        service_id=os.environ.get("RENDER_SERVICE_ID"),
+                        service_name=os.environ.get("RENDER_SERVICE_NAME"),
+                    )
+                    self.json_response(200 if result.get("ledger_status") == "persisted" else 503, result)
+                except (ValueError, TypeError):
+                    self.json_response(400, {"error": "A valid explicit host and port are required"})
+                except Exception as exc:
+                    self.json_response(503, {
+                        "status": "inconclusive",
+                        "error": "Network diagnostic is temporarily unavailable",
+                        "error_type": type(exc).__name__,
+                    })
+        elif path == "/api/admin/internal-testing/events":
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+            elif not database.database_url():
+                self.json_response(503, {"error": "Durable internal testing ledger is not configured"})
+            else:
+                try:
+                    import internal_test_ledger
+                    query = parse_qs(urlparse(self.path).query)
+                    actor_id = (query.get("actor_id") or [None])[0]
+                    limit_raw = (query.get("limit") or ["100"])[0]
+                    limit = int(limit_raw)
+                    events = internal_test_ledger.list_events(actor_id=actor_id, limit=limit)
+                    self.json_response(200, {"events": events, "count": len(events), "access": "read_only"})
+                except (ValueError, TypeError):
+                    self.json_response(400, {"error": "Invalid ledger query"})
+                except Exception as exc:
+                    self.json_response(503, {
+                        "error": "Internal testing ledger is temporarily unavailable",
                         "error_type": type(exc).__name__,
                     })
         elif path == "/api/admin/participation-products":
@@ -1750,6 +1896,17 @@ class Handler(BaseHTTPRequestHandler):
             self.json_response(200, {"service": "greenmail", "address_domain": "greenmail.com", "address_format": "username@greenmail.com", "providers": email_service.provider_status(), "send_policy": "member_recipient_grant_and_explicit_send_and_cost_confirmation", "mailbox_access": False})
         elif path == "/api/games/platforms":
             self.json_response(200, game_platforms.list_platforms())
+        elif path == "/_internal/bootstrap-health":
+            _loopback = is_loopback_client_address(self.client_address)
+            if not _loopback:
+                self.json_response(404, {"error": "Not found"})
+            else:
+                self.json_response(200, {
+                    "status": "listener_alive",
+                    "database_probed": False,
+                    "external_network_used": False,
+                    "side_effects": False,
+                })
         elif path in ("/health", "/api/status"):
             registry_write_ready = report_deployment_health() if path == "/health" else None
             storage_ready = intake_enabled()
@@ -4758,74 +4915,114 @@ def start_program_evolution_ai_background():
     """Initialize the opt-in development Evolver without blocking HTTP port binding."""
     try:
         evolution_start = program_evolution_ai.start()
+        try:
+            internal_test_access.record_agent_operation(
+                "greenco-program-evolution-ai", "program_evolution_ai",
+                "Evolver background lifecycle started", status="completed",
+                details={"lifecycle_event": "startup", "service_id": os.environ.get("RENDER_SERVICE_ID") or "local"},
+            )
+        except Exception as log_error:
+            print("GreenCo Evolver operating log unavailable: " + type(log_error).__name__, flush=True)
         print("Program Evolution AI background startup: " + json.dumps(evolution_start, default=str), flush=True)
     except Exception as exc:
         print("Program Evolution AI background startup failed: " + type(exc).__name__, flush=True)
 
 
-if __name__ == "__main__":
-    # Bind the HTTP listener before database, registry, and worker initialization.
-    # Render health checks can reach /health while optional startup tasks run.
-    port = int(os.environ.get("PORT", "10000"))
-    server = ThreadingHTTPServer(("0.0.0.0", port), Handler)
-    print("GreenCo Concierge v%s listening on port %s" % (VERSION, port), flush=True)
+def start_internal_test_scheduler():
+    _service_id = os.environ.get("RENDER_SERVICE_ID", "").strip()
+    _service_name = os.environ.get("RENDER_SERVICE_NAME", "").strip()
+    _test_service = (
+        _service_id == "srv-dc9j8jou01pc73a9sa10"
+        if _service_id else _service_name == "greenco-concierge-evolution-test"
+    )
+    if not _test_service or os.environ.get("GREENCO_INTERNAL_TESTING_ENABLED", "true").strip().lower() != "true":
+        return {"started": False, "status": "disabled_or_not_test_clone"}
+    try:
+        import internal_test_scheduler
+        _test_interval = int(os.environ.get("GREENCO_INTERNAL_TEST_INTERVAL_SECONDS", "21600"))
+        state = internal_test_scheduler.start_background_scheduler(
+            ROOT, interval_seconds=_test_interval, initial_delay_seconds=30,
+        )
+        print("GreenCo internal test scheduler: " + json.dumps(state), flush=True)
+        return state
+    except Exception as exc:
+        print("GreenCo internal test scheduler unavailable: " + type(exc).__name__, flush=True)
+        return {"started": False, "status": "unavailable", "error_type": type(exc).__name__}
 
-    def initialize_runtime():
+
+def initialize_runtime():
+    """Start non-HTTP services only after the bootstrap listener is already bound."""
+    try:
+        import internal_test_ledger
+        _system_log_result = internal_test_ledger.record_system_startup_events(
+            _SHARED_TEST_BOUND_MODULES,
+            service_id=os.environ.get("RENDER_SERVICE_ID") or os.environ.get("RENDER_SERVICE_NAME") or "greenco-local",
+            code_revision=os.environ.get("RENDER_GIT_COMMIT"),
+        )
+        print("GreenCo system operating logs initialized: %s modules" % _system_log_result["recorded"], flush=True)
+    except Exception as _system_log_error:
+        print("GreenCo system operating logs unavailable: " + type(_system_log_error).__name__, flush=True)
+    start_internal_test_scheduler()
+    try:
         print("GreenCo component auto-connect controller: " + json.dumps(component_autoconnect.start_background_recovery()), flush=True)
+    except Exception as exc:
+        print("GreenCo component auto-connect startup deferred: " + type(exc).__name__, flush=True)
+    try:
         register_runtime_ai_status()
+    except Exception as exc:
+        print("GreenCo AI registration startup deferred: " + type(exc).__name__, flush=True)
+    try:
+        import greenco_ai_registry
+        _presence_service_id = os.environ.get("RENDER_SERVICE_ID") or os.environ.get("RENDER_SERVICE_NAME") or "greenco-local"
+        greenco_ai_registry.start_presence_heartbeat(
+            "greenco-master-concierge",
+            service_id=_presence_service_id,
+            current_location="app.py / Master Concierge runtime",
+            capabilities=["user_conversation", "request_intake", "master_control", "coordination_fallback"],
+            interval_seconds=120,
+            activity_provider=lambda: {
+                "current_activity": "Master Concierge process online; coordinator worker "
+                    + ("enabled" if _COORDINATOR_WORKER_ENABLED.is_set() else "waiting for authorization"),
+                "active_work_order_id": coordinator_work_orders.active_work_order_for_ai("greenco-master-concierge") or "none",
+                "availability": "available",
+                "evolution_state": "stable",
+            },
+        )
         try:
-            import greenco_ai_registry
-            _presence_service_id = os.environ.get("RENDER_SERVICE_ID") or os.environ.get("RENDER_SERVICE_NAME") or "greenco-local"
-            greenco_ai_registry.start_presence_heartbeat(
-                "greenco-master-concierge",
-                service_id=_presence_service_id,
-                current_location="app.py / Master Concierge runtime",
-                capabilities=["user_conversation", "request_intake", "master_control", "coordination_fallback"],
-                interval_seconds=120,
-                activity_provider=lambda: {
-                    "current_activity": "Master Concierge process online; coordinator worker "
-                        + ("enabled" if _COORDINATOR_WORKER_ENABLED.is_set() else "waiting for authorization"),
-                    "active_work_order_id": coordinator_work_orders.active_work_order_for_ai("greenco-master-concierge") or "none",
-                    "availability": "available",
-                    "evolution_state": "stable",
-                },
+            internal_test_access.record_agent_operation(
+                "greenco-master-concierge", "clone_concierge",
+                "Master Concierge runtime presence initialized", status="completed",
+                details={"lifecycle_event": "startup", "service_id": _presence_service_id},
             )
-        except Exception as _presence_error:
-            print("Master Concierge presence startup deferred: " + type(_presence_error).__name__, flush=True)
-        if os.environ.get("RENDER_SERVICE_ID", "").strip() == "srv-dc9j8jou01pc73a9sa10":
-            threading.Thread(target=start_knowledge_background_tasks,
-                             name="greenco-knowledge-bootstrap", daemon=True).start()
-            if os.environ.get("GREENCO_KNOWLEDGE_RESEARCH_WORKER_ENABLED", "").strip().lower() == "true":
-                try:
-                    import greenco_knowledge_research_worker
-                    _research_worker_state = greenco_knowledge_research_worker.start()
-                    print("GreenCo knowledge research worker: " + json.dumps(_research_worker_state), flush=True)
-                except Exception as _research_worker_error:
-                    print("GreenCo knowledge research worker failed to start: " + type(_research_worker_error).__name__, flush=True)
-        threading.Thread(
-            target=coordinator_worker_loop,
-            name="greenco-master-coordinator-worker",
-            daemon=True,
-        ).start()
-        print("GreenCo coordinator control loop started; activation is owner-controlled.")
-        # Start the web listener first; Evolver initialization may perform bounded database work.
-        # Keep that work off the critical port-binding path so Render health checks can reach the clone.
-        if os.environ.get("GREENCO_PROGRAM_EVOLUTION_ENABLED", "").strip().lower() == "true":
-            threading.Thread(
-                target=start_program_evolution_ai_background,
-                name="greenco-program-evolution-startup",
-                daemon=True,
-            ).start()
-        if os.environ.get("RENDER_SERVICE_ID", "").strip() == program_evolution_ai.SERVICE_ID:
-            threading.Thread(
-                target=start_evolver_connection_diagnostic_background,
-                name="greenco-evolver-connection-diagnostic",
-                daemon=True,
-            ).start()
-    
+        except Exception as log_error:
+            print("GreenCo Master Concierge operating log unavailable: " + type(log_error).__name__, flush=True)
+    except Exception as presence_error:
+        print("Master Concierge presence startup deferred: " + type(presence_error).__name__, flush=True)
+    if os.environ.get("RENDER_SERVICE_ID", "").strip() == "srv-dc9j8jou01pc73a9sa10":
+        threading.Thread(target=start_knowledge_background_tasks,
+                         name="greenco-knowledge-bootstrap", daemon=True).start()
+        if os.environ.get("GREENCO_KNOWLEDGE_RESEARCH_WORKER_ENABLED", "").strip().lower() == "true":
+            try:
+                import greenco_knowledge_research_worker
+                research_worker_state = greenco_knowledge_research_worker.start()
+                print("GreenCo knowledge research worker: " + json.dumps(research_worker_state), flush=True)
+            except Exception as research_worker_error:
+                print("GreenCo knowledge research worker failed to start: " + type(research_worker_error).__name__, flush=True)
     threading.Thread(
-        target=initialize_runtime,
-        name="greenco-runtime-initialization",
+        target=coordinator_worker_loop,
+        name="greenco-master-coordinator-worker",
         daemon=True,
     ).start()
-    server.serve_forever()
+    print("GreenCo coordinator control loop started; activation is owner-controlled.", flush=True)
+    if os.environ.get("GREENCO_PROGRAM_EVOLUTION_ENABLED", "").strip().lower() == "true":
+        threading.Thread(
+            target=start_program_evolution_ai_background,
+            name="greenco-program-evolution-startup",
+            daemon=True,
+        ).start()
+    if os.environ.get("RENDER_SERVICE_ID", "").strip() == program_evolution_ai.SERVICE_ID:
+        threading.Thread(
+            target=start_evolver_connection_diagnostic_background,
+            name="greenco-evolver-connection-diagnostic",
+            daemon=True,
+        ).start()

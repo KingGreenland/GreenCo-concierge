@@ -97,17 +97,129 @@ class ConciergeHTTPTests(unittest.TestCase):
 
         with (
             patch.object(Handler, "authorized", return_value=True),
-            patch.object(app.database, "database_url", side_effect=AssertionError("database must not be touched")),
+            patch("internal_test_scheduler.run_scheduled_suite", return_value={
+                "status": "passed", "ledger_status": "persisted",
+                "ledger": {"run_id": "00000000-0000-4000-8000-000000000001", "id": 1},
+                "summary": {"source_modules_parsed": 60, "tests_run": 5},
+                "safety": {"network_accessed": False, "database_accessed": False,
+                           "project_code_executed": False, "matrix_changed": False},
+            }) as record_run,
         ):
             status, _, body = self.get("/api/admin/internal-testing/run-offline")
         report = json.loads(body)
         self.assertEqual(status, 200)
-        self.assertIn(report["status"], {"passed", "failed"})
+        self.assertEqual(report["ledger_status"], "persisted")
+        record_run.assert_called_once()
+        self.assertEqual(report["status"], "passed")
         self.assertGreater(report["summary"]["source_modules_parsed"], 50)
         self.assertFalse(report["safety"]["network_accessed"])
         self.assertFalse(report["safety"]["database_accessed"])
         self.assertFalse(report["safety"]["project_code_executed"])
         self.assertFalse(report["safety"]["matrix_changed"])
+
+    def test_bootstrap_health_route_is_loopback_only_and_has_no_database_side_effects(self):
+        self.assertTrue(app.is_loopback_client_address(("127.0.0.1", 12345)))
+        self.assertTrue(app.is_loopback_client_address(("::1", 12345)))
+        self.assertFalse(app.is_loopback_client_address(("10.0.0.8", 12345)))
+        self.assertFalse(app.is_loopback_client_address(("not-an-ip", 12345)))
+        with patch.object(app.database, "ping", side_effect=AssertionError("database ping must not run")):
+            status, _, body = self.get("/_internal/bootstrap-health")
+        result = json.loads(body)
+        self.assertEqual(status, 200)
+        self.assertEqual(result["status"], "listener_alive")
+        self.assertFalse(result["database_probed"])
+        self.assertFalse(result["side_effects"])
+
+    def test_capacity_smoke_endpoint_is_owner_authenticated(self):
+        with patch.object(Handler, "authorized", return_value=False):
+            status, _, _ = self.get("/api/admin/internal-testing/capacity-smoke")
+        self.assertEqual(status, 401)
+
+        expected = {
+            "status": "passed", "requests_sent": 5,
+            "external_network": False, "ledger_status": "persisted",
+        }
+        with (
+            patch.object(Handler, "authorized", return_value=True),
+            patch("internal_test_scheduler.run_capacity_smoke", return_value=expected) as run_check,
+        ):
+            status, _, body = self.get("/api/admin/internal-testing/capacity-smoke")
+        result = json.loads(body)
+        self.assertEqual(status, 200)
+        self.assertEqual(result["requests_sent"], 5)
+        self.assertFalse(result["external_network"])
+        run_check.assert_called_once_with(
+            owner_approved=True,
+            service_id=app.os.environ.get("RENDER_SERVICE_ID"),
+            service_name=app.os.environ.get("RENDER_SERVICE_NAME"),
+            port=int(app.os.environ.get("PORT", "10000")),
+        )
+
+    def test_read_only_database_endpoint_is_owner_authenticated(self):
+        with patch.object(Handler, "authorized", return_value=False):
+            status, _, _ = self.get("/api/admin/internal-testing/database-read-only")
+        self.assertEqual(status, 401)
+
+        expected = {
+            "status": "passed", "ledger_status": "persisted",
+            "writes_performed": False, "ddl_performed": False,
+            "matrix_changed": False,
+        }
+        with (
+            patch.object(Handler, "authorized", return_value=True),
+            patch("internal_test_scheduler.run_database_read_only_acceptance", return_value=expected) as run_check,
+        ):
+            status, _, body = self.get("/api/admin/internal-testing/database-read-only")
+        result = json.loads(body)
+        self.assertEqual(status, 200)
+        self.assertFalse(result["writes_performed"])
+        self.assertFalse(result["ddl_performed"])
+        run_check.assert_called_once_with(
+            owner_approved=True,
+            service_id=app.os.environ.get("RENDER_SERVICE_ID"),
+            service_name=app.os.environ.get("RENDER_SERVICE_NAME"),
+        )
+
+    def test_network_probe_endpoint_is_owner_authenticated_and_exact_target(self):
+        with patch.object(Handler, "authorized", return_value=False):
+            status, _, _ = self.get("/api/admin/internal-testing/network-probe?host=matrix.internal&port=5432")
+        self.assertEqual(status, 401)
+
+        expected = {
+            "status": "blocked", "reason": "host_not_allowlisted",
+            "network_probe_performed": False, "ledger_status": "persisted",
+        }
+        with (
+            patch.object(Handler, "authorized", return_value=True),
+            patch("internal_test_scheduler.run_network_probe", return_value=expected) as probe,
+        ):
+            status, _, body = self.get("/api/admin/internal-testing/network-probe?host=matrix.internal&port=5432")
+        result = json.loads(body)
+        self.assertEqual(status, 200)
+        self.assertEqual(result["status"], "blocked")
+        probe.assert_called_once_with(
+            "matrix.internal", 5432, owner_approved=True,
+            service_id=app.os.environ.get("RENDER_SERVICE_ID"),
+            service_name=app.os.environ.get("RENDER_SERVICE_NAME"),
+        )
+
+    def test_internal_testing_event_ledger_is_owner_authenticated_and_read_only(self):
+        with patch.object(Handler, "authorized", return_value=False):
+            status, _, _ = self.get("/api/admin/internal-testing/events")
+        self.assertEqual(status, 401)
+
+        expected = [{"id": 1, "actor_id": "greenco-evolver", "event_type": "agent_operation"}]
+        with (
+            patch.object(Handler, "authorized", return_value=True),
+            patch.object(app.database, "database_url", return_value="postgresql://configured"),
+            patch("internal_test_ledger.list_events", return_value=expected) as list_events,
+        ):
+            status, _, body = self.get("/api/admin/internal-testing/events?actor_id=greenco-evolver&limit=20")
+        result = json.loads(body)
+        self.assertEqual(status, 200)
+        self.assertEqual(result["events"], expected)
+        self.assertEqual(result["access"], "read_only")
+        list_events.assert_called_once_with(actor_id="greenco-evolver", limit=20)
 
     def test_workforce_role_inventory_is_authenticated_and_read_only(self):
         with patch.object(Handler, "authorized", return_value=False):

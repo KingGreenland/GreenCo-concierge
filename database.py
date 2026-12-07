@@ -12,6 +12,34 @@ import email_validation
 import component_autoconnect
 
 INQUIRY_RETENTION_DAYS = 365
+_INTERNAL_TEST_LEDGER_SCHEMA_LOCK = threading.Lock()
+_INTERNAL_TEST_LEDGER_SCHEMA_URL = None
+
+INTERNAL_TEST_LEDGER_SCHEMA = (
+    """
+    CREATE TABLE IF NOT EXISTS greenco_internal_test_events (
+        id BIGSERIAL PRIMARY KEY,
+        event_id UUID NOT NULL UNIQUE,
+        run_id UUID,
+        event_type VARCHAR(24) NOT NULL
+            CHECK (event_type IN ('test_run','test_event','agent_operation','system_event')),
+        actor_id VARCHAR(80) NOT NULL,
+        component_id VARCHAR(120),
+        status VARCHAR(16) NOT NULL
+            CHECK (status IN ('passed','failed','blocked','not_run','inconclusive','started','completed')),
+        code_revision VARCHAR(64),
+        environment_id VARCHAR(120),
+        profile VARCHAR(60),
+        summary VARCHAR(500) NOT NULL,
+        evidence_sha256 CHAR(64) NOT NULL,
+        details JSONB NOT NULL DEFAULT '{}'::jsonb,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+    """,
+    "CREATE INDEX IF NOT EXISTS greenco_internal_test_events_actor_idx ON greenco_internal_test_events (actor_id, created_at DESC)",
+    "CREATE INDEX IF NOT EXISTS greenco_internal_test_events_run_idx ON greenco_internal_test_events (run_id, created_at ASC)",
+    "CREATE INDEX IF NOT EXISTS greenco_internal_test_events_type_idx ON greenco_internal_test_events (event_type, created_at DESC)",
+)
 
 SCHEMA_STATEMENTS = (
     """
@@ -415,6 +443,7 @@ SCHEMA_STATEMENTS = (
     )
     """,
     "CREATE INDEX IF NOT EXISTS concierge_coordinator_reservations_active_idx ON concierge_coordinator_workload_reservations (coordinator_id, status)",
+    *INTERNAL_TEST_LEDGER_SCHEMA,
 )
 
 
@@ -428,6 +457,52 @@ def connection():
     if not url:
         raise RuntimeError("DATABASE_URL is not configured")
     with component_autoconnect.database_connection(url) as conn:
+        yield conn
+
+
+@contextmanager
+def ledger_connection():
+    """Open a direct PostgreSQL connection for the dedicated audit ledger only.
+
+    Bypasses the general reconnect wrapper so test/agent log writes do not
+    generate additional Matrix connection-telemetry writes.
+    """
+    url = database_url()
+    if not url:
+        raise RuntimeError("DATABASE_URL is not configured")
+    with psycopg.connect(url, row_factory=dict_row, connect_timeout=5) as conn:
+        yield conn
+
+
+def initialize_internal_test_ledger():
+    """Create only the internal test ledger table and indexes; no Matrix DDL."""
+    global _INTERNAL_TEST_LEDGER_SCHEMA_URL
+    url = database_url()
+    if not url:
+        raise RuntimeError("DATABASE_URL is not configured")
+    with _INTERNAL_TEST_LEDGER_SCHEMA_LOCK:
+        if _INTERNAL_TEST_LEDGER_SCHEMA_URL == url:
+            return
+        with ledger_connection() as conn:
+            for statement in INTERNAL_TEST_LEDGER_SCHEMA:
+                conn.execute(statement)
+        _INTERNAL_TEST_LEDGER_SCHEMA_URL = url
+
+
+@contextmanager
+def read_only_connection():
+    """Open a direct PostgreSQL session with default_transaction_read_only enabled.
+
+    This intentionally bypasses component_autoconnect.database_connection because
+    that wrapper writes connection telemetry into GreenCo's audit/Matrix stores.
+    """
+    url = database_url()
+    if not url:
+        raise RuntimeError("DATABASE_URL is not configured")
+    with psycopg.connect(
+        url, row_factory=dict_row, connect_timeout=5,
+        options="-c default_transaction_read_only=on -c statement_timeout=3000 -c lock_timeout=1000",
+    ) as conn:
         yield conn
 
 

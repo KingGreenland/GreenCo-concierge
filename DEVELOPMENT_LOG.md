@@ -1121,3 +1121,67 @@ The owner has asked that the three separately started projects be tracked as **I
 
 - Opened draft PR #141 to the active clone development line (`fix/librarian-retrieval-observability-and-gap-gating`). It is intentionally unmerged pending CI evidence and inventory review.
 - Draft PR: https://github.com/KingGreenland/GreenCo-concierge/pull/141
+
+
+- Follow-up safety refinement: sandbox-execution test eligibility is now limited to the Program Creation, Evolver, Coder/repair, and sandbox-gate components; ordinary data/network/control components cannot be assigned the execution profile even if approval and isolation flags are supplied. Added a regression test proving the Matrix database component remains ineligible. This is a code-level policy test only; execution remains disabled and CI is still required.
+
+### 2026-12-07 — Shared internal testing access for active agents (development branch only)
+
+- Added `internal_test_access.py` as the single agent-facing interface over the shared internal testing service.
+- Added `tests/test_internal_test_access.py` for shared registry access, safe test planning, agent identity validation, offline suite execution, and Evolver adapter behavior.
+- Updated the Concierge runtime registration loop so each loaded specialist module receives the shared interface as `module.internal_test_access`. The Master Concierge application imports the same interface directly.
+- Added Program Evolution AI to the runtime specialist registration list and connected its cycle summary to the shared service through the Evolver adapter. The Evolver receives the same assessment and offline suite rather than a separate competing test engine.
+- Agent IDs are attribution only, not authentication. Agent-facing access is read-only and limited to offline/static/synthetic checks; no agent can self-grant protected database access, network access, sandbox execution, Matrix mutation, secret access, permission changes, deployment, or spending.
+- Updated the architecture document with the shared service contract and current integration limits.
+- Commits for this implementation: `08f7a4612e89f6c4f702b6d0ab4b17f46e9424d2`, `48c490cfb7fe7548e20e7c2a4530a4116fef9412`, `c8766b44ea0db06adc6a36eaeb1e774391798bbc`, `792217fce0bc1cf76e23e1b3c6c1d83c2272ea23`, `16a5ff1034f79e41c297a0bb32befd9072d07e48`.
+- Verification: source changes are committed to the development branch. Automated test results remain unverified until GitHub Actions jobs actually execute. No Render runtime test or clone deployment was performed; live agent access is therefore not yet confirmed.
+- Next: validate CI, inspect the exact candidate diff, then continue reconciling all registered/active agent modules and build cross-component synthetic scenarios. Deployment remains separate and unauthorized.
+
+- Integration refinement: Program Evolution AI does not implement the generic `self_report()` hook used by the other specialists. The Concierge now binds the shared interface directly to the Evolver module at startup instead of routing it through that hook. Added bootstrap regression tests. This preserves the Evolver's existing lifecycle and avoids introducing a false startup error.
+- Follow-up commits: `549fbb42d674fca83c9bb6d7c85982d5ac85a5bd`, `3677e90b48f78b01c5e2bc26080659e376d9f99f`, `7e33c6354a0477bec35d1d562e91b7a9334027f2`.
+- Security refinement: agent access now returns defensive copies of the component registry, accepts only static/synthetic profiles through the shared API, and restricts source inventory/offline test reads to the Concierge repository root. Added regression tests for copy isolation, source-root confinement, and read-only inventory access. These are source-level changes awaiting CI execution.
+- Expanded the startup binding beyond AI specialists: the Concierge now attaches the shared interface to every already-loaded GreenCo Python module located directly in the repository root, covering loaded network, database, governance, monitoring, and agent modules without importing additional modules or triggering new module side effects. The specialist loader continues to attach it to later-loaded agent modules. Added a bootstrap regression test for this binding.
+- Added `internal_test_access` to the AI registry capability list for agents that report active availability (`available`, `busy`, or `degraded`). Unknown/inactive catalog entries are not advertised as active users. Added unit coverage for both cases so the coordinator can recognize which active agents have the shared test interface.
+- Registry follow-through: availability transitions now add the shared testing capability when an agent becomes available/busy/degraded and remove it when marked offline/restricted. This keeps coordinator capability discovery synchronized with live registry state rather than only with initial self-registration.
+
+### 2026-12-07 — Durable internal test and agent operating ledger (development branch only)
+
+- Added internal_test_ledger.py with append-only application APIs for test runs, test events, per-agent operating events, and bounded read-only event retrieval.
+- Added PostgreSQL table greenco_internal_test_events and indexes to the existing database.initialize() schema path. The implementation uses the existing database connection abstraction; it does not add a new database, connection string, or secret.
+- Added bounded detail serialization, sensitive-key redaction, evidence SHA-256 digests, UUID run/event IDs, actor attribution, and strict input validation. No API for updating or deleting ledger rows is exposed.
+- Added internal_test_access.record_agent_operation() so each active agent can append its own operating events through the shared interface. Agent IDs remain attribution only, not authentication.
+- Changed the agent-facing offline suite to persist a central run record when the database is configured; missing or failed persistence is reported as inconclusive, not a pass.
+- Changed the owner-triggered offline test endpoint to persist its run record before returning success. Added /api/admin/internal-testing/events for owner-authenticated, bounded, read-only ledger inspection.
+- Added regression tests for redaction, validation, persistence, agent attribution, endpoint authorization, and durable-run reporting.
+- Verification boundary: source changes are committed to the development branch only. The PostgreSQL migration has not been applied to the active clone, database connectivity has not been verified, no agent has yet been observed writing a live operating event, and GitHub Actions has not completed the latest candidate checks. The ledger is therefore implemented in source but not yet operationally verified. No deployment or Master/Matrix changes were performed.
+
+- Follow-up: specialist runtime registration now attempts to append a per-agent startup event after each successful self-report. A logging failure is surfaced in the service startup output without preventing the agent from loading. The shared agent API also supports subsequent per-agent operation entries; complete task-level instrumentation still requires each work lifecycle to call it.
+
+- Operating-log integration: confirmed the existing PostgreSQL-backed greenco_worker_notes path already records started/completed/failed events for work-order execution, associates specialist AI IDs when supplied, and mirrors notes into the Librarian knowledge_access_audit. Updated this path to use the shared redaction functions for summaries, evidence references, and details. Added Master Concierge and Evolver startup log events alongside specialist startup events. This covers startup and work-order lifecycle logging in source; live persistence still awaits clone verification.
+
+### 2026-12-07 — GreenCo-native scheduler and synthetic integration contracts
+
+- Added internal_test_scheduler.py. It runs the offline test suite on a bounded interval, requires a durable central test-run record, and reports inconclusive when the ledger is unavailable.
+- Wired the scheduler into app.py only for the identified evolution-test service, with a six-hour default interval and a 30-second startup delay. It starts after the HTTP listener binds. No new Render service, paid resource, or deployment was created.
+- Routed the owner-authenticated run-offline endpoint through the same GreenCo scheduler service so manual and scheduled runs share one test authority and one evidence ledger.
+- Added internal_test_simulator.py with deterministic fake adapters covering idempotent work-order intake, owner/environment gates for protected Matrix reads, prohibited Matrix writes, default-deny network egress, sandbox review-only behavior, Concierge/Librarian/specialist handoff, retry/dead-letter, and expired-lease recovery.
+- Integrated the simulator into run_offline_suite. The suite now performs source AST parsing plus synthetic integration contracts without importing production modules or contacting real services.
+- Added tests for scheduler behavior, fail-closed persistence, fake-adapter contracts, and startup ordering.
+- Verification remains pending: no GitHub Actions run is associated with the latest head commit; the clone is still configured to a different branch and no PR deployment was performed. The PostgreSQL schema is not live-verified. PR #142 remains draft.
+
+- Added internal_test_network.py and an owner-authenticated endpoint for a single explicit-target TCP diagnostic. It requires exact host/port allowlists, the verified evolution-test clone identity, a private resolved IP, a maximum two-second timeout, and makes at most one connection without sending payload or scanning. The diagnostic is blocked by default because no target/port allowlist is configured.
+- Added internal_test_database.py and an owner-authenticated read-only PostgreSQL acceptance endpoint. It performs only SELECT 1 and to_regclass checks for the test ledger, per-worker notes, and Librarian audit tables. It does not initialize schema or perform DDL/DML. Its audit record is written only if the ledger already exists; otherwise the result is inconclusive.
+- Added regression tests for allowlist enforcement, public-IP rejection, exact one-connection behavior, timeout bounds, database identity gates, SELECT-only queries, and no schema initialization.
+
+- Database safety refinement: discovered that the general database connection wrapper writes reconnect telemetry into Matrix/audit storage. Added a dedicated direct ledger connection that writes only the internal test event table, plus a separate direct read-only connection configured with default_transaction_read_only=on, a 3-second statement timeout, and a 1-second lock timeout. Ledger listing and protected database acceptance now bypass the telemetry-writing wrapper; protected diagnostics never initialize schema. The only write associated with a diagnostic is its separate append-only test-ledger event.
+
+- Added an AST-only import-time side-effect audit to the system assessment and offline suite. It flags high-risk database connections/schema initialization, network sockets/HTTP calls, subprocesses, thread starts, and dynamic code execution at module import, while skipping function bodies and the guarded main entry point. This specifically supports diagnosis of the clone's historical no-open-port startup condition without importing or executing production modules.
+
+- Per-system log coverage: the app now records a startup event for every GreenCo Python module already loaded from the repository when runtime initialization begins. Later-loaded specialist agents, Master Concierge, and Evolver receive their own startup events. Existing work-order started/completed/failed notes remain attributed to the executing worker and optional specialist AI ID. All entries use the dedicated redacted ledger, not the Matrix telemetry connection path.
+
+- Startup reliability follow-up: added greenco_bootstrap.py and an app.py early-entry guard so the Render port binds before the large application import graph loads. The bootstrap serves a temporary 503 while app imports are incomplete, delegates requests to the existing Handler after import, and initializes agents/workers/scheduler in the background. This addresses the remaining import-before-bind gap left by the earlier listener-first change. No Render start command or deployment setting was changed.
+- Scheduled failure handling now persists failed test IDs and safety evidence, then performs at most one automatic retest after a durably recorded failure. Both attempts remain separate ledger records; unavailable ledger storage is inconclusive and is not treated as a test failure.
+
+- Added internal_test_capacity.py and an owner-authenticated capacity-smoke endpoint. It sends at most five sequential GET /_internal/bootstrap-health requests to 127.0.0.1 only, with 1.5-second per-request timeouts and a bounded total duration; reports latency, CPU delta, and peak RSS. It performs no external network traffic, DB access, payload transmission, or stress load. Added owner-console control and regression tests.
+
+- Expanded synthetic integration contracts with a fake capacity governor that enforces a two-worker concurrency ceiling, three queued jobs, overflow rejection, and ordered queue draining. This validates backpressure without real load. The owner-only capacity smoke uses the loopback-only `/_internal/bootstrap-health` route, not `/health`, because the normal `/health` route performs database/telemetry checks.

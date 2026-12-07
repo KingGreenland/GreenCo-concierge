@@ -3,9 +3,16 @@ on:
   push:
     branches:
       - feature/concierge-evolution-coordinator
+      - feature/internal-testing-system-foundation
   pull_request:
     branches:
       - feature/concierge-evolution-coordinator
+      - fix/librarian-retrieval-observability-and-gap-gating
+
+concurrency:
+  group: greenco-conversation-ai-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
     runs-on: ubuntu-latest

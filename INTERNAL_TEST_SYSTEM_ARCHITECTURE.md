@@ -10,9 +10,24 @@ Create one coherent internal verification system for GreenCo and its connected s
 
 The installed development-branch foundation is deliberately offline and side-effect free:
 - internal_test_system.py maintains the critical component registry, discovers repository Python modules, classifies modules by test domain, and enforces test-mode policy.
+- The AST-only startup audit identifies high-risk database, network, subprocess, thread, and code-execution calls evaluated during module import. It skips function bodies and the guarded main entry point; findings are surfaced for startup reliability review without importing source modules.
 - build_system_assessment() produces a repository inventory report.
 - run_offline_suite() parses discovered Python source with the AST parser and checks synthetic policy invariants. It does not import project modules, execute project code, contact PostgreSQL, open sockets, call a model provider, invoke agents, or write the Matrix.
 - app.py exposes owner-authenticated GET endpoints at /api/admin/internal-testing/assessment and /api/admin/internal-testing/run-offline.
+- internal_test_ledger.py appends redacted test-run, test-event, agent-operation, and system-event records to PostgreSQL table greenco_internal_test_events. A dedicated direct ledger connection creates and writes only this audit table, bypassing the general reconnect wrapper so test logging does not create additional Matrix connection-telemetry writes; ledger reads use a session configured read-only.
+- internal_test_simulator.py runs deterministic fake-adapter contracts for queue idempotency, protected Matrix read/write gates, default-deny network behavior, sandbox review-only behavior, Concierge/Librarian/specialist handoffs, retry/dead-letter, and lease recovery.
+- The simulator also checks a bounded capacity-governor model: two active jobs, three queued jobs, overflow rejection, and ordered draining. This validates backpressure logic without generating real traffic.
+- internal_test_scheduler.py provides a clone-local background schedule for the offline static/synthetic/integration-simulation suite. It starts only on the identified evolution-test service, after the HTTP listener binds, and records each run centrally. Default interval is six hours; no additional service or paid infrastructure is created.
+- greenco_bootstrap.py binds the Render port using only standard-library imports before loading app.py in a background thread, then delegates requests to the existing Handler. The application runtime, agent logs, and test scheduler initialize after the listener is available.
+- A failed scheduled suite receives one bounded automatic retest after the first failed run is durably recorded. Both outcomes remain in the ledger; an inconclusive result caused by unavailable audit storage is not retried as if it were a test failure.
+- internal_test_network.py provides an owner-authenticated exact-target TCP diagnostic. It requires a configured host-and-port allowlist, verified clone identity, a private resolved IP, one connection maximum, and a two-second timeout ceiling; it sends no payload and performs no scanning.
+- internal_test_capacity.py provides an owner-authenticated loopback-only capacity smoke test: at most five sequential GET /_internal/bootstrap-health requests to 127.0.0.1, 1.5-second per-request timeout, bounded total duration, and basic CPU/peak-RSS observations. It is a smoke check, not a stress test, and cannot reach external hosts.
+- internal_test_database.py provides a clone-only PostgreSQL acceptance probe using a direct session configured default_transaction_read_only=on, a 3-second statement timeout, and a 1-second lock timeout. It checks connection and presence of the test ledger, worker-note, and Librarian audit tables; it does not initialize schema or perform DDL/DML. The separately appended test-run record writes only to the dedicated audit ledger.
+- Owner endpoints expose these protected diagnostics only after authentication. Both require an existing ledger table for durable evidence; if evidence cannot be recorded, the result is inconclusive.
+- The existing greenco_worker_notes.py path records started/completed/failed lifecycle notes for PostgreSQL-backed work orders, associates optional specialist AI IDs, and mirrors the audit event into the Librarian knowledge_access_audit table. Its summaries, evidence references, and details now use the shared secret/PII redaction functions.
+- At runtime initialization, every already-loaded GreenCo Python module receives an individual system_event entry keyed by its module identity. Specialist agents, Master Concierge, and Evolver also receive their own startup entries; subsequent work-order lifecycle notes remain attributable to the worker and specialist AI.
+- The admin offline runner records its result before returning success. If durable persistence fails, the endpoint returns an inconclusive/503 response rather than presenting an unrecorded run as complete.
+- /api/admin/internal-testing/events provides owner-authenticated, bounded, read-only access to recent ledger entries, optionally filtered by agent ID.
 - owner-console.html provides the Internal Testing panel with inventory refresh and offline test execution controls.
 - tests/test_internal_test_system.py, tests/test_app.py, and tests/test_owner_app.py cover the registry, policy gates, endpoint authorization, side-effect boundaries, and console integration.
 
@@ -156,3 +171,18 @@ Overall readiness is fail-closed:
 - No test can deploy, spend, alter access, or mutate production data.
 - Required evidence passes on the exact candidate revision.
 - Human owner approves promotion or deployment.
+
+## Shared agent-facing service (development branch)
+
+The shared agent interface is implemented in `internal_test_access.py`. During Concierge startup, the Master application binds it to every already-loaded GreenCo Python module in the repository root (including network, database, governance, monitoring, and specialist modules) without importing additional modules. The runtime AI registration loop also binds it to specialist modules loaded later. The AI registry adds the `internal_test_access` capability to agents reporting `available`, `busy`, or `degraded` status; unknown/inactive catalog entries are not mislabeled as active users. The Master Concierge imports the interface directly. Program Evolution AI has a separate lifecycle entry point, so the Concierge binds the interface directly to its module without routing it through the generic `self_report()` hook; the Evolver also records a compact adapter snapshot in its cycle summary.
+
+Common agent methods:
+- `service_capabilities()`: reports available and unavailable operations.
+- `list_components(agent_id)`: reads the shared component registry.
+- `plan_agent_tests(agent_id, component_id=None)`: returns only static and synthetic profiles.
+- `run_shared_offline_suite(agent_id, repository_root)`: runs the shared offline suite and attributes the request to the caller.
+- `evolver_test_snapshot(repository_root)`: compact Evolver adapter over the same assessment and offline suite.
+
+The caller-supplied agent ID is audit attribution, not authentication. Registry results are defensive copies, and all source inventory/offline-suite operations are restricted to the repository root. All agents receive the same non-privileged interface. The interface cannot grant protected read-only access, live network probing, sandbox execution, Matrix writes, secret access, permission changes, deployment, or paid infrastructure changes. Those remain separate owner-controlled gates.
+
+Integration status: source implementation and regression tests added on the development branch. The active clone has not been deployed with this change; no live agent has yet been verified using the interface. The ledger is code-complete at source level but its PostgreSQL schema has not been applied or exercised against the clone. Per-agent records are logically partitioned by actor_id; agent modules have a shared logging method, but complete instrumentation of every agent work action remains outstanding. GitHub runner checks and clone runtime verification remain outstanding.

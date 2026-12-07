@@ -42,16 +42,22 @@ def normalize_note(*, work_order_id, worker_id, event_type, domain, summary,
         safe_details = json.loads(json.dumps(details or {}, sort_keys=True, separators=(",", ":")))
     except (TypeError, ValueError):
         raise WorkerNoteError("details must be JSON serializable") from None
+    import internal_test_ledger
+    safe_details = internal_test_ledger.sanitize_log_details(safe_details)
     if len(json.dumps(safe_details).encode("utf-8")) > 4000:
         raise WorkerNoteError("details exceed the size limit")
+    safe_summary = internal_test_ledger.sanitize_log_text(_text(summary, "summary", 1000))
+    safe_evidence_ref = _text(evidence_ref, "evidence_ref", 500, False)
+    if safe_evidence_ref:
+        safe_evidence_ref = internal_test_ledger.sanitize_log_text(safe_evidence_ref)
     return {
         "work_order_id": work_order_id,
         "worker_id": _text(worker_id, "worker_id", 160),
         "specialist_ai_id": _text(specialist_ai_id, "specialist_ai_id", 80, False),
         "event_type": event_type,
         "domain": _text(domain, "domain", 40),
-        "summary": _text(summary, "summary", 1000),
-        "evidence_ref": _text(evidence_ref, "evidence_ref", 500, False),
+        "summary": safe_summary,
+        "evidence_ref": safe_evidence_ref,
         "details": safe_details,
     }
 

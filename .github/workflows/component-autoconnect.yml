@@ -2,9 +2,9 @@ name: GreenCo component auto-connect tests
 
 on:
   push:
-    branches: ['fix/librarian-retrieval-observability-and-gap-gating']
+    branches: ['fix/librarian-retrieval-observability-and-gap-gating', 'feature/internal-testing-system-foundation']
   pull_request:
-    branches: ['feature/concierge-evolution-coordinator']
+    branches: ['feature/concierge-evolution-coordinator', 'fix/librarian-retrieval-observability-and-gap-gating']
     paths:
       - 'component_autoconnect.py'
       - 'database.py'
@@ -14,6 +14,10 @@ on:
 
 permissions:
   contents: read
+
+concurrency:
+  group: greenco-component-autoconnect-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   component-autoconnect:
