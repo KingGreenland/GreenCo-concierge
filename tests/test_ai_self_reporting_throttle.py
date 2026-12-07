@@ -33,7 +33,7 @@ class AISelfReportingFailureThrottleTests(unittest.TestCase):
         with (
             patch.object(reporting, "report_activity", side_effect=RuntimeError("private connection detail")),
             patch.object(reporting, "_safe_report_error_code", return_value="database_url_missing"),
-            patch.object(reporting.time, "monotonic", side_effect=[100.0, 101.0, 400.0, 401.0]),
+            patch.object(reporting, "_should_log_report_failure", side_effect=[True, False, True, False]),
             patch("builtins.print") as output,
         ):
             self.assertEqual(do_work(), "completed")
@@ -44,6 +44,11 @@ class AISelfReportingFailureThrottleTests(unittest.TestCase):
             message = call.args[0]
             self.assertIn("database_url_missing", message)
             self.assertNotIn("private connection detail", message)
+
+    def test_failure_throttle_uses_five_minute_window(self):
+        self.assertTrue(reporting._should_log_report_failure("test-ai", "database_url_missing", now=100.0))
+        self.assertFalse(reporting._should_log_report_failure("test-ai", "database_url_missing", now=101.0))
+        self.assertTrue(reporting._should_log_report_failure("test-ai", "database_url_missing", now=400.0))
 
     def test_successful_report_clears_failure_throttle_for_ai(self):
         reporting._REPORT_FAILURE_LAST_LOGGED[("test-ai", "database_url_missing")] = 100.0
