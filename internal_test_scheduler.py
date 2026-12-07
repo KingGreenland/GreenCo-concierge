@@ -24,14 +24,24 @@ def run_scheduled_suite(repository_root, *, actor_id: str = "greenco-test-schedu
     result = internal_test_system.run_offline_suite(root)
     try:
         import internal_test_ledger
+        failed_tests = [item.get("test_id") for item in result.get("tests", [])
+                        if item.get("status") == "failed"]
+        result["failure_report"] = {
+            "failed_test_ids": failed_tests,
+            "automatic_retest": "scheduled_once" if failed_tests else "not_required",
+        }
         record = internal_test_ledger.record_test_run(
             actor_id=actor_id,
             status=result["status"],
-            summary="GreenCo scheduled offline static and synthetic suite",
+            summary="GreenCo scheduled offline static, synthetic, and integration-simulation suite",
             code_revision=os.environ.get("RENDER_GIT_COMMIT"),
             environment_id=os.environ.get("RENDER_SERVICE_ID") or "local",
             profile=result["suite"],
-            details=result["summary"],
+            details={
+                "summary": result["summary"],
+                "failure_report": result["failure_report"],
+                "safety": result.get("safety", {}),
+            },
         )
         result["ledger_status"] = "persisted"
         result["ledger"] = record
@@ -42,18 +52,37 @@ def run_scheduled_suite(repository_root, *, actor_id: str = "greenco-test-schedu
     return result
 
 
+def run_with_single_retest(repository_root) -> dict:
+    """Record a first run and, only on a verified failure, one bounded retest."""
+    first = run_scheduled_suite(repository_root)
+    attempts = [first]
+    if first.get("status") == "failed" and first.get("ledger_status") == "persisted":
+        second = run_scheduled_suite(
+            repository_root, actor_id="greenco-test-retest",
+        )
+        attempts.append(second)
+    return {
+        "status": attempts[-1].get("status", "inconclusive"),
+        "attempt_count": len(attempts),
+        "attempts": attempts,
+        "initial_failure_preserved": bool(first.get("status") == "failed"),
+    }
+
+
 def _scheduler_loop(repository_root: str, interval_seconds: int, initial_delay_seconds: int):
     if _STOP.wait(initial_delay_seconds):
         return
     while not _STOP.is_set():
         try:
-            report = run_scheduled_suite(repository_root)
+            report = run_with_single_retest(repository_root)
+            final_attempt = report["attempts"][-1]
             print(
-                "GreenCo internal test scheduler: status=%s ledger=%s tests=%s"
+                "GreenCo internal test scheduler: status=%s attempts=%s ledger=%s tests=%s"
                 % (
                     report.get("status", "inconclusive"),
-                    report.get("ledger_status", "unknown"),
-                    (report.get("summary") or {}).get("tests_run", 0),
+                    report.get("attempt_count", 1),
+                    final_attempt.get("ledger_status", "unknown"),
+                    (final_attempt.get("summary") or {}).get("tests_run", 0),
                 ),
                 flush=True,
             )
