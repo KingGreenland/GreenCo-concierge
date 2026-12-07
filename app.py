@@ -158,6 +158,7 @@ def register_runtime_ai_status():
             ("librarian_orchestrator", "greenco-librarian"),
             ("creator_agent", "greenco-creator-agent"),
             ("video_evolution", "greenco-video-evolution-ai"),
+            ("integration_deployment_ai", "greenco-integration-deployment-ai"),
         )
         _presence_service_id = os.environ.get("RENDER_SERVICE_ID") or os.environ.get("RENDER_SERVICE_NAME") or "greenco-local"
         for module_name, ai_id in component_modules:
