@@ -1387,6 +1387,31 @@ class Handler(BaseHTTPRequestHandler):
                         "error": "Offline test result or durable audit record could not be completed",
                         "error_type": type(exc).__name__,
                     })
+        elif path == "/api/admin/internal-testing/network-probe":
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+            else:
+                try:
+                    query = parse_qs(urlparse(self.path).query)
+                    host = (query.get("host") or [None])[0]
+                    port = int((query.get("port") or [""])[0])
+                    if not host:
+                        raise ValueError("host is required")
+                    import internal_test_scheduler
+                    result = internal_test_scheduler.run_network_probe(
+                        host, port, owner_approved=True,
+                        service_id=os.environ.get("RENDER_SERVICE_ID"),
+                        service_name=os.environ.get("RENDER_SERVICE_NAME"),
+                    )
+                    self.json_response(200 if result.get("ledger_status") == "persisted" else 503, result)
+                except (ValueError, TypeError):
+                    self.json_response(400, {"error": "A valid explicit host and port are required"})
+                except Exception as exc:
+                    self.json_response(503, {
+                        "status": "inconclusive",
+                        "error": "Network diagnostic is temporarily unavailable",
+                        "error_type": type(exc).__name__,
+                    })
         elif path == "/api/admin/internal-testing/events":
             if not self.authorized():
                 self.json_response(401, {"error": "Administrator authentication required"})
