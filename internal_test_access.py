@@ -9,6 +9,7 @@ separate runtime controls and are intentionally unavailable through this API.
 from __future__ import annotations
 
 import re
+from copy import deepcopy
 from pathlib import Path
 from typing import Optional
 
@@ -16,7 +17,8 @@ import internal_test_system as test_system
 
 VERSION = "greenco-agent-test-access/0.1.0"
 _AGENT_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,79}$")
-_OFFLINE_PROFILES = frozenset({"static", "synthetic", "integration_simulation"})
+_OFFLINE_PROFILES = frozenset({"static", "synthetic"})
+_TRUSTED_REPOSITORY_ROOT = Path(__file__).resolve().parent
 
 
 class AgentTestAccessError(ValueError):
@@ -25,7 +27,7 @@ class AgentTestAccessError(ValueError):
 
 def _requester(agent_id: str) -> str:
     if not isinstance(agent_id, str) or not _AGENT_ID.fullmatch(agent_id.strip()):
-        raise AgentTestAccessError("A valid registered agent identifier is required.")
+        raise AgentTestAccessError("A well-formed agent identifier is required; identity is attribution only.")
     return agent_id.strip()
 
 
@@ -37,6 +39,7 @@ def service_capabilities() -> dict:
         "capabilities": [
             "read_component_registry",
             "read_source_inventory",
+            "read_safety_invariants",
             "plan_offline_tests",
             "run_offline_static_and_synthetic_suite",
             "read_safety_invariants",
@@ -63,7 +66,7 @@ def list_components(agent_id: str) -> dict:
     return {
         "requester": requester,
         "service_version": VERSION,
-        "components": [dict(row) for row in test_system.COMPONENTS],
+        "components": deepcopy(list(test_system.COMPONENTS)),
         "registry_errors": test_system.validate_registry(),
         "access": "read_only",
     }
@@ -99,10 +102,28 @@ def plan_agent_tests(agent_id: str, component_id: Optional[str] = None) -> dict:
     }
 
 
+def assess_source_inventory(agent_id: str, repository_root) -> dict:
+    """Return repository inventory and safety metadata for the trusted source tree only."""
+    requester = _requester(agent_id)
+    root = Path(repository_root).resolve()
+    if root != _TRUSTED_REPOSITORY_ROOT:
+        raise AgentTestAccessError("Source inventory is restricted to the Concierge repository root.")
+    report = test_system.build_system_assessment(root)
+    return {"requester": requester, "assessment": report, "access": "read_only"}
+
+
+def read_safety_invariants(agent_id: str, repository_root) -> dict:
+    """Return the shared system's declared non-mutation invariants."""
+    report = assess_source_inventory(agent_id, repository_root)
+    return report["assessment"]["safety_invariants"]
+
+
 def run_shared_offline_suite(agent_id: str, repository_root) -> dict:
     """Run the bounded offline suite; never imports project modules or uses DB/network."""
     requester = _requester(agent_id)
     root = Path(repository_root).resolve()
+    if root != _TRUSTED_REPOSITORY_ROOT:
+        raise AgentTestAccessError("Offline tests are restricted to the Concierge repository root.")
     result = test_system.run_offline_suite(root)
     result["requested_by_agent"] = requester
     result["access_service_version"] = VERSION
@@ -112,8 +133,11 @@ def run_shared_offline_suite(agent_id: str, repository_root) -> dict:
 
 def evolver_test_snapshot(repository_root) -> dict:
     """Evolver adapter: compact shared-system view plus its offline check evidence."""
-    assessment = test_system.build_system_assessment(repository_root)
-    suite = test_system.run_offline_suite(repository_root)
+    root = Path(repository_root).resolve()
+    if root != _TRUSTED_REPOSITORY_ROOT:
+        raise AgentTestAccessError("Evolver tests are restricted to the Concierge repository root.")
+    assessment = test_system.build_system_assessment(root)
+    suite = test_system.run_offline_suite(root)
     return {
         "service_version": VERSION,
         "assessment_status": assessment["overall_status"],
