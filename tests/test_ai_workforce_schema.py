@@ -12,6 +12,7 @@ class WorkforceSchemaTests(unittest.TestCase):
             "ai_worker_work_tables",
             "ai_worker_work_notes",
             "ai_worker_heartbeats",
+            "ai_information_matrix_entries",
             "ai_work_items",
             "ai_work_routing_events",
         ):
