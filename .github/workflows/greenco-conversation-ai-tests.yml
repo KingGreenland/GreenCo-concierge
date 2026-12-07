@@ -3,9 +3,11 @@ on:
   push:
     branches:
       - feature/concierge-evolution-coordinator
+      - feature/internal-testing-system-foundation
   pull_request:
     branches:
       - feature/concierge-evolution-coordinator
+      - fix/librarian-retrieval-observability-and-gap-gating
 jobs:
   test:
     runs-on: ubuntu-latest
