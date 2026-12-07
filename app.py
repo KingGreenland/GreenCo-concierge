@@ -146,6 +146,54 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 self.json_response(503, {"error": "Founder authority records are temporarily unavailable"})
             return
+        if path == "/api/founder/ai-floors":
+            email = self.authenticated_email()
+            if not email or not owner_auth.is_founder(email):
+                self.json_response(403 if email else 401, {"error": "Founder authentication required"})
+                return
+            if not database.database_url():
+                self.json_response(503, {"error": "AI floor inventory database is not configured"})
+                return
+            try:
+                database.initialize()
+                with database.connection() as conn:
+                    specialists = conn.execute(
+                        """
+                        SELECT specialist_id, primary_specialty, evolved_version,
+                               capability_ids, protected_policy_version,
+                               lifecycle_status, updated_at
+                        FROM specialist_registry
+                        ORDER BY primary_specialty, specialist_id
+                        """
+                    ).fetchall()
+                    package_counts = conn.execute(
+                        """
+                        SELECT approval_status, COUNT(*) AS count
+                        FROM librarian_capability_packages
+                        GROUP BY approval_status
+                        ORDER BY approval_status
+                        """
+                    ).fetchall()
+                    candidate_counts = conn.execute(
+                        """
+                        SELECT candidate_status, COUNT(*) AS count
+                        FROM cross_specialization_candidates
+                        GROUP BY candidate_status
+                        ORDER BY candidate_status
+                        """
+                    ).fetchall()
+                self.json_response(200, {
+                    "inventory_scope": "all_registered_specialists_across_all_floors",
+                    "registered_specialists": specialists,
+                    "registered_specialist_count": len(specialists),
+                    "librarian_packages_by_status": package_counts,
+                    "cross_specialization_candidates_by_status": candidate_counts,
+                    "runtime_instances_verified": False,
+                    "runtime_note": "Registry entries are configuration records, not proof of running AI processes. Runtime inventory and worker heartbeats are not connected.",
+                })
+            except Exception:
+                self.json_response(503, {"error": "AI floor inventory is temporarily unavailable"})
+            return
         evidence_file = re.fullmatch(r"/api/admin/complaints/(\d+)/evidence/(\d+)", path)
         evidence_list = re.fullmatch(r"/api/admin/complaints/(\d+)/evidence", path)
         if evidence_file or evidence_list:
