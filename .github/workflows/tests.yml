@@ -5,7 +5,7 @@ on:
   push:
     branches: ['main', 'feature/**', 'fix/**', 'integration/**']
   pull_request:
-    branches: ['main', 'integration/**', 'feature/concierge-evolution-coordinator']
+    branches: ['main', 'feature/**', 'fix/**', 'integration/**']
     types: [opened, synchronize, reopened]
 
 concurrency:
