@@ -30,6 +30,12 @@ class SharedTestAccessBootstrapTests(unittest.TestCase):
             source.index("module.self_report()"),
         )
 
+    def test_runtime_agent_registration_appends_a_startup_operating_event(self):
+        source = (Path(__file__).resolve().parents[1] / "app.py").read_text(encoding="utf-8")
+        self.assertIn("internal_test_access.record_agent_operation(", source)
+        self.assertIn('"startup_registration"', source)
+        self.assertIn("GreenCo agent operating log unavailable", source)
+
     def test_loaded_network_data_and_specialist_modules_receive_shared_service(self):
         source = (Path(__file__).resolve().parents[1] / "app.py").read_text(encoding="utf-8")
         self.assertIn("def _bind_shared_internal_test_access():", source)
