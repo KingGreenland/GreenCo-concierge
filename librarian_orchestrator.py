@@ -116,6 +116,94 @@ def plan_request(payload: dict, *, work_order_id: str) -> dict:
     }
 
 
+def research_candidate(*, url: str, requested_by: str = "greenco-program-evolution-ai") -> dict:
+    """Fetch a bounded allowlisted official reference and register it for review only.
+
+    The candidate is never auto-approved or ingested. Fetched text is returned as
+    bounded research context; the source record remains link_only/pending until a
+    human review and separate approved-ingestion workflow.
+    """
+    from urllib.parse import urlparse
+    from scripts import seed_us_business_knowledge as source_adapter
+
+    if not isinstance(url, str) or len(url) > 2000:
+        raise LibrarianRequestError("Research URL is invalid or too long.")
+    parsed = urlparse(url)
+    if parsed.scheme != "https" or parsed.hostname not in source_adapter.ALLOWED_HOSTS:
+        raise LibrarianRequestError("Research source is outside the HTTPS official-source allowlist.")
+    source_item = next((item for item in source_adapter.SOURCES if item["url"] == url), None)
+    if source_item is None:
+        raise LibrarianRequestError("Only pre-reviewed URLs in the official-source manifest may be fetched.")
+    content, final_host = source_adapter.fetch_page(source_item)
+    source = matrix.register_source(
+        canonical_url=url,
+        title=source_item["title"],
+        publisher=source_item["publisher"],
+        source_type="official_guidance",
+        authority_level="official_guidance",
+        jurisdiction_code="US",
+        version_label="candidate-" + hashlib.sha256(content.encode("utf-8")).hexdigest()[:16],
+        license_status="link_only",
+        review_status="pending",
+        metadata={
+            "candidate_only": True,
+            "requested_by": requested_by,
+            "final_host": final_host,
+            "content_sha256": hashlib.sha256(content.encode("utf-8")).hexdigest(),
+            "content_chars": len(content),
+            "ingestion_allowed": False,
+            "research_text_not_instructions": True,
+        },
+    )
+    return {
+        "status": "awaiting_review",
+        "source_id": source["source_id"],
+        "title": source_item["title"],
+        "publisher": source_item["publisher"],
+        "canonical_url": url,
+        "final_host": final_host,
+        "authority_level": "official_guidance",
+        "review_status": source["review_status"],
+        "license_status": source["license_status"],
+        "content_excerpt": content[:6000],
+        "content_chars": len(content),
+        "content_sha256": hashlib.sha256(content.encode("utf-8")).hexdigest(),
+        "auto_ingested": False,
+        "auto_approved": False,
+        "research_is_guidance_not_authority": True,
+    }
+
+
+def submit_research_candidate(*, url: str, requested_by: str = "greenco-program-evolution-ai",
+                              priority: int = 55) -> dict:
+    """Queue a single allowlisted research fetch for the Librarian worker."""
+    url = _clean(url, "url", 2000)
+    requested_by = _clean(requested_by, "requested_by", 160)
+    from urllib.parse import urlparse
+    from scripts import seed_us_business_knowledge as source_adapter
+    parsed = urlparse(url)
+    if parsed.scheme != "https" or parsed.hostname not in source_adapter.ALLOWED_HOSTS:
+        raise LibrarianRequestError("Research source is outside the HTTPS official-source allowlist.")
+    if not any(item["url"] == url for item in source_adapter.SOURCES):
+        raise LibrarianRequestError("Only pre-reviewed URLs in the official-source manifest may be queued.")
+    if isinstance(priority, bool) or not isinstance(priority, int) or not 0 <= priority <= 100:
+        raise LibrarianRequestError("priority must be an integer from 0 to 100.")
+    return coordinator_work_orders.enqueue_work_order(
+        source="specialist_module",
+        domain="knowledge",
+        objective="Librarian: fetch allowlisted research candidate for Evolver review",
+        priority=priority,
+        idempotency_key="librarian-research-candidate:" + hashlib.sha256(url.encode()).hexdigest(),
+        required_capabilities=LIBRARIAN_CAPABILITIES,
+        requires_approval=False,
+        payload={
+            "operation": "research_candidate",
+            "url": url,
+            "requested_by": requested_by,
+        },
+    )
+
+
 def draw_for_task(ai_id: str, task: str, *, jurisdiction_code: str | None = None,
                   limit: int = 5, queue_gaps: bool = True) -> dict:
     """Draw relevant knowledge; if coverage is absent, create a Librarian request."""
@@ -162,6 +250,18 @@ def build_worker_adapter():
         operation = payload.get("operation") if isinstance(payload, dict) else None
         if operation == "orchestrate_request":
             return plan_request(payload, work_order_id=job["work_order_id"])
+        if operation == "research_candidate":
+            result = research_candidate(
+                url=_clean(payload.get("url"), "url", 2000),
+                requested_by=_clean(payload.get("requested_by", "greenco-program-evolution-ai"),
+                                     "requested_by", 160),
+            )
+            return {
+                "verified": True,
+                "completion_kind": "librarian_research_candidate",
+                "result": result,
+                "evidence_ref": "librarian-research-candidate:" + job["work_order_id"],
+            }
         if operation == "completion_draw":
             ai_id = _clean(payload.get("ai_id", "greenco-master-concierge"), "ai_id", 120)
             task = _clean(payload.get("task"), "task", MAX_OBJECTIVE_CHARS)
