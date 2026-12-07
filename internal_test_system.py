@@ -241,9 +241,14 @@ def build_system_assessment(root):
     source_inventory = discover_source_inventory(root)
     unclassified = [row["path"] for row in source_inventory if not row["mapped_to_test_domain"]]
     import_time_findings = audit_import_time_side_effects(root)
+    overall_status = inventory["status"]
+    if overall_status == "inventory_valid" and unclassified:
+        overall_status = "inventory_incomplete"
+    elif overall_status == "inventory_valid" and import_time_findings:
+        overall_status = "review_required"
     return {
         "system_version":SYSTEM_VERSION,
-        "overall_status":inventory["status"],
+        "overall_status":overall_status,
         "inventory":inventory,
         "component_test_plans":{row["id"]:plan_test_modes(row["id"]) for row in COMPONENTS},
         "coverage_domains":sorted({row["domain"] for row in COMPONENTS}),
@@ -263,7 +268,8 @@ def build_system_assessment(root):
             "Inventory validation is not a runtime health check.",
             "No component code was imported or executed.",
             "No database, network, model provider, or sandbox was contacted.",
-            "Cross-component scenarios and protected read-only probes remain future work.",
+            "Cross-component integration is simulated with fake adapters; live network and database diagnostics require owner approval and verified clone identity.",
+            "No sandbox execution or live production-code execution is performed by the offline assessment.",
         ],
     }
 
