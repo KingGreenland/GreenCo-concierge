@@ -7,7 +7,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
+import stat as stat_module
 import uuid
 from pathlib import Path
 
@@ -353,14 +355,50 @@ def classify_document(document_id: str, text: str, *, requested_by: str = "catal
         _event(conn, "document_classified", document_id, {"suggestions": suggestions, "linked": linked})
     return {"document_id": document_id, "suggestions": suggestions, "linked": linked}
 
+def _safe_file_fingerprint(path: Path, *, max_bytes: int = 25 * 1024 * 1024):
+    """Hash a bounded regular file without following symlinks or trusting its path."""
+    try:
+        before = path.lstat()
+        if stat_module.S_ISLNK(before.st_mode) or not stat_module.S_ISREG(before.st_mode):
+            raise ValueError("not_regular_file")
+        if before.st_size < 0 or before.st_size > max_bytes:
+            raise ValueError("file_size_out_of_bounds")
+        descriptor = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+    except (OSError, ValueError) as exc:
+        raise ValueError("file_unavailable_or_unsafe") from exc
+    try:
+        opened = os.fstat(descriptor)
+        if (not stat_module.S_ISREG(opened.st_mode)
+                or opened.st_dev != before.st_dev
+                or opened.st_ino != before.st_ino):
+            raise ValueError("file_changed_during_open")
+        digest = hashlib.sha256()
+        size = 0
+        while True:
+            block = os.read(descriptor, min(65536, max_bytes + 1 - size))
+            if not block:
+                break
+            size += len(block)
+            if size > max_bytes:
+                raise ValueError("file_size_out_of_bounds")
+            digest.update(block)
+        return digest.hexdigest(), size, opened.st_mtime
+    finally:
+        os.close(descriptor)
+
+
 def scan_files() -> dict:
+    """Scan bounded metadata beneath managed roots without following symlinks."""
     ensure_schema()
     seen = set()
     stats = {"files_seen": 0, "new_or_updated": 0, "duplicates": 0, "errors": []}
     candidates = []
     for root in MANAGED_ROOTS:
         if root.exists():
-            candidates.extend(p for p in root.rglob("*") if p.is_file())
+            candidates.extend(
+                path for path in root.rglob("*")
+                if path.is_file() or path.is_symlink()
+            )
     candidates = sorted(candidates)[:MAX_SCAN_FILES]
     with database.connection() as conn:
         for path in candidates:
@@ -368,17 +406,13 @@ def scan_files() -> dict:
             seen.add(rel)
             stats["files_seen"] += 1
             try:
-                stat = path.stat()
+                digest, size_bytes, modified_at = _safe_file_fingerprint(path)
                 kind = path.suffix.lower().lstrip(".") or "no_extension"
-                if stat.st_size > 25 * 1024 * 1024:
-                    digest = "0" * 64
-                    status = "unsupported"
-                else:
-                    raw = path.read_bytes()
-                    digest = hashlib.sha256(raw).hexdigest()
-                    status = "indexed" if kind in SUPPORTED_FILE_KINDS else "unsupported"
-                existing = conn.execute("SELECT file_id::text AS file_id,sha256 FROM knowledge_file_registry WHERE relative_path=%s",
-                                         (rel,)).fetchone()
+                status = "indexed" if kind in SUPPORTED_FILE_KINDS else "unsupported"
+                existing = conn.execute(
+                    "SELECT file_id::text AS file_id,sha256 FROM knowledge_file_registry WHERE relative_path=%s",
+                    (rel,),
+                ).fetchone()
                 file_id = existing["file_id"] if existing else str(uuid.uuid4())
                 conn.execute(
                     "INSERT INTO knowledge_file_registry(file_id,relative_path,file_name,file_kind,sha256,size_bytes,modified_at,file_status,last_seen_at) "
@@ -386,7 +420,7 @@ def scan_files() -> dict:
                     "ON CONFLICT(relative_path) DO UPDATE SET file_name=EXCLUDED.file_name,file_kind=EXCLUDED.file_kind,"
                     "sha256=EXCLUDED.sha256,size_bytes=EXCLUDED.size_bytes,modified_at=EXCLUDED.modified_at,"
                     "file_status=EXCLUDED.file_status,last_seen_at=NOW()",
-                    (file_id, rel, path.name, kind, digest, len(raw), stat.st_mtime, status),
+                    (file_id, rel, path.name, kind, digest, size_bytes, modified_at, status),
                 )
                 doc = conn.execute(
                     "SELECT document_id::text AS document_id FROM knowledge_documents "
@@ -394,38 +428,55 @@ def scan_files() -> dict:
                     "ORDER BY created_at DESC LIMIT 1", (rel,)
                 ).fetchone()
                 if doc:
-                    conn.execute("UPDATE knowledge_file_registry SET document_id=%s::uuid WHERE relative_path=%s",
-                                 (doc["document_id"], rel))
+                    conn.execute(
+                        "UPDATE knowledge_file_registry SET document_id=%s::uuid WHERE relative_path=%s",
+                        (doc["document_id"], rel),
+                    )
                     category = conn.execute(
                         "SELECT node_id::text AS node_id FROM knowledge_catalog_document_links "
-                        "WHERE document_id=%s::uuid ORDER BY confidence DESC LIMIT 1", (doc["document_id"],)
+                        "WHERE document_id=%s::uuid ORDER BY confidence DESC LIMIT 1",
+                        (doc["document_id"],),
                     ).fetchone()
                     if category:
-                        conn.execute("UPDATE knowledge_file_registry SET category_node_id=%s::uuid WHERE relative_path=%s",
-                                     (category["node_id"], rel))
+                        conn.execute(
+                            "UPDATE knowledge_file_registry SET category_node_id=%s::uuid WHERE relative_path=%s",
+                            (category["node_id"], rel),
+                        )
                 if not existing or existing["sha256"] != digest:
                     stats["new_or_updated"] += 1
             except (OSError, ValueError) as exc:
-                stats["errors"].append({"path": rel, "error": type(exc).__name__})
-        # Mark missing only inside the managed roots; never delete or move anything.
-        registered = conn.execute("SELECT file_id::text AS file_id,relative_path FROM knowledge_file_registry").fetchall()
+                stats["errors"].append({"path": rel, "error": str(exc)[:80]})
+        registered = conn.execute(
+            "SELECT file_id::text AS file_id,relative_path FROM knowledge_file_registry"
+        ).fetchall()
         for row in registered:
-            if any(row["relative_path"].startswith(root.relative_to(ROOT).as_posix() + "/") for root in MANAGED_ROOTS) and row["relative_path"] not in seen:
-                conn.execute("UPDATE knowledge_file_registry SET file_status='missing' WHERE file_id=%s::uuid", (row["file_id"],))
+            if any(
+                row["relative_path"].startswith(root.relative_to(ROOT).as_posix() + "/")
+                for root in MANAGED_ROOTS
+            ) and row["relative_path"] not in seen:
+                conn.execute(
+                    "UPDATE knowledge_file_registry SET file_status='missing' WHERE file_id=%s::uuid",
+                    (row["file_id"],),
+                )
                 _event(conn, "file_missing", row["relative_path"], {}, "warning")
-        # Recompute duplicate flags from the current scan so changed files can recover.
-        conn.execute("UPDATE knowledge_file_registry SET file_status='indexed',duplicate_of=NULL WHERE file_status='duplicate'")
+        conn.execute(
+            "UPDATE knowledge_file_registry SET file_status='indexed',duplicate_of=NULL WHERE file_status='duplicate'"
+        )
         duplicates = conn.execute(
             "SELECT sha256,COUNT(*) AS n FROM knowledge_file_registry WHERE file_status='indexed' "
             "GROUP BY sha256 HAVING COUNT(*)>1"
         ).fetchall()
         for group in duplicates:
-            files = conn.execute("SELECT file_id::text AS file_id,relative_path FROM knowledge_file_registry WHERE sha256=%s ORDER BY relative_path",
-                                 (group["sha256"],)).fetchall()
+            files = conn.execute(
+                "SELECT file_id::text AS file_id,relative_path FROM knowledge_file_registry "
+                "WHERE sha256=%s ORDER BY relative_path", (group["sha256"],)
+            ).fetchall()
             canonical = files[0]["file_id"]
             for duplicate in files[1:]:
-                conn.execute("UPDATE knowledge_file_registry SET file_status='duplicate',duplicate_of=%s::uuid WHERE file_id=%s::uuid",
-                             (canonical, duplicate["file_id"]))
+                conn.execute(
+                    "UPDATE knowledge_file_registry SET file_status='duplicate',duplicate_of=%s::uuid WHERE file_id=%s::uuid",
+                    (canonical, duplicate["file_id"]),
+                )
                 stats["duplicates"] += 1
         _event(conn, "file_scan_completed", None, stats, "warning" if stats["errors"] else "info")
     return stats
