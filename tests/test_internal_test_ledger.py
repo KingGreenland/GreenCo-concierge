@@ -44,7 +44,7 @@ class InternalTestLedgerTests(unittest.TestCase):
     def test_details_are_bounded(self):
         with self.assertRaises(ledger.LedgerError):
             ledger.record_event(event_type="agent_operation", actor_id="agent-1",
-                                summary="x", details={"large": "x" * 9000})
+                                summary="x", details={"large": ["x" * 1000 for _ in range(10)]})
 
     def test_run_id_is_uuid(self):
         with self.assertRaises(ledger.LedgerError):
