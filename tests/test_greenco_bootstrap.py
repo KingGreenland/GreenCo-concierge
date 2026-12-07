@@ -16,9 +16,11 @@ class BootstrapStartupTests(unittest.TestCase):
 
     def test_bootstrap_binds_listener_before_importing_application(self):
         source = (ROOT / "greenco_bootstrap.py").read_text(encoding="utf-8")
-        bind_index = source.index('ThreadingHTTPServer(("0.0.0.0", port), BootstrapHandler)')
-        import_index = source.index('importlib.import_module("app")')
-        self.assertLess(bind_index, import_index)
+        run_body = source[source.index("def run():"):]
+        bind_index = run_body.index('ThreadingHTTPServer(("0.0.0.0", port), BootstrapHandler)')
+        loader_start_index = run_body.index('target=_load_application')
+        self.assertLess(bind_index, loader_start_index)
+        self.assertIn('importlib.import_module("app")', source)
         self.assertIn("GreenCo bootstrap listener bound", source)
         self.assertIn("application import failed", source)
 
