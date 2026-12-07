@@ -103,6 +103,25 @@ class ProgramEvolutionAITests(unittest.TestCase):
         self.assertFalse(result["work_orders_created"])
         self.assertEqual(connection.__enter__.return_value.execute.call_args.args[0], "SELECT 1 AS connection_ok")
 
+    def test_connection_diagnostic_accepts_local_fallback_when_postgres_was_verified(self):
+        from unittest.mock import MagicMock
+        librarian = MagicMock(return_value={
+            "retrieval_mode": "local_markdown_fallback",
+            "result_count": 1,
+            "retrieval_diagnostics": {"postgres_attempted": True, "postgres_succeeded": True,
+                                      "local_attempted": True},
+        })
+        connection = MagicMock()
+        connection.__enter__.return_value.execute.return_value.fetchone.return_value = {"connection_ok": 1}
+        with patch.dict(os.environ, {"RENDER_SERVICE_ID": evolution.SERVICE_ID,
+                                    "DATABASE_URL": "postgresql://test"}, clear=True):
+            with patch("librarian_orchestrator.draw_for_task", librarian):
+                with patch.object(evolution.database, "connection", return_value=connection):
+                    result = evolution.run_connection_diagnostic()
+        self.assertEqual(result["status"], "passed")
+        self.assertTrue(result["librarian"]["postgres_succeeded"])
+        self.assertTrue(result["librarian"]["local_fallback_used"])
+
     def test_connection_diagnostic_rejects_local_fallback_as_database_proof(self):
         with patch.dict(os.environ, {"RENDER_SERVICE_ID": evolution.SERVICE_ID,
                                     "DATABASE_URL": "postgresql://test"}, clear=True):
