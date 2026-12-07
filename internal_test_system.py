@@ -98,14 +98,51 @@ def plan_test_modes(component_id, *, owner_approved=False,
     }
 
 
+def discover_source_inventory(root):
+    """Discover repository Python modules without importing or executing them."""
+    base = Path(root).resolve()
+    excluded = {"tests", "test", "__pycache__", ".git", ".venv", "venv", "site-packages"}
+    rows = []
+    for candidate in sorted(base.rglob("*.py")):
+        relative = candidate.relative_to(base)
+        if any(part in excluded for part in relative.parts) or candidate.name.startswith("test_"):
+            continue
+        if candidate.is_symlink():
+            continue
+        path = relative.as_posix()
+        registered = next((item for item in COMPONENTS if item["module"] == path), None)
+        stem = candidate.stem.lower()
+        if registered:
+            domain = registered["domain"]
+            mapped = True
+        else:
+            keywords = {
+                "network": ("network", "connect", "relay", "ip_", "transport", "firewall"),
+                "security": ("auth", "access", "security", "guard", "identity", "artifact"),
+                "data": ("database", "matrix", "storage", "ledger", "postgres", "tenant"),
+                "ai": ("ai", "agent", "model", "evolution", "evolver", "training", "learning", "reason"),
+                "orchestration": ("coordinator", "work_order", "worker", "dispatch", "queue", "concierge"),
+                "knowledge": ("librarian", "knowledge", "retrieval", "research", "source"),
+                "operations": ("monitor", "health", "recovery", "backup", "infrastructure", "capacity"),
+                "creation": ("program", "creator", "video", "game", "code", "sandbox"),
+            }
+            matches = [domain for domain, terms in keywords.items() if any(term in stem for term in terms)]
+            domain = matches[0] if matches else "unclassified"
+            mapped = domain != "unclassified"
+        rows.append({"path": path, "domain": domain, "mapped_to_test_domain": mapped})
+    return rows
+
+
 def build_system_assessment(root):
     inventory = assess_local_inventory(root)
+    source_inventory = discover_source_inventory(root)
+    unclassified = [row["path"] for row in source_inventory if not row["mapped_to_test_domain"]]
     return {
         "system_version":SYSTEM_VERSION,
         "overall_status":inventory["status"],
         "inventory":inventory,
         "component_test_plans":{row["id"]:plan_test_modes(row["id"]) for row in COMPONENTS},
-        "coverage_domains":sorted({row["domain"] for row in COMPONENTS}),
+        "coverage_domains":sorted({row["domain"] for row in COMPONENTS}),\n        "source_module_count":len(source_inventory),\n        "source_modules":source_inventory,\n        "unclassified_source_modules":unclassified,\n        "source_inventory_complete":not unclassified,
         "test_modes":TEST_MODES,
         "safety_invariants":{
             "internet_egress_opened":False,"production_matrix_write_performed":False,
