@@ -79,6 +79,7 @@ def plan_request(payload: dict, *, work_order_id: str) -> dict:
     """Create idempotent subject research records and a follow-on approved-library index job."""
     if not isinstance(payload, dict) or payload.get("operation") != "orchestrate_request":
         raise LibrarianRequestError("Unsupported Librarian operation.")
+    work_order_id = _clean(work_order_id, "work_order_id", 160)
     objective = _clean(payload.get("objective"), "objective", MAX_OBJECTIVE_CHARS)
     subjects = normalize_subjects(payload.get("subjects"))
     requested_by = _clean(payload.get("requested_by", "master_concierge"), "requested_by", 160)
@@ -86,6 +87,9 @@ def plan_request(payload: dict, *, work_order_id: str) -> dict:
     priority = payload.get("priority", 60)
     if jurisdiction is not None:
         jurisdiction = _clean(jurisdiction, "jurisdiction_code", 32)
+        allowed_jurisdictions = {code for code, _, _ in matrix.JURISDICTIONS} | {"US-PA"}
+        if jurisdiction not in allowed_jurisdictions:
+            raise LibrarianRequestError("Unsupported jurisdiction code.")
     if isinstance(priority, bool) or not isinstance(priority, int) or not 0 <= priority <= 100:
         raise LibrarianRequestError("priority must be an integer from 0 to 100.")
 
@@ -191,8 +195,14 @@ def submit_research_candidate(*, url: str, requested_by: str = "greenco-program-
     requested_by = _clean(requested_by, "requested_by", 160)
     from urllib.parse import urlparse
     from scripts import seed_us_business_knowledge as source_adapter
-    parsed = urlparse(url)
-    if parsed.scheme != "https" or parsed.hostname not in source_adapter.ALLOWED_HOSTS:
+    try:
+        parsed = urlparse(url)
+        hostname = parsed.hostname
+        port = parsed.port
+    except ValueError:
+        raise LibrarianRequestError("Research URL is malformed.") from None
+    if (parsed.scheme.lower() != "https" or hostname not in source_adapter.ALLOWED_HOSTS
+            or parsed.username or parsed.password or port not in (None, 443)):
         raise LibrarianRequestError("Research source is outside the HTTPS official-source allowlist.")
     if not any(item["url"] == url for item in source_adapter.SOURCES):
         raise LibrarianRequestError("Only pre-reviewed URLs in the official-source manifest may be queued.")
