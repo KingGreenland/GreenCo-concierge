@@ -55,6 +55,19 @@ class MasterControlEvolutionDirectiveTests(unittest.TestCase):
         self.assertEqual(librarian.call_args.kwargs["requested_by"], "greenco-master-control")
         self.assertEqual(librarian.call_args.kwargs["source"], "specialist_module")
 
+    @patch("greenco_knowledge_client.context_for_module")
+    def test_master_control_receives_shared_operational_knowledge(self, knowledge):
+        expected = {
+            "ai_id": "greenco-coordination-ai", "knowledge_state": "drawn",
+            "retrieval_mode": "postgres_full_text", "results": [],
+            "result_count": 0, "authority": "reference_only",
+        }
+        knowledge.return_value = expected
+        with patch("greenco_ai_registry.list_ais", return_value=[]):
+            result = greenco_master_control.review_evolution_handoff(self._packet([]))
+        knowledge.assert_called_once()
+        self.assertEqual(result["knowledge_context"], expected)
+
     @patch("librarian_orchestrator.submit_request")
     @patch("coordinator_work_orders.enqueue_work_order")
     @patch("greenco_ai_registry.list_ais")

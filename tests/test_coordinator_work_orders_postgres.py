@@ -2,6 +2,7 @@
 import json
 import unittest
 import uuid
+from unittest.mock import patch
 
 import database
 import coordinator_work_orders as work_orders
@@ -128,7 +129,9 @@ class CoordinatorWorkOrdersPostgresTests(unittest.TestCase):
                 "evidence_ref": "synthetic-postgres-capability-test:" + job["work_order_id"],
             }},
         )
-        result = worker.run_once(batch_size=10)
+        # This test isolates capability filtering; founder HOLD is tested separately.
+        with patch("founder_runtime_guard.assert_execution_allowed"):
+            result = worker.run_once(batch_size=10)
         self.assertEqual(result["claimed"], 1)
         self.assertEqual(result["completed"], 1)
         with database.connection() as conn:
@@ -140,10 +143,18 @@ class CoordinatorWorkOrdersPostgresTests(unittest.TestCase):
         status = {row["work_order_id"]: row["status"] for row in rows}
         by_id = {row["work_order_id"]: row for row in rows}
         self.assertEqual(status[supported["work_order_id"]], "completed")
-        # Shared knowledge retrieval is supplied directly to the adapter; it does
-        # not create a second work order unless the request explicitly opts in.
-        self.assertNotIn("knowledge_draw_work_order", by_id[supported["work_order_id"]]["result"])
-        self.assertNotIn("knowledge_followup_work_order", by_id[supported["work_order_id"]]["result"])
+        result_payload = by_id[supported["work_order_id"]]["result"]
+        self.assertEqual(
+            result_payload["evidence_ref"],
+            "synthetic-postgres-capability-test:" + supported["work_order_id"],
+        )
+        # A Librarian child is expected only when the preflight draw found a
+        # genuine Matrix coverage gap. A Matrix-backed hit correctly creates none.
+        handoff = result_payload.get("knowledge_draw_work_order")
+        if handoff:
+            self.ids.append(handoff["work_order_id"])
+            self.assertEqual(handoff["status"], "queued")
+            self.assertIsInstance(handoff["created_at"], str)
         self.assertEqual(status[unsupported["work_order_id"]], "queued")
         self.assertEqual(status[empty["work_order_id"]], "queued")
 

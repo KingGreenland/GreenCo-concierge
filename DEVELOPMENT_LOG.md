@@ -917,3 +917,188 @@ This section supersedes any older status statements elsewhere in this document t
 - Latest validation passed: 1,030 regression tests (29 skipped), Conversation-AI tests, CodeQL, 9 coordinator PostgreSQL tests, 3 AI-registry PostgreSQL tests, and the separate KJV/business/local-library/Librarian adapter acceptance.
 - Two initial PostgreSQL test-fixture failures were corrected before merge: the runtime event ID is database-generated BIGINT, and worker_id/service_id are required. The final disposable PostgreSQL acceptance passed.
 - No live Render database inspection, mutation, deployment, public release, paid resource creation, or billing change occurred. Dead-letter recovery remains a separate owner-reviewed action after the records are inspected.
+
+
+## 2026-12-06 — Language AI vocabulary and language-identification foundation
+
+- Created development branch `feature/language-ai-foundation` from the isolated coordinator development branch.
+- Added a source/license manifest for Project Gutenberg Webster #29765, the publisher-stated CC BY 4.0 SlangLane JSONL reference corpus, and fastText's compact 176-language lid.176.ftz model (CC BY-SA 3.0).
+- Initial draft used separate language-resource tables; this design was superseded by the shared Knowledge Matrix implementation recorded below.
+- Added parsing/chunking unit tests and a staged Language AI architecture note. Argos Translate is documented as a future candidate only; no translation packages are installed.
+- Opened draft PR #115 against the coordinator development branch: https://github.com/KingGreenland/GreenCo-concierge/pull/115
+- **Not yet downloaded or imported into PostgreSQL.** The bootstrap script has not been run because the Render database connector available here is read-only and no one-off execution path/approved database credential is available. Live slang schema validation, fastText inference tests, and database import verification remain outstanding.
+- No production deployment, PR merge, paid provider, external API, voice capture, or model-weight training was performed.
+
+
+### 2026-12-06 — Language AI aligned to shared Knowledge Matrix
+- Corrected the language-resource architecture to use the existing `greenco_knowledge_matrix` registry and ingestion APIs rather than creating a separate dictionary database.
+- Webster is routed through `register_source()` and `ingest_document()`, split into matrix-sized documents so it respects the existing per-document size limit and uses the matrix's normal chunking, search, provenance and audit path.
+- Added two resource-specific extension tables inside the same Knowledge Matrix database: `knowledge_model_artifacts` for the binary fastText detector and `knowledge_resource_staging` for source material awaiting human review. Neither is a separate database.
+- SlangLane is validated as JSONL and staged with its checksum, release and attribution metadata. Its source remains pending review and it is not searchable by agents until approved.
+- Updated the resource manifest and architecture guide; replaced tests to cover matrix-sized document splitting, source hashing, slang validation and use of the existing source registry.
+- Verified the upstream resource pages and current SlangLane release details. fastText's official documentation confirms the compact 917 kB model covers 176 languages and is CC BY-SA 3.0; this is language identification, not translation.
+- The code changes are committed to `feature/language-ai-foundation`; PR #115 remains draft and unmerged. Automated test results and a live database import have not yet been verified.
+- No production deployment, database schema change, merge, paid service, translation package installation or model-weight training has occurred.
+
+
+### 2026-12-06 — Language AI matrix adapter and source-scoped retrieval
+- Added `language_ai/matrix_adapter.py` with Webster lookup, approved SlangLane lookup and a fastText detector interface that reads the checksum-verified model artifact from the shared Knowledge Matrix.
+- Added source-scoped filtering to `greenco_knowledge_matrix.search()`, allowing the Language AI to retrieve from a specific registered source without competing with unrelated knowledge documents.
+- Added tests for source-scoped retrieval, vocabulary/slang adapter behavior, input bounds, and language-candidate output. Added the Language AI package initializer.
+- The adapter is library code only; it is not yet wired into a live chat endpoint. fastText runtime dependency and model inference remain unverified.
+- The development and production Render services both expose a `DATABASE_URL` variable. The available SQL tool is read-only and the database's external IP allowlist is empty, so database separation cannot be independently confirmed. **Do not run the importer until the target is verified isolated or a dedicated schema/database is confirmed.**
+- GitHub Actions has not returned a workflow run or status for the latest head commit. Tests are authored but not reported as passing.
+- No Render service configuration, database, production branch, or production deployment was changed.
+
+
+### 2026-12-06 — Portable route and recovery checkpoint
+- Added `PORTABLE_ARCHITECTURE_AND_MIGRATION.md` and `greenco_deployment_manifest.json` to define stable component identities, canonical Concierge → Coordinator → Librarian → Knowledge Matrix routes, environment-specific bindings, migration/rollback gates and founder authority boundaries.
+- Added Librarian-mediated, source-scoped approved-text retrieval and provenance/license/checksum-gated binary model artifact retrieval with access audit events.
+- Changed the Language AI adapter to use Librarian interfaces for Webster, SlangLane and fastText artifact access; added focused unit tests.
+- Baseline test service `srv-dc9j8jou01pc73a9sa10` reports live deploy commit `7e0d546629e4ebd4c16222517314859f4281edb3`; Render logs show `/health` 200 but the application monitor reports `degraded`, with queued/retry/dead-letter work. No live chat round-trip was verified.
+- Test service ingress currently permits `0.0.0.0/0`; do not use it for sensitive data until an owner-approved access boundary is configured. Production service/branch untouched.
+- PR #115 head `fa8f07734acc52fda96376f6a97ee16a21d174d2` regression run: 1,029 tests, 3 failures, 1 error, 25 skipped; Conversation AI and CodeQL checks passed. The four regression defects are not yet corrected.
+- No database import, production schema write, merge, public production deployment, paid service or purchase occurred. This branch is development-only pending CI and integration verification.
+
+- Retargeted the stacked development PR to `feature/concierge-evolution-coordinator` so the repository's existing full regression workflow, which is scoped to that base branch, can validate the complete proposed stack. PR remains draft and unmerged.
+
+
+## 2026-12-06 — Adaptive per-AI workspaces and telemetry-governed capacity
+
+- Added one stable logical workspace per registered AI, with owner-scoped work items, append-only notes, progress/results, and lifecycle audit records in the shared PostgreSQL schema.
+- The coordinator records target-AI work-order assignment and completion events in the corresponding AI workspace. AI self-reports are also written as notes when the isolated feature is enabled and founder runtime control permits writes.
+- Added Master Control command `manage_adaptive_workspaces()`. It invokes a deterministic capacity manager on behalf of the Master Concierge.
+- Added HTTP request latency/error sampling in the Concierge handler. The monitor stores rolling request count, p50/p95, server-error rate, database latency, queue depth, dead letters and health state in the Evolver performance record. No URLs, request bodies or user content are recorded.
+- Scale-up requires fresh telemetry, queue pressure, HTTP p95 <=400 ms, database latency <=150 ms, healthy state and zero dead letters. Concurrency changes by one at a time, is bounded from 1 to 4, and has a five-minute cooldown.
+- Degraded site/database performance, stale/missing telemetry, dead-letter backlog or high HTTP error rate blocks scale-up; protective downscale reduces concurrency.
+- Idle burst workspaces and expired transient work items are archived. Permanent AI workspaces, notes, completed history and audit records are retained; no automatic destructive deletion.
+- Architecture deliberately uses row-scoped workspaces in one shared database rather than creating a physical SQL table or database per AI.
+- Draft PR #121: https://github.com/KingGreenland/GreenCo-concierge/pull/121
+- A second fail-closed boundary now requires `GREENCO_DATABASE_ENVIRONMENT=isolated-test`, an explicit expected database name, and a read-only `current_database()` match before any workspace DDL. HTTP metric columns are also added only after this identity check; older/unverified databases keep the original monitor schema and the capacity manager holds.
+- Status: development source only. No production database connection, schema migration, test deployment, merge, service provisioning, purchase or production change. Isolated PostgreSQL integration testing remains blocked until a separate test database is provisioned and verified.
+
+
+### 2026-12-06 — Interruption recovery: adaptive workspace regression repairs
+- Resumed the adaptive per-AI workspace and telemetry-governed capacity task chain on draft PR #121.
+- Repaired the coordinator's Librarian outage fallback so specialist adapters receive the same safe `knowledge_state=unavailable` context through both supported context fields.
+- Persisted the bounded Librarian knowledge-gap work-order receipt on the completed parent work order; retrieved excerpts are not duplicated into the durable result.
+- Corrected regression tests for the additional per-AI speech curriculum, priority-specific evolution curriculum selection, registry-sized knowledge draw-point coverage (13 registered draw points), and SQL whitespace formatting.
+- Commits: `ed180e1`, `da5c25d`, `4b2a8fb`, `ff7ed69`, `8115e32`.
+- Validation remains pending: the latest commit has no GitHub Actions run or commit status. The preceding exact-head run recorded 1,062 tests with 4 failures, 1 error, and 25 skips. Do not describe the new commits as passing until CI is run on the exact latest SHA.
+- No merge, Render deploy, live database migration, public release, spending, provider activation, or payment change was performed.
+
+- Follow-up hardening: preserve any adapter-supplied knowledge receipt instead of overwriting it, and clean up the Librarian child work order created by the disposable PostgreSQL integration test.
+
+
+
+### 2026-12-06 — Librarian routing and Matrix filing recovery
+- Created isolated development branch `feature/librarian-routing-reconciliation-2026-12-06` from adaptive workspace revision `c142d93a4d137aa2573eca3b41c938cdc730b874`.
+- Fixed the fallback-routing defect: a local Markdown fallback hit no longer counts as verified Matrix knowledge; it queues an idempotent Librarian filing/reconciliation request. Task knowledge acceptance now requires a PostgreSQL Matrix-backed result.
+- Corrected ingestion accounting to distinguish created/reused documents and chunks, and added post-write verification of SHA-256, character count and exact chunk count before issuing a successful receipt.
+- Corrected catalog scan handling for files over 25 MB and capped scans: file size uses filesystem metadata, and truncated scans do not mark unscanned files as missing.
+- Recovered three accessible prior Library documents into `knowledge/inbox/`: GreenCo investor proposal, GreenCo preliminary financial plan, and Open Discovery AI monitoring handoff. They are staged source documents for the recursive Matrix indexer, not yet written to PostgreSQL.
+- The investor proposal PDF and DOCX share a title but their extracted text did not match exactly; only the PDF-derived text was staged. The DOCX remains a duplicate candidate pending comparison, not a confirmed exact duplicate.
+- Added `knowledge/inbox/librarian-routing-and-recovery-audit-2026-12-06.md` with route tracing, historical backlog/failure snapshots, known CI failure families, recovered-file provenance, and prioritized missing pieces.
+- Historical logs show variable backlogs: a 03:07 UTC Evolver sample reported 198 Librarian items queued, 14 retry-wait work orders and 1 dead-letter; later 05:51–05:53 UTC system-monitor samples reported about 27–29 queued, 2 retry, 16 dead-letter and degraded health. The recovery checklist also recorded an earlier Librarian queue estimate of 378. These are historical snapshots, not current counts or per-item root causes.
+- Per-item queue failure details remain unverified because the Render SQL query path is blocked by the empty external IP allowlist and the sole listed database has not been proven isolated from production. No database writes, queue mutations, deployment, merge, production change, public test, or paid action was performed.
+- Validation pending: exact-head GitHub Actions, disposable PostgreSQL ingestion/retrieval tests, safe database identity confirmation, and read-back reconciliation. Do not mark the recovery complete until these gates pass.
+
+- Additional Library recovery: staged the Open Discovery recovery/outreach brief and homepage markup snapshot under `knowledge/inbox/`; archived the Concierge preview HTML under `design-archive/`. The two Open Discovery recovery/outreach Library copies were text-identical, so only one canonical copy was imported. Financial-plan and investor-proposal DOCX variants remain comparison candidates; PDF versions alone were staged. Unrelated personal manuscript and Pennsylvania property-tax research were kept outside this GreenCo/Open Discovery transfer.
+
+- Further verification hardening: the index worker now marks its result verified only when the indexer's explicit `complete` flag is true; Librarian research intake distinguishes queued work from stored knowledge; catalog maintenance now reports exact duplicate document groups/records across different sources and identical chunk groups across active documents without deleting anything. Added disposable-PostgreSQL coverage for repeat-ingestion reuse and cross-source duplicate reporting.
+
+- Added the missing per-agent note filing route: every AI workspace note now writes an outbox receipt, triggers a per-note idempotent Librarian batch work order, and can be backfilled from all existing workspace notes. The Librarian stages notes into Matrix `knowledge_agent_note_staging`; ordinary notes remain pending review/non-searchable, and potential credentials are quarantined without copying their body. The indexing worker reports incomplete until the note outbox is clear. This is code-only until the isolated DB guard is verified and the Librarian batch is run.
+
+- Expanded temporary Library transfer coverage: staged both DOCX variants of the GreenCo investor proposal and financial plan as separate source records because normalized extracted text differs; staged the DRA recommendation, Unified Frequency–Energy Markdown plus both distinct PDF snapshots, publication launch kit, and Pennsylvania property-tax research into separate project folders. Updated the transfer manifest and recovery audit. All remain repository-staged; no Render PostgreSQL import has been claimed.
+- Added automatic continuation for bounded batches of AI workspace notes, with a regression test ensuring notes beyond the 500-record pass are not stranded.
+- Render log review found two curriculum intake `LibrarianRequestError` events (02:40 UTC) whose messages were omitted by the old logger; later five administration curriculum work orders covering 54 subjects were queued at 02:43 UTC. Cross-sector logic intake entered `retry_wait`. Master escalation separately logged repeated `WorkOrderError` events. The recovery branch now captures sanitized error details, isolates each curriculum chunk so one failure cannot discard later jurisdictions, and returns partial success/failure counts. These fixes are code-only and require exact-head CI plus an authorized development deployment before runtime verification.
+- Captured Render backlog trend and degraded-health samples in `knowledge/inbox/librarian-routing-and-recovery-audit-2026-12-06.md`. No queue records were retried, cleared, reassigned, or deleted.
+
+
+## 2026-12-06 — Librarian receipt and duplicate-maintenance hardening
+
+- Recovery branch: `feature/librarian-routing-reconciliation-2026-12-06`.
+- Commit: `431095f1bd77196e64eccbb05467e84bd8626f2d` (current at log update).
+- `librarian_orchestrator.py` now requires a durable Matrix staging receipt with `verified=true`, matching `note_id`, and an allowed staging status before marking a workspace outbox item filed or quarantined. Invalid/missing receipts return the note to retry and keep the batch incomplete.
+- Added a regression test for an unverified receipt remaining retryable.
+- `greenco_knowledge_catalog.py` now flags byte-identical managed files as duplicates and soft-removes any linked duplicate document from active retrieval by setting `document_status='superseded'`. It retains the original files, source/document/chunk rows and provenance; no irreversible filesystem or database deletion occurs.
+- PR #125 remains open and draft; no merge or Render deployment was performed.
+- CI for this exact commit was queued/in progress at the time of this entry. Earlier commit's regression, CodeQL, and disposable member-acceptance checks passed; that does not substitute for rerunning checks on this newer commit.
+- Runtime verification remains blocked: the Render development service is still on `feature/concierge-evolution-coordinator` with auto-deploy disabled, while the recovery branch is not deployed. The listed Render Postgres instance has an empty IP allowlist, so read-only database verification from the connected tools is not available. No allowlist changes, live DB writes, public tests, or production changes were made.
+
+
+### 2026-12-06 — Verified duplicate cleanup gate
+- Removed automatic document superseding from the file scanner. Matching SHA-256 values now create candidates and audit events only; a scan cannot remove knowledge from active retrieval.
+- Added a separate Librarian catalog operation, `cleanup_verified_duplicate_files`. It reads both complete files, checks byte-for-byte equality, verifies matching file kinds and registry hashes, confirms the canonical copy exists within managed roots, and refuses deletion when either file has Matrix document/source provenance.
+- Deletion is disabled by default. Physical removal occurs only when the explicit `delete_verified=true` option is passed to this operation and the comparison succeeds; the registry tombstone and audit event are retained. Comparison-only mode is the default.
+- Added tests for exact byte equality, differing content/revision, read failures, operation routing, and scanner non-destructiveness.
+- This remains repository code only. No Render database, live queue, deployed service, or public-facing service was changed. Exact-head CI and disposable PostgreSQL acceptance must pass before this recovery branch can be considered validated.
+
+
+### 2026-12-06 — Librarian completion-draw verification gate
+
+- Root defect: the Librarian `completion_draw` worker adapter returned `verified=true` unconditionally, allowing a failed Matrix-backed knowledge coverage check to be accepted as a verified work-order result.
+- Corrected the adapter so `verified` is true only when `knowledge_check_passed is True`.
+- Added regression tests for both sides of the gate: fallback/failed Matrix coverage remains unverified; successful Matrix-backed coverage is verified.
+- Validation on PR head `0643120b2a97155d47aab77ac14ecb9678f62d24`: Python compilation passed; regression suite **1,120 passed, 26 skipped**; CodeQL passed; disposable PostgreSQL/member acceptance workflow passed, including Knowledge Matrix ingestion/retrieval, duplicate auditing and guarded cleanup, project persistence, coordinator networking/work orders, complaint evidence, member artifacts, governance, AI registry, and browser/member acceptance scenarios.
+- The 26 skips in the standalone regression job require database integration configuration; the separate disposable PostgreSQL workflow supplied that environment and passed its acceptance steps. This is not proof of the Render database or deployed runtime.
+- Runtime remains unverified: the Render development service still points to `feature/concierge-evolution-coordinator` with auto-deploy disabled; the sole listed Render PostgreSQL instance has an empty IP allowlist and has not been proven isolated from protected production data. The public Concierge service remains user-suspended.
+- Direct emergency command activation, specialist acknowledgements/work-table execution, and Coordinator incident-recorder filing remain design/documentation only, not runtime-integrated capabilities.
+- No Render deployment, database write/migration, allowlist change, merge, public release, purchase, or paid resource was performed.
+
+
+### 2026-12-06 — Find-me heartbeat continuity and durable discovery verification
+
+- Root defect: `start_presence_heartbeat()` evaluated the optional activity provider inside the same failure boundary as the heartbeat write. If the work-order lookup or other enrichment raised an exception, the AI's core find-me signal was skipped.
+- Corrected the registry heartbeat loop to preserve the heartbeat when optional enrichment fails. The signal now records a degraded activity snapshot and `active_work_order_id=unknown` rather than silently losing presence.
+- Added a unit regression test for provider failure and a disposable-PostgreSQL round-trip test proving `record_heartbeat()` persists the agent location/activity and `discover_ais()` returns a fresh signal.
+- Validation on code head `c7e1ff5a5d9df257cf09462e3a1b53316da4c461`: Python compilation passed; regression suite **1,122 passed, 27 skipped**; CodeQL passed; disposable PostgreSQL/member acceptance passed. The PostgreSQL registry step ran **4 tests**, including the new find-me heartbeat discovery test; browser/member acceptance ran **10 tests** and passed.
+- The 27 skips in the standalone regression job are database-configured tests; the separate disposable PostgreSQL workflow ran the database acceptance suites successfully. This still does not validate the Render database or a deployed runtime.
+- Important evidence qualification: the bootstrap test's logged **13/13 agent draws** and **21/21 subject smoke cases** are synthetic unit-test results. That test supplies a fake Matrix whose search always returns a generic `test` record. They verify call-path wiring only—not real role-specific knowledge, topic relevance, full repository ingestion, live queue processing, or external research.
+- The 21 research tasks shown in that synthetic bootstrap report are likewise fixture-generated; they are not evidence that a Render research queue was populated or drained.
+- The actual repository knowledge tree has not yet been reconciled against a disposable Matrix as a whole, and no per-subject relevance acceptance has been completed. Existing PostgreSQL tests cover selected guide ingestion, re-ingestion, duplicate audit/cleanup, note staging/quarantine, and source-rights gates.
+- Runtime remains blocked: the Render development service still points to the older `feature/concierge-evolution-coordinator` branch with auto-deploy disabled. The sole listed Render PostgreSQL instance has an empty external IP allowlist and has not been proven isolated from protected production data. The public Concierge service remains user-suspended.
+- Direct emergency command activation, live specialist acknowledgements/execution, and Coordinator incident-recorder/history filing remain design/documentation only. No runtime drill has proven the complete critical-incident chain.
+- No Render deployment, database write/migration, allowlist change, merge, public release, purchase, or paid resource was performed.
+
+
+### 2026-12-06 — Full repository knowledge ingestion acceptance
+
+- Added a disposable-PostgreSQL acceptance test for `greenco_knowledge_matrix.index_local_library()`. It discovers every supported file under `knowledge/`, verifies that every file receives a stored document receipt, checks SHA-256 and character-count read-back, confirms chunks exist and source records are internal/approved, and retrieves the recovered Pennsylvania research record.
+- The new repository-tree ingestion test passed as part of **10 PostgreSQL Knowledge Matrix acceptance tests**.
+- Full disposable member acceptance passed: Knowledge Matrix (10), member projects (4), coordinator network (4), complaint evidence (8), member artifacts (4), coordinator governance (4), AI registry (4, including find-me heartbeat discovery), coordinator work-order capabilities (4), and browser/member scenarios (10).
+- Regression suite: **1,122 passed, 27 skipped**; Python compilation passed. CodeQL passed on the immediately preceding source-code head; the subsequent commit added only a PostgreSQL test.
+- Important distinction: this proves the repository-to-Matrix ingestion code against disposable CI PostgreSQL. It does not prove ingestion or read-back against Render's database.
+- The reported 13/13 agent and 21/21 subject smoke figures are mocked wiring checks, not relevance or live-agent acceptance; all synthetic queries receive a generic `test` record. Real subject-by-subject relevance testing remains open.
+- Live integration remains blocked by the unverified Render database boundary, empty external IP allowlist, old development-service branch, and disabled auto-deploy. Direct emergency command execution and Coordinator incident recording remain unimplemented at runtime.
+- No Render deployment, database write, migration, allowlist modification, merge, public release, purchase, or paid resource was performed.
+
+
+### 2026-12-06 — Exact-head CI and deployment-lineage reconciliation
+
+- Exact repair candidate head: `2c2db357f325c7a6e8204d58468d6de4f4f3b1b5` on `feature/librarian-routing-reconciliation-2026-12-06`; PR #125 remains draft/unmerged.
+- Exact-head push regression/compile run `47711988830` passed; exact-head disposable acceptance run `47711988845` passed; exact-head CodeQL run `47711994538` passed; exact-head PR regression/compile run `47711994541` passed.
+- Regression: 1,122 passed, 27 database-dependent skips. Separate disposable PostgreSQL acceptance passed 52 tests across Matrix (10), projects (4), Coordinator network (4), complaint evidence (8), artifacts (4), governance (4), AI registry (4), work-order capabilities (4), and browser/member scenarios (10).
+- Read-only Render inspection: main Concierge service `srv-dc83l9tg1s2s738k9cfg` is user-suspended on `main`; test service `srv-dc9j8jou01pc73a9sa10` remains active on older `feature/concierge-evolution-coordinator`, auto-deploy disabled, latest live commit `21bb96151b1f42e150c3585dd66386d911fa6044`. Test-service error-log query returned no errors; performance metric series were empty and do not establish health.
+- Branch comparison exposes substantial drift: repair branch is 225 commits ahead of its PR base, but 349 ahead and 6 behind the active Render service branch. It is also 2,185 ahead/18 behind main and 1,248 ahead/111 behind development. This supports the concern that work has been mixed across development lineages. Do not merge/deploy PR #125 as-is; reconcile the six active-service commits and review its 83-file diff before choosing a canonical release lineage.
+- Repair-branch `render.yaml` now targets the repair branch and fail-closes development DB access unless a distinct expected database ID and URL are supplied; it explicitly forbids the existing shared Postgres resource.
+- The only Render Postgres instance reports available, but its external allowlist is empty; hosted Render SQL query fails because that connector has no allowlistable static IP. This is an access-path restriction, not evidence of database outage. Isolated development Postgres is not yet provisioned/configured.
+- Source audit confirms emergency command channel and Coordinator incident recorder remain documentation/framework only, not runtime APIs or durable runtime integration. The ordinary Concierge chat endpoint is not a substitute. Registry catalogue entries are not proof every AI is independently running.
+- Added a prioritized completion list to the recovery audit: reconcile branch lineage; provision and verify isolated DB; inspect Matrix read-only; reconcile and populate; deploy exact commit; verify health/chat/AI/worker/queue/read-back; implement emergency command/ack and incident recorder; perform relevance acceptance; then begin the separately requested AI knowledge, speech/voice, and tool-node workflow.
+- No Render deploy, service change, merge, branch deletion, DB write/migration, queue mutation, allowlist change, purchase or paid resource was performed.
+
+
+- Branch-count correction after the audit commits: current compare is 351 ahead/6 behind the active Render test-service branch (117 files), 227 ahead/0 behind the PR base (83 files), 2,187 ahead/18 behind main, and 1,250 ahead/111 behind development. These are commit/file comparison counts, not runtime duplication counts. The repair branch is too broad to merge/deploy without reconciliation.
+
+
+### 2026-12-06 — Concierge identity de-duplication, low-impact network observation, and reserve roster
+
+- Active Render inspection: `greenco-concierge-evolution-test` is the only active Concierge web service; the public `greenco-concierge` foundation remains user-suspended. The two service records are separate deployment targets, not proof of two concurrently active production Concierges.
+- The deployed clone source self-reported both `greenco-master-concierge` and `greenco-concierge-evolution-test` into the same AI registry. The latter is explicitly described by its own source as a test deployment, not an independent model or intelligence. This inflated the AI roster with a service/deployment identity.
+- Integration candidate now treats `greenco-master-concierge` as the single Concierge AI identity across deployment targets. The test-service identity is excluded from the core AI catalogue and AI discovery/listing, and the application no longer self-reports it as a second AI. Its historical database row and event history are not deleted or mutated.
+- Registry acceptance test updated to assert 12 actual catalogued AI identities and verify the clone deployment identity is not an AI roster entry.
+- Source inventory found distinct specialist responsibilities, not proven duplicate agents: conversation, reasoning, and conversation blend; coordination, master control, and program evolution; coding and program creation; Librarian; creator/design; and video evolution. These are complementary functions despite sharing broad domains. No specialist was disabled, deleted, or moved without runtime maturity/assignment evidence.
+- Created `READY_FOR_ACTION_SPECIALIZATION_RESERVES.md` with nine numbered, currently unassigned reserve slots and evidence-based admission/activation rules. The slots preserve future capacity; they are not represented as running AIs and do not allocate compute, spend funds, or alter current work assignments.
+- Low-impact network observation: Render metrics returned empty CPU, memory, instance-count, HTTP-count, and latency series for the clone; error logs and request logs in the inspected window returned no records. The linked Postgres instance reported zero active connections across the sampled period. Empty telemetry is inconclusive and cannot establish healthy network response or absence of overload.
+- A single external `/health` GET could not be completed from the available network-check environment because DNS resolution failed there; the web retrieval route also could not access the endpoint. No repeated probes, stress tests, synthetic load, or traffic-generating tests were run. Live network response verification remains pending.
+- No Render deployment, service suspension/resumption, environment-variable change, database write/migration, queue mutation, merge, branch deletion, paid resource, or production action was performed. All source changes remain isolated on `integration/repair-union-2026-12-06` pending exact-head CI and approved isolated-runtime validation.

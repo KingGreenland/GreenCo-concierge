@@ -36,6 +36,22 @@ class ConversationAITests(unittest.TestCase):
         self.assertIn("Relevant GreenCo developer references", result["message"])
         self.assertEqual(result["training"]["external_model_calls"], 0)
 
+    def test_conversation_ai_uses_its_own_librarian_draw_point(self):
+        from unittest.mock import patch
+        expected = {
+            "ai_id": "greenco-conversation-ai", "knowledge_state": "drawn",
+            "retrieval_mode": "postgres_full_text", "results": [],
+            "result_count": 0, "authority": "reference_only",
+        }
+        with patch("greenco_knowledge_client.context_for_module", return_value=expected) as retrieve, \
+             patch("greenco_reasoning_core.analyze", return_value={"status":"reasoned","message":"Plan"}), \
+             patch("greenco_conversation_blend.enrich", side_effect=lambda **kwargs: kwargs["response"]), \
+             patch("greenco_master_control.coordinate_chat", return_value={"status":"advisory"}):
+            result = ai.respond("Explain a secure API testing approach")
+        retrieve.assert_called_once()
+        self.assertEqual(retrieve.call_args.args[0], "conversation")
+        self.assertEqual(result["conversation_knowledge_context"], expected)
+
     def test_context_is_bounded_and_used(self):
         result = ai.respond("continue", [{"role":"user","content":"hello"}])
         self.assertTrue(result["context_used"])

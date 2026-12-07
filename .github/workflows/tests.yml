@@ -1,11 +1,15 @@
+# Run retrieval ranking regression after the subject guide expansion.
+# Retrieval relevance regression included in subject-by-subject matrix acceptance.
+# Matrix subject tests run on this development branch; public deployment remains disabled.
+# Knowledge Matrix subject acceptance is included in this development-branch suite.
 name: GreenCo Concierge security and regression tests
 
 on:
   workflow_dispatch:
   push:
-    branches: ['main', 'feature/concierge-evolution-coordinator']
+    branches: ['main', 'feature/concierge-evolution-coordinator', 'feature/adaptive-ai-workspaces-2026-12-06', 'feature/librarian-routing-reconciliation-2026-12-06']
   pull_request:
-    branches: ['main', 'integration/**', 'feature/concierge-evolution-coordinator']
+    branches: ['main', 'integration/**', 'feature/concierge-evolution-coordinator', 'feature/adaptive-ai-workspaces-2026-12-06', 'feature/librarian-routing-reconciliation-2026-12-06', 'safety/founder-runtime-enforcement-2026-12-06']
     types: [opened, synchronize, reopened]
 
 concurrency:

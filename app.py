@@ -64,6 +64,7 @@ import coordinator_auto_start
 import coordinator_intake
 import concierge_ai_bridge
 import program_evolution_ai
+import greenco_request_metrics
 from dataclasses import asdict
 from program_creation_ai import ProgramRequestError, ProgramSafetyBlock, build_program_request, create_program_plan
 
@@ -183,20 +184,8 @@ def register_runtime_ai_status():
             except Exception as exc:
                 print("GreenCo AI self-report or presence unavailable for %s: %s" % (module_name, type(exc).__name__))
         service_name = os.environ.get("RENDER_SERVICE_NAME", "").strip()
-        service_id = os.environ.get("RENDER_SERVICE_ID", "").strip()
-        is_test_deployment = service_name == "greenco-concierge-evolution-test" or service_id == "srv-dc9j8jou01pc73a9sa10"
-        if is_test_deployment:
-            greenco_ai_registry.report_self_status("greenco-concierge-evolution-test", {
-                "operational_state": "idle",
-                "evolution_state": "new",
-                "implementation_state": "partially_functional",
-                "current_location": "Render service greenco-concierge-evolution-test / app.py",
-                "current_activity": "Test web process started; awaiting verified health request and chat round-trip.",
-                "working_as": "Hosts the isolated Concierge development instance for chat, component, and deployment testing.",
-                "evolution_notes": "Isolated test deployment, not a separate model or independent intelligence.",
-                "reported_by": "greenco-concierge-evolution-test",
-                "evidence": "Render service process startup on feature branch",
-            })
+        # The clone is the same Concierge application running in a test deployment;
+        # it is not a second AI identity and must not be counted as one.
         greenco_ai_registry.report_self_status("greenco-master-concierge", {
             "operational_state": "idle",
             "evolution_state": "evolving",
@@ -204,7 +193,7 @@ def register_runtime_ai_status():
             "current_location": "app.py + greenco_conversation_ai.py; Render deployment context: " + (service_name or "unknown service"),
             "current_activity": "Parent web application started; chat request execution is not proven by startup alone.",
             "working_as": "Receives GreenCo requests, coordinates conversation and specialist AI components, and returns the Concierge response while preserving human administrator authority.",
-            "evolution_notes": "The production main-branch deployment and isolated feature-branch test deployment are separate release targets.",
+            "evolution_notes": "The production placeholder and isolated development clone are separate deployment targets for the same Concierge AI identity.",
             "reported_by": "greenco-master-concierge",
             "evidence": "Application startup self-report",
         })
@@ -224,25 +213,9 @@ def report_deployment_health():
         import greenco_ai_registry
         greenco_ai_registry.ensure_schema()
         service_name = os.environ.get("RENDER_SERVICE_NAME", "").strip()
-        service_id = os.environ.get("RENDER_SERVICE_ID", "").strip()
-        is_test_deployment = service_name == "greenco-concierge-evolution-test" or service_id == "srv-dc9j8jou01pc73a9sa10"
-        # Recover a missing registry row after a transient startup/database outage.
+        # Recover a missing Master Concierge row after a transient startup/database outage.
         if greenco_ai_registry.get_ai("greenco-master-concierge") is None:
             greenco_ai_registry.register_core_components()
-        if is_test_deployment and greenco_ai_registry.get_ai("greenco-concierge-evolution-test") is None:
-            greenco_ai_registry.register_core_components()
-        if is_test_deployment:
-            greenco_ai_registry.report_self_status("greenco-concierge-evolution-test", {
-                "operational_state": "active",
-                "evolution_state": "new",
-                "implementation_state": "partially_functional",
-                "current_location": "https://greenco-concierge-evolution-test.onrender.com (Render service) / app.py",
-                "current_activity": "Responded to an HTTP health request; user chat round-trip remains a separate verification.",
-                "working_as": "Hosts the isolated Concierge development instance for chat, component, and deployment testing.",
-                "evolution_notes": "Isolated test deployment, not a separate model or independent intelligence.",
-                "reported_by": "greenco-concierge-evolution-test",
-                "evidence": "Successful /health request handled by this process",
-            })
         greenco_ai_registry.report_self_status("greenco-master-concierge", {
             "operational_state": "active",
             "evolution_state": "evolving",
@@ -250,7 +223,7 @@ def report_deployment_health():
             "current_location": "app.py in Render service " + (service_name or "unknown service"),
             "current_activity": "Web process successfully answered /health; this does not verify the Concierge chat UI or independent agent execution.",
             "working_as": "Receives GreenCo requests, coordinates conversation and specialist AI components, and returns the Concierge response while preserving human administrator authority.",
-            "evolution_notes": "Production main-branch and isolated test-branch deployments must be evaluated separately.",
+            "evolution_notes": "Production placeholder and isolated clone are separate deployment targets for the same Concierge AI identity.",
             "reported_by": "greenco-master-concierge",
             "evidence": "Successful /health request handled by this process",
         })
@@ -425,6 +398,24 @@ def start_program_sandbox_job(run_id, owner_email, artifact_id, source_text):
 
 
 class Handler(BaseHTTPRequestHandler):
+    def send_response(self, code, message=None):
+        self._greenco_response_status = code
+        return super().send_response(code, message)
+
+    def handle_one_request(self):
+        started = time.perf_counter()
+        self._greenco_response_status = 0
+        try:
+            return super().handle_one_request()
+        finally:
+            try:
+                greenco_request_metrics.record_request(
+                    (time.perf_counter() - started) * 1000,
+                    getattr(self, "_greenco_response_status", 0),
+                )
+            except Exception:
+                pass
+
     def respond(self, status, content_type, body, no_store=False):
         request_path = urlparse(self.path).path
         private_pages = {"/admin", "/admin/complaints", "/ip-clearance", "/concierge-widget", "/emergency-call", "/member", "/owner-app"}
@@ -547,6 +538,45 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         parsed = urlparse(self.path)
         path = parsed.path.rstrip("/") or "/"
+        if path == "/api/admin/founder-control":
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            try:
+                import founder_runtime_guard
+                self.json_response(200, founder_runtime_guard.get_status())
+            except Exception:
+                self.json_response(503, {"error": "Founder control state is unavailable; execution remains fail-closed"})
+            return
+        incident_match = re.fullmatch(r"/api/admin/emergency/incidents/([0-9a-fA-F-]{36})", path)
+        if path == "/api/admin/emergency/incidents" or incident_match:
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            try:
+                import coordinator_incident_recorder
+                if incident_match:
+                    result = coordinator_incident_recorder.get_incident(incident_match.group(1))
+                    if result is None:
+                        self.json_response(404, {"error": "Incident not found"})
+                    else:
+                        self.json_response(200, result)
+                else:
+                    self.json_response(200, {
+                        "incidents": coordinator_incident_recorder.list_incidents(),
+                        "activation_is_explicit_only": True,
+                    })
+            except coordinator_incident_recorder.IncidentRecorderError as exc:
+                self.json_response(503, {"error": str(exc)})
+            except Exception:
+                self.json_response(503, {"error": "Critical-incident recorder is unavailable"})
+            return
         if path == "/api/admin/ai-status":
             if not self.same_origin_request():
                 self.json_response(403, {"error": "Cross-origin request rejected"})
@@ -1672,6 +1702,140 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlparse(self.path).path.rstrip("/")
+        if path == "/api/admin/emergency/activate":
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            payload = self.read_json(8000)
+            allowed = {"title", "scope", "evidence_refs", "idempotency_key", "confirmation", "severity"}
+            if not isinstance(payload, dict) or set(payload) - allowed:
+                self.json_response(400, {"error": "Send only title, scope, evidence_refs, idempotency_key, confirmation, and severity."})
+                return
+            try:
+                import coordinator_incident_recorder
+                incident = coordinator_incident_recorder.activate_critical_incident(
+                    title=payload.get("title", ""),
+                    scope=payload.get("scope", {}),
+                    evidence_refs=payload.get("evidence_refs", []),
+                    declared_by=self.authenticated_email() or "authorized-owner",
+                    idempotency_key=payload.get("idempotency_key", ""),
+                    confirmation=payload.get("confirmation", ""),
+                    severity=payload.get("severity", "critical"),
+                )
+                self.json_response(202, {
+                    "incident": incident,
+                    "activation": "explicit_owner_command",
+                    "routine_work_order_queue_used": False,
+                    "specialist_commands_require_individual_acknowledgements": True,
+                })
+            except coordinator_incident_recorder.IncidentRecorderError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception:
+                self.json_response(503, {"error": "Critical-incident activation could not be recorded"})
+            return
+        if path == "/api/admin/emergency/clearance":
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            payload = self.read_json(8000)
+            allowed = {"incident_id", "action_id", "authorized_role", "target_scope",
+                       "preconditions", "expected_effect", "stop_threshold",
+                       "rollback_or_recovery", "evidence_reference", "idempotency_key"}
+            if not isinstance(payload, dict) or set(payload) - allowed:
+                self.json_response(400, {"error": "Unsupported emergency-clearance fields."})
+                return
+            try:
+                import coordinator_incident_recorder
+                result = coordinator_incident_recorder.issue_clearance(
+                    incident_id=payload.get("incident_id", ""),
+                    action_id=payload.get("action_id", ""),
+                    authorized_role=payload.get("authorized_role", ""),
+                    target_scope=payload.get("target_scope", {}),
+                    preconditions=payload.get("preconditions", ""),
+                    expected_effect=payload.get("expected_effect", ""),
+                    stop_threshold=payload.get("stop_threshold", ""),
+                    rollback_or_recovery=payload.get("rollback_or_recovery", ""),
+                    evidence_reference=payload.get("evidence_reference", ""),
+                    issued_by=self.authenticated_email() or "authorized-owner",
+                    idempotency_key=payload.get("idempotency_key", ""),
+                )
+                self.json_response(200, result)
+            except coordinator_incident_recorder.IncidentRecorderError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception:
+                self.json_response(503, {"error": "Emergency clearance could not be recorded"})
+            return
+        if path == "/api/admin/emergency/stand-down":
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            payload = self.read_json(10000)
+            if not isinstance(payload, dict) or set(payload) - {"incident_id", "final_report"}:
+                self.json_response(400, {"error": "Send only incident_id and final_report."})
+                return
+            try:
+                import coordinator_incident_recorder
+                result = coordinator_incident_recorder.stand_down_incident(
+                    incident_id=payload.get("incident_id", ""),
+                    final_report=payload.get("final_report", {}),
+                    closed_by=self.authenticated_email() or "authorized-owner",
+                )
+                self.json_response(200, {"incident": result})
+            except coordinator_incident_recorder.IncidentRecorderError as exc:
+                self.json_response(409, {"error": str(exc)})
+            except Exception:
+                self.json_response(503, {"error": "Incident stand-down could not be recorded"})
+            return
+        if path == "/api/admin/founder-control":
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            payload = self.read_json(3000)
+            if not isinstance(payload, dict) or set(payload) - {"action", "reason", "confirmation"}:
+                self.json_response(400, {"error": "Send only action, reason, and confirmation."})
+                return
+            actions = {"hold": "hold", "resume": "running", "retirement_request": "retirement_requested"}
+            action = payload.get("action")
+            if not isinstance(action, str) or action not in actions:
+                self.json_response(400, {"error": "Unsupported founder-control action."})
+                return
+            if action in {"resume", "retirement_request"} and not owner_auth.session_is_fresh(
+                    self.headers.get("Cookie", ""), max_age_seconds=600):
+                self.json_response(403, {"error": "Fresh Google sign-in required for resume or retirement authorization."})
+                return
+            try:
+                import founder_runtime_guard
+                status = founder_runtime_guard.set_control_state(
+                    actions[action], self.authenticated_email(),
+                    payload.get("reason", ""), payload.get("confirmation", "")
+                )
+                self.json_response(200, {
+                    "founder_control": status,
+                    "message": (
+                        "Runtime hold recorded. New work claims and Evolver cycles are blocked; already-running work may finish."
+                        if action == "hold" else
+                        "Founder retirement request recorded as a non-destructive hold. Manual review is required; no data was deleted."
+                        if action == "retirement_request" else
+                        "Founder resume recorded. Runtime work may proceed under existing service and feature flags."
+                    )
+                })
+            except founder_runtime_guard.FounderControlError as exc:
+                self.json_response(403, {"error": str(exc)})
+            except Exception:
+                self.json_response(503, {"error": "Founder control change could not be recorded; runtime remains fail-closed"})
+            return
         if path == "/api/admin/knowledge/librarian/request":
             if not self.same_origin_request():
                 self.json_response(403, {"error": "Cross-origin request rejected"})
@@ -4518,6 +4682,12 @@ def start_knowledge_background_tasks():
 
 if __name__ == "__main__":
     register_runtime_ai_status()
+    if os.environ.get("GREENCO_AI_WORKSPACES_ENABLED", "").strip().lower() == "true":
+        try:
+            import ai_workspace_manager
+            print("GreenCo AI workspace manager startup: " + json.dumps(ai_workspace_manager.start(), default=str), flush=True)
+        except Exception as _workspace_error:
+            print("GreenCo AI workspace manager startup deferred: " + type(_workspace_error).__name__, flush=True)
     try:
         import greenco_ai_registry
         _presence_service_id = os.environ.get("RENDER_SERVICE_ID") or os.environ.get("RENDER_SERVICE_NAME") or "greenco-local"

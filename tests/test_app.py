@@ -1403,6 +1403,81 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertEqual(error.exception.code, 404)
         self.assertEqual(error.exception.read().decode("utf-8"), "Page not found")
 
+    def test_owner_can_explicitly_activate_critical_incident(self):
+        expected = {
+            "incident": {"incident_id":"00000000-0000-4000-8000-000000000001","status":"active"},
+            "commands": [{"target_role":"librarian","status":"pending"}],
+            "uses_routine_work_order_queue": False,
+        }
+        payload = {
+            "title":"Matrix routing outage",
+            "scope":{"service":"test","impact":"test-only"},
+            "evidence_refs":["test://matrix/status"],
+            "idempotency_key":"owner-activation-test",
+            "confirmation":"GREENCO: ACTIVATE CRITICAL INCIDENT",
+        }
+        with (
+            patch.object(Handler, "authorized", return_value=True),
+            patch.object(Handler, "same_origin_request", return_value=True),
+            patch.object(Handler, "authenticated_email", return_value="owner@example.test"),
+            patch("coordinator_incident_recorder.activate_critical_incident", return_value=expected) as activate,
+        ):
+            status, _, body = self.post("/api/admin/emergency/activate", payload)
+        self.assertEqual(status, 202)
+        self.assertEqual(json.loads(body)["incident"], expected)
+        self.assertTrue(json.loads(body)["specialist_commands_require_individual_acknowledgements"])
+        activate.assert_called_once_with(
+            title=payload["title"], scope=payload["scope"],
+            evidence_refs=payload["evidence_refs"], declared_by="owner@example.test",
+            idempotency_key=payload["idempotency_key"], confirmation=payload["confirmation"],
+            severity="critical",
+        )
+
+    def test_emergency_activation_rejects_unknown_fields(self):
+        with (
+            patch.object(Handler, "authorized", return_value=True),
+            patch.object(Handler, "same_origin_request", return_value=True),
+            patch("coordinator_incident_recorder.activate_critical_incident") as activate,
+        ):
+            status, _, body = self.post("/api/admin/emergency/activate", {
+                "title":"test","scope":{},"confirmation":"GREENCO: ACTIVATE CRITICAL INCIDENT",
+                "idempotency_key":"test","execute_shell":True,
+            })
+        self.assertEqual(status, 400)
+        self.assertIn("Send only", json.loads(body)["error"])
+        activate.assert_not_called()
+
+    def test_owner_can_read_incident_timeline(self):
+        expected = [{"incident_id":"incident-1","status":"active"}]
+        with (
+            patch.object(Handler, "authorized", return_value=True),
+            patch.object(Handler, "same_origin_request", return_value=True),
+            patch("coordinator_incident_recorder.list_incidents", return_value=expected),
+        ):
+            status, _, body = self.get("/api/admin/emergency/incidents")
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body)["incidents"], expected)
+        self.assertTrue(json.loads(body)["activation_is_explicit_only"])
+
+    def test_emergency_clearance_rejects_uncatalogued_action(self):
+        from coordinator_incident_recorder import IncidentRecorderError
+        with (
+            patch.object(Handler, "authorized", return_value=True),
+            patch.object(Handler, "same_origin_request", return_value=True),
+            patch.object(Handler, "authenticated_email", return_value="owner@example.test"),
+            patch("coordinator_incident_recorder.issue_clearance",
+                  side_effect=IncidentRecorderError("Action is not in the pre-approved catalog for that role.")),
+        ):
+            status, _, body = self.post("/api/admin/emergency/clearance", {
+                "incident_id":"00000000-0000-4000-8000-000000000001",
+                "action_id":"delete_database","authorized_role":"librarian",
+                "target_scope":{"component":"database"},"preconditions":"x",
+                "expected_effect":"x","stop_threshold":"x","rollback_or_recovery":"x",
+                "evidence_reference":"test://evidence","idempotency_key":"clearance-test",
+            })
+        self.assertEqual(status, 400)
+        self.assertIn("pre-approved catalog", json.loads(body)["error"])
+
 
 if __name__ == "__main__":
     unittest.main()

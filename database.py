@@ -4,6 +4,7 @@ import re
 import threading
 from datetime import datetime, timezone
 from contextlib import contextmanager
+from urllib.parse import urlsplit
 
 import psycopg
 from psycopg.rows import dict_row
@@ -421,11 +422,34 @@ def database_url():
     return os.environ.get("DATABASE_URL", "").strip()
 
 
+def validate_development_database_isolation() -> bool:
+    """Fail closed unless the development service points at its declared isolated DB."""
+    required = os.environ.get("GREENCO_DEV_DATABASE_ISOLATED_REQUIRED", "").strip().lower()
+    if required != "true":
+        return True
+    url = database_url()
+    expected_id = os.environ.get("GREENCO_DEV_DATABASE_EXPECTED_ID", "").strip()
+    forbidden_id = os.environ.get("GREENCO_DEV_DATABASE_FORBIDDEN_ID", "").strip()
+    if not url or not expected_id:
+        raise RuntimeError("Isolated development DATABASE_URL and expected database ID are required.")
+    parsed = urlsplit(url)
+    hostname = (parsed.hostname or "").lower()
+    database_name = parsed.path.lstrip("/").split("/", 1)[0].split("?", 1)[0]
+    if expected_id.lower() not in hostname:
+        raise RuntimeError("Development DATABASE_URL does not match the approved isolated database ID.")
+    if forbidden_id and forbidden_id.lower() in hostname:
+        raise RuntimeError("Development DATABASE_URL points at the protected shared database instance.")
+    if database_name == "greenco_concierge_db":
+        raise RuntimeError("Development DATABASE_URL points at the protected shared database name.")
+    return True
+
+
 @contextmanager
 def connection():
     url = database_url()
     if not url:
         raise RuntimeError("DATABASE_URL is not configured")
+    validate_development_database_isolation()
     with psycopg.connect(url, row_factory=dict_row, connect_timeout=5) as conn:
         yield conn
 

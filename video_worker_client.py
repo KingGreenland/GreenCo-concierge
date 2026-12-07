@@ -27,6 +27,7 @@ def dispatch_video_job(job: dict) -> dict:
     if not isinstance(job, dict) or not isinstance(job.get("payload"), dict):
         raise VideoWorkerError("Invalid video work order.")
     payload = job["payload"]
+    import greenco_knowledge_client
     project_id = payload.get("project_id")
     scenes = payload.get("scenes")
     profile = payload.get("profile", "preview")
@@ -36,16 +37,25 @@ def dispatch_video_job(job: dict) -> dict:
         raise VideoWorkerError("A staged scene manifest is required.")
     if profile not in {"preview", "standard", "cinema"}:
         raise VideoWorkerError("Unsupported video render profile.")
+    knowledge_context = greenco_knowledge_client.context_for_module(
+        "video", "Prepare video render for project " + project_id,
+        payload=payload, limit=3,
+    )
     base_url = os.environ.get("GREENCO_VIDEO_WORKER_URL", "").rstrip("/")
     secret = os.environ.get("GREENCO_VIDEO_WORKER_SECRET", "")
     if not base_url.startswith("https://") or len(secret) < 32:
         raise VideoWorkerError("The authenticated video worker connection is not configured.")
-    body = json.dumps({
+    request_payload = {
         "work_order_id": job["work_order_id"],
         "project_id": project_id,
         "scenes": scenes,
         "profile": profile,
-    }, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    }
+    # Knowledge excerpts are not sent to a remote renderer unless the work order
+    # explicitly approves sharing them with that connected worker.
+    if payload.get("share_knowledge_context_with_worker") is True:
+        request_payload["shared_knowledge_context"] = knowledge_context
+    body = json.dumps(request_payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
     timestamp = str(int(time.time()))
     signature = _signature(secret, timestamp, body)
     request = urllib.request.Request(
@@ -86,5 +96,7 @@ def dispatch_video_job(job: dict) -> dict:
         "metadata": result["metadata"],
         "quality_report": result["quality_report"],
         "renderer_version": result["renderer_version"],
+        "knowledge_context": knowledge_context,
+        "knowledge_context_shared_with_worker": payload.get("share_knowledge_context_with_worker") is True,
         "published": False,
     }

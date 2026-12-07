@@ -1,0 +1,51 @@
+{
+  "manifest_version": 1,
+  "application": "GreenCo Concierge",
+  "release_channel": "development_only",
+  "production_changes_authorized": false,
+  "canonical_interfaces": {
+    "master_concierge": "greenco-master-concierge",
+    "coordinator": "coordinator_work_orders",
+    "librarian": "librarian_orchestrator",
+    "knowledge_matrix": "greenco_knowledge_matrix",
+    "agent_task_knowledge": "librarian_orchestrator.draw_for_task",
+    "source_scoped_knowledge": "librarian_orchestrator.retrieve_approved_source",
+    "binary_model_artifacts": "librarian_orchestrator.retrieve_approved_model_artifact"
+  },
+  "environment_binding": {
+    "environment_label_variable": "GREENCO_ENVIRONMENT",
+    "service_id_variable": "RENDER_SERVICE_ID",
+    "database_secret_variable": "DATABASE_URL",
+    "secret_values_in_repository": false,
+    "database_identity_must_be_verified_before_migrations": true
+  },
+  "portable_state": [
+    "component_ids_and_interface_versions",
+    "role_and_capability_declarations",
+    "logical_route_registry",
+    "approved_knowledge_sources_and_provenance",
+    "work_order_ids_and_audit_history",
+    "schema_version_and_migration_history",
+    "owner_approval_policy"
+  ],
+  "environment_specific_state": [
+    "service_ids_and_domains",
+    "database_connection_secret",
+    "owner_authentication_configuration",
+    "network_allowlists",
+    "external_provider_credentials",
+    "temporary_files_and_process_caches"
+  ],
+  "release_gates": {
+    "chat_round_trip": "required",
+    "owner_authentication": "required",
+    "librarian_source_scoped_retrieval": "required",
+    "coordinator_heartbeat_and_queue_recovery": "required",
+    "duplicate_suppression": "required",
+    "dead_letter_visibility": "required",
+    "production_database_separation": "required",
+    "human_approval_for_external_actions": "required",
+    "merge_or_production_deploy": "separate_explicit_approval"
+  },
+  "external_actions_enabled_by_default": false
+}

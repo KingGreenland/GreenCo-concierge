@@ -136,3 +136,28 @@ Resume from this file and the latest Git commit. Check the test service health a
 7. Maintain a checkpoint after each research batch. Do not change production, spend money, enable customer billing, or merge the draft PR without separate authorization.
 
 **Status:** Initial matrix population, taxonomy, source metadata registration, retrieval smoke tests, and draw-point smoke tests are verified. The full research program and agent evolution tests are **not complete**.
+
+
+## 2026-12-06 — Incremental subject-by-subject population
+
+### Subject 1 — web_design
+- Expanded `knowledge/developer/secure-web-design-and-modern-ui.md` into a comprehensive curriculum: requirements, HTML semantics, CSS/design systems, responsive design, UX, WCAG 2.2 AA engineering target, Core Web Vitals, frontend security, discoverability, testing and maintenance.
+- Added six authoritative metadata-only source records. Manifest increased from 53 to 59 total sources; 11 records are tagged `web_design`.
+- Added static acceptance tests and rights-gate checks.
+- Full regression workflow on commit `818e77e6122561a89258410d2e83a96535a0c77b`: 1,064 tests passed, 25 skipped. Latest full regression workflow on `c1cca267c42038992557f3b49bb22ee1ac4e7061`: 1,064 tests passed, 26 skipped.
+- Disposable PostgreSQL knowledge-matrix acceptance: 4/4 tests passed. Confirmed guide ingestion, PostgreSQL full-text retrieval with source provenance, rejection of pending sources, rejection of link-only body storage, and metadata-only registration of external sources.
+- The broader disposable member-acceptance workflow later failed in a separate Coordinator test because `founder_runtime_guard.assert_execution_allowed()` correctly raised `FounderHoldError` while runtime control was HOLD/unavailable. Knowledge Matrix acceptance steps had already passed; this separate failure is not being bypassed.
+- No Render database writes, migrations, production changes, public-facing tests or deployments were made.
+
+### Subject 2 — software_engineering
+- Preparing a comprehensive programming/software engineering curriculum with Python 3.12, architecture, APIs, PostgreSQL/data design, concurrency/backpressure, testing, Git, packaging, CI/CD, secure development and AI-agent governance.
+- Additional official reference metadata is tagged `software_engineering`, link-only and rights-review pending.
+- Static and disposable PostgreSQL acceptance tests added; verification pending.
+
+### Server health and workload controls
+- Daily Render health watch created and run immediately once; recurring check is scheduled for approximately 8:00 AM America/New_York.
+- Latest Render CPU/memory/HTTP/bandwidth metrics returned no data points. Database active-connection samples from 15:52–16:52 UTC were zero. No recent application logs were returned for the inspected 15:45–16:55 UTC window.
+- Latest in-process monitor sample is stale (2026-12-06 05:53 UTC): 27 queued, 2 processing, 2 retry-wait, 16 dead-letter; DB latency 108.87 ms; average queue wait ~326 s; p95 processing ~634 s. Earlier sample at 05:49 UTC had DB latency ~506 ms and load average ~4.75. These are historical observations, not current health.
+- Current development service is a single free instance with public ingress 0.0.0.0/0 and automatic deploy disabled. No endpoint tests were run because public-facing testing is paused.
+- "Baud rate" is not a configured web-service control. Relevant controls are request rate, worker concurrency, batch size, polling interval and payload size. No numeric interruption threshold can be inferred from empty current metrics; matrix work is therefore being kept to one subject and small, bounded source batches. Runtime throttling has not been changed or deployed.
+- Only one Render PostgreSQL database is listed; database isolation is not verified and external monitoring access is blocked by an empty IP allowlist. No DDL or ingestion was run against it.

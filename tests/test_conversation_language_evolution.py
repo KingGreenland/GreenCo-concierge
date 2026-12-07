@@ -30,13 +30,17 @@ class ConversationLanguageTrackTests(unittest.TestCase):
             result = campaign.run_campaign_cycle(limit=1)
         track = result["conversation_language_expansion"]
         self.assertEqual(track["status"], "queued")
-        # The named language request and the new all-AI speech track are separate.
+        # The cycle queues a dedicated language track, one per-AI speech
+        # curriculum, and the bounded per-AI evolution curriculum.
         self.assertEqual(len(calls), 3)
         language = next(x for x in calls if x["priority"] == 98)
         self.assertTrue(any(x.startswith("Multilingual readiness") for x in language["subjects"]))
         self.assertTrue(any(x.startswith("Dataset governance") for x in language["subjects"]))
         self.assertFalse(language["requires_approval"])
         self.assertEqual(language["idempotency_key"], "conversation-language-expansion:v2:greenco-conversation-ai")
+        speech = next(x for x in calls if x["priority"] == 96)
+        self.assertTrue(speech["idempotency_key"].startswith("ai-speech-communication:v1:"))
+        self.assertIn("spoken input", speech["objective"].lower())
 
 
 if __name__ == "__main__":

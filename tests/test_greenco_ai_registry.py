@@ -97,7 +97,6 @@ class GreenCoAIRegistryValidationTests(unittest.TestCase):
     def test_core_inventory_is_seeded_as_unverified_components(self):
         ids = {item["ai_id"] for item in registry.CORE_AI_COMPONENTS}
         self.assertIn("greenco-master-concierge", ids)
-        self.assertIn("greenco-concierge-evolution-test", ids)
         self.assertIn("greenco-master-control", ids)
         self.assertIn("greenco-coordination-ai", ids)
         self.assertIn("greenco-conversation-ai", ids)
@@ -107,8 +106,14 @@ class GreenCoAIRegistryValidationTests(unittest.TestCase):
         self.assertIn("greenco-librarian", ids)
         self.assertIn("greenco-creator-agent", ids)
         self.assertIn("greenco-video-evolution-ai", ids)
-        self.assertEqual(len(registry.CORE_AI_COMPONENTS), 13)
+        self.assertEqual(len(registry.CORE_AI_COMPONENTS), 12)
         self.assertTrue(all(item["module_ref"] for item in registry.CORE_AI_COMPONENTS))
+
+    def test_test_deployment_is_not_counted_as_a_second_ai(self):
+        ids = {item["ai_id"] for item in registry.CORE_AI_COMPONENTS}
+        self.assertTrue(registry.is_deployment_only_identity("greenco-concierge-evolution-test"))
+        self.assertNotIn("greenco-concierge-evolution-test", ids)
+        self.assertFalse(registry.is_deployment_only_identity("greenco-master-concierge"))
 
     def test_self_report_rejects_unknown_operational_state(self):
         with self.assertRaises(registry.AIRegistryError):
@@ -140,6 +145,45 @@ class GreenCoAIRegistryValidationTests(unittest.TestCase):
             {"unknown", "available", "busy", "offline", "degraded", "restricted"},
         )
         self.assertEqual(registry.VERSION, "greenco-ai-registry/0.1.0")
+
+    def test_presence_heartbeat_survives_optional_activity_provider_failure(self):
+        class OneShotStop:
+            def __init__(self):
+                self.waited = False
+
+            def is_set(self):
+                return self.waited
+
+            def wait(self, timeout):
+                self.waited = True
+                return True
+
+        class ImmediateThread:
+            def __init__(self, *, target, name, daemon):
+                self.target = target
+
+            def start(self):
+                self.target()
+
+        def failing_activity_provider():
+            raise RuntimeError("temporary work-order lookup failure")
+
+        with patch.object(registry, "record_heartbeat") as record:
+            with patch.object(registry.threading, "Thread", ImmediateThread):
+                registry.start_presence_heartbeat(
+                    "test-ai",
+                    service_id="test-service",
+                    current_location="test module",
+                    activity_provider=failing_activity_provider,
+                    stop_event=OneShotStop(),
+                )
+
+        record.assert_called_once()
+        presence = record.call_args.kwargs["presence"]
+        self.assertEqual(presence["availability"], "degraded")
+        self.assertEqual(presence["active_work_order_id"], "unknown")
+        self.assertIn("activity lookup unavailable", presence["current_activity"])
+        self.assertEqual(presence["service_id"], "test-service")
 
 
 if __name__ == "__main__":

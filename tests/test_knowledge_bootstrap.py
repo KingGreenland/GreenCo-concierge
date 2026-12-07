@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 import greenco_knowledge_bootstrap as bootstrap
 import greenco_knowledge_matrix as matrix
+from greenco_ai_knowledge_draw_points import AGENT_DRAW_POINTS
 
 
 class KnowledgeBootstrapTests(unittest.TestCase):
@@ -111,7 +112,7 @@ class KnowledgeBootstrapTests(unittest.TestCase):
         self.assertEqual(result["taxonomy"]["subcategory_count"], 0)
         self.assertEqual(result["retrieval_smoke"]["matrix_results"], 1)
         self.assertEqual(result["retrieval_smoke"]["catalog_results"], 1)
-        self.assertEqual(result["external_source_metadata"]["sources_registered"], 53)
+        self.assertEqual(result["external_source_metadata"]["sources_registered"], len(bootstrap.load_external_source_manifest()))
         self.assertEqual(result["external_source_metadata"]["errors"], [])
         self.assertEqual(result["research_task_queue"]["tasks_seen"], 21)
         self.assertEqual(result["research_task_queue"]["created"], 21)
@@ -120,10 +121,12 @@ class KnowledgeBootstrapTests(unittest.TestCase):
         self.assertEqual(result["research_task_queue"]["errors"], [])
         self.assertEqual(result["subject_retrieval_smoke"]["total"], 21)
         self.assertEqual(result["subject_retrieval_smoke"]["passed"], 21)
-        from greenco_ai_knowledge_draw_points import AGENT_DRAW_POINTS
-        expected_agents = len(AGENT_DRAW_POINTS)
-        self.assertEqual(result["agent_drawpoint_smoke"]["total"], expected_agents)
-        self.assertEqual(result["agent_drawpoint_smoke"]["passed"], expected_agents)
+        self.assertEqual(result["agent_drawpoint_smoke"]["total"], len(AGENT_DRAW_POINTS))
+        self.assertEqual(result["agent_drawpoint_smoke"]["passed"], len(AGENT_DRAW_POINTS))
+        self.assertEqual(
+            {item["ai_id"] for item in result["agent_drawpoint_smoke"]["agents"]},
+            set(AGENT_DRAW_POINTS),
+        )
         self.assertEqual(result["catalog_diagnostics"]["uncategorized_documents"], [])
         self.assertEqual(result["external_ingestion"], "not_enabled")
 

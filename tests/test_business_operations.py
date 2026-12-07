@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import patch
 
 import business_operations
 
@@ -63,6 +64,19 @@ class BusinessProjectValidationTests(unittest.TestCase):
         self.assertFalse(plan["deployment_enabled"])
         self.assertGreaterEqual(len(plan["phases"]), 6)
         self.assertIn("Customer approval of requirements and scope", plan["required_approvals"])
+
+    def test_business_plan_receives_business_domain_knowledge(self):
+        expected = {
+            "ai_id": "greenco-master-concierge", "knowledge_state": "drawn",
+            "retrieval_mode": "postgres_full_text", "results": [],
+            "result_count": 0, "authority": "reference_only",
+        }
+        clean = business_operations.validate_project(self.valid_brief())
+        with patch("greenco_knowledge_client.context_for_module", return_value=expected) as retrieve:
+            plan = business_operations.build_development_plan(clean)
+        retrieve.assert_called_once()
+        self.assertEqual(retrieve.call_args.args[0], "business")
+        self.assertEqual(plan["knowledge_context"], expected)
 
     def test_business_plan_includes_visual_cad_and_plant_capability_gates(self):
         payload = self.valid_brief()

@@ -7,7 +7,7 @@ provider credentials, tenant controls, and approval gates are implemented.
 """
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 import re
 from typing import Any
@@ -59,6 +59,7 @@ class ProgramPlan:
     execution_enabled: bool
     deployment_enabled: bool
     created_at: str
+    knowledge_context: dict[str, Any] = field(default_factory=dict)
 
 
 class ProgramRequestError(ValueError):
@@ -165,6 +166,13 @@ def build_program_request(payload: dict[str, Any]) -> ProgramRequest:
 def create_program_plan(payload: dict[str, Any]) -> ProgramPlan:
     """Create a reviewable plan only; no model call, code execution, or deployment."""
     request = build_program_request(payload)
+    import greenco_knowledge_client
+    knowledge_domain = payload.get("_knowledge_domain", "program_creation")
+    if knowledge_domain not in {"program_creation", "business"}:
+        knowledge_domain = "program_creation"
+    knowledge_context = greenco_knowledge_client.context_for_module(
+        knowledge_domain, request.description, payload=payload, limit=3
+    )
     phases = (
         "Clarify requirements, users, success measures, constraints, and acceptance tests.",
         "Inspect existing systems and choose an interoperable architecture and data contracts.",
@@ -192,6 +200,7 @@ def create_program_plan(payload: dict[str, Any]) -> ProgramPlan:
         execution_enabled=False,
         deployment_enabled=False,
         created_at=datetime.now(timezone.utc).isoformat(),
+        knowledge_context=knowledge_context,
     )
 
 
@@ -205,6 +214,13 @@ def generate_program_source(payload: dict[str, Any], *, opener=None) -> dict:
     if not isinstance(payload, dict):
         raise ProgramRequestError("A program-generation request is required.")
     request = build_program_request(payload)
+    import greenco_knowledge_client
+    knowledge_domain = payload.get("_knowledge_domain", "program_creation")
+    if knowledge_domain not in {"program_creation", "business"}:
+        knowledge_domain = "program_creation"
+    knowledge_context = greenco_knowledge_client.context_for_module(
+        knowledge_domain, request.description, payload=payload, limit=3
+    )
     language = payload.get("language", "python")
     if not isinstance(language, str):
         raise ProgramRequestError("language must be text.")
@@ -252,6 +268,7 @@ def generate_program_source(payload: dict[str, Any], *, opener=None) -> dict:
             "model": generated["model"],
         },
         "coding_review": review,
+        "knowledge_context": knowledge_context,
         "required_next_steps": [
             "Review the complete generated source and every static finding.",
             "Run supported parser/compiler and project-specific tests in an isolated workspace.",

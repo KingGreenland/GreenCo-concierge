@@ -44,13 +44,16 @@ class EvolutionSelfImprovementCurriculumTests(unittest.TestCase):
             result = campaign.run_campaign_cycle(limit=2)
 
         self.assertEqual(result["processed_this_cycle"], 2)
+        # Speech curricula also mention these AIs in their objectives.
+        # Select the dedicated priority-88 evolution curriculum, not the
+        # separate priority-96 spoken-communication assignment.
         evolution_request = next(
             item for item in requests
-            if item["objective"].startswith("Evolution campaign for registered AI greenco-program-evolution-ai.")
+            if item["priority"] == 88 and "greenco-program-evolution-ai" in item["objective"]
         )
         master_request = next(
             item for item in requests
-            if item["objective"].startswith("Evolution campaign for registered AI greenco-master-control.")
+            if item["priority"] == 88 and "greenco-master-control" in item["objective"]
         )
         evolution_subjects = evolution_request["subjects"]
         master_subjects = master_request["subjects"]

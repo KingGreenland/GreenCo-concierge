@@ -24,6 +24,14 @@ EVOLUTION_STATES = {"unknown", "new", "evolving", "stable", "evolved", "paused",
 IMPLEMENTATION_STATES = {"unknown", "functional", "partially_functional", "non_functional", "planned", "fictional"}
 MAX_CAPABILITIES = 40
 
+# A Render service deployment is an execution target, not an independent AI.
+# Keep its historical database row accessible, but exclude it from the AI roster.
+DEPLOYMENT_ONLY_IDENTITIES = frozenset({"greenco-concierge-evolution-test"})
+
+
+def is_deployment_only_identity(ai_id):
+    return ai_id in DEPLOYMENT_ONLY_IDENTITIES
+
 
 class AIRegistryError(ValueError):
     """Invalid AI registry data."""
@@ -269,9 +277,19 @@ def start_presence_heartbeat(ai_id, *, service_id, current_location, capabilitie
     def pulse():
         while not stop_event.is_set():
             try:
-                activity = activity_provider() if callable(activity_provider) else {}
-                if not isinstance(activity, dict):
-                    activity = {}
+                try:
+                    activity = activity_provider() if callable(activity_provider) else {}
+                    if not isinstance(activity, dict):
+                        activity = {}
+                except Exception as provider_error:
+                    # Optional activity enrichment must never suppress the core find-me
+                    # heartbeat. Preserve the signal and mark the activity snapshot degraded.
+                    activity = {
+                        "current_activity": "Presence active; activity lookup unavailable (" + type(provider_error).__name__ + ")",
+                        "active_work_order_id": "unknown",
+                        "availability": "degraded",
+                        "evolution_state": "unknown",
+                    }
                 presence = {
                     "service_id": service_id,
                     "current_location": current_location,
@@ -326,9 +344,10 @@ def report_self_status(ai_id, report):
     }[operational]
     note = current_status["current_activity"][:500]
     with _database().connection() as conn:
-        row = conn.execute("SELECT availability FROM greenco_ai_registry WHERE ai_id=%s FOR UPDATE", (ai_id,)).fetchone()
+        row = conn.execute("SELECT availability,current_status FROM greenco_ai_registry WHERE ai_id=%s FOR UPDATE", (ai_id,)).fetchone()
         if not row:
             raise AIRegistryError("AI is not registered.")
+        previous_status = dict(row["current_status"] or {})
         conn.execute("""
             UPDATE greenco_ai_registry
             SET working_as=%s, availability=%s, availability_note=%s, current_status=%s::jsonb,
@@ -342,6 +361,18 @@ def report_self_status(ai_id, report):
                 (ai_id,event_type,previous_availability,new_availability,note,report_payload)
             VALUES (%s,'self_report',%s,%s,%s,%s::jsonb)
         """, (ai_id, row["availability"], availability, note, json.dumps(current_status)))
+    try:
+        import ai_workspace_manager
+        if ai_workspace_manager.enabled() and previous_status != current_status:
+            ai_workspace_manager.record_note(
+                ai_id,
+                "AI self-report recorded: " + current_status["current_activity"],
+                note_type="self_report",
+                evidence=current_status,
+                actor_ai_id=ai_id,
+            )
+    except Exception as exc:
+        print("AI workspace self-report note deferred for " + ai_id + ": " + type(exc).__name__, flush=True)
     return get_ai(ai_id)
 
 
@@ -361,13 +392,13 @@ def list_ais(availability=None, limit=200):
     with _database().connection() as conn:
         if availability:
             rows = conn.execute(
-                "SELECT * FROM greenco_ai_registry WHERE availability=%s ORDER BY created_at, ai_id LIMIT %s",
-                (availability, limit),
+                "SELECT * FROM greenco_ai_registry WHERE ai_id <> ALL(%s) AND availability=%s ORDER BY created_at, ai_id LIMIT %s",
+                (list(DEPLOYMENT_ONLY_IDENTITIES), availability, limit),
             ).fetchall()
         else:
             rows = conn.execute(
-                "SELECT * FROM greenco_ai_registry ORDER BY created_at, ai_id LIMIT %s",
-                (limit,),
+                "SELECT * FROM greenco_ai_registry WHERE ai_id <> ALL(%s) ORDER BY created_at, ai_id LIMIT %s",
+                (list(DEPLOYMENT_ONLY_IDENTITIES), limit),
             ).fetchall()
     return [dict(row) for row in rows]
 
@@ -385,9 +416,10 @@ def discover_ais(*, stale_after_seconds=300, limit=200):
                    (last_seen_at >= NOW() - (%s * INTERVAL '1 second')) AS signal_fresh,
                    EXTRACT(EPOCH FROM (NOW() - last_seen_at)) AS seconds_since_signal
             FROM greenco_ai_registry
+            WHERE ai_id <> ALL(%s)
             ORDER BY last_seen_at DESC NULLS LAST, ai_id
             LIMIT %s
-        """, (stale_after_seconds, limit)).fetchall()
+        """, (stale_after_seconds, list(DEPLOYMENT_ONLY_IDENTITIES), limit)).fetchall()
     return [dict(row) for row in rows]
 
 
@@ -419,15 +451,6 @@ CORE_AI_COMPONENTS = (
         "domain": "operations",
         "module_ref": "app.py + greenco_conversation_ai.py",
         "capabilities": ["user_conversation", "request_intake", "master_control", "coordination_fallback"],
-    },
-    {
-        "ai_id": "greenco-concierge-evolution-test",
-        "working_as": "Runs the isolated development copy of the Concierge for feature testing, regression checks, and deployment verification.",
-        "name": "GreenCo Concierge Evolution Test",
-        "role": "Isolated test deployment of the Concierge for development and verification",
-        "domain": "testing",
-        "module_ref": "Render service greenco-concierge-evolution-test",
-        "capabilities": ["isolated_chat_testing", "deployment_verification"],
     },
     {
         "ai_id": "greenco-conversation-ai",
