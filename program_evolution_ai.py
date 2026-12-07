@@ -621,7 +621,7 @@ def _run_cycle_logic_assessment() -> dict:
 
 
 def run_connection_diagnostic() -> dict:
-    """One-shot, read-only Librarian-to-Matrix connection test for the isolated dev clone."""
+    """One-shot, read-only Librarian PostgreSQL retrieval followed by a Matrix probe."""
     if os.environ.get("RENDER_SERVICE_ID", "").strip() != SERVICE_ID:
         return {"status": "blocked", "stage": "service_boundary", "reason": "development_service_only"}
     if not database.database_url():
@@ -629,7 +629,7 @@ def run_connection_diagnostic() -> dict:
 
     started = time.monotonic()
     result = {
-        "diagnostic": "librarian_to_evolver_to_matrix_read_only",
+        "diagnostic": "librarian_postgres_to_evolver_to_matrix_read_only",
         "service_id": SERVICE_ID,
         "started_at": datetime.now(timezone.utc).isoformat(),
         "writes_performed": False,
@@ -640,23 +640,42 @@ def run_connection_diagnostic() -> dict:
     try:
         import librarian_orchestrator
         librarian = librarian_orchestrator.draw_for_task(
-            "greenco-concierge-evolution-test",
+            AI_ID,
             "Verify the approved GreenCo knowledge retrieval path for a read-only development connection diagnostic.",
             limit=1,
             queue_gaps=False,
         )
+        if not isinstance(librarian, dict):
+            raise TypeError("librarian_result_not_structured")
         mode = librarian.get("retrieval_mode", "unknown")
-        if mode in {"unavailable", "unknown", "client_error"}:
-            return {**result, "status": "failed", "stage": "librarian", "reason": "librarian_retrieval_unavailable",
-                    "retrieval_mode": mode, "elapsed_ms": round((time.monotonic() - started) * 1000, 2)}
+        retrieval_diagnostics = librarian.get("retrieval_diagnostics") or {}
+        postgres_ok = retrieval_diagnostics.get("postgres_succeeded") is True
         result["librarian"] = {
-            "status": "connected",
+            "status": "postgres_connected" if postgres_ok else "postgres_not_verified",
             "retrieval_mode": mode,
             "result_count": int(librarian.get("result_count", 0)),
+            "postgres_attempted": retrieval_diagnostics.get("postgres_attempted") is True,
+            "postgres_succeeded": postgres_ok,
+            "local_fallback_used": retrieval_diagnostics.get("local_attempted") is True,
         }
+        if not postgres_ok or mode not in {"postgres_full_text", "postgres_no_matches"}:
+            result.update({
+                "status": "failed",
+                "stage": "librarian_postgres",
+                "reason": "librarian_did_not_confirm_postgresql_retrieval",
+                "elapsed_ms": round((time.monotonic() - started) * 1000, 2),
+                "completed_at": datetime.now(timezone.utc).isoformat(),
+            })
+            return result
     except Exception as exc:
-        return {**result, "status": "failed", "stage": "librarian",
-                "error_type": type(exc).__name__, "elapsed_ms": round((time.monotonic() - started) * 1000, 2)}
+        result.update({
+            "status": "failed",
+            "stage": "librarian",
+            "error_type": type(exc).__name__,
+            "elapsed_ms": round((time.monotonic() - started) * 1000, 2),
+            "completed_at": datetime.now(timezone.utc).isoformat(),
+        })
+        return result
 
     try:
         with database.connection() as conn:
