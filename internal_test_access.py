@@ -186,6 +186,22 @@ class AgentTestAccess:
             raise AgentTestAccessError("The Evolver snapshot adapter is reserved for the Evolver test identity.")
         return evolver_test_snapshot(repository_root)
 
+    def recovery_snapshot(self, repository_root=None) -> dict:
+        import internal_recovery_controller as recovery
+        return recovery.build_recovery_snapshot(repository_root, requester=self.agent_id)
+
+    def plan_recovery(self, failure_code: str, repository_root=None) -> dict:
+        import internal_recovery_controller as recovery
+        return recovery.plan_recovery(failure_code, repository_root, requester=self.agent_id)
+
+    def run_recovery_drill(self, repository_root=None) -> dict:
+        import internal_recovery_controller as recovery
+        return recovery.run_synthetic_recovery_drill(repository_root, requester=self.agent_id)
+
+    def recovery_manifest(self, repository_root=None) -> dict:
+        import internal_recovery_controller as recovery
+        return recovery.recovery_manifest(repository_root)
+
 
 def create_agent_access(agent_id: str) -> AgentTestAccess:
     """Create a distinct, non-privileged test-access facade for one agent."""
