@@ -9,6 +9,7 @@ import psycopg
 from psycopg.rows import dict_row
 
 import email_validation
+import component_autoconnect
 
 INQUIRY_RETENTION_DAYS = 365
 
@@ -426,7 +427,7 @@ def connection():
     url = database_url()
     if not url:
         raise RuntimeError("DATABASE_URL is not configured")
-    with psycopg.connect(url, row_factory=dict_row, connect_timeout=5) as conn:
+    with component_autoconnect.database_connection(url) as conn:
         yield conn
 
 
