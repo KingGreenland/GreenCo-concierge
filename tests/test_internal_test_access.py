@@ -1,4 +1,5 @@
 import unittest
+from types import SimpleNamespace
 from pathlib import Path
 
 import internal_test_access as access
@@ -75,6 +76,14 @@ class SharedAgentTestAccessTests(unittest.TestCase):
         self.assertEqual(librarian.agent_id, "greenco-librarian")
         self.assertEqual(evolver.list_components()["requester"], evolver.agent_id)
         self.assertEqual(librarian.plan_tests("matrix_database")["requester"], librarian.agent_id)
+
+    def test_loaded_modules_receive_their_own_operating_log(self):
+        root = Path(__file__).resolve().parents[1]
+        module = SimpleNamespace(__file__=str(root / "sample_module.py"))
+        bound = access.bind_loaded_modules({"sample_module": module}, root)
+        self.assertEqual(bound, ["sample_module"])
+        self.assertEqual(module.operational_log.system_id, "greenco-module-sample_module")
+        self.assertEqual(module.internal_test_access.agent_id, "greenco-module-sample_module")
 
     def test_each_agent_facade_is_scoped_to_its_own_operating_log(self):
         evolver = access.create_agent_access("greenco-program-evolution-ai")
