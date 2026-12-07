@@ -4957,6 +4957,7 @@ def initialize_runtime():
         _system_log_result = internal_test_ledger.record_system_startup_events(
             _SHARED_TEST_BOUND_MODULES,
             service_id=os.environ.get("RENDER_SERVICE_ID") or os.environ.get("RENDER_SERVICE_NAME") or "greenco-local",
+            code_revision=os.environ.get("RENDER_GIT_COMMIT"),
         )
         print("GreenCo system operating logs initialized: %s modules" % _system_log_result["recorded"], flush=True)
     except Exception as _system_log_error:
