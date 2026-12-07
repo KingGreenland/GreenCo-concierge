@@ -35,6 +35,8 @@ class OwnerAppPwaTests(unittest.TestCase):
             "/api/admin/coordination/scale-request",
             "/api/agent/evolution/status",
             "/api/admin/agent/evolution/proposals",
+            "/api/admin/advancement/reviews",
+            "/api/admin/coordination/worker-notes",
         ):
             self.assertIn(path, page)
 
