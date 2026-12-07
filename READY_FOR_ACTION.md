@@ -50,3 +50,9 @@ Do not create a placeholder agent, invent a runtime ID, or mark a slot assigned 
 - Render remains intentionally suspended; no production activation or deployment is claimed.
 
 This file is the reserve-pool source of truth until an authenticated inventory from the production database can populate it with verified worker identities.
+
+## Latest source verification — December 7, 2026
+
+- Workforce code checkpoint `d8fee2b0bc9c147623598229bd2fc8d8a3a2bffe`: 155 PostgreSQL 16-backed tests passed; CodeQL passed.
+- The tests include the nine-role/seven-floor catalog, per-worker universal and specialist logic, work-table and Matrix reporting, safe standby lifecycle, concurrent assignment cap, heartbeat retention, schema upgrade behavior, and founder inventory.
+- These are CI test workers only. The production reserve remains **0 verified agents assigned across 9 slots** until a real runtime process and fresh heartbeat are observed.
