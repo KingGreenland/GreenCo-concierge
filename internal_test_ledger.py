@@ -107,8 +107,8 @@ def record_event(*, event_type: str, actor_id: str, summary: str,
     # Lazy import avoids coupling the offline static suite to the live database.
     import database
     if initialize_schema:
-        database.initialize_once()
-    with database.connection() as conn:
+        database.initialize_internal_test_ledger()
+    with database.ledger_connection() as conn:
         row = conn.execute(
             """
             INSERT INTO greenco_internal_test_events (
@@ -181,7 +181,7 @@ def list_events(*, actor_id: str | None = None, run_id: str | None = None,
         params.append(run_id)
     where = ("WHERE " + " AND ".join(clauses)) if clauses else ""
     params.append(limit)
-    with database.connection() as conn:
+    with database.read_only_connection() as conn:
         rows = conn.execute(
             f"""
             SELECT id, event_id, run_id, event_type, actor_id, component_id,
