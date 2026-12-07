@@ -26,9 +26,10 @@ class ConciergeHTTPTests(unittest.TestCase):
         cls.server.server_close()
         cls.thread.join(timeout=2)
 
-    def get(self, path):
+    def get(self, path, headers=None):
         try:
-            with urlopen(self.base_url + path, timeout=3) as response:
+            request = Request(self.base_url + path, headers=headers or {})
+            with urlopen(request, timeout=3) as response:
                 return response.status, response.headers, response.read()
         except HTTPError as response:
             return response.code, response.headers, response.read()
@@ -233,6 +234,17 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(json.loads(body)["notes"], expected)
         self.assertEqual(json.loads(body)["matrix_reporting"], "knowledge_access_audit")
+
+    def test_advancement_and_worker_note_reads_reject_cross_origin(self):
+        for path in (
+            "/api/admin/advancement/reviews",
+            "/api/admin/coordination/worker-notes",
+            "/api/admin/advancement/status?ai_id=investment-agent-1",
+        ):
+            with patch.object(Handler, "authorized", return_value=True):
+                status, _, body = self.get(path, headers={"Origin": "https://attacker.example"})
+            self.assertEqual(status, 403, path)
+            self.assertIn("Cross-origin request rejected", json.loads(body)["error"])
 
     def test_advancement_reviews_endpoint_requires_owner_authentication(self):
         with patch.object(Handler, "authorized", return_value=False):
