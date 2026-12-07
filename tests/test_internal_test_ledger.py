@@ -51,6 +51,13 @@ class InternalTestLedgerTests(unittest.TestCase):
             ledger.record_event(event_type="test_event", actor_id="agent-1",
                                 summary="x", run_id="not-a-uuid")
 
+    def test_database_initialization_registers_the_durable_ledger_table(self):
+        import database
+        self.assertTrue(any(
+            "CREATE TABLE IF NOT EXISTS greenco_internal_test_events" in statement
+            for statement in database.SCHEMA_STATEMENTS
+        ))
+
     def test_record_event_persists_redacted_json_and_returns_digest(self):
         class Cursor:
             def execute(self, query, params):
