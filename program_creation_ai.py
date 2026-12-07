@@ -12,6 +12,8 @@ from datetime import datetime, timezone
 import re
 from typing import Any
 
+from ai_workforce import ADJACENT_BUILD_RULE
+
 MAX_BRIEF_LENGTH = 12_000
 MAX_TITLE_LENGTH = 160
 
@@ -58,6 +60,8 @@ class ProgramPlan:
     required_approvals: tuple[str, ...]
     execution_enabled: bool
     deployment_enabled: bool
+    adjacent_build_rule: dict[str, Any]
+    commercial_terms: dict[str, Any]
     created_at: str
 
 
@@ -67,6 +71,34 @@ class ProgramRequestError(ValueError):
 
 class ProgramSafetyBlock(ProgramRequestError):
     """Raised when a brief explicitly requests malicious software."""
+
+
+def adjacent_build_rule_as_dict() -> dict[str, Any]:
+    return {
+        **ADJACENT_BUILD_RULE,
+        "required_artifacts": list(ADJACENT_BUILD_RULE["required_artifacts"]),
+        "prohibited_automatic_actions": list(ADJACENT_BUILD_RULE["prohibited_automatic_actions"]),
+    }
+
+
+def program_commercial_terms() -> dict[str, Any]:
+    """Expose the approved pricing direction without activating collection."""
+    return {
+        "customer_upfront_creation_fee_minor": 0,
+        "customer_upfront_creation_fee": "none",
+        "participation_rate_bps": 500,
+        "participation_scope": "eligible settled revenue attributable to a GreenCo-created or materially adapted program",
+        "billing_trigger": "eligible settled transaction after an accepted agreement",
+        "collection_enabled": False,
+        "provider_usage_costs": "separate owner-approved per-request cost; never an automatic customer charge",
+        "activation_requirements": [
+            "accepted written customer agreement",
+            "provider-supported transaction attribution and signed webhook verification",
+            "refund, dispute, chargeback and reconciliation handling",
+            "legal, tax and accounting review",
+            "explicit owner approval to activate collection",
+        ],
+    }
 
 
 def _clean_list(values: Any, field: str) -> tuple[str, ...]:
@@ -191,6 +223,8 @@ def create_program_plan(payload: dict[str, Any]) -> ProgramPlan:
         required_approvals=tuple(approvals),
         execution_enabled=False,
         deployment_enabled=False,
+        adjacent_build_rule=adjacent_build_rule_as_dict(),
+        commercial_terms=program_commercial_terms(),
         created_at=datetime.now(timezone.utc).isoformat(),
     )
 
@@ -244,6 +278,8 @@ def generate_program_source(payload: dict[str, Any], *, opener=None) -> dict:
         "kind": "greenco_program_source_artifact",
         "status": status,
         "request": asdict(request),
+        "adjacent_build_rule": adjacent_build_rule_as_dict(),
+        "commercial_terms": program_commercial_terms(),
         "artifact": {
             "filename": "main." + extension,
             "language": language,
