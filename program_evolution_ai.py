@@ -785,6 +785,13 @@ def run_cycle() -> dict:
             raise
     summary["master_escalations"] = _escalate_to_master_concierge(observations)
     summary["librarian_followups"] = _queue_librarian_followups(observations)
+    # Report local sandbox configuration to Evolver; this is a read-only check.
+    # It does not contact Render, create a sandbox, execute code, or open network access.
+    try:
+        import sandbox_runner
+        summary["sandbox_status"] = sandbox_runner.status()
+    except Exception as exc:
+        summary["sandbox_status"] = {"status": "unavailable", "error_type": type(exc).__name__}
     # Run one bounded registered-AI curriculum batch per evolution cycle.
     try:
         import greenco_ai_evolution_campaign
@@ -848,6 +855,7 @@ def run_cycle() -> dict:
         summary["evolver_training"] = training_result["assessment"]
         summary["evolver_supervised_upgrade_plan"] = training_result["supervised_upgrade_plan"]
         summary["evolver_training_self_test"] = training_result["self_test"]
+        summary["evolver_sandbox_readiness"] = training_result["sandbox_readiness"]
         summary["evolver_training_evaluation_status"] = training_result["status"]
     except Exception as exc:
         summary["evolver_training"] = {
