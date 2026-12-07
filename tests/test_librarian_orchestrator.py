@@ -82,6 +82,24 @@ class LibrarianOrchestratorTests(unittest.TestCase):
         self.assertEqual(result["knowledge_state"], "drawn")
         submit.assert_not_called()
 
+    @patch.object(librarian, "get_agent_knowledge")
+    @patch.object(librarian.operational_log, "record_event")
+    def test_draw_records_agent_and_librarian_operating_events(self, record, draw):
+        draw.return_value = {
+            "result_count": 1, "results": [{"title": "Reference"}],
+            "retrieval_mode": "postgres_full_text",
+        }
+        result = librarian.draw_for_task(
+            "greenco-conversation-ai", "test knowledge retrieval", queue_gaps=False
+        )
+        self.assertEqual(result["knowledge_state"], "drawn")
+        systems = [call.args[0] for call in record.call_args_list]
+        event_types = [call.args[1] for call in record.call_args_list]
+        self.assertIn("greenco-conversation-ai", systems)
+        self.assertIn("greenco-librarian", systems)
+        self.assertIn("librarian.knowledge_draw", event_types)
+        self.assertIn("librarian.knowledge_draw_served", event_types)
+
     def test_completion_check_does_not_claim_business_task_completion(self):
         with patch.object(librarian, "draw_for_task", return_value={
             "result_count": 1, "retrieval_mode": "postgres_full_text",
