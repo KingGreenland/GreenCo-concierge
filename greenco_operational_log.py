@@ -279,3 +279,26 @@ def verify_chain(system_id: str, *, limit: int = 500) -> dict:
         previous_hash = row["event_hash"].strip()
         checked += 1
     return {"verified": True, "checked": checked, "system_id": system_id}
+
+
+class SystemOperationalLog:
+    """Identity-scoped writer and reader for one component's independent stream."""
+
+    def __init__(self, system_id: str):
+        self.system_id = _validate_system_id(system_id)
+
+    def record(self, event_type: str, *, severity: str = "info",
+               actor_id: str | None = None, correlation_id: str | None = None,
+               metadata: dict | None = None) -> dict:
+        return record_event(
+            self.system_id, event_type, severity=severity, actor_id=actor_id,
+            correlation_id=correlation_id, metadata=metadata,
+        )
+
+    def read(self, *, limit: int = 100) -> list[dict]:
+        return read_events(self.system_id, limit=limit)
+
+
+def create_system_log(system_id: str) -> SystemOperationalLog:
+    """Create a scoped interface; it cannot enumerate other systems' streams."""
+    return SystemOperationalLog(system_id)
