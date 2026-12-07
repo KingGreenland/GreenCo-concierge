@@ -4,7 +4,7 @@
 **Repository:** `KingGreenland/GreenCo-concierge`  
 **Branch:** `main`  
 **Production URL:** https://greenco-concierge.onrender.com  
-**Latest workforce source checkpoint:** `b58dba25b2abc6eaa3c8e97cabddb64b98b5493a` (156 tests passed; CodeQL passed).  
+**Latest workforce source checkpoint:** `8f380161dfda4d5ac451f5b5fadb51761b62a57f` (157 tests passed; CodeQL passed).  
 **Current Render state:** service intentionally suspended by owner; no new deployment or production database migration is claimed.
 
 
