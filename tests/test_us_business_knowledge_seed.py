@@ -14,9 +14,15 @@ class BusinessKnowledgeSeedTests(unittest.TestCase):
         with self.assertRaises(seed.BusinessSourceError):
             seed.extract_visible_text("<html><body>tiny</body></html>")
 
-    def test_source_allowlist_is_limited_to_official_hosts(self):
-        with self.assertRaises(seed.BusinessSourceError):
-            seed.fetch_page({"url": "https://example.com/fake", "title": "fake"})
+    def test_direct_network_fetch_is_disabled_until_connection_checker_is_integrated(self):
+        for url in (
+            "https://example.com/fake",
+            "https://www.sba.gov/counseling/plan-your-business/",
+        ):
+            with self.subTest(url=url), self.assertRaisesRegex(
+                seed.BusinessSourceError, "Direct urllib acquisition is disabled"
+            ):
+                seed.fetch_page({"url": url, "title": "candidate"})
 
     def test_manifest_contains_only_allowlisted_hosts(self):
         for item in seed.SOURCES:
