@@ -111,3 +111,9 @@ def read_quarantine(quarantine_id):
   row=db.execute("SELECT quarantine_id,session_id,transfer_id,requested_url,final_url,content_type,byte_count,sha256,review_status,created_at FROM connection_checker_quarantine WHERE quarantine_id=%s",(quarantine_id,)).fetchone()
   if not row: raise FetchError("quarantine_item_not_found")
   return {k:(str(v) if k in {"quarantine_id","session_id","transfer_id"} else v) for k,v in row.items()}
+
+def list_quarantine(limit=50):
+ limit=max(1,min(int(limit),100))
+ with database.connection() as db:
+  rows=db.execute("SELECT quarantine_id,session_id,transfer_id,requested_url,final_url,content_type,byte_count,sha256,review_status,created_at FROM connection_checker_quarantine ORDER BY created_at DESC LIMIT %s",(limit,)).fetchall()
+  return [{k:(str(v) if k in {"quarantine_id","session_id","transfer_id"} else v) for k,v in row.items()} for row in rows]
