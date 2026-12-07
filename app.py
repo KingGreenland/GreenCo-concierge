@@ -73,6 +73,16 @@ VERSION = "0.8.11"
 _LAST_AI_STATUS_REPORT_AT = 0
 _LAST_AI_STATUS_REPORT_SUCCESS = None
 
+
+def _safe_ai_registry_error_code(exc):
+    """Return a bounded diagnostic category; never log arbitrary exception text."""
+    try:
+        import greenco_ai_registry
+        return greenco_ai_registry.safe_error_code(exc)
+    except Exception:
+        return "registry_diagnostic_unavailable"
+
+
 # Runtime switch for the in-process work-order coordinator. Disabling prevents
 # new claims; a job already executing is allowed to finish safely.
 _COORDINATOR_WORKER_ENABLED = threading.Event()
@@ -182,7 +192,11 @@ def register_runtime_ai_status():
                         },
                     )
             except Exception as exc:
-                print("GreenCo AI self-report or presence unavailable for %s: %s" % (module_name, type(exc).__name__))
+                print(
+                    "GreenCo AI self-report or presence unavailable for %s: %s (%s)"
+                    % (module_name, type(exc).__name__, _safe_ai_registry_error_code(exc)),
+                    flush=True,
+                )
         service_name = os.environ.get("RENDER_SERVICE_NAME", "").strip()
         service_id = os.environ.get("RENDER_SERVICE_ID", "").strip()
         is_test_deployment = service_name == "greenco-concierge-evolution-test" or service_id == "srv-dc9j8jou01pc73a9sa10"
@@ -211,7 +225,11 @@ def register_runtime_ai_status():
         })
         print("GreenCo AI self-registration completed")
     except Exception as exc:
-        print("GreenCo AI self-registration deferred: %s" % type(exc).__name__)
+        print(
+            "GreenCo AI self-registration deferred: %s (%s)"
+            % (type(exc).__name__, _safe_ai_registry_error_code(exc)),
+            flush=True,
+        )
 
 
 def report_deployment_health():
@@ -259,7 +277,11 @@ def report_deployment_health():
         return True
     except Exception as exc:
         _LAST_AI_STATUS_REPORT_SUCCESS = False
-        print("GreenCo deployment health self-report unavailable: %s" % type(exc).__name__)
+        print(
+            "GreenCo deployment health self-report unavailable: %s (%s)"
+            % (type(exc).__name__, _safe_ai_registry_error_code(exc)),
+            flush=True,
+        )
         return False
 
 
