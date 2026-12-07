@@ -1,0 +1,33 @@
+import ast
+import unittest
+from pathlib import Path
+
+
+class SharedTestAccessBootstrapTests(unittest.TestCase):
+    def test_master_concierge_imports_and_binds_shared_service_to_evolver(self):
+        source = (Path(__file__).resolve().parents[1] / "app.py").read_text(encoding="utf-8")
+        tree = ast.parse(source, filename="app.py")
+        imports = {
+            alias.name
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Import)
+            for alias in node.names
+        }
+        self.assertIn("internal_test_access", imports)
+        self.assertIn("program_evolution_ai", imports)
+        self.assertIn(
+            "program_evolution_ai.internal_test_access = internal_test_access",
+            source,
+        )
+
+    def test_runtime_specialist_loader_injects_shared_interface_before_self_report(self):
+        source = (Path(__file__).resolve().parents[1] / "app.py").read_text(encoding="utf-8")
+        self.assertIn("module.internal_test_access = internal_test_access", source)
+        self.assertLess(
+            source.index("module.internal_test_access = internal_test_access"),
+            source.index("module.self_report()"),
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()
