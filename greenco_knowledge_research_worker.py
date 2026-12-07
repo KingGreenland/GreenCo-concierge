@@ -1,15 +1,14 @@
 """Bounded local-evidence triage worker for the GreenCo knowledge research queue.
 
-This worker does not browse the public internet or claim research completion. It
+This worker never browses the public internet or claims research completion. It
 moves tasks to awaiting_review when approved local evidence is found, or blocked
-when the local matrix has no evidence. External acquisition remains separate.
+when the local matrix has no evidence. Transient errors receive bounded retries.
 """
 from __future__ import annotations
 
 import json
 import os
 import threading
-import time
 
 import database
 import greenco_knowledge_matrix as matrix
@@ -17,32 +16,49 @@ import greenco_knowledge_matrix as matrix
 BATCH_SIZE = 1
 POLL_SECONDS = 60
 STALE_MINUTES = 15
+MAX_ATTEMPTS = 5
 _worker_stop = threading.Event()
+_worker_lock = threading.Lock()
+_worker_thread = None
 
 
 def process_one_task() -> dict:
     """Claim one queued task safely across workers and triage local evidence."""
     matrix.ensure_schema()
     with database.connection() as conn:
+        conn.execute(
+            """
+            UPDATE knowledge_research_tasks
+            SET status='failed', result_summary='Retry limit reached; administrator review required.',
+                last_error_code='retry_limit_exceeded', updated_at=NOW()
+            WHERE attempt_count >= %s
+              AND (status='queued'
+                   OR (status='researching' AND updated_at < NOW() - (%s * INTERVAL '1 minute')))
+            """,
+            (MAX_ATTEMPTS, STALE_MINUTES),
+        )
         row = conn.execute(
             """
             WITH candidate AS (
                 SELECT task_id
                 FROM knowledge_research_tasks
-                WHERE status='queued'
-                   OR (status='researching' AND updated_at < NOW() - (%s * INTERVAL '1 minute'))
+                WHERE attempt_count < %s
+                  AND (status='queued'
+                       OR (status='researching' AND updated_at < NOW() - (%s * INTERVAL '1 minute')))
                 ORDER BY priority DESC, created_at ASC
                 FOR UPDATE SKIP LOCKED
                 LIMIT 1
             )
             UPDATE knowledge_research_tasks AS task
-            SET status='researching', updated_at=NOW()
+            SET status='researching', attempt_count=task.attempt_count+1,
+                last_error_code=NULL, updated_at=NOW()
             FROM candidate
             WHERE task.task_id=candidate.task_id
             RETURNING task.task_id::text AS task_id, task.query_text,
-                      task.jurisdiction_code, task.requested_by, task.priority
+                      task.jurisdiction_code, task.requested_by, task.priority,
+                      task.attempt_count
             """,
-            (STALE_MINUTES,),
+            (MAX_ATTEMPTS, STALE_MINUTES),
         ).fetchone()
     if not row:
         return {"processed": False, "reason": "queue_empty"}
@@ -80,7 +96,8 @@ def process_one_task() -> dict:
             conn.execute(
                 """
                 UPDATE knowledge_research_tasks
-                SET status=%s, result_summary=%s, evidence=%s::jsonb, updated_at=NOW()
+                SET status=%s, result_summary=%s, evidence=%s::jsonb,
+                    last_error_code=NULL, updated_at=NOW()
                 WHERE task_id=%s::uuid AND status='researching'
                 """,
                 (status, summary, json.dumps(evidence_refs), task["task_id"]),
@@ -94,24 +111,33 @@ def process_one_task() -> dict:
                 (
                     "greenco-local-research-worker",
                     task["task_id"],
-                    json.dumps({"status": status, "evidence_count": len(evidence_refs)}),
+                    json.dumps({
+                        "status": status, "evidence_count": len(evidence_refs),
+                        "attempt_count": task.get("attempt_count", 1),
+                    }),
                 ),
             )
         return {
             "processed": True, "task_id": task["task_id"],
             "status": status, "evidence_count": len(evidence_refs),
+            "attempt_count": task.get("attempt_count", 1),
         }
     except Exception as exc:
+        error_code = type(exc).__name__[:80]
+        terminal = task.get("attempt_count", 1) >= MAX_ATTEMPTS
         with database.connection() as conn:
             conn.execute(
                 """
                 UPDATE knowledge_research_tasks
-                SET status='queued',
-                    result_summary=%s,
-                    updated_at=NOW()
+                SET status=%s, result_summary=%s, last_error_code=%s, updated_at=NOW()
                 WHERE task_id=%s::uuid AND status='researching'
                 """,
-                ("Transient local triage error: " + type(exc).__name__, task["task_id"]),
+                (
+                    "failed" if terminal else "queued",
+                    "Local triage error; " + ("retry limit reached" if terminal else "bounded retry scheduled"),
+                    error_code,
+                    task["task_id"],
+                ),
             )
         raise
 
@@ -122,7 +148,7 @@ def run_once() -> dict:
 
 
 def worker_loop() -> None:
-    """Run only when explicitly enabled on the isolated test service."""
+    """Poll the local research queue while explicitly enabled by configuration."""
     while not _worker_stop.is_set():
         try:
             result = process_one_task()
@@ -134,16 +160,26 @@ def worker_loop() -> None:
 
 
 def start() -> dict:
-    if os.environ.get("RENDER_SERVICE_ID", "").strip() != "srv-dc9j8jou01pc73a9sa10":
-        return {"started": False, "reason": "isolated_clone_only"}
+    """Start once when the owner-controlled feature flag and DB are available."""
+    global _worker_thread
     if os.environ.get("GREENCO_KNOWLEDGE_RESEARCH_WORKER_ENABLED", "").strip().lower() != "true":
         return {"started": False, "reason": "feature_flag_disabled"}
-    thread = threading.Thread(
-        target=worker_loop, name="greenco-knowledge-research-worker", daemon=True
-    )
-    thread.start()
+    if not database.database_url():
+        return {"started": False, "reason": "database_not_configured"}
+    with _worker_lock:
+        if _worker_thread and _worker_thread.is_alive():
+            return {"started": False, "reason": "already_running"}
+        _worker_stop.clear()
+        _worker_thread = threading.Thread(
+            target=worker_loop, name="greenco-knowledge-research-worker", daemon=True
+        )
+        _worker_thread.start()
     return {"started": True, "poll_seconds": POLL_SECONDS, "batch_size": BATCH_SIZE}
 
 
 def stop() -> None:
+    """Request a graceful stop; no new queue items are claimed afterward."""
     _worker_stop.set()
+    thread = _worker_thread
+    if thread and thread.is_alive():
+        thread.join(timeout=POLL_SECONDS + 5)
