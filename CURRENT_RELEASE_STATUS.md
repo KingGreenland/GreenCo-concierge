@@ -1,10 +1,12 @@
 # GreenCo Current Release Status
 
-**Audit date:** 2026-12-02  
+**Audit date:** 2026-12-07  
 **Repository:** `KingGreenland/GreenCo-concierge`  
 **Branch:** `main`  
 **Production URL:** https://greenco-concierge.onrender.com  
-**Latest audit source commits: application `35ada55a84cec6e507049857f947b147052a9838`; tests `d8e1f8eec8e232d7a6b87166de251e9b180ddaa0`; latest documentation checkpoint `a8362076d85eecf349b6e4def0a2ad3670fdee65`.
+**Latest workforce source checkpoint:** `a16d53abe33b4faee23e392349ca792efabbfa4b` (154 tests passed; CodeQL passed).  
+**Current Render state:** service intentionally suspended by owner; no new deployment or production database migration is claimed.
+
 
 ## Verified and completed in source
 
@@ -19,17 +21,20 @@
 
 ## Deployment verification
 
-- Render service ID: `srv-dc83l9tg1s2s738k9cfg`; deployment ID: `dep-dc85q9rm8hqs73b2hm0g`.
-- Render service is running on the free plan and configured for GitHub branch `main` with automatic deploy on commit.
-- The latest confirmed Render deployment is still commit `90d3c78f6d594525b80582b50488b739e6ed0992`, completed successfully.
-- The source commits made during this audit are newer than that deployment. Render's deployment history did not yet show a deploy for them. Therefore the new health/status correction and documentation changes are **not confirmed live**.
-- Render service health-check path is blank even though the app exposes `/health`.
-- Live HTTP route checks could not be completed from the available web inspection environment. Do not claim that the public website routes have passed until checked directly.
+- Render service ID: `srv-dc83l9tg1s2s738k9cfg`; URL: https://greenco-concierge.onrender.com.
+- Render reports the web service as **suspended by the user** (`suspenders: ["user"]`). It was not resumed during this work.
+- Latest confirmed live deployment remains `dep-dc8om6s0916s738t9mqg`, commit `adf890145e3d02b17b464e57754a200738d15957`, completed 2026-12-03. All workforce commits after that point remain source/CI only.
+- Automatic deploy is configured for branch `main`, but the service is suspended. Do not interpret skipped deploys or public HTTP 503 responses as a failed application deployment while the service is intentionally suspended.
+- Render's health-check path is still blank; `/health` exists in source. Configure it when production is deliberately resumed.
+- The public uptime workflow is now opt-in: it skips live Render checks unless repository variable `GREENCO_LIVE_MONITOR_ENABLED=true` is set or a manual workflow dispatch explicitly requests a live check. This prevents expected suspension from generating false alarms.
+- No live production route, production database connectivity, production load, or new deployment has been verified in this checkpoint.
 
 ## Tests and CI
 
-- Earlier GitHub Actions runs `46976739318` and `46976986710` passed on earlier commits.
-- GitHub Actions run `46979060081` (run 295) for the regression-test commit completed successfully. The `python -m unittest -v` step passed, including the new fail-closed IP/reviewer status regression test.
+- GitHub Actions run `47723433198` on exact commit `a16d53abe33b4faee23e392349ca792efabbfa4b` completed successfully: **154 tests passed** against an ephemeral PostgreSQL 16 service.
+- Exact-head CodeQL run `47723433183` completed successfully.
+- Coverage includes full schema initialization/idempotency, all seven logical floors and nine specialist role definitions, universal plus specialization work contracts, individual worker work tables, worker notes and central Matrix entries, heartbeat freshness and bounded heartbeat history, task leases and recovery, safe standby/reactivation lifecycle transitions, concurrent task routing capped at three tasks per worker, founder-only floor inventory, and 60 local health requests across 12 concurrent HTTP clients.
+- The PostgreSQL database used by CI is temporary and isolated. It does not migrate Render or create production worker instances.
 
 ## Database
 
