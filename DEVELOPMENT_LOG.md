@@ -930,3 +930,15 @@ This section supersedes any older status statements elsewhere in this document t
 - The role adapter maps eight logical roles to existing registry component IDs; the dedicated Integration & Deployment role remains unassigned. Registry mappings are not evidence of separate running AI processes.
 - Added `SITE_CONCIERGE_SYNC_AUDIT.md` documenting provenance, differences, imported material, non-duplicated systems, and remaining gates.
 - Source changes are on the isolated branch only. Full regression, PostgreSQL integration, CodeQL, and runtime checks are pending; no tests or deployment are claimed successful until CI evidence is retrieved.
+
+
+### 2026-12-06 — Isolated clone reconciliation verification
+
+- The full regression workflow passed for source commit `9ad58f13e131aff0f1a0375bb34c275f26d24847`: Python compilation succeeded and **1,141 tests passed** in 47.183 seconds.
+- The GreenCo conversation-AI workflow passed for the same source commit.
+- Disposable PostgreSQL acceptance passed for the same source commit, including coordinator PostgreSQL and AI-registry PostgreSQL acceptance. The KJV/knowledge acceptance workflow also completed successfully.
+- The first full-discovery run exposed three stale root-suite expectations/fixtures (local Concierge runtime semantics and missing required IP evidence fields). The root tests were corrected to match the existing capability contract and current fail-closed IP evidence requirements; the final 1,141-test run passed.
+- CodeQL was rerun after an initial cancelled workflow attempt; its final result is pending at this log checkpoint.
+- The test service configuration was inspected only: `greenco-concierge-evolution-test` remains configured for `feature/concierge-evolution-coordinator` with auto-deploy disabled. No Render setting, environment variable, deployment, service state, or production resource was changed.
+- The clone test service currently reports `not_suspended` and its ingress allowlist is `0.0.0.0/0`. The new source branch has not been deployed to that service. Network exposure is a separate security issue; this code reconciliation did not alter it.
+- The draft PR remains open and unmerged. The source upgrade is isolated on `feature/site-concierge-sync-2026-12-06`; no production merge or deployment occurred.
