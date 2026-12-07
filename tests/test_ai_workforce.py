@@ -1,0 +1,71 @@
+import unittest
+from datetime import datetime, timedelta, timezone
+
+from ai_workforce import (
+    FLOOR_CATALOG,
+    ROLE_CATALOG,
+    UNIVERSAL_WORKER_RULES,
+    WorkforceValidationError,
+    WorkerRecord,
+    build_work_contract,
+    catalog_as_dict,
+    route_task,
+    runtime_is_verified,
+)
+
+
+class WorkforceCatalogTests(unittest.TestCase):
+    def test_nine_unique_roles_are_mapped_to_declared_floors(self):
+        self.assertEqual(len(ROLE_CATALOG), 9)
+        role_ids = [role["role_id"] for role in ROLE_CATALOG]
+        self.assertEqual(len(role_ids), len(set(role_ids)))
+        floor_ids = {floor["floor_id"] for floor in FLOOR_CATALOG}
+        self.assertTrue(all(role["floor_id"] in floor_ids for role in ROLE_CATALOG))
+
+    def test_every_specialist_receives_universal_and_individual_logic(self):
+        for role in ROLE_CATALOG:
+            with self.subTest(role=role["role_id"]):
+                contract = build_work_contract(role["role_id"])
+                self.assertEqual(contract["universal_logic"], list(UNIVERSAL_WORKER_RULES))
+                self.assertEqual(contract["specialization_logic"], list(role["specialized_logic"]))
+                self.assertIn("approval_policy", contract["protected_from_worker_modification"])
+
+    def test_unknown_role_is_rejected(self):
+        with self.assertRaises(WorkforceValidationError):
+            build_work_contract("made_up_role")
+
+    def test_catalog_never_claims_runtime_instances(self):
+        self.assertFalse(catalog_as_dict()["runtime_instances_verified"])
+
+    def test_registry_row_without_runtime_heartbeat_is_not_live(self):
+        worker = WorkerRecord("w1", "research_information", "active", "proc-1", None)
+        self.assertFalse(runtime_is_verified(worker))
+
+    def test_stale_or_future_heartbeat_is_not_live(self):
+        now = datetime.now(timezone.utc)
+        stale = WorkerRecord("w1", "research_information", "active", "proc-1", now - timedelta(minutes=5))
+        future = WorkerRecord("w2", "research_information", "active", "proc-2", now + timedelta(minutes=1))
+        self.assertFalse(runtime_is_verified(stale, now=now))
+        self.assertFalse(runtime_is_verified(future, now=now))
+
+    def test_task_routes_to_least_loaded_healthy_worker(self):
+        now = datetime.now(timezone.utc)
+        workers = [
+            WorkerRecord("busy", "research_information", "active", "proc-a", now, 3),
+            WorkerRecord("ready", "research_information", "active", "proc-b", now, 1),
+            WorkerRecord("standby", "research_information", "standby", "proc-c", now, 0),
+            WorkerRecord("stale", "research_information", "active", "proc-d", now - timedelta(minutes=10), 0),
+            WorkerRecord("other", "programming_product_creation", "active", "proc-e", now, 0),
+        ]
+        chosen = route_task("research", workers, now=now)
+        self.assertEqual(chosen.worker_id, "ready")
+
+    def test_task_fails_closed_without_healthy_specialist(self):
+        now = datetime.now(timezone.utc)
+        workers = [WorkerRecord("standby", "research_information", "standby", "proc", now, 0)]
+        with self.assertRaises(WorkforceValidationError):
+            route_task("research", workers, now=now)
+
+
+if __name__ == "__main__":
+    unittest.main()
