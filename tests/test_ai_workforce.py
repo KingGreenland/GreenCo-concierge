@@ -44,6 +44,7 @@ class WorkforceCatalogTests(unittest.TestCase):
         self.assertIn("advancement_requires_sustained_verified_evidence_and_human_review", ADVANCEMENT_GOVERNANCE_RULES)
         self.assertFalse(policy["automatic_permission_escalation"])
         self.assertEqual(policy["promotion_mode"], "evidence_based_human_review_required")
+        self.assertEqual(policy["runtime_status"], "policy_and_review_workflow_source_implemented_runtime_unverified")
         self.assertEqual(catalog_as_dict()["advancement_classification"], policy)
 
     def test_unknown_role_is_rejected(self):
