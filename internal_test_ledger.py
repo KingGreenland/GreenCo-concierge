@@ -18,6 +18,7 @@ _EVENT_TYPES = frozenset({"test_run", "test_event", "agent_operation", "system_e
 _STATUSES = frozenset({"passed", "failed", "blocked", "not_run", "inconclusive", "started", "completed"})
 _SENSITIVE_KEY = re.compile(r"(secret|password|token|credential|authorization|api.?key|private.?key|cookie)", re.I)
 _SECRET_VALUE = re.compile(r"(?i)\b(password|token|secret|api[_-]?key|authorization|credential)\s*[:=]\s*[^\s,;]+")
+_BEARER_VALUE = re.compile(r"(?i)\bBearer\s+[^\s,;]+")
 _EMAIL_VALUE = re.compile(r"\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b", re.I)
 _PHONE_VALUE = re.compile(r"(?<!\w)\+?\d[\d .()\ -]{7,}\d(?!\w)")
 _MAX_DETAILS_BYTES = 8192
@@ -29,6 +30,7 @@ class LedgerError(ValueError):
 
 def _scrub_text(value: str) -> str:
     value = _SECRET_VALUE.sub(r"\1=[REDACTED]", value)
+    value = _BEARER_VALUE.sub("Bearer [REDACTED]", value)
     value = _EMAIL_VALUE.sub("[REDACTED_EMAIL]", value)
     return _PHONE_VALUE.sub("[REDACTED_PHONE]", value)[:1000]
 
@@ -71,17 +73,23 @@ def record_event(*, event_type: str, actor_id: str, summary: str,
                  environment_id: str | None = None, profile: str | None = None,
                  details: dict | None = None) -> dict:
     """Append one redacted event. No update/delete API is exposed."""
-    actor = str(actor_id).strip()
+    if not isinstance(actor_id, str):
+        raise LedgerError("A valid actor_id is required")
+    actor = actor_id.strip()
     if not _ACTOR.fullmatch(actor):
         raise LedgerError("A valid actor_id is required")
     if event_type not in _EVENT_TYPES:
         raise LedgerError("Unsupported ledger event type")
     if status not in _STATUSES:
         raise LedgerError("Unsupported ledger status")
-    if component_id is not None and not _COMPONENT.fullmatch(str(component_id)):
+    if component_id is not None and (not isinstance(component_id, str) or not _COMPONENT.fullmatch(component_id)):
         raise LedgerError("Invalid component identifier")
-    if code_revision is not None and not re.fullmatch(r"[A-Fa-f0-9]{7,64}", str(code_revision)):
+    if code_revision is not None and (not isinstance(code_revision, str) or not re.fullmatch(r"[A-Fa-f0-9]{7,64}", code_revision)):
         raise LedgerError("Invalid code revision")
+    if not isinstance(summary, str) or not summary.strip():
+        raise LedgerError("A non-empty summary is required")
+    if details is not None and not isinstance(details, dict):
+        raise LedgerError("Event details must be an object")
     if run_id is not None:
         try:
             run_id = str(uuid.UUID(str(run_id)))
@@ -89,7 +97,7 @@ def record_event(*, event_type: str, actor_id: str, summary: str,
             raise LedgerError("Invalid run identifier") from exc
 
     safe_summary = _scrub_text(str(summary))[:500]
-    safe_details = _clean(details or {})
+    safe_details = sanitize_log_details(details)
     encoded = json.dumps(safe_details, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
     if len(encoded.encode("utf-8")) > _MAX_DETAILS_BYTES:
         raise LedgerError("Event details exceed the permitted size")
