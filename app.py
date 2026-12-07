@@ -1379,6 +1379,28 @@ class Handler(BaseHTTPRequestHandler):
                         "error": "Offline test result or durable audit record could not be completed",
                         "error_type": type(exc).__name__,
                     })
+        elif path == "/api/admin/internal-testing/events":
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+            elif not database.database_url():
+                self.json_response(503, {"error": "Durable internal testing ledger is not configured"})
+            else:
+                try:
+                    import internal_test_ledger
+                    database.initialize()
+                    query = parse_qs(urlparse(self.path).query)
+                    actor_id = (query.get("actor_id") or [None])[0]
+                    limit_raw = (query.get("limit") or ["100"])[0]
+                    limit = int(limit_raw)
+                    events = internal_test_ledger.list_events(actor_id=actor_id, limit=limit)
+                    self.json_response(200, {"events": events, "count": len(events), "access": "read_only"})
+                except (ValueError, TypeError):
+                    self.json_response(400, {"error": "Invalid ledger query"})
+                except Exception as exc:
+                    self.json_response(503, {
+                        "error": "Internal testing ledger is temporarily unavailable",
+                        "error_type": type(exc).__name__,
+                    })
         elif path == "/api/admin/participation-products":
             if not self.authorized():
                 self.json_response(401, {"error": "Administrator authentication required"})
