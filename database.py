@@ -454,6 +454,23 @@ def connection():
         yield conn
 
 
+@contextmanager
+def read_only_connection():
+    """Open a direct PostgreSQL session with default_transaction_read_only enabled.
+
+    This intentionally bypasses component_autoconnect.database_connection because
+    that wrapper writes connection telemetry into GreenCo's audit/Matrix stores.
+    """
+    url = database_url()
+    if not url:
+        raise RuntimeError("DATABASE_URL is not configured")
+    with psycopg.connect(
+        url, row_factory=dict_row, connect_timeout=5,
+        options="-c default_transaction_read_only=on",
+    ) as conn:
+        yield conn
+
+
 def ping():
     """Return whether PostgreSQL answers a minimal read-only health query."""
     try:
