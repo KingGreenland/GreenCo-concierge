@@ -109,6 +109,47 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertFalse(report["safety"]["project_code_executed"])
         self.assertFalse(report["safety"]["matrix_changed"])
 
+    def test_internal_recovery_status_endpoint_is_owner_authenticated_and_offline(self):
+        with patch.object(Handler, "authorized", return_value=False):
+            status, _, body = self.get("/api/admin/internal-testing")
+        self.assertEqual(status, 401)
+        self.assertIn("Administrator authentication required", body.decode())
+
+        with (
+            patch.object(Handler, "authorized", return_value=True),
+            patch.object(app.database, "database_url", side_effect=AssertionError("database must not be touched")),
+        ):
+            status, _, body = self.get("/api/admin/internal-testing")
+        result = json.loads(body)
+        self.assertEqual(status, 200)
+        self.assertIn(result["recovery"]["state"], {"ready", "degraded", "not_initialized"})
+        self.assertFalse(result["recovery"]["safety"]["network_accessed"])
+        self.assertFalse(result["recovery"]["safety"]["database_accessed"])
+        self.assertTrue(result["evolver_access_isolated"])
+
+    def test_internal_recovery_drill_endpoint_is_owner_authenticated_and_non_mutating(self):
+        with patch.object(Handler, "authorized", return_value=False):
+            status, _, _ = self.post("/api/admin/internal-testing", {"action": "recovery_drill"})
+        self.assertEqual(status, 401)
+
+        with (
+            patch.object(Handler, "authorized", return_value=True),
+            patch.object(app.database, "database_url", side_effect=AssertionError("database must not be touched")),
+        ):
+            status, _, body = self.post("/api/admin/internal-testing", {"action": "recovery_drill"})
+        result = json.loads(body)
+        self.assertEqual(status, 200)
+        self.assertEqual(result["result"]["status"], "passed")
+        self.assertFalse(result["production_state_changed"])
+        self.assertFalse(result["network_accessed"])
+        self.assertFalse(result["database_accessed"])
+
+    def test_internal_recovery_endpoint_rejects_unlisted_actions(self):
+        with patch.object(Handler, "authorized", return_value=True):
+            status, _, body = self.post("/api/admin/internal-testing", {"action": "deploy"})
+        self.assertEqual(status, 400)
+        self.assertIn("Unsupported internal testing action", body.decode())
+
     def test_workforce_role_inventory_is_authenticated_and_read_only(self):
         with patch.object(Handler, "authorized", return_value=False):
             status, _, _ = self.get("/api/admin/coordination/workforce-roles")
