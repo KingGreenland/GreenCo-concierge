@@ -17,11 +17,20 @@ _COMPONENT = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,119}$")
 _EVENT_TYPES = frozenset({"test_run", "test_event", "agent_operation", "system_event"})
 _STATUSES = frozenset({"passed", "failed", "blocked", "not_run", "inconclusive", "started", "completed"})
 _SENSITIVE_KEY = re.compile(r"(secret|password|token|credential|authorization|api.?key|private.?key|cookie)", re.I)
+_SECRET_VALUE = re.compile(r"(?i)\\b(password|token|secret|api[_-]?key|authorization|credential)\\s*[:=]\\s*[^\\s,;]+")
+_EMAIL_VALUE = re.compile(r"\\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}\\b", re.I)
+_PHONE_VALUE = re.compile(r"(?<!\\w)\\+?\\d[\\d .()\\-]{7,}\\d(?!\\w)")
 _MAX_DETAILS_BYTES = 8192
 
 
 class LedgerError(ValueError):
     """Raised when a ledger event is invalid or cannot be safely persisted."""
+
+
+def _scrub_text(value: str) -> str:
+    value = _SECRET_VALUE.sub(r"\\1=[REDACTED]", value)
+    value = _EMAIL_VALUE.sub("[REDACTED_EMAIL]", value)
+    return _PHONE_VALUE.sub("[REDACTED_PHONE]", value)[:1000]
 
 
 def _clean(value: Any, *, depth: int = 0) -> Any:
@@ -30,7 +39,7 @@ def _clean(value: Any, *, depth: int = 0) -> Any:
     if value is None or isinstance(value, (bool, int, float)):
         return value
     if isinstance(value, str):
-        return value[:1000]
+        return _scrub_text(value)
     if isinstance(value, (list, tuple)):
         return [_clean(item, depth=depth + 1) for item in list(value)[:50]]
     if isinstance(value, dict):
@@ -65,6 +74,7 @@ def record_event(*, event_type: str, actor_id: str, summary: str,
         except (ValueError, TypeError, AttributeError) as exc:
             raise LedgerError("Invalid run identifier") from exc
 
+    safe_summary = _scrub_text(str(summary))[:500]
     safe_details = _clean(details or {})
     encoded = json.dumps(safe_details, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
     if len(encoded.encode("utf-8")) > _MAX_DETAILS_BYTES:
@@ -90,7 +100,7 @@ def record_event(*, event_type: str, actor_id: str, summary: str,
              str(code_revision)[:64] if code_revision else None,
              str(environment_id)[:120] if environment_id else None,
              str(profile)[:60] if profile else None,
-             str(summary)[:500], digest, encoded),
+             safe_summary, digest, encoded),
         ).fetchone()
     return {
         "id": row["id"], "event_id": str(row["event_id"]),
