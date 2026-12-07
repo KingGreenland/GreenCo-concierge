@@ -65,6 +65,9 @@ class ProgramCreationAITests(unittest.TestCase):
             plan.commercial_terms["preview_ledger_adapter"],
             "member_commercial.associate_program_income",
         )
+        self.assertIn("settlement_status=settled", plan.commercial_terms["required_preview_inputs"])
+        self.assertIn("settlement_evidence_ref", plan.commercial_terms["required_preview_inputs"])
+        self.assertIn("accepted_agreement_ref", plan.commercial_terms["required_preview_inputs"])
         self.assertIn(
             "accepted written customer agreement",
             plan.commercial_terms["activation_requirements"],
