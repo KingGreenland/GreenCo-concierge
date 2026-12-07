@@ -36,12 +36,28 @@ class LibrarianOrchestratorTests(unittest.TestCase):
     @patch.object(librarian, "get_agent_knowledge")
     @patch.object(librarian, "submit_request")
     def test_empty_draw_automatically_queues_gap(self, submit, draw):
-        draw.return_value = {"result_count": 0, "results": [], "retrieval_mode": "no_results_or_unavailable"}
+        draw.return_value = {"result_count": 0, "results": [], "retrieval_mode": "no_matches"}
         submit.return_value = {"work_order_id": "abc", "status": "queued"}
         result = librarian.draw_for_task("greenco-conversation-ai", "dialogue state management")
         self.assertEqual(result["knowledge_state"], "research_gap_queued")
         submit.assert_called_once()
         self.assertEqual(submit.call_args.kwargs["subjects"], librarian.AGENT_DRAW_POINTS["greenco-conversation-ai"]["topics"])
+
+    @patch.object(librarian, "get_agent_knowledge")
+    @patch.object(librarian, "submit_request")
+    def test_retrieval_outage_does_not_create_false_research_gap(self, submit, draw):
+        draw.return_value = {
+            "result_count": 0, "results": [], "retrieval_mode": "unavailable",
+            "retrieval_diagnostics": {
+                "postgres_error_code": "OperationalError",
+                "local_error_code": "OSError",
+            },
+        }
+        result = librarian.draw_for_task("greenco-conversation-ai", "dialogue state management")
+        self.assertEqual(result["knowledge_state"], "retrieval_unavailable")
+        self.assertIsNone(result["gap_request"])
+        self.assertEqual(result["retrieval_diagnostics"]["postgres_error_code"], "OperationalError")
+        submit.assert_not_called()
 
     @patch.object(librarian, "get_agent_knowledge")
     @patch.object(librarian, "submit_request")
