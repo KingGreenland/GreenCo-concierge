@@ -1,7 +1,7 @@
 """Clone-local scheduler for GreenCo's non-privileged internal test suite.
 
 The scheduler runs only when explicitly enabled by the Concierge bootstrap.
-It performs offline static/synthetic checks and persists each outcome to the
+It performs offline static, synthetic, and fake-adapter integration checks and persists each outcome to the
 shared ledger. It does not run network, database acceptance, or sandbox tests.
 """
 from __future__ import annotations
