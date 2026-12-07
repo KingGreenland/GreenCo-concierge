@@ -117,24 +117,30 @@ def plan_request(payload: dict, *, work_order_id: str) -> dict:
 
 
 def research_candidate(*, url: str, requested_by: str = "greenco-program-evolution-ai") -> dict:
-    """Fetch a bounded allowlisted official reference and register it for review only.
+    """Register allowlisted source metadata only; never fetch or ingest from this path.
 
-    The candidate is never auto-approved or ingested. Fetched text is returned as
-    bounded research context; the source record remains link_only/pending until a
-    human review and separate approved-ingestion workflow.
+    External acquisition is a separate Connection Checker stage. Until its
+    pinned-IP fetch and quarantine pipeline is integrated, this operation is
+    intentionally metadata-only and makes no network request.
     """
     from urllib.parse import urlparse
     from scripts import seed_us_business_knowledge as source_adapter
 
     if not isinstance(url, str) or len(url) > 2000:
         raise LibrarianRequestError("Research URL is invalid or too long.")
-    parsed = urlparse(url)
-    if parsed.scheme != "https" or parsed.hostname not in source_adapter.ALLOWED_HOSTS:
+    requested_by = _clean(requested_by, "requested_by", 160)
+    try:
+        parsed = urlparse(url)
+        hostname = parsed.hostname
+        port = parsed.port
+    except ValueError:
+        raise LibrarianRequestError("Research URL is malformed.") from None
+    if (parsed.scheme.lower() != "https" or hostname not in source_adapter.ALLOWED_HOSTS
+            or parsed.username or parsed.password or port not in (None, 443)):
         raise LibrarianRequestError("Research source is outside the HTTPS official-source allowlist.")
     source_item = next((item for item in source_adapter.SOURCES if item["url"] == url), None)
     if source_item is None:
-        raise LibrarianRequestError("Only pre-reviewed URLs in the official-source manifest may be fetched.")
-    content, final_host = source_adapter.fetch_page(source_item)
+        raise LibrarianRequestError("Only pre-reviewed URLs in the official-source manifest may be registered.")
     source = matrix.register_source(
         canonical_url=url,
         title=source_item["title"],
@@ -142,17 +148,19 @@ def research_candidate(*, url: str, requested_by: str = "greenco-program-evoluti
         source_type="official_guidance",
         authority_level="official_guidance",
         jurisdiction_code="US",
-        version_label="candidate-" + hashlib.sha256(content.encode("utf-8")).hexdigest()[:16],
+        version_label="manifest-candidate-v1",
         license_status="link_only",
         review_status="pending",
         metadata={
             "candidate_only": True,
             "requested_by": requested_by,
-            "final_host": final_host,
-            "content_sha256": hashlib.sha256(content.encode("utf-8")).hexdigest(),
-            "content_chars": len(content),
+            "manifest_only": True,
+            "fetch_performed": False,
+            "content_storage": False,
+            "content_sha256": None,
             "ingestion_allowed": False,
             "research_text_not_instructions": True,
+            "next_stage": "connection_checker_fetch_and_quarantine",
         },
     )
     return {
@@ -161,16 +169,18 @@ def research_candidate(*, url: str, requested_by: str = "greenco-program-evoluti
         "title": source_item["title"],
         "publisher": source_item["publisher"],
         "canonical_url": url,
-        "final_host": final_host,
         "authority_level": "official_guidance",
         "review_status": source["review_status"],
         "license_status": source["license_status"],
-        "content_excerpt": content[:6000],
-        "content_chars": len(content),
-        "content_sha256": hashlib.sha256(content.encode("utf-8")).hexdigest(),
+        "fetch_performed": False,
+        "content_stored": False,
+        "content_excerpt": None,
+        "content_chars": 0,
+        "content_sha256": None,
         "auto_ingested": False,
         "auto_approved": False,
         "research_is_guidance_not_authority": True,
+        "next_stage": "connection_checker_fetch_and_quarantine",
     }
 
 
