@@ -49,6 +49,14 @@ class InternalTestSystemTests(unittest.TestCase):
         self.assertEqual(len(report["missing_components"]), len(testing.COMPONENTS))
         self.assertFalse(report["matrix_changed"])
 
+    def test_offline_suite_runs_static_and_synthetic_checks_without_side_effects(self):
+        report = testing.run_offline_suite(Path(__file__).resolve().parents[1])
+        self.assertEqual(report["status"], "passed", report["tests"])
+        self.assertGreater(report["summary"]["source_modules_parsed"], 50)
+        self.assertEqual(report["summary"]["failed"], 0)
+        self.assertTrue(all(value is False for value in report["safety"].values()))
+        self.assertIn("network_probe", report["next_profiles_blocked_until_separate_gates"])
+
     def test_report_keeps_safety_invariants_false(self):
         report = testing.build_system_assessment(Path(__file__).resolve().parents[1])
         self.assertTrue(all(value is False for value in report["safety_invariants"].values()))
