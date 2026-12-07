@@ -391,6 +391,11 @@ def index_local_library():
             out["chunks_added"] += result["chunks_added"]
         except Exception as exc:
             out["errors"].append({"path": rel or str(path.name), "error_code": type(exc).__name__})
+    try:
+        import greenco_knowledge_catalog
+        out["catalog_scan"] = greenco_knowledge_catalog.scan_files()
+    except Exception as exc:
+        out["errors"].append({"path": "knowledge_catalog_scan", "error_code": type(exc).__name__})
     with database.connection() as c:
         c.execute(
             "UPDATE knowledge_ingestion_runs SET status=%s,documents_seen=%s,documents_added=%s,chunks_added=%s,error_code=%s,completed_at=NOW() WHERE run_id=%s::uuid",
@@ -398,11 +403,6 @@ def index_local_library():
              out["documents_added"], out["chunks_added"],
              "ingestion_errors" if out["errors"] else None, run_id),
         )
-    try:
-        import greenco_knowledge_catalog
-        out["catalog_scan"] = greenco_knowledge_catalog.scan_files()
-    except Exception as exc:
-        out["errors"].append({"path": "knowledge_catalog_scan", "error_code": type(exc).__name__})
     return out
 
 def search(query,*,limit=5,jurisdiction_code=None):
