@@ -6,6 +6,7 @@ import json
 import os
 import re
 import ssl
+import sys
 import threading
 import time
 import uuid
@@ -68,6 +69,22 @@ import program_evolution_ai
 import internal_test_access
 # The Evolver has its own lifecycle entry point (not the generic self_report hook).
 program_evolution_ai.internal_test_access = internal_test_access
+
+def _bind_shared_internal_test_access():
+    """Attach the common read-only testing interface to every loaded GreenCo module."""
+    repository_root = os.path.realpath(os.path.dirname(__file__))
+    for module in tuple(sys.modules.values()):
+        module_path = getattr(module, "__file__", None)
+        if not module_path:
+            continue
+        try:
+            if os.path.dirname(os.path.realpath(module_path)) == repository_root:
+                setattr(module, "internal_test_access", internal_test_access)
+        except (OSError, TypeError, ValueError):
+            continue
+
+
+_bind_shared_internal_test_access()
 from dataclasses import asdict
 from program_creation_ai import (
     ProgramRequestError, ProgramSafetyBlock, build_program_request, create_program_plan,
