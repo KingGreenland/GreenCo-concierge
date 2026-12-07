@@ -61,6 +61,36 @@ class FakeWorkOrderQueue:
         return True
 
 
+class FakeCapacityGovernor:
+    """In-memory concurrency and queue ceiling model; it creates no workers."""
+    def __init__(self, max_concurrent=2, max_queued=3):
+        self.max_concurrent = max(1, int(max_concurrent))
+        self.max_queued = max(0, int(max_queued))
+        self.active = set()
+        self.queue = []
+
+    def submit(self, work_id):
+        if work_id in self.active or work_id in self.queue:
+            return "duplicate"
+        if len(self.active) < self.max_concurrent:
+            self.active.add(work_id)
+            return "running"
+        if len(self.queue) < self.max_queued:
+            self.queue.append(work_id)
+            return "queued"
+        return "rejected_capacity_limit"
+
+    def complete(self, work_id):
+        if work_id not in self.active:
+            return None
+        self.active.remove(work_id)
+        if self.queue and len(self.active) < self.max_concurrent:
+            next_work = self.queue.pop(0)
+            self.active.add(next_work)
+            return next_work
+        return None
+
+
 class FakeAuthority:
     def __init__(self):
         self.network_requests = 0
@@ -199,6 +229,16 @@ def run_contract_suite() -> dict:
     record("recovery.expired_lease_reclaimed",
            recovered and reclaimed and lease_job["lease_owner"] == "worker-new",
            "Expired work ownership can be released and safely reclaimed.")
+
+    governor = FakeCapacityGovernor(max_concurrent=2, max_queued=3)
+    states = [governor.submit("job-%d" % number) for number in range(1, 7)]
+    first_drain = governor.complete("job-1")
+    second_drain = governor.complete("job-2")
+    record("capacity.concurrency_ceiling_and_backpressure",
+           states == ["running", "running", "queued", "queued", "queued", "rejected_capacity_limit"]
+           and first_drain == "job-3" and second_drain == "job-4"
+           and len(governor.active) == 2 and len(governor.queue) == 1,
+           "Synthetic governor never exceeds two active jobs, queues three, rejects overflow, and drains queued work in order.")
 
     failed = sum(item["status"] == "failed" for item in tests)
     return {
