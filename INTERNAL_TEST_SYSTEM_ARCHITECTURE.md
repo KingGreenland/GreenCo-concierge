@@ -157,17 +157,27 @@ Overall readiness is fail-closed:
 - Required evidence passes on the exact candidate revision.
 - Human owner approves promotion or deployment.
 
-## Shared agent-facing service (development branch)
+## Shared agent-facing service and internal recovery controller (development branch)
 
-The shared agent interface is implemented in `internal_test_access.py`. During Concierge startup, the Master application binds it to every already-loaded GreenCo Python module in the repository root (including network, database, governance, monitoring, and specialist modules) without importing additional modules. The runtime AI registration loop also binds it to specialist modules loaded later. The AI registry adds the `internal_test_access` capability to agents reporting `available`, `busy`, or `degraded` status; unknown/inactive catalog entries are not mislabeled as active users. The Master Concierge imports the interface directly. Program Evolution AI has a separate lifecycle entry point, so the Concierge binds the interface directly to its module without routing it through the generic `self_report()` hook; the Evolver also records a compact adapter snapshot in its cycle summary.
+The agent-facing service is implemented in `internal_test_access.py`. It creates a distinct `AgentTestAccess` facade for each loaded GreenCo module and each active service AI. Each facade carries its own bounded agent identity for attribution; it does not grant authority. The stateless offline service remains common underneath. The Master Concierge receives its own `greenco-master-concierge` facade, and Program Evolution AI receives a separate `greenco-program-evolution-ai` facade. The runtime registration loop assigns the exact service identity to each specialist before its independent tester runs.
 
-Common agent methods:
-- `service_capabilities()`: reports available and unavailable operations.
-- `list_components(agent_id)`: reads the shared component registry.
-- `plan_agent_tests(agent_id, component_id=None)`: returns only static and synthetic profiles.
-- `run_shared_offline_suite(agent_id, repository_root)`: runs the shared offline suite and attributes the request to the caller.
-- `evolver_test_snapshot(repository_root)`: compact Evolver adapter over the same assessment and offline suite.
+The facade exposes:
+- `service_capabilities()`: available and unavailable operations.
+- `list_components()`: defensive copy of the component test registry.
+- `plan_tests(component_id=None)`: only static and synthetic modes.
+- `assess_source_inventory(repository_root)` and `read_safety_invariants(repository_root)`.
+- `run_offline_suite(repository_root)`: AST and synthetic checks only.
+- `recovery_snapshot(repository_root)`: local source inventory and live in-process tester registry state.
+- `plan_recovery(failure_code, repository_root)`: bounded, non-mutating recovery steps.
+- `run_recovery_drill(repository_root)`: synthetic failure-isolation exercise.
+- `recovery_manifest(repository_root)`: non-secret source recovery pointers.
 
-The caller-supplied agent ID is audit attribution, not authentication. Registry results are defensive copies, and all source inventory/offline-suite operations are restricted to the repository root. All agents receive the same non-privileged interface. The interface cannot grant protected read-only access, live network probing, sandbox execution, Matrix writes, secret access, permission changes, deployment, or paid infrastructure changes. Those remain separate owner-controlled gates.
+`internal_recovery_controller.py` is the hosting-independent recovery layer. It reports missing or degraded tester instances, overlay mismatches, source coverage gaps, and registry errors. Its recovery plans never read credentials, contact a database or network, change production state, or deploy. It explicitly reports that live Matrix access and runtime recovery are unverified until separate protected tests exist.
 
-Integration status: source implementation and regression tests added on the development branch. The active clone has not been deployed with this change; no live agent has yet been verified using the interface. GitHub runner checks and clone runtime verification remain outstanding.
+The Concierge exposes owner-authenticated GET and POST controls at `/api/admin/internal-testing`. GET returns the recovery snapshot and test-access boundaries. POST accepts only offline-suite execution, synthetic recovery drills, bounded recovery planning, or a static manifest. Both routes require same-origin and owner authentication and have rate limits. The endpoints do not require database configuration.
+
+Every service tester has an `internal_test_access_contract` check confirming that the owning module has a facade with the correct AI identity. Domain-specific static/synthetic checks cover the conversation engine, reasoning core, conversation blend, coordination, Master Control, Coder, Program Creation, Librarian admission, Creator, Video Evolution, and Integration/Deployment. The Evolver retains its own independent tester and facade. Tester status and history return defensive copies so callers cannot mutate private evidence.
+
+The interface remains fail-closed: no protected database queries, live network probes, sandbox execution, production Matrix mutation, secret access, permission changes, deployment, or paid infrastructure changes are exposed. The internal recovery controller is a diagnostics and planning system—not a claim that it can repair an inaccessible host or restore a live database.
+
+Integration status: development source and regression tests are updated. Runtime behavior in the isolated Concierge process remains unverified until the exact revision's CI passes and the clone can run the owner-authenticated internal-testing endpoint.
