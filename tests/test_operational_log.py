@@ -43,6 +43,15 @@ class OperationalLogTests(unittest.TestCase):
         self.assertEqual(safe["nested"]["password"], "[REDACTED]")
         self.assertEqual(safe["nested"]["result"], "passed")
 
+    def test_bearer_and_credentialed_urls_are_redacted_from_values(self):
+        safe = logs.sanitize_metadata({
+            "status": "Bearer super-secret-token",
+            "reference": "postgresql://admin:private-password@db.example.invalid/app",
+        })
+        self.assertNotIn("super-secret-token", str(safe))
+        self.assertNotIn("private-password", str(safe))
+        self.assertIn("[REDACTED]", str(safe))
+
     def test_metadata_size_is_bounded(self):
         with self.assertRaises(logs.OperationalLogError):
             logs.sanitize_metadata({"payload": "x" * 17000})
