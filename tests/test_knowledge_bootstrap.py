@@ -111,7 +111,7 @@ class KnowledgeBootstrapTests(unittest.TestCase):
         self.assertEqual(result["taxonomy"]["subcategory_count"], 0)
         self.assertEqual(result["retrieval_smoke"]["matrix_results"], 1)
         self.assertEqual(result["retrieval_smoke"]["catalog_results"], 1)
-        self.assertEqual(result["external_source_metadata"]["sources_registered"], 53)
+        self.assertEqual(result["external_source_metadata"]["sources_registered"], len(bootstrap.load_external_source_manifest()))
         self.assertEqual(result["external_source_metadata"]["errors"], [])
         self.assertEqual(result["research_task_queue"]["tasks_seen"], 21)
         self.assertEqual(result["research_task_queue"]["created"], 21)
