@@ -46,6 +46,16 @@ class ConciergeHTTPTests(unittest.TestCase):
         connection.close()
         return result
 
+    def test_ai_registry_diagnostic_is_safe_and_actionable(self):
+        self.assertEqual(
+            app._safe_ai_registry_error_code(RuntimeError("DATABASE_URL is not configured")),
+            "database_url_missing",
+        )
+        self.assertEqual(
+            app._safe_ai_registry_error_code(RuntimeError("secret=do-not-log")),
+            "registry_operation_failed",
+        )
+
     def test_workforce_role_inventory_is_authenticated_and_read_only(self):
         with patch.object(Handler, "authorized", return_value=False):
             status, _, _ = self.get("/api/admin/coordination/workforce-roles")
