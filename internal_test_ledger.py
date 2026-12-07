@@ -71,7 +71,7 @@ def record_event(*, event_type: str, actor_id: str, summary: str,
                  status: str = "completed", run_id: str | None = None,
                  component_id: str | None = None, code_revision: str | None = None,
                  environment_id: str | None = None, profile: str | None = None,
-                 details: dict | None = None) -> dict:
+                 details: dict | None = None, initialize_schema: bool = True) -> dict:
     """Append one redacted event. No update/delete API is exposed."""
     if not isinstance(actor_id, str):
         raise LedgerError("A valid actor_id is required")
@@ -106,7 +106,8 @@ def record_event(*, event_type: str, actor_id: str, summary: str,
 
     # Lazy import avoids coupling the offline static suite to the live database.
     import database
-    database.initialize_once()
+    if initialize_schema:
+        database.initialize_once()
     with database.connection() as conn:
         row = conn.execute(
             """
@@ -137,7 +138,8 @@ def record_test_run(*, actor_id: str, status: str, summary: str,
                     code_revision: str | None = None,
                     environment_id: str | None = None,
                     profile: str = "offline_static_and_synthetic",
-                    details: dict | None = None) -> dict:
+                    details: dict | None = None,
+                    initialize_schema: bool = True) -> dict:
     run_id = str(uuid.uuid4())
     event = record_event(
         event_type="test_run", actor_id=actor_id, run_id=run_id,
