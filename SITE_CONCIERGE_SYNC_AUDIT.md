@@ -46,13 +46,13 @@ The clone's existing systems remain the single runtime registry, queue, and know
 
 ## Source provenance
 
-The imported code and documents were read from the site's `main` branch at the time of this comparison. The isolated clone remains the development base. Files copied as reference snapshots must be reviewed again before any later production merge.
+The imported code and documents were read from the site's `main` branch at the time of this comparison. The isolated clone branch is the development base. Files copied as reference snapshots must be reviewed again before any later production merge.
 
 ## Verification status
 
 - Source files and documentation added to the isolated development branch.
 - Pure logic tests added for the site workforce catalog, cross-specialization planner, and clone role adapter.
-- Full clone regression, PostgreSQL integration, CodeQL, and Render runtime checks are pending CI results.
+- Full clone regression, PostgreSQL integration, Conversation-AI tests, and CodeQL passed. Render runtime verification was not performed because the test service was not deployed.
 - No deployment was performed.
 
 
@@ -63,13 +63,13 @@ The imported code and documents were read from the site's `main` branch at the t
 - Disposable PostgreSQL coordinator and AI-registry acceptance passed.
 - KJV/knowledge acceptance workflow passed.
 - CodeQL passed for final reconciliation branch head `375eb672ff02d990aa70a06c13f697df1a7d8699`.
-- The Render test service was inspected but not changed. It remains configured to the original clone branch with auto-deploy disabled; this reconciliation branch is not deployed.
+- The Render test service was inspected but not changed. It remains configured to the clone branch with auto-deploy disabled; the merged source has not been deployed.
 - No production branch, service, database, environment variable, payment provider, or model provider was changed.
 
 
 ## Final verification checkpoint
 
-Final branch head `375eb672ff02d990aa70a06c13f697df1a7d8699` passed:
+Tested source commit `375eb672ff02d990aa70a06c13f697df1a7d8699` passed:
 - 1,141 full regression tests and Python compilation
 - Conversation-AI tests
 - CodeQL security analysis
