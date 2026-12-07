@@ -105,6 +105,9 @@ class AgentTester:
             self._state = READY
 
     def run(self, context: Mapping[str, Any] | None = None) -> dict[str, Any]:
+        # Any agent test cycle also reconciles stale overlays across the local agent pool.
+        from greenco_system_maintenance import synchronize_registered_testers
+        synchronize_registered_testers()
         if not self._run_lock.acquire(blocking=False):
             return {
                 "ai_id": self.ai_id,
