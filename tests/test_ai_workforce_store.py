@@ -45,6 +45,10 @@ class WorkforceStoreValidationTests(unittest.TestCase):
         with self.assertRaises(WorkforceValidationError):
             list_matrix_entries(source_worker_id="bad worker id")
 
+    def test_task_router_rejects_invalid_audit_actor(self):
+        with self.assertRaises(WorkforceValidationError):
+            route_next_task("research", actor_ref="bad actor id")
+
     def test_task_router_rejects_unknown_specialty(self):
         with self.assertRaises(WorkforceValidationError):
             route_next_task("unknown_specialty")
