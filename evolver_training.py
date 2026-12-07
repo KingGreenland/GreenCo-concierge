@@ -345,6 +345,8 @@ def build_research_brief(research_package: dict) -> dict:
             "document_id": source.get("document_id"),
             "published_at": source.get("published_at"),
             "accessed_at": source.get("accessed_at"),
+            "review_status": source.get("review_status"),
+            "license_status": source.get("license_status"),
             "jurisdiction": source.get("jurisdiction"),
             "supports": source.get("supports"),
             "contradicts": source.get("contradicts"),
