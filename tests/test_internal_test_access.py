@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 import internal_test_access as access
@@ -40,13 +41,26 @@ class SharedAgentTestAccessTests(unittest.TestCase):
 
     def test_shared_offline_suite_reports_attribution_and_no_side_effects(self):
         root = Path(__file__).resolve().parents[1]
-        result = access.run_shared_offline_suite("greenco-program-creation-ai", root)
+        with patch.dict("os.environ", {"DATABASE_URL": ""}):
+            result = access.run_shared_offline_suite("greenco-program-creation-ai", root)
         self.assertIn("requested_by_agent", result)
-        self.assertEqual(result["status"], "passed", result["tests"])
+        self.assertEqual(result["status"], "inconclusive", result["tests"])
+        self.assertEqual(result["ledger_status"], "not_configured")
+        self.assertEqual(result["summary"]["failed"], 0)
         self.assertFalse(result["safety"]["network_accessed"])
         self.assertFalse(result["safety"]["database_accessed"])
         self.assertFalse(result["safety"]["matrix_changed"])
         self.assertFalse(result["execution_authorized"])
+
+    def test_agent_operating_log_uses_shared_durable_ledger(self):
+        expected = {"id": 17, "event_id": "event-1"}
+        with patch("internal_test_ledger.record_agent_operation", return_value=expected) as record:
+            result = access.record_agent_operation(
+                "greenco-librarian", "librarian_and_knowledge",
+                "completed source review", details={"sources_reviewed": 3},
+            )
+        self.assertEqual(result, expected)
+        self.assertEqual(record.call_args.kwargs["actor_id"], "greenco-librarian")
 
     def test_evolver_adapter_uses_shared_service_and_disclaims_live_verification(self):
         root = Path(__file__).resolve().parents[1]
