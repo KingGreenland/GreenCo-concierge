@@ -111,6 +111,14 @@ class InternalTestLedgerTests(unittest.TestCase):
         self.assertIn("[REDACTED]", cursor.params[-1])
         self.assertNotIn("secret", cursor.params[-1])
 
+    def test_test_run_forwards_no_schema_initialization_for_protected_diagnostics(self):
+        with patch.object(ledger, "record_event", return_value={"id": 1}) as record:
+            ledger.record_test_run(
+                actor_id="greenco-admin", status="passed", summary="read-only check",
+                profile="database_read_only", initialize_schema=False,
+            )
+        self.assertFalse(record.call_args.kwargs["initialize_schema"])
+
     def test_agent_log_is_attributed_to_its_actor(self):
         with patch.object(ledger, "record_event", return_value={"id": 1}) as record:
             ledger.record_agent_operation(actor_id="greenco-librarian",
