@@ -666,6 +666,8 @@ class CoordinatorWorker:
         specialist_ai_id = payload_for_note.get("ai_id") if isinstance(payload_for_note.get("ai_id"), str) else None
 
         def write_worker_note(event_type, summary, evidence_ref=None, details=None):
+            if not isinstance(self.store, PostgresWorkOrderStore):
+                return
             try:
                 import greenco_worker_notes
                 greenco_worker_notes.record_note(
