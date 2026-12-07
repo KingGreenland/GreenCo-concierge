@@ -29,8 +29,8 @@ class LedgerError(ValueError):
 
 
 def _scrub_text(value: str) -> str:
-    value = _SECRET_VALUE.sub(r"\1=[REDACTED]", value)
     value = _BEARER_VALUE.sub("Bearer [REDACTED]", value)
+    value = _SECRET_VALUE.sub(r"\1=[REDACTED]", value)
     value = _EMAIL_VALUE.sub("[REDACTED_EMAIL]", value)
     return _PHONE_VALUE.sub("[REDACTED_PHONE]", value)[:1000]
 
