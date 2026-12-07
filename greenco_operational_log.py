@@ -94,6 +94,7 @@ def ensure_schema() -> None:
         if url in _SCHEMA_READY:
             return
         with database.connection() as conn:
+            conn.execute("SELECT pg_advisory_xact_lock(%s)", (741092816,))
             conn.execute("""
                 CREATE TABLE IF NOT EXISTS greenco_operational_events (
                     event_seq BIGSERIAL UNIQUE,
@@ -111,6 +112,10 @@ def ensure_schema() -> None:
                 )
             """)
             conn.execute("ALTER TABLE greenco_operational_events ADD COLUMN IF NOT EXISTS event_seq BIGSERIAL")
+            conn.execute("""
+                CREATE UNIQUE INDEX IF NOT EXISTS greenco_operational_events_seq_unique
+                ON greenco_operational_events(event_seq)
+            """)
             conn.execute("""
                 CREATE INDEX IF NOT EXISTS greenco_operational_events_system_time_idx
                 ON greenco_operational_events(system_id, occurred_at DESC, event_id)
