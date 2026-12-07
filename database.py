@@ -491,7 +491,7 @@ def read_only_connection():
         raise RuntimeError("DATABASE_URL is not configured")
     with psycopg.connect(
         url, row_factory=dict_row, connect_timeout=5,
-        options="-c default_transaction_read_only=on",
+        options="-c default_transaction_read_only=on -c statement_timeout=3000 -c lock_timeout=1000",
     ) as conn:
         yield conn
 
