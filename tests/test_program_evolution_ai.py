@@ -8,7 +8,7 @@ import program_evolution_ai as evolution
 class ProgramEvolutionAITests(unittest.TestCase):
     def test_feature_is_disabled_without_explicit_opt_in(self):
         with patch.dict(os.environ, {"GREENCO_PROGRAM_EVOLUTION_ENABLED": "false",
-                                    "RENDER_SERVICE_ID": evolution.SERVICE_ID}, clear=True):
+                                    "GREENCO_INSTANCE_ID": evolution.SERVICE_ID}, clear=True):
             with patch.object(evolution.database, "database_url", return_value="postgresql://test"):
                 self.assertFalse(evolution._enabled())
                 self.assertFalse(evolution.start()["started"])
@@ -23,7 +23,7 @@ class ProgramEvolutionAITests(unittest.TestCase):
 
     def test_feature_requires_database(self):
         with patch.dict(os.environ, {"GREENCO_PROGRAM_EVOLUTION_ENABLED": "true",
-                                    "RENDER_SERVICE_ID": evolution.SERVICE_ID}, clear=True):
+                                    "GREENCO_INSTANCE_ID": evolution.SERVICE_ID}, clear=True):
             with patch.object(evolution.database, "database_url", return_value=""):
                 self.assertFalse(evolution._enabled())
 
