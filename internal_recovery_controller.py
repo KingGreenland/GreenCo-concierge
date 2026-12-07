@@ -41,6 +41,24 @@ class InternalRecoveryError(ValueError):
     """A recovery request is outside the internal controller's safe contract."""
 
 
+def _record_operational_event(requester, event_type, metadata=None, severity="info"):
+    try:
+        import greenco_operational_log as log
+        log.record_event(
+            "greenco-internal-recovery", event_type,
+            severity=severity, actor_id=requester, metadata=metadata or {},
+        )
+        if requester and requester != "greenco-internal-recovery":
+            log.record_event(
+                requester, "recovery." + event_type.split(".")[-1],
+                severity=severity, metadata={"controller": VERSION, **(metadata or {})},
+            )
+    except Exception:
+        # Operational logging must never expand the controller's recovery authority.
+        return False
+    return True
+
+
 def _trusted_root(repository_root=None) -> Path:
     root = Path(repository_root or _TRUSTED_ROOT).resolve()
     if root != _TRUSTED_ROOT:
@@ -53,6 +71,7 @@ def build_recovery_snapshot(repository_root=None, *, requester="greenco-master-c
     root = _trusted_root(repository_root)
     if not isinstance(requester, str) or not requester.strip() or len(requester) > 80:
         raise InternalRecoveryError("A bounded requester identity is required.")
+    _record_operational_event(requester, "recovery.snapshot_requested")
     assessment = test_system.build_system_assessment(root)
     testers = registered_tester_status()
     by_id = {row["ai_id"]: row for row in testers}
@@ -121,6 +140,7 @@ def plan_recovery(failure_code: str, repository_root=None, *, requester="greenco
     _trusted_root(repository_root)
     if not isinstance(failure_code, str) or failure_code not in _FAILURE_CODES:
         raise InternalRecoveryError("Unsupported recovery failure category.")
+    _record_operational_event(requester, "recovery.plan_requested", {"failure_code": failure_code})
     steps = {
         "source_syntax_failure": [
             "Identify the exact source file and syntax location from static-test evidence",
@@ -177,6 +197,7 @@ def plan_recovery(failure_code: str, repository_root=None, *, requester="greenco
 def run_synthetic_recovery_drill(repository_root=None, *, requester="greenco-master-concierge") -> dict:
     """Prove tester isolation with throwaway in-memory testers and no live resources."""
     _trusted_root(repository_root)
+    _record_operational_event(requester, "recovery.synthetic_drill_requested")
     failing = create_agent_tester("greenco-recovery-drill-failing", "synthetic")
     healthy = create_agent_tester("greenco-recovery-drill-healthy", "synthetic")
     failing.register_check("injected_synthetic_failure", lambda context: False)
