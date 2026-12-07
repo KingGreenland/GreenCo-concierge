@@ -40,6 +40,19 @@ class OwnerAppPwaTests(unittest.TestCase):
         ):
             self.assertIn(path, page)
 
+    def test_console_exposes_owner_advance_proposal_and_decision_controls(self):
+        page = (ROOT / "owner-console.html").read_text()
+        for control in (
+            'id="advancementAiId"', 'id="advancementRank"',
+            'id="advancementPeriodStart"', 'id="advancementPeriodEnd"',
+            'id="advancementEvidence"', 'id="submitAdvancementProposal"',
+            'id="advancementReviewId"', 'id="advancementReviewNote"',
+            'id="approveAdvancement"', 'id="rejectAdvancement"',
+        ):
+            self.assertIn(control, page)
+        self.assertIn('request("/api/admin/advancement/reviews"', page)
+        self.assertIn("evidence_review", page)
+
     def test_console_posts_only_to_existing_protected_routes(self):
         page = (ROOT / "owner-console.html").read_text()
         for path in (
