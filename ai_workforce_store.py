@@ -138,7 +138,7 @@ def transition_worker_lifecycle(worker_id: str, target_status: str, actor_ref: s
             active = conn.execute(
                 """
                 SELECT COUNT(*) AS count FROM ai_work_items
-                WHERE assigned_worker_id = %s AND status IN ('assigned', 'running')
+                WHERE assigned_worker_id = %s AND status IN ('assigned', 'running', 'blocked')
                 """,
                 (worker_id,),
             ).fetchone()["count"]
@@ -499,6 +499,56 @@ def transition_work_item(task_ref: str, worker_id: str, target_status: str,
             "Task " + task_ref + " moved to " + target_status, task_ref, result_ref, []
         )
         return dict(row)
+
+
+
+def requeue_blocked_work_item(task_ref: str, actor_ref: str, reason: str) -> dict:
+    """Return a blocked task to the queue after an explicit control-plane review."""
+    _validate_identifier(task_ref, SAFE_TASK_REF, "task_ref")
+    _validate_identifier(actor_ref, SAFE_WORKER_ID, "actor_ref")
+    if not isinstance(reason, str) or not reason.strip() or len(reason) > 500:
+        raise WorkforceValidationError("A requeue reason of 1-500 characters is required")
+    with database.connection() as conn:
+        task = conn.execute(
+            """
+            SELECT id, project_ref, assigned_worker_id
+            FROM ai_work_items
+            WHERE task_ref = %s AND status = 'blocked'
+            FOR UPDATE
+            """,
+            (task_ref,),
+        ).fetchone()
+        if task is None:
+            raise ValueError("Blocked task was not found")
+        updated = conn.execute(
+            """
+            UPDATE ai_work_items
+            SET status = 'queued', assigned_worker_id = NULL,
+                lease_expires_at = NULL, updated_at = NOW()
+            WHERE id = %s
+            RETURNING id, task_ref, required_specialty, status, assigned_worker_id
+            """,
+            (task["id"],),
+        ).fetchone()
+        conn.execute(
+            """
+            INSERT INTO ai_work_routing_events (task_id, worker_id, event_type, actor_ref, details)
+            VALUES (%s, %s, 'blocked_requeued', %s, %s::jsonb)
+            """,
+            (task["id"], task["assigned_worker_id"], actor_ref, json.dumps({"reason": reason.strip()})),
+        )
+        if task["assigned_worker_id"]:
+            table = conn.execute(
+                "SELECT id FROM ai_worker_work_tables WHERE worker_id = %s",
+                (task["assigned_worker_id"],),
+            ).fetchone()
+            if table:
+                _append_note_to_matrix(
+                    conn, task["assigned_worker_id"], table["id"], "task_requeued",
+                    "Blocked task " + task_ref + " returned to the queue: " + reason.strip(),
+                    task_ref, None, [], task["project_ref"],
+                )
+        return dict(updated)
 
 
 def requeue_expired_leases(limit: int = 100) -> int:
