@@ -5064,9 +5064,20 @@ class Handler(BaseHTTPRequestHandler):
 def start_knowledge_background_tasks():
     try:
         import greenco_knowledge_bootstrap
-        greenco_knowledge_bootstrap.run_if_enabled()
-        greenco_knowledge_bootstrap.start_maintenance_loop()
+        bootstrap_result = greenco_knowledge_bootstrap.run_if_enabled()
+        maintenance_started = greenco_knowledge_bootstrap.start_maintenance_loop()
+        operational_log.record_event(
+            "greenco-librarian", "librarian.bootstrap_completed",
+            metadata={
+                "bootstrap_status": (bootstrap_result or {}).get("status", "not_started"),
+                "maintenance_started": bool(maintenance_started),
+            },
+        )
     except Exception as exc:
+        operational_log.record_error(
+            "greenco-librarian", "knowledge_bootstrap", exc,
+            severity="error",
+        )
         print("GreenCo knowledge bootstrap failed: " + type(exc).__name__, flush=True)
 
 
