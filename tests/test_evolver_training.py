@@ -28,6 +28,23 @@ class EvolverTrainingTests(unittest.TestCase):
         self.assertIn("runtime", result["missing_evidence"])
         self.assertTrue(result["recommendations"])
 
+    def test_malformed_logic_evidence_fails_closed_without_crashing(self):
+        summary = {key: {"status": "ok"} for key in evolver_training.REQUIRED_CYCLE_EVIDENCE}
+        summary["logic_assessment"] = {"status": "passed", "failed": "unknown"}
+        summary["concierge_handoff"] = {"status": "queued"}
+        result = evolver_training.assess_cycle(summary)
+        self.assertEqual(result["status"], "needs_training")
+        self.assertFalse(result["authority_granted"])
+
+    def test_null_required_evidence_is_not_counted_as_complete(self):
+        summary = {key: {"status": "ok"} for key in evolver_training.REQUIRED_CYCLE_EVIDENCE}
+        summary["logic_assessment"] = {"status": "passed", "failed": 0}
+        summary["concierge_handoff"] = {"status": "queued"}
+        summary["runtime"] = None
+        result = evolver_training.assess_cycle(summary)
+        self.assertEqual(result["status"], "needs_training")
+        self.assertIn("runtime", result["missing_evidence"])
+
     def test_synthetic_assignment_tests_both_pass_and_fail_paths(self):
         result = evolver_training.assess_synthetic_assignment()
         self.assertEqual(result["status"], "passed", result)
