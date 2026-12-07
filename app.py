@@ -501,6 +501,14 @@ def start_program_sandbox_job(run_id, owner_email, artifact_id, source_text):
 
 
 
+def is_loopback_client_address(client_address):
+    import ipaddress
+    try:
+        return ipaddress.ip_address(client_address[0]).is_loopback
+    except (ValueError, TypeError, IndexError):
+        return False
+
+
 class Handler(BaseHTTPRequestHandler):
     def respond(self, status, content_type, body, no_store=False, head_only=False):
         request_path = urlparse(self.path).path
@@ -1889,12 +1897,7 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/api/games/platforms":
             self.json_response(200, game_platforms.list_platforms())
         elif path == "/_internal/bootstrap-health":
-            import ipaddress
-            try:
-                _client_ip = ipaddress.ip_address(self.client_address[0])
-                _loopback = _client_ip.is_loopback
-            except (ValueError, TypeError, IndexError):
-                _loopback = False
+            _loopback = is_loopback_client_address(self.client_address)
             if not _loopback:
                 self.json_response(404, {"error": "Not found"})
             else:
