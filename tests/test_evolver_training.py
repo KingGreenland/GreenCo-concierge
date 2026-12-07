@@ -103,6 +103,35 @@ class EvolverTrainingTests(unittest.TestCase):
         self.assertFalse(result["supervised_upgrade_plan"]["execution_performed"])
         self.assertFalse(result["authority_granted"])
 
+    def test_sandbox_readiness_blocks_implicit_or_unverified_render_boundary(self):
+        result = evolver_training.assess_sandbox_readiness({
+            "provider": "render_sandboxes", "sdk_installed": True,
+            "credentials_configured": True, "sandbox_group_configured": False,
+            "group_selection": "blocked_no_group_selected", "enabled": False,
+            "execution_enabled": False, "network_policy": "deny-all",
+            "guest_receives_render_api_key": False,
+            "requires_authenticated_owner_and_per_run_approval": True,
+        })
+        self.assertEqual(result["status"], "blocked")
+        self.assertIn("explicit_sandbox_group_selected", result["missing_or_failed_checks"])
+        self.assertFalse(result["sandbox_created"])
+        self.assertFalse(result["source_executed"])
+        self.assertFalse(result["authority_granted"])
+
+    def test_sandbox_readiness_requires_all_isolation_and_approval_controls(self):
+        result = evolver_training.assess_sandbox_readiness({
+            "provider": "render_sandboxes", "sdk_installed": True,
+            "credentials_configured": True, "sandbox_group_configured": True,
+            "group_selection": "explicit_configured_group", "enabled": True,
+            "execution_enabled": True, "network_policy": "deny-all",
+            "guest_receives_render_api_key": False,
+            "requires_authenticated_owner_and_per_run_approval": True,
+        })
+        self.assertEqual(result["status"], "ready_for_owner_approved_test")
+        self.assertFalse(result["sandbox_created"])
+        self.assertFalse(result["source_executed"])
+        self.assertTrue(result["owner_approval_still_required"])
+
 
 if __name__ == "__main__":
     unittest.main()
