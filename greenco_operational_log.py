@@ -140,6 +140,15 @@ def ensure_schema() -> None:
                 BEFORE UPDATE OR DELETE ON greenco_operational_events
                 FOR EACH ROW EXECUTE FUNCTION greenco_reject_operational_event_mutation()
             """)
+            conn.execute("""
+                DROP TRIGGER IF EXISTS greenco_operational_events_no_truncate
+                ON greenco_operational_events
+            """)
+            conn.execute("""
+                CREATE TRIGGER greenco_operational_events_no_truncate
+                BEFORE TRUNCATE ON greenco_operational_events
+                FOR EACH STATEMENT EXECUTE FUNCTION greenco_reject_operational_event_mutation()
+            """)
         _SCHEMA_READY.add(url)
 
 
