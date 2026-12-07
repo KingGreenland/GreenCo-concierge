@@ -1797,6 +1797,24 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlparse(self.path).path.rstrip("/")
+        if path == "/api/admin/evolver/connection-diagnostic":
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            if os.environ.get("RENDER_SERVICE_ID", "").strip() != program_evolution_ai.SERVICE_ID:
+                self.json_response(404, {"error": "Diagnostic is available only on the isolated development service"})
+                return
+            try:
+                result = program_evolution_ai.run_connection_diagnostic()
+                print("GreenCo Evolver connection diagnostic: " + json.dumps(result, default=str), flush=True)
+                self.json_response(200 if result.get("status") == "passed" else 503, result)
+            except Exception as exc:
+                self.json_response(503, {"status": "failed", "stage": "diagnostic",
+                                         "error_type": type(exc).__name__})
+            return
         if path == "/api/admin/advancement/reviews":
             if not self.same_origin_request():
                 self.json_response(403, {"error": "Cross-origin request rejected"})
