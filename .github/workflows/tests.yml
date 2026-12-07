@@ -3,7 +3,7 @@ name: GreenCo Concierge security and regression tests
 on:
   workflow_dispatch:
   push:
-    branches: ['main', 'feature/concierge-evolution-coordinator']
+    branches: ['main', 'feature/concierge-evolution-coordinator', 'feature/site-concierge-sync-2026-12-06']
   pull_request:
     branches: ['main', 'integration/**', 'feature/concierge-evolution-coordinator']
     types: [opened, synchronize, reopened]
@@ -30,4 +30,4 @@ jobs:
       - name: Compile Python modules
         run: python -m compileall -q .
       - name: Run regression tests
-        run: python -m unittest discover -s tests -v
+        run: python -m unittest discover -v
