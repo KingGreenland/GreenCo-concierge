@@ -65,6 +65,15 @@ class GreenCoAIRegistryValidationTests(unittest.TestCase):
         self.assertEqual(fake.initialize_calls, 2)
         self.assertEqual(fake.connection_calls, 1)
 
+    def test_safe_error_code_distinguishes_missing_database_url(self):
+        error = RuntimeError("DATABASE_URL is not configured")
+        self.assertEqual(registry.safe_error_code(error), "database_url_missing")
+
+    def test_safe_error_code_never_echoes_untrusted_exception_message(self):
+        error = RuntimeError("password=must-never-be-logged")
+        self.assertEqual(registry.safe_error_code(error), "registry_operation_failed")
+        self.assertNotIn("must-never-be-logged", registry.safe_error_code(error))
+
     def test_rejects_invalid_ai_identifier(self):
         with self.assertRaises(registry.AIRegistryError):
             registry.register_ai({
