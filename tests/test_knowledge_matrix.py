@@ -204,6 +204,82 @@ class KnowledgeMatrixUnitTests(unittest.TestCase):
         self.assertTrue(result["document_id"])
         self.assertTrue(any("INSERT INTO knowledge_documents" in sql for sql, _ in statements))
 
+    def test_source_approval_persists_matching_admission_evidence_and_audit(self):
+        source_id = str(uuid.uuid4())
+        digest = "a" * 64
+        statements = []
+
+        class Cursor:
+            def __init__(self, row=None):
+                self.row = row
+
+            def fetchone(self):
+                return self.row
+
+        class Connection:
+            def execute(self, sql, args=None):
+                statements.append((sql, args))
+                if "SELECT source_id::text AS source_id,canonical_url,source_type,review_status,metadata" in sql:
+                    return Cursor({
+                        "source_id": source_id, "canonical_url": "https://example.org/guide",
+                        "source_type": "official_guidance", "review_status": "pending", "metadata": {},
+                    })
+                return Cursor()
+
+        @contextmanager
+        def connection():
+            yield Connection()
+
+        admission = {
+            "decision": "GOOD_TO_FILE", "sha256": digest,
+            "scanner_version": "scanner/1", "canonical_url": "https://example.org/guide",
+            "license_status": "approved_storage", "approved_by": "owner@example.org",
+            "approval_ref": "review:123",
+        }
+        with patch.object(matrix, "ensure_schema"), patch.object(matrix.database, "connection", connection):
+            result = matrix.approve_source(
+                source_id, admission, reviewer="owner@example.org", note="Reviewed source terms and scan."
+            )
+        self.assertEqual(result["review_status"], "approved")
+        self.assertEqual(result["content_sha256"], digest)
+        self.assertTrue(any("UPDATE knowledge_sources SET review_status='approved'" in sql for sql, _ in statements))
+        self.assertTrue(any("INSERT INTO knowledge_reviews" in sql for sql, _ in statements))
+        self.assertTrue(any("source_approve" in sql for sql, _ in statements))
+
+    def test_source_approval_rejects_mismatched_or_unattributed_proof(self):
+        source_id = str(uuid.uuid4())
+        admission = {
+            "decision": "GOOD_TO_FILE", "sha256": "a" * 64,
+            "scanner_version": "scanner/1", "canonical_url": "https://wrong.example/guide",
+            "license_status": "approved_storage", "approved_by": "someone-else",
+            "approval_ref": "review:123",
+        }
+        with patch.object(matrix, "ensure_schema"):
+            with self.assertRaises(matrix.KnowledgeMatrixError):
+                matrix.approve_source(source_id, admission, reviewer="owner", note="Review")
+
+    def test_source_rejection_is_audited(self):
+        source_id = str(uuid.uuid4())
+        statements = []
+
+        class Cursor:
+            def fetchone(self):
+                return {"source_id": source_id, "review_status": "pending"}
+
+        class Connection:
+            def execute(self, sql, args=None):
+                statements.append(sql)
+                return Cursor()
+
+        @contextmanager
+        def connection():
+            yield Connection()
+
+        with patch.object(matrix, "ensure_schema"), patch.object(matrix.database, "connection", connection):
+            result = matrix.reject_source(source_id, reviewer="owner", note="Rights could not be confirmed.")
+        self.assertEqual(result["review_status"], "rejected")
+        self.assertTrue(any("source_reject" in sql for sql in statements))
+
     def test_retrieval_query_excludes_unapproved_storage_licenses(self):
         statements = []
 
