@@ -39,14 +39,22 @@ class ConciergeHTTPTests(unittest.TestCase):
     def test_status_endpoint_reports_truthful_capabilities(self):
         status, headers, body = self.get("/api/status")
         data = json.loads(body)
+        capabilities = data["capabilities"]
         self.assertEqual(status, 200)
         self.assertGreaterEqual(data["uptime_seconds"], 0)
-        self.assertTrue(data["capabilities"]["dashboard"])
-        self.assertTrue(data["capabilities"]["live_process_health"])
-        self.assertFalse(data["capabilities"]["authentication"])
-        self.assertFalse(data["capabilities"]["persistent_storage"])
-        self.assertFalse(data["capabilities"]["ai_concierge_agent"])
-        self.assertFalse(data["capabilities"]["task_management"])
+        self.assertTrue(capabilities["website"])
+        self.assertTrue(capabilities["responsive_navigation"])
+        self.assertTrue(capabilities["service_details"])
+        self.assertTrue(capabilities["inquiry_draft"])
+        self.assertFalse(capabilities["inquiry_storage"])
+        self.assertFalse(capabilities["admin_queue"])
+        self.assertFalse(capabilities["accounts"])
+        self.assertFalse(capabilities["payments"])
+        self.assertFalse(capabilities["ai_agent_runtime"])
+        self.assertTrue(capabilities["program_creation_planning"])
+        self.assertFalse(capabilities["program_code_generation"])
+        self.assertFalse(capabilities["program_code_execution"])
+        self.assertFalse(capabilities["program_deployment"])
         self.assertEqual(headers.get("Cache-Control"), "no-store")
 
     def test_dashboard_is_served_and_warns_against_confidential_data(self):
