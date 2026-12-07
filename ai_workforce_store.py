@@ -305,7 +305,7 @@ def route_next_task(required_specialty: str, actor_ref: str = "master_control") 
     with database.connection() as conn:
         task = conn.execute(
             """
-            SELECT id, task_ref, required_specialty, priority
+            SELECT id, task_ref, required_specialty, priority, project_ref
             FROM ai_work_items
             WHERE status = 'queued' AND required_specialty = %s
             ORDER BY priority DESC, created_at
@@ -406,6 +406,17 @@ def route_next_task(required_specialty: str, actor_ref: str = "master_control") 
             (task["id"], worker["worker_id"], actor_ref,
              json.dumps({"runtime_instance_id": worker["runtime_instance_id"], "lease_seconds": TASK_LEASE_SECONDS})),
         )
+        table = conn.execute(
+            "SELECT id FROM ai_worker_work_tables WHERE worker_id = %s",
+            (worker["worker_id"],),
+        ).fetchone()
+        if table is None:
+            raise ValueError("Worker work table is not registered")
+        _append_note_to_matrix(
+            conn, worker["worker_id"], table["id"], "task_assigned",
+            "Task " + task["task_ref"] + " assigned to worker",
+            task["task_ref"], None, [], task["project_ref"],
+        )
         return dict(updated)
 
 
@@ -458,7 +469,7 @@ def transition_work_item(task_ref: str, worker_id: str, target_status: str,
     with database.connection() as conn:
         current = conn.execute(
             """
-            SELECT id, status FROM ai_work_items
+            SELECT id, status, project_ref FROM ai_work_items
             WHERE task_ref = %s AND assigned_worker_id = %s FOR UPDATE
             """,
             (task_ref, worker_id),
@@ -496,7 +507,7 @@ def transition_work_item(task_ref: str, worker_id: str, target_status: str,
             raise ValueError("Worker work table is not registered")
         _append_note_to_matrix(
             conn, worker_id, table["id"], "task_" + target_status,
-            "Task " + task_ref + " moved to " + target_status, task_ref, result_ref, []
+            "Task " + task_ref + " moved to " + target_status, task_ref, result_ref, [], current["project_ref"]
         )
         return dict(row)
 
@@ -558,7 +569,7 @@ def requeue_expired_leases(limit: int = 100) -> int:
     with database.connection() as conn:
         rows = conn.execute(
             """
-            SELECT id, task_ref, assigned_worker_id
+            SELECT id, task_ref, assigned_worker_id, project_ref
             FROM ai_work_items
             WHERE status IN ('assigned', 'running')
               AND lease_expires_at < NOW()
@@ -585,6 +596,17 @@ def requeue_expired_leases(limit: int = 100) -> int:
                 """,
                 (row["id"], row["assigned_worker_id"]),
             )
+            if row["assigned_worker_id"]:
+                table = conn.execute(
+                    "SELECT id FROM ai_worker_work_tables WHERE worker_id = %s",
+                    (row["assigned_worker_id"],),
+                ).fetchone()
+                if table:
+                    _append_note_to_matrix(
+                        conn, row["assigned_worker_id"], table["id"], "task_lease_expired",
+                        "Task " + row["task_ref"] + " lease expired and was returned to the queue",
+                        row["task_ref"], None, [], row["project_ref"],
+                    )
         return len(rows)
 
 
