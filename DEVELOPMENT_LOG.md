@@ -1033,3 +1033,11 @@ This section supersedes any older status statements elsewhere in this document t
 - The test creates an isolated member fixture, writes an attributed program-income event, verifies the 5% amount against the eligible revenue base, confirms the event remains `unbilled`, and repeats the same transaction to verify idempotency.
 - Added the integration test to the PostgreSQL acceptance workflow. The test cleans up its member fixture and does not create payment-provider activity or payouts.
 - Code checkpoint: `7d4f8fd93bb3c215aae6fad06c56d10f413e91e0`. Exact-head CI and test deployment verification are pending.
+
+
+### 2026-12-07 — Settlement and agreement evidence gate for 5% attribution
+- Tightened `member_commercial.associate_program_income`: the trusted caller must supply `settlement_status="settled"`, a settlement evidence reference, and an accepted agreement reference before a program-income preview event can be written.
+- The adapter rejects pending/unsettled transactions and invalid evidence references. The program plan now exposes these exact required inputs.
+- Updated unit and PostgreSQL acceptance tests to verify the evidence gate, the 5% eligible-base calculation, idempotency, and the `unbilled` state.
+- This remains an attribution preview only. No signed-webhook verifier, live provider integration, collection, split settlement, or payout was activated.
+- Code checkpoint: `3fbbbd677b34ac8475f2aef5c9f6e7556cf2fc44`. Exact-head CI and test deployment verification are pending.
