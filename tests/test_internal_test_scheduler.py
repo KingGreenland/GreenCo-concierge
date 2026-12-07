@@ -40,6 +40,26 @@ class InternalTestSchedulerTests(unittest.TestCase):
         self.assertEqual(result["ledger_status"], "unavailable")
         self.assertEqual(result["ledger_error_type"], "RuntimeError")
 
+    def test_failure_report_is_persisted_with_test_run(self):
+        report = {
+            "status": "failed", "suite": "offline_static_synthetic",
+            "summary": {"tests_run": 2, "passed": 1, "failed": 1},
+            "tests": [
+                {"test_id": "contract.one", "status": "passed"},
+                {"test_id": "contract.two", "status": "failed"},
+            ],
+            "safety": {"network_accessed": False},
+        }
+        with (
+            patch.object(scheduler.internal_test_system, "run_offline_suite", return_value=report),
+            patch("internal_test_ledger.record_test_run", return_value={"run_id": "failed-run"}) as record,
+        ):
+            result = scheduler.run_scheduled_suite(".")
+        self.assertEqual(result["status"], "failed")
+        details = record.call_args.kwargs["details"]
+        self.assertEqual(details["failure_report"]["failed_test_ids"], ["contract.two"])
+        self.assertEqual(details["failure_report"]["automatic_retest"], "scheduled_once")
+
     def test_failed_suite_gets_one_automatic_retest(self):
         with patch.object(scheduler, "run_scheduled_suite", side_effect=[
             {"status": "failed", "ledger_status": "persisted"},
