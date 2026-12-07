@@ -100,8 +100,8 @@ class WorkforcePostgresIntegrationTests(unittest.TestCase):
 
         project_entries = list_matrix_entries(project_ref=project_ref, source_worker_id=worker_id)
         all_worker_entries = list_matrix_entries(source_worker_id=worker_id)
-        self.assertEqual(len(project_entries), 1)
-        self.assertGreaterEqual(len(all_worker_entries), 3)
+        self.assertEqual(len(project_entries), 4)
+        self.assertGreaterEqual(len(all_worker_entries), 4)
         self.assertTrue(any(entry["entry_type"] == "task_completed" for entry in all_worker_entries))
 
         with database.connection() as conn:
@@ -277,6 +277,9 @@ class WorkforcePostgresIntegrationTests(unittest.TestCase):
         self.assertEqual(row["status"], "queued")
         self.assertIsNone(row["assigned_worker_id"])
         self.assertEqual(event["count"], 1)
+        matrix_events = list_matrix_entries(source_worker_id=worker_id, entry_type="task_lease_expired")
+        self.assertEqual(len(matrix_events), 1)
+        self.assertIn("lease expired", matrix_events[0]["summary"])
 
 
 if __name__ == "__main__":
