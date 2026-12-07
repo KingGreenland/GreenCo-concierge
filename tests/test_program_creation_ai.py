@@ -61,6 +61,10 @@ class ProgramCreationAITests(unittest.TestCase):
         self.assertEqual(plan.commercial_terms["customer_upfront_creation_fee_minor"], 0)
         self.assertEqual(plan.commercial_terms["participation_rate_bps"], 500)
         self.assertFalse(plan.commercial_terms["collection_enabled"])
+        self.assertEqual(
+            plan.commercial_terms["preview_ledger_adapter"],
+            "member_commercial.associate_program_income",
+        )
         self.assertIn(
             "accepted written customer agreement",
             plan.commercial_terms["activation_requirements"],
