@@ -80,7 +80,7 @@ class WorkforcePostgresIntegrationTests(unittest.TestCase):
                 (worker_id,),
             ).fetchone()
             floor = conn.execute(
-                "SELECT floor_status FROM ai_floor_registry WHERE floor_id = 'research'"
+                "SELECT floor_status FROM ai_floor_registry WHERE floor_id = 'discovery'"
             ).fetchone()
         self.assertEqual(work_table["count"], 1)
         self.assertGreaterEqual(matrix_link["count"], 3)
