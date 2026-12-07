@@ -117,6 +117,31 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertFalse(report["safety"]["project_code_executed"])
         self.assertFalse(report["safety"]["matrix_changed"])
 
+    def test_read_only_database_endpoint_is_owner_authenticated(self):
+        with patch.object(Handler, "authorized", return_value=False):
+            status, _, _ = self.get("/api/admin/internal-testing/database-read-only")
+        self.assertEqual(status, 401)
+
+        expected = {
+            "status": "passed", "ledger_status": "persisted",
+            "writes_performed": False, "ddl_performed": False,
+            "matrix_changed": False,
+        }
+        with (
+            patch.object(Handler, "authorized", return_value=True),
+            patch("internal_test_scheduler.run_database_read_only_acceptance", return_value=expected) as run_check,
+        ):
+            status, _, body = self.get("/api/admin/internal-testing/database-read-only")
+        result = json.loads(body)
+        self.assertEqual(status, 200)
+        self.assertFalse(result["writes_performed"])
+        self.assertFalse(result["ddl_performed"])
+        run_check.assert_called_once_with(
+            owner_approved=True,
+            service_id=app.os.environ.get("RENDER_SERVICE_ID"),
+            service_name=app.os.environ.get("RENDER_SERVICE_NAME"),
+        )
+
     def test_network_probe_endpoint_is_owner_authenticated_and_exact_target(self):
         with patch.object(Handler, "authorized", return_value=False):
             status, _, _ = self.get("/api/admin/internal-testing/network-probe?host=matrix.internal&port=5432")
