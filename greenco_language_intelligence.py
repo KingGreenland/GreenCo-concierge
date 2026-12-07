@@ -18,7 +18,7 @@ PACKAGE_STATES = {"draft", "research", "validation", "pending_approval", "releas
                   "deprecated", "revoked"}
 AGENT_STATES = {"registered", "delivered", "installed", "validated", "ready", "failed"}
 ID_RE = re.compile(r"^[a-z][a-z0-9_.-]{1,79}$")
-VERSION_RE = re.compile(r"^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$")
+VERSION_RE = re.compile(r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$")
 
 
 class LanguageServiceError(ValueError):
