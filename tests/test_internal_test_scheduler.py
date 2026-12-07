@@ -60,6 +60,20 @@ class InternalTestSchedulerTests(unittest.TestCase):
         self.assertEqual(result["attempt_count"], 1)
         run.assert_called_once()
 
+    def test_read_only_database_result_is_logged_without_schema_initialization(self):
+        with (
+            patch("internal_test_database.run_read_only_acceptance", return_value={
+                "status": "passed", "writes_performed": False, "ddl_performed": False,
+            }),
+            patch("internal_test_ledger.record_test_run", return_value={"run_id": "db-run"}) as record,
+        ):
+            result = scheduler.run_database_read_only_acceptance(
+                owner_approved=True, service_id="srv-dc9j8jou01pc73a9sa10",
+            )
+        self.assertEqual(result["status"], "passed")
+        self.assertEqual(result["ledger_status"], "persisted")
+        self.assertFalse(record.call_args.kwargs["initialize_schema"])
+
     def test_network_probe_requires_clone_identity_and_explicit_allowlists(self):
         with (
             patch.dict("os.environ", {
