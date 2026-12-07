@@ -108,7 +108,7 @@ class InternalTestSchedulerTests(unittest.TestCase):
         ):
             result = scheduler.run_network_probe(
                 "matrix.internal", 5432, owner_approved=True,
-                service_id="wrong-service", service_name="other-service",
+                service_id="wrong-service", service_name="greenco-concierge-evolution-test",
             )
         self.assertEqual(result["status"], "blocked")
         self.assertFalse(probe.call_args.kwargs["environment_verified"])
