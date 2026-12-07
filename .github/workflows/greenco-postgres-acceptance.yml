@@ -9,6 +9,10 @@ on:
     branches:
       - feature/concierge-evolution-coordinator
       - fix/librarian-retrieval-observability-and-gap-gating
+concurrency:
+  group: greenco-greenco-postgres-acceptance-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   postgres-acceptance:
     runs-on: ubuntu-latest
