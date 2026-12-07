@@ -329,7 +329,98 @@ SCHEMA_STATEMENTS = (
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
     """,
-    "CREATE INDEX IF NOT EXISTS cross_specialization_candidates_specialist_idx ON cross_specialization_candidates (specialist_id, created_at DESC)"
+    "CREATE INDEX IF NOT EXISTS cross_specialization_candidates_specialist_idx ON cross_specialization_candidates (specialist_id, created_at DESC)",
+    """
+    CREATE TABLE IF NOT EXISTS ai_floor_registry (
+        floor_id VARCHAR(60) PRIMARY KEY,
+        title VARCHAR(120) NOT NULL,
+        floor_status VARCHAR(16) NOT NULL DEFAULT 'planned'
+            CHECK (floor_status IN ('planned', 'registered', 'active', 'disabled')),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+    """,
+    "INSERT INTO ai_floor_registry (floor_id, title) VALUES ('command', 'Command & Coordination'), ('discovery', 'Research & Information'), ('planning', 'Requirements & Planning'), ('architecture', 'Architecture & API Discovery'), ('creation', 'Programming & Product Creation'), ('assurance', 'QA, Security & Integration'), ('delivery', 'Delivery & Customer Support') ON CONFLICT (floor_id) DO NOTHING",
+    """
+    CREATE TABLE IF NOT EXISTS ai_worker_registry (
+        worker_id VARCHAR(100) PRIMARY KEY,
+        role_id VARCHAR(80) NOT NULL,
+        floor_id VARCHAR(60) NOT NULL REFERENCES ai_floor_registry(floor_id) ON DELETE RESTRICT,
+        lifecycle_status VARCHAR(16) NOT NULL DEFAULT 'registered'
+            CHECK (lifecycle_status IN ('planned', 'registered', 'active', 'standby', 'disabled')),
+        runtime_instance_id VARCHAR(180),
+        worker_version VARCHAR(80) NOT NULL DEFAULT '1',
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+    """,
+    "CREATE INDEX IF NOT EXISTS ai_worker_registry_floor_status_idx ON ai_worker_registry (floor_id, lifecycle_status)",
+    """
+    CREATE TABLE IF NOT EXISTS ai_worker_work_tables (
+        id BIGSERIAL PRIMARY KEY,
+        worker_id VARCHAR(100) NOT NULL UNIQUE REFERENCES ai_worker_registry(worker_id) ON DELETE RESTRICT,
+        table_key VARCHAR(120) NOT NULL UNIQUE,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS ai_worker_work_notes (
+        id BIGSERIAL PRIMARY KEY,
+        work_table_id BIGINT NOT NULL REFERENCES ai_worker_work_tables(id) ON DELETE RESTRICT,
+        task_ref VARCHAR(100),
+        note_type VARCHAR(40) NOT NULL,
+        summary VARCHAR(1000) NOT NULL,
+        artifact_ref VARCHAR(500),
+        evidence_refs JSONB NOT NULL DEFAULT '[]'::jsonb,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+    """,
+    "CREATE INDEX IF NOT EXISTS ai_worker_work_notes_table_idx ON ai_worker_work_notes (work_table_id, created_at DESC)",
+    """
+    CREATE TABLE IF NOT EXISTS ai_worker_heartbeats (
+        id BIGSERIAL PRIMARY KEY,
+        worker_id VARCHAR(100) NOT NULL REFERENCES ai_worker_registry(worker_id) ON DELETE RESTRICT,
+        runtime_instance_id VARCHAR(180) NOT NULL,
+        worker_version VARCHAR(80) NOT NULL,
+        runtime_status VARCHAR(16) NOT NULL CHECK (runtime_status IN ('active', 'idle', 'draining')),
+        active_task_count INTEGER NOT NULL DEFAULT 0 CHECK (active_task_count >= 0),
+        heartbeat_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+    """,
+    "CREATE INDEX IF NOT EXISTS ai_worker_heartbeats_latest_idx ON ai_worker_heartbeats (worker_id, heartbeat_at DESC)",
+    """
+    CREATE TABLE IF NOT EXISTS ai_work_items (
+        id BIGSERIAL PRIMARY KEY,
+        task_ref VARCHAR(100) NOT NULL UNIQUE,
+        task_type VARCHAR(100) NOT NULL,
+        required_specialty VARCHAR(80) NOT NULL,
+        project_ref VARCHAR(120),
+        input_ref VARCHAR(500),
+        status VARCHAR(16) NOT NULL DEFAULT 'queued'
+            CHECK (status IN ('queued', 'assigned', 'running', 'blocked', 'completed', 'failed', 'cancelled')),
+        priority SMALLINT NOT NULL DEFAULT 50 CHECK (priority BETWEEN 0 AND 100),
+        assigned_worker_id VARCHAR(100) REFERENCES ai_worker_registry(worker_id) ON DELETE RESTRICT,
+        lease_expires_at TIMESTAMPTZ,
+        result_ref VARCHAR(500),
+        failure_code VARCHAR(80),
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+    """,
+    "CREATE INDEX IF NOT EXISTS ai_work_items_queue_idx ON ai_work_items (status, priority DESC, created_at)",
+    "CREATE INDEX IF NOT EXISTS ai_work_items_worker_idx ON ai_work_items (assigned_worker_id, status)",
+    """
+    CREATE TABLE IF NOT EXISTS ai_work_routing_events (
+        id BIGSERIAL PRIMARY KEY,
+        task_id BIGINT NOT NULL REFERENCES ai_work_items(id) ON DELETE RESTRICT,
+        worker_id VARCHAR(100) REFERENCES ai_worker_registry(worker_id) ON DELETE RESTRICT,
+        event_type VARCHAR(32) NOT NULL,
+        actor_ref VARCHAR(180) NOT NULL,
+        details JSONB NOT NULL DEFAULT '{}'::jsonb,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+    """,
+    "CREATE INDEX IF NOT EXISTS ai_work_routing_events_task_idx ON ai_work_routing_events (task_id, created_at DESC)"
 )
 
 
