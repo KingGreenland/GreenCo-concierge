@@ -134,9 +134,12 @@ def record_event(*, event_type: str, actor_id: str, summary: str,
     }
 
 
-def record_system_startup_events(module_names, *, service_id: str | None = None) -> dict:
+def record_system_startup_events(module_names, *, service_id: str | None = None,
+                                 code_revision: str | None = None) -> dict:
     """Batch-create a startup log entry for each loaded GreenCo system module."""
     names = sorted({str(name).strip() for name in module_names if str(name).strip()})
+    if code_revision and not re.fullmatch(r"[a-fA-F0-9]{7,64}", str(code_revision)):
+        code_revision = None
     if not names:
         return {"recorded": 0, "events": []}
     import database
@@ -152,6 +155,7 @@ def record_system_startup_events(module_names, *, service_id: str | None = None)
             details = _clean({
                 "lifecycle_event": "module_startup_and_shared_test_access_bound",
                 "module": module_name, "service_id": service_id,
+                "code_revision": code_revision,
             })
             encoded = json.dumps(details, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
             digest = hashlib.sha256(encoded.encode("utf-8")).hexdigest()
@@ -159,11 +163,12 @@ def record_system_startup_events(module_names, *, service_id: str | None = None)
                 """
                 INSERT INTO greenco_internal_test_events (
                     event_id, event_type, actor_id, component_id, status,
-                    environment_id, summary, evidence_sha256, details
-                ) VALUES (%s, 'system_event', %s, %s, 'completed', %s, %s, %s, %s::jsonb)
+                    code_revision, environment_id, summary, evidence_sha256, details
+                ) VALUES (%s, 'system_event', %s, %s, 'completed', %s, %s, %s, %s, %s::jsonb)
                 RETURNING id, event_id, created_at
                 """,
-                (event_id, actor, component, str(service_id)[:120] if service_id else None,
+                (event_id, actor, component, code_revision,
+                 str(service_id)[:120] if service_id else None,
                  "System module loaded and shared testing interface bound", digest, encoded),
             ).fetchone()
             events.append({
