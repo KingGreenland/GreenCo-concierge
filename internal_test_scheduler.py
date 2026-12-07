@@ -112,6 +112,7 @@ def run_network_probe(host: str, port: int, *, owner_approved: bool,
             code_revision=os.environ.get("RENDER_GIT_COMMIT"),
             environment_id=service_id or service_name or "unknown",
             profile="network_probe", details=result,
+            initialize_schema=False,
         )
         result["ledger_status"] = "persisted"
         result["ledger"] = record
