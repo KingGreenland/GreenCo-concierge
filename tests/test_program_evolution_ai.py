@@ -211,5 +211,30 @@ class ProgramEvolutionAITests(unittest.TestCase):
         self.assertFalse(ready["deployment"])
         self.assertTrue(ready["rollback_required"])
 
+
+    def test_evolver_cycle_evaluator_includes_research_and_scope_gates(self):
+        import evolver_training as training
+        result = training.evaluate_cycle_training({
+            "research_package": {"sources": [
+                {"source_id": "official", "source_type": "official_primary",
+                 "document_id": "official-doc", "publisher": "Official publisher",
+                 "published_at": "2026-12-01"},
+            ]},
+            "improvement_request": {
+                "scope": "existing_component_improvement",
+                "target_component": "librarian_retrieval",
+                "objective": "Improve retrieval precision",
+            },
+            "current_baseline": {"precision": 0.82},
+            "proposed_measurements": [{
+                "metric": "precision", "target": ">=0.90",
+                "verification_method": "fixed retrieval benchmark",
+            }],
+        })
+        self.assertEqual(result["research_brief"]["status"], "usable_with_gaps")
+        self.assertEqual(result["improvement_scope"]["status"], "accepted")
+        self.assertEqual(result["upgrade_blueprint"]["status"], "blueprint_ready_for_review")
+        self.assertFalse(result["upgrade_blueprint"]["source_edits"])
+
 if __name__ == "__main__":
     unittest.main()
