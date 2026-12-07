@@ -154,6 +154,20 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertEqual(status, 503)
         self.assertIn("not enabled", body)
 
+    def test_founder_ai_floor_inventory_reads_live_postgres_schema(self):
+        with patch.object(app.Handler, "authenticated_email", return_value="founder@example.com"):
+            with patch("app.owner_auth.is_founder", return_value=True):
+                status, _, body = self.request("/api/founder/ai-floors")
+        payload = json.loads(body)
+        self.assertEqual(status, 200)
+        self.assertEqual(payload["inventory_scope"], "all_registered_specialists_and_workers_across_all_logical_floors")
+        self.assertEqual(len(payload["logical_floor_catalog"]), 7)
+        self.assertIn("registered_worker_count", payload)
+        self.assertIn("individual_work_table_count", payload)
+        self.assertIn("central_matrix_entry_count", payload)
+        self.assertIn("task_queue_by_status", payload)
+        self.assertIn("runtime_verified_worker_count", payload)
+
     def test_admin_api_requires_authentication(self):
         status, _, body = self.request("/api/admin/inquiries")
         self.assertEqual(status, 401)
