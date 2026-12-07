@@ -228,7 +228,7 @@ def list_events(*, actor_id: str | None = None, run_id: str | None = None,
             f"""
             SELECT id, event_id, run_id, event_type, actor_id, component_id,
                    status, code_revision, environment_id, profile, summary,
-                   evidence_sha256, created_at
+                   evidence_sha256, details, created_at
             FROM greenco_internal_test_events
             {where}
             ORDER BY created_at DESC, id DESC
