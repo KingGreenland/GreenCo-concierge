@@ -202,6 +202,21 @@ def register_runtime_ai_status():
                 # Agent identity is attribution only; this does not grant privileged access.
                 module.internal_test_access = internal_test_access
                 module.self_report()
+                try:
+                    internal_test_access.record_agent_operation(
+                        ai_id, module_name,
+                        "Agent loaded and shared internal testing access bound",
+                        status="completed",
+                        details={"lifecycle_event": "startup_registration",
+                                 "service_id": _presence_service_id},
+                    )
+                except Exception as log_error:
+                    # Startup must remain available, but the missing durable log is visible.
+                    print(
+                        "GreenCo agent operating log unavailable for %s: %s"
+                        % (ai_id, type(log_error).__name__),
+                        flush=True,
+                    )
                 _registered_ai = greenco_ai_registry.get_ai(ai_id)
                 if _registered_ai:
                     _status = _registered_ai.get("current_status") or {}
