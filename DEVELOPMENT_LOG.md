@@ -979,3 +979,16 @@ This section supersedes any older status statements elsewhere in this document t
 - Follow-up hardening added same-origin checks to owner-only advancement and worker-note read endpoints.
 - Latest CI verification is pending for the current branch head. Earlier failing run details were reviewed; no passing status is claimed until the latest exact commit completes all required workflows.
 - All changes remain on feature/concierge-evolution-coordinator. No Render deployment, production database migration, service resume, public ingress change, payment activation, spending, or live worker promotion occurred. The new component and nine-role catalog remain source definitions until runtime instance IDs and fresh heartbeats are verified. Ready 1 remains open.
+
+
+### 2026-12-07 — Adjacent-build rule and registry diagnostics
+- Added `ADJACENT_BUILD_RULE` to `ai_workforce.py` and included it in every specialist work contract and the logical workforce catalog.
+- The rule requires universal plus specialization logic, persistent per-worker work records, append-only Matrix reporting, runtime identity and fresh heartbeat, bounded routing/load control, regression/security tests, and a versioned rollback checkpoint. Inapplicable items must be explicitly marked with a reason.
+- Added `ADJACENT_BUILD_RULE.md` as the durable policy. It prohibits automatic paid-resource creation, external spending, production deployment, permission/approval escalation, and unapproved independent worker activation.
+- Added regression coverage for all nine role contracts, catalog exposure, required work-table/Matrix elements, and cost/authority prohibitions.
+- Added secret-safe AI registry failure classification. The logs can now distinguish the exact missing-`DATABASE_URL` configuration case from PostgreSQL-driver failures and other registry failures without echoing arbitrary exception messages or credentials.
+- Updated startup self-registration, deployment health, and presence-heartbeat logs to include the bounded diagnostic category.
+- Added tests for the diagnostic classification and for ensuring secret-bearing exception text is never returned.
+- Code changes are committed on `feature/concierge-evolution-coordinator`; the current code checkpoint before this log entry is `62f49e0702b1bd4cb3234c418d68455bc78ccb4f`. GitHub Actions verification is pending for this checkpoint.
+- The test Render service remains free, one instance, and auto-deploy disabled. No production deployment, worker activation, paid resource, or external purchase was made.
+- Live Render database inspection is blocked by its empty external IP allowlist in the hosted database connector. Runtime registration failures remain unverified at the database layer until a safe in-service diagnostic deployment can report the category and the Render database connection is confirmed from the service itself.
