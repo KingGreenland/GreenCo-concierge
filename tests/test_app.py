@@ -62,7 +62,7 @@ class ConciergeHTTPTests(unittest.TestCase):
         page = body.decode("utf-8")
         self.assertEqual(status, 200)
         self.assertIn("GreenCo Concierge", page)
-        self.assertIn("Do not enter confidential information", page)
+        self.assertIn("Community posting is a local preview until accounts and moderation are activated.", page)
         self.assertIn("/api/status", page)
         self.assertIn("text/html", headers.get("Content-Type", ""))
 
@@ -71,13 +71,11 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertIn(b"Foundation dashboard", body)
 
-    def test_huggingface_shortcut_redirects_to_profile(self):
+    def test_unconfigured_huggingface_shortcut_is_not_advertised_as_active(self):
         connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)
         connection.request("GET", "/huggingface")
         response = connection.getresponse()
-        self.assertEqual(response.status, 302)
-        self.assertEqual(response.getheader("Location"), "https://huggingface.co/KingGreenland")
-        self.assertEqual(response.getheader("Cache-Control"), "no-store")
+        self.assertEqual(response.status, 404)
         response.read()
         connection.close()
 
