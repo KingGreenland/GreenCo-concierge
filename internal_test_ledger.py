@@ -33,6 +33,20 @@ def _scrub_text(value: str) -> str:
     return _PHONE_VALUE.sub("[REDACTED_PHONE]", value)[:1000]
 
 
+def sanitize_log_text(value: str) -> str:
+    """Return bounded text with credential and personal-identifier patterns redacted."""
+    return _scrub_text(str(value))
+
+
+def sanitize_log_details(value: dict | None) -> dict:
+    """Return a bounded JSON-safe mapping with sensitive keys and values redacted."""
+    if value is None:
+        return {}
+    if not isinstance(value, dict):
+        raise LedgerError("Log details must be an object")
+    return _clean(value)
+
+
 def _clean(value: Any, *, depth: int = 0) -> Any:
     if depth > 6:
         return "[depth-limited]"
