@@ -1101,3 +1101,19 @@ The owner has asked that the three separately started projects be tracked as **I
 - No Render control-plane/runtime testing, no database access, no Matrix reads or writes, no network probes, no sandbox execution, no secret access, no deployment, and no production changes.
 - Old Master Concierge remains suspended. Active evolution-test clone remains the only intended development target. Deployment remains disabled and requires separate owner authorization.
 - Next: reconcile the complete module/route/worker/table inventory, then add offline static checks and synthetic contract tests before any protected clone-local diagnostics.
+
+
+### 2026-12-07 — Internal testing system integrated into clone development code
+
+- Expanded `internal_test_system.py` to discover repository Python source modules without importing or executing them; adds heuristic domain classification and reports unclassified modules explicitly.
+- Added `run_offline_suite(root)`: bounded AST parsing of discovered Python modules plus synthetic policy checks for offline test profiles, protected Matrix gates, and sandbox-isolation gates. It does not import project modules, execute project code, access the network, access PostgreSQL, call providers, or mutate the Matrix.
+- Added owner-authenticated read-only endpoints in `app.py`:
+  - `GET /api/admin/internal-testing/assessment`
+  - `GET /api/admin/internal-testing/run-offline`
+- Added an Internal Testing section to `owner-console.html` with inventory refresh and offline test execution controls.
+- Added tests covering authentication, no-DB/no-network boundaries, source parsing, policy gates, and owner-console integration.
+- Updated the regression workflow to include this development branch.
+- Current branch: `feature/internal-testing-system-foundation`; latest recorded commit before this log update: `2b73aaf90346e6c9ee69154bda713224650ffc51`.
+- GitHub Actions run for this branch was created but remained pending with no job records when checked. Test result is therefore **not yet verified**. Do not report pass until workflow evidence exists.
+- Deployment is still disabled. No Render runtime testing, no deployment, no live database/Matrix access, no network probes, no model calls, no sandbox execution, no production changes, and no old-Master reactivation.
+- Remaining build work: classify all discovered modules, add real synthetic contract tests for each critical subsystem, build fake adapters and cross-component scenarios, then design separately gated clone-local read-only network/Matrix diagnostics and verified isolated execution.
