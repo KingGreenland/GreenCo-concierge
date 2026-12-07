@@ -44,6 +44,21 @@ class LibrarianOrchestratorTests(unittest.TestCase):
         self.assertEqual(submit.call_args.kwargs["subjects"], librarian.AGENT_DRAW_POINTS["greenco-conversation-ai"]["topics"])
 
     @patch.object(librarian, "get_agent_knowledge")
+    @patch.object(librarian, "submit_request", side_effect=RuntimeError("database offline"))
+    def test_gap_queue_outage_does_not_break_existing_task(self, submit, draw):
+        draw.return_value = {
+            "result_count": 0, "results": [], "retrieval_mode": "no_matches",
+            "retrieval_diagnostics": {"local_succeeded": True},
+        }
+        result = librarian.draw_for_task(
+            "greenco-conversation-ai", "dialogue state management"
+        )
+        self.assertEqual(result["knowledge_state"], "gap_queue_unavailable")
+        self.assertEqual(result["gap_queue_error_code"], "RuntimeError")
+        self.assertIsNone(result["gap_request"])
+        submit.assert_called_once()
+
+    @patch.object(librarian, "get_agent_knowledge")
     @patch.object(librarian, "submit_request")
     def test_retrieval_outage_does_not_create_false_research_gap(self, submit, draw):
         draw.return_value = {
