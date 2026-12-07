@@ -1,0 +1,106 @@
+"""Clone-local scheduler for GreenCo's non-privileged internal test suite.
+
+The scheduler runs only when explicitly enabled by the Concierge bootstrap.
+It performs offline static/synthetic checks and persists each outcome to the
+shared ledger. It does not run network, database acceptance, or sandbox tests.
+"""
+from __future__ import annotations
+
+import os
+import threading
+import time
+from pathlib import Path
+
+import internal_test_system
+
+_SCHEDULER_LOCK = threading.Lock()
+_STARTED = False
+_STOP = threading.Event()
+
+
+def run_scheduled_suite(repository_root, *, actor_id: str = "greenco-test-scheduler") -> dict:
+    """Run the offline suite and require durable ledger evidence for a pass."""
+    root = Path(repository_root).resolve()
+    result = internal_test_system.run_offline_suite(root)
+    try:
+        import internal_test_ledger
+        record = internal_test_ledger.record_test_run(
+            actor_id=actor_id,
+            status=result["status"],
+            summary="GreenCo scheduled offline static and synthetic suite",
+            code_revision=os.environ.get("RENDER_GIT_COMMIT"),
+            environment_id=os.environ.get("RENDER_SERVICE_ID") or "local",
+            profile=result["suite"],
+            details=result["summary"],
+        )
+        result["ledger_status"] = "persisted"
+        result["ledger"] = record
+    except Exception as exc:
+        result["status"] = "inconclusive"
+        result["ledger_status"] = "unavailable"
+        result["ledger_error_type"] = type(exc).__name__
+    return result
+
+
+def _scheduler_loop(repository_root: str, interval_seconds: int, initial_delay_seconds: int):
+    if _STOP.wait(initial_delay_seconds):
+        return
+    while not _STOP.is_set():
+        try:
+            report = run_scheduled_suite(repository_root)
+            print(
+                "GreenCo internal test scheduler: status=%s ledger=%s tests=%s"
+                % (
+                    report.get("status", "inconclusive"),
+                    report.get("ledger_status", "unknown"),
+                    (report.get("summary") or {}).get("tests_run", 0),
+                ),
+                flush=True,
+            )
+        except Exception as exc:
+            print("GreenCo internal test scheduler failed: " + type(exc).__name__, flush=True)
+        if _STOP.wait(interval_seconds):
+            return
+
+
+def start_background_scheduler(repository_root, *, interval_seconds: int = 21600,
+                               initial_delay_seconds: int = 30) -> dict:
+    """Start at most one bounded scheduler thread in the current process."""
+    global _STARTED
+    if isinstance(interval_seconds, bool) or not isinstance(interval_seconds, int):
+        raise ValueError("interval_seconds must be an integer")
+    if not 300 <= interval_seconds <= 86400:
+        raise ValueError("interval_seconds must be between 300 and 86400")
+    if isinstance(initial_delay_seconds, bool) or not isinstance(initial_delay_seconds, int):
+        raise ValueError("initial_delay_seconds must be an integer")
+    if not 0 <= initial_delay_seconds <= 3600:
+        raise ValueError("initial_delay_seconds must be between 0 and 3600")
+    root = str(Path(repository_root).resolve())
+    with _SCHEDULER_LOCK:
+        if _STARTED:
+            return {"started": False, "status": "already_running",
+                    "interval_seconds": interval_seconds}
+        _STARTED = True
+        thread = threading.Thread(
+            target=_scheduler_loop,
+            args=(root, interval_seconds, initial_delay_seconds),
+            name="greenco-internal-test-scheduler",
+            daemon=True,
+        )
+        thread.start()
+    return {
+        "started": True,
+        "status": "scheduled",
+        "interval_seconds": interval_seconds,
+        "initial_delay_seconds": initial_delay_seconds,
+        "profiles": ["static", "synthetic"],
+        "network_accessed": False,
+        "database_queries_performed": False,
+        "matrix_changed": False,
+    }
+
+
+def stop_background_scheduler() -> bool:
+    """Signal the process-local scheduler to stop; does not affect other services."""
+    _STOP.set()
+    return True
