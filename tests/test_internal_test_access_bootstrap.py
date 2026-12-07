@@ -38,6 +38,12 @@ class SharedTestAccessBootstrapTests(unittest.TestCase):
         self.assertIn('program_evolution_ai.internal_test_access = internal_test_access_service.create_agent_access(', source)
         self.assertIn('module.internal_test_access = internal_test_access_service.create_agent_access(ai_id)', source)
 
+    def test_master_concierge_receives_central_operating_log_index(self):
+        source = (Path(__file__).resolve().parents[1] / "app.py").read_text(encoding="utf-8")
+        self.assertIn("internal_test_access.list_operating_log_streams = operational_log.list_systems", source)
+        self.assertIn("internal_test_access.read_operating_log_stream = operational_log.read_events", source)
+        self.assertIn("internal_test_access.verify_operating_log_stream = operational_log.verify_chain", source)
+
     def test_active_agent_registry_advertises_shared_test_access(self):
         capabilities = greenco_ai_registry._runtime_capabilities(
             ["user_conversation"], "available"
