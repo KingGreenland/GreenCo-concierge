@@ -280,8 +280,6 @@ def catalog_diagnostics() -> dict:
 
 
 def run_if_enabled() -> dict | None:
-    if os.environ.get("RENDER_SERVICE_ID", "").strip() != TEST_SERVICE_ID:
-        return None
     if os.environ.get("GREENCO_KNOWLEDGE_BOOTSTRAP", "").strip().lower() != "true":
         return None
     import database
