@@ -58,10 +58,12 @@ class SharedTestAccessBootstrapTests(unittest.TestCase):
         bootstrap_source = (root / "greenco_bootstrap.py").read_text(encoding="utf-8")
         self.assertIn("start_internal_test_scheduler()", app_source)
         self.assertIn('"GREENCO_INTERNAL_TESTING_ENABLED", "true"', app_source)
+        run_body = bootstrap_source[bootstrap_source.index("def run():"):]
         self.assertLess(
-            bootstrap_source.index('ThreadingHTTPServer(("0.0.0.0", port), BootstrapHandler)'),
-            bootstrap_source.index('importlib.import_module("app")'),
+            run_body.index('ThreadingHTTPServer(("0.0.0.0", port), BootstrapHandler)'),
+            run_body.index("target=_load_application"),
         )
+        self.assertIn('importlib.import_module("app")', bootstrap_source)
 
     def test_active_agent_registry_advertises_shared_test_access(self):
         capabilities = greenco_ai_registry._runtime_capabilities(
