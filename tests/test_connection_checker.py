@@ -93,6 +93,11 @@ class ConnectionCheckerTests(unittest.TestCase):
         with self.assertRaises(ConnectionCheckerError):
             validate_source_url("https://example.org:8443/file")
 
+    def test_rejects_malformed_url_authority(self):
+        for url in ("https://[::1", "https://example.org:invalid/path"):
+            with self.subTest(url=url), self.assertRaises(ConnectionCheckerError):
+                validate_source_url(url)
+
     def test_audit_records_registration_hash_and_automatic_close(self):
         transfer = self.request()
         self.start_and_register(transfer, b"trusted content")
