@@ -97,11 +97,16 @@ class ConciergeHTTPTests(unittest.TestCase):
 
         with (
             patch.object(Handler, "authorized", return_value=True),
-            patch.object(app.database, "database_url", side_effect=AssertionError("database must not be touched")),
+            patch("internal_test_ledger.record_test_run", return_value={
+                "run_id": "00000000-0000-4000-8000-000000000001", "id": 1,
+                "evidence_sha256": "a" * 64,
+            }) as record_run,
         ):
             status, _, body = self.get("/api/admin/internal-testing/run-offline")
         report = json.loads(body)
         self.assertEqual(status, 200)
+        self.assertEqual(report["ledger_status"], "persisted")
+        record_run.assert_called_once()
         self.assertIn(report["status"], {"passed", "failed"})
         self.assertGreater(report["summary"]["source_modules_parsed"], 50)
         self.assertFalse(report["safety"]["network_accessed"])
