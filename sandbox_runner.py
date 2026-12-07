@@ -34,18 +34,21 @@ def status() -> dict:
         sdk_installed = False
     credentials = bool(os.environ.get("RENDER_API_KEY", "").strip()
                        and os.environ.get("RENDER_WORKSPACE_ID", "").strip())
+    group_id = os.environ.get("RENDER_SANDBOX_GROUP_ID", "").strip()
+    group_configured = bool(group_id)
     enabled = os.environ.get("PROGRAM_SANDBOX_ENABLED", "").strip().lower() == "true"
+    ready = sdk_installed and credentials and group_configured
     return {
         "provider": "render_sandboxes",
         "sdk_installed": sdk_installed,
         "credentials_configured": credentials,
-        "sandbox_group_configured": bool(os.environ.get("RENDER_SANDBOX_GROUP_ID", "").strip()),
-        "group_selection": "configured_group" if os.environ.get("RENDER_SANDBOX_GROUP_ID", "").strip() else "Render default group",
-        "configured": sdk_installed and credentials,
-        "enabled": enabled and sdk_installed and credentials,
+        "sandbox_group_configured": group_configured,
+        "group_selection": "explicit_configured_group" if group_configured else "blocked_no_group_selected",
+        "configured": ready,
+        "enabled": enabled and ready,
         "network_policy": "deny-all",
         "guest_receives_render_api_key": False,
-        "execution_enabled": enabled and sdk_installed and credentials,
+        "execution_enabled": enabled and ready,
         "requires_authenticated_owner_and_per_run_approval": True,
     }
 
@@ -160,7 +163,8 @@ def execute_python(source: str, *, on_created=None, should_cancel=None) -> dict:
     if not current["enabled"]:
         raise SandboxUnavailable(
             "Render Sandboxes are not enabled. Configure the SDK, RENDER_API_KEY, "
-            "RENDER_WORKSPACE_ID, RENDER_SANDBOX_GROUP_ID and explicit PROGRAM_SANDBOX_ENABLED=true first."
+            "RENDER_WORKSPACE_ID, an explicit RENDER_SANDBOX_GROUP_ID and "
+            "PROGRAM_SANDBOX_ENABLED=true first."
         )
     if not isinstance(source, str) or not source.strip():
         raise SandboxExecutionError("Source code is required.")
