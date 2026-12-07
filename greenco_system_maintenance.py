@@ -51,21 +51,39 @@ def _apply_overlay(tester):
             "state": tester.state, "upgrade_pending": False}
 
 
+def _synchronize_one(tester):
+    """Report one tester's overlay failure without blocking independent peers."""
+    try:
+        return _apply_overlay(tester)
+    except Exception as exc:
+        return {
+            "ai_id": getattr(tester, "ai_id", "unknown"),
+            "overlay_version": getattr(tester, "overlay_version", None),
+            "target_overlay_version": OVERLAY_VERSION,
+            "state": getattr(tester, "state", "unknown"),
+            "upgrade_pending": True,
+            "error_type": type(exc).__name__,
+            "error_code": "tester_overlay_sync_failed",
+        }
+
+
 def synchronize_registered_testers():
-    """Apply the current overlay to every registered tester, including stale ones."""
+    """Apply the current overlay independently; one broken tester cannot block peers."""
     with _REGISTRY_LOCK:
-        reports = [_apply_overlay(tester) for tester in tuple(_REGISTERED_TESTERS.values())]
-    return reports
+        testers = tuple(_REGISTERED_TESTERS.values())
+    return [_synchronize_one(tester) for tester in testers]
 
 
 def install_tester_overlay(tester):
     """Register a tester and synchronize the overlay across the whole agent pool."""
     with _REGISTRY_LOCK:
         _REGISTERED_TESTERS[tester.ai_id] = tester
-        reports = [_apply_overlay(item) for item in tuple(_REGISTERED_TESTERS.values())]
+        testers = tuple(_REGISTERED_TESTERS.values())
+    reports = [_synchronize_one(item) for item in testers]
     return next((row for row in reports if row["ai_id"] == tester.ai_id),
                 {"ai_id": tester.ai_id, "overlay_version": None,
-                 "target_overlay_version": OVERLAY_VERSION, "upgrade_pending": True})
+                 "target_overlay_version": OVERLAY_VERSION, "upgrade_pending": True,
+                 "error_code": "tester_overlay_sync_failed"})
 
 
 def registered_tester_status():
