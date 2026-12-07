@@ -1757,7 +1757,7 @@ class Handler(BaseHTTPRequestHandler):
                     coordinator_work_orders.initialize()
                     store = coordinator_work_orders.PostgresWorkOrderStore()
                     metrics = store.metrics()
-                    runtime_service_id = os.environ.get("RENDER_SERVICE_ID") or os.environ.get("RENDER_SERVICE_NAME")
+                    runtime_service_id = os.environ.get("GREENCO_INSTANCE_ID") or os.environ.get("GREENCO_SERVICE_ID") or "greenco-local"
                     self.json_response(200, {
                         "queue": metrics,
                         "persistence": "postgres",
@@ -2107,8 +2107,8 @@ class Handler(BaseHTTPRequestHandler):
             if not self.authorized():
                 self.json_response(401, {"error": "Administrator authentication required"})
                 return
-            if os.environ.get("RENDER_SERVICE_ID", "").strip() != program_evolution_ai.SERVICE_ID:
-                self.json_response(404, {"error": "Diagnostic is available only on the isolated development service"})
+            if os.environ.get("GREENCO_PROGRAM_EVOLUTION_ENABLED", "").strip().lower() != "true":
+                self.json_response(404, {"error": "Evolver diagnostics are disabled by the owner-controlled feature flag"})
                 return
             try:
                 result = program_evolution_ai.run_connection_diagnostic()
