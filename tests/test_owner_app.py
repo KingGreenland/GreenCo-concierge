@@ -51,6 +51,10 @@ class OwnerAppPwaTests(unittest.TestCase):
         self.assertIn('id="internalTestingAssessment"', page)
         self.assertIn("Modules needing classification", page)
         self.assertIn("does not execute programs", page)
+        self.assertIn("/api/admin/internal-testing", page)
+        self.assertIn('id="runRecoveryDrill"', page)
+        self.assertIn("Internal recovery controller", page)
+        self.assertIn("Run synthetic recovery drill", page)
 
     def test_console_exposes_owner_advance_proposal_and_decision_controls(self):
         page = (ROOT / "owner-console.html").read_text()
