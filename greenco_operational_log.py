@@ -26,9 +26,9 @@ _SECRET_KEY_PARTS = (
 )
 _MAX_METADATA_BYTES = 16384
 _SECRET_PATTERNS = (
-    re.compile(r"(?i)\\bBearer\\s+[^\\s,;]+"),
-    re.compile(r"(?i)(://)[^/@\\s:]+:[^/@\\s]+@"),
-    re.compile(r"(?i)\\b(sk-[A-Za-z0-9_-]{12,})\\b"),
+    re.compile(r"(?i)\bBearer\s+[^\s,;]+"),
+    re.compile(r"(?i)(://)[^/@\s:]+:[^/@\s]+@"),
+    re.compile(r"(?i)\b(sk-[A-Za-z0-9_-]{12,})\b"),
 )
 _SCHEMA_READY = set()
 _SCHEMA_LOCK = threading.Lock()
@@ -46,7 +46,7 @@ def _safe_value(value: Any, depth: int = 0):
     if isinstance(value, str):
         safe_text = value[:1000]
         safe_text = _SECRET_PATTERNS[0].sub("Bearer [REDACTED]", safe_text)
-        safe_text = _SECRET_PATTERNS[1].sub(r"\\1[REDACTED]@", safe_text)
+        safe_text = _SECRET_PATTERNS[1].sub(r"\1[REDACTED]@", safe_text)
         safe_text = _SECRET_PATTERNS[2].sub("[REDACTED]", safe_text)
         return safe_text
     if isinstance(value, dict):
