@@ -92,7 +92,7 @@ class AdvancementReviewsPostgresTests(unittest.TestCase):
         )
         with database.connection() as conn:
             conn.execute(
-                "UPDATE ai_advancement_reviews SET evidence=jsonb_set(evidence,'{0,summary}','\\"tampered\\"'::jsonb) WHERE review_id=%s::uuid",
+                "UPDATE ai_advancement_reviews SET evidence=jsonb_set(evidence,'{0,summary}',to_jsonb('tampered'::text)) WHERE review_id=%s::uuid",
                 (review["review_id"],),
             )
         with self.assertRaises(advancement_reviews.AdvancementReviewError):
