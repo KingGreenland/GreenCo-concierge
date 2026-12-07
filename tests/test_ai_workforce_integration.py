@@ -48,6 +48,21 @@ class WorkforcePostgresIntegrationTests(unittest.TestCase):
     def unique(self, prefix):
         return prefix + "-" + secrets.token_hex(6)
 
+    def test_schema_initializer_adds_missing_worker_contract_column(self):
+        with database.connection() as conn:
+            conn.execute("ALTER TABLE ai_worker_registry DROP COLUMN work_contract")
+        database.initialize()
+        with database.connection() as conn:
+            column = conn.execute(
+                """
+                SELECT column_name FROM information_schema.columns
+                WHERE table_schema = current_schema()
+                  AND table_name = 'ai_worker_registry'
+                  AND column_name = 'work_contract'
+                """
+            ).fetchone()
+        self.assertIsNotNone(column)
+
     def test_worker_work_table_matrix_and_task_flow(self):
         worker_id = self.unique("it-research")
         runtime_id = self.unique("proc")
