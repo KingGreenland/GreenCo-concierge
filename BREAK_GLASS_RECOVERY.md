@@ -19,7 +19,7 @@ No write, deploy, restart, database, secret-readback, arbitrary URL, shell, or f
 
 Set `BREAK_GLASS_RECOVERY_SECRET` only in the development service's secret/environment settings after the owner has generated it locally with a password manager or secure random generator. Use at least 48 random characters. Never commit it, paste it into chat, put it in a URL, or print it in logs. It is not configured by this commit.
 
-The offline helper `issue_token(action=..., ttl_seconds=...)` creates a signed, action-scoped token with a maximum 15-minute lifetime. Generate it only in a trusted local environment where the secret is already available. Rotate the secret after every emergency use and revoke it immediately by removing the environment variable. This token implementation is time-limited and tamper-evident; it is not a persistent one-time-use registry. Therefore the operational rule is one token per recovery operation and secret rotation after use.
+The offline helper `issue_token(action=..., ttl_seconds=...)` creates a signed, action-scoped token with a maximum 15-minute lifetime. Generate it only in a trusted local environment where the secret is already available. Rotate the secret after every emergency use and revoke it immediately by removing the environment variable. The endpoint stores each token identifier in PostgreSQL under a unique constraint before returning data, making each token single-use. If the audit database is unavailable, the endpoint fails closed. Rotate the secret after every emergency use.
 
 ## Audit and fail-closed behavior
 
