@@ -139,6 +139,88 @@ class KnowledgeMatrixUnitTests(unittest.TestCase):
         self.assertEqual(len(inserts), 2)
         self.assertIn("document_status='active'", inserts[0][0])
 
+    def test_external_ingestion_requires_matching_admission_proof(self):
+        source_id = str(uuid.uuid4())
+        statements = []
+
+        class Cursor:
+            def __init__(self, row=None):
+                self.row = row
+
+            def fetchone(self):
+                return self.row
+
+        class Connection:
+            def __init__(self, metadata):
+                self.metadata = metadata
+
+            def execute(self, sql, args=None):
+                statements.append((sql, args))
+                if "SELECT source_id,title,canonical_url,source_type" in sql:
+                    return Cursor({
+                        "source_id": source_id, "title": "External guide",
+                        "canonical_url": "https://example.org/guide",
+                        "source_type": "official_guidance",
+                        "license_status": "approved_storage", "review_status": "approved",
+                        "metadata": self.metadata,
+                    })
+                return Cursor({"document_id": str(uuid.uuid4())})
+
+        @contextmanager
+        def connection(metadata):
+            yield Connection(metadata)
+
+        content = "A verified external reference with enough content for an ingestion check. " * 8
+        digest = __import__("hashlib").sha256(content.encode()).hexdigest()
+        invalid_metadata = {"admission": {
+            "decision": "GOOD_TO_FILE", "sha256": "0" * 64,
+            "canonical_url": "https://example.org/guide",
+            "license_status": "approved_storage", "scanner_version": "scanner/1",
+            "approved_by": "owner", "approval_ref": "review:1",
+        }}
+        with (
+            patch.object(matrix, "ensure_schema"),
+            patch.object(matrix.database, "connection", side_effect=lambda: connection(invalid_metadata)),
+        ):
+            with self.assertRaisesRegex(matrix.KnowledgeMatrixError, "admission evidence"):
+                matrix.ingest_document(source_id, content)
+
+        valid_metadata = {"admission": {
+            "decision": "GOOD_TO_FILE", "sha256": digest,
+            "canonical_url": "https://example.org/guide",
+            "license_status": "approved_storage", "scanner_version": "scanner/1",
+            "approved_by": "owner", "approval_ref": "review:1",
+        }}
+        statements.clear()
+        with (
+            patch.object(matrix, "ensure_schema"),
+            patch.object(matrix.database, "connection", side_effect=lambda: connection(valid_metadata)),
+        ):
+            result = matrix.ingest_document(source_id, content)
+        self.assertTrue(result["document_id"])
+        self.assertTrue(any("INSERT INTO knowledge_documents" in sql for sql, _ in statements))
+
+    def test_retrieval_query_excludes_unapproved_storage_licenses(self):
+        statements = []
+
+        class Cursor:
+            def fetchall(self):
+                return []
+
+        class Connection:
+            def execute(self, sql, args=None):
+                statements.append(sql)
+                return Cursor()
+
+        @contextmanager
+        def connection():
+            yield Connection()
+
+        with patch.object(matrix, "ensure_schema"), patch.object(matrix.database, "connection", connection):
+            self.assertEqual(matrix.search("network security"), [])
+        query = next(sql for sql in statements if "knowledge_chunks" in sql)
+        self.assertIn("s.license_status IN ('approved_storage','public_domain','internal')", query)
+
     def test_research_task_list_rejects_invalid_filters(self):
         with self.assertRaises(matrix.KnowledgeMatrixError):
             matrix.list_research_tasks(status="running")
