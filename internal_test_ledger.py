@@ -172,7 +172,6 @@ def list_events(*, actor_id: str | None = None, run_id: str | None = None,
         except (ValueError, TypeError, AttributeError) as exc:
             raise LedgerError("Invalid run identifier") from exc
     import database
-    database.initialize_once()
     clauses, params = [], []
     if actor_id is not None:
         clauses.append("actor_id = %s")
