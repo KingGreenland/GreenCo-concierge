@@ -295,3 +295,8 @@ All standing constraints remain: $300 initial capital ceiling; no spending, paid
 - No reserve worker activation, autonomous scaling, cross-specialization promotion, or production execution is enabled.
 
 The next verification gate is exact-head CI and CodeQL, followed by a controlled database migration and owner-authenticated inventory check only after the service is intentionally returned to operation. Do not open database networking broadly or bypass the suspended service state.
+### Matrix reporting addition
+
+- Added `ai_information_matrix_entries` as the central knowledge/reporting table. Each worker note is stored in its own work table and linked to a Matrix entry in the same transaction; task state transitions also create worker notes and Matrix entries.
+- Added bounded internal Matrix retrieval by project, worker, and entry type. Project-scoped entries are labeled separately from internal entries. The founder inventory now reports Matrix and routing-event counts.
+- This is source/schema functionality only. No database migration or live Matrix/Librarian retrieval has been verified because Render remains suspended.
