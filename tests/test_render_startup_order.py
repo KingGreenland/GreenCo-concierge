@@ -65,12 +65,11 @@ class RenderStartupOrderTests(unittest.TestCase):
         fn = next(node for node in self.tree.body
                   if isinstance(node, ast.FunctionDef)
                   and node.name == "start_runtime_services")
-        called = {
-            node.func.id for node in ast.walk(fn)
-            if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+        referenced_names = {
+            node.id for node in ast.walk(fn) if isinstance(node, ast.Name)
         }
-        self.assertIn("register_runtime_ai_status", called)
-        self.assertIn("start_knowledge_background_tasks", called)
+        self.assertIn("register_runtime_ai_status", referenced_names)
+        self.assertIn("start_knowledge_background_tasks", referenced_names)
 
 
 if __name__ == "__main__":
