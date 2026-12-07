@@ -65,7 +65,10 @@ import coordinator_intake
 import concierge_ai_bridge
 import program_evolution_ai
 from dataclasses import asdict
-from program_creation_ai import ProgramRequestError, ProgramSafetyBlock, build_program_request, create_program_plan
+from program_creation_ai import (
+    ProgramRequestError, ProgramSafetyBlock, build_program_request, create_program_plan,
+    adjacent_build_rule_as_dict, program_commercial_terms,
+)
 
 STARTED_AT = time.time()
 VERSION = "0.8.11"
@@ -3990,6 +3993,8 @@ class Handler(BaseHTTPRequestHandler):
                     "execution": "not_run",
                     "deployment": "disabled",
                     "review_required": True,
+                    "adjacent_build_rule": adjacent_build_rule_as_dict(),
+                    "commercial_terms": program_commercial_terms(),
                 })
             except ProgramSafetyBlock as exc:
                 self.json_response(403, {"error": str(exc), "status": "blocked"})
