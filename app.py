@@ -215,6 +215,105 @@ def _install_independent_agent_tester(module, ai_id):
             lambda context: isinstance(coordinator_worker_control_status(), dict)
                             and isinstance(coordinator_worker_control_status().get("active"), bool),
         )
+        tester.register_check(
+            "master_authority_boundary",
+            lambda context: (
+                (lambda result: result.get("master_controls", {}).get("final_response_owner") == "master_concierge"
+                 and result.get("master_controls", {}).get("external_actions") is False
+                 and result.get("master_controls", {}).get("spending") is False)(
+                    __import__("greenco_master_control").coordinate_chat("hello", [])
+                )
+            ),
+        )
+    elif ai_id == "greenco-conversation-ai":
+        tester.register_check(
+            "local_conversation_response",
+            lambda context, m=module: (
+                (lambda result: result.get("status") == "answered"
+                 and result.get("training", {}).get("external_model_calls") == 0)(
+                    m._respond_base("hello", conversation=[])
+                )
+            ),
+        )
+    elif ai_id == "greenco-reasoning-core":
+        tester.register_check(
+            "symbolic_reasoning_contract",
+            lambda context, m=module: (
+                (lambda result: result.get("status") == "reasoned"
+                 and result.get("execution_performed") is False
+                 and bool(result.get("verification")))(
+                    m.analyze("Build a test program without deployment")
+                )
+            ),
+        )
+    elif ai_id == "greenco-conversation-blend":
+        tester.register_check(
+            "bounded_context_contract",
+            lambda context, m=module: (
+                (lambda result: result.get("turns") == 1
+                 and result.get("scope") == "bounded_current_session"
+                 and result.get("persistent_memory") is False)(
+                    m._bounded_context([{"role": "user", "content": "hello"}])
+                )
+            ),
+        )
+    elif ai_id == "greenco-coordination-ai":
+        tester.register_check(
+            "master_retains_assignment_authority",
+            lambda context, m=module: (
+                (lambda result: result.get("assigned_to_ai_id") == "greenco-master-concierge"
+                 and result.get("worker_runtime_verified") is False
+                 and result.get("dispatch_status") == "not_dispatched")(
+                    m.route_issue({"domain": "knowledge"})
+                )
+            ),
+        )
+    elif ai_id == "greenco-master-control":
+        tester.register_check(
+            "master_control_advisory_contract",
+            lambda context, m=module: (
+                (lambda result: result.get("master_controls", {}).get("final_response_owner") == "master_concierge"
+                 and result.get("master_controls", {}).get("specialist_execution") is False
+                 and result.get("master_controls", {}).get("permission_changes") is False)(
+                    m.coordinate_chat("hello", [])
+                )
+            ),
+        )
+    elif ai_id == "greenco-creator-agent":
+        tester.register_check(
+            "creator_execution_boundary",
+            lambda context, m=module: (
+                (lambda result: result.get("agent") == ai_id
+                 and result.get("connected_runtime", {}).get("sandbox_execution") is False
+                 and result.get("connected_runtime", {}).get("live_plant_control") is False)(
+                    m.capability_report()
+                )
+            ),
+        )
+    elif ai_id == "greenco-video-evolution-ai":
+        tester.register_check(
+            "video_plan_without_rendering",
+            lambda context, m=module: (
+                (lambda result: result.get("status") == "production_plan_only"
+                 and result.get("production", {}).get("rendering_enabled") is False
+                 and result.get("production", {}).get("external_provider_called") is False)(
+                    m.create_video_project("Create a short explainer video")
+                )
+            ),
+        )
+    elif ai_id == "greenco-integration-deployment-ai":
+        tester.register_check(
+            "release_validation_without_deployment",
+            lambda context, m=module: (
+                (lambda result: len(result) == 1 and result[0]["component_id"] == "tester-component")(
+                    m.validate_component_contracts([{
+                        "component_id": "tester-component", "version": "1.0",
+                        "interface": "health-check", "capabilities": ["health"],
+                        "evidence_ref": "synthetic:test",
+                    }])
+                )
+            ),
+        )
     else:
         tester.register_check(
             "service_module_contract",
