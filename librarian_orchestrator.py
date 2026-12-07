@@ -211,21 +211,34 @@ def draw_for_task(ai_id: str, task: str, *, jurisdiction_code: str | None = None
     gap_request = None
     retrieval_mode = draw.get("retrieval_mode", "unknown")
     retrieval_available = retrieval_mode not in {"unavailable", "unknown", "client_error"}
+    gap_queue_error_code = None
     if queue_gaps and draw.get("result_count", 0) == 0 and retrieval_available:
-        gap_request = submit_request(
-            objective=task, subjects=AGENT_DRAW_POINTS[ai_id]["topics"],
-            requested_by=ai_id, jurisdiction_code=jurisdiction_code,
-            idempotency_key="draw-gap:" + hashlib.sha256((ai_id + "|" + task).encode()).hexdigest(),
-        )
+        try:
+            gap_request = submit_request(
+                objective=task, subjects=AGENT_DRAW_POINTS[ai_id]["topics"],
+                requested_by=ai_id, jurisdiction_code=jurisdiction_code,
+                idempotency_key="draw-gap:" + hashlib.sha256((ai_id + "|" + task).encode()).hexdigest(),
+            )
+        except Exception as exc:
+            # A queue/database outage is not a research gap and must not break
+            # the caller's current task or be reported as successful queueing.
+            gap_queue_error_code = type(exc).__name__
     if draw.get("result_count", 0):
         knowledge_state = "drawn"
     elif not retrieval_available:
         knowledge_state = "retrieval_unavailable"
-    elif gap_request:
+    elif gap_request and gap_request.get("status") == "queued":
         knowledge_state = "research_gap_queued"
+    elif gap_queue_error_code:
+        knowledge_state = "gap_queue_unavailable"
     else:
         knowledge_state = "not_found"
-    return {**draw, "gap_request": gap_request, "knowledge_state": knowledge_state}
+    return {
+        **draw,
+        "gap_request": gap_request,
+        "gap_queue_error_code": gap_queue_error_code,
+        "knowledge_state": knowledge_state,
+    }
 
 
 def complete_task_knowledge_check(ai_id: str, task: str, *, jurisdiction_code: str | None = None) -> dict:
