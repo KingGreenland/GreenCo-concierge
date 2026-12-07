@@ -5046,6 +5046,18 @@ class Handler(BaseHTTPRequestHandler):
             self.json_response(503, {"error": "Inquiry database is temporarily unavailable"})
 
     def log_message(self, fmt, *args):
+        status_code = None
+        if len(args) > 1:
+            try:
+                status_code = int(args[1])
+            except (TypeError, ValueError):
+                status_code = None
+        operational_log.record_event(
+            "greenco-master-concierge", "concierge.http_request_completed",
+            severity="warning" if status_code is not None and status_code >= 400 else "info",
+            metadata={"method": str(getattr(self, "command", "UNKNOWN"))[:12],
+                      "status_code": status_code},
+        )
         print("%s - %s" % (self.address_string(), fmt % args))
 
 
