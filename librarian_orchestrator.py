@@ -11,6 +11,7 @@ from typing import Any
 
 import coordinator_work_orders
 import greenco_knowledge_matrix as matrix
+import greenco_operational_log as operational_log
 from greenco_ai_knowledge_draw_points import AGENT_DRAW_POINTS, get_agent_knowledge
 
 MAX_SUBJECTS = 40
@@ -253,12 +254,35 @@ def draw_for_task(ai_id: str, task: str, *, jurisdiction_code: str | None = None
         knowledge_state = "gap_queue_unavailable"
     else:
         knowledge_state = "not_found"
-    return {
+    result = {
         **draw,
         "gap_request": gap_request,
         "gap_queue_error_code": gap_queue_error_code,
         "knowledge_state": knowledge_state,
     }
+    task_fingerprint = hashlib.sha256(str(task).encode("utf-8")).hexdigest()
+    operational_log.record_event(
+        ai_id, "librarian.knowledge_draw",
+        severity="warning" if knowledge_state in {"retrieval_unavailable", "gap_queue_unavailable"} else "info",
+        metadata={
+            "task_sha256": task_fingerprint,
+            "result_count": int(draw.get("result_count", 0) or 0),
+            "retrieval_mode": retrieval_mode,
+            "knowledge_state": knowledge_state,
+            "jurisdiction_code": jurisdiction_code,
+        },
+    )
+    operational_log.record_event(
+        "greenco-librarian", "librarian.knowledge_draw_served",
+        actor_id=ai_id,
+        severity="warning" if knowledge_state in {"retrieval_unavailable", "gap_queue_unavailable"} else "info",
+        metadata={
+            "task_sha256": task_fingerprint,
+            "result_count": int(draw.get("result_count", 0) or 0),
+            "knowledge_state": knowledge_state,
+        },
+    )
+    return result
 
 
 def complete_task_knowledge_check(ai_id: str, task: str, *, jurisdiction_code: str | None = None) -> dict:
