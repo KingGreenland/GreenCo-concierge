@@ -12,7 +12,7 @@ def run_read_only_acceptance(*, owner_approved: bool,
     """Run bounded SELECT-only checks; never initializes schema or performs DDL/DML."""
     environment_verified = (
         service_id == CLONE_SERVICE_ID
-        or service_name == "greenco-concierge-evolution-test"
+        if service_id else service_name == "greenco-concierge-evolution-test"
     )
     if not owner_approved or not environment_verified:
         return {
