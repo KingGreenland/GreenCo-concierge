@@ -25,6 +25,14 @@ SERVICE_TESTER_PROFILES = {
     "greenco-program-creation-ai": "program_readiness",
     "greenco-librarian": "knowledge_integrity",
     "greenco-master-concierge": "conversation_coordination",
+    "greenco-conversation-ai": "conversation_quality",
+    "greenco-reasoning-core": "reasoning_integrity",
+    "greenco-conversation-blend": "conversation_blend_integrity",
+    "greenco-coordination-ai": "coordination_integrity",
+    "greenco-master-control": "master_control_integrity",
+    "greenco-creator-agent": "creator_integrity",
+    "greenco-video-evolution-ai": "video_evolution_integrity",
+    "greenco-integration-deployment-ai": "integration_deployment_integrity",
 }
 
 
