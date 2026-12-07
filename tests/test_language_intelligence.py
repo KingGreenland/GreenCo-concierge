@@ -31,6 +31,23 @@ class LanguageServiceTests(unittest.TestCase):
                       "rights_review_passed": True},
         )
 
+
+    def test_semantic_version_is_required(self):
+        with self.assertRaises(LanguageServiceError):
+            self.service.create_package(
+                language_id="bad-version", version="1", kind="human",
+                display_name="Bad version", specification={"grammar": "x"},
+                examples=[{"text": "x"}], conformance_tests=[{"valid": True}],
+                provenance=["internal"], rights_status="internal")
+
+    def test_non_json_metadata_is_rejected(self):
+        with self.assertRaises(LanguageServiceError):
+            self.service.create_package(
+                language_id="bad-json", version="1.0.0", kind="human",
+                display_name="Bad JSON", specification={"value": object()},
+                examples=[{"text": "x"}], conformance_tests=[{"valid": True}],
+                provenance=["internal"], rights_status="internal")
+
     def test_package_hash_and_immutable_version(self):
         pkg = self.service.package_status("sample-lang", "1.0.0")
         self.assertEqual(len(pkg["content_hash"]), 64)
@@ -43,7 +60,7 @@ class LanguageServiceTests(unittest.TestCase):
     def test_package_requires_spec_examples_tests_and_provenance(self):
         with self.assertRaises(LanguageServiceError):
             self.service.create_package(
-                language_id="empty-lang", version="1", kind="human",
+                language_id="empty-lang", version="1.0.0", kind="human",
                 display_name="Empty", specification={}, examples=[],
                 conformance_tests=[], provenance=[], rights_status="internal")
 
@@ -56,13 +73,13 @@ class LanguageServiceTests(unittest.TestCase):
 
     def test_link_only_rights_cannot_be_released(self):
         self.service.create_package(
-            language_id="link-lang", version="1", kind="human", display_name="Link",
+            language_id="link-lang", version="1.0.0", kind="human", display_name="Link",
             specification={"grammar": "x"}, examples=[1], conformance_tests=[1],
             provenance=[1], rights_status="link_only")
         for state in ("research", "validation", "pending_approval"):
-            self.service.advance_state("link-lang", "1", state)
+            self.service.advance_state("link-lang", "1.0.0", state)
         with self.assertRaises(LanguageServiceError):
-            self.service.advance_state("link-lang", "1", "released",
+            self.service.advance_state("link-lang", "1.0.0", "released",
                 evidence={"conformance_passed": True, "security_review_passed": True,
                           "rights_review_passed": True})
 
