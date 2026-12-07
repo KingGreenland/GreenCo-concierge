@@ -94,3 +94,4 @@ This file is the reserve-pool source of truth until an authenticated inventory f
 - AI component registry-report failures now retry as before, but repeated identical failure messages are throttled to one per AI/error per five minutes. Successful reporting clears that AI's throttle state.
 - CodeQL and browser-smoke checks have not been rerun on the newest code checkpoint; earlier checks passed on b050b1f1093976bd42fa39855a6d994cfa993b18.
 - No new test or production deploy occurred. Live Render DATABASE_URL remains unconfigured in the running process; exact internal connection value must be set on the test service by the owner through the Render Dashboard. No worker activation, reserve assignment, production resume, or payment collection occurred.
+- Verification-only PR #137 was closed after its prior CodeQL/browser-smoke checks and current feature-branch push acceptance checks; it was not merged. Production/main was not changed.
