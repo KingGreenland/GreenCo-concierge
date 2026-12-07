@@ -5091,7 +5091,7 @@ if __name__ == "__main__":
     port = int(os.environ.get("PORT", "10000"))
     server = ThreadingHTTPServer(("0.0.0.0", port), Handler)
     print("GreenCo Concierge v%s listening on port %s" % (VERSION, port))
-    if os.environ.get("RENDER_SERVICE_ID", "").strip() == program_evolution_ai.SERVICE_ID:
+    if os.environ.get("GREENCO_PROGRAM_EVOLUTION_ENABLED", "").strip().lower() == "true":
         threading.Thread(
             target=start_evolver_connection_diagnostic_background,
             name="greenco-evolver-connection-diagnostic",
