@@ -142,7 +142,11 @@ def build_system_assessment(root):
         "overall_status":inventory["status"],
         "inventory":inventory,
         "component_test_plans":{row["id"]:plan_test_modes(row["id"]) for row in COMPONENTS},
-        "coverage_domains":sorted({row["domain"] for row in COMPONENTS}),\n        "source_module_count":len(source_inventory),\n        "source_modules":source_inventory,\n        "unclassified_source_modules":unclassified,\n        "source_inventory_complete":not unclassified,
+        "coverage_domains":sorted({row["domain"] for row in COMPONENTS}),
+        "source_module_count":len(source_inventory),
+        "source_modules":source_inventory,
+        "unclassified_source_modules":unclassified,
+        "source_inventory_complete":not unclassified,
         "test_modes":TEST_MODES,
         "safety_invariants":{
             "internet_egress_opened":False,"production_matrix_write_performed":False,
@@ -154,5 +158,114 @@ def build_system_assessment(root):
             "No component code was imported or executed.",
             "No database, network, model provider, or sandbox was contacted.",
             "Cross-component scenarios and protected read-only probes remain future work.",
+        ],
+    }
+
+
+def run_offline_suite(root):
+    """Run bounded syntax and synthetic policy tests without importing project code."""
+    import ast
+
+    base = Path(root).resolve()
+    source_rows = discover_source_inventory(base)
+    results = []
+
+    def record(test_id, passed, detail):
+        results.append({
+            "test_id":test_id,
+            "status":"passed" if passed else "failed",
+            "detail":detail,
+        })
+
+    registry_errors = validate_registry()
+    record("registry.unique_ids_and_known_modes", not registry_errors,
+           "Registry has unique component identifiers and recognized test modes."
+           if not registry_errors else ";".join(registry_errors))
+
+    safe_modes = ("static", "synthetic", "integration_simulation")
+    safe_policy = all(
+        TEST_MODES[mode]["network"] is False
+        and TEST_MODES[mode]["database"] is False
+        and TEST_MODES[mode]["writes"] is False
+        and TEST_MODES[mode]["execution"] is False
+        for mode in safe_modes
+    )
+    record("policy.offline_modes_are_non_mutating", safe_policy,
+           "Static, synthetic, and integration simulation modes deny network, database, writes, and execution.")
+
+    protected_without_approval = plan_test_modes(
+        "matrix_database", owner_approved=False,
+        protected_environment_confirmed=False,
+    )
+    record("policy.protected_database_requires_owner_and_environment",
+           "protected_read_only" not in protected_without_approval["allowed_modes"],
+           "Protected database profile is unavailable without both owner approval and verified clone environment.")
+
+    sandbox_without_isolation = plan_test_modes(
+        "sandbox_gate", owner_approved=True, sandbox_isolation_verified=False,
+    )
+    record("policy.sandbox_requires_verified_isolation",
+           "sandbox_execution" not in sandbox_without_isolation["allowed_modes"],
+           "Sandbox execution remains blocked until isolation is independently verified.")
+
+    parsed = 0
+    syntax_errors = []
+    oversized = []
+    for row in source_rows:
+        candidate = (base / row["path"]).resolve()
+        if base not in candidate.parents or candidate.is_symlink():
+            syntax_errors.append({"path":row["path"],"error":"unsafe_source_path"})
+            continue
+        try:
+            raw = candidate.read_bytes()
+            if len(raw) > 1_000_000:
+                oversized.append(row["path"])
+                continue
+            source = raw.decode("utf-8")
+            ast.parse(source, filename=row["path"], mode="exec")
+            parsed += 1
+        except (OSError, UnicodeDecodeError, SyntaxError, ValueError) as exc:
+            syntax_errors.append({
+                "path":row["path"],
+                "error_type":type(exc).__name__,
+                "line":getattr(exc, "lineno", None),
+            })
+
+    record("static.all_discovered_python_sources_parse",
+           bool(source_rows) and not syntax_errors and not oversized,
+           "Parsed %d Python source modules; %d syntax/read errors; %d files exceeded the 1 MB limit."
+           % (parsed, len(syntax_errors), len(oversized)))
+
+    failed = sum(item["status"] == "failed" for item in results)
+    return {
+        "system_version":SYSTEM_VERSION,
+        "suite":"offline_static_and_synthetic",
+        "status":"passed" if failed == 0 else "failed",
+        "summary":{
+            "tests_run":len(results),
+            "passed":len(results)-failed,
+            "failed":failed,
+            "source_modules_discovered":len(source_rows),
+            "source_modules_parsed":parsed,
+        },
+        "tests":results,
+        "syntax_errors":syntax_errors[:100],
+        "oversized_sources":oversized[:100],
+        "safety":{
+            "network_accessed":False,
+            "database_accessed":False,
+            "modules_imported":False,
+            "project_code_executed":False,
+            "matrix_changed":False,
+            "secrets_read_or_logged":False,
+            "external_provider_called":False,
+            "sandbox_started":False,
+        },
+        "next_profiles_blocked_until_separate_gates":[
+            "protected_read_only",
+            "network_probe",
+            "live_matrix",
+            "sandbox_execution",
+            "full_integration_runtime",
         ],
     }
