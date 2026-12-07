@@ -180,6 +180,8 @@ def decide_review(*, review_id, decision, reviewed_by, note=None):
         raise AdvancementReviewError("Decision must be approved or rejected.")
     reviewer=_text(reviewed_by,"reviewed_by",254)
     note=_text(note,"note",1000,False)
+    if decision == "approved" and not note:
+        raise AdvancementReviewError("An owner review note is required to attest that supporting evidence was inspected.")
     ensure_schema()
     with database.connection() as conn:
         review=conn.execute("SELECT * FROM ai_advancement_reviews WHERE review_id=%s::uuid FOR UPDATE",(review_id,)).fetchone()
@@ -204,6 +206,7 @@ def decide_review(*, review_id, decision, reviewed_by, note=None):
               reviewer,json.dumps({"note":note or ""})))
     return {"review_id":review_id,"ai_id":review["ai_id"],"decision":decision,
             "current_rank":review["proposed_rank"] if decision=="approved" else review["current_rank"],
+            "evidence_reviewed_by_owner":decision=="approved",
             "authority_changed":False,"permissions_changed":False}
 
 def advancement_status(ai_id):
