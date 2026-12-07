@@ -219,18 +219,25 @@ def update_availability(ai_id, availability, note=None):
     note = _text(note, "note", 500, required=False)
     with _database().connection() as conn:
         row = conn.execute(
-            "SELECT availability FROM greenco_ai_registry WHERE ai_id=%s FOR UPDATE",
+            "SELECT availability, capabilities FROM greenco_ai_registry WHERE ai_id=%s FOR UPDATE",
             (ai_id,),
         ).fetchone()
         if not row:
             raise AIRegistryError("AI is not registered.")
         previous = row["availability"]
+        capabilities = list(row.get("capabilities") or [])
+        if availability in {"available", "busy", "degraded"}:
+            if "internal_test_access" not in capabilities and len(capabilities) < MAX_CAPABILITIES:
+                capabilities.append("internal_test_access")
+        elif availability in {"offline", "restricted"}:
+            capabilities = [item for item in capabilities if item != "internal_test_access"]
         conn.execute("""
             UPDATE greenco_ai_registry
-            SET availability=%s, availability_note=%s, updated_at=NOW(),
+            SET availability=%s, availability_note=%s, capabilities=%s::jsonb,
+                updated_at=NOW(),
                 last_seen_at=CASE WHEN %s='available' THEN NOW() ELSE last_seen_at END
             WHERE ai_id=%s
-        """, (availability, note, availability, ai_id))
+        """, (availability, note, json.dumps(capabilities), availability, ai_id))
         conn.execute("""
             INSERT INTO greenco_ai_registry_events
                 (ai_id,event_type,previous_availability,new_availability,note)
