@@ -66,6 +66,8 @@ import coordinator_intake
 import concierge_ai_bridge
 import program_evolution_ai
 import internal_test_access
+# The Evolver has its own lifecycle entry point (not the generic self_report hook).
+program_evolution_ai.internal_test_access = internal_test_access
 from dataclasses import asdict
 from program_creation_ai import (
     ProgramRequestError, ProgramSafetyBlock, build_program_request, create_program_plan,
@@ -174,7 +176,6 @@ def register_runtime_ai_status():
             ("creator_agent", "greenco-creator-agent"),
             ("video_evolution", "greenco-video-evolution-ai"),
             ("integration_deployment_ai", "greenco-integration-deployment-ai"),
-            ("program_evolution_ai", "greenco-program-evolution-ai"),
         )
         _presence_service_id = os.environ.get("RENDER_SERVICE_ID") or os.environ.get("RENDER_SERVICE_NAME") or "greenco-local"
         for module_name, ai_id in component_modules:
