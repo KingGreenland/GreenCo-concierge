@@ -41,7 +41,8 @@ def run_local_capacity_smoke(*, owner_approved: bool,
     clock = clock or time.perf_counter
     usage_provider = usage_provider or resource.getrusage
     started = clock()
-    cpu_before = usage_provider(resource.RUSAGE_SELF).ru_utime + usage_provider(resource.RUSAGE_SELF).ru_stime
+    usage_before = usage_provider(resource.RUSAGE_SELF)
+    cpu_before = usage_before.ru_utime + usage_before.ru_stime
     latencies = []
     statuses = []
     errors = []
