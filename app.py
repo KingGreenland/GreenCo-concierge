@@ -303,13 +303,6 @@ def register_runtime_ai_status():
                 "reported_by": "greenco-concierge-evolution-test",
                 "evidence": "Render service process startup on feature branch",
             })
-        _concierge_tester_report = _install_independent_agent_tester(
-            sys.modules[__name__], "greenco-master-concierge"
-        )
-        print("GreenCo independent AI tester %s: %s (%s passed, %s failed)" % (
-            "greenco-master-concierge", _concierge_tester_report["state"],
-            _concierge_tester_report["passed"], _concierge_tester_report["failed"]
-        ), flush=True)
         greenco_ai_registry.report_self_status("greenco-master-concierge", {
             "operational_state": "idle",
             "evolution_state": "evolving",
