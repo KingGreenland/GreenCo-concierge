@@ -255,11 +255,12 @@ def associate_program_income(member_id, transaction_ref, program_ref,
                              currency, *, settlement_status,
                              settlement_evidence_ref, agreement_ref,
                              metadata=None):
-    """Record a 5% preview attribution after verified settlement and accepted terms.
+    """Record a 5% preview attribution with settlement and agreement references.
 
-    The caller must be a trusted settlement workflow. This writes an internal
-    attribution/preview event only; it does not charge, collect, split, transfer,
-    or pay out funds.
+    The trusted caller must verify settlement and accepted terms before calling.
+    This adapter validates that references are present; it does not verify provider
+    signatures, settlement truth, or agreement authenticity. It writes an internal
+    preview event only and never charges, collects, splits, transfers, or pays funds.
     """
     transaction_ref = _clean_audit_text(transaction_ref, "Transaction reference", 120)
     program_ref = _clean_audit_text(program_ref, "Program reference", 120)
