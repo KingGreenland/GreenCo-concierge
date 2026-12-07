@@ -794,6 +794,17 @@ def run_cycle() -> dict:
             "status": "deferred", "error_type": type(exc).__name__,
             "cycle_id": cycle_id,
         }
+    # The Evolver grades its own cycle against a supervised, synthetic curriculum.
+    # This is competency evaluation only; it never edits code or grants authority.
+    try:
+        import evolver_training
+        summary["evolver_training"] = evolver_training.assess_cycle(summary)
+        summary["evolver_training_self_test"] = evolver_training.assess_synthetic_assignment()
+    except Exception as exc:
+        summary["evolver_training"] = {
+            "status": "deferred", "error_type": type(exc).__name__,
+            "authority_granted": False,
+        }
     # Persist the complete post-cycle report, including specialist campaign,
     # source reviews, logic tests and Master Control handoff status.
     summary["cycle_summary_persisted"] = True
