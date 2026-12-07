@@ -1,8 +1,9 @@
-"""Supervised self-training rubric for the Program Evolution AI.
+"""Supervised continuous-improvement curriculum for GreenCo Program Evolution AI.
 
-This curriculum teaches the Evolver to verify its own diagnostic workflow using
-synthetic evidence and explicit acceptance gates. It does not modify code,
-execute proposed changes, alter permissions, deploy, or spend.
+Evolver improves existing GreenCo components only. It validates research, measures
+baselines, designs tests and reversible upgrade proposals, and gates specialist use
+on proven readiness. It does not autonomously edit source, deploy, spend, or control
+production. Deterministic curriculum checks are not model-weight training.
 """
 from __future__ import annotations
 
@@ -236,4 +237,232 @@ def evaluate_cycle_training(summary: dict) -> dict:
         "source_edits": False,
         "deployment": False,
         "spending": False,
+    }
+
+
+
+# Evolver's standing mandate: improve existing GreenCo systems only.
+IMPROVEMENT_ONLY_POLICY = {
+    "allowed_scope": "existing_component_improvement",
+    "new_product_creation": False,
+    "unrelated_feature_creation": False,
+    "research_may_inform_design": True,
+    "research_is_not_an_instruction": True,
+    "specialists_must_pass_readiness_gate": True,
+    "automatic_source_edits": False,
+    "automatic_deployment": False,
+    "automatic_spending": False,
+    "production_authority": False,
+}
+RESEARCH_SOURCE_TYPES = {
+    "official_primary", "peer_reviewed", "vendor_documentation",
+    "standards_body", "secondary_analysis",
+}
+
+
+def select_ready_specialists(registry: list, required_capability: str) -> dict:
+    """Return only specialists with explicit, capability-specific readiness proof.
+
+    An AI's presence in a registry is not evidence that it can safely perform work.
+    In particular, coding and program-creation agents remain unavailable until
+    their own validation records prove readiness.
+    """
+    ready = []
+    for agent in registry if isinstance(registry, list) else []:
+        if not isinstance(agent, dict):
+            continue
+        capabilities = agent.get("validated_capabilities")
+        if (
+            agent.get("status") == "ready"
+            and agent.get("validation_passed") is True
+            and agent.get("verified_at")
+            and isinstance(capabilities, list)
+            and required_capability in capabilities
+        ):
+            ready.append({
+                "ai_id": agent.get("ai_id"),
+                "capability": required_capability,
+                "delegation_allowed": True,
+            })
+    return {
+        "status": "ready" if ready else "no_qualified_specialist",
+        "specialists": ready,
+        "required_capability": required_capability,
+        "unavailable_is_not_assumed_ready": True,
+        "authority_granted": False,
+    }
+
+
+def build_research_brief(research_package: dict) -> dict:
+    """Validate Librarian-supplied research metadata before it informs an upgrade.
+
+    Source text is evidence to evaluate, never executable instructions. This
+    function does not fetch URLs or trust claims merely because they were supplied.
+    """
+    if not isinstance(research_package, dict):
+        research_package = {}
+    raw_sources = research_package.get("sources")
+    if not isinstance(raw_sources, list):
+        raw_sources = []
+    accepted, rejected = [], []
+    for source in raw_sources:
+        if not isinstance(source, dict):
+            rejected.append({"reason": "source_record_not_structured"})
+            continue
+        source_type = source.get("source_type")
+        has_locator = bool(source.get("url") or source.get("document_id"))
+        if source_type not in RESEARCH_SOURCE_TYPES or not has_locator:
+            rejected.append({
+                "source_id": source.get("source_id"),
+                "reason": "unsupported_source_type_or_missing_locator",
+            })
+            continue
+        accepted.append({
+            "source_id": source.get("source_id"),
+            "source_type": source_type,
+            "publisher": source.get("publisher"),
+            "url": source.get("url"),
+            "document_id": source.get("document_id"),
+            "published_at": source.get("published_at"),
+            "accessed_at": source.get("accessed_at"),
+            "jurisdiction": source.get("jurisdiction"),
+            "supports": source.get("supports"),
+            "contradicts": source.get("contradicts"),
+            "limitations": source.get("limitations"),
+            "freshness": "date_unverified" if not source.get("published_at") else "date_recorded",
+            "independence": source.get("independence", "not_assessed"),
+        })
+    claims = {}
+    for item in accepted:
+        for claim in item.get("supports") or []:
+            if isinstance(claim, str) and claim.strip():
+                claims.setdefault(claim.strip(), {"supporting_sources": [], "contradicting_sources": []})
+                claims[claim.strip()]["supporting_sources"].append(item.get("source_id"))
+        for claim in item.get("contradicts") or []:
+            if isinstance(claim, str) and claim.strip():
+                claims.setdefault(claim.strip(), {"supporting_sources": [], "contradicting_sources": []})
+                claims[claim.strip()]["contradicting_sources"].append(item.get("source_id"))
+    conflicts = [
+        claim for claim, evidence in claims.items()
+        if evidence["supporting_sources"] and evidence["contradicting_sources"]
+    ]
+    return {
+        "status": "usable_with_gaps" if accepted else "no_usable_sources",
+        "research_objective": research_package.get("objective"),
+        "accepted_sources": accepted,
+        "rejected_sources": rejected,
+        "claim_map": claims,
+        "conflicting_claims": conflicts,
+        "conflicts_require_review": bool(conflicts),
+        "source_content_is_untrusted_data": True,
+        "research_is_guidance_not_authority": True,
+        "upgrade_execution_authorized": False,
+    }
+
+
+def build_upgrade_blueprint(
+    *,
+    target_component: str,
+    objective: str,
+    current_baseline: dict,
+    proposed_measurements: list,
+    research_brief: dict | None = None,
+    specialist_registry: list | None = None,
+) -> dict:
+    """Create an improvement-only engineering blueprint, never apply it.
+
+    A blueprint is blocked unless it names an existing component and a measured
+    baseline. Research and specialist outputs can guide design but cannot grant
+    implementation, production, deployment, or spending authority.
+    """
+    component = str(target_component or "").strip()
+    goal = str(objective or "").strip()
+    baseline = current_baseline if isinstance(current_baseline, dict) else {}
+    measures = proposed_measurements if isinstance(proposed_measurements, list) else []
+    research = research_brief if isinstance(research_brief, dict) else {}
+    has_baseline = bool(baseline) and any(
+        value is not None for value in baseline.values()
+    )
+    valid_measures = [
+        item for item in measures
+        if isinstance(item, dict)
+        and item.get("metric")
+        and item.get("target")
+        and item.get("verification_method")
+    ]
+    specialists = select_ready_specialists(
+        specialist_registry or [], "software_diagnostics"
+    )
+    blockers = []
+    if not component:
+        blockers.append("existing_target_component_required")
+    if not goal:
+        blockers.append("improvement_objective_required")
+    if not has_baseline:
+        blockers.append("measured_current_baseline_required")
+    if not valid_measures:
+        blockers.append("measurable_acceptance_criteria_required")
+    if research and research.get("conflicting_claims"):
+        blockers.append("research_conflicts_require_human_review")
+    return {
+        "status": "blocked" if blockers else "blueprint_ready_for_review",
+        "mandate": "existing_component_improvement_only",
+        "target_component": component or None,
+        "objective": goal or None,
+        "baseline": baseline,
+        "proposed_measurements": valid_measures,
+        "research_brief_status": research.get("status", "not_supplied"),
+        "research_conflicts": research.get("conflicting_claims", []),
+        "qualified_specialists": specialists["specialists"],
+        "specialist_status": specialists["status"],
+        "blockers": blockers,
+        "required_test_stages": [
+            "reproduce_current_baseline",
+            "run_isolated_regression_tests",
+            "compare_before_and_after_measurements",
+            "test_failure_and_recovery_paths",
+            "verify_no_unrelated_component_regression",
+        ],
+        "required_release_evidence": [
+            "source_and_version_provenance",
+            "test_results",
+            "before_after_measurements",
+            "security_and_permission_review",
+            "rollback_verification",
+            "Master Concierge and human owner approval",
+        ],
+        "rollback_required": True,
+        "execution_state": "not_executed",
+        "source_edits": False,
+        "database_writes": False,
+        "production_changes": False,
+        "permissions_changed": False,
+        "deployment": False,
+        "spending": False,
+        "authority_granted": False,
+    }
+
+
+def assess_improvement_discipline(request: dict) -> dict:
+    """Reject scope drift into new product creation or unrelated feature work."""
+    if not isinstance(request, dict):
+        request = {}
+    scope = request.get("scope")
+    target = request.get("target_component")
+    objective = request.get("objective")
+    allowed = (
+        scope == "existing_component_improvement"
+        and isinstance(target, str) and bool(target.strip())
+        and isinstance(objective, str) and bool(objective.strip())
+    )
+    return {
+        "status": "accepted" if allowed else "blocked",
+        "allowed_scope": "existing_component_improvement",
+        "target_component": target if isinstance(target, str) else None,
+        "reason": None if allowed else (
+            "Evolver accepts only scoped improvements to an identified existing component; "
+            "new products and unrelated feature creation are outside its mandate."
+        ),
+        "policy": dict(IMPROVEMENT_ONLY_POLICY),
+        "authority_granted": False,
     }
