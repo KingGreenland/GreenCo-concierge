@@ -119,6 +119,24 @@ class InternalTestLedgerTests(unittest.TestCase):
             )
         self.assertFalse(record.call_args.kwargs["initialize_schema"])
 
+    def test_list_events_returns_redacted_details_through_read_only_connection(self):
+        class Cursor:
+            def fetchall(self):
+                return [{"id": 1, "actor_id": "greenco-agent-1",
+                         "details": {"api_key": "[REDACTED]"}}]
+        class Connection:
+            def __enter__(self): return self
+            def __exit__(self, *args): return False
+            def execute(self, query, params):
+                self.query, self.params = query, params
+                return Cursor()
+        connection = Connection()
+        with patch("database.read_only_connection", return_value=connection, create=True):
+            events = ledger.list_events(actor_id="greenco-agent-1", limit=10)
+        self.assertEqual(events[0]["details"]["api_key"], "[REDACTED]")
+        self.assertIn("details", connection.query)
+        self.assertEqual(connection.params[-1], 10)
+
     def test_agent_log_is_attributed_to_its_actor(self):
         with patch.object(ledger, "record_event", return_value={"id": 1}) as record:
             ledger.record_agent_operation(actor_id="greenco-librarian",
