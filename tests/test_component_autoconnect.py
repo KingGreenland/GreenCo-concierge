@@ -24,7 +24,7 @@ class AutoConnectTests(unittest.TestCase):
     def test_database_retries_then_records_verified_endpoint_without_secret(self):
         attempts = []
         conn = FakeConnection()
-        def connector(url, connect_timeout):
+        def connector(url, **kwargs):
             attempts.append(url)
             if len(attempts) < 3:
                 raise OSError("private host not reachable")
