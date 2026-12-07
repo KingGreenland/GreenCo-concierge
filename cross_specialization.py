@@ -136,5 +136,8 @@ def prepare_cross_specialization(package: dict, profile: SpecialistProfile) -> C
 
 
 def plan_as_dict(plan: CrossSpecializationPlan) -> dict:
-    """Return a JSON-safe audit record for the proposed two-stage update."""
-    return asdict(plan)
+    """Return a JSON-safe audit record with collection fields normalized to lists."""
+    result = asdict(plan)
+    for field in ("retained_capabilities", "added_capabilities", "already_present", "conflicts"):
+        result[field] = list(result[field])
+    return result
