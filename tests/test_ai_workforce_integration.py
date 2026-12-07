@@ -1,5 +1,6 @@
 import secrets
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 
 import database
 from ai_workforce_store import (
@@ -11,6 +12,7 @@ from ai_workforce_store import (
     requeue_expired_leases,
     route_next_task,
     transition_work_item,
+    transition_worker_lifecycle,
 )
 from ai_workforce import UNIVERSAL_WORKER_RULES, WorkforceValidationError
 
@@ -116,6 +118,57 @@ class WorkforcePostgresIntegrationTests(unittest.TestCase):
                 (task_ref,),
             ).fetchone()
         self.assertEqual(row["status"], "queued")
+
+    def test_worker_lifecycle_requires_drain_and_a_fresh_heartbeat(self):
+        worker_id = self.unique("it-lifecycle")
+        task_ref = self.unique("task")
+        register_worker(worker_id, "programming_product_creation")
+        record_heartbeat(worker_id, self.unique("proc"), "test-1", "idle", 0)
+        enqueue_work_item(task_ref, "build", "programming")
+        self.assertEqual(route_next_task("programming")["assigned_worker_id"], worker_id)
+
+        with self.assertRaises(WorkforceValidationError):
+            transition_worker_lifecycle(worker_id, "standby", "founder_test", "Attempt park before drain")
+
+        transition_work_item(task_ref, worker_id, "running")
+        transition_work_item(task_ref, worker_id, "completed", result_ref="artifact://done")
+        parked = transition_worker_lifecycle(worker_id, "standby", "founder_test", "Task drained")
+        self.assertEqual(parked["lifecycle_status"], "standby")
+        with self.assertRaises(ValueError):
+            record_heartbeat(worker_id, self.unique("proc"), "test-1", "idle", 0)
+
+        reactivated = transition_worker_lifecycle(worker_id, "registered", "founder_test", "Approved standby return")
+        self.assertEqual(reactivated["lifecycle_status"], "registered")
+        self.assertIsNone(reactivated["runtime_instance_id"])
+        with database.connection() as conn:
+            events = conn.execute(
+                "SELECT COUNT(*) AS count FROM ai_worker_lifecycle_events WHERE worker_id = %s",
+                (worker_id,),
+            ).fetchone()["count"]
+        self.assertEqual(events, 2)
+
+    def test_parallel_routing_respects_worker_concurrency_cap(self):
+        worker_id = self.unique("it-parallel")
+        register_worker(worker_id, "research_information")
+        record_heartbeat(worker_id, self.unique("proc"), "test-1", "idle", 0)
+        task_refs = [self.unique("task") for _ in range(6)]
+        for task_ref in task_refs:
+            enqueue_work_item(task_ref, "source_review", "research")
+
+        with ThreadPoolExecutor(max_workers=6) as executor:
+            list(executor.map(lambda _: route_next_task("research"), range(6)))
+
+        with database.connection() as conn:
+            counts = conn.execute(
+                """
+                SELECT status, COUNT(*) AS count FROM ai_work_items
+                WHERE task_ref = ANY(%s) GROUP BY status
+                """,
+                (task_refs,),
+            ).fetchall()
+        by_status = {row["status"]: row["count"] for row in counts}
+        self.assertEqual(by_status.get("assigned", 0), 3)
+        self.assertEqual(by_status.get("queued", 0), 3)
 
     def test_expired_task_lease_is_requeued_with_history(self):
         worker_id = self.unique("it-recovery")
