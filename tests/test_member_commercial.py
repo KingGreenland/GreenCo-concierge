@@ -188,6 +188,54 @@ class MemberCommercialTests(unittest.TestCase):
                 currency="USD",
             )
 
+    def test_program_income_is_attributed_per_transaction_at_five_percent_without_payment(self):
+        with patch("member_commercial.record_commercial_event", return_value="event-1") as record:
+            result = member_commercial.associate_program_income(
+                "00000000-0000-0000-0000-000000000001",
+                "sale-2026-00042",
+                "program-inventory-suite",
+                12500,
+                10000,
+                "USD",
+                metadata={"channel": "external_store"},
+            )
+        self.assertEqual(result, "event-1")
+        args = record.call_args
+        self.assertEqual(
+            args.args[1:5],
+            (
+                "program-income:sale-2026-00042",
+                "program.income.attributed",
+                "program_income",
+                "sale-2026-00042",
+            ),
+        )
+        self.assertEqual(args.kwargs["gross_amount_minor"], 12500)
+        self.assertEqual(args.kwargs["commission_base_minor"], 10000)
+        self.assertEqual(args.kwargs["currency"], "USD")
+        self.assertEqual(args.kwargs["metadata"]["program_ref"], "program-inventory-suite")
+        self.assertEqual(args.kwargs["metadata"]["channel"], "external_store")
+
+    def test_program_income_rejects_invalid_program_or_transaction_reference(self):
+        with self.assertRaises(member_commercial.CommercialAccessError):
+            member_commercial.associate_program_income(
+                "00000000-0000-0000-0000-000000000001",
+                "bad\x00transaction",
+                "program-1",
+                100,
+                100,
+                "USD",
+            )
+        with self.assertRaises(member_commercial.CommercialAccessError):
+            member_commercial.associate_program_income(
+                "00000000-0000-0000-0000-000000000001",
+                "transaction-1",
+                "bad\x00program",
+                100,
+                100,
+                "USD",
+            )
+
     def test_creation_and_communication_are_distinct_associations(self):
         with patch("member_commercial.record_commercial_event", side_effect=["c1", "m1"]) as record:
             self.assertEqual(member_commercial.associate_creation("member", "creation-1"), "c1")
