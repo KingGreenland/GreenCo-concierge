@@ -171,7 +171,9 @@ class ConciergeHTTPTests(unittest.TestCase):
 
     def test_founder_ai_floor_inventory_reads_live_postgres_schema(self):
         import secrets
+        import database
         from ai_workforce_store import register_worker
+        database.initialize()
         worker_id = "inventory-" + secrets.token_hex(6)
         register_worker(worker_id, "research_information")
         with patch.object(app.Handler, "authenticated_email", return_value="founder@example.com"):
