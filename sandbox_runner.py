@@ -54,6 +54,9 @@ def status() -> dict:
 
 
 async def _execute_async(source: str, on_created=None, should_cancel=None) -> dict:
+    group_id = os.environ.get("RENDER_SANDBOX_GROUP_ID", "").strip()
+    if not group_id:
+        raise SandboxUnavailable("An explicit RENDER_SANDBOX_GROUP_ID is required; default-group execution is blocked.")
     from render import RenderAsync
     from render.sandbox import NetworkPolicy, SandboxExecExit, SandboxExecOutput
 
@@ -78,10 +81,7 @@ async def _execute_async(source: str, on_created=None, should_cancel=None) -> di
                 "timeout_seconds": SANDBOX_RUNTIME_SECONDS,
                 "network_policy": NetworkPolicy(type="deny-all"),
             }
-            # Render creates/uses its default sandbox group when no group is selected.
-            group_id = os.environ.get("RENDER_SANDBOX_GROUP_ID", "").strip()
-            if group_id:
-                create_options["sandbox_group_id"] = group_id
+            create_options["sandbox_group_id"] = group_id
             sandbox = await sandboxes.create(**create_options)
             if on_created is not None:
                 on_created(sandbox.id)
