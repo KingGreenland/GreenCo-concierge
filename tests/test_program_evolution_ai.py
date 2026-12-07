@@ -218,7 +218,8 @@ class ProgramEvolutionAITests(unittest.TestCase):
             "research_package": {"sources": [
                 {"source_id": "official", "source_type": "official_primary",
                  "document_id": "official-doc", "publisher": "Official publisher",
-                 "published_at": "2026-12-01"},
+                 "published_at": "2026-12-01", "review_status": "approved",
+                 "license_status": "approved_storage"},
             ]},
             "improvement_request": {
                 "scope": "existing_component_improvement",
@@ -234,6 +235,64 @@ class ProgramEvolutionAITests(unittest.TestCase):
         self.assertEqual(result["research_brief"]["status"], "usable_with_gaps")
         self.assertEqual(result["improvement_scope"]["status"], "accepted")
         self.assertEqual(result["upgrade_blueprint"]["status"], "blueprint_ready_for_review")
+        self.assertFalse(result["upgrade_blueprint"]["source_edits"])
+
+
+    def test_librarian_queue_exposes_only_pending_review_candidates_to_evolver(self):
+        class FakeConnection:
+            def __init__(self):
+                self.calls = []
+            def execute(self, sql, params=None):
+                self.calls.append(sql)
+                class Cursor:
+                    def fetchall(self_inner):
+                        if "FROM knowledge_research_tasks" in sql:
+                            return [{"status": "awaiting_review", "count": 1, "oldest_open": None}]
+                        if "FROM concierge_work_orders" in sql:
+                            return [{
+                                "work_order_id": "work-1",
+                                "candidate": {
+                                    "status": "awaiting_review", "source_id": "source-1",
+                                    "canonical_url": "https://www.sba.gov/counseling/plan-your-business/",
+                                    "publisher": "U.S. Small Business Administration",
+                                    "final_host": "www.sba.gov", "review_status": "pending",
+                                    "license_status": "link_only",
+                                },
+                            }]
+                        return []
+                return Cursor()
+        conn = FakeConnection()
+        with patch.object(evolution, "_table_exists", return_value=True):
+            observations = []
+            result = evolution._librarian_queue_metrics(conn, observations)
+        self.assertEqual(result["research_candidates_found"], 1)
+        source = result["research_package"]["sources"][0]
+        self.assertEqual(source["review_status"], "pending")
+        self.assertEqual(source["license_status"], "link_only")
+        self.assertEqual(source["source_type"], "official_guidance")
+
+    def test_evolver_blocks_blueprint_until_librarian_candidate_is_reviewed(self):
+        import evolver_training as training
+        result = training.evaluate_cycle_training({
+            "research_package": {"sources": [{
+                "source_id": "candidate-1", "source_type": "official_guidance",
+                "url": "https://www.sba.gov/counseling/plan-your-business/",
+                "review_status": "pending", "license_status": "link_only",
+            }]},
+            "improvement_request": {
+                "scope": "existing_component_improvement",
+                "target_component": "librarian_retrieval",
+                "objective": "Improve retrieval reliability",
+            },
+            "current_baseline": {"p95_latency_ms": 400},
+            "proposed_measurements": [{
+                "metric": "p95_latency_ms", "target": "<=350",
+                "verification_method": "fixed benchmark",
+            }],
+        })
+        self.assertEqual(result["research_brief"]["status"], "awaiting_review")
+        self.assertIn("research_sources_require_human_review",
+                      result["upgrade_blueprint"]["blockers"])
         self.assertFalse(result["upgrade_blueprint"]["source_edits"])
 
 if __name__ == "__main__":
