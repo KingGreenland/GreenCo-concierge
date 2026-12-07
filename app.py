@@ -15,6 +15,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 import database
+import connection_checker_store
 import email_validation
 import complaint_reporting
 import adaptive_learning
@@ -585,6 +586,21 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         parsed = urlparse(self.path)
         path = parsed.path.rstrip("/") or "/"
+        if path == "/api/admin/connection-checker":
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"}); return
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"}); return
+            try:
+                connection_checker_store.initialize()
+                self.json_response(200, {"version": connection_checker_store.VERSION,
+                    "mode": "temporary_postgres_control_plane", "outbound_fetch_enabled": False,
+                    "inbound_matrix_access": "unchanged_and_restricted",
+                    "sessions": connection_checker_store.recent()})
+            except Exception as exc:
+                self.json_response(503, {"error": "Connection Checker storage unavailable",
+                    "reason": "database_not_configured" if "not configured" in str(exc).lower() else "storage_error"})
+            return
         if path == "/api/admin/ai-status":
             if not self.same_origin_request():
                 self.json_response(403, {"error": "Cross-origin request rejected"})
@@ -1784,6 +1800,46 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlparse(self.path).path.rstrip("/")
+        if path == "/api/admin/connection-checker":
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"}); return
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"}); return
+            if not database.database_url():
+                self.json_response(503, {"error": "Connection Checker database is not configured"}); return
+            if rate_limited(self.client_address[0], bucket_name="connection-checker", maximum=20):
+                self.json_response(429, {"error": "Connection Checker request limit reached"}); return
+            payload = self.read_json(10000)
+            if not isinstance(payload, dict) or set(payload) - {"action","session_id","purpose","url","transfer_id","content_base64","registration_ref","error_code"}:
+                self.json_response(400, {"error": "Invalid Connection Checker request fields"}); return
+            actor = self.authenticated_email() or "owner-admin"
+            try:
+                import base64
+                connection_checker_store.initialize()
+                action = payload.get("action")
+                if action == "activate":
+                    result = connection_checker_store.activate(actor, payload.get("purpose", "Temporary research session")); code = 201
+                elif action == "request":
+                    result = connection_checker_store.request_download(payload.get("session_id"), actor, payload.get("url")); code = 201
+                elif action == "start":
+                    result = connection_checker_store.update_transfer(payload.get("session_id"), payload.get("transfer_id"), actor, "start"); code = 200
+                elif action == "complete":
+                    raw = base64.b64decode(payload.get("content_base64", ""), validate=True)
+                    result = connection_checker_store.update_transfer(payload.get("session_id"), payload.get("transfer_id"), actor, "complete", content=raw, registration_ref=payload.get("registration_ref")); code = 200
+                elif action == "fail":
+                    result = connection_checker_store.update_transfer(payload.get("session_id"), payload.get("transfer_id"), actor, "fail", error_code=payload.get("error_code")); code = 200
+                elif action == "seal":
+                    result = connection_checker_store.seal(payload.get("session_id"), actor); code = 200
+                elif action == "close":
+                    result = connection_checker_store.close(payload.get("session_id"), actor); code = 200
+                else:
+                    self.json_response(400, {"error": "Unsupported Connection Checker action"}); return
+                self.json_response(code, {"checker": result, "outbound_fetch_enabled": False})
+            except connection_checker_store.CheckerError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception:
+                self.json_response(503, {"error": "Connection Checker operation unavailable"})
+            return
         if path == "/api/admin/advancement/reviews":
             if not self.same_origin_request():
                 self.json_response(403, {"error": "Cross-origin request rejected"})
