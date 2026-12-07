@@ -139,10 +139,97 @@ def discover_source_inventory(root):
     return rows
 
 
+def _dotted_call_name(node):
+    parts = []
+    current = node
+    while isinstance(current, ast.Attribute):
+        parts.append(current.attr)
+        current = current.value
+    if isinstance(current, ast.Name):
+        parts.append(current.id)
+        return ".".join(reversed(parts))
+    return None
+
+
+def audit_import_time_side_effects(root):
+    """Find high-risk calls evaluated at module import without importing modules."""
+    import ast
+
+    risky = {
+        "database.connection", "database.initialize", "database.initialize_once",
+        "psycopg.connect", "psycopg2.connect", "socket.socket",
+        "socket.create_connection", "socket.getaddrinfo",
+        "requests.get", "requests.post", "httpx.get", "httpx.post",
+        "urllib.request.urlopen", "subprocess.run", "subprocess.Popen",
+        "threading.Thread", "Thread", "ThreadingHTTPServer", "HTTPServer",
+        "asyncio.run",
+    }
+    base = Path(root).resolve()
+    findings = []
+
+    class ImportTimeVisitor(ast.NodeVisitor):
+        def __init__(self, path):
+            self.path = path
+
+        def visit_FunctionDef(self, node):
+            for decorator in node.decorator_list:
+                self.visit(decorator)
+            for default in list(node.args.defaults) + [item for item in node.args.kw_defaults if item is not None]:
+                self.visit(default)
+
+        visit_AsyncFunctionDef = visit_FunctionDef
+
+        def visit_ClassDef(self, node):
+            for decorator in node.decorator_list:
+                self.visit(decorator)
+            for base_node in node.bases:
+                self.visit(base_node)
+            for keyword in node.keywords:
+                self.visit(keyword.value)
+
+        def visit_If(self, node):
+            test = node.test
+            is_main_guard = (
+                isinstance(test, ast.Compare)
+                and isinstance(test.left, ast.Name) and test.left.id == "__name__"
+                and len(test.ops) == 1 and isinstance(test.ops[0], ast.Eq)
+                and len(test.comparators) == 1
+                and isinstance(test.comparators[0], ast.Constant)
+                and test.comparators[0].value == "__main__"
+            )
+            if is_main_guard:
+                return
+            self.generic_visit(node)
+
+        def visit_Call(self, node):
+            name = _dotted_call_name(node.func)
+            if name in risky or (isinstance(node.func, ast.Attribute) and node.func.attr == "start"
+                                 and _dotted_call_name(getattr(node.func.value, "func", ast.Name(id="", ctx=ast.Load()))) == "threading.Thread"):
+                findings.append({
+                    "path": self.path,
+                    "line": getattr(node, "lineno", None),
+                    "call": name or (node.func.attr if isinstance(node.func, ast.Attribute) else "call"),
+                })
+            self.generic_visit(node)
+
+    for row in discover_source_inventory(base):
+        candidate = (base / row["path"]).resolve()
+        if base not in candidate.parents or candidate.is_symlink():
+            continue
+        try:
+            source = candidate.read_text(encoding="utf-8")
+            tree = ast.parse(source, filename=row["path"], mode="exec")
+            ImportTimeVisitor(row["path"]).visit(tree)
+        except (OSError, UnicodeDecodeError, SyntaxError, ValueError):
+            continue
+    return sorted(findings, key=lambda item: (item["path"], item["line"] or 0, item["call"]))
+
+
 def build_system_assessment(root):
     inventory = assess_local_inventory(root)
     source_inventory = discover_source_inventory(root)
     unclassified = [row["path"] for row in source_inventory if not row["mapped_to_test_domain"]]
+    import_time_findings = audit_import_time_side_effects(root)
     return {
         "system_version":SYSTEM_VERSION,
         "overall_status":inventory["status"],
@@ -153,6 +240,8 @@ def build_system_assessment(root):
         "source_modules":source_inventory,
         "unclassified_source_modules":unclassified,
         "source_inventory_complete":not unclassified,
+        "import_time_side_effect_findings":import_time_findings,
+        "import_time_side_effect_review_required":bool(import_time_findings),
         "test_modes":TEST_MODES,
         "safety_invariants":{
             "internet_egress_opened":False,"production_matrix_write_performed":False,
