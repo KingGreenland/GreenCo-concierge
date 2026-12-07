@@ -96,7 +96,7 @@ def run_network_probe(host: str, port: int, *, owner_approved: bool,
             ports.append(value)
     environment_verified = (
         service_id == internal_test_network.CLONE_SERVICE_ID
-        or service_name == "greenco-concierge-evolution-test"
+        if service_id else service_name == "greenco-concierge-evolution-test"
     )
     result = internal_test_network.probe_explicit_target(
         host, port, owner_approved=owner_approved,
