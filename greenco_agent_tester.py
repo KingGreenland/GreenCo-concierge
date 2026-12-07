@@ -12,6 +12,8 @@ from datetime import datetime, timezone
 from types import MappingProxyType
 from typing import Callable, Mapping, Any
 
+TESTER_CONTRACT_VERSION = 1
+
 READY = "ready"
 BUSY = "busy"
 OFFLINE = "offline"
@@ -46,6 +48,8 @@ class AgentTester:
             raise AgentTesterError("history_limit must be a positive integer")
         self.ai_id = ai_id.strip()
         self.profile = profile.strip()
+        self.contract_version = TESTER_CONTRACT_VERSION
+        self.overlay_version = None
         self._checks: dict[str, Callable[[Mapping[str, Any]], Any]] = {
             "tester_identity": _tester_identity_check,
         }
