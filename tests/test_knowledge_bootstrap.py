@@ -22,19 +22,28 @@ class KnowledgeBootstrapTests(unittest.TestCase):
         valid_topics = {key for key, _title in matrix.TOPICS}
         self.assertTrue(all(set(item["topics"]).issubset(valid_topics) for item in sources))
 
-    def test_bootstrap_is_disabled_outside_exact_test_service(self):
-        with patch.dict(os.environ, {"RENDER_SERVICE_ID": "production", "GREENCO_KNOWLEDGE_BOOTSTRAP": "true"}):
+    def test_bootstrap_requires_explicit_switch_in_any_environment(self):
+        with patch.dict(os.environ, {"RENDER_SERVICE_ID": "production"}, clear=True):
+            self.assertIsNone(bootstrap.run_if_enabled())
+        with patch.dict(os.environ, {"GREENCO_KNOWLEDGE_BOOTSTRAP": "false"}, clear=True):
             self.assertIsNone(bootstrap.run_if_enabled())
 
-    def test_bootstrap_requires_explicit_switch(self):
-        with patch.dict(os.environ, {"RENDER_SERVICE_ID": bootstrap.TEST_SERVICE_ID, "GREENCO_KNOWLEDGE_BOOTSTRAP": "false"}):
-            self.assertIsNone(bootstrap.run_if_enabled())
+    def test_maintenance_loop_requires_only_its_explicit_switch(self):
+        with patch.dict(os.environ, {"GREENCO_KNOWLEDGE_MAINTENANCE_ENABLED": "false"}, clear=True):
+            self.assertFalse(bootstrap.start_maintenance_loop())
 
-    def test_maintenance_loop_requires_test_service_and_explicit_switch(self):
-        with patch.dict(os.environ, {"RENDER_SERVICE_ID": "production", "GREENCO_KNOWLEDGE_MAINTENANCE_ENABLED": "true"}):
-            self.assertFalse(bootstrap.start_maintenance_loop())
-        with patch.dict(os.environ, {"RENDER_SERVICE_ID": bootstrap.TEST_SERVICE_ID, "GREENCO_KNOWLEDGE_MAINTENANCE_ENABLED": "false"}):
-            self.assertFalse(bootstrap.start_maintenance_loop())
+        class FakeThread:
+            def __init__(self, **kwargs):
+                self.kwargs = kwargs
+                self.started = False
+            def start(self):
+                self.started = True
+
+        with (
+            patch.dict(os.environ, {"GREENCO_KNOWLEDGE_MAINTENANCE_ENABLED": "true"}, clear=True),
+            patch("threading.Thread", FakeThread),
+        ):
+            self.assertTrue(bootstrap.start_maintenance_loop())
 
     def test_research_task_queue_is_idempotent_for_existing_tasks(self):
         class ExistingCursor:
@@ -100,7 +109,7 @@ class KnowledgeBootstrapTests(unittest.TestCase):
             "greenco_knowledge_matrix": fake_matrix,
             "greenco_knowledge_catalog": catalog,
         }
-        with patch.dict(os.environ, {"RENDER_SERVICE_ID": bootstrap.TEST_SERVICE_ID, "GREENCO_KNOWLEDGE_BOOTSTRAP": "true"}):
+        with patch.dict(os.environ, {"GREENCO_KNOWLEDGE_BOOTSTRAP": "true"}, clear=True):
             with patch.dict(sys.modules, modules):
                 result = bootstrap.run_if_enabled()
         self.assertTrue(result["schema_initialized"])
@@ -116,7 +125,7 @@ class KnowledgeBootstrapTests(unittest.TestCase):
         self.assertEqual(result["research_task_queue"]["tasks_seen"], 21)
         self.assertEqual(result["research_task_queue"]["created"], 21)
         self.assertEqual(result["research_task_queue"]["status_counts"], {"queued": 21})
-        self.assertEqual(result["research_task_queue"]["worker_status"], "not_deployed")
+        self.assertEqual(result["research_task_queue"]["worker_status"], "not_started_by_bootstrap")
         self.assertEqual(result["research_task_queue"]["errors"], [])
         self.assertEqual(result["subject_retrieval_smoke"]["total"], 21)
         self.assertEqual(result["subject_retrieval_smoke"]["passed"], 21)
