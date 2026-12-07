@@ -13,11 +13,13 @@ class ProgramEvolutionAITests(unittest.TestCase):
                 self.assertFalse(evolution._enabled())
                 self.assertFalse(evolution.start()["started"])
 
-    def test_feature_is_restricted_to_isolated_development_service(self):
+    def test_feature_is_platform_independent_when_explicitly_enabled(self):
         with patch.dict(os.environ, {"GREENCO_PROGRAM_EVOLUTION_ENABLED": "true",
-                                    "RENDER_SERVICE_ID": "production-service"}, clear=True):
+                                    "GREENCO_INSTANCE_ID": "internal-test"}, clear=True):
             with patch.object(evolution.database, "database_url", return_value="postgresql://test"):
-                self.assertFalse(evolution._enabled())
+                self.assertTrue(evolution._enabled())
+                self.assertEqual(evolution.SERVICE_ID, "greenco-local")
+
 
     def test_feature_requires_database(self):
         with patch.dict(os.environ, {"GREENCO_PROGRAM_EVOLUTION_ENABLED": "true",
@@ -73,12 +75,11 @@ class ProgramEvolutionAITests(unittest.TestCase):
 
 
 
-    def test_connection_diagnostic_requires_development_service(self):
-        with patch.dict(os.environ, {"RENDER_SERVICE_ID": "production-service",
-                                    "DATABASE_URL": "postgresql://test"}, clear=True):
+    def test_connection_diagnostic_requires_explicit_feature_flag(self):
+        with patch.dict(os.environ, {"DATABASE_URL": "postgresql://test"}, clear=True):
             result = evolution.run_connection_diagnostic()
         self.assertEqual(result["status"], "blocked")
-        self.assertEqual(result["stage"], "service_boundary")
+        self.assertEqual(result["stage"], "feature_flag")
 
     def test_connection_diagnostic_runs_postgres_librarian_before_read_only_matrix_probe(self):
         from unittest.mock import MagicMock
@@ -90,7 +91,7 @@ class ProgramEvolutionAITests(unittest.TestCase):
         })
         connection = MagicMock()
         connection.__enter__.return_value.execute.return_value.fetchone.return_value = {"connection_ok": 1}
-        with patch.dict(os.environ, {"RENDER_SERVICE_ID": evolution.SERVICE_ID,
+        with patch.dict(os.environ, {"GREENCO_PROGRAM_EVOLUTION_ENABLED": "true",
                                     "DATABASE_URL": "postgresql://test"}, clear=True):
             with patch("librarian_orchestrator.draw_for_task", librarian):
                 with patch.object(evolution.database, "connection", return_value=connection):
@@ -113,7 +114,7 @@ class ProgramEvolutionAITests(unittest.TestCase):
         })
         connection = MagicMock()
         connection.__enter__.return_value.execute.return_value.fetchone.return_value = {"connection_ok": 1}
-        with patch.dict(os.environ, {"RENDER_SERVICE_ID": evolution.SERVICE_ID,
+        with patch.dict(os.environ, {"GREENCO_PROGRAM_EVOLUTION_ENABLED": "true",
                                     "DATABASE_URL": "postgresql://test"}, clear=True):
             with patch("librarian_orchestrator.draw_for_task", librarian):
                 with patch.object(evolution.database, "connection", return_value=connection):
@@ -123,7 +124,7 @@ class ProgramEvolutionAITests(unittest.TestCase):
         self.assertTrue(result["librarian"]["local_fallback_used"])
 
     def test_connection_diagnostic_rejects_local_fallback_as_database_proof(self):
-        with patch.dict(os.environ, {"RENDER_SERVICE_ID": evolution.SERVICE_ID,
+        with patch.dict(os.environ, {"GREENCO_PROGRAM_EVOLUTION_ENABLED": "true",
                                     "DATABASE_URL": "postgresql://test"}, clear=True):
             with patch("librarian_orchestrator.draw_for_task", return_value={
                 "retrieval_mode": "local_markdown_fallback", "result_count": 1,
@@ -137,7 +138,7 @@ class ProgramEvolutionAITests(unittest.TestCase):
         connection.assert_not_called()
 
     def test_connection_diagnostic_stops_if_librarian_is_unavailable(self):
-        with patch.dict(os.environ, {"RENDER_SERVICE_ID": evolution.SERVICE_ID,
+        with patch.dict(os.environ, {"GREENCO_PROGRAM_EVOLUTION_ENABLED": "true",
                                     "DATABASE_URL": "postgresql://test"}, clear=True):
             with patch("librarian_orchestrator.draw_for_task", return_value={
                 "retrieval_mode": "unavailable", "result_count": 0,
