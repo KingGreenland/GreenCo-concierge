@@ -164,10 +164,10 @@ The shared agent interface is implemented in `internal_test_access.py` and is in
 Common agent methods:
 - `service_capabilities()`: reports available and unavailable operations.
 - `list_components(agent_id)`: reads the shared component registry.
-- `plan_agent_tests(agent_id, component_id=None)`: returns only static, synthetic, and integration-simulation profiles.
+- `plan_agent_tests(agent_id, component_id=None)`: returns only static and synthetic profiles.
 - `run_shared_offline_suite(agent_id, repository_root)`: runs the shared offline suite and attributes the request to the caller.
 - `evolver_test_snapshot(repository_root)`: compact Evolver adapter over the same assessment and offline suite.
 
-The caller-supplied agent ID is audit attribution, not authentication. All agents receive the same non-privileged interface. The interface cannot grant protected read-only access, live network probing, sandbox execution, Matrix writes, secret access, permission changes, deployment, or paid infrastructure changes. Those remain separate owner-controlled gates.
+The caller-supplied agent ID is audit attribution, not authentication. Registry results are defensive copies, and all source inventory/offline-suite operations are restricted to the repository root. All agents receive the same non-privileged interface. The interface cannot grant protected read-only access, live network probing, sandbox execution, Matrix writes, secret access, permission changes, deployment, or paid infrastructure changes. Those remain separate owner-controlled gates.
 
 Integration status: source implementation and regression tests added on the development branch. The active clone has not been deployed with this change; no live agent has yet been verified using the interface. GitHub runner checks and clone runtime verification remain outstanding.
