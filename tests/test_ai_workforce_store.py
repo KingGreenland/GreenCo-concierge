@@ -2,6 +2,7 @@ import unittest
 
 from ai_workforce_store import (
     enqueue_work_item,
+    list_matrix_entries,
     record_heartbeat,
     register_worker,
     route_next_task,
@@ -35,6 +36,14 @@ class WorkforceStoreValidationTests(unittest.TestCase):
     def test_heartbeat_rejects_invalid_runtime_status(self):
         with self.assertRaises(WorkforceValidationError):
             record_heartbeat("worker-1", "proc-1", "1", "sleeping")
+
+    def test_matrix_query_limit_is_bounded(self):
+        with self.assertRaises(WorkforceValidationError):
+            list_matrix_entries(limit=501)
+
+    def test_matrix_query_rejects_invalid_worker_filter(self):
+        with self.assertRaises(WorkforceValidationError):
+            list_matrix_entries(source_worker_id="bad worker id")
 
     def test_task_router_rejects_unknown_specialty(self):
         with self.assertRaises(WorkforceValidationError):
