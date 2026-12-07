@@ -6,6 +6,33 @@ import greenco_system_monitor as monitor
 
 
 class GreenCoSystemMonitorTests(unittest.TestCase):
+    def test_monitor_start_is_platform_independent_and_feature_gated(self):
+        class FakeThread:
+            def __init__(self, **kwargs):
+                self.kwargs = kwargs
+                self.started = False
+            def start(self):
+                self.started = True
+
+        with patch.dict(os.environ, {"GREENCO_SYSTEM_MONITOR_ENABLED": "true"}, clear=True):
+            with (
+                patch.object(monitor.database, "database_url", return_value="postgresql://configured"),
+                patch.object(monitor.database, "ping", return_value=True),
+                patch.object(monitor.threading, "Thread", FakeThread),
+            ):
+                result = monitor.start()
+                self.assertTrue(result["started"])
+                self.assertEqual(monitor.service_id(), "greenco-local")
+
+    def test_monitor_does_not_start_without_explicit_flag(self):
+        with patch.dict(os.environ, {}, clear=True):
+            with patch.object(monitor.database, "database_url", return_value="postgresql://configured"):
+                self.assertEqual(monitor.start(), {"started": False, "reason": "feature_flag_disabled"})
+
+    def test_monitor_uses_explicit_green_co_instance_identity(self):
+        with patch.dict(os.environ, {"GREENCO_INSTANCE_ID": "internal-recovery-test"}, clear=True):
+            self.assertEqual(monitor.service_id(), "internal-recovery-test")
+
     def test_no_network_probe_without_explicit_targets(self):
         with patch.dict(os.environ, {}, clear=True):
             result = monitor._network_checks()
