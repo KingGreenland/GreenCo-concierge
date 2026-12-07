@@ -29,10 +29,22 @@ def _json_safe(value):
 
 
 def _internal_testing_snapshot() -> dict:
-    """Run the shared offline test profile for Evolver; no live probes or execution."""
+    """Run Evolver's own isolated tester; never occupy the site-level tester."""
     try:
-        import internal_test_access
-        return internal_test_access.evolver_test_snapshot(os.path.dirname(os.path.abspath(__file__)))
+        tester = globals().get("agent_tester")
+        if tester is None:
+            return {"status": "deferred", "reason": "independent_tester_not_installed",
+                    "deployment_verified": False, "protected_runtime_verified": False}
+        report = tester.run()
+        return {
+            "status": report["state"],
+            "tester_ai_id": report["ai_id"],
+            "profile": report["profile"],
+            "results": report["results"],
+            "summary": {"passed": report["passed"], "failed": report["failed"]},
+            "deployment_verified": False,
+            "protected_runtime_verified": False,
+        }
     except Exception as exc:
         return {"status": "deferred", "error_type": type(exc).__name__,
                 "deployment_verified": False, "protected_runtime_verified": False}
