@@ -182,11 +182,20 @@ def run_synthetic_recovery_drill(repository_root=None, *, requester="greenco-mas
     failing.register_check("injected_synthetic_failure", lambda context: False)
     failure_report = failing.run()
     healthy_report = healthy.run()
+    failing_history = failing.history()
+    healthy_history = healthy.history()
+    histories_are_independent = (
+        len(failing_history) == 1
+        and len(healthy_history) == 1
+        and failing_history[0] is not healthy_history[0]
+        and failing_history[0]["ai_id"] == failing.ai_id
+        and healthy_history[0]["ai_id"] == healthy.ai_id
+    )
     passed = (
         failure_report["state"] == "degraded"
         and healthy_report["state"] == "ready"
         and failing.ai_id != healthy.ai_id
-        and failing.history() is not healthy.history()
+        and histories_are_independent
     )
     return {
         "controller_version": VERSION,
@@ -196,7 +205,7 @@ def run_synthetic_recovery_drill(repository_root=None, *, requester="greenco-mas
         "evidence": {
             "injected_tester_state": failure_report["state"],
             "independent_tester_state": healthy_report["state"],
-            "histories_are_independent": failing.history() is not healthy.history(),
+            "histories_are_independent": histories_are_independent,
         },
         "safety": {
             "network_accessed": False,
