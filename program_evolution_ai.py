@@ -798,11 +798,11 @@ def run_cycle() -> dict:
     # This is competency evaluation only; it never edits code or grants authority.
     try:
         import evolver_training
-        summary["evolver_training"] = evolver_training.assess_cycle(summary)
-        summary["evolver_supervised_upgrade_plan"] = (
-            evolver_training.build_supervised_upgrade_plan(summary["evolver_training"])
-        )
-        summary["evolver_training_self_test"] = evolver_training.assess_synthetic_assignment()
+        training_result = evolver_training.evaluate_cycle_training(summary)
+        summary["evolver_training"] = training_result["assessment"]
+        summary["evolver_supervised_upgrade_plan"] = training_result["supervised_upgrade_plan"]
+        summary["evolver_training_self_test"] = training_result["self_test"]
+        summary["evolver_training_evaluation_status"] = training_result["status"]
     except Exception as exc:
         summary["evolver_training"] = {
             "status": "deferred", "error_type": type(exc).__name__,
