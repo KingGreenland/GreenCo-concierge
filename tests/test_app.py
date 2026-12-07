@@ -117,6 +117,29 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertFalse(report["safety"]["project_code_executed"])
         self.assertFalse(report["safety"]["matrix_changed"])
 
+    def test_network_probe_endpoint_is_owner_authenticated_and_exact_target(self):
+        with patch.object(Handler, "authorized", return_value=False):
+            status, _, _ = self.get("/api/admin/internal-testing/network-probe?host=matrix.internal&port=5432")
+        self.assertEqual(status, 401)
+
+        expected = {
+            "status": "blocked", "reason": "host_not_allowlisted",
+            "network_probe_performed": False, "ledger_status": "persisted",
+        }
+        with (
+            patch.object(Handler, "authorized", return_value=True),
+            patch("internal_test_scheduler.run_network_probe", return_value=expected) as probe,
+        ):
+            status, _, body = self.get("/api/admin/internal-testing/network-probe?host=matrix.internal&port=5432")
+        result = json.loads(body)
+        self.assertEqual(status, 200)
+        self.assertEqual(result["status"], "blocked")
+        probe.assert_called_once_with(
+            "matrix.internal", 5432, owner_approved=True,
+            service_id=app.os.environ.get("RENDER_SERVICE_ID"),
+            service_name=app.os.environ.get("RENDER_SERVICE_NAME"),
+        )
+
     def test_internal_testing_event_ledger_is_owner_authenticated_and_read_only(self):
         with patch.object(Handler, "authorized", return_value=False):
             status, _, _ = self.get("/api/admin/internal-testing/events")
