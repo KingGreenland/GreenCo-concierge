@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 import internal_recovery_controller as recovery
@@ -18,6 +19,19 @@ class InternalRecoveryControllerTests(unittest.TestCase):
         self.assertFalse(result["safety"]["secrets_read"])
         self.assertFalse(result["runtime_recovery_verified"])
         self.assertFalse(result["live_matrix_access_verified"])
+
+    def test_recovery_requests_are_written_to_controller_and_requester_streams(self):
+        with patch.object(recovery, "_record_operational_event", return_value=True) as record:
+            recovery.build_recovery_snapshot(self.root, requester="greenco-librarian")
+            recovery.plan_recovery(
+                "agent_tester_degraded", self.root, requester="greenco-librarian"
+            )
+        self.assertEqual(record.call_args_list[0].args[:2], (
+            "greenco-librarian", "recovery.snapshot_requested"
+        ))
+        self.assertEqual(record.call_args_list[1].args[:2], (
+            "greenco-librarian", "recovery.plan_requested"
+        ))
 
     def test_recovery_plan_is_deterministic_and_non_mutating(self):
         plan = recovery.plan_recovery(
