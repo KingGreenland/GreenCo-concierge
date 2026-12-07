@@ -75,11 +75,14 @@ class ProgramEvolutionAITests(unittest.TestCase):
 
 
 
-    def test_connection_diagnostic_requires_explicit_feature_flag(self):
+    def test_connection_diagnostic_requires_explicit_feature_flag_and_logs_block(self):
         with patch.dict(os.environ, {"DATABASE_URL": "postgresql://test"}, clear=True):
-            result = evolution.run_connection_diagnostic()
+            with patch.object(evolution, "_log_evolver") as log_event:
+                result = evolution.run_connection_diagnostic()
         self.assertEqual(result["status"], "blocked")
         self.assertEqual(result["stage"], "feature_flag")
+        self.assertEqual(log_event.call_args_list[0].args[0], "evolver.connection_diagnostic_requested")
+        self.assertEqual(log_event.call_args_list[1].args[0], "evolver.connection_diagnostic_blocked")
 
     def test_connection_diagnostic_runs_postgres_librarian_before_read_only_matrix_probe(self):
         from unittest.mock import MagicMock
