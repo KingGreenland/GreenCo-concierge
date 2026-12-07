@@ -130,12 +130,15 @@ class LibrarianOrchestratorTests(unittest.TestCase):
     def test_research_candidate_registers_pending_link_only_without_ingestion(self, fetch_page, register):
         source = {"source_id": "candidate-1", "review_status": "pending", "license_status": "link_only"}
         register.return_value = source
-        fetch_page.return_value = ("Official guidance text. " * 30, "www.sba.gov")
         url = "https://www.sba.gov/counseling/plan-your-business/"
         result = librarian.research_candidate(url=url)
         self.assertEqual(result["status"], "awaiting_review")
         self.assertFalse(result["auto_ingested"])
         self.assertFalse(result["auto_approved"])
+        self.assertFalse(result["fetch_performed"])
+        self.assertFalse(result["content_stored"])
+        self.assertIsNone(result["content_excerpt"])
+        fetch_page.assert_not_called()
         self.assertEqual(result["review_status"], "pending")
         kwargs = register.call_args.kwargs
         self.assertEqual(kwargs["review_status"], "pending")
@@ -171,7 +174,7 @@ class LibrarianOrchestratorTests(unittest.TestCase):
                         "url": "https://www.irs.gov/businesses/small-businesses-self-employed"},
         })
         self.assertTrue(result["verified"])
-        self.assertEqual(result["completion_kind"], "librarian_research_candidate")
+        self.assertEqual(result["completion_kind"], "librarian_source_candidate_registered")
         self.assertFalse(result["result"]["auto_ingested"])
 
 if __name__ == "__main__":
