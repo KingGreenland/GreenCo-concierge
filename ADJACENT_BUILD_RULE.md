@@ -31,4 +31,4 @@ A build is complete only when every required adjacent artifact is present or exp
 
 ## Implementation
 
-The rule is exposed in `ai_workforce.py` as `ADJACENT_BUILD_RULE`, included in every `build_work_contract(role_id)` result and in the workforce catalog. Regression tests assert that every role contract receives the rule and retains the cost/authority prohibitions.
+The rule is exposed in `ai_workforce.py` as `ADJACENT_BUILD_RULE`, included in every `build_work_contract(role_id)` result and in the workforce catalog. Customer program plans and reviewable source-generation results also carry the same rule through `program_creation_ai.py`. Regression tests assert that worker contracts and program outputs receive the rule and retain the cost/authority prohibitions.
