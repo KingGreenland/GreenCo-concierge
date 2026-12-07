@@ -114,6 +114,25 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertFalse(report["safety"]["project_code_executed"])
         self.assertFalse(report["safety"]["matrix_changed"])
 
+    def test_internal_testing_event_ledger_is_owner_authenticated_and_read_only(self):
+        with patch.object(Handler, "authorized", return_value=False):
+            status, _, _ = self.get("/api/admin/internal-testing/events")
+        self.assertEqual(status, 401)
+
+        expected = [{"id": 1, "actor_id": "greenco-evolver", "event_type": "agent_operation"}]
+        with (
+            patch.object(Handler, "authorized", return_value=True),
+            patch.object(app.database, "database_url", return_value="postgresql://configured"),
+            patch.object(app.database, "initialize"),
+            patch("internal_test_ledger.list_events", return_value=expected) as list_events,
+        ):
+            status, _, body = self.get("/api/admin/internal-testing/events?actor_id=greenco-evolver&limit=20")
+        result = json.loads(body)
+        self.assertEqual(status, 200)
+        self.assertEqual(result["events"], expected)
+        self.assertEqual(result["access"], "read_only")
+        list_events.assert_called_once_with(actor_id="greenco-evolver", limit=20)
+
     def test_workforce_role_inventory_is_authenticated_and_read_only(self):
         with patch.object(Handler, "authorized", return_value=False):
             status, _, _ = self.get("/api/admin/coordination/workforce-roles")
