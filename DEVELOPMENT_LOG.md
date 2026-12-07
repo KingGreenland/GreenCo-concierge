@@ -192,3 +192,6 @@ At the start of future GreenCo Concierge development sessions:
 - Render remains suspended at the owner's request; no deployment, restart, database allowlist change, paid resource or external service activation was performed.
 - Exact-head CI and CodeQL results are pending. The uptime workflow may fail because the service is intentionally suspended; that does not substitute for or invalidate the code test workflow.
 - Rollback target remains the last known-good source checkpoint before this workforce workstream: `04a32abd862764e312619774f995350c1de1614f`. Revert commits in dependency order if the new workforce implementation fails validation.
+
+- Follow-up within the workforce workstream: added `ai_information_matrix_entries`; every per-worker work note and task transition now writes to the central Matrix in the same transaction. Added bounded internal Matrix retrieval, project-scoped labeling, heartbeat/lease policy constants, floor status synchronization, and Matrix/routing counts in the founder inventory.
+- Added tests for Matrix schema presence and bounded retrieval input validation. CI/CodeQL on the exact latest documentation commit are still being checked; the prior source checkpoint's regression suite passed, but it does not verify the later Matrix additions.
