@@ -51,7 +51,7 @@ class OwnerAppPwaTests(unittest.TestCase):
         ):
             self.assertIn(control, page)
         self.assertIn('request("/api/admin/advancement/reviews"', page)
-        self.assertIn("evidence_review", page)
+        self.assertIn("evidence-review", page)
 
     def test_console_posts_only_to_existing_protected_routes(self):
         page = (ROOT / "owner-console.html").read_text()
