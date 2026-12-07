@@ -1117,3 +1117,7 @@ The owner has asked that the three separately started projects be tracked as **I
 - GitHub Actions run for this branch was created but remained pending with no job records when checked. Test result is therefore **not yet verified**. Do not report pass until workflow evidence exists.
 - Deployment is still disabled. No Render runtime testing, no deployment, no live database/Matrix access, no network probes, no model calls, no sandbox execution, no production changes, and no old-Master reactivation.
 - Remaining build work: classify all discovered modules, add real synthetic contract tests for each critical subsystem, build fake adapters and cross-component scenarios, then design separately gated clone-local read-only network/Matrix diagnostics and verified isolated execution.
+
+
+- Opened draft PR #141 to the active clone development line (`fix/librarian-retrieval-observability-and-gap-gating`). It is intentionally unmerged pending CI evidence and inventory review.
+- Draft PR: https://github.com/KingGreenland/GreenCo-concierge/pull/141
