@@ -1136,3 +1136,6 @@ The owner has asked that the three separately started projects be tracked as **I
 - Commits for this implementation: `08f7a4612e89f6c4f702b6d0ab4b17f46e9424d2`, `48c490cfb7fe7548e20e7c2a4530a4116fef9412`, `c8766b44ea0db06adc6a36eaeb1e774391798bbc`, `792217fce0bc1cf76e23e1b3c6c1d83c2272ea23`, `16a5ff1034f79e41c297a0bb32befd9072d07e48`.
 - Verification: source changes are committed to the development branch. Automated test results remain unverified until GitHub Actions jobs actually execute. No Render runtime test or clone deployment was performed; live agent access is therefore not yet confirmed.
 - Next: validate CI, inspect the exact candidate diff, then continue reconciling all registered/active agent modules and build cross-component synthetic scenarios. Deployment remains separate and unauthorized.
+
+- Integration refinement: Program Evolution AI does not implement the generic `self_report()` hook used by the other specialists. The Concierge now binds the shared interface directly to the Evolver module at startup instead of routing it through that hook. Added bootstrap regression tests. This preserves the Evolver's existing lifecycle and avoids introducing a false startup error.
+- Follow-up commits: `549fbb42d674fca83c9bb6d7c85982d5ac85a5bd`, `3677e90b48f78b01c5e2bc26080659e376d9f99f`, `7e33c6354a0477bec35d1d562e91b7a9334027f2`.
