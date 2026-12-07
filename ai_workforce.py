@@ -9,6 +9,8 @@ from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from typing import Iterable
 
+from advancement_classification import advancement_policy_as_dict
+
 
 UNIVERSAL_WORKER_RULES = (
     "accept_only_typed_task_contracts",
@@ -21,6 +23,9 @@ UNIVERSAL_WORKER_RULES = (
     "write_task_notes_to_the_assigned_persistent_work_table",
     "report_completion_and_artifact_references_to_the_matrix",
     "preserve_customer_tenant_boundaries",
+    "apply_performance_earned_advancement_classification",
+    "never_treat_rank_as_permission_or_approval_escalation",
+    "require_sustained_verified_evidence_and_human_review_for_advancement",
 )
 
 # Logical floors are a proposed routing taxonomy for the nine retained roles.
@@ -139,6 +144,7 @@ def build_work_contract(role_id: str) -> dict:
         "primary_specialty": role["specialty"],
         "universal_logic": list(UNIVERSAL_WORKER_RULES),
         "specialization_logic": list(role["specialized_logic"]),
+        "advancement_classification": advancement_policy_as_dict(),
         "protected_from_worker_modification": [
             "identity", "permissions", "approval_policy", "spending_limits", "tenant_isolation"
         ],
@@ -179,5 +185,6 @@ def catalog_as_dict() -> dict:
             for role in ROLE_CATALOG
         ],
         "universal_worker_logic": list(UNIVERSAL_WORKER_RULES),
+        "advancement_classification": advancement_policy_as_dict(),
         "runtime_instances_verified": False,
     }
