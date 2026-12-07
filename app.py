@@ -159,7 +159,16 @@ class Handler(BaseHTTPRequestHandler):
                 with database.connection() as conn:
                     floors = conn.execute(
                         """
-                        SELECT f.floor_id, f.title, f.floor_status,
+                        SELECT f.floor_id, f.title, f.floor_status AS configured_floor_status,
+                               CASE
+                                   WHEN COUNT(DISTINCT w.worker_id) FILTER (
+                                       WHERE h.heartbeat_at >= NOW() - INTERVAL '120 seconds'
+                                         AND h.runtime_status IN ('active', 'idle')
+                                         AND w.lifecycle_status = 'active'
+                                   ) > 0 THEN 'active'
+                                   WHEN COUNT(DISTINCT w.worker_id) > 0 THEN 'registered'
+                                   ELSE 'planned'
+                               END AS floor_status,
                                COUNT(DISTINCT w.worker_id) AS registered_worker_count,
                                COUNT(DISTINCT w.worker_id) FILTER (
                                    WHERE h.heartbeat_at >= NOW() - INTERVAL '120 seconds'
@@ -184,9 +193,9 @@ class Handler(BaseHTTPRequestHandler):
                                w.runtime_instance_id, w.worker_version,
                                wt.id AS work_table_id, wt.table_key,
                                h.runtime_status, h.active_task_count, h.heartbeat_at,
-                               (w.lifecycle_status = 'active'
+                               COALESCE((w.lifecycle_status = 'active'
                                 AND h.heartbeat_at >= NOW() - INTERVAL '120 seconds'
-                                AND h.runtime_status IN ('active', 'idle')) AS runtime_verified
+                                AND h.runtime_status IN ('active', 'idle')), FALSE) AS runtime_verified
                         FROM ai_worker_registry w
                         LEFT JOIN ai_worker_work_tables wt ON wt.worker_id = w.worker_id
                         LEFT JOIN LATERAL (
