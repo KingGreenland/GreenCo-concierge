@@ -29,6 +29,15 @@ class AIRegistryError(ValueError):
     """Invalid AI registry data."""
 
 
+def safe_error_code(exc):
+    """Classify registry failures without logging connection strings or secret-bearing messages."""
+    if isinstance(exc, RuntimeError) and str(exc) == "DATABASE_URL is not configured":
+        return "database_url_missing"
+    if type(exc).__module__.startswith("psycopg"):
+        return "postgres_driver_failure"
+    return "registry_operation_failed"
+
+
 def _text(value, field, maximum=160, required=True):
     if value is None and not required:
         return None
@@ -284,7 +293,11 @@ def start_presence_heartbeat(ai_id, *, service_id, current_location, capabilitie
                 record_heartbeat(ai_id, note="periodic find-me presence signal", presence=presence)
             except Exception as exc:
                 # Do not claim the module is visible if the registry write failed.
-                print("AI presence heartbeat failed for " + ai_id + ": " + type(exc).__name__, flush=True)
+                print(
+                    "AI presence heartbeat failed for " + ai_id + ": "
+                    + type(exc).__name__ + " (" + safe_error_code(exc) + ")",
+                    flush=True,
+                )
             stop_event.wait(interval_seconds)
 
     thread = threading.Thread(target=pulse, name="ai-presence-" + ai_id[:40], daemon=True)
