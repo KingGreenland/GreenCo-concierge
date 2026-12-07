@@ -620,6 +620,61 @@ def _run_cycle_logic_assessment() -> dict:
     }
 
 
+def run_connection_diagnostic() -> dict:
+    """One-shot, read-only Librarian-to-Matrix connection test for the isolated dev clone."""
+    if os.environ.get("RENDER_SERVICE_ID", "").strip() != SERVICE_ID:
+        return {"status": "blocked", "stage": "service_boundary", "reason": "development_service_only"}
+    if not database.database_url():
+        return {"status": "blocked", "stage": "database_configuration", "reason": "database_not_configured"}
+
+    started = time.monotonic()
+    result = {
+        "diagnostic": "librarian_to_evolver_to_matrix_read_only",
+        "service_id": SERVICE_ID,
+        "started_at": datetime.now(timezone.utc).isoformat(),
+        "writes_performed": False,
+        "work_orders_created": False,
+        "permissions_changed": False,
+        "secrets_recorded": False,
+    }
+    try:
+        import librarian_orchestrator
+        librarian = librarian_orchestrator.draw_for_task(
+            "greenco-concierge-evolution-test",
+            "Verify the approved GreenCo knowledge retrieval path for a read-only development connection diagnostic.",
+            limit=1,
+            queue_gaps=False,
+        )
+        mode = librarian.get("retrieval_mode", "unknown")
+        if mode in {"unavailable", "unknown", "client_error"}:
+            return {**result, "status": "failed", "stage": "librarian", "reason": "librarian_retrieval_unavailable",
+                    "retrieval_mode": mode, "elapsed_ms": round((time.monotonic() - started) * 1000, 2)}
+        result["librarian"] = {
+            "status": "connected",
+            "retrieval_mode": mode,
+            "result_count": int(librarian.get("result_count", 0)),
+        }
+    except Exception as exc:
+        return {**result, "status": "failed", "stage": "librarian",
+                "error_type": type(exc).__name__, "elapsed_ms": round((time.monotonic() - started) * 1000, 2)}
+
+    try:
+        with database.connection() as conn:
+            row = conn.execute("SELECT 1 AS connection_ok").fetchone()
+            if not row or row.get("connection_ok") != 1:
+                raise RuntimeError("read_only_connection_probe_failed")
+        result["matrix"] = {"status": "connected", "read_only_probe": "SELECT 1"}
+        result["status"] = "passed"
+        result["stage"] = "complete"
+    except Exception as exc:
+        result["status"] = "failed"
+        result["stage"] = "matrix"
+        result["error_type"] = type(exc).__name__
+    result["elapsed_ms"] = round((time.monotonic() - started) * 1000, 2)
+    result["completed_at"] = datetime.now(timezone.utc).isoformat()
+    return result
+
+
 def run_cycle() -> dict:
     ensure_schema()
     cycle_id = str(uuid.uuid4())
