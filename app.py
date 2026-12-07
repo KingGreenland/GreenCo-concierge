@@ -4899,7 +4899,21 @@ if __name__ == "__main__":
         ).start()
     port = int(os.environ.get("PORT", "10000"))
     server = ThreadingHTTPServer(("0.0.0.0", port), Handler)
-    print("GreenCo Concierge v%s listening on port %s" % (VERSION, port))
+    print("GreenCo Concierge v%s listening on port %s" % (VERSION, port), flush=True)
+    _test_service = (
+        os.environ.get("RENDER_SERVICE_ID", "").strip() == "srv-dc9j8jou01pc73a9sa10"
+        or os.environ.get("RENDER_SERVICE_NAME", "").strip() == "greenco-concierge-evolution-test"
+    )
+    if _test_service and os.environ.get("GREENCO_INTERNAL_TESTING_ENABLED", "true").strip().lower() == "true":
+        try:
+            import internal_test_scheduler
+            _test_interval = int(os.environ.get("GREENCO_INTERNAL_TEST_INTERVAL_SECONDS", "21600"))
+            _test_scheduler_state = internal_test_scheduler.start_background_scheduler(
+                ROOT, interval_seconds=_test_interval, initial_delay_seconds=30,
+            )
+            print("GreenCo internal test scheduler: " + json.dumps(_test_scheduler_state), flush=True)
+        except Exception as _test_scheduler_error:
+            print("GreenCo internal test scheduler unavailable: " + type(_test_scheduler_error).__name__, flush=True)
     if os.environ.get("RENDER_SERVICE_ID", "").strip() == program_evolution_ai.SERVICE_ID:
         threading.Thread(
             target=start_evolver_connection_diagnostic_background,
