@@ -632,6 +632,7 @@ class CoordinatorWorker:
             "video": {"video_quality_analysis", "render_validation"},
             "knowledge": {"knowledge_matrix_index", "knowledge_retrieval", "research_task_intake"},
             "operations": {"master_coordination", "authority_boundaries"},
+            "engineering": {"component_contract_validation", "release_manifest_validation", "dependency_audit_evidence_review", "migration_validation_evidence_review", "health_check_evidence_review", "rollback_plan_evidence_review"},
         }
         self.minimum_adapter_capabilities = {
             "research": {"discrepancy_assessment"},
@@ -639,6 +640,7 @@ class CoordinatorWorker:
             "video": {"video_quality_analysis", "render_validation"},
             "knowledge": {"knowledge_matrix_index", "knowledge_retrieval", "research_task_intake"},
             "operations": {"master_coordination", "authority_boundaries"},
+            "engineering": {"component_contract_validation", "release_manifest_validation", "dependency_audit_evidence_review", "migration_validation_evidence_review", "health_check_evidence_review", "rollback_plan_evidence_review"},
         }
         self.adapter_capabilities = {
             domain: set(values)
@@ -925,6 +927,10 @@ def build_default_adapters() -> dict[str, Callable[[dict], dict]]:
 
     adapters["software"] = software_worker
 
+    # Integration & Deployment validates metadata and evidence only; it never deploys.
+    import integration_deployment_ai
+    adapters["engineering"] = integration_deployment_ai.handle_job
+
     # Do not claim video jobs unless the authenticated remote endpoint is configured.
     video_url = os.environ.get("GREENCO_VIDEO_WORKER_URL", "").strip()
     video_secret = os.environ.get("GREENCO_VIDEO_WORKER_SECRET", "")
@@ -940,6 +946,7 @@ def capability_report() -> dict:
         "research": ["evidence_staging", "conflict_detection", "discrepancy_assessment"],
         "knowledge": ["knowledge_matrix_index", "knowledge_retrieval", "research_task_intake"],
         "operations": ["master_coordination", "authority_boundaries"],
+        "engineering": ["component_contract_validation", "release_manifest_validation", "dependency_audit_evidence_review", "migration_validation_evidence_review", "health_check_evidence_review", "rollback_plan_evidence_review"],
         "software": ["supervised_training", "code_diagnostics", "code_repair_proposal"],
     }
     if os.environ.get("GREENCO_COORDINATOR_TRAINING_ENABLED", "").strip().lower() == "true":
