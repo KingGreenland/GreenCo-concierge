@@ -41,6 +41,8 @@ def ensure_schema():
     if not database.database_url():
         raise RuntimeError("DATABASE_URL is not configured")
     database.initialize_once()
+    import greenco_ai_registry
+    greenco_ai_registry.ensure_schema()
     with database.connection() as conn:
         conn.execute("""
             CREATE TABLE IF NOT EXISTS ai_advancement_state (
