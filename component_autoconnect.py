@@ -4,7 +4,6 @@ Secrets are never persisted or logged. Database recovery retries only the curren
 configured DATABASE_URL; it never silently switches to a different database.
 """
 import hashlib
-import importlib
 import os
 import threading
 import time
@@ -59,7 +58,7 @@ class DatabaseReconnectController:
             try:
                 conn = self.connector(url, connect_timeout=5)
                 with self._lock:
-                    self._attempts += attempt + 1
+                    self._attempts += 1
                     self._last_good_fingerprint = fingerprint
                     self._last_good_at = time.time()
                     self._last_failure = None
@@ -77,8 +76,8 @@ class DatabaseReconnectController:
         fingerprint = _endpoint_fingerprint(configured_url or "")
         with self._lock:
             return {
-                "state": "connected_previously" if self._last_good_fingerprint else
-                         ("retry_required" if self._last_failure else "not_yet_verified"),
+                "state": "retry_required" if self._last_failure else
+                         ("connected_previously" if self._last_good_fingerprint else "not_yet_verified"),
                 "configured_endpoint_matches_last_good": bool(
                     fingerprint and self._last_good_fingerprint == fingerprint
                 ),
