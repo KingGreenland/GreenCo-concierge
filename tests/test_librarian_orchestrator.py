@@ -109,5 +109,55 @@ class LibrarianOrchestratorTests(unittest.TestCase):
         self.assertEqual(index_request["idempotency_key"], "librarian-index:plan-1")
 
 
+
+    @patch.object(librarian.matrix, "register_source")
+    @patch("scripts.seed_us_business_knowledge.fetch_page")
+    def test_research_candidate_registers_pending_link_only_without_ingestion(self, fetch_page, register):
+        source = {"source_id": "candidate-1", "review_status": "pending", "license_status": "link_only"}
+        register.return_value = source
+        fetch_page.return_value = ("Official guidance text. " * 30, "www.sba.gov")
+        url = "https://www.sba.gov/counseling/plan-your-business/"
+        result = librarian.research_candidate(url=url)
+        self.assertEqual(result["status"], "awaiting_review")
+        self.assertFalse(result["auto_ingested"])
+        self.assertFalse(result["auto_approved"])
+        self.assertEqual(result["review_status"], "pending")
+        kwargs = register.call_args.kwargs
+        self.assertEqual(kwargs["review_status"], "pending")
+        self.assertEqual(kwargs["license_status"], "link_only")
+        self.assertEqual(kwargs["authority_level"], "official_guidance")
+
+    def test_research_candidate_rejects_unlisted_external_urls(self):
+        with self.assertRaises(librarian.LibrarianRequestError):
+            librarian.research_candidate(url="https://example.com/guide")
+
+    @patch.object(librarian.coordinator_work_orders, "enqueue_work_order")
+    def test_submit_research_candidate_queues_only_manifest_url(self, enqueue):
+        enqueue.return_value = {"work_order_id": "research-1", "status": "queued"}
+        url = "https://www.irs.gov/businesses/small-businesses-self-employed"
+        result = librarian.submit_research_candidate(url=url)
+        self.assertEqual(result["status"], "queued")
+        order = enqueue.call_args.kwargs
+        self.assertEqual(order["payload"]["operation"], "research_candidate")
+        self.assertFalse(order["requires_approval"])
+        with self.assertRaises(librarian.LibrarianRequestError):
+            librarian.submit_research_candidate(url="https://example.com/guide")
+
+    @patch.object(librarian, "research_candidate")
+    def test_worker_research_candidate_returns_review_only_evidence(self, research):
+        research.return_value = {
+            "status": "awaiting_review", "source_id": "candidate-2",
+            "auto_ingested": False, "auto_approved": False,
+        }
+        adapter = librarian.build_worker_adapter()
+        result = adapter({
+            "work_order_id": "work-2",
+            "payload": {"operation": "research_candidate",
+                        "url": "https://www.irs.gov/businesses/small-businesses-self-employed"},
+        })
+        self.assertTrue(result["verified"])
+        self.assertEqual(result["completion_kind"], "librarian_research_candidate")
+        self.assertFalse(result["result"]["auto_ingested"])
+
 if __name__ == "__main__":
     unittest.main()
