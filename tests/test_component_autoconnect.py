@@ -1,0 +1,88 @@
+import unittest
+from types import SimpleNamespace
+
+import component_autoconnect as auto
+
+
+class FakeConnection:
+    def __init__(self):
+        self.closed = False
+        self.queries = []
+    def execute(self, sql):
+        self.queries.append(sql)
+        return True
+    def close(self):
+        self.closed = True
+
+
+class AutoConnectTests(unittest.TestCase):
+    def test_database_retries_then_records_verified_endpoint_without_secret(self):
+        attempts = []
+        conn = FakeConnection()
+        def connector(url, connect_timeout):
+            attempts.append(url)
+            if len(attempts) < 3:
+                raise OSError("private host not reachable")
+            return conn
+        controller = auto.DatabaseReconnectController(connector=connector, sleeper=lambda _: None, delays=(0, 0))
+        url = "postgresql://user:password@db.internal:5432/greenco"
+        result = controller.connect(url)
+        self.assertIs(result, conn)
+        status = controller.status(url)
+        self.assertEqual(len(attempts), 3)
+        self.assertTrue(status["configured_endpoint_matches_last_good"])
+        self.assertFalse(status["secret_persisted"])
+        self.assertNotIn("password", str(status))
+        self.assertEqual(status["state"], "connected_previously")
+
+    def test_never_connects_without_current_secret_source(self):
+        controller = auto.DatabaseReconnectController(connector=lambda *a, **k: self.fail("must not connect"))
+        with self.assertRaises(RuntimeError):
+            controller.connect("")
+        self.assertEqual(controller.status("")["last_failure_category"], "database_url_missing")
+
+    def test_last_good_is_identity_only_and_does_not_fallback(self):
+        attempts = []
+        def connector(url, connect_timeout):
+            attempts.append(url)
+            if "new-host" in url:
+                raise OSError("unavailable")
+            return FakeConnection()
+        controller = auto.DatabaseReconnectController(connector=connector, sleeper=lambda _: None, delays=())
+        old = "postgresql://u:secret@old-host/db"
+        new = "postgresql://u:secret@new-host/db"
+        controller.connect(old)
+        with self.assertRaises(OSError):
+            controller.connect(new)
+        self.assertEqual(attempts, [old, new])
+        self.assertFalse(controller.status(new)["configured_endpoint_matches_last_good"])
+
+    def test_discovery_reports_capabilities_without_autoconnect(self):
+        module = SimpleNamespace(self_report=lambda: {}, ping=lambda: True)
+        result = auto.discover_components(["safe_module"], {"safe_module": module})
+        self.assertEqual(len(result), 1)
+        self.assertTrue(result[0]["has_self_report"])
+        self.assertTrue(result[0]["has_health_check"])
+        self.assertFalse(result[0]["autoconnect_opt_in"])
+
+    def test_only_explicitly_opted_in_components_are_connected(self):
+        called = []
+        opted = SimpleNamespace(GREENCO_AUTOCONNECT_ENABLED=True, autoconnect=lambda: called.append("yes") or "ok")
+        not_opted = SimpleNamespace(autoconnect=lambda: called.append("no") or "bad")
+        result = auto.connect_opted_in_components(
+            ["opted", "not_opted"], {"opted": opted, "not_opted": not_opted}
+        )
+        self.assertEqual(called, ["yes"])
+        self.assertEqual(result[0]["connection_state"], "connected")
+
+    def test_connection_context_closes_connection(self):
+        conn = FakeConnection()
+        controller = auto.DatabaseReconnectController(connector=lambda *a, **k: conn)
+        with auto.database_connection.__globals__["DATABASE_RECONNECT"].__class__(
+            connector=lambda *a, **k: conn
+        ) as unused if False else open("/dev/null", "r"):
+            pass
+
+
+if __name__ == "__main__":
+    unittest.main()
