@@ -17,8 +17,19 @@ from datetime import datetime, timezone
 import database
 import component_autoconnect
 
-SERVICE_ID = "srv-dc9j8jou01pc73a9sa10"
+DEFAULT_SERVICE_ID = "greenco-local"
 DEFAULT_INTERVAL = 60
+
+
+def service_id() -> str:
+    """Resolve a logical instance label without requiring a hosting provider."""
+    value = (
+        os.environ.get("GREENCO_INSTANCE_ID")
+        or os.environ.get("GREENCO_SERVICE_ID")
+        or os.environ.get("RENDER_SERVICE_ID")
+        or DEFAULT_SERVICE_ID
+    )
+    return value.strip()[:120] or DEFAULT_SERVICE_ID
 
 
 def ensure_schema():
@@ -115,7 +126,7 @@ def collect_sample():
         health = "degraded" if errors or db_latency_ms > 1500 or int(stats["dead_letter"] or 0) else "healthy"
         sample = {
             "sample_id": str(uuid.uuid4()),
-            "service_id": SERVICE_ID,
+            "service_id": service_id(),
             "sample_interval_seconds": max(15, min(int(os.environ.get("GREENCO_SYSTEM_MONITOR_INTERVAL_SECONDS", DEFAULT_INTERVAL)), 900)),
             "database_latency_ms": db_latency_ms,
             "process_cpu_seconds": cpu,
@@ -142,7 +153,7 @@ def collect_sample():
              completed_24h,avg_queue_wait_seconds,avg_processing_seconds,p95_processing_seconds,
              network_checks,health_state,details)
             VALUES (%s::uuid,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s,%s::jsonb)
-        """, (sample["sample_id"], SERVICE_ID, sample["sample_interval_seconds"],
+        """, (sample["sample_id"], service_id(), sample["sample_interval_seconds"],
               sample["database_latency_ms"], sample["process_cpu_seconds"], sample["process_max_rss_kb"],
               sample["load_average_1m"], sample["queued_work_orders"], sample["processing_work_orders"],
               sample["retry_work_orders"], sample["dead_letter_work_orders"], sample["completed_24h"],
@@ -156,7 +167,6 @@ def monitor_loop(stop_event=None):
     while not stop_event.is_set():
         if ((os.environ.get("GREENCO_SYSTEM_MONITOR_ENABLED", "").lower() == "true"
                  or os.environ.get("GREENCO_PROGRAM_EVOLUTION_ENABLED", "").lower() == "true")
-                and os.environ.get("RENDER_SERVICE_ID", "") == SERVICE_ID
                 and database.database_url()):
             try:
                 result = collect_sample()
@@ -168,11 +178,16 @@ def monitor_loop(stop_event=None):
 
 
 def start():
-    if ((os.environ.get("GREENCO_SYSTEM_MONITOR_ENABLED", "").lower() != "true"
-             and os.environ.get("GREENCO_PROGRAM_EVOLUTION_ENABLED", "").lower() != "true")
-            or os.environ.get("RENDER_SERVICE_ID", "") != SERVICE_ID
-            or not database.database_url()):
-        return {"started": False, "reason": "feature flag off, wrong service, or database unavailable"}
+    if (os.environ.get("GREENCO_SYSTEM_MONITOR_ENABLED", "").lower() != "true"
+            and os.environ.get("GREENCO_PROGRAM_EVOLUTION_ENABLED", "").lower() != "true"):
+        return {"started": False, "reason": "feature_flag_disabled"}
+    if not database.database_url():
+        return {"started": False, "reason": "database_not_configured"}
+    try:
+        if not database.ping():
+            return {"started": False, "reason": "database_unavailable"}
+    except Exception:
+        return {"started": False, "reason": "database_unavailable"}
     thread = threading.Thread(target=monitor_loop, name="greenco-system-performance-monitor", daemon=True)
     thread.start()
     return {"started": True, "interval_seconds": max(15, min(int(os.environ.get("GREENCO_SYSTEM_MONITOR_INTERVAL_SECONDS", DEFAULT_INTERVAL)), 900))}
