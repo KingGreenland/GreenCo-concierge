@@ -39,8 +39,25 @@ A clean malware scan does not mean the information is accurate. Quality review c
 
 No automated score may certify truth. High-impact engineering, medical, legal, safety, and financial claims require qualified human review.
 
-## Current implementation boundary
-`greenco_librarian_admission.py` implements fail-closed staged-file checks that require an injected scanner, a conservative information-quality screen, and a final human-approval decision. It does not download files, implement antivirus signatures, extract archives, sandbox parsers, or wire itself into every existing acquisition adapter. Those deployment integrations remain disabled until implemented and verified. The existing Matrix `ingest_document` API independently requires an approved source and an approved-storage/public-domain/internal license; this gate must be called by every future external acquisition adapter before that API is invoked.
+## Current implementation boundary — 2026-12-07
+
+Implemented in the internal development branch:
+- `greenco_librarian_admission.py` performs bounded no-follow reads of supported staged text files, passes the exact immutable bytes to an injected scanner, fails closed when the scanner or version is missing or the scan errors, and binds the security hash to the exact content reviewed.
+- Information assessment validates publisher, canonical HTTPS source, publication date, citations, authority class, rights status, content limits, and instruction-like text as untrusted evidence.
+- Final admission requires matching security/quality hashes and traceable human approval metadata.
+- `greenco_knowledge_matrix.ingest_document` independently rejects external content unless the source has matching stored admission evidence and a storage-permitting license. Retrieval excludes unapproved and link-only sources.
+- `approve_source` and `reject_source` persist reviewer decisions and audit records.
+- First-party repository indexing uses bounded no-follow reads and content hashes. Catalog scanning also rejects symlinks and bounds file reads.
+- Bootstrap, maintenance, and research workers are gated by explicit owner-controlled flags and no longer require a Render service ID.
+
+Still not implemented or enabled:
+- A maintained antivirus engine/signature database and production scanner adapter. Tests use a synthetic callback only; this proves gate behavior, not antivirus protection.
+- A pinned-IP, DNS-rebinding-resistant, redirect-revalidating Connection Checker fetch adapter.
+- Durable quarantine object storage and isolated no-network parsing/sandboxing for PDF, Office, archives, OCR, and other non-text formats.
+- End-to-end external acquisition from source registration through fetch, scan, rights review, human approval, ingestion, and retrieval.
+- Live database operation or real corpus population. These require an enabled internal environment and actual runtime evidence.
+
+External acquisition is deliberately metadata-only and disabled until those missing security components are integrated and independently tested. The legacy direct `urllib` source-fetch path is disabled. No Render deployment is needed or assumed.
 
 ## Acceptance tests
 Run:
