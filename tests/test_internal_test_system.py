@@ -34,6 +34,15 @@ class InternalTestSystemTests(unittest.TestCase):
         self.assertIn("protected_read_only", approved["allowed_modes"])
         self.assertFalse(approved["execution_authorized"])
 
+    def test_network_probe_requires_owner_and_verified_clone(self):
+        component = "network_monitor"
+        self.assertNotIn("network_probe", testing.plan_test_modes(component)["allowed_modes"])
+        approved = testing.plan_test_modes(
+            component, owner_approved=True, protected_environment_confirmed=True,
+        )
+        self.assertIn("network_probe", approved["allowed_modes"])
+        self.assertFalse(approved["execution_authorized"])
+
     def test_sandbox_execution_requires_approval_and_isolation(self):
         denied = testing.plan_test_modes("sandbox_gate", owner_approved=True)
         permitted_for_review = testing.plan_test_modes(
