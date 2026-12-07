@@ -47,12 +47,12 @@
 
 ### P0 — production reliability
 
-1. Resolve why Render automatic deployment has not picked up the latest `main` commits. Verify the repository connection/webhook and then confirm the exact new commit is live. Do not manually trigger a deployment while auto-deploy is enabled unless the configuration changes or the owner authorizes the action.
-2. Set Render's health-check path to `/health`.
-3. Verify live responses for `/`, `/health`, `/api/status`, `/products`, `/terms`, `/privacy`, `/ip-clearance` and unauthenticated admin endpoints.
-4. Verify the app-to-Postgres connection from inside the service.
-5. Configure tested backups, restore procedure and migration plan before 2027-01-01.
-6. Add monitoring, error review and rollback procedure.
+1. Keep the current user-requested suspension in place. When production is deliberately resumed, verify automatic deployment of the exact intended commit and confirm the live deployment SHA.
+2. Set Render's health-check path to `/health` before resuming public traffic.
+3. After resumption, verify live responses for `/`, `/health`, `/api/status`, `/products`, `/terms`, `/privacy`, `/ip-clearance` and unauthenticated admin endpoints.
+4. After resumption, verify app-to-Postgres connectivity and apply the tested workforce schema migration using a controlled backup/rollback plan.
+5. Configure tested backups, restore procedure and durable database plan before 2027-01-01.
+6. Enable the public uptime monitor only after the service is expected to be online; then review latency, errors and rollback signals.
 
 ### P1 — security, privacy and IP protection
 
@@ -317,3 +317,10 @@ The next verification gate is exact-head CI and CodeQL, followed by a controlled
 - Added a CI HTTP concurrency test that sends 60 `/health` requests through 12 concurrent clients to the local threaded test server. All 60 returned HTTP 200 on exact commit `99cc7a5dd1221b651ee72c3f508c558fbb790466`.
 - That exact commit passed **151 tests** with the PostgreSQL 16 CI service and passed CodeQL. This is synthetic local load testing only; Render has not been load-tested because the production service remains suspended.
 - Created `READY_FOR_ACTION.md` with nine empty reserve slots and explicit evidence requirements. It records zero verified production workers and zero assigned reserve instances.
+### Workforce reliability follow-up — December 7
+
+- Added audited worker lifecycle transitions. Workers can be parked only after assigned/running tasks drain; standby reactivation returns the worker to `registered`, clears the old runtime ID and still requires a fresh identified heartbeat before routing. Disabled workers cannot be reactivated through this path.
+- Serialized task assignment on the worker registry row and rechecked heartbeat freshness and active queue count after acquiring the lock. This closes the concurrent-routing race that could otherwise exceed the per-worker cap.
+- Added heartbeat-history pruning to retain the newest 100 records per worker.
+- Added integration tests for safe park/reactivation, task-drain enforcement, 6-way concurrent routing capped at 3 assignments, and heartbeat retention. The integration suite now truncates only its ephemeral CI workforce tables between cases to avoid cross-test contamination.
+- Exact commit `a16d53abe33b4faee23e392349ca792efabbfa4b` passed **154 tests** against PostgreSQL 16; exact-head CodeQL passed. The live uptime monitor was gated to skip while Render remains intentionally suspended.
