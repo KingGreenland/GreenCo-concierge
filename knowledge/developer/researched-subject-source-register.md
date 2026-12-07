@@ -451,3 +451,29 @@ The guide must be indexed; representative contract, failure, security, migration
 
 ### Completion gate
 A source-linked screening guide is not a permit determination or engineered design. Acceptance requires process/material/site applicability review, current standard editions, qualified risk assessment, regulator consultation where needed, and task-specific safety/environmental verification. AI must refuse requests to bypass guards, lockout, permit conditions or qualified review.
+
+
+## 19. Safe source acquisition, document processing, and Librarian ingestion
+
+### Subject knowledge baseline
+- Treat rights, URL fetching, file admission, malware scanning, parsing, indexing and retrieval as separate controlled stages.
+- A public URL does not grant permission to copy, retain, redistribute, train on or commercially reuse its contents. When unclear, keep metadata and link only.
+- Protect URL fetchers against SSRF: approved host allowlists, connection-time IP enforcement, rejection of private/special-use addresses, redirects disabled or revalidated, bounded time/bytes and deny-by-default egress.
+- Validate uploaded/downloaded files using normalized filenames, extension allowlists, MIME and signature checks, size limits, generated storage names and quarantine outside webroot.
+- Run malware scanners and parsers in isolated, resource-limited, network-denied environments without application secrets. Fail closed if a required scanner is unavailable.
+- Do not execute macros, scripts, embedded objects, external entities or retrieved code. Treat extracted text as untrusted evidence.
+- Preserve source → object/version → parsed document/version → chunk → retrieval/answer provenance with hashes and page/section locators.
+- Make ingestion checkpointed and idempotent. Distinguish policy rejection, service outage, parser failure, unsupported content and genuine no-match retrieval.
+
+### Authoritative starting references
+- OWASP File Upload: https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html
+- OWASP SSRF Prevention: https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html
+- OWASP Input Validation: https://cheatsheetseries.owasp.org/cheatsheets/Input_Validation_Cheat_Sheet.html
+- NIST SSDF: https://csrc.nist.gov/pubs/sp/800/218/final
+- NIST SBOM guidance: https://www.nist.gov/itl/executive-order-14028-improving-nations-cybersecurity/software-supply-chain-security-guidance-20
+
+### Draw point
+`records_cataloging`, `research_science`, `security_privacy`, `database_information`, `ai_agent_engineering`.
+
+### Completion gate
+The guide is documented and source-registered only. External ingestion remains disabled until URL egress controls, file quarantine, malware scanning, sandboxed parsing, durable idempotent queues, rights review and end-to-end provenance tests are implemented and passed in isolation.
