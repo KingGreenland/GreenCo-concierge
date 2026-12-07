@@ -46,7 +46,7 @@ These are separate gates. A source list is not a full knowledge package; a docum
 
 ## Source register
 
-The external-source metadata manifest contained 53 official references at the 2026-12-05 checkpoint. On 2026-12-07, four database/security references were added, bringing the manifest to 65 records across programming, AI, web standards, security, databases, networking, operations, business, law/IP, science, manufacturing, safety, and environment.
+The external-source metadata manifest contained 53 official references at the 2026-12-05 checkpoint. On 2026-12-07, four database/security references were added, bringing the manifest to 69 records across programming, AI, web standards, security, databases, networking, operations, business, law/IP, science, manufacturing, safety, and environment.
 
 All external entries are deliberately marked:
 - `license_status=link_only`
@@ -148,3 +148,10 @@ Added two internal guides directly under `knowledge/developer` so the current no
 - `industrial-robotics-safety-and-environmental-compliance.md`: robot-cell risk assessment, safeguarding, hazardous energy, standards scope, Pennsylvania residual-waste permitting, federal environmental interfaces, process controls and project gates.
 
 Eight new authoritative references were registered (manifest count 57 → 65); all remain metadata-only, link-only, pending rights review, and `content_stored=false`. The guides are repository content, not proof of live indexing, regulatory applicability, engineered design or agent task acceptance.
+
+
+## Safe source acquisition and Librarian ingestion — 2026-12-07
+
+Added `safe-source-acquisition-and-librarian-ingestion.md` covering rights admission, SSRF-resistant fetching, file quarantine, content validation, isolated parsing, provenance/versioning, idempotent indexing, prompt-injection boundaries and acceptance cases.
+
+Four OWASP/NIST references were registered (manifest count 65 → 69). All remain link-only, rights-pending metadata with `content_stored=false`. The guide explicitly records that external fetching, malware scanning, document extraction and durable ingestion are not confirmed operational and must remain disabled until implementation and isolated acceptance.
