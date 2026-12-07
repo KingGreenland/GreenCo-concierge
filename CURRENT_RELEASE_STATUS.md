@@ -33,7 +33,7 @@
 
 - GitHub Actions run `47723433198` on exact commit `a16d53abe33b4faee23e392349ca792efabbfa4b` completed successfully: **154 tests passed** against an ephemeral PostgreSQL 16 service.
 - Exact-head CodeQL run `47723433183` completed successfully.
-- Follow-up exact commit `d8fee2b0bc9c147623598229bd2fc8d8a3a2bffe` passed **155 tests** against PostgreSQL 16 and CodeQL run `47723945677` passed. This includes the founder inventory exposing each worker's persisted logic contract and the CI check that restores an additive `work_contract` column on an existing worker registry.
+- Follow-up exact commit `b58dba25b2abc6eaa3c8e97cabddb64b98b5493a` passed **156 tests** against PostgreSQL 16; exact-head CodeQL run `47724211884` passed. It adds blocked-task requeue and proves a worker cannot enter standby while blocked work remains assigned; requeueing records a routing event and Matrix note.
 - Coverage includes full schema initialization/idempotency, all seven logical floors and nine specialist role definitions, universal plus specialization work contracts, individual worker work tables, worker notes and central Matrix entries, heartbeat freshness and bounded heartbeat history, task leases and recovery, safe standby/reactivation lifecycle transitions, concurrent task routing capped at three tasks per worker, founder-only floor inventory, and 60 local health requests across 12 concurrent HTTP clients.
 - The PostgreSQL database used by CI is temporary and isolated. It does not migrate Render or create production worker instances.
 
