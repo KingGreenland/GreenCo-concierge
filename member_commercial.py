@@ -372,9 +372,28 @@ def record_commercial_event(member_id, idempotency_key, event_type, source_type,
             event_id = row["event_id"]
         else:
             existing = conn.execute("""
-                SELECT event_id::text AS event_id FROM member_commercial_events
+                SELECT event_id::text AS event_id, event_type, source_type, source_ref,
+                       license_id::text AS license_id, gross_amount_minor,
+                       commission_base_minor, currency, metadata
+                FROM member_commercial_events
                 WHERE member_id=%s::uuid AND idempotency_key=%s
             """, (str(member_id), idempotency_key)).fetchone()
+            if not existing:
+                raise CommercialAccessError("The existing idempotency record could not be verified.")
+            same_event = (
+                existing["event_type"] == event_type
+                and existing["source_type"] == source_type
+                and existing["source_ref"] == source_ref
+                and existing["license_id"] == license_id
+                and int(existing["gross_amount_minor"]) == gross
+                and int(existing["commission_base_minor"]) == base
+                and (existing["currency"] or None) == currency
+                and (existing["metadata"] or {}) == safe_metadata
+            )
+            if not same_event:
+                raise CommercialAccessError(
+                    "This idempotency key is already associated with different commercial event data."
+                )
             event_id = existing["event_id"]
     if created:
         try:
