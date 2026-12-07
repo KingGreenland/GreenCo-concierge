@@ -18,7 +18,7 @@ from datetime import datetime, timezone
 import database
 
 AI_ID = "greenco-program-evolution-ai"
-SERVICE_ID = "srv-dc9j8jou01pc73a9sa10"
+SERVICE_ID = (os.environ.get("GREENCO_INSTANCE_ID") or os.environ.get("GREENCO_SERVICE_ID") or "greenco-local").strip()[:120] or "greenco-local"
 DEFAULT_INTERVAL = 300
 MAX_REPORT_ROWS = 200
 
@@ -62,7 +62,6 @@ def _sandbox_readiness_status() -> dict:
 def _enabled() -> bool:
     return (
         os.environ.get("GREENCO_PROGRAM_EVOLUTION_ENABLED", "").strip().lower() == "true"
-        and os.environ.get("RENDER_SERVICE_ID", "").strip() == SERVICE_ID
         and bool(database.database_url())
     )
 
@@ -698,8 +697,8 @@ def _run_cycle_logic_assessment() -> dict:
 
 def run_connection_diagnostic() -> dict:
     """One-shot, read-only Librarian PostgreSQL retrieval followed by a Matrix probe."""
-    if os.environ.get("RENDER_SERVICE_ID", "").strip() != SERVICE_ID:
-        return {"status": "blocked", "stage": "service_boundary", "reason": "development_service_only"}
+    if os.environ.get("GREENCO_PROGRAM_EVOLUTION_ENABLED", "").strip().lower() != "true":
+        return {"status": "blocked", "stage": "feature_flag", "reason": "program_evolution_disabled"}
     if not database.database_url():
         return {"status": "blocked", "stage": "database_configuration", "reason": "database_not_configured"}
 
