@@ -149,5 +149,67 @@ class ProgramEvolutionAITests(unittest.TestCase):
         self.assertEqual(result["stage"], "librarian_postgres")
         connection.assert_not_called()
 
+
+    def test_evolver_rejects_new_product_creation_scope(self):
+        import evolver_training as training
+        result = training.assess_improvement_discipline({
+            "scope": "new_product_creation",
+            "target_component": "new_app",
+            "objective": "Create a new app",
+        })
+        self.assertEqual(result["status"], "blocked")
+        self.assertFalse(result["authority_granted"])
+
+    def test_evolver_accepts_only_validated_specialists(self):
+        import evolver_training as training
+        registry = [
+            {"ai_id": "fix-coding-ai", "status": "active",
+             "validation_passed": False, "validated_capabilities": ["software_diagnostics"]},
+            {"ai_id": "ready-reviewer", "status": "ready",
+             "validation_passed": True, "verified_at": "2026-12-07T00:00:00Z",
+             "validated_capabilities": ["software_diagnostics"]},
+        ]
+        result = training.select_ready_specialists(registry, "software_diagnostics")
+        self.assertEqual([x["ai_id"] for x in result["specialists"]], ["ready-reviewer"])
+
+    def test_evolver_research_brief_flags_conflicting_claims_and_rejects_unlocated_sources(self):
+        import evolver_training as training
+        result = training.build_research_brief({
+            "objective": "Improve retrieval reliability",
+            "sources": [
+                {"source_id": "a", "source_type": "official_primary", "url": "https://example.org/a",
+                 "supports": ["connection pooling is enabled"]},
+                {"source_id": "b", "source_type": "peer_reviewed", "document_id": "paper-2",
+                 "contradicts": ["connection pooling is enabled"]},
+                {"source_id": "c", "source_type": "unknown", "supports": ["unverified claim"]},
+            ],
+        })
+        self.assertEqual(len(result["accepted_sources"]), 2)
+        self.assertEqual(len(result["rejected_sources"]), 1)
+        self.assertTrue(result["conflicts_require_review"])
+        self.assertFalse(result["upgrade_execution_authorized"])
+
+    def test_evolver_upgrade_blueprint_requires_baseline_and_measurable_tests(self):
+        import evolver_training as training
+        blocked = training.build_upgrade_blueprint(
+            target_component="knowledge_retrieval",
+            objective="Reduce retrieval latency without reducing accuracy",
+            current_baseline={},
+            proposed_measurements=[],
+        )
+        self.assertEqual(blocked["status"], "blocked")
+        self.assertIn("measured_current_baseline_required", blocked["blockers"])
+        ready = training.build_upgrade_blueprint(
+            target_component="knowledge_retrieval",
+            objective="Reduce retrieval latency without reducing accuracy",
+            current_baseline={"p95_latency_ms": 420, "relevance_score": 0.91},
+            proposed_measurements=[{"metric": "p95_latency_ms", "target": "<=350",
+                                    "verification_method": "fixed retrieval benchmark"}],
+        )
+        self.assertEqual(ready["status"], "blueprint_ready_for_review")
+        self.assertFalse(ready["source_edits"])
+        self.assertFalse(ready["deployment"])
+        self.assertTrue(ready["rollback_required"])
+
 if __name__ == "__main__":
     unittest.main()
