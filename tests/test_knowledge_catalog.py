@@ -74,6 +74,37 @@ class KnowledgeCatalogTests(unittest.TestCase):
         with self.assertRaises(matrix.KnowledgeMatrixError):
             matrix.build_worker_adapter()({"work_order_id": "bad", "payload": {"operation": "delete_all_files"}})
 
+    def test_safe_catalog_fingerprint_rejects_symlinks(self):
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "target.txt"
+            target.write_text("safe catalog fixture")
+            link = Path(tmp) / "link.txt"
+            try:
+                link.symlink_to(target)
+            except (OSError, NotImplementedError):
+                self.skipTest("Symlinks are unavailable in this test environment.")
+            with self.assertRaisesRegex(ValueError, "file_unavailable_or_unsafe"):
+                catalog._safe_file_fingerprint(link)
+
+    def test_safe_catalog_fingerprint_enforces_size_limit_and_hashes_content(self):
+        import hashlib
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "guide.md"
+            raw = b"GreenCo catalog safe fingerprint"
+            path.write_bytes(raw)
+            digest, size, modified = catalog._safe_file_fingerprint(path)
+            self.assertEqual(digest, hashlib.sha256(raw).hexdigest())
+            self.assertEqual(size, len(raw))
+            self.assertGreater(modified, 0)
+            with self.assertRaisesRegex(ValueError, "file_unavailable_or_unsafe"):
+                catalog._safe_file_fingerprint(path, max_bytes=2)
+
     def test_maintenance_is_explicitly_non_destructive(self):
         self.assertIn("never deletes", catalog.__doc__.lower())
 
