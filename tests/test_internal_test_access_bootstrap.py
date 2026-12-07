@@ -45,6 +45,15 @@ class SharedTestAccessBootstrapTests(unittest.TestCase):
         self.assertIn('setattr(module, "internal_test_access", internal_test_access)', source)
         self.assertIn("_bind_shared_internal_test_access()", source)
 
+    def test_greenCo_scheduler_starts_only_after_http_listener_binds(self):
+        source = (Path(__file__).resolve().parents[1] / "app.py").read_text(encoding="utf-8")
+        self.assertIn("internal_test_scheduler.start_background_scheduler(", source)
+        self.assertLess(
+            source.index('server = ThreadingHTTPServer(("0.0.0.0", port), Handler)'),
+            source.index("internal_test_scheduler.start_background_scheduler("),
+        )
+        self.assertIn('"GREENCO_INTERNAL_TESTING_ENABLED", "true"', source)
+
     def test_active_agent_registry_advertises_shared_test_access(self):
         capabilities = greenco_ai_registry._runtime_capabilities(
             ["user_conversation"], "available"
