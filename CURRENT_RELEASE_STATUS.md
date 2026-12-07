@@ -300,3 +300,10 @@ The next verification gate is exact-head CI and CodeQL, followed by a controlled
 - Added `ai_information_matrix_entries` as the central knowledge/reporting table. Each worker note is stored in its own work table and linked to a Matrix entry in the same transaction; task state transitions also create worker notes and Matrix entries.
 - Added bounded internal Matrix retrieval by project, worker, and entry type. Project-scoped entries are labeled separately from internal entries. The founder inventory now reports Matrix and routing-event counts.
 - This is source/schema functionality only. No database migration or live Matrix/Librarian retrieval has been verified because Render remains suspended.
+### December 7 CI verification
+
+- The revised GitHub Actions workflow now runs all root and package tests against an ephemeral PostgreSQL 16 service.
+- Exact commit `88f3d698215d2c31b002b425726ff4c9cff6c741` passed all **150 regression and integration tests**. The PostgreSQL integration checks successfully initialized the complete schema twice, registered a worker with its universal and specialization contract, created its individual work table, recorded heartbeats, routed tasks, enforced standby/concurrency limits, recovered an expired lease, and verified worker-note-to-Matrix reporting.
+- The founder-only AI floor inventory route was also exercised against that test database and returned all seven logical floors successfully.
+- This proves the source and schema work in the isolated CI database, not in Render. Render is still suspended, its database has not been migrated, and no production worker has been registered or launched.
+- Exact-head CodeQL was still in progress when recorded.
