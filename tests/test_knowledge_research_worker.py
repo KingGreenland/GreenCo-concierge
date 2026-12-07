@@ -113,6 +113,40 @@ class ResearchWorkerTests(unittest.TestCase):
         self.assertEqual(result, {"processed": False, "reason": "queue_empty"})
 
 
+    def test_worker_activation_is_platform_independent_and_feature_flagged(self):
+        import os
+
+        class FakeThread:
+            def __init__(self, **kwargs):
+                self.kwargs = kwargs
+                self.started = False
+
+            def start(self):
+                self.started = True
+
+            def is_alive(self):
+                return self.started
+
+            def join(self, timeout=None):
+                return None
+
+        with patch.dict(os.environ, {"GREENCO_KNOWLEDGE_RESEARCH_WORKER_ENABLED": "true"}, clear=True):
+            with (
+                patch.object(worker.database, "database_url", return_value="postgresql://configured"),
+                patch.object(worker.threading, "Thread", FakeThread),
+            ):
+                result = worker.start()
+                self.assertTrue(result["started"])
+                self.assertNotIn("RENDER_SERVICE_ID", os.environ)
+                worker.stop()
+        worker._worker_thread = None
+
+    def test_worker_remains_disabled_without_explicit_feature_flag(self):
+        import os
+        with patch.dict(os.environ, {}, clear=True):
+            with patch.object(worker.database, "database_url", return_value="postgresql://configured"):
+                self.assertEqual(worker.start(), {"started": False, "reason": "feature_flag_disabled"})
+
     def test_librarian_adapter_exposes_queue_triage_operation(self):
         import greenco_knowledge_matrix as knowledge_matrix
         with patch(
