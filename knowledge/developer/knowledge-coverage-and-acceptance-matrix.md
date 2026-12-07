@@ -30,7 +30,7 @@ These are separate gates. A source list is not a full knowledge package; a docum
 | Secure website/API creation | `secure-web-design-and-modern-ui.md`; `web-api-security.md` | Documented |
 | System administration and web-server administration | `systems-and-web-server-administration.md`; `deployment-and-operations.md` | Documented |
 | Networking, IP configuration, DNS, DHCP, routing, firewalls | `networking-ip-configuration-and-operations.md` | Documented |
-| Database design, PostgreSQL, transactions, indexes, backup | `database-matrix-and-retrieval-performance.md`; `data-and-persistence.md` | Documented; first indexing smoke test passed |
+| Database design, PostgreSQL, transactions, indexes, backup | `database-matrix-and-retrieval-performance.md`; `database-matrix-operations-and-retrieval-quality.md`; `data-and-persistence.md` | Documented; latest operations playbook requires indexing and section-specific acceptance |
 | Knowledge matrix, taxonomy, source registry, search, maintenance | `database-matrix-and-retrieval-performance.md`; `knowledge-coverage-and-acceptance-matrix.md` | Documented; initial 20-domain/80-category taxonomy active |
 | Business management, administration, projects, vendors | `business-management-administration-and-controls.md` | Documented |
 | Accounting, ledger, budgeting, audit, payment reconciliation | `accounting-ledger-budgeting-and-revenue-controls.md` | Documented |
@@ -46,7 +46,7 @@ These are separate gates. A source list is not a full knowledge package; a docum
 
 ## Source register
 
-The external-source metadata manifest currently contains 47 official references across programming, AI, web standards, security, databases, networking, operations, business, law/IP, science, manufacturing, safety, and environment.
+The external-source metadata manifest contained 53 official references at the 2026-12-05 checkpoint. On 2026-12-07, four database/security references were added, bringing the manifest to 57 records across programming, AI, web standards, security, databases, networking, operations, business, law/IP, science, manufacturing, safety, and environment.
 
 All external entries are deliberately marked:
 - `license_status=link_only`
@@ -124,3 +124,18 @@ No paid service, plan upgrade, purchase, legal filing, customer charge, or produ
 The taxonomy seed now defines two domain-specific subcategory lanes under each of the 80 starter categories: 160 active subcategory nodes across the 20 domains. The first lane emphasizes concepts, standards, and design foundations; the second emphasizes implementation, verification, operations, and lifecycle practice, with wording tailored to each domain.
 
 These are navigational starter nodes, not proof that every subject has been fully researched. New categories and subcategories discovered from documents remain proposed until reviewed. Bootstrap reporting now exposes domain, category, and subcategory counts separately.
+
+
+## Database and Matrix operations section — 2026-12-07
+
+Added `database-matrix-operations-and-retrieval-quality.md` as a curated operational playbook. It covers Matrix entities and lineage, source quality and rights, PostgreSQL schema/change safety, lexical retrieval, queue concurrency and dead-letter handling, Librarian outage-vs-empty semantics, maintenance and duplicate review, logging/security, backup restoration, and GreenCo-specific diagnostics.
+
+Four source metadata records were added:
+- OWASP Database Security Cheat Sheet
+- OWASP Logging Cheat Sheet
+- OWASP Secrets Management Cheat Sheet
+- NIST SP 800-209 Revision 1 initial public draft (explicitly marked draft, not final)
+
+All four remain metadata-only, link-only, pending rights review, and `content_stored=false`. No external source body was copied into the repository.
+
+**Section status:** Documented and source-registered. Not yet confirmed indexed in the live Matrix and not yet passed the full section acceptance suite. The repository indexer must be run against the reviewed revision in an isolated test service, then the beginner, operational, boundary, security, and recovery cases must be recorded with exact retrieval provenance.
