@@ -152,7 +152,7 @@ def generate_source(payload: dict, *, opener=None) -> dict:
         + ("\n\n" + logic_prompt if logic_prompt else "")
         + "\nReturn source code only. Do not include markdown fences."
     )
-    if len(user_prompt) > MAX_PROMPT_CHARS + 4_000:
+    if len(user_prompt) > MAX_PROMPT_CHARS + 8_000:
         raise ModelGatewayError("The program brief and logic contract exceed the configured prompt limit.")
     body = json.dumps({
         "model": model,
