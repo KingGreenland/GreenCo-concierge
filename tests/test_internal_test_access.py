@@ -67,6 +67,39 @@ class SharedAgentTestAccessTests(unittest.TestCase):
         self.assertFalse(invariants["internet_egress_opened"])
         self.assertFalse(invariants["production_matrix_write_performed"])
 
+    def test_each_agent_gets_an_independent_facade(self):
+        evolver = access.create_agent_access("greenco-program-evolution-ai")
+        librarian = access.create_agent_access("greenco-librarian")
+        self.assertIsNot(evolver, librarian)
+        self.assertEqual(evolver.agent_id, "greenco-program-evolution-ai")
+        self.assertEqual(librarian.agent_id, "greenco-librarian")
+        self.assertEqual(evolver.list_components()["requester"], evolver.agent_id)
+        self.assertEqual(librarian.plan_tests("matrix_database")["requester"], librarian.agent_id)
+
+    def test_evolver_snapshot_is_scoped_to_evolver_facade(self):
+        root = Path(__file__).resolve().parents[1]
+        evolver = access.create_agent_access("greenco-program-evolution-ai")
+        librarian = access.create_agent_access("greenco-librarian")
+        result = evolver.evolver_test_snapshot(root)
+        self.assertEqual(result["service_version"], access.VERSION)
+        self.assertFalse(result["deployment_verified"])
+        with self.assertRaises(access.AgentTestAccessError):
+            librarian.evolver_test_snapshot(root)
+
+    def test_loaded_modules_receive_distinct_facades_only_from_trusted_tree(self):
+        from types import SimpleNamespace
+        root = Path(__file__).resolve().parents[1]
+        inside_a = SimpleNamespace(__file__=str(root / "internal_test_access.py"))
+        inside_b = SimpleNamespace(__file__=str(root / "internal_test_system.py"))
+        outside = SimpleNamespace(__file__="/tmp/not-a-greenco-module.py")
+        bound = access.bind_loaded_modules(
+            {"agent_a": inside_a, "agent_b": inside_b, "external": outside}, root
+        )
+        self.assertEqual(bound, ["agent_a", "agent_b"])
+        self.assertIsNot(inside_a.internal_test_access, inside_b.internal_test_access)
+        self.assertEqual(inside_a.internal_test_access.agent_id, "greenco-module-agent_a")
+        self.assertFalse(hasattr(outside, "internal_test_access"))
+
 
 if __name__ == "__main__":
     unittest.main()
