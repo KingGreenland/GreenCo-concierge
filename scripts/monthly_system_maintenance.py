@@ -33,7 +33,7 @@ def main():
         sys.executable, "-m", "pip", "list", "--outdated", "--format=json"
     ])
     checks["dependency_audit"] = run([
-        sys.executable, "-m", "pip", "audit", "-r", "requirements.txt"
+        sys.executable, "-m", "pip_audit", "-r", "requirements.txt"
     ]) if Path("requirements.txt").exists() else {
         "returncode": 0, "stdout": "requirements.txt not present", "stderr": ""
     }
