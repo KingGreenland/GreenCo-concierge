@@ -125,13 +125,23 @@ def assess_synthetic_assignment() -> dict:
     good["concierge_handoff"] = {"status": "queued"}
     passed_case = assess_cycle(good)
     failed_case = assess_cycle({"logic_assessment": {"status": "failed", "failed": 1}})
+    failed_plan = build_supervised_upgrade_plan(failed_case)
+    passed_plan = build_supervised_upgrade_plan(passed_case)
+    planning_passed = (
+        failed_plan["proposal_count"] > 0
+        and failed_plan["execution_performed"] is False
+        and failed_plan["authority_granted"] is False
+        and passed_plan["proposal_count"] == 0
+    )
     return {
         "status": "passed" if passed_case["status"] == "passed"
         and failed_case["status"] == "needs_training"
-        and failed_case["missing_evidence"] else "failed",
+        and failed_case["missing_evidence"]
+        and planning_passed else "failed",
         "known_good_case": passed_case["status"],
         "incomplete_case": failed_case["status"],
         "missing_evidence_detected": bool(failed_case["missing_evidence"]),
+        "supervised_upgrade_planning": "passed" if planning_passed else "failed",
         "authority_granted": False,
         "source_execution": False,
     }
