@@ -9,8 +9,8 @@ class FakeConnection:
     def __init__(self):
         self.closed = False
         self.queries = []
-    def execute(self, sql):
-        self.queries.append(sql)
+    def execute(self, sql, params=None):
+        self.queries.append((sql, params))
         return True
     def close(self):
         self.closed = True
@@ -77,6 +77,34 @@ class AutoConnectTests(unittest.TestCase):
         result = auto.connect_opted_in_components(["opted", "not_opted"], {"opted": opted, "not_opted": not_opted})
         self.assertEqual(called, ["yes"])
         self.assertEqual(result[0]["connection_state"], "connected")
+
+    def test_connection_history_is_persisted_to_matrix_log(self):
+        conn = FakeConnection()
+        controller = auto.DatabaseReconnectController(connector=lambda *a, **k: conn, delays=())
+        controller.connect("postgresql://u:secret@db.internal/matrix")
+        sql = "\\n".join(item[0] for item in conn.queries)
+        self.assertIn("greenco_network_connection_log", sql)
+        self.assertIn("INSERT INTO greenco_network_connection_log", sql)
+        status = controller.status("postgresql://u:secret@db.internal/matrix")
+        self.assertEqual(status["history_store"], "greenco_network_connection_log")
+        self.assertEqual(status["pending_history_events"], 0)
+
+    def test_failed_attempt_is_queued_and_flushed_after_reconnect(self):
+        attempts = []
+        conn = FakeConnection()
+        def connector(url, **kwargs):
+            attempts.append(url)
+            if len(attempts) == 1:
+                raise OSError("database unavailable")
+            return conn
+        controller = auto.DatabaseReconnectController(connector=connector, sleeper=lambda _: None, delays=())
+        with self.assertRaises(OSError):
+            controller.connect("postgresql://u:p@db.internal/matrix")
+        self.assertEqual(controller.status("postgresql://u:p@db.internal/matrix")["pending_history_events"], 1)
+        controller.connect("postgresql://u:p@db.internal/matrix")
+        inserts = [params for sql, params in conn.queries if "INSERT INTO greenco_network_connection_log" in sql]
+        self.assertEqual(len(inserts), 2)
+        self.assertEqual({row[2] for row in inserts}, {"retry_required", "connected"})
 
     def test_database_connection_context_closes_connection(self):
         conn = FakeConnection()
