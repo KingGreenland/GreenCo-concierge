@@ -13,6 +13,8 @@ from datetime import datetime, timezone
 from types import MappingProxyType
 from typing import Callable, Mapping, Any
 
+import greenco_operational_log as operational_log
+
 TESTER_CONTRACT_VERSION = 1
 
 READY = "ready"
@@ -91,6 +93,10 @@ class AgentTester:
             self._checks[name] = check
             if self._state == DEGRADED and self._checks:
                 self._state = READY
+        operational_log.record_event(
+            self.ai_id, "tester.check_registered",
+            metadata={"check_name": name, "profile": self.profile},
+        )
 
     def set_offline(self, note: str = "tester disabled") -> None:
         with self._state_lock:
@@ -98,12 +104,17 @@ class AgentTester:
                 raise AgentTesterError("cannot take a running tester offline")
             self._state = OFFLINE
             self._last_run = {"note": str(note)[:240]}
+        operational_log.record_event(
+            self.ai_id, "tester.set_offline", severity="warning",
+            metadata={"note": str(note)[:160]},
+        )
 
     def set_ready(self) -> None:
         with self._state_lock:
             if self._state == BUSY:
                 raise AgentTesterError("tester is busy")
             self._state = READY
+        operational_log.record_event(self.ai_id, "tester.set_ready")
 
     def run(self, context: Mapping[str, Any] | None = None) -> dict[str, Any]:
         # Any agent test cycle also reconciles stale overlays across the local agent pool.
@@ -113,7 +124,15 @@ class AgentTester:
             (row for row in synchronization if row.get("ai_id") == self.ai_id),
             None,
         )
+        operational_log.record_event(
+            self.ai_id, "agent_test.requested",
+            metadata={"profile": self.profile, "overlay_version": self.overlay_version},
+        )
         if not self._run_lock.acquire(blocking=False):
+            operational_log.record_event(
+                self.ai_id, "agent_test.rejected", severity="warning",
+                metadata={"reason": "tester_busy", "profile": self.profile},
+            )
             return {
                 "ai_id": self.ai_id,
                 "profile": self.profile,
@@ -125,6 +144,10 @@ class AgentTester:
         try:
             with self._state_lock:
                 if self._state == OFFLINE:
+                    operational_log.record_event(
+                        self.ai_id, "agent_test.rejected", severity="warning",
+                        metadata={"reason": "tester_offline", "profile": self.profile},
+                    )
                     return {
                         "ai_id": self.ai_id, "profile": self.profile,
                         "state": OFFLINE, "accepted": False,
@@ -177,6 +200,17 @@ class AgentTester:
                 self._state = finished_state
                 self._last_run = deepcopy(report)
                 self._history.append(deepcopy(report))
+            operational_log.record_event(
+                self.ai_id, "agent_test.completed",
+                severity="warning" if failed else "info",
+                metadata={
+                    "profile": self.profile,
+                    "state": finished_state,
+                    "passed": report["passed"],
+                    "failed": report["failed"],
+                    "check_count": len(results),
+                },
+            )
             return deepcopy(report)
         finally:
             self._run_lock.release()
