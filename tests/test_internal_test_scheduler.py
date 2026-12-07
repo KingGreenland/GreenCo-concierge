@@ -80,6 +80,21 @@ class InternalTestSchedulerTests(unittest.TestCase):
         self.assertEqual(result["attempt_count"], 1)
         run.assert_called_once()
 
+    def test_capacity_smoke_is_owner_gated_and_logged_without_schema_initialization(self):
+        with (
+            patch("internal_test_capacity.run_local_capacity_smoke", return_value={
+                "status": "passed", "requests_sent": 5, "external_network": False,
+            }) as probe,
+            patch("internal_test_ledger.record_test_run", return_value={"run_id": "capacity-run"}) as record,
+        ):
+            result = scheduler.run_capacity_smoke(
+                owner_approved=True, service_id="srv-dc9j8jou01pc73a9sa10", port=10000,
+            )
+        self.assertEqual(result["status"], "passed")
+        self.assertEqual(result["ledger_status"], "persisted")
+        self.assertEqual(probe.call_args.kwargs["service_id"], "srv-dc9j8jou01pc73a9sa10")
+        self.assertFalse(record.call_args.kwargs["initialize_schema"])
+
     def test_read_only_database_result_is_logged_without_schema_initialization(self):
         with (
             patch("internal_test_database.run_read_only_acceptance", return_value={
