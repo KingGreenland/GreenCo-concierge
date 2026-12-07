@@ -12,6 +12,8 @@ import email_validation
 import component_autoconnect
 
 INQUIRY_RETENTION_DAYS = 365
+_INTERNAL_TEST_LEDGER_SCHEMA_LOCK = threading.Lock()
+_INTERNAL_TEST_LEDGER_SCHEMA_URL = None
 
 INTERNAL_TEST_LEDGER_SCHEMA = (
     """
@@ -474,9 +476,17 @@ def ledger_connection():
 
 def initialize_internal_test_ledger():
     """Create only the internal test ledger table and indexes; no Matrix DDL."""
-    with ledger_connection() as conn:
-        for statement in INTERNAL_TEST_LEDGER_SCHEMA:
-            conn.execute(statement)
+    global _INTERNAL_TEST_LEDGER_SCHEMA_URL
+    url = database_url()
+    if not url:
+        raise RuntimeError("DATABASE_URL is not configured")
+    with _INTERNAL_TEST_LEDGER_SCHEMA_LOCK:
+        if _INTERNAL_TEST_LEDGER_SCHEMA_URL == url:
+            return
+        with ledger_connection() as conn:
+            for statement in INTERNAL_TEST_LEDGER_SCHEMA:
+                conn.execute(statement)
+        _INTERNAL_TEST_LEDGER_SCHEMA_URL = url
 
 
 @contextmanager
