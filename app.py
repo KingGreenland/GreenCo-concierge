@@ -78,6 +78,11 @@ def _bind_shared_internal_test_access():
 _bind_shared_internal_test_access()
 # These two identities are explicit system roles rather than generic module facades.
 internal_test_access = internal_test_access_service.create_agent_access("greenco-master-concierge")
+# Central cross-system log reads stay on the Master Concierge's internal facade;
+# specialist facades can read only their own stream.
+internal_test_access.list_operating_log_streams = operational_log.list_systems
+internal_test_access.read_operating_log_stream = operational_log.read_events
+internal_test_access.verify_operating_log_stream = operational_log.verify_chain
 program_evolution_ai.internal_test_access = internal_test_access_service.create_agent_access(
     "greenco-program-evolution-ai"
 )
