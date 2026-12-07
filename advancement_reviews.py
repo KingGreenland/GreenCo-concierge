@@ -189,6 +189,10 @@ def decide_review(*, review_id, decision, reviewed_by, note=None):
             raise AdvancementReviewError("Advancement review not found.")
         if review["status"] != "pending":
             raise AdvancementReviewError("Advancement review has already been decided.")
+        canonical_evidence = json.dumps(review["evidence"], sort_keys=True, separators=(",", ":"))
+        current_digest = hashlib.sha256(canonical_evidence.encode("utf-8")).hexdigest()
+        if current_digest != review["evidence_sha256"]:
+            raise AdvancementReviewError("Evidence snapshot integrity check failed; reject this review and investigate the audit trail.")
         if decision == "approved":
             state=conn.execute("SELECT current_rank FROM ai_advancement_state WHERE ai_id=%s FOR UPDATE",(review["ai_id"],)).fetchone()
             if not state or state["current_rank"] != review["current_rank"]:
