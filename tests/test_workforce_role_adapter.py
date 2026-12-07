@@ -12,11 +12,13 @@ class WorkforceRoleAdapterTests(unittest.TestCase):
         self.assertFalse(inventory["duplicate_registry_created"])
         self.assertFalse(inventory["runtime_instances_verified"])
 
-    def test_missing_integration_role_is_explicit_not_fabricated(self):
+    def test_integration_role_has_catalogued_component_but_is_not_runtime_verified(self):
         inventory = build_workforce_inventory([])
         role = next(item for item in inventory["roles"] if item["role_id"] == "integration_deployment")
-        self.assertTrue(role["dedicated_component_missing"])
-        self.assertEqual(role["component_bindings"], [])
+        self.assertFalse(role["dedicated_component_missing"])
+        self.assertEqual(role["component_bindings"][0]["ai_id"], "greenco-integration-deployment-ai")
+        self.assertFalse(role["component_bindings"][0]["registered"])
+        self.assertFalse(role["component_bindings"][0]["runtime_verified"])
 
     def test_fresh_registry_heartbeat_is_required_for_runtime_verification(self):
         rows = [{
