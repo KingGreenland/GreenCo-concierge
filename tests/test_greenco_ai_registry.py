@@ -107,7 +107,7 @@ class GreenCoAIRegistryValidationTests(unittest.TestCase):
         self.assertIn("greenco-librarian", ids)
         self.assertIn("greenco-creator-agent", ids)
         self.assertIn("greenco-video-evolution-ai", ids)
-        self.assertEqual(len(registry.CORE_AI_COMPONENTS), 13)
+        self.assertEqual(len(registry.CORE_AI_COMPONENTS), 14)
         self.assertTrue(all(item["module_ref"] for item in registry.CORE_AI_COMPONENTS))
 
     def test_self_report_rejects_unknown_operational_state(self):
