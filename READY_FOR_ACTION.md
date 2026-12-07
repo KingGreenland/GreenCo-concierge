@@ -82,3 +82,4 @@ This file is the reserve-pool source of truth until an authenticated inventory f
 - Latest confirmed live test deployment remains dep-dcb1922vcj2c73blf8c0 at commit 6d9349c557d3eaef26cf8a2a8765fdd146a3b889. Newer source changes have not been deployed to the test service. Production remains separate and suspended.
 - Verified independent AI worker processes: 0. Logical specialist roles: 9. Reserve assignments: 0 of 9. CI test workers are temporary and are not production/clone workers. No worker was activated, reassigned, stopped or deleted.
 - Stress testing remains blocked by the absence of live metrics and verified database-backed worker heartbeats. No stress test or load increase was attempted.
+- The existing free Render PostgreSQL instance reports an expiry date of 2027-01-01. No paid upgrade or replacement resource has been authorized; preserve the data and decide on a durable database plan before that date.
