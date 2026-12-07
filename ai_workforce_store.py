@@ -301,6 +301,7 @@ def route_next_task(required_specialty: str, actor_ref: str = "master_control") 
     known_specialties = {role["specialty"] for role in ROLE_BY_ID.values()}
     if required_specialty not in known_specialties:
         raise WorkforceValidationError("Unknown task specialty")
+    _validate_identifier(actor_ref, SAFE_WORKER_ID, "actor_ref")
     role_ids = [role_id for role_id, role in ROLE_BY_ID.items() if role["specialty"] == required_specialty]
     with database.connection() as conn:
         task = conn.execute(
