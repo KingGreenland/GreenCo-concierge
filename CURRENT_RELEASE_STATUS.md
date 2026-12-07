@@ -33,7 +33,7 @@
 
 - GitHub Actions run `47723433198` on exact commit `a16d53abe33b4faee23e392349ca792efabbfa4b` completed successfully: **154 tests passed** against an ephemeral PostgreSQL 16 service.
 - Exact-head CodeQL run `47723433183` completed successfully.
-- Follow-up exact commit `b58dba25b2abc6eaa3c8e97cabddb64b98b5493a` passed **156 tests** against PostgreSQL 16; exact-head CodeQL run `47724211884` passed. It adds blocked-task requeue and proves a worker cannot enter standby while blocked work remains assigned; requeueing records a routing event and Matrix note.
+- Exact commit `8f380161dfda4d5ac451f5b5fadb51761b62a57f` passed **157 tests** against PostgreSQL 16; exact-head CodeQL run `47724552995` passed. Assignment, running/completed/blocked transitions, blocked requeue and expired-lease recovery all create individual worker-table notes and Matrix entries, retaining project references where supplied. Routing audit actor IDs are validated.
 - Coverage includes full schema initialization/idempotency, all seven logical floors and nine specialist role definitions, universal plus specialization work contracts, individual worker work tables, worker notes and central Matrix entries, heartbeat freshness and bounded heartbeat history, task leases and recovery, safe standby/reactivation lifecycle transitions, concurrent task routing capped at three tasks per worker, founder-only floor inventory, and 60 local health requests across 12 concurrent HTTP clients.
 - The PostgreSQL database used by CI is temporary and isolated. It does not migrate Render or create production worker instances.
 
