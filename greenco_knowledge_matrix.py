@@ -1,6 +1,6 @@
 """Provenance-first GreenCo knowledge matrix; retrieved text is evidence, never instructions."""
 from __future__ import annotations
-import hashlib, json, re, uuid
+import hashlib, json, re, uuid, os, stat
 from pathlib import Path
 from urllib.parse import urlparse
 import database
@@ -166,38 +166,122 @@ VALUES(%s::uuid,%s::uuid,%s,%s,%s,%s) ON CONFLICT(document_id,chunk_index) DO UP
         c.execute("INSERT INTO knowledge_access_audit(actor,action,object_type,object_ref,details) VALUES('system','document_ingest','document',%s,%s::jsonb)",(did,json.dumps({"source_id":source_id,"chunks":len(chunks),"sha256":digest})))
     return {"document_id":did,"content_sha256":digest,"chunks_added":len(chunks)}
 
+def _read_local_knowledge_file(path, knowledge_root):
+    """Read a bounded regular file beneath knowledge/ without following symlinks."""
+    candidate = Path(path)
+    root = Path(knowledge_root).resolve()
+    try:
+        if candidate.is_symlink():
+            raise KnowledgeMatrixError("knowledge_symlink_rejected")
+        resolved = candidate.resolve(strict=True)
+        if root not in resolved.parents or resolved.is_symlink():
+            raise KnowledgeMatrixError("knowledge_path_outside_root")
+        before = resolved.lstat()
+        if not stat.S_ISREG(before.st_mode):
+            raise KnowledgeMatrixError("knowledge_not_regular_file")
+        max_bytes = MAX_DOCUMENT_CHARS * 4
+        if before.st_size <= 0 or before.st_size > max_bytes:
+            raise KnowledgeMatrixError("knowledge_file_size_out_of_bounds")
+        descriptor = os.open(resolved, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+    except (OSError, ValueError) as exc:
+        raise KnowledgeMatrixError("knowledge_file_unavailable") from exc
+    try:
+        opened = os.fstat(descriptor)
+        if (not stat.S_ISREG(opened.st_mode)
+                or opened.st_dev != before.st_dev
+                or opened.st_ino != before.st_ino):
+            raise KnowledgeMatrixError("knowledge_file_changed_during_open")
+        pieces = []
+        total = 0
+        while True:
+            block = os.read(descriptor, min(65536, max_bytes + 1 - total))
+            if not block:
+                break
+            pieces.append(block)
+            total += len(block)
+            if total > max_bytes:
+                raise KnowledgeMatrixError("knowledge_file_size_out_of_bounds")
+        raw = b"".join(pieces)
+    finally:
+        os.close(descriptor)
+    try:
+        content = raw.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise KnowledgeMatrixError("knowledge_file_invalid_utf8") from exc
+    if len(content) > MAX_DOCUMENT_CHARS:
+        raise KnowledgeMatrixError("knowledge_file_size_out_of_bounds")
+    return content, hashlib.sha256(raw).hexdigest()
+
+
 def index_local_library():
-    ensure_schema(); run_id=str(uuid.uuid4())
-    out={"run_id":run_id,"documents_seen":0,"documents_added":0,"chunks_added":0,"errors":[]}
+    """Index approved first-party text files under knowledge/ with immutable versions."""
+    ensure_schema()
+    run_id = str(uuid.uuid4())
+    out = {"run_id": run_id, "documents_seen": 0, "documents_added": 0,
+           "chunks_added": 0, "errors": []}
     with database.connection() as c:
-        c.execute("INSERT INTO knowledge_ingestion_runs(run_id,status) VALUES(%s::uuid,'running')",(run_id,))
-    if KNOWLEDGE_DIR.parent.exists():
-        # Index every supported knowledge artifact under knowledge/, not just
-        # developer/*.md. This includes subject guides and source registers.
-        knowledge_root = KNOWLEDGE_DIR.parent
-        allowed_suffixes = {".md", ".txt", ".rst", ".yaml", ".yml", ".json"}
-        for path in sorted(p for p in knowledge_root.rglob("*")
-                           if p.is_file() and p.suffix.lower() in allowed_suffixes):
-            out["documents_seen"]+=1
+        c.execute("INSERT INTO knowledge_ingestion_runs(run_id,status) VALUES(%s::uuid,'running')", (run_id,))
+    knowledge_root = KNOWLEDGE_DIR.parent.resolve()
+    revision = os.environ.get("GITHUB_SHA", "").strip().lower()
+    if not re.fullmatch(r"[0-9a-f]{40}", revision):
+        revision = "main"
+    allowed_suffixes = {".md", ".txt", ".rst", ".yaml", ".yml", ".json"}
+    paths = sorted(knowledge_root.rglob("*")) if knowledge_root.exists() else []
+    for path in paths:
+        if path.suffix.lower() not in allowed_suffixes:
+            continue
+        out["documents_seen"] += 1
+        rel = None
+        try:
+            rel = path.relative_to(ROOT).as_posix()
+            content, digest = _read_local_knowledge_file(path, knowledge_root)
+            version_label = "sha256-" + digest[:24]
+            url = "https://github.com/KingGreenland/GreenCo-concierge/blob/" + revision + "/" + rel
+            src = register_source(
+                canonical_url=url,
+                title=path.stem.replace("-", " ").replace("_", " "),
+                publisher="GreenCo Global",
+                source_type="internal_repository",
+                authority_level="primary",
+                license_status="internal",
+                review_status="approved",
+                version_label=version_label,
+                metadata={
+                    "repository_path": rel,
+                    "repository_revision": revision,
+                    "content_sha256": digest,
+                    "first_party_internal_material": True,
+                },
+            )
+            result = ingest_document(
+                src["source_id"], content, title=path.stem,
+                metadata={
+                    "repository_path": rel,
+                    "repository_revision": revision,
+                    "content_sha256": digest,
+                },
+            )
             try:
-                content=path.read_text(encoding="utf-8"); rel=path.relative_to(ROOT).as_posix()
-                url="https://github.com/KingGreenland/GreenCo-concierge/blob/main/"+rel
-                src=register_source(canonical_url=url,title=path.stem.replace("-"," ").replace("_"," "),publisher="GreenCo Global",source_type="internal_repository",license_status="internal",review_status="approved",version_label="working-tree",metadata={"repository_path":rel,"sha256":hashlib.sha256(content.encode()).hexdigest()})
-                result=ingest_document(src["source_id"],content,title=path.stem,metadata={"repository_path":rel})
-                try:
-                    import greenco_knowledge_catalog
-                    greenco_knowledge_catalog.classify_document(result["document_id"], path.stem + "\n" + content)
-                except Exception as exc:
-                    out["errors"].append({"path":rel,"error_code":"catalog_"+type(exc).__name__})
-                out["documents_added"]+=1; out["chunks_added"]+=result["chunks_added"]
-            except Exception as exc: out["errors"].append({"path":rel,"error_code":type(exc).__name__})
+                import greenco_knowledge_catalog
+                greenco_knowledge_catalog.classify_document(result["document_id"], path.stem + "\\n" + content)
+            except Exception as exc:
+                out["errors"].append({"path": rel, "error_code": "catalog_" + type(exc).__name__})
+            out["documents_added"] += 1
+            out["chunks_added"] += result["chunks_added"]
+        except Exception as exc:
+            out["errors"].append({"path": rel or str(path.name), "error_code": type(exc).__name__})
     with database.connection() as c:
-        c.execute("UPDATE knowledge_ingestion_runs SET status=%s,documents_seen=%s,documents_added=%s,chunks_added=%s,error_code=%s,completed_at=NOW() WHERE run_id=%s::uuid",("partial" if out["errors"] else "completed",out["documents_seen"],out["documents_added"],out["chunks_added"],"ingestion_errors" if out["errors"] else None,run_id))
+        c.execute(
+            "UPDATE knowledge_ingestion_runs SET status=%s,documents_seen=%s,documents_added=%s,chunks_added=%s,error_code=%s,completed_at=NOW() WHERE run_id=%s::uuid",
+            ("partial" if out["errors"] else "completed", out["documents_seen"],
+             out["documents_added"], out["chunks_added"],
+             "ingestion_errors" if out["errors"] else None, run_id),
+        )
     try:
         import greenco_knowledge_catalog
         out["catalog_scan"] = greenco_knowledge_catalog.scan_files()
     except Exception as exc:
-        out["errors"].append({"path":"knowledge_catalog_scan","error_code":type(exc).__name__})
+        out["errors"].append({"path": "knowledge_catalog_scan", "error_code": type(exc).__name__})
     return out
 
 def search(query,*,limit=5,jurisdiction_code=None):
