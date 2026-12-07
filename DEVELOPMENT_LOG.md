@@ -1124,3 +1124,15 @@ The owner has asked that the three separately started projects be tracked as **I
 
 
 - Follow-up safety refinement: sandbox-execution test eligibility is now limited to the Program Creation, Evolver, Coder/repair, and sandbox-gate components; ordinary data/network/control components cannot be assigned the execution profile even if approval and isolation flags are supplied. Added a regression test proving the Matrix database component remains ineligible. This is a code-level policy test only; execution remains disabled and CI is still required.
+
+### 2026-12-07 — Shared internal testing access for active agents (development branch only)
+
+- Added `internal_test_access.py` as the single agent-facing interface over the shared internal testing service.
+- Added `tests/test_internal_test_access.py` for shared registry access, safe test planning, agent identity validation, offline suite execution, and Evolver adapter behavior.
+- Updated the Concierge runtime registration loop so each loaded specialist module receives the shared interface as `module.internal_test_access`. The Master Concierge application imports the same interface directly.
+- Added Program Evolution AI to the runtime specialist registration list and connected its cycle summary to the shared service through the Evolver adapter. The Evolver receives the same assessment and offline suite rather than a separate competing test engine.
+- Agent IDs are attribution only, not authentication. Agent-facing access is read-only and limited to offline/static/synthetic checks; no agent can self-grant protected database access, network access, sandbox execution, Matrix mutation, secret access, permission changes, deployment, or spending.
+- Updated the architecture document with the shared service contract and current integration limits.
+- Commits for this implementation: `08f7a4612e89f6c4f702b6d0ab4b17f46e9424d2`, `48c490cfb7fe7548e20e7c2a4530a4116fef9412`, `c8766b44ea0db06adc6a36eaeb1e774391798bbc`, `792217fce0bc1cf76e23e1b3c6c1d83c2272ea23`, `16a5ff1034f79e41c297a0bb32befd9072d07e48`.
+- Verification: source changes are committed to the development branch. Automated test results remain unverified until GitHub Actions jobs actually execute. No Render runtime test or clone deployment was performed; live agent access is therefore not yet confirmed.
+- Next: validate CI, inspect the exact candidate diff, then continue reconciling all registered/active agent modules and build cross-component synthetic scenarios. Deployment remains separate and unauthorized.
