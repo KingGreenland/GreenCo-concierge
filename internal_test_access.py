@@ -162,6 +162,18 @@ class AgentTestAccess:
     def __init__(self, agent_id: str):
         self.agent_id = _requester(agent_id)
         self.service_version = VERSION
+        import greenco_operational_log
+        self.operational_log = greenco_operational_log.create_system_log(self.agent_id)
+
+    def record_operational_event(self, event_type: str, *, severity="info", metadata=None):
+        """Append a sanitized event only to this agent's own stream."""
+        return self.operational_log.record(
+            event_type, severity=severity, actor_id=self.agent_id, metadata=metadata,
+        )
+
+    def read_own_operating_log(self, *, limit=100):
+        """Read only this agent's own operating stream."""
+        return self.operational_log.read(limit=limit)
 
     def service_capabilities(self) -> dict:
         return service_capabilities()
@@ -208,6 +220,12 @@ def create_agent_access(agent_id: str) -> AgentTestAccess:
     return AgentTestAccess(agent_id)
 
 
+def create_agent_log(agent_id: str):
+    """Return an agent-scoped operational log writer/reader."""
+    import greenco_operational_log
+    return greenco_operational_log.create_system_log(_requester(agent_id))
+
+
 def bind_loaded_modules(modules, repository_root=None) -> list[str]:
     """Attach independent facades to already-loaded modules inside this source tree."""
     root = Path(repository_root or _TRUSTED_REPOSITORY_ROOT).resolve()
@@ -223,7 +241,9 @@ def bind_loaded_modules(modules, repository_root=None) -> list[str]:
             if root not in resolved.parents or resolved.is_symlink():
                 continue
             safe_name = re.sub(r"[^A-Za-z0-9._:-]", "-", str(module_name))[:60] or "unknown"
-            setattr(module, "internal_test_access", create_agent_access("greenco-module-" + safe_name))
+            module_log_id = "greenco-module-" + safe_name
+            setattr(module, "internal_test_access", create_agent_access(module_log_id))
+            setattr(module, "operational_log", create_agent_log(module_log_id))
             bound.append(str(module_name))
         except (OSError, TypeError, ValueError):
             continue
