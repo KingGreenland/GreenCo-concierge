@@ -67,6 +67,7 @@ import coordinator_intake
 import concierge_ai_bridge
 import program_evolution_ai
 import internal_test_access as internal_test_access_service
+import internal_recovery_controller
 def _bind_shared_internal_test_access():
     """Attach a distinct, fail-closed test-access facade to every loaded GreenCo module."""
     repository_root = os.path.realpath(os.path.dirname(__file__))
@@ -685,6 +686,28 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(200, component_autoconnect.runtime_status())
             except Exception:
                 self.json_response(503, {"error": "System component discovery is temporarily unavailable"})
+            return
+        if path == "/api/admin/internal-testing":
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            if rate_limited(self.client_address[0], bucket_name="internal-testing-status", maximum=20):
+                self.json_response(429, {"error": "Internal testing status limit reached"})
+                return
+            try:
+                root = Path(__file__).resolve().parent
+                self.json_response(200, {
+                    "recovery": internal_test_access.recovery_snapshot(root),
+                    "test_access": internal_test_access.service_capabilities(),
+                    "evolver_access_isolated": (
+                        program_evolution_ai.internal_test_access is not internal_test_access
+                    ),
+                })
+            except Exception:
+                self.json_response(503, {"error": "Internal testing status is temporarily unavailable"})
             return
         if path == "/api/admin/ai-status":
             if not self.same_origin_request():
@@ -1914,6 +1937,46 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlparse(self.path).path.rstrip("/")
+        if path == "/api/admin/internal-testing":
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            if rate_limited(self.client_address[0], bucket_name="internal-testing-run", maximum=5):
+                self.json_response(429, {"error": "Internal testing execution limit reached"})
+                return
+            payload = self.read_json(2000)
+            if not isinstance(payload, dict) or set(payload) - {"action", "failure_code"}:
+                self.json_response(400, {"error": "Only an approved internal testing action is accepted"})
+                return
+            action = payload.get("action")
+            root = Path(__file__).resolve().parent
+            try:
+                if action == "offline_suite":
+                    result = internal_test_access.run_offline_suite(root)
+                elif action == "recovery_drill":
+                    result = internal_test_access.run_recovery_drill(root)
+                elif action == "plan_recovery":
+                    result = internal_test_access.plan_recovery(payload.get("failure_code"), root)
+                elif action == "manifest":
+                    result = internal_test_access.recovery_manifest(root)
+                else:
+                    self.json_response(400, {"error": "Unsupported internal testing action"})
+                    return
+                self.json_response(200, {
+                    "result": result,
+                    "production_state_changed": False,
+                    "network_accessed": False,
+                    "database_accessed": False,
+                })
+            except (internal_test_access_service.AgentTestAccessError,
+                    internal_recovery_controller.InternalRecoveryError) as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception:
+                self.json_response(503, {"error": "Internal testing action could not complete"})
+            return
         if path == "/api/admin/evolver/connection-diagnostic":
             if not self.same_origin_request():
                 self.json_response(403, {"error": "Cross-origin request rejected"})
