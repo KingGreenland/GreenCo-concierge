@@ -178,3 +178,17 @@ At the start of future GreenCo Concierge development sessions:
 - Added store tests. The full regression workflow passed on exact source commit `73ab4ed2252b8b02593caa4ba3f2a66c33bb2169`. CodeQL was still running at the last status check.
 - No specialist profile was fabricated or seeded because no real agent IDs/runtime inventory are verified. No candidate was promoted; no live model was trained; no Render deployment or paid resource was initiated.
 - Remaining gate: complete CodeQL; connect a real Librarian ingestion/source and protected approval surface; register verified runtime IDs; then add model-specific short validation tasks and only promote candidates after passing those checks.
+
+
+### 2026-12-07 — all-floor workforce foundation
+
+- Added `ai_workforce.py` with the nine-role catalog, seven proposed logical floors, universal worker logic and role-specific specialization logic.
+- Added `ai_workforce_store.py` with worker registration, automatic per-worker work-table creation, heartbeat registration, bounded task routing, task transitions, work-note storage and expired-lease recovery.
+- Added PostgreSQL schema for floors, workers, individual work tables/notes, runtime heartbeats, task queue and routing audit events.
+- Expanded the founder-only `/api/founder/ai-floors` inventory to report all registered workers, floor counts, fresh heartbeat verification, work-table counts, queued task states and cross-specialization/Librarian records.
+- New tests cover catalog integrity, universal/specialized logic, stale and missing heartbeats, least-loaded routing, fail-closed behavior, input validation, schema presence and unauthenticated endpoint denial.
+- Commits in this workstream: `b36bb219` (catalog), `53280047` (catalog tests), `f6417958` (schema), `b23e3ba9` (store), `57b1b2ec` and `b5760e33` (bounded concurrency and query correction), `8a180b3f` (inventory endpoint), `4e357eb5` (endpoint auth test), `64da3296` and `6c43b078` / `b2ead5b1` (store/schema tests), `a51f92e9` (roster documentation).
+- No runtime worker processes or model provider are connected. No real worker IDs have been registered, no live tasks routed, and no DB migration executed against Render.
+- Render remains suspended at the owner's request; no deployment, restart, database allowlist change, paid resource or external service activation was performed.
+- Exact-head CI and CodeQL results are pending. The uptime workflow may fail because the service is intentionally suspended; that does not substitute for or invalidate the code test workflow.
+- Rollback target remains the last known-good source checkpoint before this workforce workstream: `04a32abd862764e312619774f995350c1de1614f`. Revert commits in dependency order if the new workforce implementation fails validation.
