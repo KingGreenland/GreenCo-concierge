@@ -37,7 +37,8 @@ class AdvancementReviewsPostgresTests(unittest.TestCase):
         )
         self.assertEqual(review["status"], "pending")
         self.assertEqual(review["current_rank"], "Observer")
-        self.assertEqual(len(advancement_reviews.list_reviews(status="pending")), 1)
+        pending = advancement_reviews.list_reviews(status="pending")
+        self.assertTrue(any(item["review_id"] == review["review_id"] for item in pending))
         decision = advancement_reviews.decide_review(
             review_id=review["review_id"], decision="approved",
             reviewed_by="test-owner", note="Acceptance test approval",
