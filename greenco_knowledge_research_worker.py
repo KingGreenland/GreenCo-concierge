@@ -166,6 +166,11 @@ def start() -> dict:
         return {"started": False, "reason": "feature_flag_disabled"}
     if not database.database_url():
         return {"started": False, "reason": "database_not_configured"}
+    try:
+        if not database.ping():
+            return {"started": False, "reason": "database_unavailable"}
+    except Exception:
+        return {"started": False, "reason": "database_unavailable"}
     with _worker_lock:
         if _worker_thread and _worker_thread.is_alive():
             return {"started": False, "reason": "already_running"}
