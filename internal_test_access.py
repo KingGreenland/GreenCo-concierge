@@ -243,7 +243,12 @@ def bind_loaded_modules(modules, repository_root=None) -> list[str]:
             safe_name = re.sub(r"[^A-Za-z0-9._:-]", "-", str(module_name))[:60] or "unknown"
             module_log_id = "greenco-module-" + safe_name
             setattr(module, "internal_test_access", create_agent_access(module_log_id))
-            setattr(module, "operational_log", create_agent_log(module_log_id))
+            module_log = create_agent_log(module_log_id)
+            setattr(module, "operational_log", module_log)
+            module_log.record("module.bound", metadata={
+                "module_name": str(module_name)[:120],
+                "test_access_version": VERSION,
+            })
             bound.append(str(module_name))
         except (OSError, TypeError, ValueError):
             continue
