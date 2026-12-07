@@ -213,3 +213,27 @@ def build_supervised_upgrade_plan(assessment: dict) -> dict:
         "execution_performed": False,
         "safety_gates": dict(NON_NEGOTIABLE_GATES),
     }
+
+
+def evaluate_cycle_training(summary: dict) -> dict:
+    """Run the complete bounded competency and upgrade-planning evaluation."""
+    assessment = assess_cycle(summary)
+    plan = build_supervised_upgrade_plan(assessment)
+    self_test = assess_synthetic_assignment()
+    return {
+        "assessment": assessment,
+        "supervised_upgrade_plan": plan,
+        "self_test": self_test,
+        "status": (
+            "passed" if self_test.get("status") == "passed"
+            and assessment.get("status") in {"passed", "needs_training"}
+            and plan.get("execution_performed") is False
+            and plan.get("authority_granted") is False
+            else "deferred"
+        ),
+        "authority_granted": False,
+        "source_execution": False,
+        "source_edits": False,
+        "deployment": False,
+        "spending": False,
+    }
