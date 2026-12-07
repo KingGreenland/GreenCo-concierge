@@ -5,7 +5,7 @@
 
 ## Important runtime distinction
 
-This is an architecture and staffing-control record, not proof that nine independent AI agents are deployed. The current release audit identifies the Concierge orchestrator and specialist-agent runtime as not yet implemented/verified. The verified Render account currently exposes the public Concierge web service, an evolution-test web service, and a static site; these are application services, not evidence of nine AI workers.
+This is an architecture and staffing-control record, not proof that nine independent AI agents are deployed. The public-site branch and the isolated clone have different implementation states: the clone contains a source-implemented Concierge coordinator, PostgreSQL work-order queue, AI component registry, and Librarian knowledge matrix, but a registry entry or in-process coordinator does not prove a separately running model-backed specialist. Render web/static services are not evidence of nine AI workers.
 
 No running service, process, model instance, or database record has been stopped or deleted as part of this roster decision. Do not suspend a Render service to simulate moving an AI role into reserve.
 
@@ -73,10 +73,15 @@ Standby spares improve burst capacity and recovery, but they do not guarantee up
 - **Reserve:** Flexible parked-spare pool; use only verified existing spares. Ready 8 and Ready 9 may remain empty.
 - **Confirmed duplicate agent instances:** None can currently be identified from the verified deployment inventory.
 - **Instances actually moved out of service:** None. The current release audit does not verify a running specialist-agent runtime to reclassify or stop.
-- **Next technical gate:** The source-level worker/floor registry, individual work tables, heartbeat-gated routing, Matrix reporting and lease recovery are implemented and CI-tested. Next is a controlled Render database migration plus authenticated production inventory after the service is intentionally returned to operation; then connect a real worker runtime/provider and test bounded activation/drain. No production worker state has been changed.
+- **Site-branch implementation snapshot:** The public-site `main` branch contains the worker/floor registry, individual work tables, heartbeat-gated routing, Matrix reporting and lease recovery described in the December 7 section below. Those persistence components were not copied unchanged into the clone because the clone already has its own registry, work-order queue and knowledge matrix.
+- **Clone integration gate:** The clone now has the nine-role contract catalog and a read-only mapping to its existing registry. Dedicated per-worker work-note persistence and persistent cross-specialization candidate records still need additive integration against the clone's existing records. No production worker state has been changed.
 
 
-## December 7 — workforce registry and all-floor routing foundation
+## Site `main` branch implementation snapshot — December 7
+
+The following implementation and test evidence describes the public-site `main` branch, not the isolated clone. Clone-specific differences and integration status are recorded in `SITE_CONCIERGE_SYNC_AUDIT.md`.
+
+### Workforce registry and all-floor routing foundation
 
 The source now contains a versioned logical workforce catalog for all nine retained roles, grouped into seven proposed logical floors: Command & Coordination, Research & Information, Requirements & Planning, Architecture & API Discovery, Programming & Product Creation, QA/Security/Integration, and Delivery/Customer Support. This is a routing taxonomy for implementation; it does not claim that seven deployed floor services exist.
 
