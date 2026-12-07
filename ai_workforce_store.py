@@ -184,6 +184,14 @@ def transition_worker_lifecycle(worker_id: str, target_status: str, actor_ref: s
                     SELECT 1 FROM ai_worker_registry w
                     WHERE w.floor_id = f.floor_id AND w.lifecycle_status IN ('registered', 'standby')
                 ) THEN 'registered'
+                WHEN EXISTS (
+                    SELECT 1 FROM ai_worker_registry w
+                    WHERE w.floor_id = f.floor_id AND w.lifecycle_status = 'planned'
+                ) THEN 'planned'
+                WHEN EXISTS (
+                    SELECT 1 FROM ai_worker_registry w
+                    WHERE w.floor_id = f.floor_id
+                ) THEN 'disabled'
                 ELSE 'planned'
             END,
             updated_at = NOW()
