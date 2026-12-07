@@ -1,4 +1,3 @@
-import tempfile
 import unittest
 from pathlib import Path
 
@@ -19,6 +18,9 @@ class SharedAgentTestAccessTests(unittest.TestCase):
         self.assertEqual(result["access"], "read_only")
         self.assertGreaterEqual(len(result["components"]), 15)
         self.assertEqual(result["registry_errors"], [])
+        result["components"][0]["safe_tests"].append("unsafe_profile")
+        fresh = access.list_components("greenco-network-monitor")
+        self.assertNotIn("unsafe_profile", fresh["components"][0]["safe_tests"])
 
     def test_agent_cannot_elevate_to_protected_or_execution_profiles(self):
         result = access.plan_agent_tests("greenco-evolver", "matrix_database")
@@ -46,11 +48,23 @@ class SharedAgentTestAccessTests(unittest.TestCase):
         self.assertFalse(result["execution_authorized"])
 
     def test_evolver_adapter_uses_shared_service_and_disclaims_live_verification(self):
-        with tempfile.TemporaryDirectory() as root:
-            result = access.evolver_test_snapshot(root)
+        root = Path(__file__).resolve().parents[1]
+        result = access.evolver_test_snapshot(root)
         self.assertEqual(result["service_version"], access.VERSION)
         self.assertFalse(result["deployment_verified"])
         self.assertFalse(result["protected_runtime_verified"])
+
+    def test_agent_source_access_is_limited_to_repository_root(self):
+        with self.assertRaises(access.AgentTestAccessError):
+            access.run_shared_offline_suite("greenco-librarian", Path("/tmp"))
+
+    def test_agent_can_read_inventory_and_safety_invariants(self):
+        root = Path(__file__).resolve().parents[1]
+        result = access.assess_source_inventory("greenco-network-monitor", root)
+        self.assertEqual(result["access"], "read_only")
+        invariants = access.read_safety_invariants("greenco-network-monitor", root)
+        self.assertFalse(invariants["internet_egress_opened"])
+        self.assertFalse(invariants["production_matrix_write_performed"])
 
 
 if __name__ == "__main__":
