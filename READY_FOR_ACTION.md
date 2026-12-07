@@ -43,13 +43,15 @@ Do not create a placeholder agent, invent a runtime ID, or mark a slot assigned 
 - Prefer increasing bounded concurrency on healthy active workers first. Then use a compatible verified standby. Create a new worker only if no suitable worker exists and the approved capacity/budget limits allow it.
 - Drain and checkpoint active tasks before returning a worker to standby. Never delete its work history as a space-saving measure.
 
-## Current verification record
+## Site `main` branch reference verification record
+
+The CI results below describe the public-site `main` branch's workforce store and temporary test workers. They do not prove that the clone has migrated or deployed those separate work-table tables.
 
 - Production workers verified: **0**
 - Production standby workers verified: **0**
 - Reserve slots assigned: **0 of 9**
 - Reserve-slot database migration: **not yet run on Render**
-- CI verifies the worker registry/work-table/Matrix design using temporary test workers in an isolated PostgreSQL 16 database. Those test records are not production workers and are not copied into this reserve pool.
+- The public-site `main` branch CI verifies its worker registry/work-table/Matrix design using temporary test workers in an isolated PostgreSQL 16 database. Those test records are not production workers and are not copied into this reserve pool. The clone currently uses its own AI registry and work-order system; dedicated per-worker notes remain a separate integration item.
 - Render remains intentionally suspended; no production activation or deployment is claimed.
 
 This file is the reserve-pool source of truth until an authenticated inventory from the production database can populate it with verified worker identities.
