@@ -110,6 +110,14 @@ AGENT_DRAW_POINTS = {
                             "music image footage likeness copyright licensing releases",
                             "review feedback continuity versioned revision plan"],
     },
+    "greenco-integration-deployment-ai": {
+        "name": "GreenCo Integration & Deployment AI",
+        "topics": ["software_engineering", "operations_reliability", "security_privacy",
+                   "database_information", "system_administration", "law_compliance"],
+        "starter_queries": ["API contracts semantic versioning compatibility integration testing",
+                            "reproducible release pipeline dependency and secret scanning",
+                            "database migration validation rollback strategy health checks"],
+    },
 }
 
 
