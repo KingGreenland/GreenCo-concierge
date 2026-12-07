@@ -1,63 +1,98 @@
-"""Monthly, system-wide maintenance overlay for GreenCo.
+"""System-wide tester overlay and monthly maintenance reporting.
 
-Discovery and compatibility checks are automatic. Source/dependency changes are
-proposed through reviewed pull requests; this module never installs packages,
-changes production code, spends money, or deploys.
+Overlay changes are synchronized across every registered per-agent tester.
+Dependency/source upgrades are discovered and proposed for review; this module
+never deploys, spends money, changes production policy, or accesses secrets.
 """
 from __future__ import annotations
 
+import threading
 from datetime import datetime, timezone
 from typing import Iterable
 
-OVERLAY_VERSION = "1.0.0"
+OVERLAY_VERSION = "1.1.0"
 REQUIRED_TESTER_METHODS = ("run", "status", "history", "register_check")
 REQUIRED_SYSTEM_AREAS = (
     "agent_testers", "application_modules", "dependencies",
     "github_actions", "security_advisories", "integration_contracts",
 )
 
+_REGISTRY_LOCK = threading.RLock()
+_REGISTERED_TESTERS = {}
+
 
 def tester_overlay_check(context):
-    """A portable check installed into every agent tester instance."""
+    """Portable compatibility check installed independently in every tester."""
     from greenco_agent_tester import TESTER_CONTRACT_VERSION
-    return (
-        TESTER_CONTRACT_VERSION >= 1
-        and all(isinstance(context.get("ai_id"), str) and context["ai_id"] for _ in (0,))
-    )
+    ai_id = context.get("ai_id")
+    return TESTER_CONTRACT_VERSION >= 1 and isinstance(ai_id, str) and bool(ai_id.strip())
 
 
-def install_tester_overlay(tester):
-    """Bring a tester up to the current shared overlay without sharing its state."""
+def _apply_overlay(tester):
     missing = [name for name in REQUIRED_TESTER_METHODS
                if not callable(getattr(tester, name, None))]
     if missing:
         raise RuntimeError("tester_contract_incomplete:" + ",".join(missing))
-    existing = getattr(tester, "overlay_version", None)
-    if existing != OVERLAY_VERSION:
-        # Each tester gets its own registered check and retains its own lock/history.
+    check_name = "system_overlay_compatibility_" + OVERLAY_VERSION.replace(".", "_")
+    if getattr(tester, "overlay_version", None) != OVERLAY_VERSION:
         try:
-            tester.register_check("system_overlay_compatibility", tester_overlay_check)
+            tester.register_check(check_name, tester_overlay_check)
         except Exception as exc:
-            # Idempotent on subsequent startup; only suppress an already-registered check.
-            if "already registered" not in str(exc):
+            message = str(exc).lower()
+            if "already registered" not in message:
+                if "busy" in message:
+                    return {"ai_id": tester.ai_id, "overlay_version": tester.overlay_version,
+                            "target_overlay_version": OVERLAY_VERSION,
+                            "state": tester.state, "upgrade_pending": True}
                 raise
         tester.overlay_version = OVERLAY_VERSION
     return {"ai_id": tester.ai_id, "overlay_version": tester.overlay_version,
-            "tester_contract_version": tester.contract_version, "state": tester.state}
+            "tester_contract_version": tester.contract_version,
+            "state": tester.state, "upgrade_pending": False}
 
 
-def build_monthly_maintenance_report(testers: Iterable[object], *, checks=None):
-    """Audit tester parity and report areas scheduled for monthly discovery."""
-    reports = []
-    for tester in testers:
-        reports.append(install_tester_overlay(tester))
-    versions = {item["overlay_version"] for item in reports}
-    parity = len(versions) <= 1 and len(reports) == len(list(reports))
+def synchronize_registered_testers():
+    """Apply the current overlay to every registered tester, including stale ones."""
+    with _REGISTRY_LOCK:
+        reports = [_apply_overlay(tester) for tester in tuple(_REGISTERED_TESTERS.values())]
+    return reports
+
+
+def install_tester_overlay(tester):
+    """Register a tester and synchronize the overlay across the whole agent pool."""
+    with _REGISTRY_LOCK:
+        _REGISTERED_TESTERS[tester.ai_id] = tester
+        reports = [_apply_overlay(item) for item in tuple(_REGISTERED_TESTERS.values())]
+    return next((row for row in reports if row["ai_id"] == tester.ai_id),
+                {"ai_id": tester.ai_id, "overlay_version": None,
+                 "target_overlay_version": OVERLAY_VERSION, "upgrade_pending": True})
+
+
+def registered_tester_status():
+    """Return sanitized tester versions and states for health/maintenance reporting."""
+    with _REGISTRY_LOCK:
+        return [
+            {"ai_id": tester.ai_id, "overlay_version": tester.overlay_version,
+             "state": tester.state, "check_count": tester.status()["check_count"]}
+            for tester in tuple(_REGISTERED_TESTERS.values())
+        ]
+
+
+def build_monthly_maintenance_report(testers: Iterable[object] | None = None, *, checks=None):
+    """Audit tester parity and record system-wide monthly discovery evidence."""
+    if testers is not None:
+        for tester in testers:
+            install_tester_overlay(tester)
+    tester_reports = synchronize_registered_testers()
+    versions = {item.get("overlay_version") for item in tester_reports}
+    ids = [item["ai_id"] for item in tester_reports]
+    parity = bool(tester_reports) and len(versions) == 1 and len(ids) == len(set(ids)) \
+        and not any(item.get("upgrade_pending") for item in tester_reports)
     return {
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "overlay_version": OVERLAY_VERSION,
-        "tester_count": len(reports),
-        "tester_reports": reports,
+        "tester_count": len(tester_reports),
+        "tester_reports": tester_reports,
         "tester_parity": parity,
         "system_areas_to_discover": list(REQUIRED_SYSTEM_AREAS),
         "discovery_checks": checks or {},
