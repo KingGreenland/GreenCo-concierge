@@ -27,6 +27,7 @@ class WorkforceSchemaTests(unittest.TestCase):
         self.assertIn("ON DELETE RESTRICT", schema)
         self.assertIn("work_contract JSONB", schema)
         self.assertIn("matrix_entry_id", schema)
+        self.assertIn("ai_worker_lifecycle_events", schema)
 
 
 if __name__ == "__main__":
