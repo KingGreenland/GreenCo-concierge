@@ -1,6 +1,6 @@
 # GreenCo Internal Testing System — Architecture and Build Plan
 
-Status: Foundation implementation; not yet an active in-clone runtime service.
+Status: Integrated development-branch foundation with owner-authenticated inventory and offline test endpoints; not yet deployed to the clone.
 Target: active evolution-test clone only. The old Master Concierge remains suspended.
 Baseline: 3903bca8553875d276629a109eccc7f18ed5fb91.
 
@@ -8,13 +8,15 @@ Baseline: 3903bca8553875d276629a109eccc7f18ed5fb91.
 
 Create one coherent internal verification system for GreenCo and its connected specialists. It must verify components individually and as an integrated system without weakening the protected network boundary or changing production state.
 
-The first implementation is deliberately offline and side-effect free:
-- internal_test_system.py maintains the component inventory and test-mode policy.
-- tests/test_internal_test_system.py validates registry integrity and safety gates.
-- build_system_assessment() produces a local inventory report only.
-- It does not import or execute components, contact PostgreSQL, open sockets, call a model provider, invoke agents, or write the Matrix.
+The installed development-branch foundation is deliberately offline and side-effect free:
+- internal_test_system.py maintains the critical component registry, discovers repository Python modules, classifies modules by test domain, and enforces test-mode policy.
+- build_system_assessment() produces a repository inventory report.
+- run_offline_suite() parses discovered Python source with the AST parser and checks synthetic policy invariants. It does not import project modules, execute project code, contact PostgreSQL, open sockets, call a model provider, invoke agents, or write the Matrix.
+- app.py exposes owner-authenticated GET endpoints at /api/admin/internal-testing/assessment and /api/admin/internal-testing/run-offline.
+- owner-console.html provides the Internal Testing panel with inventory refresh and offline test execution controls.
+- tests/test_internal_test_system.py, tests/test_app.py, and tests/test_owner_app.py cover the registry, policy gates, endpoint authorization, side-effect boundaries, and console integration.
 
-This is a foundation, not a claim that internal runtime testing is active.
+This is an operational offline test tier in development code, not yet a deployed clone-local runtime service or a complete network/AI/Matrix test suite.
 
 ## Research basis
 
