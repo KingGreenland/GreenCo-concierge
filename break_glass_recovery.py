@@ -45,7 +45,7 @@ def issue_token(*, action: str, ttl_seconds: int = 300, now: int | None = None) 
     """Offline operator helper; requires the secret in the caller's secure environment."""
     if not isinstance(action, str) or action not in ALLOWED_ACTIONS:
         raise RecoveryAuthError("Recovery action is not permitted.")
-    if not isinstance(ttl_seconds, int) or not 1 <= ttl_seconds <= MAX_TTL_SECONDS:
+    if isinstance(ttl_seconds, bool) or not isinstance(ttl_seconds, int) or not 1 <= ttl_seconds <= MAX_TTL_SECONDS:
         raise RecoveryAuthError("Recovery token lifetime is outside policy.")
     issued = int(time.time() if now is None else now)
     payload = {"v": 1, "action": action, "iat": issued,
@@ -58,7 +58,7 @@ def issue_token(*, action: str, ttl_seconds: int = 300, now: int | None = None) 
 def verify_token(token: str, *, action: str, now: int | None = None) -> dict:
     if not isinstance(token, str) or len(token) > MAX_TOKEN_LENGTH or token.count(".") != 1:
         raise RecoveryAuthError("Recovery authorization is invalid.")
-    if action not in ALLOWED_ACTIONS:
+    if not isinstance(action, str) or action not in ALLOWED_ACTIONS:
         raise RecoveryAuthError("Recovery action is not permitted.")
     try:
         encoded, signature = token.split(".", 1)
@@ -66,10 +66,13 @@ def verify_token(token: str, *, action: str, now: int | None = None) -> dict:
         if not hmac.compare_digest(expected, signature):
             raise RecoveryAuthError("Recovery authorization is invalid.")
         payload = json.loads(_unb64(encoded))
-        current = int(time.time() if now is None else now)
-        if payload.get("v") != 1 or payload.get("action") != action:
+        if not isinstance(payload, dict):
             raise RecoveryAuthError("Recovery authorization is invalid.")
-        if not isinstance(payload.get("iat"), int) or not isinstance(payload.get("exp"), int):
+        current = int(time.time() if now is None else now)
+        if isinstance(payload.get("v"), bool) or payload.get("v") != 1 or payload.get("action") != action:
+            raise RecoveryAuthError("Recovery authorization is invalid.")
+        if (isinstance(payload.get("iat"), bool) or not isinstance(payload.get("iat"), int)
+                or isinstance(payload.get("exp"), bool) or not isinstance(payload.get("exp"), int)):
             raise RecoveryAuthError("Recovery authorization is invalid.")
         if payload["iat"] > current or payload["exp"] <= current:
             raise RecoveryAuthError("Recovery authorization has expired or is not yet valid.")
