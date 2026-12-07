@@ -13,6 +13,9 @@ The installed development-branch foundation is deliberately offline and side-eff
 - build_system_assessment() produces a repository inventory report.
 - run_offline_suite() parses discovered Python source with the AST parser and checks synthetic policy invariants. It does not import project modules, execute project code, contact PostgreSQL, open sockets, call a model provider, invoke agents, or write the Matrix.
 - app.py exposes owner-authenticated GET endpoints at /api/admin/internal-testing/assessment and /api/admin/internal-testing/run-offline.
+- internal_test_ledger.py appends redacted test-run, test-event, agent-operation, and system-event records to PostgreSQL table greenco_internal_test_events; database.initialize() creates the table and indexes.
+- The admin offline runner records its result before returning success. If durable persistence fails, the endpoint returns an inconclusive/503 response rather than presenting an unrecorded run as complete.
+- /api/admin/internal-testing/events provides owner-authenticated, bounded, read-only access to recent ledger entries, optionally filtered by agent ID.
 - owner-console.html provides the Internal Testing panel with inventory refresh and offline test execution controls.
 - tests/test_internal_test_system.py, tests/test_app.py, and tests/test_owner_app.py cover the registry, policy gates, endpoint authorization, side-effect boundaries, and console integration.
 
@@ -170,4 +173,4 @@ Common agent methods:
 
 The caller-supplied agent ID is audit attribution, not authentication. Registry results are defensive copies, and all source inventory/offline-suite operations are restricted to the repository root. All agents receive the same non-privileged interface. The interface cannot grant protected read-only access, live network probing, sandbox execution, Matrix writes, secret access, permission changes, deployment, or paid infrastructure changes. Those remain separate owner-controlled gates.
 
-Integration status: source implementation and regression tests added on the development branch. The active clone has not been deployed with this change; no live agent has yet been verified using the interface. GitHub runner checks and clone runtime verification remain outstanding.
+Integration status: source implementation and regression tests added on the development branch. The active clone has not been deployed with this change; no live agent has yet been verified using the interface. The ledger is code-complete at source level but its PostgreSQL schema has not been applied or exercised against the clone. Per-agent records are logically partitioned by actor_id; agent modules have a shared logging method, but complete instrumentation of every agent work action remains outstanding. GitHub runner checks and clone runtime verification remain outstanding.
