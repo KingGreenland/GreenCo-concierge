@@ -1012,7 +1012,7 @@ def start():
         )
     except Exception as exc:
         concierge_handoff = {"status": "deferred", "error_type": type(exc).__name__}
-    service_id = os.environ.get("RENDER_SERVICE_ID", "unknown")
+    service_id = SERVICE_ID
     presence = greenco_ai_registry.start_presence_heartbeat(
         AI_ID,
         service_id=service_id,
