@@ -1158,3 +1158,13 @@ The owner has asked that the three separately started projects be tracked as **I
 - Follow-up: specialist runtime registration now attempts to append a per-agent startup event after each successful self-report. A logging failure is surfaced in the service startup output without preventing the agent from loading. The shared agent API also supports subsequent per-agent operation entries; complete task-level instrumentation still requires each work lifecycle to call it.
 
 - Operating-log integration: confirmed the existing PostgreSQL-backed greenco_worker_notes path already records started/completed/failed events for work-order execution, associates specialist AI IDs when supplied, and mirrors notes into the Librarian knowledge_access_audit. Updated this path to use the shared redaction functions for summaries, evidence references, and details. Added Master Concierge and Evolver startup log events alongside specialist startup events. This covers startup and work-order lifecycle logging in source; live persistence still awaits clone verification.
+
+### 2026-12-07 — GreenCo-native scheduler and synthetic integration contracts
+
+- Added internal_test_scheduler.py. It runs the offline test suite on a bounded interval, requires a durable central test-run record, and reports inconclusive when the ledger is unavailable.
+- Wired the scheduler into app.py only for the identified evolution-test service, with a six-hour default interval and a 30-second startup delay. It starts after the HTTP listener binds. No new Render service, paid resource, or deployment was created.
+- Routed the owner-authenticated run-offline endpoint through the same GreenCo scheduler service so manual and scheduled runs share one test authority and one evidence ledger.
+- Added internal_test_simulator.py with deterministic fake adapters covering idempotent work-order intake, owner/environment gates for protected Matrix reads, prohibited Matrix writes, default-deny network egress, sandbox review-only behavior, Concierge/Librarian/specialist handoff, retry/dead-letter, and expired-lease recovery.
+- Integrated the simulator into run_offline_suite. The suite now performs source AST parsing plus synthetic integration contracts without importing production modules or contacting real services.
+- Added tests for scheduler behavior, fail-closed persistence, fake-adapter contracts, and startup ordering.
+- Verification remains pending: no GitHub Actions run is associated with the latest head commit; the clone is still configured to a different branch and no PR deployment was performed. The PostgreSQL schema is not live-verified. PR #142 remains draft.
