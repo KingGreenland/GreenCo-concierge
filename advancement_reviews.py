@@ -129,9 +129,11 @@ def propose_advancement(*, ai_id, proposed_rank, evidence, period_start, period_
     review_id = str(uuid.uuid4())
     ensure_schema()
     with database.connection() as conn:
-        ai = conn.execute("SELECT ai_id FROM greenco_ai_registry WHERE ai_id=%s", (ai_id,)).fetchone()
+        ai = conn.execute("SELECT ai_id,domain,role FROM greenco_ai_registry WHERE ai_id=%s", (ai_id,)).fetchone()
         if not ai:
             raise AdvancementReviewError("AI must exist in the registry before an advancement review.")
+        if ai["domain"] != "investment" and "investment" not in (ai.get("role") or "").casefold():
+            raise AdvancementReviewError("Investment advancement ranks are restricted to registered investment agents.")
         state = conn.execute("SELECT current_rank FROM ai_advancement_state WHERE ai_id=%s FOR UPDATE", (ai_id,)).fetchone()
         if state is None:
             current_rank = INVESTMENT_ADVANCEMENT_RANKS[0]
