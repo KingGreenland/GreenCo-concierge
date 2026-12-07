@@ -62,6 +62,32 @@ class SystemMaintenanceOverlayTests(unittest.TestCase):
         }
         self.assertTrue(active_ids.issubset(SERVICE_TESTER_PROFILES))
 
+    def test_overlay_failure_degrades_only_the_affected_tester_run(self):
+        first = create_agent_tester("test-overlay-sync-failure", "knowledge_integrity")
+        second = create_agent_tester("test-overlay-sync-healthy", "knowledge_integrity")
+        install_tester_overlay(first)
+        install_tester_overlay(second)
+        original = maintenance._apply_overlay
+
+        def fail_one(tester):
+            if tester.ai_id == first.ai_id:
+                raise RuntimeError("synthetic overlay failure")
+            return original(tester)
+
+        try:
+            with patch.object(maintenance, "_apply_overlay", side_effect=fail_one):
+                first_report = first.run()
+                second_report = second.run()
+            self.assertEqual(first_report["state"], "degraded")
+            self.assertIn(
+                "system_overlay_synchronization",
+                [item["check"] for item in first_report["results"]],
+            )
+            self.assertEqual(second_report["state"], "ready")
+        finally:
+            maintenance._REGISTERED_TESTERS.pop(first.ai_id, None)
+            maintenance._REGISTERED_TESTERS.pop(second.ai_id, None)
+
     def test_broken_tester_overlay_does_not_block_healthy_peers(self):
         class BrokenTester:
             ai_id = "test-broken-overlay-agent"
