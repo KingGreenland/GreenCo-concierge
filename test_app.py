@@ -2,6 +2,7 @@ import json
 import os
 import threading
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from http.client import HTTPConnection
 from http.server import ThreadingHTTPServer
 from unittest.mock import patch
@@ -92,6 +93,20 @@ class ConciergeHTTPTests(unittest.TestCase):
     def test_inquiry_retention_policy_is_365_days(self):
         import database
         self.assertEqual(database.INQUIRY_RETENTION_DAYS, 365)
+
+    def test_health_endpoint_handles_bounded_concurrent_http_load(self):
+        def fetch_health(_):
+            connection = HTTPConnection("127.0.0.1", self.port, timeout=5)
+            connection.request("GET", "/health")
+            response = connection.getresponse()
+            body = json.loads(response.read().decode("utf-8"))
+            connection.close()
+            return response.status, body["status"]
+
+        with ThreadPoolExecutor(max_workers=12) as executor:
+            results = list(executor.map(fetch_health, range(60)))
+        self.assertEqual(len(results), 60)
+        self.assertTrue(all(status == 200 and state == "ok" for status, state in results))
 
     def test_health_and_status_are_honest_about_disabled_features(self):
         with patch.dict(os.environ, {"INTAKE_ENABLED": "false"}):
