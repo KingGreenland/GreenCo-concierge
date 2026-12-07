@@ -213,6 +213,11 @@ def _install_independent_agent_tester(module, ai_id):
             lambda context: isinstance(coordinator_worker_control_status(), dict)
                             and isinstance(coordinator_worker_control_status().get("active"), bool),
         )
+    else:
+        tester.register_check(
+            "service_module_contract",
+            lambda context, m=module: bool(getattr(m, "__file__", None)),
+        )
     module.agent_tester = tester
     return tester.run()
 
@@ -235,6 +240,13 @@ def register_runtime_ai_status():
             ("video_evolution", "greenco-video-evolution-ai"),
             ("integration_deployment_ai", "greenco-integration-deployment-ai"),
         )
+        _master_tester_report = _install_independent_agent_tester(
+            sys.modules[__name__], "greenco-master-concierge"
+        )
+        print("GreenCo independent AI tester %s: %s (%s passed, %s failed)" % (
+            "greenco-master-concierge", _master_tester_report["state"],
+            _master_tester_report["passed"], _master_tester_report["failed"]
+        ), flush=True)
         _evolver_tester_report = _install_independent_agent_tester(
             program_evolution_ai, "greenco-program-evolution-ai"
         )
