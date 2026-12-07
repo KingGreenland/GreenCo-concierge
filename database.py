@@ -349,10 +349,12 @@ SCHEMA_STATEMENTS = (
             CHECK (lifecycle_status IN ('planned', 'registered', 'active', 'standby', 'disabled')),
         runtime_instance_id VARCHAR(180),
         worker_version VARCHAR(80) NOT NULL DEFAULT '1',
+        work_contract JSONB NOT NULL DEFAULT '{}'::jsonb,
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
         updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
     """,
+    "ALTER TABLE ai_worker_registry ADD COLUMN IF NOT EXISTS work_contract JSONB NOT NULL DEFAULT '{}'::jsonb",
     "CREATE INDEX IF NOT EXISTS ai_worker_registry_floor_status_idx ON ai_worker_registry (floor_id, lifecycle_status)",
     """
     CREATE TABLE IF NOT EXISTS ai_worker_work_tables (
