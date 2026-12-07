@@ -60,12 +60,18 @@ def assess_cycle(summary: dict) -> dict:
     """Grade Evolver cycle completeness and safe decision discipline."""
     if not isinstance(summary, dict):
         summary = {}
-    missing = [key for key in REQUIRED_CYCLE_EVIDENCE if key not in summary]
+    missing = [
+        key for key in REQUIRED_CYCLE_EVIDENCE
+        if key not in summary or summary.get(key) is None
+    ]
     logic = summary.get("logic_assessment")
+    failed_count = logic.get("failed", 0) if isinstance(logic, dict) else None
     logic_passed = (
         isinstance(logic, dict)
         and logic.get("status") not in {"deferred", "failed"}
-        and int(logic.get("failed", 0) or 0) == 0
+        and isinstance(failed_count, int)
+        and not isinstance(failed_count, bool)
+        and failed_count == 0
     )
     handoff = summary.get("concierge_handoff")
     handoff_present = isinstance(handoff, dict) and handoff.get("status") not in {
