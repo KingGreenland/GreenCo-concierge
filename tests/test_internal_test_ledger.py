@@ -18,9 +18,10 @@ class InternalTestLedgerTests(unittest.TestCase):
 
     def test_free_text_redacts_credentials_and_personal_identifiers(self):
         scrubbed = ledger._scrub_text(
-            "token=do-not-store contact person@example.test phone 555-123-4567"
+            "token=do-not-store Authorization: Bearer bearer-secret contact person@example.test phone 555-123-4567"
         )
         self.assertNotIn("do-not-store", scrubbed)
+        self.assertNotIn("bearer-secret", scrubbed)
         self.assertNotIn("person@example.test", scrubbed)
         self.assertNotIn("555-123-4567", scrubbed)
         self.assertIn("[REDACTED_EMAIL]", scrubbed)
