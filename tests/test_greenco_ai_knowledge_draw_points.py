@@ -7,7 +7,7 @@ import greenco_ai_knowledge_draw_points as draw
 
 
 class AgentKnowledgeDrawPointTests(unittest.TestCase):
-    def test_all_thirteen_registered_agents_have_distinct_draw_points(self):
+    def test_all_fourteen_registered_agents_have_distinct_draw_points(self):
         expected = {
             "greenco-master-concierge",
             "greenco-concierge-evolution-test",
@@ -22,6 +22,7 @@ class AgentKnowledgeDrawPointTests(unittest.TestCase):
             "greenco-librarian",
             "greenco-creator-agent",
             "greenco-video-evolution-ai",
+            "greenco-integration-deployment-ai",
         }
         self.assertEqual(set(draw.AGENT_DRAW_POINTS), expected)
         for ai_id in expected:
