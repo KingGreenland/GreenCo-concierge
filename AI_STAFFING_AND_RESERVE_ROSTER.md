@@ -68,7 +68,7 @@ Standby spares improve burst capacity and recovery, but they do not guarantee up
 - **Reserve:** Flexible parked-spare pool; use only verified existing spares. Ready 8 and Ready 9 may remain empty.
 - **Confirmed duplicate agent instances:** None can currently be identified from the verified deployment inventory.
 - **Instances actually moved out of service:** None. The current release audit does not verify a running specialist-agent runtime to reclassify or stop.
-- **Next technical gate:** Implement or inspect a persistent agent registry and runtime inventory, map real IDs to active roles or parked spares, then implement bounded queue/latency-based activation and safe drain-to-standby. No live worker state has yet been changed.
+- **Next technical gate:** The source-level worker/floor registry, individual work tables, heartbeat-gated routing, Matrix reporting and lease recovery are implemented and CI-tested. Next is a controlled Render database migration plus authenticated production inventory after the service is intentionally returned to operation; then connect a real worker runtime/provider and test bounded activation/drain. No production worker state has been changed.
 
 
 ## December 7 — workforce registry and all-floor routing foundation
