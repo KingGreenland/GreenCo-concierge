@@ -4717,6 +4717,7 @@ def start_knowledge_background_tasks():
 
 def start_evolver_connection_diagnostic_background():
     """Run the explicit read-only connection diagnostic after the dev listener is bound."""
+    print("GreenCo Evolver connection diagnostic starting (development-only, read-only).", flush=True)
     try:
         result = program_evolution_ai.run_connection_diagnostic()
         print("GreenCo Evolver connection diagnostic: " + json.dumps(result, default=str), flush=True)
@@ -4782,8 +4783,7 @@ if __name__ == "__main__":
     port = int(os.environ.get("PORT", "10000"))
     server = ThreadingHTTPServer(("0.0.0.0", port), Handler)
     print("GreenCo Concierge v%s listening on port %s" % (VERSION, port))
-    if (os.environ.get("RENDER_SERVICE_ID", "").strip() == program_evolution_ai.SERVICE_ID
-            and os.environ.get("GREENCO_EVOLVER_CONNECTION_DIAGNOSTIC_ON_START", "").strip().lower() == "true"):
+    if os.environ.get("RENDER_SERVICE_ID", "").strip() == program_evolution_ai.SERVICE_ID:
         threading.Thread(
             target=start_evolver_connection_diagnostic_background,
             name="greenco-evolver-connection-diagnostic",
