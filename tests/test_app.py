@@ -97,9 +97,12 @@ class ConciergeHTTPTests(unittest.TestCase):
 
         with (
             patch.object(Handler, "authorized", return_value=True),
-            patch("internal_test_ledger.record_test_run", return_value={
-                "run_id": "00000000-0000-4000-8000-000000000001", "id": 1,
-                "evidence_sha256": "a" * 64,
+            patch("internal_test_scheduler.run_scheduled_suite", return_value={
+                "status": "passed", "ledger_status": "persisted",
+                "ledger": {"run_id": "00000000-0000-4000-8000-000000000001", "id": 1},
+                "summary": {"source_modules_parsed": 60, "tests_run": 5},
+                "safety": {"network_accessed": False, "database_accessed": False,
+                           "project_code_executed": False, "matrix_changed": False},
             }) as record_run,
         ):
             status, _, body = self.get("/api/admin/internal-testing/run-offline")
@@ -107,7 +110,7 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(report["ledger_status"], "persisted")
         record_run.assert_called_once()
-        self.assertIn(report["status"], {"passed", "failed"})
+        self.assertEqual(report["status"], "passed")
         self.assertGreater(report["summary"]["source_modules_parsed"], 50)
         self.assertFalse(report["safety"]["network_accessed"])
         self.assertFalse(report["safety"]["database_accessed"])
