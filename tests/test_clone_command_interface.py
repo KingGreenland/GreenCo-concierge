@@ -14,6 +14,16 @@ class CloneInterfaceTests(unittest.TestCase):
         self.assertTrue(runtime_identity({"RENDER_SERVICE_ID": CLONE_SERVICE_ID})["is_clone"])
         self.assertFalse(runtime_identity({"RENDER_SERVICE_ID": "srv-master"})["is_clone"])
 
+    def test_service_name_alone_cannot_impersonate_clone(self):
+        identity = runtime_identity({"RENDER_SERVICE_NAME": "greenco-concierge-evolution-test"})
+        self.assertFalse(identity["is_clone"])
+        self.assertIsNone(identity["service_id"])
+
+    def test_missing_service_name_is_derived_only_from_exact_service_id(self):
+        identity = runtime_identity({"RENDER_SERVICE_ID": CLONE_SERVICE_ID})
+        self.assertTrue(identity["is_clone"])
+        self.assertEqual(identity["service_name"], "greenco-concierge-evolution-test")
+
     def test_no_master_fallback_is_advertised(self):
         identity = runtime_identity({"RENDER_SERVICE_ID": CLONE_SERVICE_ID})
         self.assertFalse(identity["master_target_configured"])
