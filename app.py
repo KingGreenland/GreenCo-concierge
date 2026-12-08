@@ -2467,7 +2467,7 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 _initialize_clone_agent_testers()
                 if path.endswith("/run-protected-diagnostics"):
-                    result = start_protected_clone_diagnostics_background()
+                    result = run_protected_clone_diagnostics()
                     status_code = 200 if result and result.get("passed") is True else 503
                     self.json_response(status_code, {
                         "clone_id": "greenco-concierge-evolution-test",
@@ -5734,7 +5734,7 @@ def start_operational_log_audit_background():
         }, sort_keys=True), flush=True)
 
 
-def start_protected_clone_diagnostics_background():
+def run_protected_clone_diagnostics():
     """Run owner-approved, bounded read-only DB/network and loopback capacity checks."""
     if not is_clone_deployment():
         return {"status": "blocked", "reason": "not_clone"}
@@ -5818,7 +5818,7 @@ def start_knowledge_background_tasks():
         bootstrap_result = greenco_knowledge_bootstrap.run_if_enabled()
         maintenance_started = greenco_knowledge_bootstrap.start_maintenance_loop()
         threading.Thread(
-            target=start_protected_clone_diagnostics_background,
+            target=run_protected_clone_diagnostics,
             name="greenco-protected-clone-diagnostics",
             daemon=True,
         ).start()
