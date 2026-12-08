@@ -1,9 +1,10 @@
 """Unit tests for coordinator routing policy using a deterministic in-memory queue."""
 import unittest
 import uuid
+import os
 from unittest.mock import patch
 
-from coordinator_work_orders import CoordinatorWorker, PostgresWorkOrderStore, WorkOrderError, ALLOWED_DOMAINS
+from coordinator_work_orders import (CoordinatorWorker, PostgresWorkOrderStore, WorkOrderError, ALLOWED_DOMAINS, current_service_scope, enqueue_work_order)
 
 
 class MemoryStore:
@@ -532,6 +533,35 @@ class CoordinatorWorkerTests(unittest.TestCase):
         self.assertEqual(result["completed"], 1)
         enqueue.assert_not_called()
 
+
+    def test_clone_worker_is_pinned_to_clone_work_order_scope(self):
+        with patch.dict(os.environ, {"RENDER_SERVICE_ID": "srv-dc9j8jou01pc73a9sa10"}):
+            store = PostgresWorkOrderStore()
+            with patch.object(store, "claim_next", return_value=None) as claim:
+                worker = CoordinatorWorker(store=store, adapters={"operations": lambda item: {"verified": True}})
+                self.assertEqual(worker.service_scope, "clone")
+                worker.run_once()
+            self.assertEqual(claim.call_args.kwargs["service_scope"], "clone")
+
+    def test_master_worker_has_a_distinct_work_order_scope(self):
+        with patch.dict(os.environ, {"RENDER_SERVICE_ID": "srv-dc83l9tg1s2s738k9cfg"}):
+            self.assertEqual(current_service_scope(), "master")
+            store = PostgresWorkOrderStore()
+            with patch.object(store, "claim_next", return_value=None) as claim:
+                worker = CoordinatorWorker(store=store, adapters={"operations": lambda item: {"verified": True}})
+                worker.run_once()
+            self.assertEqual(claim.call_args.kwargs["service_scope"], "master")
+
+    def test_new_clone_work_orders_are_tagged_with_clone_scope(self):
+        with patch.dict(os.environ, {"RENDER_SERVICE_ID": "srv-dc9j8jou01pc73a9sa10"}):
+            with patch("coordinator_work_orders.initialize"):
+                with patch.object(PostgresWorkOrderStore, "enqueue", return_value={"status": "queued"}) as enqueue:
+                    enqueue_work_order(
+                        source="specialist_module", domain="operations",
+                        objective="Clone-scoped synthetic work order",
+                        idempotency_key="clone-scope-test-001",
+                    )
+            self.assertEqual(enqueue.call_args.args[0]["service_scope"], "clone")
 
 if __name__ == "__main__":
     unittest.main()
