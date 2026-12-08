@@ -261,8 +261,7 @@ CLONE_AGENT_MODULES = {
     "greenco-conversation-ai": "greenco_conversation_ai",
     "greenco-reasoning-core": "greenco_reasoning_core",
     "greenco-conversation-blend": "greenco_conversation_blend",
-    "greenco-coordination-ai": "concierge_coordination_ai",
-    "greenco-master-control": "greenco_master_control",
+    "greenco-clone-control": "greenco_clone_control",
     "greenco-creator-agent": "creator_agent",
     "greenco-video-evolution-ai": "video_evolution",
     "greenco-integration-deployment-ai": "integration_deployment_ai",
@@ -276,8 +275,7 @@ CLONE_AGENT_TEST_COMPONENTS = {
     "greenco-conversation-ai": "clone_concierge",
     "greenco-reasoning-core": "logic_and_training",
     "greenco-conversation-blend": "clone_concierge",
-    "greenco-coordination-ai": "coordinator_and_work_orders",
-    "greenco-master-control": "master_control_and_concierge_ai",
+    "greenco-clone-control": "coordinator_and_work_orders",
     "greenco-creator-agent": "program_creation_ai",
     "greenco-video-evolution-ai": "video_worker_client",
     "greenco-integration-deployment-ai": "connectivity_and_relay",
@@ -296,8 +294,7 @@ CLONE_OPERATING_LOG_IDS = frozenset({
     "greenco-conversation-ai",
     "greenco-reasoning-core",
     "greenco-conversation-blend",
-    "greenco-coordination-ai",
-    "greenco-master-control",
+    "greenco-clone-control",
     "greenco-creator-agent",
     "greenco-video-evolution-ai",
     "greenco-integration-deployment-ai",
@@ -321,6 +318,8 @@ def _initialize_clone_agent_testers():
         try:
             component_ids = {row["id"] for row in internal_test_system.COMPONENTS}
             for ai_id, profile in greenco_agent_tester.SERVICE_TESTER_PROFILES.items():
+                if ai_id in {"greenco-coordination-ai", "greenco-master-control"}:
+                    continue
                 tester = greenco_agent_tester.create_agent_tester(ai_id, profile)
                 component_id = CLONE_AGENT_TEST_COMPONENTS.get(ai_id)
 
@@ -412,6 +411,8 @@ if (_AUTO_START_DECISION["enabled"]
 def coordinator_worker_control_status():
     return {
         "active": _COORDINATOR_WORKER_ENABLED.is_set(),
+        "service_scope": coordinator_work_orders.current_service_scope(),
+        "clone_worker_opt_in": os.environ.get("GREENCO_CLONE_COORDINATOR_WORKER_ENABLED", "").strip().lower() == "true",
         "control": "runtime",
         "auto_start": _AUTO_START_DECISION,
         "deactivation_behavior": "stops new work claims after any currently executing job finishes",
@@ -678,7 +679,7 @@ def report_clone_concierge_activity(operational_state, current_location, current
                 "working_as": "Receives test-interface requests and coordinates only clone-scoped development work.",
                 "domain": "operations",
                 "module_ref": "app.py + greenco_conversation_ai.py",
-                "capabilities": ["user_conversation", "clone_request_intake", "isolated_testing"],
+                "capabilities": ["user_conversation", "clone_request_intake", "clone_coordination", "specialist_delegation", "owner_authority_boundaries", "isolated_testing"],
             },
         )
     except Exception as exc:
@@ -2147,7 +2148,7 @@ class Handler(BaseHTTPRequestHandler):
                         "coordinator_control": coordinator_worker_control_status(),
                         "runtime_monitor": store.runtime_status(service_id=runtime_service_id),
                         "recent_runtime_events": store.runtime_events(limit=20, service_id=runtime_service_id),
-                        "master_evolution_handoffs": store.recent_evolution_handoffs(limit=5),
+                        "clone_evolution_handoffs": store.recent_evolution_handoffs(limit=5),
                         "dead_letter_work_orders": store.recent_dead_letter_work_orders(limit=20),
                         "federation_worker": central_federation_worker.capability_report(),
                     })
@@ -2716,6 +2717,9 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(400, {"error": "Send active: true or active: false."})
                 return
             if payload["active"]:
+                if is_clone_deployment() and os.environ.get("GREENCO_CLONE_COORDINATOR_WORKER_ENABLED", "").strip().lower() != "true":
+                    self.json_response(409, {"error": "Clone coordinator activation is blocked until the clone-only worker flag is explicitly enabled."})
+                    return
                 if not database.database_url():
                     self.json_response(503, {"error": "Cannot activate the coordinator until its work-order database is configured."})
                     return
@@ -3409,18 +3413,17 @@ class Handler(BaseHTTPRequestHandler):
                 if reply.get("status") == "invalid":
                     self.json_response(400, {"error": reply.get("message", "Invalid message")})
                     return
-                # Coordinator consultation already ran inside the master Concierge
-                # as a fail-open advisory layer. Routing/lease bookkeeping is optional:
-                # it must never turn a valid Concierge answer into an HTTP failure.
-                control = reply.get("master_control", {})
+                # The clone control plane owns advisory reasoning. The legacy Master
+                # coordinator and its workload leases are never invoked by this service.
+                control = reply.get("clone_control", {}) if is_clone_deployment() else reply.get("master_control", {})
                 coordinator_assignment = {
                     "assigned": False,
                     "status": "not_attempted",
                     "reason": "Advisory control package is available; workload lease is optional."
                 }
-                if control.get("status") not in {"degraded", "not_run"}:
+                if not is_clone_deployment() and control.get("status") not in {"degraded", "not_run"}:
                     try:
-                        package_id = control.get("package_id")
+                        package_id = control.get("package_id"
                         if package_id:
                             coordinator_assignment = concierge_coordination_ai.route_workload(
                                 "member_support", member_id=None, workload_id=package_id
@@ -3447,8 +3450,9 @@ class Handler(BaseHTTPRequestHandler):
                     "source_count": control.get("evidence_summary", {}).get("source_count", 0),
                     "ephemeral": True,
                     "coordinator_assignment": coordinator_assignment,
-                    "master_remains_final_answer_authority": True,
-                    "fallback": "concierge_response_not_blocked"
+                    "master_remains_final_answer_authority": not is_clone_deployment(),
+                    "clone_remains_final_answer_authority": is_clone_deployment(),
+                    "fallback": "clone_concierge_response_not_blocked" if is_clone_deployment() else "concierge_response_not_blocked"
                 }
                 reply["provider"] = "greenco_local"
                 reply["external_model_calls"] = 0
@@ -3498,14 +3502,14 @@ class Handler(BaseHTTPRequestHandler):
                 if reply.get("status") == "invalid":
                     self.member_json_response(400, {"error": reply.get("message", "Invalid message")})
                     return
-                control = reply.get("master_control", {})
+                control = reply.get("clone_control", {}) if is_clone_deployment() else reply.get("master_control", {})
                 coordinator_assignment = {
                     "assigned": False, "status": "not_attempted",
                     "reason": "Master control consultation is advisory; routing leases are optional."
                 }
-                if control.get("status") not in {"degraded", "not_run"}:
+                if not is_clone_deployment() and control.get("status") not in {"degraded", "not_run"}:
                     try:
-                        package_id = control.get("package_id")
+                        package_id = control.get("package_id"
                         if package_id:
                             coordinator_assignment = concierge_coordination_ai.route_workload(
                                 "member_support", member_id=member_id,
@@ -3532,8 +3536,9 @@ class Handler(BaseHTTPRequestHandler):
                     "source_count": control.get("evidence_summary", {}).get("source_count", 0),
                     "ephemeral": True,
                     "coordinator_assignment": coordinator_assignment,
-                    "master_remains_final_answer_authority": True,
-                    "fallback": "member_concierge_response_not_blocked"
+                    "master_remains_final_answer_authority": not is_clone_deployment(),
+                    "clone_remains_final_answer_authority": is_clone_deployment(),
+                    "fallback": "clone_concierge_response_not_blocked" if is_clone_deployment() else "member_concierge_response_not_blocked"
                 }
                 reply["provider"] = "greenco_local"
                 reply["external_model_calls"] = 0
@@ -5621,15 +5626,11 @@ def start_video_worker_connection_smoke_test():
 
 
 def start_operational_log_audit_background():
-    """Verify all 13 clone role streams while documenting the two gated control roles."""
+    """Verify clone-owned role streams; legacy Master control roles are not in the clone roster."""
     try:
         import greenco_ai_self_reporting
         expected = set(CLONE_OPERATING_LOG_IDS) - {
             "greenco-system-maintenance", "greenco-knowledge-research-worker"
-        }
-        gated_systems = {
-            "greenco-master-control",
-            "greenco-coordination-ai",
         }
         queue_deadline = time.monotonic() + 10
         while (greenco_ai_self_reporting._CLONE_REPORT_QUEUE.unfinished_tasks
@@ -5640,19 +5641,13 @@ def start_operational_log_audit_background():
         present = {row.get("system_id") for row in rows}
         missing_before_initialization = sorted(expected - present)
         for system_id in missing_before_initialization:
-            is_gated = system_id in gated_systems
             operational_log.record_event(
                 system_id,
-                "agent.gated" if is_gated else "agent.stream_initialized",
-                severity="warning" if is_gated else "info",
+                "agent.stream_initialized",
+                severity="info",
                 metadata={
-                    "runtime_status": "gated" if is_gated else "awaiting_first_self_report",
-                    "reason": (
-                        "Current module still contains Master Concierge routing/approval assumptions; "
-                        "keep unloaded until clone-specific authority and owner-approval gates are implemented."
-                        if is_gated else
-                        "Clone agent is in the approved roster; initialized its dedicated log stream pending its next self-report."
-                    ),
+                    "runtime_status": "awaiting_first_self_report",
+                    "reason": "Clone agent is in the approved roster; initialized its dedicated log stream pending its next self-report.",
                 },
             )
         rows = operational_log.list_systems(limit=500)
@@ -5728,8 +5723,8 @@ def start_operational_log_audit_background():
         master_excluded = "greenco-master-concierge" not in present
         report = {
             "expected_clone_roles": len(expected),
-            "active_streams": len(found) - len(gated_systems & set(found)),
-            "gated_streams": sorted(gated_systems & set(found)),
+            "active_streams": len(found),
+            "gated_streams": [],
             "queued_reports_pending": queued_reports_pending,
             "missing_streams_before_initialization": missing_before_initialization,
             "streams_found": len(found),
@@ -5978,15 +5973,24 @@ if __name__ == "__main__":
                     print("GreenCo knowledge research worker: " + json.dumps(_research_worker_state), flush=True)
                 except Exception as _research_worker_error:
                     print("GreenCo knowledge research worker failed to start: " + type(_research_worker_error).__name__, flush=True)
-        if not is_clone_deployment():
+        if is_clone_deployment():
+            if os.environ.get("GREENCO_CLONE_COORDINATOR_WORKER_ENABLED", "").strip().lower() == "true":
+                _COORDINATOR_WORKER_ENABLED.set()
+                threading.Thread(
+                    target=coordinator_worker_loop,
+                    name="greenco-clone-coordinator-worker",
+                    daemon=True,
+                ).start()
+                print("Clone-scoped coordinator worker started under explicit clone-only opt-in.", flush=True)
+            else:
+                print("Clone coordinator worker remains disabled; clone-scoped queue audit is active and legacy/unscoped work will not be claimed.", flush=True)
+        else:
             threading.Thread(
                 target=coordinator_worker_loop,
                 name="greenco-master-coordinator-worker",
                 daemon=True,
             ).start()
             print("GreenCo coordinator control loop started; activation is owner-controlled.")
-        else:
-            print("Clone coordinator worker not started: clone-scoped assignment routing must be verified before dispatch.", flush=True)
         # Start the web listener first; Evolver initialization may perform bounded database work.
         # Keep that work off the critical port-binding path so Render health checks can reach the clone.
         if os.environ.get("GREENCO_PROGRAM_EVOLUTION_ENABLED", "").strip().lower() == "true":
