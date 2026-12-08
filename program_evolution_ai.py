@@ -845,7 +845,7 @@ def run_cycle() -> dict:
                          "This is advisory intake only; do not change permissions or execute external actions."),
             priority=90,
             idempotency_key="program-evolution-clone-handoff:" + packet["packet_id"],
-            required_capabilities=["clone_coordination"],
+            required_capabilities=["clone_coordination", "owner_authority_boundaries"],
             requires_approval=False,
             payload={"operation": "evolution_cycle_advisory_handoff", "packet": packet},
         )
@@ -985,7 +985,7 @@ def start():
                        "Advisory intake only; no permission or execution authority is conveyed."),
             priority=95,
             idempotency_key="program-evolution-clone-startup:v1:" + startup_packet["packet_id"],
-            required_capabilities=["clone_coordination", "authority_boundaries"],
+            required_capabilities=["clone_coordination", "owner_authority_boundaries"],
             requires_approval=False,
             payload={"operation": "evolution_startup_advisory_handoff", "packet": startup_packet},
         )
@@ -1008,7 +1008,7 @@ def start():
     )
     thread = threading.Thread(target=maintenance_loop, name="greenco-program-evolution-ai", daemon=True)
     thread.start()
-    return {"started": True, "priority_objective": "master_concierge_cross_sector_reasoning_and_administrative_knowledge", "administration_curriculum": curriculum, "administration_curriculum_error": curriculum_error, "logic_curriculum": logic_curriculum, "logic_curriculum_error": logic_curriculum_error, "logic_assessment": logic_assessment, "logic_assessment_error": logic_assessment_error, "evolver_training_self_test": evolver_training_self_test, "evolver_training_error": evolver_training_error, "system_monitor": monitor_result, "ai_evolution_campaign": evolution_campaign, "concierge_handoff": concierge_handoff, "presence": {k:v for k,v in presence.items() if k not in {"thread", "stop_event"}}, "interval_seconds": max(60, min(int(os.environ.get("GREENCO_PROGRAM_EVOLUTION_INTERVAL_SECONDS", DEFAULT_INTERVAL)), 3600))}
+    return {"started": True, "priority_objective": "clone_concierge_cross_sector_reasoning_and_administrative_knowledge", "administration_curriculum": curriculum, "administration_curriculum_error": curriculum_error, "logic_curriculum": logic_curriculum, "logic_curriculum_error": logic_curriculum_error, "logic_assessment": logic_assessment, "logic_assessment_error": logic_assessment_error, "evolver_training_self_test": evolver_training_self_test, "evolver_training_error": evolver_training_error, "system_monitor": monitor_result, "ai_evolution_campaign": evolution_campaign, "concierge_handoff": concierge_handoff, "presence": {k:v for k,v in presence.items() if k not in {"thread", "stop_event"}}, "interval_seconds": max(60, min(int(os.environ.get("GREENCO_PROGRAM_EVOLUTION_INTERVAL_SECONDS", DEFAULT_INTERVAL)), 3600))}
 
 
 if __name__ == "__main__":
