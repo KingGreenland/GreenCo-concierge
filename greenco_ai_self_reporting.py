@@ -47,6 +47,8 @@ def _clear_report_failure(ai_id):
 _CLONE_REPORT_QUEUE = queue.Queue(maxsize=256)
 _CLONE_REPORT_QUEUE_LOCK = threading.Lock()
 _CLONE_REPORT_WORKER_STARTED = False
+_REGISTRY_SCHEMA_LOCK = threading.Lock()
+_REGISTRY_SCHEMA_READY = False
 
 
 def _submit_sync(
@@ -70,7 +72,12 @@ def _submit_sync(
     metadata.setdefault("domain", "general")
     metadata.setdefault("module_ref", current_location if current_location != "unknown" else "not yet declared")
     metadata.setdefault("capabilities", [])
-    greenco_ai_registry.ensure_schema()
+    global _REGISTRY_SCHEMA_READY
+    if not _REGISTRY_SCHEMA_READY:
+        with _REGISTRY_SCHEMA_LOCK:
+            if not _REGISTRY_SCHEMA_READY:
+                greenco_ai_registry.ensure_schema()
+                _REGISTRY_SCHEMA_READY = True
     if greenco_ai_registry.get_ai(ai_id) is None:
         greenco_ai_registry.register_ai(metadata)
     report = greenco_ai_registry.report_self_status(ai_id, {
