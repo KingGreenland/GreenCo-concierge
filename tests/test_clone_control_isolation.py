@@ -21,7 +21,7 @@ class CloneControlIsolationTests(unittest.TestCase):
             "items": [{
                 "id": "ENG-1",
                 "class": "missing_requirement",
-                "stage": "identified",
+                "stage": "discovered",
                 "title": "English volume indexing",
                 "detail": "Matrix ingestion has not yet been verified",
             }],
