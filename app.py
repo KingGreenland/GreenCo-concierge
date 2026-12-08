@@ -1,3 +1,94 @@
+# Clone-only early listener: bind Render's public port before loading the full runtime.
+# The child hosts the complete application on loopback; this parent only proxies HTTP.
+import os as _clone_bootstrap_os
+if (__name__ == "__main__"
+        and _clone_bootstrap_os.environ.get("RENDER_SERVICE_ID", "").strip() == "srv-dc9j8jou01pc73a9sa10"
+        and _clone_bootstrap_os.environ.get("GREENCO_CLONE_PROXY_CHILD") != "1"):
+    import http.client as _clone_http_client
+    import subprocess as _clone_subprocess
+    import sys as _clone_sys
+    from http.server import BaseHTTPRequestHandler as _CloneBaseHandler, ThreadingHTTPServer as _CloneHTTPServer
+
+    class _CloneProxyHandler(_CloneBaseHandler):
+        protocol_version = "HTTP/1.1"
+
+        def _forward(self):
+            try:
+                length = int(self.headers.get("Content-Length", "0") or "0")
+                if length < 0 or length > 2_000_000:
+                    raise ValueError("request too large")
+                body = self.rfile.read(length) if length else None
+                headers = {
+                    key: value for key, value in self.headers.items()
+                    if key.lower() not in {
+                        "connection", "proxy-connection", "keep-alive", "transfer-encoding",
+                        "te", "trailer", "upgrade", "content-length", "host"
+                    }
+                }
+                headers["Host"] = self.headers.get("Host", "greenco-concierge-evolution-test.onrender.com")
+                connection = _clone_http_client.HTTPConnection("127.0.0.1", _clone_internal_port, timeout=30)
+                connection.request(self.command, self.path, body=body, headers=headers)
+                response = connection.getresponse()
+                payload = response.read()
+                self.send_response(response.status, response.reason)
+                for key, value in response.getheaders():
+                    if key.lower() not in {
+                        "connection", "proxy-connection", "keep-alive", "transfer-encoding",
+                        "te", "trailer", "upgrade", "content-length"
+                    }:
+                        self.send_header(key, value)
+                self.send_header("Content-Length", str(len(payload)))
+                self.end_headers()
+                if self.command != "HEAD" and payload:
+                    self.wfile.write(payload)
+                connection.close()
+            except Exception:
+                payload = b'{"error":"Clone runtime is starting or temporarily unavailable","runtime_ready":false}'
+                try:
+                    self.send_response(503)
+                    self.send_header("Content-Type", "application/json; charset=utf-8")
+                    self.send_header("Cache-Control", "no-store")
+                    self.send_header("Content-Length", str(len(payload)))
+                    self.end_headers()
+                    if self.command != "HEAD":
+                        self.wfile.write(payload)
+                except (BrokenPipeError, ConnectionResetError):
+                    pass
+
+        do_GET = _forward
+        do_HEAD = _forward
+        do_POST = _forward
+        do_PATCH = _forward
+        do_PUT = _forward
+        do_DELETE = _forward
+        do_OPTIONS = _forward
+
+        def log_message(self, fmt, *args):
+            return
+
+    _clone_public_port = int(_clone_bootstrap_os.environ.get("PORT", "10000"))
+    _clone_internal_port = int(_clone_bootstrap_os.environ.get("GREENCO_CLONE_INTERNAL_PORT", "10001"))
+    _clone_child_env = _clone_bootstrap_os.environ.copy()
+    _clone_child_env["GREENCO_CLONE_PROXY_CHILD"] = "1"
+    _clone_child_env["PORT"] = str(_clone_internal_port)
+    _clone_child = _clone_subprocess.Popen(
+        [_clone_sys.executable, __file__],
+        env=_clone_child_env,
+        stdout=None,
+        stderr=None,
+        close_fds=True,
+    )
+    _clone_server = _CloneHTTPServer(("0.0.0.0", _clone_public_port), _CloneProxyHandler)
+    print("GreenCo clone interface proxy listening on port %s; runtime child pid %s"
+          % (_clone_public_port, _clone_child.pid), flush=True)
+    try:
+        _clone_server.serve_forever()
+    finally:
+        _clone_server.server_close()
+        if _clone_child.poll() is None:
+            _clone_child.terminate()
+    raise SystemExit(0)
+
 import asyncio
 import base64
 import hmac
@@ -160,7 +251,11 @@ def register_runtime_ai_status():
     """Seed known components and collect one self-report from each loaded module."""
     try:
         import greenco_ai_registry
-        greenco_ai_registry.register_core_components()
+        is_test_deployment = is_clone_deployment()
+        if is_test_deployment:
+            greenco_ai_registry.ensure_schema()
+        else:
+            greenco_ai_registry.register_core_components()
         component_modules = (
             ("greenco_conversation_ai", "greenco-conversation-ai"),
             ("greenco_reasoning_core", "greenco-reasoning-core"),
@@ -216,6 +311,7 @@ def register_runtime_ai_status():
                 "reported_by": "greenco-concierge-evolution-test",
                 "evidence": "Render service process startup on feature branch",
             })
+        if not is_test_deployment:
         greenco_ai_registry.report_self_status("greenco-master-concierge", {
             "operational_state": "idle",
             "evolution_state": "evolving",
@@ -250,10 +346,19 @@ def report_deployment_health():
         service_id = os.environ.get("RENDER_SERVICE_ID", "").strip()
         is_test_deployment = service_name == "greenco-concierge-evolution-test" or service_id == "srv-dc9j8jou01pc73a9sa10"
         # Recover a missing registry row after a transient startup/database outage.
-        if greenco_ai_registry.get_ai("greenco-master-concierge") is None:
+        if not is_test_deployment and greenco_ai_registry.get_ai("greenco-master-concierge") is None:
             greenco_ai_registry.register_core_components()
         if is_test_deployment and greenco_ai_registry.get_ai("greenco-concierge-evolution-test") is None:
-            greenco_ai_registry.register_core_components()
+            greenco_ai_registry.report_self_status("greenco-concierge-evolution-test", {
+                "operational_state": "idle",
+                "evolution_state": "new",
+                "implementation_state": "partially_functional",
+                "current_location": "Render service greenco-concierge-evolution-test / app.py",
+                "current_activity": "Clone health route is being initialized.",
+                "working_as": "Isolated development Concierge interface.",
+                "reported_by": "greenco-concierge-evolution-test",
+                "evidence": "Clone-specific health initialization",
+            })
         if is_test_deployment:
             greenco_ai_registry.report_self_status("greenco-concierge-evolution-test", {
                 "operational_state": "active",
@@ -266,6 +371,7 @@ def report_deployment_health():
                 "reported_by": "greenco-concierge-evolution-test",
                 "evidence": "Successful /health request handled by this process",
             })
+        if not is_test_deployment:
         greenco_ai_registry.report_self_status("greenco-master-concierge", {
             "operational_state": "active",
             "evolution_state": "evolving",
@@ -313,6 +419,59 @@ def report_master_concierge_activity(operational_state, current_location, curren
         )
     except Exception as exc:
         print("GreenCo Master Concierge activity report unavailable: %s" % type(exc).__name__)
+
+
+
+def is_clone_deployment():
+    """True only inside the isolated evolution-test Render service."""
+    return os.environ.get("RENDER_SERVICE_ID", "").strip() == "srv-dc9j8jou01pc73a9sa10"
+
+
+def report_clone_concierge_activity(operational_state, current_location, current_activity, evidence):
+    """Record chat lifecycle against the isolated clone identity, never the master identity."""
+    try:
+        from greenco_ai_self_reporting import report_activity
+        return report_activity(
+            "greenco-concierge-evolution-test",
+            operational_state=operational_state,
+            evolution_state="evolving",
+            implementation_state="partially_functional",
+            current_location=current_location,
+            current_activity=current_activity,
+            evidence=evidence,
+            registration={
+                "ai_id": "greenco-concierge-evolution-test",
+                "name": "GreenCo Clone Concierge",
+                "role": "Isolated development Concierge interface",
+                "working_as": "Receives test-interface requests and coordinates only clone-scoped development work.",
+                "domain": "operations",
+                "module_ref": "app.py + greenco_conversation_ai.py",
+                "capabilities": ["user_conversation", "clone_request_intake", "isolated_testing"],
+            },
+        )
+    except Exception as exc:
+        print("GreenCo clone Concierge activity report unavailable: %s" % type(exc).__name__, flush=True)
+
+
+def report_active_concierge_activity(operational_state, current_location, current_activity, evidence):
+    if is_clone_deployment():
+        return report_clone_concierge_activity(
+            operational_state, current_location, current_activity, evidence
+        )
+    return report_active_concierge_activity(
+        operational_state, current_location, current_activity, evidence
+    )
+
+
+def decorate_clone_interface_result(result):
+    if is_clone_deployment() and isinstance(result, dict):
+        result["concierge_interface"] = {
+            "interface_id": "greenco-clone-interface.v1",
+            "concierge_id": "greenco-concierge-evolution-test",
+            "service_id": "srv-dc9j8jou01pc73a9sa10",
+            "master_concierge_connected": False,
+        }
+    return result
 
 
 ROOT = Path(__file__).resolve().parent
@@ -586,6 +745,43 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         parsed = urlparse(self.path)
         path = parsed.path.rstrip("/") or "/"
+        if path == "/api/clone-interface/status":
+            if not is_clone_deployment():
+                self.json_response(404, {"error": "Clone interface is available only on the isolated clone service"})
+                return
+            try:
+                self.json_response(200, {
+                    "interface_id": "greenco-clone-interface.v1",
+                    "status": "connected",
+                    "concierge": {
+                        "id": "greenco-concierge-evolution-test",
+                        "service_id": "srv-dc9j8jou01pc73a9sa10",
+                        "url": "https://greenco-concierge-evolution-test.onrender.com",
+                        "role": "isolated development clone",
+                    },
+                    "connection": {
+                        "database_configured": bool(database.database_url()),
+                        "database_verified": False,
+                    },
+                    "master_concierge_connected": False,
+                    "command_endpoint": "/api/clone-interface/command",
+                    "capabilities": {
+                        "conversation_router": True,
+                        "bounded_intent_routing": True,
+                        "program_plan_handoff": True,
+                        "model_backed_autonomous_reasoning": False,
+                        "unattended_external_actions": False,
+                    },
+                    "authority": {
+                        "human_owner_retains_final_approval": True,
+                        "spending_enabled": False,
+                        "production_deployment_enabled": False,
+                        "master_concierge_routing_enabled": False,
+                    },
+                })
+            except Exception:
+                self.json_response(503, {"error": "Clone interface status is temporarily unavailable"})
+            return
         if path == "/api/admin/system-components":
             if not self.same_origin_request():
                 self.json_response(403, {"error": "Cross-origin request rejected"})
@@ -2653,7 +2849,7 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 workload_started = time.monotonic()
                 message = payload.get("message", "")
-                report_master_concierge_activity("busy", "app.py chat request handler", "Processing an authenticated Concierge chat request.", "Chat request accepted by the web handler")
+                report_active_concierge_activity("busy", "app.py chat request handler", "Processing an authenticated Concierge chat request.", "Chat request accepted by the web handler")
                 history = payload.get("history", payload.get("conversation", []))
                 # The temporary development concierge must run on GreenCo-owned
                 # local intelligence. Do not route this chat through model_gateway
@@ -2710,7 +2906,7 @@ class Handler(BaseHTTPRequestHandler):
                 }
                 reply["provider"] = "greenco_local"
                 reply["external_model_calls"] = 0
-                report_master_concierge_activity("idle", "app.py /api/temporary-concierge/chat", "Completed the temporary Concierge chat request; waiting for the next request.", "Chat response generated and returned")
+                report_active_concierge_activity("idle", "app.py /api/temporary-concierge/chat", "Completed the temporary Concierge chat request; waiting for the next request.", "Chat response generated and returned")
                 self.json_response(200, reply)
             except concierge_coordination_ai.CoordinationError as exc:
                 self.json_response(400, {"error": str(exc)})
@@ -2721,7 +2917,7 @@ class Handler(BaseHTTPRequestHandler):
             except model_gateway.ModelGatewayError as exc:
                 self.json_response(502, {"error": str(exc)})
             except Exception as exc:
-                report_master_concierge_activity("degraded", "app.py /api/temporary-concierge/chat", "Temporary chat request failed (%s)." % type(exc).__name__, "Chat handler exception")
+                report_active_concierge_activity("degraded", "app.py /api/temporary-concierge/chat", "Temporary chat request failed (%s)." % type(exc).__name__, "Chat handler exception")
                 self.json_response(503, {"error": "Temporary concierge service is unavailable"})
             return
         if path == "/api/member/concierge/chat":
@@ -2743,7 +2939,7 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 workload_started = time.monotonic()
                 message = payload.get("message", "")
-                report_master_concierge_activity("busy", "app.py chat request handler", "Processing an authenticated Concierge chat request.", "Chat request accepted by the web handler")
+                report_active_concierge_activity("busy", "app.py chat request handler", "Processing an authenticated Concierge chat request.", "Chat request accepted by the web handler")
                 history = payload.get("history", payload.get("conversation", []))
                 # The member Concierge uses the GreenCo-owned local engine, just
                 # like the temporary test Concierge. Do not require a paid provider
@@ -2795,7 +2991,7 @@ class Handler(BaseHTTPRequestHandler):
                 }
                 reply["provider"] = "greenco_local"
                 reply["external_model_calls"] = 0
-                report_master_concierge_activity("idle", "app.py /api/member/concierge/chat", "Completed the member Concierge chat request; waiting for the next request.", "Chat response generated and returned")
+                report_active_concierge_activity("idle", "app.py /api/member/concierge/chat", "Completed the member Concierge chat request; waiting for the next request.", "Chat response generated and returned")
                 self.member_json_response(200, reply)
             except concierge_coordination_ai.CoordinationError as exc:
                 self.member_json_response(400, {"error": str(exc)})
@@ -2806,7 +3002,7 @@ class Handler(BaseHTTPRequestHandler):
             except model_gateway.ModelGatewayError as exc:
                 self.member_json_response(502, {"error": str(exc)})
             except Exception as exc:
-                report_master_concierge_activity("degraded", "app.py /api/member/concierge/chat", "Member chat request failed (%s)." % type(exc).__name__, "Chat handler exception")
+                report_active_concierge_activity("degraded", "app.py /api/member/concierge/chat", "Member chat request failed (%s)." % type(exc).__name__, "Chat handler exception")
                 self.member_json_response(503, {"error": "Concierge service is temporarily unavailable"})
             return
         if path == "/api/member/concierge/handoff":
@@ -3729,9 +3925,13 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 self.member_json_response(503, {"error": "Personal profile service is temporarily unavailable"})
             return
-        if path == "/api/concierge/command":
+        if path in ("/api/concierge/command", "/api/clone-interface/command"):
+            # The public clone widget uses the clone-only route; the legacy route remains for existing clients.
+            if path == "/api/clone-interface/command" and not is_clone_deployment():
+                self.json_response(404, {"error": "Clone command interface is unavailable on this service"})
+                return
             # Stateless, bounded intent routing only. No profile or conversation data is stored.
-            if rate_limited(self.client_address[0]):
+            if rate_limited(self.client_address[0], bucket_name="clone-concierge-command" if is_clone_deployment() else "general", maximum=25 if is_clone_deployment() else RATE_MAX_REQUESTS):
                 self.json_response(429, {"error": "Please pause briefly before trying another request."})
                 return
             payload = self.read_json(8000)
@@ -3744,7 +3944,18 @@ class Handler(BaseHTTPRequestHandler):
                 import piggyback_command
                 message = payload.get("message", "")
                 conversation = payload.get("conversation", [])
-                report_master_concierge_activity("busy", "app.py /api/concierge/command", "Processing a Concierge command request.", "Command request accepted by the web handler")
+                if not isinstance(message, str) or not message.strip() or len(message) > 1200:
+                    self.json_response(400, {"error": "Enter a request of 1 to 1,200 characters."})
+                    return
+                if not isinstance(conversation, list):
+                    conversation = []
+                conversation = [
+                    {"role": turn.get("role"), "content": turn.get("content", "")[:1200]}
+                    for turn in conversation[-8:]
+                    if isinstance(turn, dict) and turn.get("role") in {"user", "assistant"}
+                    and isinstance(turn.get("content", ""), str)
+                ]
+                report_active_concierge_activity("busy", "app.py /api/clone-interface/command", "Processing a clone Concierge interface request.", "Command request accepted by the clone web handler")
                 piggyback_result = piggyback_command.interpret_piggyback_command(message)
                 if piggyback_result is not None:
                     piggyback_result["adaptive_context"] = {
@@ -3753,7 +3964,7 @@ class Handler(BaseHTTPRequestHandler):
                         "input_modes": ["typed_text", "speech_to_text"],
                         "learning": {"mode": "command_only", "personal_memory_written": False, "shared_training_written": False},
                     }
-                    self.json_response(200, piggyback_result)
+                    self.json_response(200, decorate_clone_interface_result(piggyback_result))
                     return
                 if video_evolution.is_video_request(message):
                     preferences = payload.get("video_preferences", {})
@@ -3768,7 +3979,7 @@ class Handler(BaseHTTPRequestHandler):
                             "automatic_model_or_code_changes": False,
                         },
                     }
-                    self.json_response(200, result)
+                    self.json_response(200, decorate_clone_interface_result(result))
                     return
                 if signal_finder.is_signal_request(message):
                     result = signal_finder.interpret_signal_request(message)
@@ -3786,7 +3997,7 @@ class Handler(BaseHTTPRequestHandler):
                             "member_profile_accessed": False,
                         },
                     }
-                    self.json_response(200, result)
+                    self.json_response(200, decorate_clone_interface_result(result))
                     return
                 connection_context = isinstance(conversation, list) and any(
                     isinstance(turn, dict) and turn.get("role") == "assistant"
@@ -3846,12 +4057,12 @@ class Handler(BaseHTTPRequestHandler):
                         "member_profile_accessed": member_profile_accessed,
                     },
                 }
-                report_master_concierge_activity("idle", "app.py /api/concierge/command", "Completed the Concierge command request; waiting for the next request.", "Command response generated and returned")
-                self.json_response(200, result)
+                report_active_concierge_activity("idle", "app.py /api/concierge/command", "Completed the Concierge command request; waiting for the next request.", "Command response generated and returned")
+                self.json_response(200, decorate_clone_interface_result(result))
             except (concierge_navigation.ConciergeCommandError, ValueError) as exc:
                 self.json_response(400, {"error": str(exc)})
             except Exception as exc:
-                report_master_concierge_activity("degraded", "app.py /api/concierge/command", "Command request failed (%s)." % type(exc).__name__, "Command handler exception")
+                report_active_concierge_activity("degraded", "app.py /api/concierge/command", "Command request failed (%s)." % type(exc).__name__, "Command handler exception")
                 self.json_response(503, {"error": "The concierge could not interpret that request right now."})
             return
         if path == "/api/health/program":
@@ -4771,25 +4982,43 @@ if __name__ == "__main__":
     print("GreenCo Concierge v%s listening on port %s" % (VERSION, port), flush=True)
 
     def initialize_runtime():
+        if is_clone_deployment():
+            _COORDINATOR_WORKER_ENABLED.clear()
+            print("Clone-only runtime mode: master-directed coordinator worker is held disabled.", flush=True)
         print("GreenCo component auto-connect controller: " + json.dumps(component_autoconnect.start_background_recovery()), flush=True)
         register_runtime_ai_status()
         try:
             import greenco_ai_registry
             _presence_service_id = os.environ.get("RENDER_SERVICE_ID") or os.environ.get("RENDER_SERVICE_NAME") or "greenco-local"
-            greenco_ai_registry.start_presence_heartbeat(
-                "greenco-master-concierge",
-                service_id=_presence_service_id,
-                current_location="app.py / Master Concierge runtime",
-                capabilities=["user_conversation", "request_intake", "master_control", "coordination_fallback"],
-                interval_seconds=120,
-                activity_provider=lambda: {
-                    "current_activity": "Master Concierge process online; coordinator worker "
-                        + ("enabled" if _COORDINATOR_WORKER_ENABLED.is_set() else "waiting for authorization"),
-                    "active_work_order_id": coordinator_work_orders.active_work_order_for_ai("greenco-master-concierge") or "none",
-                    "availability": "available",
-                    "evolution_state": "stable",
-                },
-            )
+            if is_clone_deployment():
+                greenco_ai_registry.start_presence_heartbeat(
+                    "greenco-concierge-evolution-test",
+                    service_id=_presence_service_id,
+                    current_location="app.py / isolated Clone Concierge runtime",
+                    capabilities=["user_conversation", "clone_request_intake", "isolated_testing"],
+                    interval_seconds=120,
+                    activity_provider=lambda: {
+                        "current_activity": "Isolated Clone Concierge online; master routing disabled",
+                        "active_work_order_id": "none",
+                        "availability": "available",
+                        "evolution_state": "evolving",
+                    },
+                )
+            else:
+                greenco_ai_registry.start_presence_heartbeat(
+                    "greenco-master-concierge",
+                    service_id=_presence_service_id,
+                    current_location="app.py / Master Concierge runtime",
+                    capabilities=["user_conversation", "request_intake", "master_control", "coordination_fallback"],
+                    interval_seconds=120,
+                    activity_provider=lambda: {
+                        "current_activity": "Master Concierge process online; coordinator worker "
+                            + ("enabled" if _COORDINATOR_WORKER_ENABLED.is_set() else "waiting for authorization"),
+                        "active_work_order_id": coordinator_work_orders.active_work_order_for_ai("greenco-master-concierge") or "none",
+                        "availability": "available",
+                        "evolution_state": "stable",
+                    },
+                )
         except Exception as _presence_error:
             print("Master Concierge presence startup deferred: " + type(_presence_error).__name__, flush=True)
         if os.environ.get("RENDER_SERVICE_ID", "").strip() == "srv-dc9j8jou01pc73a9sa10":
@@ -4802,12 +5031,15 @@ if __name__ == "__main__":
                     print("GreenCo knowledge research worker: " + json.dumps(_research_worker_state), flush=True)
                 except Exception as _research_worker_error:
                     print("GreenCo knowledge research worker failed to start: " + type(_research_worker_error).__name__, flush=True)
-        threading.Thread(
-            target=coordinator_worker_loop,
-            name="greenco-master-coordinator-worker",
-            daemon=True,
-        ).start()
-        print("GreenCo coordinator control loop started; activation is owner-controlled.")
+        if not is_clone_deployment():
+            threading.Thread(
+                target=coordinator_worker_loop,
+                name="greenco-master-coordinator-worker",
+                daemon=True,
+            ).start()
+            print("GreenCo coordinator control loop started; activation is owner-controlled.")
+        else:
+            print("Clone coordinator worker not started: clone-scoped assignment routing must be verified before dispatch.", flush=True)
         # Start the web listener first; Evolver initialization may perform bounded database work.
         # Keep that work off the critical port-binding path so Render health checks can reach the clone.
         if os.environ.get("GREENCO_PROGRAM_EVOLUTION_ENABLED", "").strip().lower() == "true":
