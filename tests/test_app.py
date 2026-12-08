@@ -1426,6 +1426,35 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(json.loads(body), network)
 
+    def test_clone_internal_progress_endpoint_requires_clone_token(self):
+        with (
+            patch.object(app, "is_clone_deployment", return_value=True),
+            patch.object(Handler, "secure_transport_request", return_value=True),
+            patch.object(Handler, "clone_interface_token_authorized", return_value=False),
+        ):
+            status, _, body = self.get("/api/clone-interface/internal-progress")
+        self.assertEqual(status, 401)
+        self.assertIn("bearer token", json.loads(body)["error"].lower())
+
+    def test_clone_internal_progress_endpoint_reads_and_exports_local_ledger(self):
+        import greenco_internal_progress
+        sample = [{"component_id": "greenco-librarian-clone", "event_type": "agent.progress_reported"}]
+        with (
+            patch.object(app, "is_clone_deployment", return_value=True),
+            patch.object(Handler, "secure_transport_request", return_value=True),
+            patch.object(Handler, "clone_interface_token_authorized", return_value=True),
+            patch.object(greenco_internal_progress, "read_events", return_value=sample),
+            patch.object(greenco_internal_progress, "verify_ledger", return_value={"verified": True, "checked": 1}),
+            patch.object(greenco_internal_progress, "export_jsonl", return_value('{"event_type":"agent.progress_reported"}\\n')),
+        ):
+            status, _, body = self.get("/api/clone-interface/internal-progress?mode=events")
+            self.assertEqual(status, 200)
+            self.assertEqual(json.loads(body)["events"], sample)
+            export_status, export_headers, export_body = self.get("/api/clone-interface/internal-progress?mode=export")
+        self.assertEqual(export_status, 200)
+        self.assertIn("application/x-ndjson", export_headers.get("Content-Type", ""))
+        self.assertEqual(export_headers.get("Cache-Control"), "no-store")
+        self.assertIn(b"agent.progress_reported", export_body)
     def test_remote_coordinator_report_requires_https_and_verified_signature(self):
         coordinator_id = "11111111-1111-4111-8111-111111111111"
         metrics = {"tested_capacity": 20, "active_workloads": 8, "queued_workloads": 0,
@@ -1563,6 +1592,35 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertEqual(error.exception.code, 404)
         self.assertEqual(error.exception.read().decode("utf-8"), "Page not found")
 
+
+    def test_clone_portability_endpoint_requires_clone_token(self):
+        with (
+            patch.object(app, "is_clone_deployment", return_value=True),
+            patch.object(Handler, "secure_transport_request", return_value=True),
+            patch.object(Handler, "clone_interface_token_authorized", return_value=False),
+        ):
+            status, _, body = self.get("/api/clone-interface/portability")
+        self.assertEqual(status, 401)
+        self.assertIn("bearer token", json.loads(body)["error"].lower())
+
+    def test_clone_portability_endpoint_returns_secret_free_audit(self):
+        import greenco_portability
+        sample = {
+            "package_id": "greenco-concierge-evolution-test",
+            "migration_ready": False,
+            "secret_values_returned": False,
+            "blockers": ["Database isolation remains unverified."],
+        }
+        with (
+            patch.object(app, "is_clone_deployment", return_value=True),
+            patch.object(Handler, "secure_transport_request", return_value=True),
+            patch.object(Handler, "clone_interface_token_authorized", return_value=True),
+            patch.object(greenco_portability, "inspect_package", return_value=sample),
+        ):
+            status, _, body = self.get("/api/clone-interface/portability")
+        self.assertEqual(status, 200)
+        self.assertFalse(json.loads(body)["migration_ready"])
+        self.assertFalse(json.loads(body)["secret_values_returned"])
 
 if __name__ == "__main__":
     unittest.main()

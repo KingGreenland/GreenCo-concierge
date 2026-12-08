@@ -1,0 +1,80 @@
+{
+  "schema_version": "1.0",
+  "program_id": "greenco-concierge-evolution-test",
+  "program_role": "portable_concierge_brain",
+  "website_role": "connected_client_branch",
+  "master_included": false,
+  "runtime": {
+    "language": "python",
+    "python_version": "3.12",
+    "build_command": "pip install -r requirements.txt",
+    "start_command": "python app.py",
+    "health_path": "/health"
+  },
+  "core_files": [
+    "app.py",
+    "database.py",
+    "requirements.txt",
+    "greenco_runtime_identity.py",
+    "greenco_internal_progress.py",
+    "greenco_operational_log.py",
+    "greenco_ai_registry.py",
+    "greenco_ai_self_reporting.py",
+    "coordinator_work_orders.py",
+    "program_evolution_ai.py",
+    "greenco_portability.py",
+    "greenco_knowledge_matrix.py"
+  ],
+  "knowledge_roots": [
+    "knowledge/"
+  ],
+  "clone_identity": {
+    "required_for_non_render_host": {
+      "GREENCO_CLONE_INTERNAL_MODE": "true",
+      "GREENCO_CLONE_ID": "greenco-concierge-evolution-test"
+    },
+    "master_service_identity_must_override_clone_flags": true
+  },
+  "configuration_keys_only": [
+    "DATABASE_URL",
+    "GREENCO_CLONE_INTERFACE_TOKEN",
+    "GREENCO_MATRIX_OWNER",
+    "GREENCO_INTERNAL_PROGRESS_LOG_PATH"
+  ],
+  "secret_handling": {
+    "secret_values_in_source": false,
+    "secret_values_in_progress_logs": false,
+    "transfer_method": "secure_secret_manager_or_owner_controlled_secret_channel"
+  },
+  "portable_data_sets": [
+    "clone_owned_database_export",
+    "knowledge_matrix_sources_documents_chunks_and_relationships",
+    "language_catalog_and_package_versions",
+    "internal_progress_jsonl",
+    "per_agent_operating_logs",
+    "managed_user_assets",
+    "backup_restore_manifest_and_checksums"
+  ],
+  "migration_gates": [
+    "source_and_dependency_inventory_verified",
+    "clone_database_isolation_proven",
+    "clone_only_database_export_verified",
+    "matrix_export_and_restore_verified",
+    "progress_ledger_export_and_hash_chain_verified",
+    "persistent_storage_or_export_restore_verified",
+    "all_clone_agent_identities_and_permissions_verified",
+    "all_clone_agents_pass_individual_acceptance",
+    "website_api_reconnection_verified",
+    "backup_restore_and_rollback_test_passed",
+    "security_and_regression_ci_passed",
+    "owner_cutover_authorization_recorded"
+  ],
+  "prohibited": [
+    "master_database_records",
+    "master_agent_identities",
+    "provider_secret_values_in_git",
+    "unverified_external_database_writes",
+    "deployment_before_acceptance_gates"
+  ],
+  "status": "architecture_contract_only_not_a_migration_completion_claim"
+}

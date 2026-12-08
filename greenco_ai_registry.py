@@ -10,6 +10,8 @@ import json
 import os
 import re
 import threading
+
+import greenco_runtime_identity
 from datetime import datetime, timezone
 
 
@@ -55,7 +57,7 @@ def _text(value, field, maximum=160, required=True):
 def _scope_ai_id(value):
     """Give Clone runtime components distinct registry identities in shared storage."""
     value = _ai_id(value)
-    if os.environ.get("RENDER_SERVICE_ID", "").strip() != "srv-dc9j8jou01pc73a9sa10":
+    if not greenco_runtime_identity.is_clone_runtime():
         return value
     if value == "greenco-concierge-evolution-test" or value.endswith("-clone"):
         return value
@@ -383,7 +385,7 @@ def list_ais(availability=None, limit=200):
         raise AIRegistryError("limit must be an integer from 1 to 500.")
     if availability is not None:
         availability = _availability(availability)
-    clone_runtime = os.environ.get("RENDER_SERVICE_ID", "").strip() == "srv-dc9j8jou01pc73a9sa10"
+    clone_runtime = greenco_runtime_identity.is_clone_runtime()
     scope_clause = " AND (ai_id LIKE '%-clone' OR ai_id='greenco-concierge-evolution-test')" if clone_runtime else ""
     with _database().connection() as conn:
         if availability:
@@ -405,7 +407,7 @@ def discover_ais(*, stale_after_seconds=300, limit=200):
         raise AIRegistryError("stale_after_seconds must be between 30 and 86400.")
     if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 500:
         raise AIRegistryError("limit must be an integer from 1 to 500.")
-    clone_runtime = os.environ.get("RENDER_SERVICE_ID", "").strip() == "srv-dc9j8jou01pc73a9sa10"
+    clone_runtime = greenco_runtime_identity.is_clone_runtime()
     scope_filter = "WHERE ai_id LIKE '%-clone' OR ai_id='greenco-concierge-evolution-test'" if clone_runtime else ""
     with _database().connection() as conn:
         rows = conn.execute("""
@@ -433,7 +435,7 @@ def list_events(ai_id=None, limit=200):
                 (ai_id, limit),
             ).fetchall()
         else:
-            if os.environ.get("RENDER_SERVICE_ID", "").strip() == "srv-dc9j8jou01pc73a9sa10":
+            if greenco_runtime_identity.is_clone_runtime():
                 rows = conn.execute(
                     "SELECT * FROM greenco_ai_registry_events WHERE ai_id LIKE '%-clone' OR ai_id='greenco-concierge-evolution-test' ORDER BY recorded_at DESC,event_id DESC LIMIT %s",
                     (limit,),

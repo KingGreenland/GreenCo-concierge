@@ -16,9 +16,10 @@ import uuid
 from datetime import datetime, timezone
 
 import database
+import greenco_runtime_identity
 
 AI_ID = "greenco-program-evolution-ai"
-SERVICE_ID = "srv-dc9j8jou01pc73a9sa10"
+SERVICE_ID = greenco_runtime_identity.RENDER_CLONE_SERVICE_ID
 DEFAULT_INTERVAL = 300
 MAX_REPORT_ROWS = 200
 
@@ -40,7 +41,7 @@ def _sandbox_readiness_status() -> dict:
 def _enabled() -> bool:
     return (
         os.environ.get("GREENCO_PROGRAM_EVOLUTION_ENABLED", "").strip().lower() == "true"
-        and os.environ.get("RENDER_SERVICE_ID", "").strip() == SERVICE_ID
+        and greenco_runtime_identity.is_clone_runtime()
         and bool(database.database_url())
     )
 

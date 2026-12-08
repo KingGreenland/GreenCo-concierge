@@ -1,8 +1,10 @@
 # Clone-only early listener: bind Render's public port before loading the full runtime.
 # The child hosts the complete application on loopback; this parent only proxies HTTP.
 import os as _clone_bootstrap_os
+_clone_bootstrap_service_id = _clone_bootstrap_os.environ.get("RENDER_SERVICE_ID", "").strip()
+_clone_bootstrap_is_render_clone = _clone_bootstrap_service_id == "srv-dc9j8jou01pc73a9sa10"
 if (__name__ == "__main__"
-        and _clone_bootstrap_os.environ.get("RENDER_SERVICE_ID", "").strip() == "srv-dc9j8jou01pc73a9sa10"
+        and _clone_bootstrap_is_render_clone
         and _clone_bootstrap_os.environ.get("GREENCO_CLONE_PROXY_CHILD") != "1"):
     import http.client as _clone_http_client
     import subprocess as _clone_subprocess
@@ -96,7 +98,7 @@ import asyncio
 _CLONE_CHILD_SERVER = None
 _CLONE_CHILD_SERVER_THREAD = None
 if (__name__ == "__main__"
-        and _clone_bootstrap_os.environ.get("RENDER_SERVICE_ID", "").strip() == "srv-dc9j8jou01pc73a9sa10"
+        and _clone_bootstrap_is_render_clone
         and _clone_bootstrap_os.environ.get("GREENCO_CLONE_PROXY_CHILD") == "1"):
     from http.server import BaseHTTPRequestHandler as _CloneStartupBaseHandler, ThreadingHTTPServer as _CloneStartupHTTPServer
     from pathlib import Path as _CloneStartupPath
@@ -184,6 +186,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 import database
+import greenco_runtime_identity
 import greenco_operational_log as operational_log
 import component_autoconnect
 import email_validation
@@ -404,7 +407,7 @@ _AUTO_START_DECISION = coordinator_auto_start.evaluate_auto_start(
 )
 _COORDINATOR_WORKER_FLAG = (
     "GREENCO_CLONE_COORDINATOR_WORKER_ENABLED"
-    if os.environ.get("RENDER_SERVICE_ID", "").strip() == "srv-dc9j8jou01pc73a9sa10"
+    if greenco_runtime_identity.is_clone_runtime()
     else "GREENCO_COORDINATOR_WORKER_ENABLED"
 )
 if (_AUTO_START_DECISION["enabled"]
@@ -536,7 +539,7 @@ def register_runtime_ai_status():
                 )
         service_name = os.environ.get("RENDER_SERVICE_NAME", "").strip()
         service_id = os.environ.get("RENDER_SERVICE_ID", "").strip()
-        is_test_deployment = service_name == "greenco-concierge-evolution-test" or service_id == "srv-dc9j8jou01pc73a9sa10"
+        is_test_deployment = service_name == "greenco-concierge-evolution-test" or greenco_runtime_identity.is_clone_runtime()
         if is_test_deployment:
             greenco_ai_registry.report_self_status("greenco-concierge-evolution-test", {
                 "operational_state": "idle",
@@ -582,7 +585,7 @@ def report_deployment_health():
         greenco_ai_registry.ensure_schema()
         service_name = os.environ.get("RENDER_SERVICE_NAME", "").strip()
         service_id = os.environ.get("RENDER_SERVICE_ID", "").strip()
-        is_test_deployment = service_name == "greenco-concierge-evolution-test" or service_id == "srv-dc9j8jou01pc73a9sa10"
+        is_test_deployment = service_name == "greenco-concierge-evolution-test" or greenco_runtime_identity.is_clone_runtime()
         # Recover a missing registry row after a transient startup/database outage.
         if not is_test_deployment and greenco_ai_registry.get_ai("greenco-master-concierge") is None:
             greenco_ai_registry.register_core_components()
@@ -662,7 +665,7 @@ def report_master_concierge_activity(operational_state, current_location, curren
 
 def is_clone_deployment():
     """True only inside the isolated evolution-test Render service."""
-    return os.environ.get("RENDER_SERVICE_ID", "").strip() == "srv-dc9j8jou01pc73a9sa10"
+    return greenco_runtime_identity.is_clone_runtime()
 
 
 def report_clone_concierge_activity(operational_state, current_location, current_activity, evidence):
@@ -706,7 +709,7 @@ def decorate_clone_interface_result(result):
         result["concierge_interface"] = {
             "interface_id": "greenco-clone-interface.v1",
             "concierge_id": "greenco-concierge-evolution-test",
-            "service_id": "srv-dc9j8jou01pc73a9sa10",
+            "service_id": greenco_runtime_identity.logical_service_id(),
             "master_concierge_connected": False,
         }
     return result
@@ -1089,7 +1092,7 @@ class Handler(BaseHTTPRequestHandler):
                     "status": "connected",
                     "concierge": {
                         "id": "greenco-concierge-evolution-test",
-                        "service_id": "srv-dc9j8jou01pc73a9sa10",
+                        "service_id": greenco_runtime_identity.logical_service_id(),
                         "url": "https://greenco-concierge-evolution-test.onrender.com",
                         "role": "isolated development clone",
                     },
@@ -1177,6 +1180,91 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(503, {"error": "Clone operating log retrieval is temporarily unavailable",
                                          "error_code": type(exc).__name__})
             return
+        if path == "/api/clone-interface/portability":
+            if not is_clone_deployment():
+                self.json_response(404, {"error": "Clone portability audit is unavailable on this service"})
+                return
+            if not self.secure_transport_request():
+                self.json_response(403, {"error": "HTTPS is required"})
+                return
+            if not self.clone_interface_token_authorized():
+                self.json_response(401, {"error": "Clone bearer token authentication required"})
+                return
+            try:
+                import greenco_portability
+                self.json_response(200, greenco_portability.inspect_package())
+            except Exception as exc:
+                self.json_response(503, {
+                    "error": "Clone portability audit is temporarily unavailable",
+                    "error_code": type(exc).__name__,
+                })
+            return
+        if path == "/api/clone-interface/internal-progress":
+            if not is_clone_deployment():
+                self.json_response(404, {"error": "Clone internal progress is unavailable on this service"})
+                return
+            if not self.secure_transport_request():
+                self.json_response(403, {"error": "HTTPS is required"})
+                return
+            if not self.clone_interface_token_authorized():
+                self.json_response(401, {"error": "Clone bearer token authentication required"})
+                return
+            try:
+                import greenco_internal_progress
+                query = parse_qs(parsed.query)
+                mode = (query.get("mode") or ["summary"])[0].strip().lower()
+                if mode == "export":
+                    try:
+                        limit = int((query.get("limit") or ["1000"])[0])
+                    except (TypeError, ValueError):
+                        self.json_response(400, {"error": "limit must be an integer from 1 to 1000"})
+                        return
+                    if not 1 <= limit <= 1000:
+                        self.json_response(400, {"error": "limit must be from 1 to 1000"})
+                        return
+                    payload = greenco_internal_progress.export_jsonl(limit=limit)
+                    self.respond(200, "application/x-ndjson", payload, no_store=True)
+                    return
+                if mode == "verify":
+                    self.json_response(200, greenco_internal_progress.verify_ledger(limit=1000))
+                    return
+                if mode == "events":
+                    component_id = (query.get("component_id") or [""])[0].strip() or None
+                    try:
+                        limit = int((query.get("limit") or ["100"])[0])
+                    except (TypeError, ValueError):
+                        self.json_response(400, {"error": "limit must be an integer from 1 to 1000"})
+                        return
+                    if not 1 <= limit <= 1000:
+                        self.json_response(400, {"error": "limit must be from 1 to 1000"})
+                        return
+                    self.json_response(200, {
+                        "clone_id": "greenco-concierge-evolution-test",
+                        "master_included": False,
+                        "events": greenco_internal_progress.read_events(component_id=component_id, limit=limit),
+                    })
+                    return
+                if mode != "summary":
+                    self.json_response(400, {"error": "mode must be summary, events, verify, or export"})
+                    return
+                events = greenco_internal_progress.read_events(limit=1000)
+                component_ids = sorted({row.get("component_id") for row in events if row.get("component_id")})
+                self.json_response(200, {
+                    "clone_id": "greenco-concierge-evolution-test",
+                    "master_included": False,
+                    "ledger_version": greenco_internal_progress.VERSION,
+                    "event_count_in_recent_window": len(events),
+                    "components": component_ids,
+                    "verification": greenco_internal_progress.verify_ledger(limit=1000),
+                    "export_endpoint": "/api/clone-interface/internal-progress?mode=export",
+                })
+            except Exception as exc:
+                self.json_response(503, {
+                    "error": "Clone internal progress ledger is temporarily unavailable",
+                    "error_code": type(exc).__name__,
+                })
+            return
+
         if path == "/api/clone-interface/internal-testing":
             if not is_clone_deployment():
                 self.json_response(404, {"error": "Clone internal testing is unavailable on this service"})
@@ -6089,7 +6177,7 @@ if __name__ == "__main__":
                 )
         except Exception as _presence_error:
             print("Master Concierge presence startup deferred: " + type(_presence_error).__name__, flush=True)
-        if os.environ.get("RENDER_SERVICE_ID", "").strip() == "srv-dc9j8jou01pc73a9sa10":
+        if greenco_runtime_identity.is_clone_runtime():
             threading.Thread(target=start_knowledge_background_tasks,
                              name="greenco-knowledge-bootstrap", daemon=True).start()
             if os.environ.get("GREENCO_KNOWLEDGE_RESEARCH_WORKER_ENABLED", "").strip().lower() == "true":

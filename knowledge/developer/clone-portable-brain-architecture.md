@@ -1,0 +1,99 @@
+# Clone Portable Brain Architecture
+
+**Architecture owner:** GreenCo Clone Concierge
+**Governing rule:** The Concierge is the brain. The website is a client/branch of the brain, not its source of intelligence or authority.
+**Scope:** Clone-owned program only. The Master remains excluded.
+
+## 1. System boundary
+
+The portable Clone package owns:
+- Application and orchestration logic, agent definitions, roles, permissions, work orders and handoff contracts.
+- The Librarian/Matrix interfaces, knowledge taxonomy, language packages, source provenance and retrieval rules.
+- Internal progress, agent operating logs, audit events, recovery checkpoints and migration records.
+- Program creation, testing, code artifact management and integration adapters.
+- User and website interface contracts, without requiring the public website to host the brain.
+
+The website is one connected application. It calls the Concierge through authenticated, versioned interfaces. Other clients (mobile, desktop, future business interfaces) use the same interfaces rather than duplicating the brain.
+
+## 2. Replaceable infrastructure
+
+Hosting, database, file/object storage, model providers, speech services, payment services and external APIs are replaceable adapters. Provider-specific startup behavior must be isolated in an adapter and must not define the Clone's identity or business logic.
+
+The program must never require a Render service ID to recognize itself as the Clone. A migrated host must use the explicit Clone identity variables documented in `greenco_runtime_identity.py`. The known Master service identity always overrides Clone flags.
+
+Model providers are capabilities, not the Concierge itself. The Concierge owns routing, policy, context assembly, evidence handling, memory, permissions and fallback behavior. A provider outage may reduce model-assisted capabilities, but must not erase the program, knowledge, logs or user interface contracts. Do not claim local model inference unless a model is actually bundled and tested.
+
+## 3. Portable package contents
+
+A migration unit includes:
+1. Complete version-controlled source tree and pinned runtime dependencies.
+2. Knowledge and language source files with provenance, licensing state, hashes and index/rebuild instructions.
+3. Database schema/migration definitions plus a Clone-only database export; never include Master records.
+4. Internal progress and per-agent operating-log exports with integrity verification.
+5. User-uploaded files and other managed assets, with checksums and a restore manifest.
+6. Environment-variable *names* and configuration templates; secret values are transferred separately through a secure secret manager.
+7. Provider adapter configuration and endpoint contracts, not provider-specific assumptions embedded throughout the program.
+8. A startup, health, backup, restore, rollback and acceptance-test procedure.
+
+A Git branch alone is not a complete migration. It does not contain hosted database contents, provider secrets, object storage, or proof that a restored service works.
+
+## 4. Data ownership
+
+The Clone is the owner of its own Matrix and operational records. The Matrix is the structured knowledge system, not merely a database URL. Its portable representation must preserve document/source identity, category relationships, subcategories, chunks, provenance, rights/review state, language-package versions, agent access rules and indexes/rebuild metadata.
+
+The database adapter must fail closed if the target database cannot be positively identified as Clone-owned. No schema creation, writes, migration or language-volume indexing is allowed while Master/Clone database isolation is unproven.
+
+The internal JSONL progress ledger is a provider-independent record, but its default application-directory location may be ephemeral. Migration-grade operation requires a verified persistent mount or a verified export-and-restore process. Never report persistence based only on a successful local file write.
+
+## 5. Agent ownership and lifecycle
+
+Every Clone agent must have:
+- A stable Clone-owned identity (no Master identity aliases).
+- Its own readable operating log and shared append-only system progress record.
+- Role, capabilities, permission boundary, dependencies and Matrix access scope.
+- Startup/health check, task acknowledgement and competency acceptance tests.
+- Exportable configuration and a restart/recovery procedure.
+
+A registered agent is not automatically a running agent. A self-report is not proof of competency. Each agent must pass its own test suite and acknowledge its restored identity and knowledge access after migration.
+
+## 6. Website and client branches
+
+The website branch owns presentation, public pages, authentication entry points and user interaction. It must not own the only copy of the Concierge's logic, knowledge, work orders or progress history.
+
+The website connects through authenticated, versioned APIs. If the website is offline, the Concierge's internal agents, logs, Matrix maintenance and recovery tools remain operable where their required infrastructure is available. If the Concierge is offline, the website must fail safely and explain that the service is unavailable rather than impersonating the brain.
+
+## 7. Migration acceptance sequence
+
+1. Freeze new work claims and record a Clone checkpoint.
+2. Inventory source files, runtime versions, dependencies, agent identities, provider adapters, database schemas, knowledge assets and managed files.
+3. Prove database ownership/isolation and create a Clone-only export.
+4. Export and hash-verify Matrix data, internal ledger, agent logs and managed assets.
+5. Transfer secrets through a secure channel; never put secret values in Git or progress logs.
+6. Restore the package and data on the new host with explicit Clone identity.
+7. Run compile, unit, security, API, database-isolation, Matrix retrieval, per-agent and browser/speech tests.
+8. Verify backups and perform a restore test; verify rollback to the previous Clone checkpoint.
+9. Reconnect the website and other client branches; verify all API permissions and failure handling.
+10. Only after all gates pass, authorize cutover. Keep the Master suspended and untouched.
+
+## 8. Current implementation status
+
+Implemented in the isolated candidate:
+- Provider-independent Clone runtime identity with a Master override.
+- Matrix mutation guard now uses the same portable Clone identity plus the explicit `GREENCO_MATRIX_OWNER=clone` owner flag; non-owner schema checks are read-only and fail closed if the schema is absent.
+- Clone-local append-only progress ledger with redaction, hash-chain verification and export.
+- Agent self-report hook into the local ledger.
+- Owner-protected HTTPS endpoint for progress summary, events, verification and export.
+- Read-only portability inventory module and owner-protected `/api/clone-interface/portability` endpoint; reports source/config gaps without returning secret values or claiming migration readiness.
+- In-program audit/migration control register.
+
+Not yet accepted:
+- Automated CI on the corrected candidate head.
+- Running-Clone endpoint and persistence verification.
+- Complete provider/service-ID assumption audit.
+- Positive proof of Clone database isolation.
+- Reconciliation of the language/writing branch with portable identity and Matrix ownership.
+- Durable Matrix-backed language registry, agent delivery and competency acceptance.
+- Verified data backup/restore and clean-host startup.
+- Full migration and website reconnection test.
+
+No migration, database write, deployment, paid infrastructure change or Master modification is authorized by this architecture document.

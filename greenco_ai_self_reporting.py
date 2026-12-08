@@ -147,7 +147,32 @@ def submit(
         "evidence": evidence,
         "registration": registration,
     }
-    if os.environ.get("RENDER_SERVICE_ID", "").strip() == "srv-dc9j8jou01pc73a9sa10":
+
+    # Clone-owned progress is recorded locally before any provider-backed work.
+    import greenco_runtime_identity
+    if greenco_runtime_identity.is_clone_runtime():
+        try:
+            import greenco_internal_progress
+            ledger_result = greenco_internal_progress.record_event(
+                ai_id, "agent.progress_reported",
+                severity="warning" if operational_state == "degraded" else "info",
+                metadata={
+                    "operational_state": operational_state,
+                    "evolution_state": evolution_state,
+                    "implementation_state": implementation_state,
+                    "current_location": current_location,
+                    "current_activity": current_activity,
+                    "evolution_notes": evolution_notes,
+                    "evidence": evidence,
+                },
+            )
+            if not ledger_result.get("recorded"):
+                print("Clone internal progress ledger write deferred: "
+                      + str(ledger_result.get("error_code", "unknown")), flush=True)
+        except Exception as ledger_error:
+            print("Clone internal progress ledger unavailable: "
+                  + type(ledger_error).__name__, flush=True)
+    if greenco_runtime_identity.is_clone_runtime():
         with _CLONE_REPORT_QUEUE_LOCK:
             if not _CLONE_REPORT_WORKER_STARTED:
                 threading.Thread(
