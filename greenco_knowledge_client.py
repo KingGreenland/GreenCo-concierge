@@ -29,8 +29,8 @@ DOMAIN_AGENT_DEFAULTS = {
     "finance": "greenco-master-control",
     "payments": "greenco-master-control",
     "testing": "greenco-concierge-evolution-test",
-    "member_support": "greenco-master-concierge",
-    "general": "greenco-master-concierge",
+    "member_support": "greenco-concierge-evolution-test",
+    "general": "greenco-concierge-evolution-test",
 }
 
 
@@ -46,9 +46,9 @@ def resolve_agent_id(domain: str, requested_ai_id: str | None = None) -> str:
         if requested_ai_id not in AGENT_DRAW_POINTS:
             raise KnowledgeClientError("No knowledge draw point is registered for this AI.")
         return requested_ai_id
-    candidate = DOMAIN_AGENT_DEFAULTS.get(domain, "greenco-master-concierge")
+    candidate = DOMAIN_AGENT_DEFAULTS.get(domain, "greenco-concierge-evolution-test")
     if candidate not in AGENT_DRAW_POINTS:
-        return "greenco-master-concierge"
+        return "greenco-concierge-evolution-test"
     return candidate
 
 
