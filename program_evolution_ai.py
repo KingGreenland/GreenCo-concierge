@@ -19,7 +19,7 @@ import database
 import greenco_runtime_identity
 
 AI_ID = "greenco-program-evolution-ai"
-SERVICE_ID = greenco_runtime_identity.RENDER_CLONE_SERVICE_ID
+SERVICE_ID = greenco_runtime_identity.logical_service_id()
 DEFAULT_INTERVAL = 300
 MAX_REPORT_ROWS = 200
 
@@ -677,7 +677,7 @@ def _run_cycle_logic_assessment() -> dict:
 
 def run_connection_diagnostic() -> dict:
     """One-shot, read-only Librarian PostgreSQL retrieval followed by a Matrix probe."""
-    if os.environ.get("RENDER_SERVICE_ID", "").strip() != SERVICE_ID:
+    if not greenco_runtime_identity.is_clone_runtime():
         return {"status": "blocked", "stage": "service_boundary", "reason": "development_service_only"}
     if not database.database_url():
         return {"status": "blocked", "stage": "database_configuration", "reason": "database_not_configured"}
@@ -992,7 +992,7 @@ def start():
         )
     except Exception as exc:
         concierge_handoff = {"status": "deferred", "error_type": type(exc).__name__}
-    service_id = os.environ.get("RENDER_SERVICE_ID", "unknown")
+    service_id = greenco_runtime_identity.logical_service_id()
     presence = greenco_ai_registry.start_presence_heartbeat(
         AI_ID,
         service_id=service_id,
