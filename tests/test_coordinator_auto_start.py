@@ -6,7 +6,7 @@ import coordinator_auto_start
 class CoordinatorAutoStartTests(unittest.TestCase):
     def env(self, **overrides):
         values = {
-            "GREENCO_COORDINATOR_AUTO_START_ENABLED": "true",
+            "GREENCO_CLONE_COORDINATOR_WORKER_ENABLED": "true",
             "GREENCO_PROGRAM_EVOLUTION_ENABLED": "true",
             "RENDER_SERVICE_ID": coordinator_auto_start.DEVELOPMENT_SERVICE_ID,
         }
@@ -24,7 +24,7 @@ class CoordinatorAutoStartTests(unittest.TestCase):
 
     def test_disabled_when_feature_flag_is_off(self):
         result = coordinator_auto_start.evaluate_auto_start(
-            self.env(GREENCO_COORDINATOR_AUTO_START_ENABLED="false"),
+            self.env(GREENCO_CLONE_COORDINATOR_WORKER_ENABLED="false"),
             database_available=True,
         )
         self.assertFalse(result["enabled"])
@@ -51,7 +51,7 @@ class CoordinatorAutoStartTests(unittest.TestCase):
 
     def test_disabled_when_auto_start_flag_is_absent(self):
         values = self.env()
-        values.pop("GREENCO_COORDINATOR_AUTO_START_ENABLED")
+        values.pop("GREENCO_CLONE_COORDINATOR_WORKER_ENABLED")
         result = coordinator_auto_start.evaluate_auto_start(
             values, database_available=True
         )
