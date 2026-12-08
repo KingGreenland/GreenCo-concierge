@@ -1131,3 +1131,12 @@ The owner has asked that the three separately started projects be tracked as **I
 - This is a static inventory change only; it imports no source modules and executes no discovered source code during classification.
 - CI is pending. Runtime recovery remains degraded until this branch passes the full regression suite and the Clone internal audit reports zero unclassified source modules.
 - No deployment, database write, network probe, secret access, or permission change was performed.
+
+
+## 2026-12-08 — Monthly system-wide maintenance automation staged
+
+- Added `.github/workflows/monthly-system-maintenance.yml`, scheduled for the first day of each month at 06:23 UTC and manually dispatchable.
+- The workflow uses an ephemeral PostgreSQL 16 service in GitHub Actions, compiles all Python modules, runs the monthly maintenance script (full regression suite, dependency consistency/freshness, pip-audit, tester overlay parity, and source-inventory coverage), and uploads a 30-day report artifact.
+- Added `docs/monthly-system-maintenance.md`; Dependabot remains weekly for Python and GitHub Actions updates.
+- The workflow has no Render credentials, no production deployment step, no paid-service activation, and no automatic source/dependency upgrades. Changes remain reviewed PRs.
+- This automation is staged in the source-classification PR; exact-head CI is pending.
