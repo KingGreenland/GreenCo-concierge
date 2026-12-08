@@ -1582,6 +1582,154 @@
         "rights_review": "pending",
         "purpose": "official language and software-language reference pointer"
       }
+    },
+    {
+      "canonical_url": "https://webstersdictionaryonline.com/",
+      "title": "Noah Webster's Dictionary Online — 1806 and 1828 editions",
+      "publisher": "University of Central Florida, Center for Humanities and Digital Research",
+      "source_type": "historical_dictionary_reference",
+      "authority_level": "scholarly_digital_edition",
+      "jurisdiction_code": "US",
+      "version_label": "accessed-2026-12-08",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "writing_communication"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-08",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "historical American English vocabulary and spelling reference",
+        "rights_note": "Underlying 1806 and 1828 dictionary texts are public domain; verify digital-edition terms and record attribution before bulk ingestion."
+      }
+    },
+    {
+      "canonical_url": "https://en.wiktionary.org/",
+      "title": "Wiktionary — The Free Dictionary",
+      "publisher": "Wikimedia community",
+      "source_type": "community_dictionary_reference",
+      "authority_level": "community_reference",
+      "jurisdiction_code": "GLOBAL",
+      "version_label": "accessed-2026-12-08",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "writing_communication"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-08",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "multilingual vocabulary, pronunciation, inflections and usage reference",
+        "rights_note": "Wiktionary text is dual-licensed CC BY-SA 4.0 and GFDL; ingestion requires attribution, share-alike and per-entry third-party-content checks."
+      }
+    },
+    {
+      "canonical_url": "https://greensdictofslang.com/",
+      "title": "Green's Dictionary of Slang",
+      "publisher": "Abecedary Limited / Jonathon Green",
+      "source_type": "specialist_slang_dictionary",
+      "authority_level": "scholarly_reference",
+      "jurisdiction_code": "GLOBAL",
+      "version_label": "accessed-2026-12-08",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "writing_communication"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-08",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "historical and contemporary slang across English-speaking regions",
+        "rights_note": "Treat as a subscription/reference service; no bulk copying or extraction without a suitable license."
+      }
+    },
+    {
+      "canonical_url": "https://www.merriam-webster.com/",
+      "title": "Merriam-Webster Dictionary",
+      "publisher": "Merriam-Webster, Incorporated",
+      "source_type": "commercial_dictionary_reference",
+      "authority_level": "commercial_reference",
+      "jurisdiction_code": "US",
+      "version_label": "accessed-2026-12-08",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "writing_communication"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-08",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "current American English definitions, pronunciation and usage",
+        "rights_note": "Commercial dictionary content is copyrighted; link-only unless a separate license is obtained."
+      }
+    },
+    {
+      "canonical_url": "https://www.oed.com/",
+      "title": "Oxford English Dictionary",
+      "publisher": "Oxford University Press",
+      "source_type": "historical_dictionary_reference",
+      "authority_level": "scholarly_reference",
+      "jurisdiction_code": "GLOBAL",
+      "version_label": "accessed-2026-12-08",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "writing_communication"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-08",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "historical word senses, etymology and dated usage citations",
+        "rights_note": "Subscription/copyrighted reference; link-only unless a suitable license is obtained."
+      }
+    },
+    {
+      "canonical_url": "https://dictionary.cambridge.org/",
+      "title": "Cambridge Dictionary",
+      "publisher": "Cambridge University Press & Assessment",
+      "source_type": "commercial_dictionary_reference",
+      "authority_level": "commercial_reference",
+      "jurisdiction_code": "GLOBAL",
+      "version_label": "accessed-2026-12-08",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "writing_communication"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-08",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "current definitions, learner-friendly usage and pronunciation",
+        "rights_note": "Link-only unless a suitable license is obtained."
+      }
+    },
+    {
+      "canonical_url": "https://www.gutenberg.org/ebooks/10",
+      "title": "The King James Bible — Project Gutenberg eBook 10",
+      "publisher": "Project Gutenberg",
+      "source_type": "public_domain_text_reference",
+      "authority_level": "historical_primary_text",
+      "jurisdiction_code": "US",
+      "version_label": "accessed-2026-12-08",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "writing_communication",
+        "historical_reference"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-08",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "future historical and moral-reference corpus pointer",
+        "rights_note": "Verify the exact edition, public-domain status in the deployment jurisdiction and source attribution before ingestion; not yet approved as a moral-policy authority."
+      }
     }
   ]
 }
