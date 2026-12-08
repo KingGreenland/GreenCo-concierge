@@ -19,7 +19,7 @@ class MasterControlTests(unittest.TestCase):
                 "Investigate a chat issue",
                 [{"role": "user", "content": "It stopped responding"}],
             )
-        self.assertEqual(result["master_controls"]["final_response_owner"], "master_concierge")
+        self.assertEqual(result["master_controls"]["final_response_owner"], "clone_concierge")
         self.assertTrue(result["master_controls"]["coordinator_is_advisory"])
         self.assertFalse(result["master_controls"]["specialist_execution"])
         self.assertFalse(result["master_controls"]["external_actions"])
@@ -36,13 +36,13 @@ class MasterControlTests(unittest.TestCase):
     def test_public_concierge_includes_master_control_consultation(self):
         with patch("greenco_master_control.coordinate_chat", return_value={
             "status": "ready_with_gaps",
-            "master_controls": {"final_response_owner": "master_concierge"},
+            "master_controls": {"final_response_owner": "clone_concierge"},
         }) as control:
             result = ai.respond("Please investigate the service failure")
         control.assert_called_once()
         self.assertEqual(result["master_control"]["status"], "ready_with_gaps")
         self.assertEqual(result["message"] and result["master_control"]["master_controls"]["final_response_owner"],
-                         "master_concierge")
+                         "clone_concierge")
 
 
 if __name__ == "__main__":
