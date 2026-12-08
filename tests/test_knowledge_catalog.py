@@ -79,6 +79,28 @@ class KnowledgeCatalogTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "approving owner"):
             catalog.retire_category("ai-agent-engineering", approved_by="", approval_ref="approval-1")
 
+    def test_retire_category_requires_matching_work_order_approval_audit(self):
+        class Cursor:
+            def fetchone(self):
+                return None
+        class Connection:
+            def execute(self, sql, args=None):
+                if "FROM concierge_work_order_approval_audit" in sql:
+                    return Cursor()
+                return Cursor()
+        from contextlib import contextmanager
+        @contextmanager
+        def connection():
+            yield Connection()
+        with (
+            patch.object(catalog, "ensure_schema"),
+            patch.object(catalog.database, "connection", side_effect=connection),
+        ):
+            with self.assertRaisesRegex(PermissionError, "approved work-order audit"):
+                catalog.retire_category(
+                    "ai-agent-engineering", approved_by="owner",
+                    approval_ref="00000000-0000-4000-8000-000000000001",
+                )
     def test_retire_category_is_non_destructive_and_audited(self):
         statements = []
 
