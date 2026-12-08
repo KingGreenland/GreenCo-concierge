@@ -87,3 +87,56 @@ All source changes below were committed to the actual Render-configured branch. 
 
 ## Removal gate
 The Master service is NOT ready for deletion. It is already suspended and its runtime is disconnected, but source routing, worker ownership, database ownership, ingress isolation, full CI, and post-deploy acceptance remain open. Deletion is prohibited until every removal-gate item above is verified and a rollback/restore path is proven.
+
+
+## Audit continuation — 2026-12-08 (latest Clone integrity review)
+
+### Verified repository and Render state
+- Clone Render service: `srv-dc9j8jou01pc73a9sa10`, branch `fix/librarian-retrieval-observability-and-gap-gating`, auto-deploy disabled, currently live on older commit `3191a9f61a5015090359d7814e07685e148710ef`.
+- Master Render service: `srv-dc83l9tg1s2s738k9cfg`, configured to `main`, currently user-suspended. Do not resume or delete.
+- Latest source branch before this audit was `c3213c07a50798fd5aa5de5b8336df8fa0456d08`; this audit added three commits for a Clone coordination route allowlist and tests. Latest audit commits: `7ecf3931a1dd26ad9fb0029917c2b5bd514e219d`, `ee38c423290c5fceb068b90f646d7eadf0f46280`, `15df04003d71cc92639b9dea02f5b0da4537a152`.
+- Branch-vs-main comparison reports a divergent history (2,345 commits ahead and 142 behind). Do not merge wholesale or rebase blindly; perform targeted review only.
+- Latest-head GitHub security/regression workflow run `48140880059` is pending and has not yet exposed jobs/results. Earlier runs were cancelled or queued; they do not count as acceptance.
+
+### Clone code defect found and corrected on the feature branch
+- Both GET and POST handlers had a blanket block for every `/api/admin/coordination/*` route in Clone mode. This also blocked Clone-local work-order, worker-note, network, assignment, performance, governance, worker-control, and coordination handlers located later in the same request handlers.
+- Added `greenco_clone_control.coordination_route_allowed(method, path)` with explicit Clone-local GET and POST allowlists. Remote coordinator routes, remote credential operations, legacy direct assignment, package staging, routing, scale requests, and unsupported methods fail closed.
+- Replaced the blanket guards in `app.py` with the explicit route policy.
+- Added regression tests for allowed Clone-local paths and blocked Master/remote paths in `tests/test_greenco_clone_control.py`.
+- Status: source committed; CI still pending; not deployed. Do not mark runtime route acceptance complete until CI passes and the database-isolation blocker below is resolved.
+
+### Runtime evidence observed
+- Latest recorded Clone deployment built and became live successfully.
+- Clone interface smoke test logged PASS for widget, status, auth, command, Clone identity, and Master-isolation assertions.
+- Clone agent test-access initialization reported 13 testers; Librarian/knowledge bootstrap and retrieval smoke tests reported successful checks.
+- Read-only protected diagnostics reported database connectivity and required audit tables present, with no diagnostic writes. Separate bootstrap/indexing logs show that Clone startup does perform registry/knowledge bootstrap operations.
+- Clone coordinator worker explicitly logged that it was not started because Clone-scoped assignment routing still needed verification. Keep it disabled; `GREENCO_CLONE_COORDINATOR_WORKER_ENABLED` is absent from the Clone service's environment-variable names.
+- Clone service ingress is currently configured for `0.0.0.0/0`; this is not acceptable as final private/owner-only isolation.
+
+### Critical unresolved database/registry ownership risk
+- Render lists only one managed PostgreSQL instance in this workspace: `greenco-concierge-db` (`dpg-dc8464h5efls73a8u210-a`). Both Master and Clone have a `DATABASE_URL` variable name, but Render's safe environment listing hides values; equal connection targets are therefore not yet proven.
+- A direct read-only SQL inspection attempt was blocked because the database IP allowlist is empty. Do not open that allowlist merely to enable the external inspection tool.
+- The Clone branch's `greenco_ai_registry` schema uses `ai_id` as its sole primary key and has no service-scope column. Its core roster includes Master identities. Clone startup skips direct self-report for Master Control and Coordination AI, but still self-reports and starts heartbeats for several canonical AI IDs also used by the Master.
+- The Clone's runtime knowledge/registry bootstrap and the appearance of `greenco-master-control` in the Clone's 13-agent registry drawpoint are warning signs that Master-owned registry/matrix data may be visible to or mutated by Clone if both services point to the one managed database.
+- Until a safe in-service database identity comparison proves separate targets—or a separately approved isolated database/registry is implemented—do not deploy new Clone write-capable coordination routes, enable the Clone worker, migrate agents, or claim database independence.
+- Required next step: establish database target identity and data ownership through an owner-authenticated, read-only diagnostic that reveals only a non-reversible database fingerprint and service scope, or another authorized private inspection path. Do not reveal connection strings or broaden public database access.
+
+### Corrected work-order scope status
+- The earlier note that the work-order table lacked `service_scope` is superseded: current branch code adds/ensures `service_scope`, and enqueue, claim, approval, queue metrics, dead-letter, handoff, and worker-note retrieval paths now use Clone/Master scope filters.
+- This does not solve global AI registry, knowledge matrix, operating-log, or other shared-table ownership. Work-order scoping alone is not database isolation.
+
+### Updated acceptance checklist
+- [x] Confirm actual Clone Render branch and auto-deploy-off state.
+- [x] Confirm Master remains suspended.
+- [x] Compare branch and main; identify divergence and reject wholesale merge.
+- [x] Correct blanket Clone coordination route guard in source and add policy regression tests.
+- [x] Confirm Clone worker remains off and Clone-specific opt-in is absent.
+- [ ] Wait for latest-head CI run `48140880059`; inspect job logs and fix all failures.
+- [ ] Verify whether Master and Clone `DATABASE_URL` targets are identical without exposing secrets.
+- [ ] Isolate AI registry, knowledge matrix, operational logs, and other shared state before enabling Clone writes/worker or deploying route changes.
+- [ ] Restrict Clone ingress and verify owner authentication.
+- [ ] Audit every module's self-report/heartbeat identity; ensure no Clone process can update a Master-owned AI row.
+- [ ] Deploy only after CI and data-isolation acceptance; verify deployed SHA equals accepted branch head.
+- [ ] Complete end-to-end Clone worker and chat acceptance, then perform a second full dependency scan.
+- [ ] Keep Master intact until every removal gate is passed and separately approved.
+
