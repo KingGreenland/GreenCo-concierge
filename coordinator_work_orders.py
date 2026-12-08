@@ -21,8 +21,8 @@ ALLOWED_DOMAINS = {"general", "security", "software", "program_creation", "resea
 STATUSES = {"queued", "processing", "blocked_approval", "completed", "retry_wait", "dead_letter"}
 MAX_PAYLOAD_BYTES = 64_000
 
-CLONE_SERVICE_ID = "srv-dc9j8jou01pc73a9sa10"
-MASTER_SERVICE_ID = "srv-dc83l9tg1s2s738k9cfg"
+CLONE_SERVICE_ID = greenco_runtime_identity.RENDER_CLONE_SERVICE_ID
+MASTER_SERVICE_ID = greenco_runtime_identity.RENDER_MASTER_SERVICE_ID
 
 
 def current_service_scope() -> str:
