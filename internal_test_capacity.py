@@ -20,7 +20,7 @@ def run_local_capacity_smoke(*, owner_approved: bool,
                              connection_factory=None,
                              clock=None,
                              usage_provider=None) -> dict:
-    """Send at most five sequential GET /_internal/bootstrap-health requests to loopback only."""
+    """Send at most five sequential GET /health requests to loopback only."""
     environment_verified = (
         service_id == CLONE_SERVICE_ID
         if service_id else service_name == "greenco-concierge-evolution-test"
@@ -57,7 +57,7 @@ def run_local_capacity_smoke(*, owner_approved: bool,
             connection = connection_factory("127.0.0.1", port, timeout=REQUEST_TIMEOUT_SECONDS)
             request_started = clock()
             attempts += 1
-            connection.request("GET", "/_internal/bootstrap-health", headers={"Connection": "close"})
+            connection.request("GET", "/health", headers={"Connection": "close"})
             response = connection.getresponse()
             response.read(4096)
             elapsed = max(0.0, clock() - request_started)
