@@ -67,6 +67,14 @@ def _tools():
         {"name": "site_inventory", "description": "Return a bounded inventory of the cloned repository's top-level structure and key architecture documents for ground-up site familiarization.",
          "annotations": {"readOnlyHint": True, "openWorldHint": False},
          "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False}},
+        {"name": "read_site_document", "description": "Read one approved GreenCo architecture or website document by its document key. Use this to build a grounded, section-by-section map of the site. Arbitrary paths and source secrets are not accessible.",
+         "annotations": {"readOnlyHint": True, "openWorldHint": False},
+         "inputSchema": {"type": "object", "properties": {
+             "document_key": {"type": "string", "enum": [
+                 "readme", "product_index", "program_reconciliation", "agent_platform_plan",
+                 "clone_interface", "virtual_acceptance", "homepage"
+             ]}
+         }, "required": ["document_key"], "additionalProperties": False}},
     ]
 
 
@@ -102,7 +110,7 @@ def _call_tool(name, args):
                           {"message": message, "conversation": clean})
         return _json_result(result)
     if name == "site_inventory":
-        # This service-side inventory intentionally exposes names, not file contents or secrets.
+        # This service-side inventory intentionally exposes names, not secrets.
         from pathlib import Path
         root = Path(__file__).resolve().parent
         entries = sorted(p.name + ("/" if p.is_dir() else "")
@@ -116,9 +124,32 @@ def _call_tool(name, args):
             "architecture_documents": [
                 "README.md", "MASTER_PRODUCT_INDEX.md", "MASTER_PROGRAM_RECONCILIATION.md",
                 "AGENT_PLATFORM_PLAN.md", "docs/CLONE_CONCIERGE_INTERFACE.md",
+                "docs/VIRTUAL_ACCEPTANCE_TEST_1.md",
             ],
-            "note": "Names are an initial inventory; document contents and runtime state require separate reads and verification.",
+            "note": "Use read_site_document to inspect approved architecture and website documents.",
         })
+    if name == "read_site_document":
+        from pathlib import Path
+        key = args.get("document_key")
+        approved = {
+            "readme": "README.md",
+            "product_index": "MASTER_PRODUCT_INDEX.md",
+            "program_reconciliation": "MASTER_PROGRAM_RECONCILIATION.md",
+            "agent_platform_plan": "AGENT_PLATFORM_PLAN.md",
+            "clone_interface": "docs/CLONE_CONCIERGE_INTERFACE.md",
+            "virtual_acceptance": "docs/VIRTUAL_ACCEPTANCE_TEST_1.md",
+            "homepage": "index.html",
+        }
+        if key not in approved:
+            raise ValueError("Document key is not allowlisted")
+        root = Path(__file__).resolve().parent
+        target = (root / approved[key]).resolve()
+        if root not in target.parents or not target.is_file():
+            raise ValueError("Approved document is unavailable")
+        content = target.read_text(encoding="utf-8")
+        return _json_result({"document_key": key, "path": approved[key],
+                             "content": content[:24000],
+                             "truncated": len(content) > 24000})
     raise ValueError("Unknown tool")
 
 
