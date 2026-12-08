@@ -1211,7 +1211,7 @@ class Handler(BaseHTTPRequestHandler):
                         self.json_response(400, {"error": "limit must be from 1 to 1000"})
                         return
                     payload = greenco_internal_progress.export_jsonl(limit=limit)
-                    self.respond(200, "application/x-ndjson", payload)
+                    self.respond(200, "application/x-ndjson", payload, no_store=True)
                     return
                 if mode == "verify":
                     self.json_response(200, greenco_internal_progress.verify_ledger(limit=1000))
