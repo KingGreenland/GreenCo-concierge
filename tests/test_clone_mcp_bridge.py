@@ -60,6 +60,29 @@ class CloneMCPBridgeTests(unittest.TestCase):
         reader = next(item for item in tools if item["name"] == "read_site_document")
         self.assertIn("completion_ledger", reader["inputSchema"]["properties"]["document_key"]["enum"])
 
+    def test_clone_internal_test_status_verifies_identity_before_read(self):
+        payload = {"clone_id": bridge.CLONE_ID, "master_included": False, "tester_count": 13}
+        with patch.object(bridge, "_request", side_effect=[GOOD_STATUS, payload]) as request:
+            result = bridge._call_tool("clone_internal_test_status", {})
+        self.assertEqual(result["structuredContent"], payload)
+        self.assertEqual(request.call_args_list[1].args[0], "/api/clone-interface/internal-testing")
+
+    def test_clone_agent_tests_use_clone_only_post_endpoint(self):
+        payload = {"clone_id": bridge.CLONE_ID, "master_included": False, "passed": True}
+        with patch.object(bridge, "_request", side_effect=[GOOD_STATUS, payload]) as request:
+            result = bridge._call_tool("run_clone_agent_tests", {})
+        self.assertEqual(result["structuredContent"], payload)
+        self.assertEqual(request.call_args_list[1].args[0], "/api/clone-interface/internal-testing/run-agent-tests")
+        self.assertEqual(request.call_args_list[1].args[1], "POST")
+
+    def test_clone_offline_tests_use_clone_only_post_endpoint(self):
+        payload = {"clone_id": bridge.CLONE_ID, "master_included": False, "passed": True}
+        with patch.object(bridge, "_request", side_effect=[GOOD_STATUS, payload]) as request:
+            result = bridge._call_tool("run_clone_offline_tests", {})
+        self.assertEqual(result["structuredContent"], payload)
+        self.assertEqual(request.call_args_list[1].args[0], "/api/clone-interface/internal-testing/run-offline")
+        self.assertEqual(request.call_args_list[1].args[1], "POST")
+
     def test_operating_log_inventory_verifies_clone_before_read(self):
         inventory = {"master_included": False, "systems": []}
         with patch.object(bridge, "_request", side_effect=[GOOD_STATUS, inventory]) as request:
