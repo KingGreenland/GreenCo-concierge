@@ -59,3 +59,20 @@ def test_reasoning_persistence_rejects_master_and_unknown_id(monkeypatch):
         service_id=coordinator.CLONE_SERVICE_ID,
     )
     assert result == {"recorded": False, "reason": "outside_clone_allowlist"}
+
+
+def test_member_support_routes_to_clone_conversation_agent():
+    result = coordinator.route_request("member_support")
+    assert result["assigned_to_ai_id"] == "greenco-conversation-ai"
+    assert result["dispatch_status"] == "not_dispatched"
+
+
+def test_legacy_master_coordination_api_is_blocked_in_clone(monkeypatch):
+    import concierge_coordination_ai as legacy
+    monkeypatch.setenv("RENDER_SERVICE_ID", coordinator.CLONE_SERVICE_ID)
+    try:
+        legacy.list_packages()
+    except legacy.CoordinationError as exc:
+        assert "disabled in the Clone" in str(exc)
+    else:
+        raise AssertionError("Legacy Master coordination must not run inside Clone")
