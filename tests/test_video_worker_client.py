@@ -68,6 +68,17 @@ class VideoWorkerClientTests(unittest.TestCase):
         self.assertEqual(request.full_url, "https://video-worker.example/v1/render")
         self.assertTrue(any(key.lower() == "x-greenco-signature" for key in request.headers))
 
+    def test_connection_smoke_test_uses_only_bundled_synthetic_assets(self):
+        expected = {"verified": True, "completion_kind": "isolated_video_render"}
+        with patch.object(client, "dispatch_video_job", return_value=expected) as dispatch:
+            result = client.run_connection_smoke_test()
+        self.assertEqual(result, expected)
+        job = dispatch.call_args.args[0]
+        self.assertEqual(job["work_order_id"], "22222222-2222-4222-8222-222222222222")
+        self.assertEqual(job["payload"]["project_id"], "clone-smoke")
+        self.assertEqual(len(job["payload"]["scenes"]), 2)
+        self.assertTrue(all(scene["usage_rights_confirmed"] for scene in job["payload"]["scenes"]))
+
     def test_missing_connection_fails_closed(self):
         with patch.dict(os.environ, {"GREENCO_VIDEO_WORKER_URL": "", "GREENCO_VIDEO_WORKER_SECRET": ""}):
             with self.assertRaises(client.VideoWorkerError):
