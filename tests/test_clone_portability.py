@@ -1,0 +1,63 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+import greenco_portability
+
+
+class ClonePortabilityTests(unittest.TestCase):
+    def _package(self, root):
+        (root / "config").mkdir(parents=True)
+        (root / "knowledge").mkdir()
+        manifest = {
+            "schema_version": "1.0",
+            "core_files": ["app.py", "database.py"],
+            "knowledge_roots": ["knowledge/"],
+        }
+        (root / "config" / "clone-portability-manifest.json").write_text(
+            json.dumps(manifest), encoding="utf-8"
+        )
+        (root / "app.py").write_text("# app", encoding="utf-8")
+        (root / "database.py").write_text("# db", encoding="utf-8")
+
+    def test_clone_identity_and_source_inventory_are_reported_without_secrets(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self._package(root)
+            env = {
+                "GREENCO_CLONE_INTERNAL_MODE": "true",
+                "GREENCO_CLONE_ID": greenco_portability.CLONE_ID,
+                "DATABASE_URL": "postgres://secret-value",
+                "GREENCO_CLONE_INTERFACE_TOKEN": "secret-token",
+                "GREENCO_MATRIX_OWNER": "clone",
+                "GREENCO_INTERNAL_PROGRESS_LOG_PATH": "/persistent/clone/progress.jsonl",
+            }
+            result = greenco_portability.inspect_package(root, env)
+            self.assertTrue(result["source_inventory"]["complete"])
+            self.assertTrue(result["runtime_identity"]["recognized"])
+            self.assertFalse(result["migration_ready"])
+            self.assertFalse(result["secret_values_returned"])
+            serialized = json.dumps(result)
+            self.assertNotIn("secret-value", serialized)
+            self.assertNotIn("secret-token", serialized)
+
+    def test_master_identity_overrides_clone_flags(self):
+        env = {
+            "RENDER_SERVICE_ID": greenco_portability.MASTER_RENDER_SERVICE_ID,
+            "GREENCO_CLONE_INTERNAL_MODE": "true",
+            "GREENCO_CLONE_ID": greenco_portability.CLONE_ID,
+        }
+        identity = greenco_portability._clone_identity_status(env)
+        self.assertFalse(identity["recognized"])
+        self.assertEqual(identity["scope"], "master")
+
+    def test_missing_manifest_fails_closed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            result = greenco_portability.inspect_package(directory, {})
+        self.assertFalse(result["manifest_present"])
+        self.assertFalse(result["migration_ready"])
+
+
+if __name__ == "__main__":
+    unittest.main()
