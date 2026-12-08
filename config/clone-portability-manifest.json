@@ -23,7 +23,14 @@
     "coordinator_work_orders.py",
     "program_evolution_ai.py",
     "greenco_portability.py",
-    "greenco_knowledge_matrix.py"
+    "greenco_knowledge_matrix.py",
+    "greenco_agent_communication.py",
+    "greenco_language_intelligence.py",
+    "greenco_knowledge_catalog.py",
+    "greenco_knowledge_bootstrap.py",
+    "greenco_knowledge_research_worker.py",
+    "greenco_clone_mcp_bridge.py",
+    "data/clone_language_catalog_v1.json"
   ],
   "knowledge_roots": [
     "knowledge/"
@@ -39,7 +46,15 @@
     "DATABASE_URL",
     "GREENCO_CLONE_INTERFACE_TOKEN",
     "GREENCO_MATRIX_OWNER",
-    "GREENCO_INTERNAL_PROGRESS_LOG_PATH"
+    "GREENCO_INTERNAL_PROGRESS_LOG_PATH",
+    "GREENCO_CLONE_BASE_URL",
+    "GREENCO_CLONE_SERVICE_ID",
+    "GREENCO_GIT_BRANCH",
+    "GREENCO_GIT_COMMIT",
+    "GREENCO_CLONE_MATRIX_ISOLATED",
+    "GREENCO_KNOWLEDGE_BOOTSTRAP",
+    "GREENCO_KNOWLEDGE_MAINTENANCE_ENABLED",
+    "GREENCO_KNOWLEDGE_RESEARCH_WORKER_ENABLED"
   ],
   "secret_handling": {
     "secret_values_in_source": false,
