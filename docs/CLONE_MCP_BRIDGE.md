@@ -10,7 +10,7 @@ This is a remote MCP Streamable HTTP endpoint for the isolated development clone
 
 - `clone_status` — verify clone identity, capability flags, and Master isolation.
 - `site_inventory` — list the cloned repository's top-level structure and key architecture documents.
-- `read_site_document` — read an allowlisted architecture or website document (`README`, product index, program reconciliation, agent plan, clone interface, acceptance report, homepage, or master capability blueprint).
+- `read_site_document` — read an allowlisted architecture or website document (`README`, product index, program reconciliation, agent plan, clone interface, acceptance report, homepage, master capability blueprint, or tonight's controlled workload).
 - `concierge_message` — send a bounded development request to the clone and return its response.
 
 ## Security boundaries
@@ -38,3 +38,5 @@ The bridge code and route are committed. Render reported the build successful an
 ## Master development design
 
 The controlling staged product and system architecture is [MASTER_CAPABILITY_BUILD_BLUEPRINT.md](MASTER_CAPABILITY_BUILD_BLUEPRINT.md). The clone's `read_site_document` tool exposes it as `master_build_blueprint`.
+
+The immediate queue is [TONIGHT_CONTROLLED_WORKLOAD.md](TONIGHT_CONTROLLED_WORKLOAD.md), exposed as `tonight_workload` through `read_site_document`.
