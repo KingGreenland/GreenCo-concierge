@@ -44,12 +44,25 @@ class InternalProgressLedgerTests(unittest.TestCase):
         self.assertFalse(result["durable"])
         self.assertEqual(result["storage_scope"], "container_local")
 
-    def test_persistent_mount_requires_explicit_storage_attestation(self):
-        with patch.dict(os.environ, {"GREENCO_STORAGE_PERSISTENT": "true"}):
+    def test_persistent_mount_declaration_alone_is_not_durable(self):
+        with patch.dict(os.environ, {
+            "GREENCO_STORAGE_PERSISTENT": "true",
+            "GREENCO_STORAGE_PERSISTENCE_VERIFIED": "false",
+        }):
+            result = progress.record_event("greenco-librarian-clone", "task.started")
+        self.assertTrue(result["recorded"])
+        self.assertFalse(result["durable"])
+        self.assertEqual(result["storage_scope"], "persistent_mount_declared")
+
+    def test_persistent_mount_requires_restart_verification(self):
+        with patch.dict(os.environ, {
+            "GREENCO_STORAGE_PERSISTENT": "true",
+            "GREENCO_STORAGE_PERSISTENCE_VERIFIED": "true",
+        }):
             result = progress.record_event("greenco-librarian-clone", "task.started")
         self.assertTrue(result["recorded"])
         self.assertTrue(result["durable"])
-        self.assertEqual(result["storage_scope"], "persistent_mount")
+        self.assertEqual(result["storage_scope"], "persistent_mount_verified")
 
     def test_secrets_are_redacted(self):
         progress.record_event("greenco-concierge-clone", "config.checked", metadata={
