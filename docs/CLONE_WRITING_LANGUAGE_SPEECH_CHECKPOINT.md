@@ -17,7 +17,7 @@ Give all eleven Clone-owned agents a common foundation for readable writing, hum
 - Added unit tests for all eleven Clone identities, exclusion of Master-bound identities, readable notes, handoffs, and code-fence rejection in memory-note fields.
 - Integrated the communication standard into Clone self-reporting: the eleven Clone agents receive shared writing capabilities in their registry metadata, and their status/evolution notes gain a readable summary. Code-fenced reports are replaced with a plain-language fallback. Existing agent capabilities and availability are preserved when the registry profile needs a one-time capability update.
 - Added a Clone-only human-readable reasoning memory summary to the reasoning core response. It records the conclusion, evidence references, assumptions, uncertainty, and next step; the reasoning core explicitly does not persist it itself.
-- Added eight curated draft language profiles: English (US), Python, JavaScript/ECMAScript, HTML, CSS, SQL/PostgreSQL, JSON, and Markdown.
+- Expanded the curated draft catalog to 36 profiles: 29 human-language locales (including English US/UK, Spanish ES/MX, Portuguese BR/PT, Simplified/Traditional Chinese, Arabic, Hindi, Japanese, Korean, and additional languages), plus Python, JavaScript/ECMAScript, HTML, CSS, SQL/PostgreSQL, JSON, and Markdown. All remain draft-only; greeting examples require native-speaker review.
 - Added an idempotent opt-in catalog loader. It creates draft packages only; it does not release packages or start rollouts.
 - Added five internal library references covering writing, human language, programming languages, speech accessibility, and acceptance tests.
 - Added seven official language/localization source pointers to the existing external source manifest. All remain `link_only`, `pending`, and `content_stored=false`; no external bodies were downloaded.
@@ -27,9 +27,9 @@ Give all eleven Clone-owned agents a common foundation for readable writing, hum
 
 ## Verification state
 
-- Source files and tests are committed to this feature branch.
+- Source files and tests are committed to this feature branch. The catalog contains 36 unique package IDs (29 human-language locale profiles and 7 programming/markup/data profiles); the loader limit and idempotency test were updated accordingly. These are curated reference profiles, not proof of translation fluency or runtime installation.
 - Self-report integration is source-level only; registry/log writes have not been run against any database.
-- GitHub Actions and browser smoke tests must run against the exact PR head.
+- GitHub Actions and browser smoke tests must run against the exact PR head. The exact-head PR #160 security/regression and CodeQL workflows are currently queued; the language feature branch still needs its own exact-head CI run after PR #160 is integrated.
 - No production or Clone deployment was performed.
 - No database connection string or secret was read.
 - No database query, write, migration, Matrix indexing, or package rollout was performed.
