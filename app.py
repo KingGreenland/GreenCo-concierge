@@ -2440,6 +2440,98 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlparse(self.path).path.rstrip("/")
+        if path in {
+            "/api/clone-interface/internal-testing/run-offline",
+            "/api/clone-interface/internal-testing/run-agent-tests",
+        }:
+            if not is_clone_deployment():
+                self.json_response(404, {"error": "Clone internal testing is unavailable on this service"})
+                return
+            if not self.secure_transport_request():
+                self.json_response(403, {"error": "HTTPS is required"})
+                return
+            if not self.clone_interface_token_authorized():
+                self.json_response(401, {"error": "Clone bearer token authentication required"})
+                return
+            if rate_limited(self.client_address[0], bucket_name="clone-internal-test", maximum=5):
+                self.json_response(429, {"error": "Clone internal test request limit reached"})
+                return
+            payload = self.read_json(2000)
+            if not isinstance(payload, dict) or payload:
+                self.json_response(400, {"error": "Only an empty JSON object is accepted"})
+                return
+            try:
+                _initialize_clone_agent_testers()
+                if path.endswith("/run-agent-tests"):
+                    reports = []
+                    for ai_id, tester in sorted(CLONE_AGENT_TESTERS.items()):
+                        result = tester.run()
+                        reports.append({
+                            "ai_id": ai_id,
+                            "state": result.get("state"),
+                            "accepted": result.get("accepted"),
+                            "passed": result.get("passed", 0),
+                            "failed": result.get("failed", 0),
+                            "results": result.get("results", []),
+                        })
+                    passed = (
+                        len(reports) == len(greenco_agent_tester.SERVICE_TESTER_PROFILES)
+                        and all(row.get("accepted") is True and row.get("failed") == 0 for row in reports)
+                    )
+                    operational_log.record_event(
+                        "greenco-concierge-evolution-test", "internal_test.agent_suite_completed",
+                        severity="info" if passed else "warning",
+                        metadata={"passed": passed, "tester_count": len(reports)},
+                    )
+                    self.json_response(200 if passed else 503, {
+                        "clone_id": "greenco-concierge-evolution-test",
+                        "master_included": False,
+                        "passed": passed,
+                        "tester_count": len(reports),
+                        "reports": reports,
+                    })
+                else:
+                    suite = internal_test_system.run_offline_suite(ROOT)
+                    drill = internal_recovery_controller.run_synthetic_recovery_drill(
+                        ROOT, requester="greenco-concierge-evolution-test"
+                    )
+                    failures = [
+                        row for row in suite.get("results", [])
+                        if row.get("status") != "passed"
+                    ]
+                    passed = suite.get("status") == "passed" and drill.get("status") == "passed"
+                    operational_log.record_event(
+                        "greenco-concierge-evolution-test", "internal_test.offline_suite_completed",
+                        severity="info" if passed else "warning",
+                        metadata={
+                            "passed": passed,
+                            "suite_status": suite.get("status"),
+                            "recovery_drill_status": drill.get("status"),
+                            "failure_count": len(failures),
+                        },
+                    )
+                    self.json_response(200 if passed else 503, {
+                        "clone_id": "greenco-concierge-evolution-test",
+                        "master_included": False,
+                        "passed": passed,
+                        "offline_suite": {
+                            "status": suite.get("status"),
+                            "summary": suite.get("summary"),
+                            "failures": failures[:25],
+                            "safety": suite.get("safety", {}),
+                        },
+                        "recovery_drill": drill,
+                    })
+            except Exception as exc:
+                operational_log.record_error(
+                    "greenco-concierge-evolution-test", "internal_test_bridge_run",
+                    exc, severity="error",
+                )
+                self.json_response(503, {
+                    "error": "Clone internal test execution failed",
+                    "error_code": type(exc).__name__,
+                })
+            return
         if path == "/mcp":
             if not is_clone_deployment():
                 self.json_response(404, {"error": "Clone MCP bridge is unavailable on this service"})
