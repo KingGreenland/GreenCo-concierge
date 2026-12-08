@@ -1157,13 +1157,16 @@ class Handler(BaseHTTPRequestHandler):
                     "connection": {
                         "database_configured": bool(database.database_url()),
                         "database_verified": False,
-                        "database_isolation_verified": clone_database_isolation_verified(),
-                        "matrix_owner_verified": (
+                        "database_isolation_declared": clone_database_isolation_verified(),
+                        "matrix_owner_flag_enabled": (
                             clone_database_isolation_verified()
                             and os.environ.get("GREENCO_MATRIX_OWNER", "").strip().lower() == "clone"
                         ),
                         "progress_storage_scope": (
-                            "persistent_mount"
+                            "persistent_mount_verified"
+                            if (os.environ.get("GREENCO_STORAGE_PERSISTENT", "").strip().lower() == "true"
+                                and os.environ.get("GREENCO_STORAGE_PERSISTENCE_VERIFIED", "").strip().lower() == "true")
+                            else "persistent_mount_declared"
                             if os.environ.get("GREENCO_STORAGE_PERSISTENT", "").strip().lower() == "true"
                             else "container_local"
                         ),
