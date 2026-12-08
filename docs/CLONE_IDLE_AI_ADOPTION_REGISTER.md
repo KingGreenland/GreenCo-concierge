@@ -124,3 +124,13 @@ The following source-level transition has now been committed to this branch:
 **Not yet transferred or verified:** no live worker process, scheduled job, queue subscription, registry row, database record, credential, or Master-owned secret has been moved. No Render deployment has been performed. The new source and tests are awaiting the exact-head GitHub Actions checks; they must pass before merge/deployment consideration.
 
 The coordinator module is an advisory policy layer, not an independent model or worker. The eleven agent IDs remain the accepted identity set; actual independent runtime count remains unverified. Master remains suspended and intact.
+
+
+### Additional transition hardening
+
+- Program Evolution's funding notices, high-severity escalation, and cycle handoff are now addressed to the Clone Concierge identity and Clone coordination capability; Master-directed routing labels and IDs were removed from that module.
+- Both Clone chat handlers now attach Clone-only advisory routing metadata and explicitly report `not_dispatched`; they no longer consult a Master Control result or call the legacy Master workload router.
+- The legacy coordination API is guarded in the exact Clone Render service. Its persistence, coordinator-capacity, child-coordinator, network-evaluation, and workload-lease APIs fail closed there until a Clone-native implementation replaces them.
+- The Clone chat activity reporter no longer falls back to writing Master identity reports on this branch.
+
+These changes remove additional Master execution paths from the Clone's source flow. They do not prove the source is deployed or that live runtime state has changed.
