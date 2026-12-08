@@ -1455,6 +1455,48 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertIn("application/x-ndjson", export_headers.get("Content-Type", ""))
         self.assertEqual(export_headers.get("Cache-Control"), "no-store")
         self.assertIn(b"agent.progress_reported", export_body)
+    def test_language_context_endpoint_requires_clone_token(self):
+        with (
+            patch.object(app, "is_clone_deployment", return_value=True),
+            patch.object(Handler, "secure_transport_request", return_value=True),
+            patch.object(Handler, "clone_interface_token_authorized", return_value=False),
+        ):
+            status, _, body = self.get("/api/clone-interface/communication/language-context?agent_id=greenco-librarian")
+        self.assertEqual(status, 401)
+        self.assertIn("bearer token", json.loads(body)["error"].lower())
+
+    def test_language_context_endpoint_returns_shared_profile(self):
+        sample = {
+            "agent_id": "greenco-librarian",
+            "language_package": {"language_id": "en-us", "state": "draft"},
+            "read_access": True,
+            "matrix_persistence_verified": False,
+        }
+        with (
+            patch.object(app, "is_clone_deployment", return_value=True),
+            patch.object(Handler, "secure_transport_request", return_value=True),
+            patch.object(Handler, "clone_interface_token_authorized", return_value=True),
+            patch.object(app.greenco_agent_communication, "language_context_for", return_value=sample),
+        ):
+            status, _, body = self.get("/api/clone-interface/communication/language-context?agent_id=greenco-librarian")
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body), sample)
+
+    def test_english_reference_endpoint_returns_bounded_section(self):
+        sample = {"agent_id": "greenco-librarian", "section": "Purpose",
+                  "content": "Shared readable English baseline", "truncated": False}
+        with (
+            patch.object(app, "is_clone_deployment", return_value=True),
+            patch.object(Handler, "secure_transport_request", return_value=True),
+            patch.object(Handler, "clone_interface_token_authorized", return_value=True),
+            patch.object(app.greenco_agent_communication, "english_reference_for", return_value=sample),
+        ):
+            status, _, body = self.get(
+                "/api/clone-interface/communication/english-reference?agent_id=greenco-librarian&section=Purpose"
+            )
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body), sample)
+
     def test_remote_coordinator_report_requires_https_and_verified_signature(self):
         coordinator_id = "11111111-1111-4111-8111-111111111111"
         metrics = {"tested_capacity": 20, "active_workloads": 8, "queued_workloads": 0,
