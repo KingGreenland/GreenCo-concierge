@@ -807,6 +807,21 @@ def run_clone_interface_smoke_test():
         token = os.environ.get("GREENCO_CLONE_INTERFACE_TOKEN", "").strip()
         if not token:
             raise RuntimeError("clone interface token is not configured")
+        matrix_status_request = urllib.request.Request(
+            "http://127.0.0.1:%s/api/clone-interface/matrix/status" % port,
+            headers={
+                "Authorization": "Bearer " + token,
+                "X-Forwarded-Proto": "https",
+                "Accept": "application/json",
+            },
+        )
+        with urllib.request.urlopen(matrix_status_request, timeout=12) as response:
+            matrix_status_data = json.loads(response.read(100000).decode("utf-8"))
+        if matrix_status_data.get("owner_verified") is not True:
+            raise RuntimeError("Clone Matrix owner read-back failed")
+        matrix_owner = (matrix_status_data.get("matrix") or {}).get("ownership") or {}
+        if matrix_owner.get("owner_service_id") != "srv-dc9j8jou01pc73a9sa10":
+            raise RuntimeError("Clone Matrix owner service ID mismatch")
         authorized = urllib.request.Request(
             base, data=payload,
             headers={
