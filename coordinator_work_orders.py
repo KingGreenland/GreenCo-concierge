@@ -1115,7 +1115,12 @@ def capability_report() -> dict:
     if (os.environ.get("GREENCO_VIDEO_WORKER_URL", "").strip().startswith("https://")
             and len(os.environ.get("GREENCO_VIDEO_WORKER_SECRET", "")) >= 32):
         configured["video"] = ["video_quality_analysis", "render_validation"]
-    worker_enabled = os.environ.get("GREENCO_COORDINATOR_WORKER_ENABLED", "").strip().lower() == "true"
+    worker_flag = (
+        "GREENCO_CLONE_COORDINATOR_WORKER_ENABLED"
+        if current_service_scope() == "clone"
+        else "GREENCO_COORDINATOR_WORKER_ENABLED"
+    )
+    worker_enabled = os.environ.get(worker_flag, "").strip().lower() == "true"
     return {
         "service_scope": current_service_scope(),
         "durable_postgres_work_order_queue": True,
