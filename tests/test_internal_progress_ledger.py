@@ -29,6 +29,19 @@ class InternalProgressLedgerTests(unittest.TestCase):
         self.assertTrue(progress.verify_ledger()["verified"])
         self.assertEqual(len(progress.export_jsonl().splitlines()), 2)
 
+    def test_container_local_storage_is_not_reported_as_migration_durable(self):
+        result = progress.record_event("greenco-librarian-clone", "task.started")
+        self.assertTrue(result["recorded"])
+        self.assertFalse(result["durable"])
+        self.assertEqual(result["storage_scope"], "container_local")
+
+    def test_persistent_mount_requires_explicit_storage_attestation(self):
+        with patch.dict(os.environ, {"GREENCO_STORAGE_PERSISTENT": "true"}):
+            result = progress.record_event("greenco-librarian-clone", "task.started")
+        self.assertTrue(result["recorded"])
+        self.assertTrue(result["durable"])
+        self.assertEqual(result["storage_scope"], "persistent_mount")
+
     def test_secrets_are_redacted(self):
         progress.record_event("greenco-concierge-clone", "config.checked", metadata={
             "api_token": "do-not-store-this",
