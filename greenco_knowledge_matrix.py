@@ -340,6 +340,7 @@ RESEARCH_TASK_STATUSES = {"queued", "researching", "awaiting_review", "completed
 
 def list_research_tasks(*, status=None, limit=50):
     """Return a bounded founder/admin view of the research queue."""
+    require_matrix_writer()
     if status is not None:
         status = _text(status, "status", 24)
         if status not in RESEARCH_TASK_STATUSES:
@@ -369,6 +370,8 @@ def list_research_tasks(*, status=None, limit=50):
 
 def matrix_ownership_status():
     """Read ownership metadata without creating schema or changing Matrix state."""
+    if not greenco_runtime_identity.is_clone_runtime():
+        raise KnowledgeMatrixError("Only the Clone Concierge may inspect Matrix ownership.")
     if not database.database_url():
         raise KnowledgeMatrixError("DATABASE_URL is not configured")
     with database.connection() as c:
@@ -395,6 +398,7 @@ def matrix_ownership_status():
 
 
 def matrix_status():
+    require_matrix_writer()
     ensure_schema()
     with database.connection() as c:
         out={k:c.execute("SELECT COUNT(*) AS n FROM "+t).fetchone()["n"] for t,k in (("knowledge_sources","sources"),("knowledge_documents","documents"),("knowledge_chunks","chunks"),("knowledge_research_tasks","research_tasks"),("knowledge_test_cases","test_cases"))}
