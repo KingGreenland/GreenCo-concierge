@@ -18,6 +18,8 @@ This is a remote MCP Streamable HTTP endpoint for the isolated development clone
 - HTTPS only.
 - Separate bearer secret: `GREENCO_MCP_BRIDGE_TOKEN`, stored as a Render environment variable.
 - The bridge never accepts caller-supplied destination URLs.
+- Internal Clone API calls reject redirects, so an HTTP redirect cannot move a request to a different host.
+- The MCP endpoint applies a per-client request limit and requires a bridge bearer token of at least 32 characters.
 - The bridge hard-pins the clone host and verifies the clone service identity before message handoff.
 - The Master Concierge is never used as a fallback.
 - Spending, production deployment, and unattended external actions are not granted by this bridge.
