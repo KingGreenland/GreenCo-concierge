@@ -8,6 +8,7 @@ from __future__ import annotations
 import hashlib, json, os, re, threading, uuid
 from datetime import datetime, timezone
 from pathlib import Path
+import greenco_runtime_identity
 
 VERSION = "greenco-internal-progress/1.0.1"
 _LOCK = threading.RLock()
@@ -63,7 +64,7 @@ def record_event(component_id: str,event_type: str,*,severity="info",actor_id=No
                 "component_id":component_id.strip(),"event_type":event_type,"severity":severity,
                 "actor_id":str(actor_id)[:120] if actor_id else None,
                 "correlation_id":str(correlation_id)[:120] if correlation_id else None,
-                "service_id":os.environ.get("RENDER_SERVICE_ID") or "local",
+                "service_id":greenco_runtime_identity.logical_service_id(),
                 "metadata":_safe(metadata or {}),"previous_hash":previous_hash,
             }
             event["event_hash"]=_event_hash(event)
