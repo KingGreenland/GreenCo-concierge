@@ -807,6 +807,21 @@ def run_clone_interface_smoke_test():
         token = os.environ.get("GREENCO_CLONE_INTERFACE_TOKEN", "").strip()
         if not token:
             raise RuntimeError("clone interface token is not configured")
+        matrix_claim_request = urllib.request.Request(
+            "http://127.0.0.1:%s/api/clone-interface/matrix/claim" % port,
+            data=b"{}",
+            headers={
+                "Authorization": "Bearer " + token,
+                "X-Forwarded-Proto": "https",
+                "Content-Type": "application/json",
+                "Accept": "application/json",
+            },
+            method="POST",
+        )
+        with urllib.request.urlopen(matrix_claim_request, timeout=12) as response:
+            matrix_claim_data = json.loads(response.read(100000).decode("utf-8"))
+        if matrix_claim_data.get("owner_verified") is not True:
+            raise RuntimeError("Clone Matrix ownership claim failed")
         matrix_status_request = urllib.request.Request(
             "http://127.0.0.1:%s/api/clone-interface/matrix/status" % port,
             headers={
@@ -1246,18 +1261,17 @@ class Handler(BaseHTTPRequestHandler):
                 return
             try:
                 import greenco_knowledge_matrix
-                matrix = greenco_knowledge_matrix.matrix_status()
-                owner = matrix.get("ownership") or {}
+                ownership = greenco_knowledge_matrix.matrix_ownership_status()
                 owner_verified = (
-                    owner.get("owner_service_id") == "srv-dc9j8jou01pc73a9sa10"
-                    and owner.get("owner_id") == "greenco-concierge-evolution-test"
+                    ownership.get("owner_service_id") == "srv-dc9j8jou01pc73a9sa10"
+                    and ownership.get("owner_id") == "greenco-concierge-evolution-test"
                 )
                 self.json_response(200, {
                     "clone_id": "greenco-concierge-evolution-test",
                     "service_id": "srv-dc9j8jou01pc73a9sa10",
                     "master_concierge_connected": False,
                     "owner_verified": owner_verified,
-                    "matrix": matrix,
+                    "matrix": {"ownership": ownership},
                 })
             except Exception as exc:
                 self.json_response(503, {
@@ -2605,6 +2619,51 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlparse(self.path).path.rstrip("/")
+        if path == "/api/clone-interface/matrix/claim":
+            if not is_clone_deployment():
+                self.json_response(404, {"error": "Clone Matrix ownership claim is unavailable on this service"})
+                return
+            if not self.secure_transport_request():
+                self.json_response(403, {"error": "HTTPS is required"})
+                return
+            if not self.clone_interface_token_authorized():
+                self.json_response(401, {"error": "Clone bearer token authentication required"})
+                return
+            if rate_limited(self.client_address[0], bucket_name="clone-matrix-claim", maximum=2):
+                self.json_response(429, {"error": "Clone Matrix ownership claim limit reached"})
+                return
+            payload = self.read_json(2000)
+            if not isinstance(payload, dict) or payload:
+                self.json_response(400, {"error": "Only an empty JSON object is accepted"})
+                return
+            try:
+                import greenco_knowledge_matrix
+                greenco_knowledge_matrix.ensure_schema()
+                ownership = greenco_knowledge_matrix.matrix_ownership_status()
+                owner_verified = (
+                    ownership.get("owner_service_id") == "srv-dc9j8jou01pc73a9sa10"
+                    and ownership.get("owner_id") == "greenco-concierge-evolution-test"
+                )
+                operational_log.record_event(
+                    "greenco-concierge-evolution-test",
+                    "knowledge_matrix.ownership_claimed" if owner_verified else "knowledge_matrix.ownership_claim_failed",
+                    severity="info" if owner_verified else "warning",
+                    metadata={"owner_service_id": ownership.get("owner_service_id"),
+                              "owner_id": ownership.get("owner_id")},
+                )
+                self.json_response(200 if owner_verified else 409, {
+                    "clone_id": "greenco-concierge-evolution-test",
+                    "service_id": "srv-dc9j8jou01pc73a9sa10",
+                    "master_concierge_connected": False,
+                    "owner_verified": owner_verified,
+                    "matrix": {"ownership": ownership},
+                })
+            except Exception as exc:
+                self.json_response(503, {
+                    "error": "Clone Matrix ownership claim failed",
+                    "error_code": type(exc).__name__,
+                })
+            return
         if path in {
             "/api/clone-interface/internal-testing/run-offline",
             "/api/clone-interface/internal-testing/run-agent-tests",
