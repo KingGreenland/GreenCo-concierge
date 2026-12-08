@@ -42,6 +42,7 @@ The feature branches have divergent ancestry relative to the Clone configured br
 - [~] Added a machine-readable portability manifest, read-only package audit and owner-protected `/api/clone-interface/portability` endpoint; automated endpoint and package-audit tests are pending.
 - [~] Implemented an HTTPS + Clone-bearer-token protected in-program summary/events/verify/export API at `/api/clone-interface/internal-progress`; route and runtime acceptance tests are still pending.
 - [ ] Confirm persistent storage for the ledger or establish a verified owner-controlled export before host migration.
+- [~] Matrix write ownership was moved to the portable Clone identity plus explicit `GREENCO_MATRIX_OWNER=clone`; unit tests were added for migrated-host identity and Master override. Full runtime/database acceptance remains blocked by unproven database isolation.
 - [ ] Complete a repository-wide scan for remaining provider/service-ID assumptions in all Clone agents and workers before moving hosts.
 - [ ] Prove Clone database identity is isolated from Master. Both services had database URL keys and only one managed database was visible in the reviewed workspace; identity was not proven. No DB query/write/migration is authorized until isolation is demonstrated.
 - [ ] Reconcile the language-writing branch, English Volume 1 branch and language AI foundation branch without losing content or source provenance.
