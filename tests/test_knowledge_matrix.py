@@ -191,4 +191,18 @@ class KnowledgeMatrixUnitTests(unittest.TestCase):
         self.assertEqual(result["completion_kind"],"knowledge_retrieval")
         self.assertEqual(len(result["results"]),1)
 
+    def test_matrix_search_fails_closed_without_clone_owner(self):
+        with patch.dict(os.environ, {"GREENCO_MATRIX_OWNER": "not-clone"}):
+            with self.assertRaises(matrix.KnowledgeMatrixError):
+                matrix.search("English language")
+
+    def test_repository_source_url_uses_portable_branch_setting(self):
+        with patch.dict(os.environ, {"GREENCO_GIT_BRANCH": "integration/clone-portable-brain-language-2026-12-08"}):
+            url = matrix.repository_source_url("knowledge/languages/english-language-volume-1.md")
+        self.assertIn("/blob/integration/clone-portable-brain-language-2026-12-08/", url)
+
+    def test_repository_version_label_uses_portable_commit_setting(self):
+        with patch.dict(os.environ, {"GREENCO_GIT_COMMIT": "abc123def456"}):
+            self.assertEqual(matrix.repository_version_label(), "abc123def456")
+
 if __name__=="__main__": unittest.main()
