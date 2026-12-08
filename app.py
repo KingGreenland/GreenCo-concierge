@@ -1128,6 +1128,10 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(401, {"error": "Clone bearer token authentication required"})
                 return
             allowed_systems = CLONE_OPERATING_LOG_IDS
+            scoped_allowed_systems = {
+                item if item == "greenco-concierge-evolution-test" else item + "-clone"
+                for item in allowed_systems
+            }
             query = parse_qs(parsed.query)
             system_id = (query.get("system_id") or [""])[0].strip()
             try:
@@ -1144,10 +1148,14 @@ class Handler(BaseHTTPRequestHandler):
                     if system_id not in allowed_systems:
                         self.json_response(403, {"error": "Operating log is outside the clone allowlist"})
                         return
-                    events = operational_log.read_events(
-                        system_id, limit=limit, before_event_id=before_event_id
+                    storage_system_id = (
+                        system_id if system_id == "greenco-concierge-evolution-test"
+                        else system_id + "-clone"
                     )
-                    chain = operational_log.verify_chain(system_id, limit=limit)
+                    events = operational_log.read_events(
+                        storage_system_id, limit=limit, before_event_id=before_event_id
+                    )
+                    chain = operational_log.verify_chain(storage_system_id, limit=limit)
                     self.json_response(200, {
                         "clone_id": "greenco-concierge-evolution-test",
                         "master_included": False,
@@ -1158,7 +1166,7 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     systems = [
                         row for row in operational_log.list_systems(limit=500)
-                        if row.get("system_id") in allowed_systems
+                        if row.get("system_id") in scoped_allowed_systems
                     ]
                     self.json_response(200, {
                         "clone_id": "greenco-concierge-evolution-test",
@@ -5711,8 +5719,11 @@ def start_operational_log_audit_background():
     """Verify clone-owned role streams; legacy Master control roles are not in the clone roster."""
     try:
         import greenco_ai_self_reporting
-        expected = set(CLONE_OPERATING_LOG_IDS) - {
-            "greenco-system-maintenance", "greenco-knowledge-research-worker"
+        expected = {
+            item if item == "greenco-concierge-evolution-test" else item + "-clone"
+            for item in (set(CLONE_OPERATING_LOG_IDS) - {
+                "greenco-system-maintenance", "greenco-knowledge-research-worker"
+            })
         }
         queue_deadline = time.monotonic() + 10
         while (greenco_ai_self_reporting._CLONE_REPORT_QUEUE.unfinished_tasks
