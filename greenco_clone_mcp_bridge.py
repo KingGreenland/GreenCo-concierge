@@ -31,6 +31,8 @@ CLONE_LOG_IDS = (
     "greenco-integration-deployment-ai",
     "greenco-system-maintenance",
     "greenco-knowledge-research-worker",
+    "greenco-clone-control",
+    "greenco-coordinator-worker",
 )
 
 
