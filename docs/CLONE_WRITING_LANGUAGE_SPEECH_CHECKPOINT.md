@@ -137,3 +137,12 @@ A source file or package existing in the repository is not proof that agents hav
 - Added a regression test confirming the Matrix-indexable JSON copy matches the canonical catalog exactly and remains draft-only.
 - These assets are staged for the Librarian's existing Matrix indexing workflow. No Matrix write or indexing run has occurred. The live database target must be verified before the Librarian's `index_local_library` operation is allowed.
 - New commits: `ed75af35bae5b8d0f4b7937f79684d4d4b1fa6ac` (catalog overview), `57aace44eef700a58b8d6813c9b3235a4f5fdfb1` (structured catalog copy), `4a7169adb1e4e2c2f4aaa13509000b5cc01508c1` (README index), `221e75f3835a0d9270c4af73d158f2e599f86616` (catalog-copy test), `9b3497a0b37570e43e2eaf246841e03854d2a3d8` (branch-aware provenance), and `42b095346364e233cdaef71499fd57c0fa5392b6` (provenance tests).
+
+
+### Final Clone-only MCP boundary tightening — 2026-12-08
+
+- Removed repository-wide and Master-specific documents from the Clone MCP read allowlist. The only readable documents are the Clone interface/acceptance material, public homepage, and Clone language/writing standards.
+- Every language-catalog and document read now verifies the live service ID, Clone identity, and `master_concierge_connected=false` before returning content.
+- Updated MCP initialization instructions to require exact Clone identity checks, bounded catalog paging, and explicit public-data/provider-cost consent before model-backed writing. No default model calls are permitted.
+- Added tests that assert the exact Clone-owned document allowlist and reject library reads if the live status reports a Master identity.
+- New commits: `6bc11540e4b7e15707685df626851787af59b159` and `c308dbc3f7711467cb19519a54f13608fa85e511` (remove Master document entries), `1fbc20bddd6a51c2526b67afcc1709bbab777e2c` (Clone-only document allowlist), `acaab97761fba1476b60256a9f02bf1fb5fd25c2` (allowlist tests), `68ade209e332abdf3fe2abb99213dc298b4eaf16` and `e021c336816b558b5a9037d763d7218b0f1dbb35` (live Clone identity checks and tests), and `25ff137a353fd57d12f7532e6f244f4c66ba0527` (MCP operating instructions).
