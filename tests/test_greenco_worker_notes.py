@@ -69,5 +69,38 @@ class WorkerNotePostgresTests(unittest.TestCase):
         self.assertEqual(audit["object_type"], "work_order")
 
 
+
+    def test_worker_note_retrieval_filters_by_work_order_service_scope(self):
+        coordinator_work_orders.initialize()
+        store = coordinator_work_orders.PostgresWorkOrderStore()
+        clone_work_id = str(uuid.uuid4())
+        master_work_id = str(uuid.uuid4())
+        for work_id, scope in ((clone_work_id, "clone"), (master_work_id, "master")):
+            store.enqueue({
+                "work_order_id": work_id,
+                "idempotency_key": "worker-note-scope-test:" + work_id,
+                "source": "test",
+                "domain": "engineering",
+                "objective": "Verify scoped worker-note retrieval",
+                "required_capabilities": ["component_contract_validation"],
+                "payload": {},
+                "service_scope": scope,
+            })
+            greenco_worker_notes.record_note(
+                work_order_id=work_id,
+                worker_id="scope-test-coordinator",
+                event_type="completed",
+                domain="engineering",
+                summary="Scoped worker-note fixture",
+                details={"service_scope": scope},
+            )
+
+        clone_notes = greenco_worker_notes.list_notes(service_scope="clone", limit=100)
+        master_notes = greenco_worker_notes.list_notes(service_scope="master", limit=100)
+        self.assertIn(clone_work_id, {row["work_order_id"] for row in clone_notes})
+        self.assertNotIn(master_work_id, {row["work_order_id"] for row in clone_notes})
+        self.assertIn(master_work_id, {row["work_order_id"] for row in master_notes})
+        self.assertNotIn(clone_work_id, {row["work_order_id"] for row in master_notes})
+
 if __name__ == "__main__":
     unittest.main()
