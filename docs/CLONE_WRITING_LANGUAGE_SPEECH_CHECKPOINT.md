@@ -21,7 +21,7 @@ Give all eleven Clone-owned agents a common foundation for readable writing, hum
 - Added five internal library references covering writing, human language, programming languages, speech accessibility, and acceptance tests.
 - Added seven official language/localization source pointers to the existing external source manifest. All remain `link_only`, `pending`, and `content_stored=false`; no external bodies were downloaded.
 - Added an authenticated-by-service-boundary-free, read-only Clone capability inventory endpoint and included capability metadata in Clone command responses.
-- Added optional browser-native speech input and speech output controls to the Clone widget. Recognition is one-shot, requires a user click, and leaves the text for review. Text input/output remains available when speech is unsupported or fails.
+- Added optional browser-native speech input and speech output controls to the Clone widget. Recognition is one-shot, requires a user click, and leaves the text for review. Microphone permission is enabled only for the same-origin Clone widget; camera and geolocation remain disabled there. Text input/output remains available when speech is unsupported or fails.
 - Extended the Clone interface smoke test to check the eleven-agent communication roster, Master-bound exclusion, speech controls, and typed fallback.
 
 ## Verification state
