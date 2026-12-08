@@ -1593,5 +1593,34 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertEqual(error.exception.read().decode("utf-8"), "Page not found")
 
 
+    def test_clone_portability_endpoint_requires_clone_token(self):
+        with (
+            patch.object(app, "is_clone_deployment", return_value=True),
+            patch.object(Handler, "secure_transport_request", return_value=True),
+            patch.object(Handler, "clone_interface_token_authorized", return_value=False),
+        ):
+            status, _, body = self.get("/api/clone-interface/portability")
+        self.assertEqual(status, 401)
+        self.assertIn("bearer token", json.loads(body)["error"].lower())
+
+    def test_clone_portability_endpoint_returns_secret_free_audit(self):
+        import greenco_portability
+        sample = {
+            "package_id": "greenco-concierge-evolution-test",
+            "migration_ready": False,
+            "secret_values_returned": False,
+            "blockers": ["Database isolation remains unverified."],
+        }
+        with (
+            patch.object(app, "is_clone_deployment", return_value=True),
+            patch.object(Handler, "secure_transport_request", return_value=True),
+            patch.object(Handler, "clone_interface_token_authorized", return_value=True),
+            patch.object(greenco_portability, "inspect_package", return_value=sample),
+        ):
+            status, _, body = self.get("/api/clone-interface/portability")
+        self.assertEqual(status, 200)
+        self.assertFalse(json.loads(body)["migration_ready"])
+        self.assertFalse(json.loads(body)["secret_values_returned"])
+
 if __name__ == "__main__":
     unittest.main()
