@@ -42,9 +42,9 @@ def normalize_subjects(subjects: list[str]) -> list[str]:
     return output
 
 
-def submit_request(*, objective: str, subjects: list[str], requested_by: str = "master_concierge",
+def submit_request(*, objective: str, subjects: list[str], requested_by: str = "clone_concierge",
                    jurisdiction_code: str | None = None, priority: int = 60,
-                   source: str = "master_concierge", idempotency_key: str | None = None,
+                   source: str = "clone_concierge", idempotency_key: str | None = None,
                    requires_approval: bool = False) -> dict:
     """Queue a Librarian plan. Auto-execution is limited to approved local knowledge operations."""
     objective = _clean(objective, "objective", MAX_OBJECTIVE_CHARS)
@@ -54,7 +54,7 @@ def submit_request(*, objective: str, subjects: list[str], requested_by: str = "
         raise LibrarianRequestError("priority must be an integer from 0 to 100.")
     if jurisdiction_code is not None:
         jurisdiction_code = _clean(jurisdiction_code, "jurisdiction_code", 32)
-    if not isinstance(source, str) or source not in {"master_concierge", "specialist_module", "administrator"}:
+    if not isinstance(source, str) or source not in {"clone_concierge", "specialist_module", "administrator"}:
         raise LibrarianRequestError("Unsupported Librarian request source.")
     allowed_jurisdictions = {code for code, _, _ in matrix.JURISDICTIONS} | {"US-PA"}
     if jurisdiction_code is not None and jurisdiction_code not in allowed_jurisdictions:
@@ -81,7 +81,7 @@ def plan_request(payload: dict, *, work_order_id: str) -> dict:
         raise LibrarianRequestError("Unsupported Librarian operation.")
     objective = _clean(payload.get("objective"), "objective", MAX_OBJECTIVE_CHARS)
     subjects = normalize_subjects(payload.get("subjects"))
-    requested_by = _clean(payload.get("requested_by", "master_concierge"), "requested_by", 160)
+    requested_by = _clean(payload.get("requested_by", "clone_concierge"), "requested_by", 160)
     jurisdiction = payload.get("jurisdiction_code")
     priority = payload.get("priority", 60)
     if jurisdiction is not None:
