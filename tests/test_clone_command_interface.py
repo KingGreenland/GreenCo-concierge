@@ -45,6 +45,21 @@ class CloneInterfaceTests(unittest.TestCase):
         with self.assertRaises(InterfaceError):
             execute("resume_master")
 
+    def test_status_uses_read_only_database_connection(self):
+        from contextlib import contextmanager
+        calls = []
+        class FakeConnection:
+            def execute(self, statement):
+                calls.append(statement)
+        @contextmanager
+        def read_only_connection():
+            yield FakeConnection()
+        fake_database = types.SimpleNamespace(read_only_connection=read_only_connection)
+        with patch.dict(sys.modules, {"database": fake_database}):
+            result = execute("get_status")
+        self.assertTrue(result["database_connected"])
+        self.assertEqual(calls, ["SELECT 1"])
+
     def test_master_concierge_is_not_in_clone_log_allowlist(self):
         self.assertNotIn("greenco-master-concierge", CLONE_LOG_SYSTEM_IDS)
         fake = types.SimpleNamespace(
