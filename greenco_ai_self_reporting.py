@@ -95,6 +95,39 @@ def _clone_human_report_fields(ai_id, *, operational_state, current_activity, ev
         }
 
 
+def _record_clone_operational_event(
+    ai_id, *, operational_state, evolution_state, implementation_state,
+    current_location, current_activity, evidence, clone_human_report,
+):
+    """Write self-report events only for verified Clone-owned agent identities."""
+    if not clone_human_report:
+        return {"recorded": False, "durable": False, "reason": "not_clone_agent"}
+    import greenco_agent_communication as communication
+    if ai_id not in communication.CLONE_AGENT_IDS:
+        return {"recorded": False, "durable": False, "reason": "outside_clone_allowlist"}
+    import greenco_operational_log
+    result = greenco_operational_log.record_event(
+        ai_id, "agent.self_reported",
+        metadata={
+            "operational_state": operational_state,
+            "evolution_state": evolution_state,
+            "implementation_state": implementation_state,
+            "current_location": current_location,
+            "current_activity": current_activity,
+            "evidence": evidence,
+            "human_readable_note": clone_human_report["human_readable_note"],
+        },
+    )
+    if not result.get("recorded") or not result.get("durable"):
+        # Keep the agent's work running, but make a failed durable write observable.
+        print(
+            "GreenCo Clone operating-log write was not durable for %s (%s)"
+            % (ai_id, result.get("error_code", "unknown")),
+            flush=True,
+        )
+    return result
+
+
 def _submit_sync(
     ai_id,
     *,
@@ -161,25 +194,26 @@ def _submit_sync(
         "reported_by": ai_id,
         "evidence": evidence,
     })
-    # Clone reports are already processed by the bounded background worker.
-    # Append a durable per-agent event without allowing log failures to block work.
-    try:
-        import greenco_operational_log
-        greenco_operational_log.record_event(
-            ai_id, "agent.self_reported",
-            metadata={
-                "operational_state": operational_state,
-                "evolution_state": evolution_state,
-                "implementation_state": implementation_state,
-                "current_location": current_location,
-                "current_activity": current_activity,
-                "evidence": evidence,
-                **({"human_readable_note": clone_human_report["human_readable_note"]}
-                   if clone_human_report else {}),
-            },
-        )
-    except Exception:
-        pass
+    # Only verified Clone-owned agents may write to Clone operating streams.
+    # A failed durable append is visible but never blocks the agent's work.
+    if clone_human_report:
+        try:
+            _record_clone_operational_event(
+                ai_id,
+                operational_state=operational_state,
+                evolution_state=evolution_state,
+                implementation_state=implementation_state,
+                current_location=current_location,
+                current_activity=current_activity,
+                evidence=evidence,
+                clone_human_report=clone_human_report,
+            )
+        except Exception as exc:
+            print(
+                "GreenCo Clone operating-log write failed for %s (%s)"
+                % (ai_id, type(exc).__name__),
+                flush=True,
+            )
     return report
 
 
