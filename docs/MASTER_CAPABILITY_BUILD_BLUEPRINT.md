@@ -264,7 +264,7 @@ This is a source audit of the isolated clone branch, not a claim that every comp
 - Clone Matrix retrieval is explicitly disabled unless `GREENCO_CLONE_MATRIX_ENABLED=true`; that variable was not present in the Render service's listed environment-variable keys at audit time.
 - Matrix PostgreSQL schema/search/indexing code exists. Render lists `DATABASE_URL`, but that proves configuration presence, not clone-runtime DB read/write.
 - Librarian can queue research intake, index approved local files, draw knowledge, and queue knowledge gaps.
-- Knowledge catalog supports taxonomy proposals/creation, approval, classification, scan, search, and maintenance reporting. No category deletion/retirement API was found in the audited catalog operations; file cleanup is explicitly non-destructive.
+- Knowledge catalog supports taxonomy proposals/creation, approval, classification, scan, search, and maintenance reporting. A non-destructive owner-approved section retirement operation has now been added to candidate source; exact-head tests and runtime verification are still pending. Physical deletion remains disabled; file cleanup is non-destructive.
 - Agent draw-point definitions exist. Retrieval attempts PostgreSQL and may fall back to local Markdown. Some draw-point metadata still says assigned in code, not runtime-wired.
 - Clone coordinator worker is intentionally not started: clone-scoped assignment routing has not been validated. Do not activate it until that gate passes.
 - Master Product Index says the unified platform is not yet an accepted finished product. The exact-head CI, member/database acceptance, performance/soak, voice, federation, and other release gates remain open.
