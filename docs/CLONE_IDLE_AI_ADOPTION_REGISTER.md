@@ -109,3 +109,18 @@ The existing creation log lists the following as proposed/prototyped rather than
 **Master retirement: blocked until independent Clone acceptance.**
 
 No Render service, database, secret, queue, worker, or deployment was changed by this inventory.
+
+
+## Clone transition checkpoint — 2026-12-08
+
+The following source-level transition has now been committed to this branch:
+
+- Added `clone_governance_coordinator.py` as the Clone-owned routing/governance layer. It uses the existing 11-agent Clone allowlist and explicitly distinguishes catalogued capability from observed runtime presence.
+- Updated `app.py` to load the Clone coordinator in place of the Master-bound `concierge_coordination_ai` and `greenco_master_control` registrations.
+- Updated the legacy evidence-coordination `route_issue()` adapter to delegate to Clone-owned routing and return `not_dispatched` until runtime presence is actually observed.
+- Added tests for Clone-only role routing, protected-action approval, runtime verification, and summary privacy.
+- Added an opt-in reasoning-summary persistence helper. It rejects non-Clone services and non-Clone agent IDs, stores only a bounded human-readable summary, and remains disabled unless `GREENCO_CLONE_REASONING_LOG_ENABLED=true`. Keep this gate disabled until the Clone database target and ownership are independently verified.
+
+**Not yet transferred or verified:** no live worker process, scheduled job, queue subscription, registry row, database record, credential, or Master-owned secret has been moved. No Render deployment has been performed. The new source and tests are awaiting the exact-head GitHub Actions checks; they must pass before merge/deployment consideration.
+
+The coordinator module is an advisory policy layer, not an independent model or worker. The eleven agent IDs remain the accepted identity set; actual independent runtime count remains unverified. Master remains suspended and intact.
