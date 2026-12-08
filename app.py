@@ -5660,6 +5660,7 @@ def start_operational_log_audit_background():
         }
         api_smoke = {"inventory_status": None, "read_status": None,
                      "unauthorized_status": None, "master_id_status": None,
+                     "master_control_id_status": None, "legacy_coordination_id_status": None,
                      "read_chain_verified": False}
         try:
             import urllib.error
@@ -5696,6 +5697,20 @@ def start_operational_log_audit_background():
                 api_smoke["master_id_status"] = 200
             except urllib.error.HTTPError as exc:
                 api_smoke["master_id_status"] = exc.code
+            for key, legacy_id in (
+                ("master_control_id_status", "greenco-master-control"),
+                ("legacy_coordination_id_status", "greenco-coordination-ai"),
+            ):
+                legacy_url = base + "?" + urllib.parse.urlencode({
+                    "system_id": legacy_id, "limit": 1
+                })
+                try:
+                    urllib.request.urlopen(
+                        urllib.request.Request(legacy_url, headers=headers), timeout=5
+                    )
+                    api_smoke[key] = 200
+                except urllib.error.HTTPError as exc:
+                    api_smoke[key] = exc.code
             librarian_url = base + "?" + urllib.parse.urlencode({
                 "system_id": "greenco-librarian", "limit": 5
             })
@@ -5713,6 +5728,8 @@ def start_operational_log_audit_background():
                 and api_smoke["read_status"] == 200
                 and api_smoke["unauthorized_status"] == 401
                 and api_smoke["master_id_status"] == 403
+                and api_smoke["master_control_id_status"] == 403
+                and api_smoke["legacy_coordination_id_status"] == 403
                 and api_smoke["read_chain_verified"] is True
                 and api_smoke["inventory_master_excluded"] is True
             )
