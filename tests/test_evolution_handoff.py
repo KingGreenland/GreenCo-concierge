@@ -1,4 +1,4 @@
-"""Tests for the Program Evolution -> Master Concierge handoff contract."""
+"""Tests for the Program Evolution -> Clone Concierge handoff contract."""
 import unittest
 
 import greenco_evolution_handoff as handoff
@@ -18,6 +18,8 @@ class EvolutionHandoffTests(unittest.TestCase):
             observations=observations,
         )
         context = handoff.concierge_context(packet)
+        self.assertEqual(packet["recipient_ai_id"], "greenco-concierge-evolution-test")
+        self.assertEqual(context["recipient_ai_id"], "greenco-concierge-evolution-test")
         self.assertEqual(context["observations"][0]["evidence"]["worker_id"], "worker-1")
         self.assertEqual(context["summary"]["work_orders"]["queued"], 4)
         self.assertFalse(context["authority_granted"])
