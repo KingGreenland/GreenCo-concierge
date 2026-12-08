@@ -172,7 +172,6 @@ def submit(
         except Exception as ledger_error:
             print("Clone internal progress ledger unavailable: "
                   + type(ledger_error).__name__, flush=True)
-    import greenco_runtime_identity
     if greenco_runtime_identity.is_clone_runtime():
         with _CLONE_REPORT_QUEUE_LOCK:
             if not _CLONE_REPORT_WORKER_STARTED:
