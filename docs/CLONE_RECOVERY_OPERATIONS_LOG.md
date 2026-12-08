@@ -15,3 +15,7 @@ Append-only log for continuity, interruption recovery, and handoff events in the
 - Validation: fetched all four Clone continuity/policy documents from the same branch. Confirmed the checkpoint and completion ledger cross-reference the checkpoint and operations log; confirmed all files identify the Clone scope and explicitly exclude Master Concierge operations.
 - PR #159 remains open and unmerged. Documentation changes are staged only; no runtime enforcement is claimed.
 - Recovery readiness: DOCUMENTATION PACKAGE STAGED; synthetic interruption/resume behavior and runtime integration are NOT YET VERIFIED.
+
+- Exact-head GitHub Actions query for commit `0db31c608ab111db09135a28886749ad625efd58` returned CodeQL run `48075309399` and security/regression run `48075309250`, both pending at inspection. No CI pass is claimed.
+- PR #159 metadata confirmed open and unmerged, head `docs/nonblocking-completion-control-2026-12-08`, base `fix/librarian-retrieval-observability-and-gap-gating`.
+- Latest checkpoint now records this handoff state and pending run IDs.
