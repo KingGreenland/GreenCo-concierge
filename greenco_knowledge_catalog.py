@@ -527,9 +527,9 @@ def maintenance_report(*, limit: int = 100) -> dict:
             "maintenance_policy": "non_destructive; no automatic file deletion or movement"}
 
 def search_catalog(query: str, *, limit: int = 10, category_slug: str | None = None,
+                   jurisdiction_code: str | None = None) -> list[dict]:
     import greenco_knowledge_matrix as matrix
     matrix.require_matrix_writer()
-                   jurisdiction_code: str | None = None) -> list[dict]:
     if not isinstance(query, str) or not query.strip() or len(query) > 2000:
         return []
     limit = max(1, min(int(limit), 20))
