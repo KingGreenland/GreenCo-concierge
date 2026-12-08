@@ -97,3 +97,10 @@ Not yet accepted:
 - Full migration and website reconnection test.
 
 No migration, database write, deployment, paid infrastructure change or Master modification is authorized by this architecture document.
+
+
+## Current physical deployment boundary
+
+The architecture is logically separated, but the physical split is not complete yet: the current `app.py` still serves both the Clone API and some website pages. The HTML assets are client surfaces and must not become the source of agent intelligence, Matrix state or operating authority. A later cutover can host the website separately and reconnect it through the documented Clone API. Until that separate-host test passes, the website/core split is an architectural contract, not a completed deployment change.
+
+Legacy Master-only modules remain in the shared source checkout for compatibility. They are not part of the active Clone agent roster; Clone reporting, coordination, work orders and Matrix ownership reject Master-bound identities and routes.
