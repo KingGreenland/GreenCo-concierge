@@ -2843,7 +2843,7 @@ class Handler(BaseHTTPRequestHandler):
                 return
             self.json_response(
                 409,
-                {"error": "Master Concierge approval is not available through the administrator endpoint; the candidate remains paused."}
+                {"error": "Clone owner approval is not yet configured through the administrator endpoint; the candidate remains paused."}
             )
             return
         if path == "/api/admin/coordination/remote-credentials":
@@ -5931,7 +5931,7 @@ if __name__ == "__main__":
                     "greenco-concierge-evolution-test",
                     service_id=_presence_service_id,
                     current_location="app.py / isolated Clone Concierge runtime",
-                    capabilities=["user_conversation", "clone_request_intake", "clone_coordination", "specialist_delegation", "isolated_testing"],
+                    capabilities=["user_conversation", "clone_request_intake", "clone_coordination", "specialist_delegation", "owner_authority_boundaries", "isolated_testing"],
                     interval_seconds=120,
                     activity_provider=lambda: {
                         "current_activity": "Isolated Clone Concierge online; master routing disabled",
