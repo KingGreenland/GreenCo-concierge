@@ -65,6 +65,8 @@ def _scope_ai_id(value):
     value = _ai_id(value)
     if not greenco_runtime_identity.is_clone_runtime():
         return value
+    if value in {"greenco-master-control", "greenco-coordination-ai", "greenco-master-concierge"}:
+        raise AIRegistryError("Master-bound identities are excluded from the Clone registry.")
     if value == "greenco-concierge-evolution-test" or value.endswith("-clone"):
         return value
     return value + "-clone"
