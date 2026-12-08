@@ -1122,10 +1122,10 @@ def capability_report() -> dict:
         "knowledge": ["knowledge_matrix_index", "knowledge_retrieval", "research_task_intake"],
         "operations": ["clone_coordination", "owner_authority_boundaries"],
         "engineering": ["component_contract_validation", "release_manifest_validation", "dependency_audit_evidence_review", "migration_validation_evidence_review", "health_check_evidence_review", "rollback_plan_evidence_review"],
-        "software": ["supervised_training", "code_diagnostics", "code_repair_proposal"],
+        "software": ["code_diagnostics", "code_repair_proposal"],
     }
     if os.environ.get("GREENCO_COORDINATOR_TRAINING_ENABLED", "").strip().lower() == "true":
-        configured["software"].append("supervised_training")
+        configured["software"].insert(0, "supervised_training")
     if (os.environ.get("GREENCO_VIDEO_WORKER_URL", "").strip().startswith("https://")
             and len(os.environ.get("GREENCO_VIDEO_WORKER_SECRET", "")) >= 32):
         configured["video"] = ["video_quality_analysis", "render_validation"]
