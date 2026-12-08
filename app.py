@@ -2787,6 +2787,8 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     work_order = coordinator_intake.submit_master_work_order(payload)
                     self.json_response(201, {"work_order": work_order, "durably_queued": True})
+            except ValueError as exc:
+                self.json_response(400, {"error": str(exc)})
             except coordinator_intake.WorkOrderIntakeError as exc:
                 self.json_response(400, {"error": str(exc)})
             except coordinator_work_orders.WorkOrderError as exc:
@@ -2813,6 +2815,8 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     package = concierge_coordination_ai.coordinate_request(payload, persist=True)
                     self.json_response(201, {"package": package, "persisted": True})
+            except ValueError as exc:
+                self.json_response(400, {"error": str(exc)})
             except concierge_coordination_ai.CoordinationError as exc:
                 self.json_response(400, {"error": str(exc)})
             except Exception:
