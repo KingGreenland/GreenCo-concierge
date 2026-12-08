@@ -284,3 +284,15 @@ Every nightly/daily report must include:
 8. Next prioritized workload with dependencies and estimated effort.
 
 Do not report “all work completed” when any required test is blocked, not run, or failing.
+
+## Independent agent testing and recovery layer
+
+Every registered clone role receives:
+- Its own `AgentTestAccess` facade, restricted to offline/static/synthetic checks and its own operating-log stream.
+- An independent `AgentTester` instance with separate state, lock, history, identity check, system-overlay compatibility check, and assigned-component test-plan check.
+- A system-maintenance overlay registry that synchronizes the same compatibility contract without sharing per-agent tester state.
+- A read-only recovery snapshot and synthetic recovery drill through the clone-only recovery controller.
+
+The clone runs the static/synthetic test suite at startup and exposes bounded MCP tools for test status, per-agent tests, and offline suite/recovery tests. Network probes, database probes, sandbox execution, publishing, deployment, and production mutations remain separate gated capabilities and are not invoked by these offline tools.
+
+Two control roles—Master Control and Coordination AI—remain unloaded until their old Master Concierge routing/approval assumptions are rewritten to clone-only, human-owner-approved behavior. They still receive tester profiles and a gated operating-log record; their presence in the catalog is not represented as active runtime authority.
