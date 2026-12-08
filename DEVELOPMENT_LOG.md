@@ -1161,3 +1161,9 @@ The owner has asked that the three separately started projects be tracked as **I
 - Observed five disposable PostgreSQL acceptance workflow runs in progress for more than 13 hours. Coordinator PostgreSQL tests and KJV/business knowledge ingestion steps were still active; job logs were not available while runs remained in progress.
 - PR #157 adds bounded job/step timeouts and per-branch concurrency on the parent feature branch's acceptance workflow. Existing runs were not cancelled and remain unverified.
 - No Render database, service, secret, or paid resource was changed.
+
+
+### 2026-12-08 — Remaining internal-test foundation modules isolated for review
+
+- Compared PR #142 against the active Clone branch. The active branch already has newer access, capacity, database, network, system, agent-tester, and operational-log implementations.
+- PR #142 uniquely contains a test ledger, scheduler, synthetic adapter simulator, and listener-first bootstrap. These are not merged wholesale; issue #158 tracks selective porting. Database schema, scheduled DB writes, and startup-command changes remain blocked by DB isolation and disposable-service acceptance.
