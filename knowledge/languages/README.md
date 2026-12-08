@@ -21,6 +21,7 @@ A package begins as a draft, moves through research and validation, requires exp
 ## Current language coverage
 
 See:
+- `english-language-volume-1.md` — shared English (US) writing, vocabulary, slang, speech and agent-reporting reference
 - `human-language-foundations.md`
 - `programming-language-foundations.md`
 - `technical-writing-style-guide.md`
