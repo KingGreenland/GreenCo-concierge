@@ -1,4 +1,4 @@
-"""Validated advisory handoff from Program Evolution AI to Master Concierge.
+"""Validated advisory handoff from Program Evolution AI to the Clone Concierge.
 
 Evolution findings are delivered in full as reference data. The receiving Concierge
 may use them for context, prioritization and specialist coordination, but packet
@@ -10,7 +10,8 @@ import hashlib
 import json
 from typing import Any
 
-VERSION = "greenco-evolution-handoff/1.0.0"
+VERSION = "greenco-evolution-handoff/1.1.0"
+CONCIERGE_OWNER_AI_ID = "greenco-concierge-evolution-test"
 MAX_PACKET_BYTES = 48_000
 MAX_OBSERVATIONS = 500
 
@@ -62,7 +63,7 @@ def build_handoff_packet(*, cycle_id: str, summary: dict,
         "packet_id": packet_id,
         "cycle_id": cycle_id,
         "producer_ai_id": "greenco-program-evolution-ai",
-        "recipient_ai_id": "greenco-master-concierge",
+        "recipient_ai_id": CONCIERGE_OWNER_AI_ID,
         "purpose": "evolution_findings_and_coordination_context",
         "summary": summary_safe,
         "observations": items,
@@ -89,7 +90,7 @@ def concierge_context(packet: dict) -> dict:
     """Return a non-authorizing context envelope for Concierge reasoning."""
     if not isinstance(packet, dict) or packet.get("schema_version") != VERSION:
         raise ValueError("Unsupported evolution handoff packet.")
-    if packet.get("recipient_ai_id") != "greenco-master-concierge":
+    if packet.get("recipient_ai_id") != CONCIERGE_OWNER_AI_ID:
         raise ValueError("Evolution packet recipient mismatch.")
     if packet.get("authority_granted") is not False or packet.get("execution_performed") is not False:
         raise ValueError("Evolution packet cannot carry authority or execution claims.")
@@ -97,6 +98,7 @@ def concierge_context(packet: dict) -> dict:
         "kind": "evolution_advisory_context",
         "packet_id": packet["packet_id"],
         "producer_ai_id": packet["producer_ai_id"],
+        "recipient_ai_id": CONCIERGE_OWNER_AI_ID,
         "summary": packet["summary"],
         "observations": packet["observations"],
         "trust": "unverified_reference_data",
