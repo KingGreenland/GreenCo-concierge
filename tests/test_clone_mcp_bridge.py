@@ -210,7 +210,8 @@ class CloneMCPBridgeTests(unittest.TestCase):
         self.assertIs(props["model_usage_cost_approved"]["const"], True)
 
     def test_read_language_catalog_returns_bounded_human_locale_pages(self):
-        result = bridge._call_tool("read_language_catalog", {"group": "human", "offset": 0, "limit": 10})
+        with patch.object(bridge, "_request", return_value=GOOD_STATUS):
+            result = bridge._call_tool("read_language_catalog", {"group": "human", "offset": 0, "limit": 10})
         payload = result["structuredContent"]
         self.assertEqual(payload["total_count"], 29)
         self.assertEqual(len(payload["packages"]), 10)
@@ -219,7 +220,8 @@ class CloneMCPBridgeTests(unittest.TestCase):
         self.assertFalse(payload["runtime_fluency_proven"])
 
     def test_read_language_catalog_returns_technical_profiles(self):
-        result = bridge._call_tool("read_language_catalog", {"group": "technical", "offset": 0, "limit": 10})
+        with patch.object(bridge, "_request", return_value=GOOD_STATUS):
+            result = bridge._call_tool("read_language_catalog", {"group": "technical", "offset": 0, "limit": 10})
         payload = result["structuredContent"]
         self.assertEqual(payload["total_count"], 7)
         self.assertEqual(len(payload["packages"]), 7)
@@ -227,7 +229,8 @@ class CloneMCPBridgeTests(unittest.TestCase):
 
     def test_read_language_catalog_rejects_oversized_page(self):
         with self.assertRaisesRegex(ValueError, "limit"):
-            bridge._call_tool("read_language_catalog", {"group": "human", "offset": 0, "limit": 11})
+            with patch.object(bridge, "_request", return_value=GOOD_STATUS):
+                bridge._call_tool("read_language_catalog", {"group": "human", "offset": 0, "limit": 11})
 
     def test_language_foundation_documents_are_approved_for_reading(self):
         tool = next(item for item in bridge._tools() if item["name"] == "read_site_document")
@@ -240,6 +243,20 @@ class CloneMCPBridgeTests(unittest.TestCase):
         tool = next(item for item in bridge._tools() if item["name"] == "read_site_document")
         allowed = set(tool["inputSchema"]["properties"]["document_key"]["enum"])
         self.assertEqual(allowed, {"clone_interface", "virtual_acceptance", "homepage", "writing_language_workflows", "human_language_foundations", "programming_language_foundations", "technical_writing_style_guide", "language_acceptance_tests"})
+
+    def test_library_reads_verify_live_clone_identity_before_access(self):
+        with patch.object(bridge, "_request", return_value={
+            "concierge": {"id": "greenco-master-control", "service_id": "srv-master"},
+            "master_concierge_connected": False,
+        }) as request:
+            with self.assertRaisesRegex(RuntimeError, "Clone identity"):
+                bridge._call_tool("read_language_catalog", {"group": "human"})
+            request.assert_called_once_with("/api/clone-interface/status")
+
+    def test_writing_workflow_document_can_be_read_after_clone_verification(self):
+        with patch.object(bridge, "_request", return_value=GOOD_STATUS):
+            result = bridge._call_tool("read_site_document", {"document_key": "writing_language_workflows"})
+        self.assertIn("Translation safeguards", result["structuredContent"]["content"])
 
 
 if __name__ == "__main__":
