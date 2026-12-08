@@ -252,7 +252,7 @@ CLONE_AGENT_MODULES = {
     "greenco-program-evolution-ai": "program_evolution_ai",
     "greenco-fix-coding-ai": "fix_coding_ai",
     "greenco-program-creation-ai": "program_creation_ai",
-    "greenco-librarian": "greenco_knowledge_matrix",
+    "greenco-librarian": "librarian_orchestrator",
     "greenco-conversation-ai": "greenco_conversation_ai",
     "greenco-reasoning-core": "greenco_reasoning_core",
     "greenco-conversation-blend": "greenco_conversation_blend",
@@ -299,6 +299,76 @@ CLONE_OPERATING_LOG_IDS = frozenset({
     "greenco-system-maintenance",
     "greenco-knowledge-research-worker",
 })
+
+CLONE_CONCIERGE_TESTER = None
+CLONE_CONCIERGE_TEST_ACCESS = None
+
+
+def _initialize_clone_agent_testers():
+    """Create independent offline-only test facades for every clone role."""
+    global _CLONE_AGENT_TESTERS_INITIALIZED
+    global CLONE_CONCIERGE_TESTER, CLONE_CONCIERGE_TEST_ACCESS
+    if not is_clone_deployment():
+        return {"status": "not_clone"}
+    with _CLONE_AGENT_TESTERS_LOCK:
+        if _CLONE_AGENT_TESTERS_INITIALIZED:
+            return {"status": "already_initialized", "tester_count": len(CLONE_AGENT_TESTERS)}
+        try:
+            component_ids = {row["id"] for row in internal_test_system.COMPONENTS}
+            for ai_id, profile in greenco_agent_tester.SERVICE_TESTER_PROFILES.items():
+                tester = greenco_agent_tester.create_agent_tester(ai_id, profile)
+                component_id = CLONE_AGENT_TEST_COMPONENTS.get(ai_id)
+
+                def assigned_component_plan(context, component_id=component_id):
+                    if not component_id or component_id not in component_ids:
+                        return False
+                    plan = internal_test_system.plan_test_modes(component_id)
+                    modes = plan.get("allowed_modes", [])
+                    return (
+                        "static" in modes and "synthetic" in modes
+                        and plan.get("execution_authorized") is False
+                    )
+
+                tester.register_check("assigned_component_test_plan", assigned_component_plan)
+                CLONE_AGENT_TESTERS[ai_id] = tester
+                CLONE_AGENT_TEST_ACCESS[ai_id] = internal_test_access_service.create_agent_access(ai_id)
+
+            overlay_reports = greenco_system_maintenance.register_testers(
+                tuple(CLONE_AGENT_TESTERS.values())
+            )
+            overlay_pending = sorted(
+                row.get("ai_id") for row in overlay_reports if row.get("upgrade_pending")
+            )
+            for ai_id, module_name in CLONE_AGENT_MODULES.items():
+                module = sys.modules.get(module_name)
+                if module is None or module_name == "__main__":
+                    continue
+                module.internal_test_access = CLONE_AGENT_TEST_ACCESS[ai_id]
+                module.agent_tester = CLONE_AGENT_TESTERS[ai_id]
+
+            CLONE_CONCIERGE_TEST_ACCESS = CLONE_AGENT_TEST_ACCESS["greenco-concierge-evolution-test"]
+            CLONE_CONCIERGE_TESTER = CLONE_AGENT_TESTERS["greenco-concierge-evolution-test"]
+            _CLONE_AGENT_TESTERS_INITIALIZED = True
+            operational_log.record_event(
+                "greenco-concierge-evolution-test", "internal_test.agent_testers_initialized",
+                metadata={
+                    "tester_count": len(CLONE_AGENT_TESTERS),
+                    "overlay_pending_count": len(overlay_pending),
+                    "component_plan_checks": len(CLONE_AGENT_TESTERS),
+                },
+            )
+            return {
+                "status": "initialized",
+                "tester_count": len(CLONE_AGENT_TESTERS),
+                "overlay_pending": overlay_pending,
+            }
+        except Exception as exc:
+            operational_log.record_error(
+                "greenco-concierge-evolution-test", "agent_tester_initialization",
+                exc, severity="error",
+            )
+            return {"status": "failed", "error_code": type(exc).__name__}
+
 
 _LAST_AI_STATUS_REPORT_AT = 0
 _LAST_AI_STATUS_REPORT_SUCCESS = None
