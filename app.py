@@ -2175,6 +2175,7 @@ class Handler(BaseHTTPRequestHandler):
                         specialist_ai_id=params.get("ai_id", [None])[0],
                         work_order_id=params.get("work_order_id", [None])[0],
                         limit=limit,
+                        service_scope=coordinator_work_orders.current_service_scope() if is_clone_deployment() else None,
                     )
                     self.json_response(200, {"notes": notes, "note_count": len(notes), "matrix_reporting": "knowledge_access_audit"})
                 except ValueError:
