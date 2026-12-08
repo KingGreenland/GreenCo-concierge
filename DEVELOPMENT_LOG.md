@@ -1076,3 +1076,8 @@ This section supersedes any older status statements elsewhere in this document t
 - Added a first job that checks exactly five previously verified stale workflow-run IDs, confirms each is still `in_progress` and belongs to `greenco-postgres-acceptance.yml`, then cancels only those five. It does not cancel any other workflow or newer run.
 - Both acceptance jobs depend on the cancellation job. The GitHub Actions token receives only the `actions: write` permission needed for this bounded cancellation plus `contents: read`.
 - The cancellation step has not run yet; it will execute only when PR #157's workflow starts. No Render or production resource is affected.
+
+
+### 2026-12-08 — Least-privilege CI cancellation permissions
+
+- Scoped `actions: write` to the one-time stale-run cancellation job only. PostgreSQL test jobs retain `contents: read` and cannot cancel other workflows.
