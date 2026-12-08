@@ -44,7 +44,7 @@ def self_report() -> dict:
     )
 
 
-def coordinate_chat(message: str, conversation: Any = None) -> dict:
+def coordinate_chat(message: str, conversation: Any = None, response: dict | None = None) -> dict:
     """Attach a bounded clone-owned reasoning plan to a local Concierge response."""
     if not isinstance(message, str) or not message.strip() or len(message) > 1200:
         return {
@@ -58,8 +58,15 @@ def coordinate_chat(message: str, conversation: Any = None) -> dict:
         }
 
     try:
-        import greenco_reasoning_core
-        reasoning = greenco_reasoning_core.analyze(message, conversation=conversation)
+        blend_reasoning = (
+            response.get("intelligence_blend", {}).get("companion_reasoning")
+            if isinstance(response, dict) else None
+        )
+        if isinstance(blend_reasoning, dict) and blend_reasoning.get("goal"):
+            reasoning = {"status": "reasoned", **blend_reasoning, "actions": [], "execution_performed": False}
+        else:
+            import greenco_reasoning_core
+            reasoning = greenco_reasoning_core.analyze(message, conversation=conversation)
         reasoning_status = reasoning.get("status", "unavailable")
     except Exception as exc:
         reasoning = {
