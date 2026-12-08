@@ -233,6 +233,11 @@ import coordinator_auto_start
 import coordinator_intake
 import concierge_ai_bridge
 import program_evolution_ai
+import internal_test_system
+import internal_test_access as internal_test_access_service
+import greenco_agent_tester
+import greenco_system_maintenance
+import internal_recovery_controller
 from dataclasses import asdict
 from program_creation_ai import (
     ProgramRequestError, ProgramSafetyBlock, build_program_request, create_program_plan,
@@ -241,6 +246,41 @@ from program_creation_ai import (
 
 STARTED_AT = time.time()
 VERSION = "0.8.11"
+
+CLONE_AGENT_MODULES = {
+    "greenco-concierge-evolution-test": "__main__",
+    "greenco-program-evolution-ai": "program_evolution_ai",
+    "greenco-fix-coding-ai": "fix_coding_ai",
+    "greenco-program-creation-ai": "program_creation_ai",
+    "greenco-librarian": "greenco_knowledge_matrix",
+    "greenco-conversation-ai": "greenco_conversation_ai",
+    "greenco-reasoning-core": "greenco_reasoning_core",
+    "greenco-conversation-blend": "greenco_conversation_blend",
+    "greenco-coordination-ai": "concierge_coordination_ai",
+    "greenco-master-control": "greenco_master_control",
+    "greenco-creator-agent": "creator_agent",
+    "greenco-video-evolution-ai": "video_evolution",
+    "greenco-integration-deployment-ai": "integration_deployment_ai",
+}
+CLONE_AGENT_TEST_COMPONENTS = {
+    "greenco-concierge-evolution-test": "clone_concierge",
+    "greenco-program-evolution-ai": "evolver",
+    "greenco-fix-coding-ai": "coder_and_repair_review",
+    "greenco-program-creation-ai": "program_creation_ai",
+    "greenco-librarian": "librarian_and_knowledge",
+    "greenco-conversation-ai": "clone_concierge",
+    "greenco-reasoning-core": "logic_and_training",
+    "greenco-conversation-blend": "clone_concierge",
+    "greenco-coordination-ai": "coordinator_and_work_orders",
+    "greenco-master-control": "master_control_and_concierge_ai",
+    "greenco-creator-agent": "program_creation_ai",
+    "greenco-video-evolution-ai": "video_evolution_worker",
+    "greenco-integration-deployment-ai": "connectivity_and_relay",
+}
+CLONE_AGENT_TESTERS = {}
+CLONE_AGENT_TEST_ACCESS = {}
+_CLONE_AGENT_TESTERS_INITIALIZED = False
+_CLONE_AGENT_TESTERS_LOCK = threading.Lock()
 
 CLONE_OPERATING_LOG_IDS = frozenset({
     "greenco-concierge-evolution-test",
