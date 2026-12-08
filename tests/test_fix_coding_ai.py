@@ -4,6 +4,24 @@ import fix_coding_ai
 
 
 class FixCodingAITests(unittest.TestCase):
+    def test_self_report_registers_agent_before_queuing_status(self):
+        from unittest.mock import patch
+        import greenco_ai_registry
+        import greenco_ai_self_reporting
+
+        with patch.object(greenco_ai_registry, "ensure_schema") as ensure, \
+             patch.object(greenco_ai_registry, "get_ai", return_value=None), \
+             patch.object(greenco_ai_registry, "register_ai") as register, \
+             patch.object(greenco_ai_self_reporting, "submit", return_value={"status": "queued"}) as submit:
+            result = fix_coding_ai.self_report()
+
+        self.assertEqual(result["status"], "queued")
+        ensure.assert_called_once()
+        self.assertEqual(register.call_args.args[0]["ai_id"], "greenco-fix-coding-ai")
+        self.assertEqual(submit.call_args.args[0], "greenco-fix-coding-ai")
+        self.assertEqual(submit.call_args.kwargs["registration"]["role"], "Code review and repair specialist")
+        self.assertFalse(submit.call_args.kwargs["registration"]["capabilities"].count("production_deployment"))
+
     def test_python_syntax_error_creates_repair_and_concierge_handoff(self):
         result = fix_coding_ai.review_source({
             "title": "Broken sample", "language": "python",
