@@ -76,3 +76,7 @@ A ChatGPT conversation may lose working context. This repository checkpoint pres
 - Operational branch PR #139 is open/unmerged, head `4009065f004503c7d48378057c1e27c969363c2d`, 294 commits / 90 changed files. Its exact-head CodeQL and regression checks were queued/pending; component auto-connect and disposable PostgreSQL checks were queued. No pass is claimed.
 - PR #139's changed-file list includes `DEVELOPMENT_LOG.md`, which is explicitly excluded from Clone workflow because its header identifies the Master Concierge. Do not inspect/use that file for Clone status and do not merge PR #139 wholesale. Keep Clone review scoped to Clone-specific source and evidence; any Master-associated file must be separated from Clone integration.
 - Do not deploy the 9-commit-ahead branch until exact-head checks complete and the PR's broad diff/scope issue is resolved. No deployment was triggered.
+
+## Final exact-head check — 2026-12-08
+- PR #159 remains open/unmerged; current head `0dcb5a9e058b708e0299d66775ad8ddedd38cb8f`. Exact-head CodeQL run `48077936554` is queued and security/regression run `48077936595` is pending. Combined status returned no completed status checks. Do not claim CI passed.
+- Operational PR #139 remains open/unmerged at head `4009065f004503c7d48378057c1e27c969363c2d`; CodeQL/regression are pending and component-autoconnect/PostgreSQL acceptance are queued. It remains a broad 294-commit/90-file integration candidate and includes the Master-identified `DEVELOPMENT_LOG.md`; do not merge wholesale.
