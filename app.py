@@ -65,6 +65,7 @@ import coordinator_auto_start
 import coordinator_intake
 import concierge_ai_bridge
 import program_evolution_ai
+import clone_command_interface
 from dataclasses import asdict
 from program_creation_ai import (
     ProgramRequestError, ProgramSafetyBlock, build_program_request, create_program_plan,
@@ -158,6 +159,9 @@ def coordinator_worker_loop():
 
 def register_runtime_ai_status():
     """Seed known components and collect one self-report from each loaded module."""
+    if clone_command_interface.runtime_identity().get("is_clone"):
+        print("Clone-only mode: Master and legacy coordinator registration is disabled.", flush=True)
+        return
     try:
         import greenco_ai_registry
         greenco_ai_registry.register_core_components()
@@ -238,6 +242,8 @@ def register_runtime_ai_status():
 
 def report_deployment_health():
     """Persist a throttled positive health observation and return write status."""
+    if clone_command_interface.runtime_identity().get("is_clone"):
+        return True
     global _LAST_AI_STATUS_REPORT_AT, _LAST_AI_STATUS_REPORT_SUCCESS
     now = time.time()
     if now - _LAST_AI_STATUS_REPORT_AT < 60:
@@ -291,6 +297,8 @@ def report_deployment_health():
 
 def report_master_concierge_activity(operational_state, current_location, current_activity, evidence):
     """Record the Master Concierge application's own chat lifecycle in the AI registry."""
+    if clone_command_interface.runtime_identity().get("is_clone"):
+        return None
     try:
         from greenco_ai_self_reporting import report_activity
         return report_activity(
@@ -586,6 +594,20 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         parsed = urlparse(self.path)
         path = parsed.path.rstrip("/") or "/"
+        if path == "/api/clone-interface/status":
+            try:
+                identity = clone_command_interface.authorize(self.headers)
+                if not self.secure_transport_request():
+                    self.json_response(400, {"error": "HTTPS is required"})
+                    return
+                result = clone_command_interface.execute("get_status")
+                result["authenticated_identity"] = identity
+                self.json_response(200, result)
+            except clone_command_interface.InterfaceUnauthorized as exc:
+                self.json_response(401, {"error": str(exc)})
+            except Exception as exc:
+                self.json_response(503, {"error": "Clone status unavailable", "error_type": type(exc).__name__})
+            return
         if path == "/api/admin/system-components":
             if not self.same_origin_request():
                 self.json_response(403, {"error": "Cross-origin request rejected"})
@@ -1826,6 +1848,25 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlparse(self.path).path.rstrip("/")
+        if path == "/api/clone-interface/commands":
+            try:
+                clone_command_interface.authorize(self.headers)
+                if not self.secure_transport_request():
+                    self.json_response(400, {"error": "HTTPS is required"})
+                    return
+                payload = self.read_json(clone_command_interface.MAX_BODY_BYTES)
+                if not isinstance(payload, dict) or set(payload) - {"command", "payload"}:
+                    self.json_response(400, {"error": "Provide command and optional payload only"})
+                    return
+                result = clone_command_interface.execute(payload.get("command"), payload.get("payload"))
+                self.json_response(200, {"ok": True, "result": result})
+            except clone_command_interface.InterfaceUnauthorized as exc:
+                self.json_response(401, {"error": str(exc)})
+            except clone_command_interface.InterfaceError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception as exc:
+                self.json_response(503, {"error": "Clone command could not be completed", "error_type": type(exc).__name__})
+            return
         if path == "/api/admin/evolver/connection-diagnostic":
             if not self.same_origin_request():
                 self.json_response(403, {"error": "Cross-origin request rejected"})
@@ -4771,6 +4812,9 @@ if __name__ == "__main__":
     print("GreenCo Concierge v%s listening on port %s" % (VERSION, port), flush=True)
 
     def initialize_runtime():
+        if clone_command_interface.runtime_identity().get("is_clone"):
+            print("Clone-only runtime: legacy Master registration, auto-connect, Matrix bootstrap, and coordinator worker are disabled.", flush=True)
+            return
         print("GreenCo component auto-connect controller: " + json.dumps(component_autoconnect.start_background_recovery()), flush=True)
         register_runtime_ai_status()
         try:
