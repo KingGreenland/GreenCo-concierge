@@ -313,7 +313,7 @@ def _diagnose_ai_runtime_errors(conn, observations):
                     payload={"operation": "diagnose_and_propose_repair",
                              "reported_by": AI_ID, "recipient_ai_id": "greenco-fix-coding-ai",
                              "worker": _json_safe(item),
-                             "policy": "Fix Coding AI may diagnose and prepare a Program Creation AI handoff; Master approval is required before applying any patch"}
+                             "policy": "Fix Coding AI may diagnose and prepare a Program Creation AI handoff; explicit Clone owner approval is required before applying any patch"}
                 )
                 if result.get("status") in ("blocked_approval", "queued"):
                     requests += 1
@@ -870,7 +870,7 @@ def run_cycle() -> dict:
             "authority_granted": False,
         }
     # Persist the complete post-cycle report, including specialist campaign,
-    # source reviews, logic tests and Master Control handoff status.
+    # source reviews, logic tests and Clone Control handoff status.
     summary["cycle_summary_persisted"] = True
     try:
         with database.connection() as conn:
@@ -892,7 +892,7 @@ def run_cycle() -> dict:
             "current_location": "program_evolution_ai.py / isolated development service",
             "current_activity": "Completed an observability and coordination cycle.",
             "working_as": "Diagnoses AI runtime and workflow problems, requests coding-AI repair proposals, monitors system/network performance and efficiency, coordinates Librarian-driven upgrades, and reports resource requirements to the Clone Concierge.",
-            "evolution_notes": "Collects measured system performance and timing logs. Coding assistance is a proposal request with Master approval required. No autonomous code edits, permission changes, deployments, spending, or reassignment of existing work.",
+            "evolution_notes": "Collects measured system performance and timing logs. Coding assistance is a proposal request with explicit Clone owner approval required. No autonomous code edits, permission changes, deployments, spending, or reassignment of existing work.",
             "reported_by": AI_ID,
             "evidence": "cycle_id=" + cycle_id,
         })
