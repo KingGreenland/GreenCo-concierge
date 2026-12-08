@@ -126,7 +126,7 @@ class CloneMCPBridgeTests(unittest.TestCase):
     def test_master_bound_streams_are_not_allowlisted(self):
         self.assertNotIn("greenco-master-control", bridge.CLONE_LOG_IDS)
         self.assertNotIn("greenco-coordination-ai", bridge.CLONE_LOG_IDS)
-        self.assertEqual(len(bridge.CLONE_LOG_IDS), 13)
+        self.assertEqual(len(bridge.CLONE_LOG_IDS), 15)
 
     def test_read_log_schema_uses_only_clone_owned_streams(self):
         tool = next(item for item in bridge._tools() if item["name"] == "read_operating_log")
