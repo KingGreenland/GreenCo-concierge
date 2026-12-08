@@ -433,7 +433,7 @@ def coordinator_worker_control_status():
 
 def coordinator_worker_loop():
     worker = None
-    service_id = os.environ.get("RENDER_SERVICE_ID") or os.environ.get("RENDER_SERVICE_NAME") or "greenco-local"
+    service_id = greenco_runtime_identity.logical_service_id()
     instance_id = os.environ.get("RENDER_INSTANCE_ID") or str(os.getpid())
     worker_id = (service_id + ":" + instance_id + ":" + str(os.getpid()))[:180]
     heartbeat_started = False
@@ -509,7 +509,7 @@ def register_runtime_ai_status():
             ("video_evolution", "greenco-video-evolution-ai"),
             ("integration_deployment_ai", "greenco-integration-deployment-ai"),
         )
-        _presence_service_id = os.environ.get("RENDER_SERVICE_ID") or os.environ.get("RENDER_SERVICE_NAME") or "greenco-local"
+        _presence_service_id = greenco_runtime_identity.logical_service_id()
         for module_name, ai_id in component_modules:
             if is_test_deployment and module_name in {"greenco_master_control", "concierge_coordination_ai"}:
                 continue
@@ -541,9 +541,8 @@ def register_runtime_ai_status():
                     % (module_name, type(exc).__name__, _safe_ai_registry_error_code(exc)),
                     flush=True,
                 )
-        service_name = os.environ.get("RENDER_SERVICE_NAME", "").strip()
-        service_id = os.environ.get("RENDER_SERVICE_ID", "").strip()
-        is_test_deployment = service_name == "greenco-concierge-evolution-test" or greenco_runtime_identity.is_clone_runtime()
+        service_id = greenco_runtime_identity.logical_service_id()
+        is_test_deployment = greenco_runtime_identity.is_clone_runtime()
         if is_test_deployment:
             greenco_ai_registry.report_self_status("greenco-concierge-evolution-test", {
                 "operational_state": "idle",
@@ -587,9 +586,8 @@ def report_deployment_health():
     try:
         import greenco_ai_registry
         greenco_ai_registry.ensure_schema()
-        service_name = os.environ.get("RENDER_SERVICE_NAME", "").strip()
-        service_id = os.environ.get("RENDER_SERVICE_ID", "").strip()
-        is_test_deployment = service_name == "greenco-concierge-evolution-test" or greenco_runtime_identity.is_clone_runtime()
+        service_id = greenco_runtime_identity.logical_service_id()
+        is_test_deployment = greenco_runtime_identity.is_clone_runtime()
         # Recover a missing registry row after a transient startup/database outage.
         if not is_test_deployment and greenco_ai_registry.get_ai("greenco-master-concierge") is None:
             greenco_ai_registry.register_core_components()
@@ -2306,7 +2304,7 @@ class Handler(BaseHTTPRequestHandler):
                     coordinator_work_orders.initialize()
                     store = coordinator_work_orders.PostgresWorkOrderStore()
                     metrics = store.metrics()
-                    runtime_service_id = os.environ.get("RENDER_SERVICE_ID") or os.environ.get("RENDER_SERVICE_NAME")
+                    runtime_service_id = greenco_runtime_identity.logical_service_id()
                     self.json_response(200, {
                         "queue": metrics,
                         "persistence": "postgres",
@@ -2791,7 +2789,7 @@ class Handler(BaseHTTPRequestHandler):
             if not self.authorized():
                 self.json_response(401, {"error": "Administrator authentication required"})
                 return
-            if os.environ.get("RENDER_SERVICE_ID", "").strip() != program_evolution_ai.SERVICE_ID:
+            if not greenco_runtime_identity.is_clone_runtime():
                 self.json_response(404, {"error": "Diagnostic is available only on the isolated development service"})
                 return
             try:
@@ -6055,7 +6053,7 @@ def run_protected_clone_diagnostics():
         print("GREENCO_CLONE_PROTECTED_DIAGNOSTICS: " + json.dumps(blocked, sort_keys=True), flush=True)
         return blocked
     try:
-        service_id = os.environ.get("RENDER_SERVICE_ID", "").strip()
+        service_id = greenco_runtime_identity.logical_service_id()
         database_report = internal_test_database.run_read_only_acceptance(
             owner_approved=True, service_id=service_id
         )
@@ -6175,7 +6173,7 @@ def start_program_evolution_ai_background():
             "greenco-program-evolution-ai", "agent.started",
             metadata={
                 "status": evolution_start.get("status", "started") if isinstance(evolution_start, dict) else "started",
-                "clone_service_id": os.environ.get("RENDER_SERVICE_ID", ""),
+                "clone_service_id": greenco_runtime_identity.logical_service_id(),
             },
         )
         print("Program Evolution AI background startup: " + json.dumps(evolution_start, default=str), flush=True)
@@ -6201,7 +6199,7 @@ if __name__ == "__main__":
             _COORDINATOR_WORKER_ENABLED.clear()
             operational_log.record_startup(
                 "greenco-concierge-evolution-test", version=VERSION,
-                instance_id=os.environ.get("RENDER_SERVICE_ID") or "clone-local",
+                instance_id=os.environ.get("GREENCO_INSTANCE_ID") or os.environ.get("RENDER_INSTANCE_ID") or "clone-local",
             )
             print("Clone-only runtime mode: Master-directed worker and shared auto-connect are held disabled.", flush=True)
             try:
@@ -6316,7 +6314,7 @@ if __name__ == "__main__":
                 name="greenco-program-evolution-startup",
                 daemon=True,
             ).start()
-        if os.environ.get("RENDER_SERVICE_ID", "").strip() == program_evolution_ai.SERVICE_ID:
+        if (is_clone_deployment() and os.environ.get("GREENCO_CLONE_MATRIX_ISOLATED", "").strip().lower() == "true"):
             threading.Thread(
                 target=start_evolver_connection_diagnostic_background,
                 name="greenco-evolver-connection-diagnostic",
