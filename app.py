@@ -5245,7 +5245,11 @@ def start_operational_log_audit_background():
     """Verify that every core clone agent has a durable, intact operating stream."""
     try:
         import greenco_ai_self_reporting
-        greenco_ai_self_reporting._CLONE_REPORT_QUEUE.join()
+        queue_deadline = time.monotonic() + 8
+        while (greenco_ai_self_reporting._CLONE_REPORT_QUEUE.unfinished_tasks
+               and time.monotonic() < queue_deadline):
+            time.sleep(0.1)
+        queued_reports_pending = greenco_ai_self_reporting._CLONE_REPORT_QUEUE.unfinished_tasks
         rows = operational_log.list_systems(limit=500)
         present = {row.get("system_id") for row in rows}
         expected = set(CLONE_OPERATING_LOG_IDS) - {
@@ -5320,6 +5324,7 @@ def start_operational_log_audit_background():
             api_smoke["error_code"] = type(api_error).__name__
         report = {
             "expected_core_systems": len(expected),
+            "queued_reports_pending": queued_reports_pending,
             "streams_found": len(found),
             "missing_streams": missing,
             "chains_verified": sum(1 for value in chain_results.values() if value),
