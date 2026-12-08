@@ -66,6 +66,7 @@ class InternalTestCapacityTests(unittest.TestCase):
         )
         self.assertEqual(result["status"], "passed")
         self.assertEqual(result["requests_sent"], 5)
+        self.assertEqual(result["path"], "/health")
         self.assertTrue(all(item[0] == "127.0.0.1" for item in connections))
         self.assertTrue(all(item[2] == 1.5 for item in connections))
         self.assertTrue(all(item[3].requests[0][0:2] == ("GET", "/health") for item in connections))
