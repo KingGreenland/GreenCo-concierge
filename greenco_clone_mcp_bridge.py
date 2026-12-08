@@ -13,8 +13,8 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 
 CLONE_ID = "greenco-concierge-evolution-test"
-CLONE_SERVICE_ID = "srv-dc9j8jou01pc73a9sa10"
-CLONE_BASE = "https://greenco-concierge-evolution-test.onrender.com"
+CLONE_SERVICE_ID = os.environ.get("GREENCO_CLONE_SERVICE_ID", "srv-dc9j8jou01pc73a9sa10").strip()
+CLONE_BASE = os.environ.get("GREENCO_CLONE_BASE_URL", "https://greenco-concierge-evolution-test.onrender.com").strip().rstrip("/")
 PROTOCOL_VERSION = "2025-03-26"
 MAX_MESSAGE = 1200
 CLONE_LOG_IDS = (
@@ -26,7 +26,6 @@ CLONE_LOG_IDS = (
     "greenco-conversation-ai",
     "greenco-reasoning-core",
     "greenco-conversation-blend",
-    "greenco-clone-control",
     "greenco-creator-agent",
     "greenco-video-evolution-ai",
     "greenco-integration-deployment-ai",
@@ -67,11 +66,43 @@ def _request(path, method="GET", payload=None):
         return json.loads(raw.decode("utf-8"))
 
 
+
+def _verify_clone_identity():
+    status = _request("/api/clone-interface/status")
+    if status.get("concierge", {}).get("id") != CLONE_ID or status.get("concierge", {}).get("service_id") != CLONE_SERVICE_ID:
+        raise RuntimeError("Clone identity verification failed")
+    if status.get("master_concierge_connected") is not False:
+        raise RuntimeError("Master isolation verification failed")
+    return status
+
+
 def _tools():
     return [
         {"name": "clone_status", "description": "Read the isolated GreenCo clone status, capabilities, database verification state, and Master isolation flag.",
          "annotations": {"readOnlyHint": True, "openWorldHint": False},
          "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False}},
+        {"name": "agent_communication_capabilities", "description": "Read the Clone-only writing, language, and human-readable reporting contract for all 11 Clone agents. Reports the current persistence and validation state; it does not claim model fluency.",
+         "annotations": {"readOnlyHint": True, "openWorldHint": False},
+         "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False}},
+        {"name": "read_language_catalog", "description": "Read the Clone's draft language-reference library in bounded pages. Select human locales or technical language profiles; records remain draft-only and are not proof of runtime fluency.",
+         "annotations": {"readOnlyHint": True, "openWorldHint": False},
+         "inputSchema": {"type": "object", "properties": {
+             "group": {"type": "string", "enum": ["human", "technical"]},
+             "offset": {"type": "integer", "minimum": 0},
+             "limit": {"type": "integer", "minimum": 1, "maximum": 10}
+         }, "required": ["group"], "additionalProperties": False}},
+        {"name": "generate_agent_writing", "description": "Create a draft, edit, rewrite, summary, explanation, translation, localization, technical document, or business document for one Clone agent. This sends PUBLIC text to the configured external model provider and may incur usage costs. Both explicit processing consent and cost approval are mandatory; no content is stored, executed, or deployed.",
+         "annotations": {"readOnlyHint": False, "destructiveHint": False, "openWorldHint": True},
+         "inputSchema": {"type": "object", "properties": {
+             "agent_id": {"type": "string", "enum": sorted(__import__("greenco_agent_communication").CLONE_AGENT_IDS)},
+             "operation": {"type": "string", "enum": ["draft", "edit", "rewrite", "summarize", "explain", "translate", "localize", "technical_document", "business_document"]},
+             "content": {"type": "string", "minLength": 1, "maxLength": 4000},
+             "target_locale": {"type": "string", "maxLength": 40},
+             "tone": {"type": "string", "maxLength": 120},
+             "data_sensitivity": {"type": "string", "enum": ["public"]},
+             "provider_processing_approved": {"type": "boolean", "const": True},
+             "model_usage_cost_approved": {"type": "boolean", "const": True}
+         }, "required": ["agent_id", "operation", "content", "data_sensitivity", "provider_processing_approved", "model_usage_cost_approved"], "additionalProperties": False}},
         {"name": "operating_log_inventory", "description": "List only the isolated clone's allowlisted per-agent and per-system operating-log streams; Master streams are excluded.",
          "annotations": {"readOnlyHint": True, "openWorldHint": False},
          "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False}},
@@ -85,7 +116,7 @@ def _tools():
         {"name": "clone_internal_test_status", "description": "Read the cloned Concierge's independent agent tester roster, source assessment, and synthetic recovery snapshot. No Master system data is returned.",
          "annotations": {"readOnlyHint": True, "openWorldHint": False},
          "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False}},
-        {"name": "run_clone_agent_tests", "description": "Run the clone's 13 independent, bounded agent identity/component-plan checks. This does not perform network scans, database writes, project code execution, or production changes.",
+        {"name": "run_clone_agent_tests", "description": "Run the clone's 11 independent, bounded agent identity/component-plan checks. This does not perform network scans, database writes, project code execution, or production changes.",
          "annotations": {"readOnlyHint": False, "destructiveHint": False, "openWorldHint": False},
          "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False}},
         {"name": "run_clone_offline_tests", "description": "Run the clone's offline static/synthetic source test suite and synthetic recovery drill. It does not access the network or database, execute project code, or mutate production.",
@@ -106,12 +137,11 @@ def _tools():
         {"name": "site_inventory", "description": "Return a bounded inventory of the cloned repository's top-level structure and key architecture documents for ground-up site familiarization.",
          "annotations": {"readOnlyHint": True, "openWorldHint": False},
          "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False}},
-        {"name": "read_site_document", "description": "Read one approved GreenCo architecture or website document by its document key. Use this to build a grounded, section-by-section map of the site. Arbitrary paths and source secrets are not accessible.",
+        {"name": "read_site_document", "description": "Read one approved Clone architecture, language, or website document by its document key. Master-specific documents, arbitrary paths, and source secrets are not accessible.",
          "annotations": {"readOnlyHint": True, "openWorldHint": False},
          "inputSchema": {"type": "object", "properties": {
              "document_key": {"type": "string", "enum": [
-                 "readme", "product_index", "program_reconciliation", "agent_platform_plan",
-                 "clone_interface", "virtual_acceptance", "homepage", "master_build_blueprint", "tonight_workload", "completion_ledger"
+                 "clone_interface", "completion_ledger", "virtual_acceptance", "homepage", "writing_language_workflows", "human_language_foundations", "programming_language_foundations", "technical_writing_style_guide", "language_acceptance_tests"
              ]}
          }, "required": ["document_key"], "additionalProperties": False}},
     ]
@@ -121,12 +151,63 @@ def _call_tool(name, args):
     if not isinstance(args, dict):
         raise ValueError("Tool arguments must be an object")
     if name == "clone_status":
-        status = _request("/api/clone-interface/status")
-        if status.get("concierge", {}).get("id") != CLONE_ID or status.get("concierge", {}).get("service_id") != CLONE_SERVICE_ID:
-            raise RuntimeError("Clone identity verification failed")
-        if status.get("master_concierge_connected") is not False:
-            raise RuntimeError("Master isolation verification failed")
+        status = _verify_clone_identity()
         return _json_result(status)
+    if name == "agent_communication_capabilities":
+        status = _verify_clone_identity()
+        capabilities = _request("/api/clone-interface/communication/capabilities")
+        agents = capabilities.get("agents", [])
+        from greenco_agent_communication import CLONE_AGENT_IDS
+        reported_ids = {item.get("agent_id") for item in agents if isinstance(item, dict)}
+        if capabilities.get("scope") != "clone_owned_agents_only" or reported_ids != set(CLONE_AGENT_IDS) or len(agents) != len(CLONE_AGENT_IDS):
+            raise RuntimeError("Clone communication roster verification failed")
+        if {"greenco-master-control", "greenco-coordination-ai"} & reported_ids:
+            raise RuntimeError("Master-bound identity found in Clone communication roster")
+        return _json_result(capabilities)
+    if name == "read_language_catalog":
+        _verify_clone_identity()
+        from pathlib import Path
+        group = args.get("group")
+        offset = args.get("offset", 0)
+        limit = args.get("limit", 10)
+        if group not in {"human", "technical"}:
+            raise ValueError("group must be human or technical")
+        if isinstance(offset, bool) or not isinstance(offset, int) or offset < 0:
+            raise ValueError("offset must be a non-negative integer")
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 10:
+            raise ValueError("limit must be an integer from 1 to 10")
+        root = Path(__file__).resolve().parent
+        catalog = json.loads((root / "data" / "clone_language_catalog_v1.json").read_text(encoding="utf-8"))
+        if catalog.get("status") != "draft_only_not_released":
+            raise RuntimeError("Language catalog lifecycle status is not the expected draft-only state")
+        all_packages = [
+            item for item in catalog.get("packages", [])
+            if (item.get("kind") == "human") == (group == "human")
+        ]
+        page = all_packages[offset:offset + limit]
+        next_offset = offset + len(page) if offset + len(page) < len(all_packages) else None
+        return _json_result({
+            "catalog_version": catalog.get("catalog_version"),
+            "status": catalog.get("status"),
+            "group": group,
+            "total_count": len(all_packages),
+            "offset": offset,
+            "next_offset": next_offset,
+            "packages": page,
+            "runtime_fluency_proven": False,
+        })
+    if name == "generate_agent_writing":
+        from greenco_agent_communication import CLONE_AGENT_IDS
+        if args.get("agent_id") not in CLONE_AGENT_IDS:
+            raise ValueError("agent_id is not in the Clone communication roster")
+        if args.get("data_sensitivity") != "public":
+            raise PermissionError("Only public content may be sent to the external writing provider")
+        if args.get("provider_processing_approved") is not True or args.get("model_usage_cost_approved") is not True:
+            raise PermissionError("Explicit provider-processing consent and model-usage cost approval are both required")
+        status = _request("/api/clone-interface/status")
+        if status.get("concierge", {}).get("id") != CLONE_ID or status.get("concierge", {}).get("service_id") != CLONE_SERVICE_ID or status.get("master_concierge_connected") is not False:
+            raise RuntimeError("Clone identity or isolation check failed")
+        return _json_result(_request("/api/clone-interface/writing/generate", method="POST", payload=args))
     if name == "operating_log_inventory":
         status = _request("/api/clone-interface/status")
         if status.get("concierge", {}).get("id") != CLONE_ID or status.get("concierge", {}).get("service_id") != CLONE_SERVICE_ID or status.get("master_concierge_connected") is not False:
@@ -212,19 +293,19 @@ def _call_tool(name, args):
             "note": "Use read_site_document to inspect approved architecture and website documents.",
         })
     if name == "read_site_document":
+        _verify_clone_identity()
         from pathlib import Path
         key = args.get("document_key")
         approved = {
-            "readme": "README.md",
-            "product_index": "MASTER_PRODUCT_INDEX.md",
-            "program_reconciliation": "MASTER_PROGRAM_RECONCILIATION.md",
-            "agent_platform_plan": "AGENT_PLATFORM_PLAN.md",
             "clone_interface": "docs/CLONE_CONCIERGE_INTERFACE.md",
             "virtual_acceptance": "docs/VIRTUAL_ACCEPTANCE_TEST_1.md",
             "homepage": "index.html",
-            "master_build_blueprint": "docs/MASTER_CAPABILITY_BUILD_BLUEPRINT.md",
-            "tonight_workload": "docs/TONIGHT_CONTROLLED_WORKLOAD.md",
-            "completion_ledger": "docs/CLONE_MASTER_COMPLETION_LEDGER.md",
+            "writing_language_workflows": "knowledge/languages/writing-and-language-workflows.md",
+            "human_language_foundations": "knowledge/languages/human-language-foundations.md",
+            "programming_language_foundations": "knowledge/languages/programming-language-foundations.md",
+            "technical_writing_style_guide": "knowledge/languages/technical-writing-style-guide.md",
+            "language_acceptance_tests": "knowledge/languages/language-acceptance-test-catalog.md",
+            "english_language_volume_1": "knowledge/languages/english-language-volume-1.md",
         }
         if key not in approved:
             raise ValueError("Document key is not allowlisted")
@@ -262,7 +343,7 @@ def handle(handler):
         if method == "initialize":
             result = {"protocolVersion": PROTOCOL_VERSION,
                       "capabilities": {"tools": {"listChanged": False}},
-                      "instructions": "Use this server only for the isolated GreenCo development clone. First call clone_status and verify master_concierge_connected=false. Use site_inventory to map the cloned website and its architecture documents. Use operating_log_inventory and read_operating_log to inspect only allowlisted clone streams. Use clone_internal_test_status, run_clone_agent_tests, and run_clone_offline_tests for offline checks. Use run_clone_protected_diagnostics only for the owner's bounded read-only database/private-network/loopback checks. Use concierge_message for bounded development collaboration. Never route to the Master Concierge; spending and production deployment remain disabled.",
+                      "instructions": "Use this server only for the isolated GreenCo development clone. First call clone_status and verify the exact Clone identity and master_concierge_connected=false, do not claim or modify Matrix ownership; Matrix operations remain blocked until database isolation and the Clone ownership transfer are independently verified. Use site_inventory to map the cloned website. Use operating_log_inventory and read_operating_log to inspect only the 11 Clone agent streams plus the two Clone support streams; Master Control and Master-bound Coordination AI are excluded. Use agent_communication_capabilities to inspect the exact 11-agent writing/language contract. Use read_language_catalog in pages of at most 10 profiles; all profiles are draft references, not proof of fluency. Use read_site_document only for the allowlisted Clone interface and language documents. Use generate_agent_writing only when the user explicitly approves external processing and usage cost for public, non-sensitive text; never send secrets or sensitive data, and never call the provider by default. Use clone_internal_test_status, run_clone_agent_tests, and run_clone_offline_tests for offline checks. Use run_clone_protected_diagnostics only for bounded read-only diagnostics. Use concierge_message for bounded development collaboration. Never read Master-specific documents, route to the Master Concierge, incur provider costs without explicit approval, or deploy to production.",
                       "serverInfo": {"name": "greenco-clone-concierge", "version": "1.0.0"}}
         elif method == "notifications/initialized":
             handler.json_response(202, {})
