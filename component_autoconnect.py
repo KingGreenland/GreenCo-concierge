@@ -60,6 +60,10 @@ class DatabaseReconnectController:
     def _persist_events(self, conn, events):
         """Persist connection history in the Matrix-backed network maintenance log."""
         try:
+            # Telemetry DDL must never hold up a verified database connection.
+            # A short transaction-local timeout lets callers continue while
+            # failed history writes remain queued for a later connection.
+            conn.execute("SET LOCAL statement_timeout = '2000ms'")
             conn.execute("""
                 CREATE TABLE IF NOT EXISTS greenco_network_connection_log (
                     event_id BIGSERIAL PRIMARY KEY,
@@ -89,6 +93,7 @@ class DatabaseReconnectController:
                     event["endpoint_fingerprint"], event["error_category"],
                     event["latency_ms"], event["occurred_at"],
                 ))
+            conn.execute("RESET statement_timeout")
             return True
         except Exception:
             # Telemetry must never prevent a verified application connection.
