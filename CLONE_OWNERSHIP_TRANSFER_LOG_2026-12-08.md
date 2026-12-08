@@ -184,3 +184,21 @@ The Master service is NOT ready for deletion. It is already suspended and its ru
 - Extended Clone scoping to the AI discovery directory and unfiltered lifecycle-event inventory; these now exclude Master canonical IDs as well as the already-scoped Clone lookup paths.
 - Confirmed PR #139 head now points at `2d65a24a22a6c692fca34eacc7ce101e0af68a22`. Latest CI run status is still pending/queued from the preceding PR update; a new workflow record for this exact head has not yet appeared at the time of this log entry.
 - Current code changes still require syntax/unit/DB acceptance CI, then a controlled Clone-only deployment and runtime checks. The matrix remains deliberately held by `GREENCO_CLONE_MATRIX_ISOLATED` until DB/schema ownership is verified.
+
+
+## Matrix and creator-owned remote file security foundation — 2026-12-08
+
+### Source changes committed to the actual Clone-configured branch
+- Added greenco_file_access.py, a deterministic authorization policy primitive. It requires a server-verified principal context; enforces account boundaries; checks owner, creator, or explicit subject ACL; fails closed on incomplete file provenance or unknown classifications; requires recent step-up verification for confidential/restricted/secret files; and requires separate owner approval for non-owner write/share/delete/export actions.
+- Added tests/test_greenco_file_access.py covering remote-concierge access, unverified identity denial, creator limits, explicit ACL grants, cross-account denial, sensitive-file step-up, owner approval, unknown classifications, unsupported actions, and incomplete provenance.
+- Added docs/MATRIX_UNIFIED_PLATFORM_AND_CLONE_OWNERSHIP.md documenting the unified Matrix architecture, pluggable upstream evaluation boundaries (WeKnora, Haystack, OpenSearch, Wikibase), creator-owned file model, agent access model, Clone transfer sequence, database isolation requirements, data preservation, and acceptance gates.
+- Commits: 1f6da4e0a3a8d2e53b3239a45c9fb8b1e1524725 (policy), 068db9df3ce92237cd9c7ccf8143ad5667f8c084 (tests), dda774ff40a81d05f3ed2ca166a2b302828b0868 (architecture plan).
+- Scope: source-only changes on fix/librarian-retrieval-observability-and-gap-gating. No Render deployment, database migration, live file route integration, credential change, ingress change, upstream installation, or worker activation was performed.
+- Verification: GitHub accepted the three commits. Automated CI for the latest resulting branch head has not yet been inspected; no passing test result is claimed. The new policy is not yet connected to the authentication middleware, persistent file metadata, or file-serving routes, so it is not yet an active security boundary.
+
+### Current combined blockers
+1. Master/Clone database target identity and schema-level isolation remain unproven. Keep GREENCO_CLONE_MATRIX_ISOLATED disabled.
+2. File ownership metadata and authorization still need integration with the real account authentication and every file read/write/share/export/delete endpoint.
+3. The Matrix schema, registry, operational logs, and all work queues need enforceable service_scope boundaries and cross-scope negative tests.
+4. All agents, idle workers, scheduled jobs, integrations, and queued work still require a reconciled ownership inventory; source ID suffixing alone is not a full transfer.
+5. Latest-head CI, Clone deployment, owner-authenticated live acceptance, ingress hardening, and rollback proof remain outstanding.
