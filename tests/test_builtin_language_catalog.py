@@ -75,6 +75,26 @@ class BuiltinLanguageCatalogTests(unittest.TestCase):
         self.assertTrue(context["read_access"])
         self.assertEqual(context["language_package"]["kind"], "human")
 
+    def test_english_volume_is_readable_by_clone_agents_in_bounded_sections(self):
+        from greenco_agent_communication import english_reference_for
+        reference = english_reference_for("greenco-librarian", "Purpose")
+        self.assertTrue(reference["read_only"])
+        self.assertEqual(reference["section"], "Purpose")
+        self.assertIn("English Language Volume 1", reference["content"])
+        self.assertIsNone(reference["matrix_indexed"])
+        self.assertFalse(reference["truncated"])
+
+    def test_english_volume_reader_enforces_bounded_output(self):
+        from greenco_language_intelligence import read_english_volume_section
+        reference = read_english_volume_section("1. Core operating rules", max_chars=500)
+        self.assertLessEqual(len(reference["content"]), 500)
+        self.assertTrue(reference["truncated"])
+
+    def test_non_clone_agent_cannot_read_english_volume_through_shared_contract(self):
+        from greenco_agent_communication import CommunicationError, english_reference_for
+        with self.assertRaises(CommunicationError):
+            english_reference_for("greenco-master-control", "Purpose")
+
     def test_invalid_catalog_path_fails_closed(self):
         service = LanguageService(InMemoryLanguageRepository())
         with self.assertRaises(LanguageServiceError):
