@@ -312,17 +312,17 @@ def register_runtime_ai_status():
                 "evidence": "Render service process startup on feature branch",
             })
         if not is_test_deployment:
-        greenco_ai_registry.report_self_status("greenco-master-concierge", {
-            "operational_state": "idle",
-            "evolution_state": "evolving",
-            "implementation_state": "partially_functional",
-            "current_location": "app.py + greenco_conversation_ai.py; Render deployment context: " + (service_name or "unknown service"),
-            "current_activity": "Parent web application started; chat request execution is not proven by startup alone.",
-            "working_as": "Receives GreenCo requests, coordinates conversation and specialist AI components, and returns the Concierge response while preserving human administrator authority.",
-            "evolution_notes": "The production main-branch deployment and isolated feature-branch test deployment are separate release targets.",
-            "reported_by": "greenco-master-concierge",
-            "evidence": "Application startup self-report",
-        })
+            greenco_ai_registry.report_self_status("greenco-master-concierge", {
+                "operational_state": "idle",
+                "evolution_state": "evolving",
+                "implementation_state": "partially_functional",
+                "current_location": "app.py + greenco_conversation_ai.py; Render deployment context: " + (service_name or "unknown service"),
+                "current_activity": "Parent web application started; chat request execution is not proven by startup alone.",
+                "working_as": "Receives GreenCo requests, coordinates conversation and specialist AI components, and returns the Concierge response while preserving human administrator authority.",
+                "evolution_notes": "The production main-branch deployment and isolated feature-branch test deployment are separate release targets.",
+                "reported_by": "greenco-master-concierge",
+                "evidence": "Application startup self-report",
+            })
         print("GreenCo AI self-registration completed")
     except Exception as exc:
         print(
@@ -372,17 +372,17 @@ def report_deployment_health():
                 "evidence": "Successful /health request handled by this process",
             })
         if not is_test_deployment:
-        greenco_ai_registry.report_self_status("greenco-master-concierge", {
-            "operational_state": "active",
-            "evolution_state": "evolving",
-            "implementation_state": "partially_functional",
-            "current_location": "app.py in Render service " + (service_name or "unknown service"),
-            "current_activity": "Web process successfully answered /health; this does not verify the Concierge chat UI or independent agent execution.",
-            "working_as": "Receives GreenCo requests, coordinates conversation and specialist AI components, and returns the Concierge response while preserving human administrator authority.",
-            "evolution_notes": "Production main-branch and isolated test-branch deployments must be evaluated separately.",
-            "reported_by": "greenco-master-concierge",
-            "evidence": "Successful /health request handled by this process",
-        })
+            greenco_ai_registry.report_self_status("greenco-master-concierge", {
+                "operational_state": "active",
+                "evolution_state": "evolving",
+                "implementation_state": "partially_functional",
+                "current_location": "app.py in Render service " + (service_name or "unknown service"),
+                "current_activity": "Web process successfully answered /health; this does not verify the Concierge chat UI or independent agent execution.",
+                "working_as": "Receives GreenCo requests, coordinates conversation and specialist AI components, and returns the Concierge response while preserving human administrator authority.",
+                "evolution_notes": "Production main-branch and isolated test-branch deployments must be evaluated separately.",
+                "reported_by": "greenco-master-concierge",
+                "evidence": "Successful /health request handled by this process",
+            })
         _LAST_AI_STATUS_REPORT_SUCCESS = True
         return True
     except Exception as exc:
@@ -458,7 +458,7 @@ def report_active_concierge_activity(operational_state, current_location, curren
         return report_clone_concierge_activity(
             operational_state, current_location, current_activity, evidence
         )
-    return report_active_concierge_activity(
+    return report_master_concierge_activity(
         operational_state, current_location, current_activity, evidence
     )
 
