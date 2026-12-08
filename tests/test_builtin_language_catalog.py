@@ -80,7 +80,7 @@ class BuiltinLanguageCatalogTests(unittest.TestCase):
         reference = english_reference_for("greenco-librarian", "Purpose")
         self.assertTrue(reference["read_only"])
         self.assertEqual(reference["section"], "Purpose")
-        self.assertIn("English Language Volume 1", reference["content"])
+        self.assertIn("shared, readable English baseline", reference["content"])
         self.assertIsNone(reference["matrix_indexed"])
         self.assertFalse(reference["truncated"])
 
