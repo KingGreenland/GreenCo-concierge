@@ -140,3 +140,14 @@ The Master service is NOT ready for deletion. It is already suspended and its ru
 - [ ] Complete end-to-end Clone worker and chat acceptance, then perform a second full dependency scan.
 - [ ] Keep Master intact until every removal gate is passed and separately approved.
 
+
+
+## Status refresh — 2026-12-08 19:23 UTC
+- Latest Clone branch HEAD remains `360074d06a6d936e676104710b795c10d323b2f9`.
+- Five latest-head workflows were rechecked: PostgreSQL acceptance (`48141225031`) queued; CodeQL (`48141225085`) pending with analysis job queued; conversation AI tests (`48141225042`) queued; component auto-connect (`48141225074`) queued; security/regression (`48141225079`) pending with no jobs returned yet. No passing/failing test result is available yet.
+- Previous runs on earlier commits were cancelled when newer commits were pushed. They are not acceptance evidence.
+- Clone Render service remains on feature branch with auto-deploy disabled; no new deployment event since the earlier live build. Latest branch changes remain source-only and are not live.
+- Clone service is currently not suspended, one free instance, health check `/health`; ingress remains `0.0.0.0/0`. No infrastructure settings were changed during this refresh.
+- Master remains user-suspended per last verified state.
+- Database target identity is still unproven; external read-only query remains blocked by empty database IP allowlist. Do not expose database publicly.
+- Next actions remain: wait for CI, investigate safe private in-service database fingerprint and ownership boundaries, tighten ingress/owner authentication, then deploy only after acceptance. Keep Clone worker disabled and Master untouched.
