@@ -1,4 +1,4 @@
-"""Authenticated transport from the Master Concierge to the isolated video worker.
+"""Authenticated transport from the isolated clone Concierge to the separate Video Evolution worker.
 
 No credentials are accepted in work-order payloads. The worker URL and shared
 secret are server-side environment variables. The adapter fails closed if absent.
