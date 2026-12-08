@@ -154,10 +154,11 @@ class KnowledgeMatrixUnitTests(unittest.TestCase):
         class Connection:
             def execute(self, sql, args=None):
                 statements.append((sql, args))
-                if "SELECT source_id,title,license_status,review_status" in sql:
+                if "FROM knowledge_sources WHERE source_id=%s::uuid" in sql:
                     return Cursor({
-                        "source_id": source_id, "title": "Guide",
-                        "license_status": "internal", "review_status": "approved",
+                        "source_id": source_id, "title": "Guide", "canonical_url": None,
+                        "source_type": "internal_repository", "license_status": "internal",
+                        "review_status": "approved", "metadata": {},
                     })
                 if "INSERT INTO knowledge_documents" in sql:
                     return Cursor({"document_id": document_id})
