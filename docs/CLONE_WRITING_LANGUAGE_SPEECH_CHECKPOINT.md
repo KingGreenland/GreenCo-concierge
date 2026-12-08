@@ -1,0 +1,50 @@
+# Clone Writing, Language, and Speech Capability Checkpoint
+
+Date: 2026-12-08
+Work order: G-LANG-2026-12-08-001
+Scope: isolated Clone Concierge only
+Feature branch: `feature/clone-universal-language-writing-speech-2026-12-08`
+Parent: PR #160 head `66e3a6f4c40ddbf8fff81aec24211c9848e18b33`
+
+## Objective
+
+Give all eleven Clone-owned agents a common foundation for readable writing, human-language reference, programming-language literacy, evidence summaries, task handoffs, and optional speech interaction. Keep the Master Concierge and its database outside scope.
+
+## Implemented in source
+
+- Added `greenco_agent_communication.py` with an explicit eleven-agent Clone roster, shared communication capabilities, and plain-language templates for operating notes, decision summaries, and handoffs.
+- The memory-note contract stores conclusions, evidence, assumptions, confidence, unresolved questions, and next steps. It explicitly excludes private chain-of-thought and keeps source code in separate code artifacts.
+- Added unit tests for all eleven Clone identities, exclusion of Master-bound identities, readable notes, handoffs, and code-fence rejection in memory-note fields.
+- Added eight curated draft language profiles: English (US), Python, JavaScript/ECMAScript, HTML, CSS, SQL/PostgreSQL, JSON, and Markdown.
+- Added an idempotent opt-in catalog loader. It creates draft packages only; it does not release packages or start rollouts.
+- Added five internal library references covering writing, human language, programming languages, speech accessibility, and acceptance tests.
+- Added seven official language/localization source pointers to the existing external source manifest. All remain `link_only`, `pending`, and `content_stored=false`; no external bodies were downloaded.
+- Added an authenticated-by-service-boundary-free, read-only Clone capability inventory endpoint and included capability metadata in Clone command responses.
+- Added optional browser-native speech input and speech output controls to the Clone widget. Recognition is one-shot, requires a user click, and leaves the text for review. Text input/output remains available when speech is unsupported or fails.
+- Extended the Clone interface smoke test to check the eleven-agent communication roster, Master-bound exclusion, speech controls, and typed fallback.
+
+## Verification state
+
+- Source files and tests are committed to this feature branch.
+- GitHub Actions and browser smoke tests must run against the exact PR head.
+- No production or Clone deployment was performed.
+- No database connection string or secret was read.
+- No database query, write, migration, Matrix indexing, or package rollout was performed.
+- The Clone database identity remains unverified. Durable shared language-package storage, memory writes, and agent installation acknowledgements remain blocked until the Clone-only database boundary is independently proven.
+- Speech behavior remains unverified on real iOS Safari and other supported browsers; unsupported browsers retain typed messaging.
+
+## Required next acceptance steps
+
+1. Pass exact-head regression, security, and browser checks.
+2. Merge PR #160 first to establish the strict Clone-only operating-log/tester boundary.
+3. Rebase or retarget this feature after PR #160 is merged; resolve conflicts without losing the Clone isolation patch.
+4. Verify the Clone database resource identity without inspecting or querying the Master database.
+5. Implement a durable Clone-only language registry adapter and append-only communication/memory-note write path.
+6. Index the internal language library in bounded batches only after database identity is proven; verify source count, chunk count, rights status, and retrieval quality.
+7. Deliver packages to the eleven Clone agents in small batches; require per-agent installation acknowledgements and role-appropriate competency tests.
+8. Test speech on iOS Safari, desktop Safari, Chrome, and Firefox. Keep the typed path as the fallback.
+9. Only then consider a Clone-only deployment and runtime acceptance.
+
+## Completion rule
+
+A source file or package existing in the repository is not proof that agents have received, installed, or learned it. Report per-agent readiness only from runtime acknowledgements and passing competency evidence.
