@@ -1176,6 +1176,7 @@ class Handler(BaseHTTPRequestHandler):
                         "matrix_indexed": None,
                         "indexing_status": "not_verified_database_isolation_gate_closed",
                         "agent_acknowledgements_verified": False,
+                        "catalog_runtime": __import__("greenco_language_intelligence").clone_language_catalog_status(),
                     },
                     "master_concierge_connected": False,
                     "command_endpoint": "/api/clone-interface/command",
@@ -6271,6 +6272,26 @@ if __name__ == "__main__":
     def initialize_runtime():
         if is_clone_deployment():
             _COORDINATOR_WORKER_ENABLED.clear()
+            try:
+                import greenco_language_intelligence
+                language_status = greenco_language_intelligence.clone_language_catalog_status()
+                import greenco_internal_progress
+                greenco_internal_progress.record_event(
+                    "greenco-concierge-evolution-test",
+                    "language.catalog_loaded_in_memory",
+                    metadata={
+                        "packages_loaded_in_memory": language_status["packages_loaded_in_memory"],
+                        "human_language_profiles": language_status["human_language_profiles"],
+                        "technical_language_profiles": language_status["technical_language_profiles"],
+                        "clone_agents_registered": language_status["clone_agents_registered"],
+                        "released_packages": language_status["released_packages"],
+                        "rollouts_started": language_status["rollouts_started"],
+                        "storage_mode": language_status["storage_mode"],
+                    },
+                )
+                print("GREENCO_CLONE_LANGUAGE_CATALOG: " + json.dumps(language_status, sort_keys=True), flush=True)
+            except Exception as language_error:
+                print("GREENCO_CLONE_LANGUAGE_CATALOG: unavailable (" + type(language_error).__name__ + ")", flush=True)
             operational_log.record_startup(
                 "greenco-concierge-evolution-test", version=VERSION,
                 instance_id=os.environ.get("GREENCO_INSTANCE_ID") or os.environ.get("RENDER_INSTANCE_ID") or "clone-local",
