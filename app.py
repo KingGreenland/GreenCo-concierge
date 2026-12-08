@@ -1180,6 +1180,25 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(503, {"error": "Clone operating log retrieval is temporarily unavailable",
                                          "error_code": type(exc).__name__})
             return
+        if path == "/api/clone-interface/portability":
+            if not is_clone_deployment():
+                self.json_response(404, {"error": "Clone portability audit is unavailable on this service"})
+                return
+            if not self.secure_transport_request():
+                self.json_response(403, {"error": "HTTPS is required"})
+                return
+            if not self.clone_interface_token_authorized():
+                self.json_response(401, {"error": "Clone bearer token authentication required"})
+                return
+            try:
+                import greenco_portability
+                self.json_response(200, greenco_portability.inspect_package())
+            except Exception as exc:
+                self.json_response(503, {
+                    "error": "Clone portability audit is temporarily unavailable",
+                    "error_code": type(exc).__name__,
+                })
+            return
         if path == "/api/clone-interface/internal-progress":
             if not is_clone_deployment():
                 self.json_response(404, {"error": "Clone internal progress is unavailable on this service"})
