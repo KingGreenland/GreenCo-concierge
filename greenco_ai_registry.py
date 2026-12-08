@@ -7,6 +7,7 @@ AI is intelligent, deployed, or currently executing work.
 from __future__ import annotations
 
 import json
+import os
 import re
 import threading
 from datetime import datetime, timezone
@@ -49,6 +50,16 @@ def _text(value, field, maximum=160, required=True):
     if len(value) > maximum:
         raise AIRegistryError(f"{field} is too long.")
     return value or None
+
+
+def _scope_ai_id(value):
+    """Give Clone runtime components distinct registry identities in shared storage."""
+    value = _ai_id(value)
+    if os.environ.get("RENDER_SERVICE_ID", "").strip() != "srv-dc9j8jou01pc73a9sa10":
+        return value
+    if value == "greenco-concierge-evolution-test" or value.endswith("-clone"):
+        return value
+    return value + "-clone"
 
 
 def _ai_id(value):
@@ -156,7 +167,7 @@ def register_ai(item):
     """Register a newly created AI; repeated IDs update details without duplicating creation."""
     if not isinstance(item, dict):
         raise AIRegistryError("AI registration must be an object.")
-    ai_id = _ai_id(item.get("ai_id"))
+    ai_id = _scope_ai_id(item.get("ai_id"))
     name = _text(item.get("name"), "name")
     role = _text(item.get("role"), "role", 240)
     working_as = _text(item.get("working_as", role), "working_as", 500)
@@ -204,7 +215,7 @@ def register_ai(item):
 
 def update_availability(ai_id, availability, note=None):
     """Change availability and append an audit event; never starts or stops an AI."""
-    ai_id = _ai_id(ai_id)
+    ai_id = _scope_ai_id(ai_id)
     availability = _availability(availability)
     note = _text(note, "note", 500, required=False)
     with _database().connection() as conn:
@@ -270,6 +281,7 @@ def start_presence_heartbeat(ai_id, *, service_id, current_location, capabilitie
     """Start a periodic find-me signal for a genuinely running AI module."""
     if isinstance(interval_seconds, bool) or not isinstance(interval_seconds, int) or not 30 <= interval_seconds <= 3600:
         raise AIRegistryError("interval_seconds must be between 30 and 3600.")
+    ai_id = _scope_ai_id(ai_id)
     service_id = _text(service_id, "service_id", 120)
     current_location = _text(current_location, "current_location", 240)
     capabilities = _capabilities(capabilities or [])
