@@ -49,3 +49,13 @@ The authenticated bridge also exposes two read-only tools:
 - `read_operating_log` reads at most 5 sanitized events from one allowlisted clone stream, supports cursor pagination by event ID, and returns recent hash-chain verification.
 
 The clone web route is `GET /api/clone-interface/operating-logs`. It requires the clone interface bearer token, rejects requests outside clone mode, validates the stream against a fixed allowlist, and never accepts an arbitrary system ID. The underlying operational event store is append-only and redacts credential-like metadata. This read API does not grant log-write, work-order, deployment, or permission authority.
+
+## Clone internal testing and recovery tools
+
+The bridge exposes three clone-only tools for oversight:
+
+- `clone_internal_test_status` returns the 13-role tester roster, source classification summary, and synthetic recovery snapshot.
+- `run_clone_agent_tests` runs the 13 independent agent identity/component-plan checks.
+- `run_clone_offline_tests` runs the static/synthetic source suite and synthetic recovery drill.
+
+The two run tools are bounded, offline-only operations. They do not perform network scans, database probes, project-code execution, deployment, publication, or production mutation. They write test results to the relevant clone operating-log streams. All three endpoints require HTTPS plus the clone bearer token, verify clone mode, and explicitly exclude the Master Concierge.
