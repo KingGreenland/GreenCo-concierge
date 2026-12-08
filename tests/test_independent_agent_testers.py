@@ -20,6 +20,14 @@ class IndependentAgentTesterTests(unittest.TestCase):
             self.assertEqual(tester.ai_id, tester.status()["ai_id"])
             self.assertEqual(tester.state, READY)
 
+    def test_batch_run_can_skip_repeated_global_overlay_synchronization(self):
+        tester = create_agent_tester("greenco-program-evolution-ai")
+        with patch("greenco_system_maintenance.synchronize_registered_testers") as synchronize:
+            result = tester.run(synchronize=False)
+        synchronize.assert_not_called()
+        self.assertTrue(result["accepted"])
+        self.assertEqual(result["failed"], 0)
+
     def test_required_service_agents_receive_distinct_instances(self):
         ids = (
             "greenco-program-evolution-ai",
