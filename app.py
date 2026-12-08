@@ -1177,6 +1177,72 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(503, {"error": "Clone operating log retrieval is temporarily unavailable",
                                          "error_code": type(exc).__name__})
             return
+        if path == "/api/clone-interface/internal-progress":
+            if not is_clone_deployment():
+                self.json_response(404, {"error": "Clone internal progress is unavailable on this service"})
+                return
+            if not self.secure_transport_request():
+                self.json_response(403, {"error": "HTTPS is required"})
+                return
+            if not self.clone_interface_token_authorized():
+                self.json_response(401, {"error": "Clone bearer token authentication required"})
+                return
+            try:
+                import greenco_internal_progress
+                query = parse_qs(parsed.query)
+                mode = (query.get("mode") or ["summary"])[0].strip().lower()
+                if mode == "export":
+                    try:
+                        limit = int((query.get("limit") or ["1000"])[0])
+                    except (TypeError, ValueError):
+                        self.json_response(400, {"error": "limit must be an integer from 1 to 1000"})
+                        return
+                    if not 1 <= limit <= 1000:
+                        self.json_response(400, {"error": "limit must be from 1 to 1000"})
+                        return
+                    payload = greenco_internal_progress.export_jsonl(limit=limit)
+                    self.respond(200, "application/x-ndjson", payload)
+                    return
+                if mode == "verify":
+                    self.json_response(200, greenco_internal_progress.verify_ledger(limit=1000))
+                    return
+                if mode == "events":
+                    component_id = (query.get("component_id") or [""])[0].strip() or None
+                    try:
+                        limit = int((query.get("limit") or ["100"])[0])
+                    except (TypeError, ValueError):
+                        self.json_response(400, {"error": "limit must be an integer from 1 to 1000"})
+                        return
+                    if not 1 <= limit <= 1000:
+                        self.json_response(400, {"error": "limit must be from 1 to 1000"})
+                        return
+                    self.json_response(200, {
+                        "clone_id": "greenco-concierge-evolution-test",
+                        "master_included": False,
+                        "events": greenco_internal_progress.read_events(component_id=component_id, limit=limit),
+                    })
+                    return
+                if mode != "summary":
+                    self.json_response(400, {"error": "mode must be summary, events, verify, or export"})
+                    return
+                events = greenco_internal_progress.read_events(limit=1000)
+                component_ids = sorted({row.get("component_id") for row in events if row.get("component_id")})
+                self.json_response(200, {
+                    "clone_id": "greenco-concierge-evolution-test",
+                    "master_included": False,
+                    "ledger_version": greenco_internal_progress.VERSION,
+                    "event_count_in_recent_window": len(events),
+                    "components": component_ids,
+                    "verification": greenco_internal_progress.verify_ledger(limit=1000),
+                    "export_endpoint": "/api/clone-interface/internal-progress?mode=export",
+                })
+            except Exception as exc:
+                self.json_response(503, {
+                    "error": "Clone internal progress ledger is temporarily unavailable",
+                    "error_code": type(exc).__name__,
+                })
+            return
+
         if path == "/api/clone-interface/internal-testing":
             if not is_clone_deployment():
                 self.json_response(404, {"error": "Clone internal testing is unavailable on this service"})
