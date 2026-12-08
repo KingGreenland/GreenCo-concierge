@@ -20,6 +20,11 @@ COMPONENTS = (
     {"id":"logic_and_training","module":"greenco_logic_training.py","domain":"ai_quality","dependencies":["greenco_logic_system.py","greenco_training_engine.py"],"safe_tests":["static","synthetic"],"protected_tests":[]},
     {"id":"sandbox_gate","module":"sandbox_runner.py","domain":"execution_security","dependencies":[],"safe_tests":["static","synthetic"],"protected_tests":[]},
     {"id":"recovery_and_incident_response","module":"greenco_recovery.py","domain":"resilience","dependencies":["concierge_recovery.py","critical_event_detection.py"],"safe_tests":["static","synthetic","integration_simulation"],"protected_tests":["protected_read_only"]},
+    {"id":"video_worker_client","module":"video_worker_client.py","domain":"video_integration","dependencies":["video_evolution.py","secure_concierge_transport.py"],"safe_tests":["static","synthetic","integration_simulation"],"protected_tests":[]},
+    {"id":"operational_log_store","module":"greenco_operational_log.py","domain":"audit","dependencies":["database.py"],"safe_tests":["static","synthetic","protected_read_only"],"protected_tests":[]},
+    {"id":"internal_test_access","module":"internal_test_access.py","domain":"testing","dependencies":["internal_test_system.py","greenco_operational_log.py"],"safe_tests":["static","synthetic"],"protected_tests":[]},
+    {"id":"independent_agent_testers","module":"greenco_agent_tester.py","domain":"agent_testing","dependencies":["greenco_system_maintenance.py","greenco_operational_log.py"],"safe_tests":["static","synthetic"],"protected_tests":[]},
+    {"id":"clone_mcp_bridge","module":"greenco_clone_mcp_bridge.py","domain":"secure_interface","dependencies":["app.py","greenco_clone_interface.py"],"safe_tests":["static","synthetic","integration_simulation"],"protected_tests":[]},
 )
 
 TEST_MODES = {
