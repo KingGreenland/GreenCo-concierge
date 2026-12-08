@@ -47,9 +47,9 @@ def runtime_identity(environ=None):
     env = environ if environ is not None else os.environ
     service_id = (env.get("RENDER_SERVICE_ID") or "").strip()
     service_name = (env.get("RENDER_SERVICE_NAME") or "").strip()
-    is_clone = service_id == CLONE_SERVICE_ID or (
-        not service_id and service_name == CLONE_SERVICE_NAME
-    )
+    is_clone = service_id == CLONE_SERVICE_ID
+    if is_clone and not service_name:
+        service_name = CLONE_SERVICE_NAME
     return {
         "service_id": service_id or None,
         "service_name": service_name or None,
