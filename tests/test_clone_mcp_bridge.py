@@ -60,6 +60,34 @@ class CloneMCPBridgeTests(unittest.TestCase):
         reader = next(item for item in tools if item["name"] == "read_site_document")
         self.assertIn("completion_ledger", reader["inputSchema"]["properties"]["document_key"]["enum"])
 
+    def test_operating_log_inventory_verifies_clone_before_read(self):
+        inventory = {"master_included": False, "systems": []}
+        with patch.object(bridge, "_request", side_effect=[GOOD_STATUS, inventory]) as request:
+            result = bridge._call_tool("operating_log_inventory", {})
+        self.assertEqual(result["structuredContent"], inventory)
+        self.assertEqual(request.call_args_list[1].args[0], "/api/clone-interface/operating-logs")
+
+    def test_read_operating_log_is_bounded_and_clone_scoped(self):
+        page = {"system_id": "greenco-librarian", "events": [], "master_included": False}
+        with patch.object(bridge, "_request", side_effect=[GOOD_STATUS, page]) as request:
+            result = bridge._call_tool("read_operating_log", {
+                "system_id": "greenco-librarian", "limit": 5
+            })
+        self.assertEqual(result["structuredContent"], page)
+        self.assertIn("system_id=greenco-librarian", request.call_args_list[1].args[0])
+        with patch.object(bridge, "_request") as request:
+            with self.assertRaisesRegex(ValueError, "allowlist"):
+                bridge._call_tool("read_operating_log", {"system_id": "greenco-master-concierge"})
+        request.assert_not_called()
+
+    def test_read_operating_log_rejects_excessive_limit(self):
+        with patch.object(bridge, "_request") as request:
+            with self.assertRaisesRegex(ValueError, "1 to 10"):
+                bridge._call_tool("read_operating_log", {
+                    "system_id": "greenco-librarian", "limit": 1000
+                })
+        request.assert_not_called()
+
     def test_message_length_is_bounded(self):
         with self.assertRaisesRegex(ValueError, "1 to 1,200"):
             bridge._call_tool("concierge_message", {"message": "x" * 1201})
