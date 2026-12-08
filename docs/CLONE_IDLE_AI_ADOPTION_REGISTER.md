@@ -56,7 +56,7 @@ The coordination source still contains Master-only requester allowlists, Master 
 
 ### D. Nine logical specialist roles and reserve pool
 
-The workforce roster defines nine logical responsibilities: Concierge/Project Director, Operations Coordinator, Research/Information, Requirements/Planning, Architecture/API Discovery, Programming/Product Creation, QA/Security/Integration, Delivery/Customer Support, plus its full retained role set as specified in the workforce catalog. These are role contracts, not nine live AIs.
+The public-site workforce catalog defines exactly nine logical responsibilities: (1) Concierge/Project Director, (2) Master Control/Operations Coordinator, (3) Research & Information, (4) Requirements & Planning, (5) Software Architecture & API Discovery, (6) Programming & Product Creation, (7) QA, Security & Compliance Review, (8) Integration & Deployment, and (9) Delivery & Customer Support. These are role contracts, not nine live AIs. The catalog is currently on public-site main; its worker-store implementation is not present in the Clone branch and must not be mistaken for deployed Clone agents.
 
 The reserve roster has nine empty labels (Ready 1–9). It explicitly records:
 - verified independent production workers: **0**
