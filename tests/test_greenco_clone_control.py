@@ -68,6 +68,7 @@ class CloneControlTests(unittest.TestCase):
         self.assertFalse(kwargs["requires_approval"])
         assess.assert_called_once()
 
+    @patch.dict("os.environ", {"RENDER_SERVICE_ID": "srv-dc9j8jou01pc73a9sa10"})
     @patch("coordinator_work_orders.enqueue_work_order", return_value={"work_order_id": "clone-admin-1", "status": "blocked_approval"})
     @patch("coordinator_work_orders.capability_report", return_value={
         "configured_adapter_domains": ["software"],
