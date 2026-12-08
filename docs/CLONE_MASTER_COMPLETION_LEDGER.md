@@ -210,3 +210,27 @@ These are real repository work packages discovered while reconstructing the user
 - **Historical exposure is unresolved:** the previous Clone runtime audit did execute the old code. The Clone-to-Master database identity relationship was not proven, because the Clone database target has not been safely verified. If both services shared a database, the old audit may have read global stream metadata and/or appended gated events to Master-bound stream IDs. Do not claim that historical Master-related DB access was impossible. Do not inspect the Master database to investigate; first prove the Clone's own database target from Clone-side configuration metadata without exposing secrets.
 - Until database identity is proven, do not run any Clone DB write, migration, indexing, Matrix update, work-order persistence, or deployment that could execute DB-writing startup paths. Continue offline source review and tests.
 - Updated Clone test acceptance target: 11 Clone-owned agent/tester identities. Master Control and Master-bound Coordination AI remain outside the Clone runtime/test/log roster; this does not mean their modules were activated.
+
+
+## 2026-12-08 — Clone Matrix ownership transfer and language communications integration
+
+### Matrix ownership
+- Render audit confirmed the isolated Clone service is live on its existing PostgreSQL connection and the Master service is suspended. The Clone's startup logs confirm successful PostgreSQL Matrix retrieval and a completed local-library indexing stage.
+- Saved `GREENCO_MATRIX_OWNER=clone` on Clone service `srv-dc9j8jou01pc73a9sa10` and `GREENCO_MATRIX_OWNER=read_only` on suspended Master service `srv-dc83l9tg1s2s738k9cfg`. Both changes were saved without triggering a deployment.
+- Source now requires both the exact Clone service ID and the Clone owner flag for Matrix writes. Non-owner services can read an existing schema but cannot create or mutate Matrix/catalog records.
+- Added durable `knowledge_matrix_ownership` singleton and audit record for transfer. The first successful Clone deployment of the reviewed branch will claim the record and record the previous owner. The new authenticated MCP `clone_matrix_status` tool reads the record back and fails closed unless the Clone owner is verified.
+- Applied owner gates to Matrix schema creation, source registration, document ingestion, local library indexing, research task creation, catalog taxonomy and file registry mutations, external source bootstrap, and the research queue worker.
+- Clone knowledge draw-point smoke is now restricted to the 11 Clone-owned agents. Master Control and Master-bound Coordination AI are not part of the Clone agent or log allowlists.
+- The Render SQL inspection connector cannot access the DB while its external IP allowlist is empty. The allowlist remains closed; no secrets were read and no external SQL write was attempted.
+
+### Writing, language, and communications
+- Consolidated the Clone communications and writing/language work in PR #162. The source contains 36 draft language profiles (29 human locales and 7 technical profiles), a human-readable workflow manual, a complete Matrix-indexable catalog copy, and paged MCP library access.
+- All 11 Clone agents share the human-readable writing and communications contract. The model-assisted writer is consent- and cost-gated; provider configuration and actual model output remain unverified.
+- Optional browser speech input/output remains opt-in and typed messaging remains available. Physical-device speech acceptance is pending.
+- The Clone MCP bridge exposes the authenticated Matrix ownership read-back and retains strict Clone-only document and operating-log allowlists.
+
+### Acceptance state
+- IMPLEMENTED—NOT VERIFIED: owner transfer code, environment owner flags, language library staging, writer interface, and MCP read-back endpoint.
+- VERIFIED: Render environment key names include the owner flag on both services; no deployment was triggered by those environment updates; Clone startup logs previously showed PostgreSQL retrieval and library indexing.
+- BLOCKED pending next deployment: durable owner record read-back, new language-library ingestion, exact-head CI results, MCP round-trip, and physical-device speech test.
+- No deployment, database migration, destructive operation, paid provider usage, or new paid resource was initiated in this work segment.
