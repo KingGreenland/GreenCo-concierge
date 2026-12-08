@@ -41,11 +41,13 @@ def test_reasoning_summary_excludes_prompt_and_private_reasoning():
 
 def test_reasoning_persistence_is_disabled_until_clone_database_is_verified(monkeypatch):
     monkeypatch.delenv("GREENCO_CLONE_REASONING_LOG_ENABLED", raising=False)
-    monkeypatch.setenv("RENDER_SERVICE_ID", coordinator.CLONE_SERVICE_ID)
+    monkeypatch.setenv("RENDER_SERVICE_ID", "")
+    monkeypatch.setenv("GREENCO_CLONE_INTERNAL_MODE", "true")
+    monkeypatch.setenv("GREENCO_CLONE_ID", coordinator.CLONE_SERVICE_ID)
     result = coordinator.persist_reasoning_summary(
         {"goal": "Test", "prompt": "private"}, 
         ai_id="greenco-reasoning-core",
-        service_id=coordinator.CLONE_SERVICE_ID,
+        service_id=coordinator.greenco_runtime_identity.logical_service_id(),
     )
     assert result == {"recorded": False, "reason": "feature_gate_disabled"}
 
