@@ -234,3 +234,8 @@ These are real repository work packages discovered while reconstructing the user
 - PR #139 remains open/unmerged at head `4009065f004503c7d48378057c1e27c969363c2d` (294 commits, 90 changed files). CodeQL and regression are pending; component auto-connect and disposable PostgreSQL acceptance are queued. No passing exact-head CI evidence.
 - PR #139's changed files include `DEVELOPMENT_LOG.md`, a Master-identified log explicitly excluded from this Clone workflow. Do not use or inspect it for Clone status and do not merge the large PR wholesale. Require a Clone-only integration boundary before merge/deploy.
 - Deployment remains blocked on exact-head CI and PR scope review; no deploy or Master operation performed.
+
+### Final exact-head CI check — 2026-12-08
+- PR #159 current head `0dcb5a9e058b708e0299d66775ad8ddedd38cb8f`: CodeQL run `48077936554` queued; security/regression run `48077936595` pending; no completed combined status checks.
+- Operational PR #139 head `4009065f004503c7d48378057c1e27c969363c2d`: CodeQL/regression pending; component auto-connect and disposable PostgreSQL acceptance queued. PR is open/unmerged, 294 commits/90 files, includes the Master-identified `DEVELOPMENT_LOG.md`; do not merge wholesale.
+- No CI pass or deployment acceptance is claimed.
