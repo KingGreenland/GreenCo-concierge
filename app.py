@@ -3505,7 +3505,7 @@ class Handler(BaseHTTPRequestHandler):
                 control = reply.get("clone_control", {}) if is_clone_deployment() else reply.get("master_control", {})
                 coordinator_assignment = {
                     "assigned": False, "status": "not_attempted",
-                    "reason": "Master control consultation is advisory; routing leases are optional."
+                    "reason": "Clone control consultation is advisory; clone-scoped routing remains gated until runtime verification."
                 }
                 if not is_clone_deployment() and control.get("status") not in {"degraded", "not_run"}:
                     try:
@@ -5556,7 +5556,7 @@ def start_internal_test_audit_background():
             "database_accessed": offline_suite.get("safety", {}).get("database_accessed"),
             "matrix_changed": offline_suite.get("safety", {}).get("matrix_changed"),
             "project_code_executed": offline_suite.get("safety", {}).get("project_code_executed"),
-            "gated_control_agents": ["greenco-master-control", "greenco-coordination-ai"],
+            "gated_control_agents": [],\n            "clone_control_agent": "greenco-clone-control",
         }
         report["passed"] = (
             initialized.get("status") in {"initialized", "already_initialized"}
