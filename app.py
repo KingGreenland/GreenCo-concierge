@@ -956,6 +956,68 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 self.json_response(503, {"error": "Clone interface status is temporarily unavailable"})
             return
+        if path == "/api/clone-interface/operating-logs":
+            if not is_clone_deployment():
+                self.json_response(404, {"error": "Clone operating logs are unavailable on this service"})
+                return
+            if not self.clone_interface_authorized():
+                self.json_response(401, {"error": "Clone interface authentication required"})
+                return
+            allowed_systems = {
+                "greenco-concierge-evolution-test",
+                "greenco-program-evolution-ai",
+                "greenco-fix-coding-ai",
+                "greenco-program-creation-ai",
+                "greenco-librarian",
+                "greenco-conversation-ai",
+                "greenco-reasoning-core",
+                "greenco-conversation-blend",
+                "greenco-coordination-ai",
+                "greenco-master-control",
+                "greenco-creator-agent",
+                "greenco-video-evolution-ai",
+                "greenco-integration-deployment-ai",
+                "greenco-system-maintenance",
+                "greenco-knowledge-research-worker",
+            }
+            query = parse_qs(parsed.query)
+            system_id = (query.get("system_id") or [""])[0].strip()
+            try:
+                limit = int((query.get("limit") or ["50"])[0])
+            except (TypeError, ValueError):
+                self.json_response(400, {"error": "limit must be an integer from 1 to 100"})
+                return
+            if not 1 <= limit <= 100:
+                self.json_response(400, {"error": "limit must be from 1 to 100"})
+                return
+            try:
+                if system_id:
+                    if system_id not in allowed_systems:
+                        self.json_response(403, {"error": "Operating log is outside the clone allowlist"})
+                        return
+                    events = operational_log.read_events(system_id, limit=limit)
+                    chain = operational_log.verify_chain(system_id, limit=limit)
+                    self.json_response(200, {
+                        "clone_id": "greenco-concierge-evolution-test",
+                        "master_included": False,
+                        "system_id": system_id,
+                        "events": events,
+                        "chain_verification": chain,
+                    })
+                else:
+                    systems = [
+                        row for row in operational_log.list_systems(limit=500)
+                        if row.get("system_id") in allowed_systems
+                    ]
+                    self.json_response(200, {
+                        "clone_id": "greenco-concierge-evolution-test",
+                        "master_included": False,
+                        "systems": systems,
+                    })
+            except Exception as exc:
+                self.json_response(503, {"error": "Clone operating log retrieval is temporarily unavailable",
+                                         "error_code": type(exc).__name__})
+            return
         if path == "/api/admin/system-components":
             if not self.same_origin_request():
                 self.json_response(403, {"error": "Cross-origin request rejected"})
