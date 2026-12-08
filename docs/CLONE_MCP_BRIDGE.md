@@ -10,6 +10,7 @@ This is a remote MCP Streamable HTTP endpoint for the isolated development clone
 
 - `clone_status` — verify clone identity, capability flags, and Master isolation.
 - `site_inventory` — list the cloned repository's top-level structure and key architecture documents.
+- `read_site_document` — read an allowlisted architecture or website document (`README`, product index, program reconciliation, agent plan, clone interface, acceptance report, or homepage).
 - `concierge_message` — send a bounded development request to the clone and return its response.
 
 ## Security boundaries
