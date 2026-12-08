@@ -79,6 +79,21 @@ def inspect_package(root: str | Path | None = None,
         item for item in knowledge_roots
         if not isinstance(item, str) or not (package_root / item.rstrip("/")).is_dir()
     ]
+    website_assets = manifest.get("website_branch_assets", [])
+    missing_website_assets = [
+        item for item in website_assets
+        if not isinstance(item, str) or not (package_root / item).is_file()
+    ]
+    deployment_adapters = manifest.get("deployment_adapters", [])
+    missing_deployment_adapters = [
+        item for item in deployment_adapters
+        if not isinstance(item, str) or not (package_root / item).is_file()
+    ]
+    legacy_master_modules = manifest.get("legacy_master_compatibility_modules", [])
+    missing_legacy_master_modules = [
+        item for item in legacy_master_modules
+        if not isinstance(item, str) or not (package_root / item).is_file()
+    ]
     identity = _clone_identity_status(env)
     required_keys = ("DATABASE_URL", "GREENCO_CLONE_INTERFACE_TOKEN", "GREENCO_MATRIX_OWNER", "GREENCO_CLONE_MATRIX_ISOLATED", "GREENCO_INTERNAL_PROGRESS_LOG_PATH")
     missing_keys = [key for key in required_keys if not str(env.get(key, "")).strip()]
@@ -93,6 +108,12 @@ def inspect_package(root: str | Path | None = None,
         blockers.append("Required program files are missing: " + ", ".join(missing_files))
     if missing_roots:
         blockers.append("Required knowledge roots are missing: " + ", ".join(missing_roots))
+    if missing_website_assets:
+        blockers.append("Website branch assets are missing: " + ", ".join(missing_website_assets))
+    if missing_deployment_adapters:
+        blockers.append("Deployment adapters are missing: " + ", ".join(missing_deployment_adapters))
+    if missing_legacy_master_modules:
+        blockers.append("Legacy compatibility modules imported by the shared app are missing: " + ", ".join(missing_legacy_master_modules))
     if not identity["recognized"]:
         blockers.append("Runtime is not positively identified as the Clone.")
     if missing_keys:
@@ -118,7 +139,14 @@ def inspect_package(root: str | Path | None = None,
             "missing_files": missing_files,
             "knowledge_roots": knowledge_roots,
             "missing_knowledge_roots": missing_roots,
-            "complete": not missing_files and not missing_roots,
+            "website_branch_assets": website_assets,
+            "missing_website_branch_assets": missing_website_assets,
+            "deployment_adapters": deployment_adapters,
+            "missing_deployment_adapters": missing_deployment_adapters,
+            "legacy_master_compatibility_modules": legacy_master_modules,
+            "missing_legacy_master_compatibility_modules": missing_legacy_master_modules,
+            "repository_checkout_required": bool(manifest.get("repository_checkout_required", True)),
+            "complete": not missing_files and not missing_roots and not missing_website_assets and not missing_deployment_adapters and not missing_legacy_master_modules,
         },
         "runtime_identity": identity,
         "configuration": {
