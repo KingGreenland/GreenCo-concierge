@@ -176,6 +176,7 @@ import ssl
 import sys
 import threading
 import time
+import traceback
 import uuid
 from collections import defaultdict, deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -369,11 +370,18 @@ def _initialize_clone_agent_testers():
                 "overlay_pending": overlay_pending,
             }
         except Exception as exc:
+            error_frames = [
+                {"file": Path(frame.filename).name, "line": frame.lineno, "function": frame.name}
+                for frame in traceback.extract_tb(exc.__traceback__)[-5:]
+            ]
             operational_log.record_error(
                 "greenco-concierge-evolution-test", "agent_tester_initialization",
                 exc, severity="error",
             )
-            return {"status": "failed", "error_code": type(exc).__name__}
+            return {
+                "status": "failed", "error_code": type(exc).__name__,
+                "error_frames": error_frames,
+            }
 
 
 _LAST_AI_STATUS_REPORT_AT = 0
@@ -5569,12 +5577,17 @@ def start_internal_test_audit_background():
         )
         print("GREENCO_CLONE_INTERNAL_TEST_AUDIT: " + json.dumps(report, sort_keys=True), flush=True)
     except Exception as exc:
+        error_frames = [
+            {"file": Path(frame.filename).name, "line": frame.lineno, "function": frame.name}
+            for frame in traceback.extract_tb(exc.__traceback__)[-5:]
+        ]
         operational_log.record_error(
             "greenco-concierge-evolution-test", "internal_test_audit",
             exc, severity="error",
         )
         print("GREENCO_CLONE_INTERNAL_TEST_AUDIT: " + json.dumps({
             "passed": False, "error_code": type(exc).__name__,
+            "error_frames": error_frames,
         }, sort_keys=True), flush=True)
 
 
