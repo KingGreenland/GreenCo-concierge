@@ -1148,12 +1148,30 @@ class Handler(BaseHTTPRequestHandler):
                     "concierge": {
                         "id": "greenco-concierge-evolution-test",
                         "service_id": greenco_runtime_identity.logical_service_id(),
-                        "url": "https://greenco-concierge-evolution-test.onrender.com",
-                        "role": "isolated development clone",
+                        "url": os.environ.get(
+                            "GREENCO_CLONE_PUBLIC_URL",
+                            "https://greenco-concierge-evolution-test.onrender.com",
+                        ).strip(),
+                        "role": "portable Clone Concierge runtime",
                     },
                     "connection": {
                         "database_configured": bool(database.database_url()),
                         "database_verified": False,
+                        "database_isolation_verified": clone_database_isolation_verified(),
+                        "matrix_owner_verified": (
+                            clone_database_isolation_verified()
+                            and os.environ.get("GREENCO_MATRIX_OWNER", "").strip().lower() == "clone"
+                        ),
+                        "progress_storage_scope": (
+                            "persistent_mount"
+                            if os.environ.get("GREENCO_STORAGE_PERSISTENT", "").strip().lower() == "true"
+                            else "container_local"
+                        ),
+                    },
+                    "language_volume": {
+                        "english_source_present": (ROOT / "knowledge" / "languages" / "english-language-volume-1.md").is_file(),
+                        "matrix_indexed": False,
+                        "agent_acknowledgements_verified": False,
                     },
                     "master_concierge_connected": False,
                     "command_endpoint": "/api/clone-interface/command",
