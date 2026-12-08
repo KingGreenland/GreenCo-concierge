@@ -22,6 +22,12 @@ def run_read_only_acceptance(*, owner_approved: bool,
             "database_queries_performed": False, "writes_performed": False,
             "matrix_changed": False,
         }
+    if os.environ.get("GREENCO_CLONE_MATRIX_ISOLATED", "").strip().lower() != "true":
+        return {
+            "status": "blocked", "reason": "clone_database_isolation_not_verified",
+            "database_queries_performed": False, "writes_performed": False,
+            "matrix_changed": False,
+        }
     if not os.environ.get("DATABASE_URL", "").strip():
         return {
             "status": "blocked", "reason": "database_url_not_configured",
