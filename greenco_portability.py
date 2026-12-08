@@ -80,9 +80,10 @@ def inspect_package(root: str | Path | None = None,
         if not isinstance(item, str) or not (package_root / item.rstrip("/")).is_dir()
     ]
     identity = _clone_identity_status(env)
-    required_keys = ("DATABASE_URL", "GREENCO_CLONE_INTERFACE_TOKEN", "GREENCO_MATRIX_OWNER")
+    required_keys = ("DATABASE_URL", "GREENCO_CLONE_INTERFACE_TOKEN", "GREENCO_MATRIX_OWNER", "GREENCO_CLONE_MATRIX_ISOLATED", "GREENCO_INTERNAL_PROGRESS_LOG_PATH")
     missing_keys = [key for key in required_keys if not str(env.get(key, "")).strip()]
     matrix_owner_ready = str(env.get("GREENCO_MATRIX_OWNER", "")).strip().lower() == "clone"
+    database_isolation_declared = str(env.get("GREENCO_CLONE_MATRIX_ISOLATED", "")).strip().lower() == "true"
     progress_path_configured = bool(str(env.get("GREENCO_INTERNAL_PROGRESS_LOG_PATH", "")).strip())
     storage_persistent_declared = str(env.get("GREENCO_STORAGE_PERSISTENT", "")).strip().lower() == "true"
 
@@ -97,6 +98,8 @@ def inspect_package(root: str | Path | None = None,
         blockers.append("Required configuration keys are not configured: " + ", ".join(missing_keys))
     if not matrix_owner_ready:
         blockers.append("GREENCO_MATRIX_OWNER must be set to clone before Matrix writes are enabled.")
+    if not database_isolation_declared:
+        blockers.append("GREENCO_CLONE_MATRIX_ISOLATED must be explicitly true before any Clone database access is enabled.")
     if not progress_path_configured:
         blockers.append("A Clone-owned progress-ledger storage path has not been configured.")
     if not storage_persistent_declared:
@@ -119,6 +122,7 @@ def inspect_package(root: str | Path | None = None,
             "required_keys": list(required_keys),
             "missing_keys": missing_keys,
             "matrix_owner_ready": matrix_owner_ready,
+            "database_isolation_declared": database_isolation_declared,
             "progress_path_configured": progress_path_configured,
             "storage_persistent_declared": storage_persistent_declared,
             "secret_values_returned": False,
