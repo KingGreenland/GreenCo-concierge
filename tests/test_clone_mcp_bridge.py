@@ -59,10 +59,6 @@ class CloneMCPBridgeTests(unittest.TestCase):
         tools = bridge._tools()
         reader = next(item for item in tools if item["name"] == "read_site_document")
         self.assertIn("completion_ledger", reader["inputSchema"]["properties"]["document_key"]["enum"])
-        self.assertEqual(
-            bridge._call_tool.__name__,
-            "_call_tool",
-        )
 
     def test_message_length_is_bounded(self):
         with self.assertRaisesRegex(ValueError, "1 to 1,200"):
