@@ -827,6 +827,27 @@ def run_clone_interface_smoke_test():
             raise RuntimeError("master isolation verification failed")
         if clone_control.get("master_control_invoked") is not False:
             raise RuntimeError("master control isolation verification failed")
+        no_consent_payload = json.dumps({
+            "agent_id": "greenco-librarian",
+            "operation": "draft",
+            "content": "Public sample text.",
+            "data_sensitivity": "public",
+        }).encode("utf-8")
+        no_consent_request = urllib.request.Request(
+            "http://127.0.0.1:%s/api/clone-interface/writing/generate" % port,
+            data=no_consent_payload,
+            headers={
+                "Content-Type": "application/json",
+                "Authorization": "Bearer " + token,
+            },
+            method="POST",
+        )
+        try:
+            urllib.request.urlopen(no_consent_request, timeout=8)
+            raise RuntimeError("writing endpoint accepted a request without explicit provider and cost approval")
+        except urllib.error.HTTPError as exc:
+            if exc.code != 403:
+                raise RuntimeError("unapproved writing request returned HTTP %s instead of 403" % exc.code)
         print("GREENCO_CLONE_INTERFACE_SMOKE_TEST: PASS (widget, status, auth, command, clone identity, master isolation)", flush=True)
     except Exception as exc:
         print("GREENCO_CLONE_INTERFACE_SMOKE_TEST: FAIL (%s)" % type(exc).__name__, flush=True)
