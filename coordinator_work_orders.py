@@ -906,20 +906,80 @@ def build_default_adapters() -> dict[str, Callable[[dict], dict]]:
     def operations_advisory_worker(job: dict) -> dict:
         payload = job.get("payload") if isinstance(job.get("payload"), dict) else {}
         operation = payload.get("operation")
-        if operation not in {"evolution_cycle_advisory_handoff", "evolution_startup_advisory_handoff"}:
+        allowed = {
+            "evolution_cycle_advisory_handoff",
+            "evolution_startup_advisory_handoff",
+            "clone_owner_review_required",
+        }
+        if operation not in allowed:
             raise WorkOrderError("Unsupported operations worker operation.")
+        if operation == "clone_owner_review_required":
+            return {
+                "verified": True,
+                "completion_kind": "clone_owner_review_required",
+                "evidence_ref": "clone-owner-review:" + job["work_order_id"],
+                "owner_identity": "greenco-concierge-evolution-test",
+                "approval_required": True,
+                "authority_granted": False,
+                "execution_performed": False,
+                "next_step": "The human owner reviews and explicitly approves any protected action.",
+            }
         import greenco_evolution_handoff
-        import greenco_master_control
+        import concierge_evolution_coordinator
         packet = payload.get("packet")
         context = greenco_evolution_handoff.concierge_context(packet)
-        management = greenco_master_control.review_evolution_handoff(packet)
+        observations = context.get("observations") or []
+        class_by_category = {
+            "security": "security_conflict",
+            "verification": "verification_gap",
+            "test": "verification_gap",
+            "integration": "integration_gap",
+            "connectivity": "integration_gap",
+            "duplicate": "duplicate_work",
+            "continuity": "operational_gap",
+            "runtime": "operational_gap",
+            "registry": "operational_gap",
+            "knowledge": "verification_gap",
+            "research": "verification_gap",
+        }
+        items = []
+        for index, observation in enumerate(observations[:50]):
+            if not isinstance(observation, dict):
+                continue
+            category = str(observation.get("category") or "implementation").lower()
+            severity = str(observation.get("severity") or "medium").lower()
+            score = {"critical": 5, "high": 4, "medium": 3, "low": 2, "info": 1}.get(severity, 3)
+            stable = str(context.get("packet_id") or "packet")[:12]
+            items.append({
+                "id": "EV-" + stable + "-" + str(index + 1),
+                "class": next((kind for prefix, kind in class_by_category.items()
+                               if prefix in category), "implementation_gap"),
+                "stage": "discovered",
+                "title": str(observation.get("title") or "Evolution observation")[:180],
+                "detail": str(observation.get("detail") or "Review the attached evidence.")[:1200],
+                "impact": score,
+                "urgency": score,
+                "confidence": 3,
+                "effort": 2,
+            })
+        if not items:
+            items = [{
+                "id": "EV-" + str(context.get("packet_id") or "startup")[:16],
+                "class": "operational_gap",
+                "stage": "discovered",
+                "title": "Evolution startup advisory intake",
+                "detail": "Review the Clone Concierge startup curriculum, baseline assessment, and system-monitor summary.",
+                "impact": 3, "urgency": 3, "confidence": 3, "effort": 2,
+            }]
+        assessment = concierge_evolution_coordinator.assess_discrepancies({"items": items})
         return {
             "verified": True,
-            "completion_kind": "master_directed_evolution_specialist_routing",
-            "evidence_ref": "evolution-advisory-intake:" + job["work_order_id"],
+            "completion_kind": "clone_owned_evolution_triage",
+            "evidence_ref": "clone-evolution-advisory-intake:" + job["work_order_id"],
             "concierge_context": context,
-            "master_directives": management,
-            "next_step": "Coordinator processes bounded specialist work orders issued by Master Control.",
+            "clone_assessment": assessment,
+            "owner_identity": "greenco-concierge-evolution-test",
+            "next_step": "Clone coordinator reviews ranked work packages and uses existing approval-gated work orders; protected actions remain human-authorized.",
             "authority_granted": False,
             "execution_performed": False,
         }
