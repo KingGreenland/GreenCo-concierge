@@ -548,6 +548,59 @@ def decorate_clone_interface_result(result):
         }
     return result
 
+def run_clone_interface_smoke_test():
+    """Exercise auth, HTTP routing, response identity, and master isolation locally."""
+    import urllib.error
+    import urllib.request
+
+    port = int(os.environ.get("PORT", "10000"))
+    base = "http://127.0.0.1:%s/api/clone-interface/command" % port
+    payload = json.dumps({
+        "message": "hello",
+        "conversation": [],
+        "current_path": "/",
+    }).encode("utf-8")
+    try:
+        unauthorized = urllib.request.Request(
+            base, data=payload,
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            urllib.request.urlopen(unauthorized, timeout=8)
+            raise RuntimeError("unauthorized request unexpectedly succeeded")
+        except urllib.error.HTTPError as exc:
+            if exc.code != 401:
+                raise RuntimeError("unauthorized request returned HTTP %s" % exc.code)
+
+        token = os.environ.get("GREENCO_CLONE_INTERFACE_TOKEN", "").strip()
+        if not token:
+            raise RuntimeError("clone interface token is not configured")
+        authorized = urllib.request.Request(
+            base, data=payload,
+            headers={
+                "Content-Type": "application/json",
+                "Authorization": "Bearer " + token,
+            },
+            method="POST",
+        )
+        with urllib.request.urlopen(authorized, timeout=12) as response:
+            result = json.loads(response.read(200000).decode("utf-8"))
+        identity = result.get("concierge_interface") or {}
+        clone_control = result.get("clone_control") or {}
+        if identity.get("interface_id") != "greenco-clone-interface.v1":
+            raise RuntimeError("interface identity verification failed")
+        if identity.get("concierge_id") != "greenco-concierge-evolution-test":
+            raise RuntimeError("concierge identity verification failed")
+        if identity.get("master_concierge_connected") is not False:
+            raise RuntimeError("master isolation verification failed")
+        if clone_control.get("master_control_invoked") is not False:
+            raise RuntimeError("master control isolation verification failed")
+        print("GREENCO_CLONE_INTERFACE_SMOKE_TEST: PASS (auth, command, clone identity, master isolation)", flush=True)
+    except Exception as exc:
+        print("GREENCO_CLONE_INTERFACE_SMOKE_TEST: FAIL (%s)" % type(exc).__name__, flush=True)
+
+
 
 ROOT = Path(__file__).resolve().parent
 RATE_WINDOW_SECONDS = 600
@@ -5093,6 +5146,12 @@ if __name__ == "__main__":
         else:
             print("GreenCo component auto-connect controller: " + json.dumps(component_autoconnect.start_background_recovery()), flush=True)
         register_runtime_ai_status()
+        if is_clone_deployment():
+            threading.Thread(
+                target=run_clone_interface_smoke_test,
+                name="greenco-clone-interface-smoke-test",
+                daemon=True,
+            ).start()
         try:
             import greenco_ai_registry
             _presence_service_id = os.environ.get("RENDER_SERVICE_ID") or os.environ.get("RENDER_SERVICE_NAME") or "greenco-local"
