@@ -1121,3 +1121,13 @@ The owner has asked that the three separately started projects be tracked as **I
 
 - Opened draft PR #141 to the active clone development line (`fix/librarian-retrieval-observability-and-gap-gating`). It is intentionally unmerged pending CI evidence and inventory review.
 - Draft PR: https://github.com/KingGreenland/GreenCo-concierge/pull/141
+
+
+## 2026-12-08 — English Language Volume 1 staged on active Clone development line
+
+- Ported the GreenCo-authored English Language Volume 1 from the language foundation branch into the active Clone/Librarian development line so the current Knowledge Matrix catalog can discover it under `knowledge/` without replacing the newer Matrix implementation.
+- Added the companion source/provenance manifest and dedicated volume operations log.
+- The active Matrix catalog scans supported Markdown, text, reStructuredText, YAML, and JSON files recursively under `knowledge/`, registers each internal repository file with a SHA-256 digest, and chunks it for shared retrieval. This establishes the code path for this volume to be cataloged on the next approved Clone bootstrap/deploy.
+- The file is staged, not yet live-indexed. Runtime indexing is deliberately not triggered until Clone database isolation is proven. Render currently exposes one PostgreSQL instance and the hosted SQL connector is blocked by the empty IP allowlist.
+- Webster 1913 remains a separately identified external candidate, not downloaded or ingested. External ingestion remains disabled pending source admission and isolation checks.
+- No live database, Matrix records, Render settings, secret, or deployment was changed.
