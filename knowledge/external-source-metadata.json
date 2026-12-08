@@ -1436,6 +1436,152 @@
         "rights_review": "pending",
         "purpose": "official subject reference"
       }
+    },
+    {
+      "canonical_url": "https://www.ecma-international.org/publications-and-standards/standards/ecma-262/",
+      "title": "ECMAScript Language Specification",
+      "publisher": "Ecma International",
+      "source_type": "official_standard",
+      "authority_level": "standards",
+      "jurisdiction_code": "GLOBAL",
+      "version_label": "accessed-2026-12-08",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "software_engineering",
+        "web_design"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-08",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "official language and software-language reference pointer"
+      }
+    },
+    {
+      "canonical_url": "https://www.w3.org/TR/CSS/",
+      "title": "CSS Snapshot",
+      "publisher": "World Wide Web Consortium (W3C)",
+      "source_type": "official_standard",
+      "authority_level": "standards",
+      "jurisdiction_code": "GLOBAL",
+      "version_label": "accessed-2026-12-08",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "web_design",
+        "software_engineering"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-08",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "official language and software-language reference pointer"
+      }
+    },
+    {
+      "canonical_url": "https://www.rfc-editor.org/rfc/rfc8259.html",
+      "title": "The JavaScript Object Notation (JSON) Data Interchange Format",
+      "publisher": "Internet Engineering Task Force (IETF)",
+      "source_type": "official_standard",
+      "authority_level": "standards",
+      "jurisdiction_code": "GLOBAL",
+      "version_label": "accessed-2026-12-08",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "software_engineering",
+        "records_cataloging"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-08",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "official language and software-language reference pointer"
+      }
+    },
+    {
+      "canonical_url": "https://www.unicode.org/versions/latest/",
+      "title": "The Unicode Standard",
+      "publisher": "Unicode Consortium",
+      "source_type": "official_standard",
+      "authority_level": "standards",
+      "jurisdiction_code": "GLOBAL",
+      "version_label": "accessed-2026-12-08",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "writing_communication",
+        "web_design"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-08",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "official language and software-language reference pointer"
+      }
+    },
+    {
+      "canonical_url": "https://cldr.unicode.org/",
+      "title": "Unicode Common Locale Data Repository",
+      "publisher": "Unicode Consortium",
+      "source_type": "official_documentation",
+      "authority_level": "official_documentation",
+      "jurisdiction_code": "GLOBAL",
+      "version_label": "accessed-2026-12-08",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "writing_communication",
+        "web_design"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-08",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "official language and software-language reference pointer"
+      }
+    },
+    {
+      "canonical_url": "https://www.rfc-editor.org/rfc/rfc5646.html",
+      "title": "Tags for Identifying Languages",
+      "publisher": "Internet Engineering Task Force (IETF)",
+      "source_type": "official_standard",
+      "authority_level": "standards",
+      "jurisdiction_code": "GLOBAL",
+      "version_label": "accessed-2026-12-08",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "writing_communication"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-08",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "official language and software-language reference pointer"
+      }
+    },
+    {
+      "canonical_url": "https://www.w3.org/International/",
+      "title": "W3C Internationalization Activity",
+      "publisher": "World Wide Web Consortium (W3C)",
+      "source_type": "official_documentation",
+      "authority_level": "official_guidance",
+      "jurisdiction_code": "GLOBAL",
+      "version_label": "accessed-2026-12-08",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "writing_communication",
+        "web_design"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-08",
+        "content_stored": false,
+        "rights_review": "pending",
+        "purpose": "official language and software-language reference pointer"
+      }
     }
   ]
 }
