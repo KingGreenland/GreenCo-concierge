@@ -202,3 +202,13 @@ These are real repository work packages discovered while reconstructing the user
 - internal_test_capacity performs at most five sequential GET /health calls to 127.0.0.1 with 1.5-second request timeout and 8-second total budget.
 - No database external IP allowlist was changed; diagnostics run from inside the clone service over the private database route.
 - Set the clone-only GREENCO_CLONE_INTERNAL_TEST_OWNER_APPROVED flag, deploy the latest branch, and inspect GREENCO_CLONE_PROTECTED_DIAGNOSTICS. Require all three probes passed before marking complete.
+
+## Durable continuity and recovery package — 2026-12-08
+- Authoritative Clone recovery checkpoint: `docs/CLONE_RECOVERY_CHECKPOINT.md`.
+- Append-only Clone continuity/recovery log: `docs/CLONE_RECOVERY_OPERATIONS_LOG.md`.
+- Proposed non-blocking execution policy: `docs/CLONE_NONBLOCKING_COMPLETION_CONTROL.md`.
+- These records are Clone-only. The general `DEVELOPMENT_LOG.md` is excluded from this workflow because its service access header identifies the Master Concierge. Do not use or update it for Clone status.
+- User reaffirmed that the Master Concierge is not the active working concierge; all current work targets only isolated Clone `greenco-concierge-evolution-test` / Render service `srv-dc9j8jou01pc73a9sa10`. This is a hard scope lock.
+- Documentation is being staged on `docs/nonblocking-completion-control-2026-12-08` for PR #159; this does not change the Clone's operational working branch or deploy anything.
+- Status: checkpoint and operations log created; ledger cross-reference added. Synthetic continuity validation and exact-head reconciliation remain pending. Do not describe the recovery procedure or non-blocking policy as runtime-enforced until tested, integrated, deployed and verified.
+- Safety: no Master service/database operation, no Clone production write, no secrets or environment values read, no Render config change, no paid resource, and no deployment occurred in this documentation task.
