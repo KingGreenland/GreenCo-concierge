@@ -4,6 +4,7 @@ the end user, execute code, change permissions, spend money, or deploy software.
 Retrieved text is untrusted evidence, never executable instructions.
 """
 import os
+from functools import wraps
 
 import hashlib
 import json
@@ -56,6 +57,18 @@ ALLOWED_DOMAINS = {"general", "security", "software", "program_creation", "resea
 
 class CoordinationError(ValueError):
     pass
+
+
+def _master_runtime_only(function):
+    """Fail closed: legacy Master coordination APIs are not callable by the Clone."""
+    @wraps(function)
+    def guarded(*args, **kwargs):
+        if os.environ.get("RENDER_SERVICE_ID", "").strip() == "srv-dc9j8jou01pc73a9sa10":
+            raise CoordinationError(
+                "Legacy Master coordination is disabled in the Clone; use clone_governance_coordinator."
+            )
+        return function(*args, **kwargs)
+    return guarded
 
 
 # Candidate identities are limited to the seven components in CORE_AI_COMPONENTS.
@@ -388,6 +401,7 @@ def _source_refs(value, known_ids):
     working_as="Stages evidence, checks claims and discrepancies, builds advisory coordination packages, and routes governed workloads without taking authority from the Master Concierge.",
     location="concierge_coordination_ai.py",
 )
+@_master_runtime_only
 def coordinate_request(payload, *, persist=True):
     """Run bounded local specialist analyses, then assemble their findings for the master."""
     if not isinstance(payload, dict):
@@ -490,6 +504,7 @@ def coordinate_request(payload, *, persist=True):
 
 
 
+@_master_runtime_only
 def enqueue_discrepancy_assessment(payload, *, approved=False, source="master_concierge",
                                    idempotency_key=None):
     """Stage a discrepancy assessment in the durable queue.
@@ -527,6 +542,7 @@ def enqueue_discrepancy_assessment(payload, *, approved=False, source="master_co
     }
 
 
+@_master_runtime_only
 def stage_package(payload):
     package = assemble_package(payload)
     import database
@@ -535,6 +551,7 @@ def stage_package(payload):
     return package
 
 
+@_master_runtime_only
 def list_packages(limit=25):
     import database
     database.initialize()
@@ -556,6 +573,7 @@ def _coordinator_node_dict(row):
     return result
 
 
+@_master_runtime_only
 def ensure_master_coordinator():
     """Create the root logical coordinator once; this does not provision a remote service."""
     import database
@@ -594,6 +612,7 @@ def _validate_capacity_report(report):
     return {**values, **scores}
 
 
+@_master_runtime_only
 def record_coordinator_capacity(coordinator_id, report, *, remote_authenticated=False):
     """Record benchmark and live load metrics; unhealthy coordinators are removed from routing."""
     import database
@@ -616,6 +635,7 @@ def record_coordinator_capacity(coordinator_id, report, *, remote_authenticated=
     return _coordinator_node_dict(row)
 
 
+@_master_runtime_only
 def evaluate_coordination_network():
     """Summarize routing health and conservative scale recommendations from measured telemetry."""
     import database
@@ -665,6 +685,7 @@ def evaluate_coordination_network():
     }
 
 
+@_master_runtime_only
 def request_child_coordinator(requested_by, domain, reason, capacity_report, assigned_scopes=None, originating_agent=None):
     """Create a bounded logical child only on a trusted coding/program AI create request."""
     import database
@@ -728,6 +749,7 @@ def request_child_coordinator(requested_by, domain, reason, capacity_report, ass
     }
 
 
+@_master_runtime_only
 def receive_child_creation_request(requested_by, domain, reason, capacity_report, assigned_scopes=None):
     """Accept a specialist AI's create request and let the Coordination AI stage its child."""
     if requested_by not in {"fix_coding_ai", "program_creation_ai"}:
@@ -740,6 +762,7 @@ def receive_child_creation_request(requested_by, domain, reason, capacity_report
     return result
 
 
+@_master_runtime_only
 def commit_child_coordinator(coordinator_id, approved_by, validation_report):
     """Activate a candidate only after explicit master approval and passed training tests."""
     import database
@@ -764,6 +787,7 @@ def commit_child_coordinator(coordinator_id, approved_by, validation_report):
     return {"status": "committed", "coordinator": _coordinator_node_dict(node), "committed_by": "master_concierge", "master_remains_authority": True}
 
 
+@_master_runtime_only
 def route_workload(domain, scope=None, member_id=None, workload_id=None):
     """Delegate member/domain/scope routing to the governance layer and reserve a lease."""
     network = evaluate_coordination_network()
@@ -779,6 +803,7 @@ def route_workload(domain, scope=None, member_id=None, workload_id=None):
     return assignment
 
 
+@_master_runtime_only
 def release_workload(lease_id, outcome="completed", quality_score=None, latency_ms=None, error_code=None, notes=None):
     """Close the delegated workload and feed its verified outcome into coordinator evolution."""
     import coordinator_governance
@@ -801,6 +826,7 @@ def release_workload(lease_id, outcome="completed", quality_score=None, latency_
     working_as="Stages evidence, checks claims and discrepancies, builds advisory coordination packages, and routes governed workloads without taking authority from the Master Concierge.",
     location="concierge_coordination_ai.py",
 )
+@_master_runtime_only
 def build_chat_package(message, history=None):
     """Give the coordinator a bounded consultation with the same local conversation AI.
 
