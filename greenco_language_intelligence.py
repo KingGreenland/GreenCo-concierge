@@ -222,6 +222,44 @@ class LanguageService:
                 "required_capabilities": list(agent.required_capabilities),
                 "installed_languages": dict(agent.installed)}
 
+    def get_package(self, language_id: str, version: str = "1.0.0") -> dict:
+        """Return a read-only copy of a language package for agent reference."""
+        pkg = self.repo.packages.get((language_id, version))
+        if pkg is None:
+            raise LanguageServiceError("Unknown language package.")
+        return json.loads(json.dumps({
+            "language_id": pkg.language_id,
+            "version": pkg.version,
+            "kind": pkg.kind,
+            "display_name": pkg.display_name,
+            "specification": pkg.specification,
+            "examples": pkg.examples,
+            "conformance_tests": pkg.conformance_tests,
+            "provenance": pkg.provenance,
+            "rights_status": pkg.rights_status,
+            "compatibility": pkg.compatibility,
+            "state": pkg.state,
+            "content_hash": pkg.content_hash,
+        }, ensure_ascii=False))
+
+    def agent_language_context(self, agent_id: str, language_id: str = "en-us",
+                               version: str = "1.0.0") -> dict:
+        """Give a registered Clone agent read access without implying package rollout."""
+        agent_id = _safe_id(agent_id, "agent_id")
+        agent = self.repo.agents.get(agent_id)
+        if agent is None:
+            raise LanguageServiceError("Agent is not registered in the Clone language registry.")
+        package = self.get_package(language_id, version)
+        return {
+            "agent_id": agent_id,
+            "role": agent.role,
+            "language_package": package,
+            "read_access": True,
+            "delivery_state": "shared_registry_reference_not_installed",
+            "agent_installation_verified": False,
+            "matrix_persistence_verified": False,
+        }
+
     def package_status(self, language_id: str, version: str) -> dict:
         pkg = self.repo.packages.get((language_id, version))
         if pkg is None:
@@ -303,3 +341,58 @@ def register_builtin_language_catalog(service: LanguageService, catalog_path: st
         "rollouts_started": 0,
         "storage_mode": "in_memory_unless_durable_repository_injected",
     }
+
+
+
+_CLONE_LANGUAGE_SERVICE: LanguageService | None = None
+_CLONE_LANGUAGE_CATALOG_STATUS: dict | None = None
+
+
+def get_clone_language_service(*, reset: bool = False) -> LanguageService:
+    """Load the repository-owned language catalog and all Clone agents in memory.
+
+    This is a local shared registry only. It does not release packages, start
+    rollouts, write to PostgreSQL, or claim Matrix persistence.
+    """
+    global _CLONE_LANGUAGE_SERVICE, _CLONE_LANGUAGE_CATALOG_STATUS
+    if reset or _CLONE_LANGUAGE_SERVICE is None:
+        repository = InMemoryLanguageRepository()
+        service = LanguageService(repository)
+        catalog_status = register_builtin_language_catalog(service)
+        from greenco_agent_communication import CLONE_AGENT_IDS, CAPABILITIES
+        for agent_id in sorted(CLONE_AGENT_IDS):
+            service.register_agent(
+                agent_id,
+                role=agent_id,
+                required_capabilities=sorted(CAPABILITIES),
+            )
+        _CLONE_LANGUAGE_SERVICE = service
+        _CLONE_LANGUAGE_CATALOG_STATUS = catalog_status
+    return _CLONE_LANGUAGE_SERVICE
+
+
+def clone_language_catalog_status() -> dict:
+    """Return truthful in-memory language and agent readiness counts."""
+    service = get_clone_language_service()
+    packages = list(service.repo.packages.values())
+    human_count = sum(package.kind == "human" for package in packages)
+    technical_count = sum(package.kind != "human" for package in packages)
+    released_count = sum(package.state == "released" for package in packages)
+    rollout_count = len(service.repo.rollouts)
+    return {
+        **(_CLONE_LANGUAGE_CATALOG_STATUS or {}),
+        "packages_loaded_in_memory": len(packages),
+        "human_language_profiles": human_count,
+        "technical_language_profiles": technical_count,
+        "clone_agents_registered": len(service.repo.agents),
+        "released_packages": released_count,
+        "rollouts_started": rollout_count,
+        "storage_mode": "in_memory",
+        "matrix_persistence_verified": False,
+    }
+
+
+def get_agent_language_context(agent_id: str, language_id: str = "en-us",
+                               version: str = "1.0.0") -> dict:
+    """Shared language reference entry point for any allow-listed Clone agent."""
+    return get_clone_language_service().agent_language_context(agent_id, language_id, version)
