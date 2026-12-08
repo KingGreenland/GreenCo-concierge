@@ -1131,3 +1131,9 @@ The owner has asked that the three separately started projects be tracked as **I
 - The file is staged, not yet live-indexed. Runtime indexing is deliberately not triggered until Clone database isolation is proven. Render currently exposes one PostgreSQL instance and the hosted SQL connector is blocked by the empty IP allowlist.
 - Webster 1913 remains a separately identified external candidate, not downloaded or ingested. External ingestion remains disabled pending source admission and isolation checks.
 - No live database, Matrix records, Render settings, secret, or deployment was changed.
+
+
+### 2026-12-08 — English volume acceptance tests added
+
+- Added `tests/test_english_language_volume.py` to verify the volume, provenance manifest, and operations log are staged under the shared `knowledge/` tree; the instructional text contains reading, grammar, spelling, punctuation, vocabulary, evidence, and definition foundations; and the manifest explicitly remains not live-indexed.
+- Marked PR #150 ready for exact-head CI. This static acceptance test does not claim live PostgreSQL indexing or per-agent retrieval.
