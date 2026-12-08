@@ -72,3 +72,13 @@ A source file or package existing in the repository is not proof that agents hav
 - Latest language feature branch head: `f41db352b989b91fb699b86ba736d9b6adf16aea`.
 - The catalog's structural invariants were rechecked after the correction. These are source-level checks only; the Python unit test suite has not been executed in a runner.
 - PR #160 security/regression and CodeQL checks remain queued at the latest check. Do not merge or deploy until those exact-head checks complete successfully.
+
+
+### Operational writing playbook — 2026-12-08
+
+- Added `knowledge/languages/writing-and-language-workflows.md`, a human-readable playbook covering drafting, editing, rewriting, summarization, explanation, translation, localization, research synthesis, technical/business documents, correspondence, agent handoffs, and memory notes.
+- The playbook defines intake interpretation, preservation rules, document structures, quality review, human-readable reporting, and a clear boundary between reference instructions and actual model capability.
+- Added the playbook to the language-library README index.
+- The Clone communication contract already defines eleven Clone-owned agent IDs and plain-language writing capabilities. It provides readable operating notes, auditable reasoning summaries (conclusion/evidence/assumptions/confidence/unresolved/next step), and task handoffs. It explicitly excludes private chain-of-thought and rejects code-fenced content in memory/report fields.
+- These are committed source and knowledge assets. They are not yet installed into the running service, indexed in the live Matrix, or acknowledged by the eleven agents. No database writes or deployment were performed.
+- Latest feature branch head after playbook/index updates: `95dcca8542cd1055e9a88d26ab05a2a8eb3198f0`.
