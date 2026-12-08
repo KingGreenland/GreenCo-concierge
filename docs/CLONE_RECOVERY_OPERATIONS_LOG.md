@@ -21,3 +21,11 @@ Append-only log for continuity, interruption recovery, and handoff events in the
 - Latest checkpoint now records this handoff state and pending run IDs.
 
 - Follow-up exact-head query for checkpoint commit `f99a9da548235fdddcf4466e35363dee5faacc2c` returned no pull-request workflow runs. The earlier pending run IDs apply to commit `0db31c608ab111db09135a28886749ad625efd58`, not the latest checkpoint commit. Exact-head CI remains unverified.
+
+## 2026-12-08 — Synthetic non-blocking policy walkthrough
+- Added `docs/CLONE_NONBLOCKING_CONTROL_VALIDATION.md` with four design-level scenarios: blocked DB prerequisite while offline work continues; failed agent isolation while healthy work continues; bounded exact-SHA CI timeout handling; and ChatGPT context interruption/resume.
+- All four walkthroughs passed against the written policy. This is not executable coordinator testing, runtime integration, or deployment acceptance.
+- Reconciled PR #159: open, unmerged, head `bc9d7144047dac286d60ddee3f12b1e06d9ab731`; CodeQL run `48075523000` and security/regression run `48075523287` were pending. No CI pass claimed.
+- Revalidated Clone Render identity: `greenco-concierge-evolution-test`, service `srv-dc9j8jou01pc73a9sa10`, operational branch `fix/librarian-retrieval-observability-and-gap-gating`.
+- Latest listed live Clone deployment: `dep-dcbnngc9v7es73bv2m60`, commit `3191a9f61a5015090359d7814e07685e148710ef`. Ledger source changes newer than this live commit remain unverified in runtime.
+- No runtime, database, secrets, Render configuration, routing, allowlist, or deployment changes made. Master Concierge and its database were not accessed.
