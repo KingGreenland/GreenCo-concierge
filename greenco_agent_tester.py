@@ -116,14 +116,17 @@ class AgentTester:
             self._state = READY
         operational_log.record_event(self.ai_id, "tester.set_ready")
 
-    def run(self, context: Mapping[str, Any] | None = None) -> dict[str, Any]:
-        # Any agent test cycle also reconciles stale overlays across the local agent pool.
-        from greenco_system_maintenance import synchronize_registered_testers
-        synchronization = synchronize_registered_testers()
-        own_sync = next(
-            (row for row in synchronization if row.get("ai_id") == self.ai_id),
-            None,
-        )
+    def run(self, context: Mapping[str, Any] | None = None, *,
+            synchronize: bool = True) -> dict[str, Any]:
+        # Interactive single-agent runs reconcile by default; batch audits synchronize once up front.
+        own_sync = None
+        if synchronize:
+            from greenco_system_maintenance import synchronize_registered_testers
+            synchronization = synchronize_registered_testers()
+            own_sync = next(
+                (row for row in synchronization if row.get("ai_id") == self.ai_id),
+                None,
+            )
         operational_log.record_event(
             self.ai_id, "agent_test.requested",
             metadata={"profile": self.profile, "overlay_version": self.overlay_version},
