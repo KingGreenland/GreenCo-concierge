@@ -1137,3 +1137,9 @@ The owner has asked that the three separately started projects be tracked as **I
 
 - Added offline tests for JSON-RPC `initialize`, `tools/list`, `tools/call`, and HTTPS enforcement, in addition to the redirect and short-token tests.
 - These tests verify the protocol handler and tool discovery without requiring the live bearer token or sending a network request. They do not replace the required authenticated live MCP client handshake.
+
+
+### 2026-12-08 — MCP bridge hardening ready for exact-head CI
+
+- Marked PR #154 ready for validation after adding offline JSON-RPC initialize/list/call and transport/token tests.
+- Live authenticated MCP handshake remains blocked on a ChatGPT custom MCP connection; no bearer token was read or used in this conversation.
