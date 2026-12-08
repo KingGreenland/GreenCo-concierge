@@ -59,3 +59,5 @@ The bridge exposes three clone-only tools for oversight:
 - `run_clone_offline_tests` runs the static/synthetic source suite and synthetic recovery drill.
 
 The two run tools are bounded, offline-only operations. They do not perform network scans, database probes, project-code execution, deployment, publication, or production mutation. They write test results to the relevant clone operating-log streams. All three endpoints require HTTPS plus the clone bearer token, verify clone mode, and explicitly exclude the Master Concierge.
+
+The additional `run_clone_protected_diagnostics` tool is separately owner-gated. It performs only two read-only PostgreSQL SELECT statements against the clone database, one TCP connection to the exact private host/port parsed from the clone's DATABASE_URL (no payload), and five loopback GET requests to the clone's `/health` endpoint. It refuses to run unless the clone-specific owner-approval environment flag is enabled. It performs no DDL/DML, network scanning, public-IP connection, project-code execution, or production access.
