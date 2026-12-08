@@ -289,5 +289,39 @@ class CloneMCPBridgeTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "not yet verified"):
                 bridge._call_tool("clone_matrix_status", {})
 
+
+    def test_clone_matrix_ownership_claim_is_explicit_and_idempotent(self):
+        payload = {
+            "clone_id": bridge.CLONE_ID,
+            "service_id": bridge.CLONE_SERVICE_ID,
+            "master_concierge_connected": False,
+            "owner_verified": True,
+            "matrix": {"ownership": {
+                "owner_service_id": bridge.CLONE_SERVICE_ID,
+                "owner_id": bridge.CLONE_ID,
+            }},
+        }
+        with patch.object(bridge, "_request", side_effect=[GOOD_STATUS, payload]) as request:
+            result = bridge._call_tool("claim_clone_matrix_ownership", {})
+        self.assertTrue(result["structuredContent"]["owner_verified"])
+        self.assertEqual(request.call_args_list[1].args[0], "/api/clone-interface/matrix/claim")
+        self.assertEqual(request.call_args_list[1].args[1], "POST")
+        self.assertEqual(request.call_args_list[1].args[2], {})
+
+    def test_clone_matrix_ownership_claim_rejects_master_owner(self):
+        payload = {
+            "clone_id": bridge.CLONE_ID,
+            "service_id": bridge.CLONE_SERVICE_ID,
+            "master_concierge_connected": False,
+            "owner_verified": False,
+            "matrix": {"ownership": {
+                "owner_service_id": "srv-dc83l9tg1s2s738k9cfg",
+                "owner_id": "greenco-master-control",
+            }},
+        }
+        with patch.object(bridge, "_request", side_effect=[GOOD_STATUS, payload]):
+            with self.assertRaisesRegex(RuntimeError, "claim was not accepted"):
+                bridge._call_tool("claim_clone_matrix_ownership", {})
+
 if __name__ == "__main__":
     unittest.main()
