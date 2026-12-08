@@ -577,8 +577,19 @@ def register_runtime_ai_status():
 
 
 def report_deployment_health():
-    """Persist a throttled positive health observation and return write status."""
+    """Persist health only after Clone database isolation; otherwise use the local ledger."""
     global _LAST_AI_STATUS_REPORT_AT, _LAST_AI_STATUS_REPORT_SUCCESS
+    if is_clone_deployment() and not clone_database_isolation_verified():
+        try:
+            import greenco_internal_progress
+            greenco_internal_progress.record_event(
+                "greenco-concierge-evolution-test", "runtime.health_observed",
+                metadata={"registry_write_deferred": True, "reason": "database_isolation_not_verified"},
+            )
+        except Exception:
+            pass
+        _LAST_AI_STATUS_REPORT_SUCCESS = False
+        return False
     now = time.time()
     if now - _LAST_AI_STATUS_REPORT_AT < 60:
         return _LAST_AI_STATUS_REPORT_SUCCESS is True
@@ -666,8 +677,16 @@ def report_master_concierge_activity(operational_state, current_location, curren
 
 
 def is_clone_deployment():
-    """True only inside the isolated evolution-test Render service."""
+    """True only inside the portable Clone Concierge runtime; Master identity overrides flags."""
     return greenco_runtime_identity.is_clone_runtime()
+
+
+def clone_database_isolation_verified():
+    """Database access is blocked until the owner explicitly verifies Clone isolation."""
+    return (
+        is_clone_deployment()
+        and os.environ.get("GREENCO_CLONE_MATRIX_ISOLATED", "").strip().lower() == "true"
+    )
 
 
 def report_clone_concierge_activity(operational_state, current_location, current_activity, evidence):
@@ -5796,8 +5815,18 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def start_internal_test_audit_background():
-    """Run offline source, per-agent tester, and synthetic recovery acceptance only."""
+    """Run registry-backed acceptance only after the Clone database boundary is verified."""
     if not is_clone_deployment():
+        return
+    if not clone_database_isolation_verified():
+        try:
+            import greenco_internal_progress
+            greenco_internal_progress.record_event(
+                "greenco-concierge-evolution-test", "testing.deferred",
+                metadata={"reason": "database_isolation_not_verified", "suite": "registry_backed_agent_audit"},
+            )
+        except Exception:
+            pass
         return
     try:
         initialized = _initialize_clone_agent_testers()
@@ -6048,6 +6077,11 @@ def run_protected_clone_diagnostics():
     """Run owner-approved, bounded read-only DB/network and loopback capacity checks."""
     if not is_clone_deployment():
         return {"status": "blocked", "reason": "not_clone"}
+    if not clone_database_isolation_verified():
+        blocked = {"status": "blocked", "reason": "clone_database_isolation_not_verified",
+                   "database_queries_performed": False, "writes_performed": False}
+        print("GREENCO_CLONE_PROTECTED_DIAGNOSTICS: " + json.dumps(blocked, sort_keys=True), flush=True)
+        return blocked
     if os.environ.get("GREENCO_CLONE_INTERNAL_TEST_OWNER_APPROVED", "").strip().lower() != "true":
         blocked = {"status": "blocked", "reason": "owner_approval_flag_not_set"}
         print("GREENCO_CLONE_PROTECTED_DIAGNOSTICS: " + json.dumps(blocked, sort_keys=True), flush=True)
@@ -6147,7 +6181,9 @@ def start_knowledge_background_tasks():
 
 
 def start_evolver_connection_diagnostic_background():
-    """Run the explicit read-only connection diagnostic after the dev listener is bound."""
+    """Run the read-only Evolver diagnostic only after isolation and owner approval."""
+    if not clone_database_isolation_verified() or os.environ.get("GREENCO_CLONE_INTERNAL_TEST_OWNER_APPROVED", "").strip().lower() != "true":
+        return
     print("GreenCo Evolver connection diagnostic starting (development-only, read-only).", flush=True)
     try:
         result = program_evolution_ai.run_connection_diagnostic()
@@ -6166,7 +6202,17 @@ def start_evolver_connection_diagnostic_background():
 
 
 def start_program_evolution_ai_background():
-    """Initialize the opt-in development Evolver without blocking HTTP port binding."""
+    """Initialize the Evolver only after Clone database isolation is verified."""
+    if not clone_database_isolation_verified():
+        try:
+            import greenco_internal_progress
+            greenco_internal_progress.record_event(
+                "greenco-program-evolution-ai", "agent.start_deferred",
+                metadata={"reason": "database_isolation_not_verified"},
+            )
+        except Exception:
+            pass
+        return
     try:
         evolution_start = program_evolution_ai.start()
         operational_log.record_event(
