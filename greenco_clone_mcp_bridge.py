@@ -71,6 +71,9 @@ def _tools():
         {"name": "clone_status", "description": "Read the isolated GreenCo clone status, capabilities, database verification state, and Master isolation flag.",
          "annotations": {"readOnlyHint": True, "openWorldHint": False},
          "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False}},
+        {"name": "agent_communication_capabilities", "description": "Read the Clone-only writing, language, and human-readable reporting contract for all 11 Clone agents. Reports the current persistence and validation state; it does not claim model fluency.",
+         "annotations": {"readOnlyHint": True, "openWorldHint": False},
+         "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False}},
         {"name": "operating_log_inventory", "description": "List only the isolated clone's allowlisted per-agent and per-system operating-log streams; Master streams are excluded.",
          "annotations": {"readOnlyHint": True, "openWorldHint": False},
          "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False}},
@@ -110,7 +113,7 @@ def _tools():
          "inputSchema": {"type": "object", "properties": {
              "document_key": {"type": "string", "enum": [
                  "readme", "product_index", "program_reconciliation", "agent_platform_plan",
-                 "clone_interface", "virtual_acceptance", "homepage", "master_build_blueprint", "tonight_workload", "completion_ledger"
+                 "clone_interface", "virtual_acceptance", "homepage", "master_build_blueprint", "tonight_workload", "completion_ledger", "writing_language_workflows"
              ]}
          }, "required": ["document_key"], "additionalProperties": False}},
     ]
@@ -126,6 +129,17 @@ def _call_tool(name, args):
         if status.get("master_concierge_connected") is not False:
             raise RuntimeError("Master isolation verification failed")
         return _json_result(status)
+    if name == "agent_communication_capabilities":
+        status = _request("/api/clone-interface/status")
+        if status.get("concierge", {}).get("id") != CLONE_ID or status.get("concierge", {}).get("service_id") != CLONE_SERVICE_ID or status.get("master_concierge_connected") is not False:
+            raise RuntimeError("Clone identity or isolation check failed")
+        capabilities = _request("/api/clone-interface/communication/capabilities")
+        agents = capabilities.get("agents", [])
+        if capabilities.get("scope") != "clone_owned_agents_only" or len(agents) != 11:
+            raise RuntimeError("Clone communication roster verification failed")
+        if any(item.get("agent_id") in {"greenco-master-control", "greenco-coordination-ai"} for item in agents):
+            raise RuntimeError("Master-bound identity found in Clone communication roster")
+        return _json_result(capabilities)
     if name == "operating_log_inventory":
         status = _request("/api/clone-interface/status")
         if status.get("concierge", {}).get("id") != CLONE_ID or status.get("concierge", {}).get("service_id") != CLONE_SERVICE_ID or status.get("master_concierge_connected") is not False:
@@ -224,6 +238,7 @@ def _call_tool(name, args):
             "master_build_blueprint": "docs/MASTER_CAPABILITY_BUILD_BLUEPRINT.md",
             "tonight_workload": "docs/TONIGHT_CONTROLLED_WORKLOAD.md",
             "completion_ledger": "docs/CLONE_MASTER_COMPLETION_LEDGER.md",
+            "writing_language_workflows": "knowledge/languages/writing-and-language-workflows.md",
         }
         if key not in approved:
             raise ValueError("Document key is not allowlisted")
@@ -261,7 +276,7 @@ def handle(handler):
         if method == "initialize":
             result = {"protocolVersion": PROTOCOL_VERSION,
                       "capabilities": {"tools": {"listChanged": False}},
-                      "instructions": "Use this server only for the isolated GreenCo development clone. First call clone_status and verify master_concierge_connected=false. Use site_inventory to map the cloned website and its architecture documents. Use operating_log_inventory and read_operating_log to inspect only the 11 Clone agent streams plus the two Clone support streams. Master Control and Master-bound Coordination AI are not in this server's allowlist. Use clone_internal_test_status, run_clone_agent_tests, and run_clone_offline_tests for offline checks. Use run_clone_protected_diagnostics only for the owner's bounded read-only database/private-network/loopback checks. Use concierge_message for bounded development collaboration. Never route to the Master Concierge; spending and production deployment remain disabled.",
+                      "instructions": "Use this server only for the isolated GreenCo development clone. First call clone_status and verify master_concierge_connected=false. Use site_inventory to map the cloned website and its architecture documents. Use operating_log_inventory and read_operating_log to inspect only the 11 Clone agent streams plus the two Clone support streams. Master Control and Master-bound Coordination AI are not in this server's allowlist. Use agent_communication_capabilities to inspect the 11-agent writing/language contract. Use read_site_document with writing_language_workflows to read the human-readable operating standard. Use clone_internal_test_status, run_clone_agent_tests, and run_clone_offline_tests for offline checks. Use run_clone_protected_diagnostics only for the owner's bounded read-only database/private-network/loopback checks. Use concierge_message for bounded development collaboration. Never route to the Master Concierge; spending and production deployment remain disabled.",
                       "serverInfo": {"name": "greenco-clone-concierge", "version": "1.0.0"}}
         elif method == "notifications/initialized":
             handler.json_response(202, {})
