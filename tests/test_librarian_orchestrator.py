@@ -67,13 +67,20 @@ class LibrarianOrchestratorTests(unittest.TestCase):
         self.assertEqual(result["knowledge_state"], "drawn")
         submit.assert_not_called()
 
+    def test_completion_draw_defaults_to_clone_identity(self):
+        with patch.object(librarian, "complete_task_knowledge_check", return_value={"knowledge_check_passed": True}) as check:
+            adapter = librarian.build_worker_adapter()
+            result = adapter({"work_order_id": "clone-draw", "payload": {"operation": "completion_draw", "task": "verify clone knowledge"}})
+        self.assertTrue(result["verified"])
+        check.assert_called_once_with("greenco-concierge-evolution-test", "verify clone knowledge", jurisdiction_code=None)
+
     def test_completion_check_does_not_claim_business_task_completion(self):
         with patch.object(librarian, "draw_for_task", return_value={
             "result_count": 1, "retrieval_mode": "postgres_full_text",
             "results": [{"title": "Guide", "source": "https://example.org", "source_id": "s", "chunk_id": "c"}],
             "gap_request": None,
         }):
-            result = librarian.complete_task_knowledge_check("greenco-master-concierge", "task")
+            result = librarian.complete_task_knowledge_check("greenco-concierge-evolution-test", "task")
         self.assertTrue(result["knowledge_check_passed"])
         self.assertIn("not proof", result["note"])
 
