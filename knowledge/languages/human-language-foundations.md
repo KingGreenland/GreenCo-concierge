@@ -40,3 +40,8 @@ Locale affects date/time formatting, decimal separators, currency display, measu
 ## Speech and transcription
 
 Speech recognition output is a draft transcription. The user must be able to review and edit it before sending. A transcript does not establish speaker identity, consent, or authorization. Speech output is optional and must never replace the visible text response.
+
+
+## Initial locale coverage (draft)
+
+The Clone catalog contains draft localization profiles for English (US and UK), Arabic, Bengali, Chinese (Simplified and Traditional), Dutch, French, German, Greek, Hebrew, Hindi, Indonesian, Italian, Japanese, Korean, Persian, Polish, Portuguese (Brazil and Portugal), Russian, Spanish (Spain and Mexico), Swahili, Thai, Turkish, Ukrainian, Urdu, and Vietnamese. These profiles document locale, writing system, directionality, preservation rules, and acceptance criteria. Greeting examples are illustrative and require native-speaker review. A profile is not evidence of fluency, model capability, or a released agent installation. Do not promote a profile until conformance, security, rights, and human-review gates pass.
