@@ -2208,6 +2208,13 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlparse(self.path).path.rstrip("/")
+        if path == "/mcp":
+            if not is_clone_deployment():
+                self.json_response(404, {"error": "Clone MCP bridge is unavailable on this service"})
+                return
+            import greenco_clone_mcp_bridge
+            greenco_clone_mcp_bridge.handle(self)
+            return
         if is_clone_deployment() and (path.startswith("/api/admin/coordination/") or path.startswith("/api/coordination/remote/")):
             self.json_response(404, {"error": "Master-only coordinator endpoints are disabled in the isolated clone"})
             return
