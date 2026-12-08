@@ -1143,3 +1143,14 @@ The owner has asked that the three separately started projects be tracked as **I
 - Expanded the startup binding beyond AI specialists: the Concierge now attaches the shared interface to every already-loaded GreenCo Python module located directly in the repository root, covering loaded network, database, governance, monitoring, and agent modules without importing additional modules or triggering new module side effects. The specialist loader continues to attach it to later-loaded agent modules. Added a bootstrap regression test for this binding.
 - Added `internal_test_access` to the AI registry capability list for agents that report active availability (`available`, `busy`, or `degraded`). Unknown/inactive catalog entries are not advertised as active users. Added unit coverage for both cases so the coordinator can recognize which active agents have the shared test interface.
 - Registry follow-through: availability transitions now add the shared testing capability when an agent becomes available/busy/degraded and remove it when marked offline/restricted. This keeps coordinator capability discovery synchronized with live registry state rather than only with initial self-registration.
+
+
+## 2026-12-08 — Close source-inventory classification gaps
+
+- Added explicit source-domain mappings for the 31 specialist/support modules previously reported as unclassified by the Clone recovery audit.
+- Updated source inventory discovery to prefer explicit ownership mappings while retaining registered component and conservative keyword classification for other files.
+- Updated the coverage-domain summary to include domains represented in the discovered source inventory.
+- Added a regression test asserting every explicit override points to a real source file and that no discovered Python source module remains unclassified.
+- Commits: source classification `d640df115c56e20da024ae3bc376c42cb00772be`; regression test `b9101f9b505818db9d295e73d87ff41716e89b23`.
+- Static source update and GitHub file readback are complete. Exact-head GitHub Actions and runtime recovery-state verification are still pending; do not claim the classification regression test passed until CI runs.
+- No deployment, database access, network probe, secret access, permission change, or production action was performed.
