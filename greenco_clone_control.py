@@ -118,19 +118,31 @@ def coordinate_request(payload: dict, *, persist: bool = True) -> dict:
 
     import concierge_evolution_coordinator
     assessment = concierge_evolution_coordinator.assess_discrepancies({"items": items})
+    fingerprint = hashlib.sha256(
+        json.dumps(items, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
+    package = {
+        "kind": "greenco_clone_concierge_intelligence_package",
+        "package_id": "clone-assessment-" + fingerprint[:20],
+        "owner_identity": OWNER_AI_ID,
+        "objective": objective.strip(),
+        "scope": "clone_discrepancy_assessment",
+        "advisory_assessment": assessment,
+        "source_ids": ["CLONE-REQUEST"],
+        "authority_granted": False,
+        "execution_performed": False,
+        "integrity_sha256": fingerprint,
+    }
     if not persist:
         return {
             "status": "assessed",
-            "package": assessment,
+            "package": package,
             "persisted": False,
             "owner_identity": OWNER_AI_ID,
             "authority_granted": False,
         }
 
     import coordinator_work_orders
-    fingerprint = hashlib.sha256(
-        json.dumps(items, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
-    ).hexdigest()
     order = coordinator_work_orders.enqueue_work_order(
         source="administrator",
         domain="operations",
