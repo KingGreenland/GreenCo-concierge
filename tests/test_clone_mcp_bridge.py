@@ -236,6 +236,11 @@ class CloneMCPBridgeTests(unittest.TestCase):
                     "technical_writing_style_guide", "language_acceptance_tests"):
             self.assertIn(key, allowed)
 
+    def test_master_specific_documents_are_not_allowlisted(self):
+        tool = next(item for item in bridge._tools() if item["name"] == "read_site_document")
+        allowed = set(tool["inputSchema"]["properties"]["document_key"]["enum"])
+        self.assertFalse({"master_build_blueprint", "tonight_workload", "completion_ledger"} & allowed)
+
 
 if __name__ == "__main__":
     unittest.main()
