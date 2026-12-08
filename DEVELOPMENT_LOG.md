@@ -1132,3 +1132,10 @@ The owner has asked that the three separately started projects be tracked as **I
 - Reused the same Clone operating-log ID allowlist for the app and command gateway so the two surfaces do not drift.
 - Added this integration branch to the push regression workflow. CI and live Clone round-trip are still pending; no claim of test success or deployment is made.
 - No Render environment variable, secret, database schema, live Matrix data, production service, or paid resource was changed.
+
+
+### 2026-12-08 — CI validation trigger and duplicate branch reconciliation
+
+- Marked PR #148 ready for validation after confirming it is cleanly mergeable against the active Clone development branch and that its app changes preserve all existing Clone routes.
+- Closed superseded PR #147 because its older app.py snapshot conflicts with the current active branch and would risk replacing newer Clone operating-log and internal-testing features. Its intended allowlisted functionality is represented by this additive integration PR.
+- Regression validation is now expected from the PR synchronize event; no tests are marked passed until GitHub Actions reports a successful run.
