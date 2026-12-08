@@ -47,3 +47,11 @@ Append-only log for continuity, interruption recovery, and handoff events in the
 - No deployment was triggered. Current blockers are exact-head CI completion and broad-PR scope separation/review.
 
 - Final exact-head recheck: PR #159 open/unmerged at `0dcb5a9e058b708e0299d66775ad8ddedd38cb8f`; CodeQL `48077936554` queued, regression `48077936595` pending, no completed combined statuses. PR #139 remains open/unmerged at `4009065f004503c7d48378057c1e27c969363c2d`; CodeQL/regression pending and component/PostgreSQL acceptance queued. No CI pass claimed.
+
+## 2026-12-08 — Critical Clone boundary correction
+- Opened PR #160: https://github.com/KingGreenland/GreenCo-concierge/pull/160 (head `66e3a6f4c40ddbf8fff81aec24211c9848e18b33`, base Clone operational branch). It removes Master Control and Master-bound Coordination AI from Clone agent/test/log allowlists, filters tests to 11 Clone-owned roles, and replaces global operating-log enumeration with per-ID reads.
+- Found prior Clone audit code called global `operational_log.list_systems()` and could append `agent.gated` events to the two Master-bound control streams. Earlier Clone runtime audit logs show the old audit ran. Since Clone DB identity is still unverified, historical exposure is unresolved; if the services shared a DB, those operations may have touched Master-related records. Do not claim historical isolation is proven.
+- No Master service/database was directly queried by this recovery work. No DB query/write, secret read, deployment, or Render config change was performed.
+- Clone Render metadata only: service `srv-dc9j8jou01pc73a9sa10`, free plan, autoDeploy disabled, operational branch `fix/librarian-retrieval-observability-and-gap-gating`, health check `/health`. Environment variable names include `DATABASE_URL`, but values/target were not read.
+- Exact-head PR #160 checks were queued: regression run `48080300675`; CodeQL run `48080300780`. No CI pass claimed.
+- Next gates: finish exact-head CI; independently prove Clone DB target without reading Master DB or exposing credentials; only then consider Clone DB writes and deployment. Build a separate Clone operator console rather than reuse Master-inclusive `owner-console.html`.
