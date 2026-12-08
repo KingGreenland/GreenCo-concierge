@@ -192,3 +192,13 @@ These are real repository work packages discovered while reconstructing the user
 - Clone MCP now offers clone_internal_test_status, run_clone_agent_tests, and run_clone_offline_tests, each protected by HTTPS, strict clone bearer auth, clone identity verification, and Master isolation.
 - Master Control and Coordination AI remain disabled in runtime because their current code still contains Master Concierge routing/approval assumptions. They have independent test profiles and gated log streams; they are not counted as active agents until those assumptions are refactored.
 - Monthly maintenance script is present but not scheduled as a paid Render cron; no additional recurring cost has been authorized.
+
+| G-027 | Protected network, database, and local-capacity diagnostics | IMPLEMENTED IN CLONE SOURCE—OWNER FLAG/DEPLOY/EXECUTION PENDING | Added strict owner-gated probes: read-only PostgreSQL SELECT checks for AI registry, operational logs, and Librarian tables; one TCP connect to the exact private DATABASE_URL host/port with no payload; and five loopback GET /health checks with bounded timeouts/CPU/RSS. No scan, public target, DDL/DML, external payload, or production access. Read-only DB connection forces transaction read-only with statement/lock timeouts. Startup runs only when GREENCO_CLONE_INTERNAL_TEST_OWNER_APPROVED=true; clone MCP exposes a separate protected-diagnostics tool. |
+
+### Protected diagnostic implementation
+- Added database.read_only_connection() using psycopg with connect_timeout=5, default_transaction_read_only=on, statement_timeout=3000ms, lock_timeout=1000ms, and SET TRANSACTION READ ONLY.
+- internal_test_database checks greenco_operational_events, greenco_ai_registry, knowledge_documents, knowledge_chunks, knowledge_access_audit, and knowledge_catalog_nodes with SELECT only.
+- internal_test_network permits one connect only to the exact DATABASE_URL hostname/port after DNS resolves to a private non-loopback IP; no payload is sent.
+- internal_test_capacity performs at most five sequential GET /health calls to 127.0.0.1 with 1.5-second request timeout and 8-second total budget.
+- No database external IP allowlist was changed; diagnostics run from inside the clone service over the private database route.
+- Set the clone-only GREENCO_CLONE_INTERNAL_TEST_OWNER_APPROVED flag, deploy the latest branch, and inspect GREENCO_CLONE_PROTECTED_DIAGNOSTICS. Require all three probes passed before marking complete.
