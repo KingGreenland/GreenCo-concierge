@@ -117,3 +117,13 @@ A source file or package existing in the repository is not proof that agents hav
 - This adds a real model-backed writing path to the program source, but does not establish that provider credentials are configured on Render or that any model call has been made. No provider request or charge was made in this work.
 - Model-backed writing remains conditional on owner-configured provider credentials, the owner-controlled `MODEL_USAGE_ENABLED` setting, and explicit per-request approval. The current Render environment key inventory did not show `OPENAI_API_KEY` or `OPENAI_MODEL`; linked environment-group values are not visible through the available metadata, so provider readiness remains unverified.
 - The Clone chat's ordinary default path remains local and typed; the new writer is an explicit separate capability. No automatic external processing, data retention, or silent fallback to a paid model occurs.
+
+
+### Bounded language-library access via Clone MCP — 2026-12-08
+
+- Added `read_language_catalog` to the Clone MCP bridge. It returns up to 10 records per request, supports separate human-locale and technical-language groups, preserves the draft-only lifecycle status, and explicitly reports that runtime fluency is not proven.
+- Added approved read-only document keys for human-language foundations, programming-language foundations, the technical-writing style guide, and the language acceptance-test catalog.
+- Added regression tests for the 29 human-locale total, 7 technical profiles, bounded pagination, draft-only status, and the new document allowlist.
+- This makes the full source library available to the Clone's MCP interface in small, controlled reads. It is not a substitute for indexing those assets into the durable Matrix.
+- Language library access remains source-backed until the Clone Matrix write boundary is verified and the librarian performs a bounded index with read-back verification.
+- New commits: `1b01cda408168888fba870b97bcf5a95843af44a` (paged library MCP tool) and `913125bb4a6c5f5b253e53bad6a3a83012198ee2` (catalog paging and document tests).
