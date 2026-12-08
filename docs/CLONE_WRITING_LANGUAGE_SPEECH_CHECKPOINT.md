@@ -82,3 +82,15 @@ A source file or package existing in the repository is not proof that agents hav
 - The Clone communication contract already defines eleven Clone-owned agent IDs and plain-language writing capabilities. It provides readable operating notes, auditable reasoning summaries (conclusion/evidence/assumptions/confidence/unresolved/next step), and task handoffs. It explicitly excludes private chain-of-thought and rejects code-fenced content in memory/report fields.
 - These are committed source and knowledge assets. They are not yet installed into the running service, indexed in the live Matrix, or acknowledged by the eleven agents. No database writes or deployment were performed.
 - Latest feature branch head after playbook/index updates: `95dcca8542cd1055e9a88d26ab05a2a8eb3198f0`.
+
+
+### Concierge communications bridge integration — 2026-12-08
+
+- Extended the authenticated Clone MCP bridge with a read-only `agent_communication_capabilities` tool. It verifies the Clone service identity and `master_concierge_connected=false` before retrieving the 11-agent communication contract.
+- Added an allowlisted document key for `knowledge/languages/writing-and-language-workflows.md`, so the concierge interface can retrieve the actual human-readable operating playbook rather than relying on code-only status reports.
+- Corrected the bridge operating-log allowlist: the Master Control and Master-bound Coordination AI identities are excluded. The allowed 13 streams are the 11 Clone agent streams plus the two Clone support streams. The agent tester count is 11, not 13.
+- Added regression tests for Master-stream rejection, allowlist schema, 11-agent communication capability retrieval, and access to the writing/language playbook. The bridge test file now contains 20 test methods.
+- Source commits on this feature branch: `2854ef6967a36fd6b7de6aec422d566dcefc9238` (MCP log isolation), `b0bc121025978a941cf087836c02bcabf7498c6a` (MCP isolation tests), `fc23ec399129614332f4abb53ae5cf3fece020eb` (communication capability and playbook tools), and `6d1b01d899a9a9f610548a44316351773bf1164c` (bridge tests).
+- This is source-level integration only. The feature branch is not deployed; Render still serves the older operational branch with auto-deploy disabled. Exact-head CI has not yet been demonstrated as passing, and these unit tests have not been run locally in this session.
+- The Clone Matrix still uses the existing shared, unscoped knowledge-table names. Render exposes one Postgres resource and does not expose the secret `DATABASE_URL` target through the available metadata. Therefore durable Matrix writes, schema changes, indexing, and package rollout remain blocked; do not mistake the new MCP reader or source files for durable Matrix installation.
+- Next completion gate: prove the Clone database boundary without querying the Master service or database; then add a Clone-only durable registry and append-only memory/log write path, run exact-head regression and CodeQL checks, deploy only the Clone branch, and verify saved records by reading them back.
