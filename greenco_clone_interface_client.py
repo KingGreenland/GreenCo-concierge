@@ -35,9 +35,10 @@ class CloneConciergeClient:
         self.base_url = (base_url or os.environ.get("GREENCO_CLONE_CONCIERGE_URL") or DEFAULT_BASE_URL).rstrip("/")
         self.token = token or os.environ.get("GREENCO_CLONE_INTERFACE_TOKEN", "").strip()
         self.timeout = max(5, min(int(timeout), 60))
-        host = (urlparse(self.base_url).hostname or "").lower()
-        if host != "greenco-concierge-evolution-test.onrender.com":
-            raise ValueError("Clone client refuses non-clone hosts; Master Concierge fallback is disabled.")
+        parsed_base = urlparse(self.base_url)
+        host = (parsed_base.hostname or "").lower()
+        if parsed_base.scheme != "https" or host != "greenco-concierge-evolution-test.onrender.com":
+            raise ValueError("Clone client requires HTTPS to the exact clone host; Master Concierge fallback is disabled.")
         if not self.token:
             raise ValueError("GREENCO_CLONE_INTERFACE_TOKEN is required for non-browser clients.")
 
@@ -89,7 +90,8 @@ class CloneConciergeClient:
             raise CloneInterfaceError("Response identity does not match the isolated clone.")
         if concierge.get("service_id") != "srv-dc9j8jou01pc73a9sa10":
             raise CloneInterfaceError("Response service ID does not match the isolated clone.")
-        if (urlparse(concierge.get("url", "")).hostname or "").lower() != "greenco-concierge-evolution-test.onrender.com":
+        response_url = urlparse(concierge.get("url", ""))
+        if response_url.scheme != "https" or (response_url.hostname or "").lower() != "greenco-concierge-evolution-test.onrender.com":
             raise CloneInterfaceError("Response URL does not match the isolated clone.")
         if data.get("master_concierge_connected") is not False:
             raise CloneInterfaceError("Clone isolation check failed; request stopped.")
