@@ -12,6 +12,7 @@ class KnowledgeMatrixUnitTests(unittest.TestCase):
             "GREENCO_CLONE_INTERNAL_MODE": "true",
             "GREENCO_CLONE_ID": matrix.greenco_runtime_identity.CLONE_CONCIERGE_ID,
             "GREENCO_MATRIX_OWNER": "clone",
+            "GREENCO_CLONE_MATRIX_ISOLATED": "true",
         })
         self.clone_env.start()
 
@@ -25,6 +26,7 @@ class KnowledgeMatrixUnitTests(unittest.TestCase):
             "GREENCO_CLONE_INTERNAL_MODE": "true",
             "GREENCO_CLONE_ID": matrix.greenco_runtime_identity.CLONE_CONCIERGE_ID,
             "GREENCO_MATRIX_OWNER": "clone",
+            "GREENCO_CLONE_MATRIX_ISOLATED": "true",
         }):
             self.assertFalse(matrix.is_matrix_owner_runtime())
             with self.assertRaises(matrix.KnowledgeMatrixError):
