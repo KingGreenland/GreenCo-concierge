@@ -1453,6 +1453,7 @@ class ConciergeHTTPTests(unittest.TestCase):
             export_status, export_headers, export_body = self.get("/api/clone-interface/internal-progress?mode=export")
         self.assertEqual(export_status, 200)
         self.assertIn("application/x-ndjson", export_headers.get("Content-Type", ""))
+        self.assertEqual(export_headers.get("Cache-Control"), "no-store")
         self.assertIn(b"agent.progress_reported", export_body)
     def test_remote_coordinator_report_requires_https_and_verified_signature(self):
         coordinator_id = "11111111-1111-4111-8111-111111111111"
