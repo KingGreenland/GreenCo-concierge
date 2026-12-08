@@ -166,6 +166,24 @@ class CloneMCPBridgeTests(unittest.TestCase):
         tool = next(item for item in bridge._tools() if item["name"] == "read_site_document")
         self.assertIn("writing_language_workflows", tool["inputSchema"]["properties"]["document_key"]["enum"])
 
+    def test_language_context_tool_uses_protected_clone_api(self):
+        sample = {"agent_id": "greenco-librarian", "read_access": True,
+                  "language_package": {"language_id": "en-us", "state": "draft"}}
+        with patch.object(bridge, "_request", side_effect=[GOOD_STATUS, sample]) as request:
+            result = bridge._call_tool("read_agent_language_context", {"agent_id": "greenco-librarian"})
+        self.assertEqual(result["structuredContent"], sample)
+        self.assertIn("/api/clone-interface/communication/language-context?", request.call_args_list[1].args[0])
+
+    def test_english_volume_tool_uses_bounded_clone_api(self):
+        sample = {"agent_id": "greenco-librarian", "section": "Purpose",
+                  "content": "Shared readable English baseline", "truncated": False}
+        with patch.object(bridge, "_request", side_effect=[GOOD_STATUS, sample]) as request:
+            result = bridge._call_tool("read_english_volume_section", {
+                "agent_id": "greenco-librarian", "section": "Purpose", "max_chars": 1000,
+            })
+        self.assertEqual(result["structuredContent"], sample)
+        self.assertIn("max_chars=1000", request.call_args_list[1].args[0])
+
     def test_generate_agent_writing_requires_both_explicit_approvals(self):
         with patch.object(bridge, "_request") as request:
             with self.assertRaises(PermissionError):
