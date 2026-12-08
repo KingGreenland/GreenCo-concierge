@@ -39,6 +39,7 @@ The feature branches have divergent ancestry relative to the Clone configured br
 
 ## Open items — do not mark complete prematurely
 - [ ] Confirm this ledger branch's automated tests pass, including migrated-host identity and Master override tests.
+- [~] Added a machine-readable portability manifest, read-only package audit and owner-protected `/api/clone-interface/portability` endpoint; automated endpoint and package-audit tests are pending.
 - [~] Implemented an HTTPS + Clone-bearer-token protected in-program summary/events/verify/export API at `/api/clone-interface/internal-progress`; route and runtime acceptance tests are still pending.
 - [ ] Confirm persistent storage for the ledger or establish a verified owner-controlled export before host migration.
 - [ ] Complete a repository-wide scan for remaining provider/service-ID assumptions in all Clone agents and workers before moving hosts.
