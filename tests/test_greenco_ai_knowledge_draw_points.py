@@ -7,14 +7,13 @@ import greenco_ai_knowledge_draw_points as draw
 
 
 class AgentKnowledgeDrawPointTests(unittest.TestCase):
-    def test_all_thirteen_clone_agents_have_distinct_draw_points(self):
+    def test_all_twelve_clone_agents_have_distinct_draw_points(self):
         expected = {
             "greenco-concierge-evolution-test",
             "greenco-conversation-ai",
             "greenco-reasoning-core",
             "greenco-conversation-blend",
-            "greenco-coordination-ai",
-            "greenco-master-control",
+            "greenco-clone-control",
             "greenco-program-evolution-ai",
             "greenco-fix-coding-ai",
             "greenco-program-creation-ai",
