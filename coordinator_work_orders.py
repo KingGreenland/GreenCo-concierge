@@ -615,9 +615,11 @@ class PostgresWorkOrderStore:
         return [dict(row) for row in rows]
 
     def recent_evolution_handoffs(self, limit: int = 5) -> list[dict]:
-        """Return bounded Evolver handoff evidence and any completed Master determinations."""
+        """Return bounded clone-owned Evolver handoff evidence and advisory assessments."""
         if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 20:
             raise WorkOrderError("limit must be between 1 and 20.")
+        scope = current_service_scope()
+        scope_filter = scope if scope in {"clone", "master"} else None
         with database.connection() as conn:
             rows = conn.execute("""
                 SELECT work_order_id::text AS work_order_id, status,
