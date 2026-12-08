@@ -100,6 +100,9 @@ if (__name__ == "__main__"
         and _clone_bootstrap_os.environ.get("GREENCO_CLONE_PROXY_CHILD") == "1"):
     from http.server import BaseHTTPRequestHandler as _CloneStartupBaseHandler, ThreadingHTTPServer as _CloneStartupHTTPServer
     from pathlib import Path as _CloneStartupPath
+    import faulthandler as _clone_faulthandler
+    _clone_faulthandler.enable()
+    _clone_faulthandler.dump_traceback_later(45, repeat=True)
 
     class _CloneStartupHandler(_CloneStartupBaseHandler):
         def _send(self, status, content_type, body, head_only=False):
@@ -5132,6 +5135,7 @@ if __name__ == "__main__":
     # Render health checks can reach /health while optional startup tasks run.
     port = int(os.environ.get("PORT", "10000"))
     if is_clone_deployment() and _CLONE_CHILD_SERVER is not None:
+        _clone_faulthandler.cancel_dump_traceback_later()
         server = _CLONE_CHILD_SERVER
         server.RequestHandlerClass = Handler
         print("GreenCo clone application routes are now active on port %s" % port, flush=True)
