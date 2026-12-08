@@ -953,6 +953,7 @@ def build_default_adapters() -> dict[str, Callable[[dict], dict]]:
             "evolution_cycle_advisory_handoff",
             "evolution_startup_advisory_handoff",
             "clone_owner_review_required",
+            "clone_discrepancy_assessment",
         }
         if operation not in allowed:
             raise WorkOrderError("Unsupported operations worker operation.")
@@ -969,6 +970,19 @@ def build_default_adapters() -> dict[str, Callable[[dict], dict]]:
             }
         import greenco_evolution_handoff
         import concierge_evolution_coordinator
+        if operation == "clone_discrepancy_assessment":
+            assessment = concierge_evolution_coordinator.assess_discrepancies({
+                "items": payload.get("items")
+            })
+            return {
+                "verified": True,
+                "completion_kind": "clone_owned_discrepancy_assessment",
+                "evidence_ref": "clone-control-assessment:" + job["work_order_id"],
+                "clone_assessment": assessment,
+                "owner_identity": "greenco-concierge-evolution-test",
+                "authority_granted": False,
+                "execution_performed": False,
+            }
         packet = payload.get("packet")
         context = greenco_evolution_handoff.concierge_context(packet)
         observations = context.get("observations") or []
