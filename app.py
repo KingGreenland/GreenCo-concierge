@@ -1,8 +1,17 @@
 # Clone-only early listener: bind Render's public port before loading the full runtime.
 # The child hosts the complete application on loopback; this parent only proxies HTTP.
 import os as _clone_bootstrap_os
+_clone_bootstrap_service_id = _clone_bootstrap_os.environ.get("RENDER_SERVICE_ID", "").strip()
+_clone_bootstrap_is_clone = (
+    _clone_bootstrap_greenco_runtime_identity.is_clone_runtime()
+    or (
+        _clone_bootstrap_service_id != "srv-dc83l9tg1s2s738k9cfg"
+        and _clone_bootstrap_os.environ.get("GREENCO_CLONE_INTERNAL_MODE", "").strip().lower() == "true"
+        and _clone_bootstrap_os.environ.get("GREENCO_CLONE_ID", "").strip() == "greenco-concierge-evolution-test"
+    )
+)
 if (__name__ == "__main__"
-        and _clone_bootstrap_os.environ.get("RENDER_SERVICE_ID", "").strip() == "srv-dc9j8jou01pc73a9sa10"
+        and _clone_bootstrap_is_clone
         and _clone_bootstrap_os.environ.get("GREENCO_CLONE_PROXY_CHILD") != "1"):
     import http.client as _clone_http_client
     import subprocess as _clone_subprocess
@@ -96,7 +105,7 @@ import asyncio
 _CLONE_CHILD_SERVER = None
 _CLONE_CHILD_SERVER_THREAD = None
 if (__name__ == "__main__"
-        and _clone_bootstrap_os.environ.get("RENDER_SERVICE_ID", "").strip() == "srv-dc9j8jou01pc73a9sa10"
+        and _clone_bootstrap_is_clone
         and _clone_bootstrap_os.environ.get("GREENCO_CLONE_PROXY_CHILD") == "1"):
     from http.server import BaseHTTPRequestHandler as _CloneStartupBaseHandler, ThreadingHTTPServer as _CloneStartupHTTPServer
     from pathlib import Path as _CloneStartupPath
@@ -184,6 +193,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 import database
+import greenco_runtime_identity
 import greenco_operational_log as operational_log
 import component_autoconnect
 import email_validation
@@ -404,7 +414,7 @@ _AUTO_START_DECISION = coordinator_auto_start.evaluate_auto_start(
 )
 _COORDINATOR_WORKER_FLAG = (
     "GREENCO_CLONE_COORDINATOR_WORKER_ENABLED"
-    if os.environ.get("RENDER_SERVICE_ID", "").strip() == "srv-dc9j8jou01pc73a9sa10"
+    if greenco_runtime_identity.is_clone_runtime()
     else "GREENCO_COORDINATOR_WORKER_ENABLED"
 )
 if (_AUTO_START_DECISION["enabled"]
@@ -662,7 +672,7 @@ def report_master_concierge_activity(operational_state, current_location, curren
 
 def is_clone_deployment():
     """True only inside the isolated evolution-test Render service."""
-    return os.environ.get("RENDER_SERVICE_ID", "").strip() == "srv-dc9j8jou01pc73a9sa10"
+    return greenco_runtime_identity.is_clone_runtime()
 
 
 def report_clone_concierge_activity(operational_state, current_location, current_activity, evidence):
@@ -706,7 +716,7 @@ def decorate_clone_interface_result(result):
         result["concierge_interface"] = {
             "interface_id": "greenco-clone-interface.v1",
             "concierge_id": "greenco-concierge-evolution-test",
-            "service_id": "srv-dc9j8jou01pc73a9sa10",
+            "service_id": greenco_runtime_identity.logical_service_id(),
             "master_concierge_connected": False,
         }
     return result
