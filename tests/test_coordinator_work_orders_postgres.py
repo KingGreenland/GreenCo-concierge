@@ -29,6 +29,7 @@ class CoordinatorWorkOrdersPostgresTests(unittest.TestCase):
             "priority": priority,
             "required_capabilities": capabilities,
             "payload": {"synthetic": True},
+            "service_scope": work_orders.current_service_scope(),
             "requires_approval": False,
         })
 
@@ -54,15 +55,15 @@ class CoordinatorWorkOrdersPostgresTests(unittest.TestCase):
                     (self.ids,),
                 )
 
-    def test_recent_evolution_handoff_exposes_packet_and_master_result_fields(self):
+    def test_recent_evolution_handoff_exposes_packet_and_clone_assessment_fields(self):
         work_id = str(uuid.uuid4())
         self.ids.append(work_id)
         packet = {
-            "schema_version": "greenco-evolution-handoff/1.0.0",
+            "schema_version": "greenco-evolution-handoff/1.1.0",
             "packet_id": "synthetic-packet",
             "cycle_id": "synthetic-cycle",
             "producer_ai_id": "greenco-program-evolution-ai",
-            "recipient_ai_id": "greenco-master-concierge",
+            "recipient_ai_id": "greenco-concierge-evolution-test",
             "purpose": "evolution_findings_and_coordination_context",
             "summary": {"status": "synthetic_test"},
             "observations": [],
@@ -80,7 +81,7 @@ class CoordinatorWorkOrdersPostgresTests(unittest.TestCase):
             "domain": "operations",
             "objective": "Synthetic Evolver handoff for owner-console acceptance.",
             "priority": 90,
-            "required_capabilities": ["master_coordination", "authority_boundaries"],
+            "required_capabilities": ["clone_coordination"],\n            "service_scope": work_orders.current_service_scope(),
             "payload": {"operation": "evolution_cycle_advisory_handoff", "packet": packet},
             "requires_approval": False,
         })
@@ -88,7 +89,7 @@ class CoordinatorWorkOrdersPostgresTests(unittest.TestCase):
         match = next(item for item in rows if item["work_order_id"] == work_id)
         self.assertEqual(match["status"], "queued")
         self.assertEqual(match["packet"]["packet_id"], "synthetic-packet")
-        self.assertIsNone(match["master_directives"])
+        self.assertIsNone(match["clone_assessment"])
         self.assertIsNone(match["completion_kind"])
 
     def test_recent_dead_letter_work_orders_exposes_error_and_runtime_evidence(self):
@@ -126,6 +127,52 @@ class CoordinatorWorkOrdersPostgresTests(unittest.TestCase):
     def test_dead_letter_review_limit_is_bounded(self):
         with self.assertRaises(work_orders.WorkOrderError):
             work_orders.PostgresWorkOrderStore().recent_dead_letter_work_orders(limit=0)
+
+    def test_clone_scope_claim_does_not_claim_legacy_unscoped_work(self):
+        store = work_orders.PostgresWorkOrderStore()
+        legacy_id = str(uuid.uuid4())
+        clone_id = str(uuid.uuid4())
+        self.ids.extend([legacy_id, clone_id])
+        base = {
+            "source": "synthetic_scope_test",
+            "domain": "operations",
+            "objective": "Verify clone queue isolation.",
+            "priority": 90,
+            "required_capabilities": ["clone_coordination"],
+            "payload": {"synthetic": True},
+            "requires_approval": False,
+        }
+        store.enqueue({
+            **base,
+            "work_order_id": legacy_id,
+            "idempotency_key": "scope-legacy:" + legacy_id,
+        })
+        store.enqueue({
+            **base,
+            "work_order_id": clone_id,
+            "idempotency_key": "scope-clone:" + clone_id,
+            "service_scope": "clone",
+        })
+        claimed = store.claim_next(
+            "clone-scope-test-worker",
+            ["operations"],
+            capabilities_by_domain={"operations": ["clone_coordination"]},
+            minimum_capabilities_by_domain={"operations": ["clone_coordination"]},
+            service_scope="clone",
+        )
+        self.assertIsNotNone(claimed)
+        self.assertEqual(claimed["work_order_id"], clone_id)
+        with database.connection() as conn:
+            rows = conn.execute("""
+                SELECT work_order_id::text AS work_order_id, status, service_scope
+                FROM concierge_work_orders
+                WHERE work_order_id = ANY(%s::uuid[])
+            """, (self.ids,)).fetchall()
+        by_id = {row["work_order_id"]: row for row in rows}
+        self.assertEqual(by_id[legacy_id]["service_scope"], "legacy_unscoped")
+        self.assertEqual(by_id[legacy_id]["status"], "queued")
+        self.assertEqual(by_id[clone_id]["service_scope"], "clone")
+        self.assertEqual(by_id[clone_id]["status"], "processing")
 
     def test_worker_claims_only_nonempty_matching_capabilities(self):
         unsupported = self.enqueue(["general_code_repair"], 100)
