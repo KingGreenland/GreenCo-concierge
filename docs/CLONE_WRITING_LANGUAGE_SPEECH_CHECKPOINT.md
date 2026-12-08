@@ -169,3 +169,8 @@ A source file or package existing in the repository is not proof that agents hav
 - Added MCP tools `claim_clone_matrix_ownership` (explicit non-destructive write) and `clone_matrix_status` (read-only verification). The bridge validates exact Clone identity, service ID, Master isolation, and the durable owner row.
 - The local Clone interface smoke test now claims ownership and reads it back. This provides an acceptance gate for the first deployed startup.
 - Added tests for successful claims, Master-owner rejection, read-only status, and MCP identity checks.
+
+
+## Resume check-in — 2026-12-08
+
+The active assignment remains the Clone-only completion of writing, language, communication, knowledge-library access, readable memory summaries, optional speech, and independent operating logs for all 11 Clone-owned agents. PR #162 contains staged source work; it is not deployed or fully accepted. The latest exact-head CI status observed at this check-in was pending for CodeQL, browser smoke, and regression workflows. Resume by refreshing those checks, reconciling PR #160, then resolving the Clone database-identity gate before any deployment. After authorized deployment, run live acceptance for all 11 agent logs, writing/language/library retrieval, readable memory summaries, and speech/typed fallback. Master remains suspended and out of scope. Do not delete or overwrite project history, operating logs, or this checkpoint. Status: IN PROGRESS; no completion claim.
