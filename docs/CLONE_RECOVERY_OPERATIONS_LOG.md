@@ -19,3 +19,5 @@ Append-only log for continuity, interruption recovery, and handoff events in the
 - Exact-head GitHub Actions query for commit `0db31c608ab111db09135a28886749ad625efd58` returned CodeQL run `48075309399` and security/regression run `48075309250`, both pending at inspection. No CI pass is claimed.
 - PR #159 metadata confirmed open and unmerged, head `docs/nonblocking-completion-control-2026-12-08`, base `fix/librarian-retrieval-observability-and-gap-gating`.
 - Latest checkpoint now records this handoff state and pending run IDs.
+
+- Follow-up exact-head query for checkpoint commit `f99a9da548235fdddcf4466e35363dee5faacc2c` returned no pull-request workflow runs. The earlier pending run IDs apply to commit `0db31c608ab111db09135a28886749ad625efd58`, not the latest checkpoint commit. Exact-head CI remains unverified.
