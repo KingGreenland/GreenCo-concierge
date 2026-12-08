@@ -5390,7 +5390,8 @@ def start_internal_test_audit_background():
             "recovery_drill_status": recovery_drill.get("status"),
             "network_accessed": offline_suite.get("safety", {}).get("network_accessed"),
             "database_accessed": offline_suite.get("safety", {}).get("database_accessed"),
-            "production_mutated": offline_suite.get("safety", {}).get("production_mutated"),
+            "matrix_changed": offline_suite.get("safety", {}).get("matrix_changed"),
+            "project_code_executed": offline_suite.get("safety", {}).get("project_code_executed"),
             "gated_control_agents": ["greenco-master-control", "greenco-coordination-ai"],
         }
         report["passed"] = (
@@ -5402,7 +5403,8 @@ def start_internal_test_audit_background():
             and report["recovery_drill_status"] == "passed"
             and report["network_accessed"] is False
             and report["database_accessed"] is False
-            and report["production_mutated"] is False
+            and report["matrix_changed"] is False
+            and report["project_code_executed"] is False
         )
         operational_log.record_event(
             "greenco-concierge-evolution-test", "internal_test.audit_completed",
