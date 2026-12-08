@@ -1219,6 +1219,37 @@ class Handler(BaseHTTPRequestHandler):
                 "runtime_validation": "pending_deployment_and_per_agent_acceptance",
             })
             return
+        if path == "/api/clone-interface/matrix/status":
+            if not is_clone_deployment():
+                self.json_response(404, {"error": "Clone Matrix status is unavailable on this service"})
+                return
+            if not self.secure_transport_request():
+                self.json_response(403, {"error": "HTTPS is required"})
+                return
+            if not self.clone_interface_token_authorized():
+                self.json_response(401, {"error": "Clone bearer token authentication required"})
+                return
+            try:
+                import greenco_knowledge_matrix
+                matrix = greenco_knowledge_matrix.matrix_status()
+                owner = matrix.get("ownership") or {}
+                owner_verified = (
+                    owner.get("owner_service_id") == "srv-dc9j8jou01pc73a9sa10"
+                    and owner.get("owner_id") == "greenco-concierge-evolution-test"
+                )
+                self.json_response(200, {
+                    "clone_id": "greenco-concierge-evolution-test",
+                    "service_id": "srv-dc9j8jou01pc73a9sa10",
+                    "master_concierge_connected": False,
+                    "owner_verified": owner_verified,
+                    "matrix": matrix,
+                })
+            except Exception as exc:
+                self.json_response(503, {
+                    "error": "Clone Matrix ownership status is unavailable",
+                    "error_code": type(exc).__name__,
+                })
+            return
         if path == "/api/clone-interface/operating-logs":
             if not is_clone_deployment():
                 self.json_response(404, {"error": "Clone operating logs are unavailable on this service"})
