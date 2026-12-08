@@ -270,7 +270,7 @@ def register_builtin_language_catalog(service: LanguageService, catalog_path: st
     if not isinstance(payload, dict) or payload.get("schema_version") != "1.0":
         raise LanguageServiceError("Unsupported built-in language catalog schema.")
     packages = payload.get("packages")
-    if not isinstance(packages, list) or not 1 <= len(packages) <= 30:
+    if not isinstance(packages, list) or not 1 <= len(packages) <= 40:
         raise LanguageServiceError("Built-in catalog must contain 1 to 30 packages.")
     created, existing = [], []
     for item in packages:
