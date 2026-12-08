@@ -80,7 +80,7 @@ def _tools():
          "annotations": {"readOnlyHint": True, "openWorldHint": False},
          "inputSchema": {"type": "object", "properties": {
              "system_id": {"type": "string", "enum": list(CLONE_LOG_IDS)},
-             "limit": {"type": "integer", "minimum": 1, "maximum": 10},
+             "limit": {"type": "integer", "minimum": 1, "maximum": 5},
              "before_event_id": {"type": "string", "maxLength": 36},
          }, "required": ["system_id"], "additionalProperties": False}},
         {"name": "concierge_message", "description": "Send a bounded development request to the cloned GreenCo Concierge and return its response. This does not authorize spending, production deployment, or Master routing.",
@@ -123,12 +123,12 @@ def _call_tool(name, args):
         return _json_result(_request("/api/clone-interface/operating-logs"))
     if name == "read_operating_log":
         system_id = args.get("system_id")
-        limit = args.get("limit", 10)
+        limit = args.get("limit", 5)
         before_event_id = args.get("before_event_id")
         if system_id not in CLONE_LOG_IDS:
             raise ValueError("system_id is not in the clone operating-log allowlist")
-        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 10:
-            raise ValueError("limit must be an integer from 1 to 10")
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 5:
+            raise ValueError("limit must be an integer from 1 to 5")
         if before_event_id is not None and (
             not isinstance(before_event_id, str) or len(before_event_id) > 36
         ):
