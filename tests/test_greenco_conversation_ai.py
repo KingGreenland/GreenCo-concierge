@@ -91,7 +91,7 @@ class ConversationAITests(unittest.TestCase):
         result = ai.respond("Help debug a Python API authentication failure", history)
         self.assertEqual(result["status"], "reasoned")
         blend = result["intelligence_blend"]
-        self.assertEqual(blend["authority"]["final_response_owner"], "master_concierge")
+        self.assertEqual(blend["authority"]["final_response_owner"], "greenco-concierge-evolution-test")
         self.assertFalse(blend["memory_policy"]["persistent_memory"])
         self.assertEqual(blend["generation_backend"]["external_model_calls"], 0)
         self.assertIn("baseline_conversation_ai", blend["active_layers"])
