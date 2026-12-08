@@ -992,7 +992,7 @@ class Handler(BaseHTTPRequestHandler):
             query = parse_qs(parsed.query)
             system_id = (query.get("system_id") or [""])[0].strip()
             try:
-                limit = int((query.get("limit") or ["50"])[0])
+                limit = int((query.get("limit") or ["10"])[0])
             except (TypeError, ValueError):
                 self.json_response(400, {"error": "limit must be an integer from 1 to 100"})
                 return
