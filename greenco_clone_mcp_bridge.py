@@ -37,7 +37,7 @@ CLONE_LOG_IDS = (
 
 
 def _audit(method, outcome, request_id):
-    # Render captures stdout as the service's operating log.
+    # The host captures stdout as a diagnostic stream; the Clone's internal ledger is the progress record.
     print(json.dumps({
         "event": "clone_mcp_audit", "request_id": request_id,
         "method": method, "outcome": outcome, "timestamp": time.time(),
