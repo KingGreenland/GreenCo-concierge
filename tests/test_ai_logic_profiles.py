@@ -8,9 +8,7 @@ class AILogicProfileTests(unittest.TestCase):
         cases = [
             ("greenco-conversation-ai", "Conversation language engine", "general", "conversation"),
             ("greenco-reasoning-core", "Reasoning engine", "general", "reasoning"),
-            ("greenco-master-control", "Master Control coordination", "operations", "master_control"),
-            ("greenco-master-concierge", "Primary Master Concierge", "operations", "master_control"),
-            ("greenco-coordination-ai", "Coordinator", "operations", "coordination"),
+            ("greenco-clone-control", "Clone Control coordination", "operations", "clone_control"),
             ("greenco-program-evolution-ai", "Evolution scheduler", "operations", "evolution"),
             ("greenco-concierge-evolution-test", "Isolated test service", "testing", "testing"),
             ("greenco-fix-coding-ai", "Software repair", "software", "coding"),
