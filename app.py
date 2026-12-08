@@ -5931,6 +5931,11 @@ if __name__ == "__main__":
                     "error_code": type(_scope_audit_error).__name__,
                     "worker_enabled": False,
                 }, sort_keys=True), flush=True)
+            try:
+                import greenco_clone_control
+                greenco_clone_control.self_report()
+            except Exception as _clone_control_error:
+                print("GREENCO_CLONE_CONTROL_BOOTSTRAP: " + type(_clone_control_error).__name__, flush=True)
         else:
             print("GreenCo component auto-connect controller: " + json.dumps(component_autoconnect.start_background_recovery()), flush=True)
         register_runtime_ai_status()
