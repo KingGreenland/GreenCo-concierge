@@ -98,7 +98,7 @@ import asyncio
 _CLONE_CHILD_SERVER = None
 _CLONE_CHILD_SERVER_THREAD = None
 if (__name__ == "__main__"
-        and _clone_bootstrap_is_clone
+        and _clone_bootstrap_is_render_clone
         and _clone_bootstrap_os.environ.get("GREENCO_CLONE_PROXY_CHILD") == "1"):
     from http.server import BaseHTTPRequestHandler as _CloneStartupBaseHandler, ThreadingHTTPServer as _CloneStartupHTTPServer
     from pathlib import Path as _CloneStartupPath
