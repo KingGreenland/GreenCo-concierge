@@ -5,6 +5,14 @@ from unittest.mock import patch
 import greenco_knowledge_matrix as matrix
 
 class KnowledgeMatrixUnitTests(unittest.TestCase):
+    def setUp(self):
+        self.owner_env = patch.dict("os.environ", {
+            "RENDER_SERVICE_ID": matrix.CLONE_MATRIX_OWNER_SERVICE_ID,
+            "GREENCO_MATRIX_OWNER": "clone",
+        })
+        self.owner_env.start()
+        self.addCleanup(self.owner_env.stop)
+
     def test_chunking_produces_overlapping_chunks(self):
         content=("alpha beta gamma delta epsilon\n"*90).strip()
         chunks=matrix._chunk_text(content,chunk_chars=300,overlap=40)
@@ -159,5 +167,81 @@ class KnowledgeMatrixUnitTests(unittest.TestCase):
         self.assertTrue(result["verified"])
         self.assertEqual(result["completion_kind"],"knowledge_retrieval")
         self.assertEqual(len(result["results"]),1)
+
+
+    def test_matrix_writer_is_exclusive_to_clone_service_and_owner_flag(self):
+        with patch.dict("os.environ", {
+            "RENDER_SERVICE_ID": "srv-dc83l9tg1s2s738k9cfg",
+            "GREENCO_MATRIX_OWNER": "read_only",
+        }, clear=False):
+            with self.assertRaisesRegex(matrix.KnowledgeMatrixError, "Clone Concierge"):
+                matrix.require_matrix_writer()
+        with patch.dict("os.environ", {
+            "RENDER_SERVICE_ID": matrix.CLONE_MATRIX_OWNER_SERVICE_ID,
+            "GREENCO_MATRIX_OWNER": "clone",
+        }, clear=False):
+            matrix.require_matrix_writer()
+
+    def test_non_owner_schema_check_is_read_only(self):
+        class Cursor:
+            def fetchone(self):
+                return {"sources": "knowledge_sources", "documents": "knowledge_documents",
+                        "chunks": "knowledge_chunks", "research_tasks": "knowledge_research_tasks"}
+        class Connection:
+            def execute(self, sql, args=None):
+                self.sql = sql
+                return Cursor()
+        @contextmanager
+        def connection():
+            yield Connection()
+        with (
+            patch.dict("os.environ", {"RENDER_SERVICE_ID": "srv-dc83l9tg1s2s738k9cfg",
+                                      "GREENCO_MATRIX_OWNER": "read_only"}),
+            patch.object(matrix.database, "database_url", return_value="postgres://redacted"),
+            patch.object(matrix.database, "connection", side_effect=connection),
+            patch.object(matrix.database, "initialize_once") as initialize,
+            patch.object(matrix, "_SCHEMA_READY", None),
+        ):
+            matrix.ensure_schema()
+            initialize.assert_not_called()
+
+    def test_clone_schema_transfer_records_owner_and_audit(self):
+        statements = []
+        class Cursor:
+            def __init__(self, row=None):
+                self.row = row
+            def fetchone(self):
+                return self.row
+        class Connection:
+            def execute(self, sql, args=None):
+                statements.append((sql, args))
+                if "SELECT owner_service_id,owner_id FROM knowledge_matrix_ownership" in sql:
+                    return Cursor({"owner_service_id": "srv-dc83l9tg1s2s738k9cfg",
+                                   "owner_id": "greenco-master-control"})
+                return Cursor()
+        @contextmanager
+        def connection():
+            yield Connection()
+        with (
+            patch.object(matrix.database, "database_url", return_value="postgres://redacted"),
+            patch.object(matrix.database, "initialize_once"),
+            patch.object(matrix.database, "connection", side_effect=connection),
+            patch.object(matrix, "_SCHEMA_READY", None),
+        ):
+            matrix.ensure_schema()
+        self.assertTrue(any("CREATE TABLE IF NOT EXISTS knowledge_matrix_ownership" in sql for sql, _ in statements))
+        transfer = next((args for sql, args in statements if "INSERT INTO knowledge_matrix_ownership" in sql), None)
+        self.assertEqual(transfer, (matrix.CLONE_MATRIX_OWNER_SERVICE_ID, matrix.CLONE_MATRIX_OWNER_ID))
+        audit = next((args for sql, args in statements if "matrix_ownership_transferred" in sql), None)
+        self.assertIsNotNone(audit)
+        self.assertIn("srv-dc83l9tg1s2s738k9cfg", audit[1])
+        self.assertIn(matrix.CLONE_MATRIX_OWNER_SERVICE_ID, audit[1])
+
+    def test_matrix_source_write_is_rejected_on_master_identity(self):
+        with patch.dict("os.environ", {"RENDER_SERVICE_ID": "srv-dc83l9tg1s2s738k9cfg",
+                                      "GREENCO_MATRIX_OWNER": "read_only"}):
+            with patch.object(matrix, "ensure_schema"):
+                with self.assertRaises(matrix.KnowledgeMatrixError):
+                    matrix.register_source(canonical_url="https://example.gov/x", title="Test")
 
 if __name__=="__main__": unittest.main()
