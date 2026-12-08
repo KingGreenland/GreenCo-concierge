@@ -45,3 +45,5 @@ Append-only log for continuity, interruption recovery, and handoff events in the
 - PR #139 is open/unmerged, head `4009065f004503c7d48378057c1e27c969363c2d`, 294 commits and 90 changed files. Exact-head CodeQL and regression checks are queued/pending; component auto-connect and disposable PostgreSQL checks are queued. No pass claimed.
 - PR #139 includes `DEVELOPMENT_LOG.md` among changed files. That file is explicitly excluded from Clone workflow because its header identifies the Master Concierge. Do not read/use it for Clone status or merge PR #139 wholesale. Isolate Clone-only changes before any integration.
 - No deployment was triggered. Current blockers are exact-head CI completion and broad-PR scope separation/review.
+
+- Final exact-head recheck: PR #159 open/unmerged at `0dcb5a9e058b708e0299d66775ad8ddedd38cb8f`; CodeQL `48077936554` queued, regression `48077936595` pending, no completed combined statuses. PR #139 remains open/unmerged at `4009065f004503c7d48378057c1e27c969363c2d`; CodeQL/regression pending and component/PostgreSQL acceptance queued. No CI pass claimed.
