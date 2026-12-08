@@ -123,3 +123,26 @@ def self_report():
             "capabilities": ["task_intake", "governed_routing", "owner_reporting"],
         },
     )
+
+
+def persist_reasoning_summary(summary: dict[str, Any], *, ai_id: str, service_id: str) -> dict[str, Any]:
+    """Persist only a sanitized summary when Clone runtime and explicit feature gate match.
+
+    The feature gate remains off by default until the Clone database target is
+    independently verified. No prompt text or hidden reasoning is accepted.
+    """
+    import os
+    if service_id != CLONE_SERVICE_ID or os.environ.get("RENDER_SERVICE_ID", "").strip() != CLONE_SERVICE_ID:
+        return {"recorded": False, "reason": "not_clone_service"}
+    if ai_id not in CLONE_AGENT_IDS:
+        return {"recorded": False, "reason": "outside_clone_allowlist"}
+    if os.environ.get("GREENCO_CLONE_REASONING_LOG_ENABLED", "").strip().lower() != "true":
+        return {"recorded": False, "reason": "feature_gate_disabled"}
+    safe_summary = summarize_reasoning(summary)
+    from greenco_operational_log import record_event
+    result = record_event(
+        ai_id,
+        "agent.reasoning_summary",
+        metadata={"summary": safe_summary, "summary_version": "1.0"},
+    )
+    return {"recorded": bool(result.get("recorded")), "durable": bool(result.get("durable"))}
