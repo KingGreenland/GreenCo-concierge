@@ -8,11 +8,11 @@ from __future__ import annotations
 
 from ai_workforce import ROLE_CATALOG, build_work_contract
 
-# Existing component IDs from greenco_ai_registry.CORE_AI_COMPONENTS.
+# Existing clone component IDs from the active Clone Concierge registry.
 # An empty list means the clone has no dedicated component for that logical role.
 ROLE_BINDINGS = {
-    "master_concierge": ("greenco-master-concierge",),
-    "master_control": ("greenco-master-control",),
+    "clone_concierge": ("greenco-concierge-evolution-test",),
+    "clone_control": ("greenco-clone-control",),
     "research_information": ("greenco-librarian",),
     "requirements_planning": ("greenco-program-creation-ai",),
     "software_architecture": ("greenco-reasoning-core",),
