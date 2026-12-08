@@ -58,6 +58,7 @@ class CloneControlTests(unittest.TestCase):
         })
         self.assertTrue(result["persisted"])
         self.assertEqual(result["owner_identity"], "greenco-clone-control")
+        self.assertEqual(result["package"]["kind"], "greenco_clone_concierge_intelligence_package")
         self.assertFalse(result["authority_granted"])
         self.assertEqual(result["work_order"]["work_order_id"], "clone-work-1")
         kwargs = enqueue.call_args.kwargs
