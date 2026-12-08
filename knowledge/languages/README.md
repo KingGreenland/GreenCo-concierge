@@ -1,0 +1,29 @@
+# GreenCo Clone Language Library
+
+This directory contains internally authored language-learning references and a registry of official external source pointers. The references are designed for retrieval by the Clone Librarian and specialist agents.
+
+## Scope
+
+The library covers:
+- Human language communication, writing, localization, and accessibility.
+- Programming languages, markup, data formats, and query languages.
+- Technical and business writing.
+- Language identification, translation quality, terminology, and conformance testing.
+
+## Source and rights policy
+
+The internal guides are GreenCo-authored reference material. Official external standards and documentation are registered in `../external-source-metadata.json` as `link_only` and `pending`. External source bodies have not been downloaded or copied into this repository. The Librarian must preserve provenance and rights review before storing external content or using it for training.
+
+## Package lifecycle
+
+A package begins as a draft, moves through research and validation, requires explicit approval, and may then be released. A file being present in this directory does not mean it is installed in an agent or released through the Matrix.
+
+## Current language coverage
+
+See:
+- `human-language-foundations.md`
+- `programming-language-foundations.md`
+- `technical-writing-style-guide.md`
+- `language-acceptance-test-catalog.md`
+
+The shared language registry currently has an in-memory prototype only. Durable Clone Matrix storage, agent delivery, installation acknowledgements, and competency results remain pending the independently verified Clone database boundary.
