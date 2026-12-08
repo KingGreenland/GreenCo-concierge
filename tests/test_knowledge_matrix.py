@@ -207,4 +207,18 @@ class KnowledgeMatrixUnitTests(unittest.TestCase):
         with patch.dict(os.environ, {"GREENCO_GIT_COMMIT": "abc123def456"}):
             self.assertEqual(matrix.repository_version_label(), "abc123def456")
 
+    def test_matrix_database_access_is_blocked_before_connection_without_isolation(self):
+        with patch.dict(os.environ, {"GREENCO_CLONE_MATRIX_ISOLATED": "false"}):
+            with patch.object(matrix.database, "database_url", return_value="postgres://not-used"), \
+                 patch.object(matrix.database, "connection") as connection, \
+                 patch.object(matrix, "_SCHEMA_READY", None):
+                with self.assertRaises(matrix.KnowledgeMatrixError):
+                    matrix.ensure_schema()
+                connection.assert_not_called()
+
+    def test_matrix_owner_flag_is_not_enough_without_isolation_gate(self):
+        with patch.dict(os.environ, {"GREENCO_CLONE_MATRIX_ISOLATED": "false", "GREENCO_MATRIX_OWNER": "clone"}):
+            self.assertFalse(matrix.is_clone_matrix_runtime())
+            self.assertFalse(matrix.is_matrix_owner_runtime())
+
 if __name__=="__main__": unittest.main()
