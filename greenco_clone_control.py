@@ -220,6 +220,42 @@ def submit_work_order(payload: dict) -> dict:
     }
 
 
+
+CLONE_COORDINATION_GET_PATHS = frozenset({
+    "/api/admin/coordination/work-orders",
+    "/api/admin/coordination/worker-notes",
+    "/api/admin/coordination/workforce-roles",
+    "/api/admin/coordination/packages",
+    "/api/admin/coordination/network",
+    "/api/admin/coordination/assignments",
+    "/api/admin/coordination/performance",
+    "/api/admin/coordination/governance",
+})
+CLONE_COORDINATION_POST_PATHS = frozenset({
+    "/api/admin/coordination/worker-control",
+    "/api/admin/coordination/work-orders/approve",
+    "/api/admin/coordination/work-orders",
+    "/api/admin/coordination/coordinate",
+})
+
+
+def coordination_route_allowed(method: str, path: str) -> bool:
+    """Allow only Clone-local coordination APIs; fail closed for Master/remote routes."""
+    if not isinstance(method, str) or not isinstance(path, str):
+        return False
+    method = method.upper().strip()
+    path = path.rstrip("/") or "/"
+    if path.startswith("/api/coordination/remote/"):
+        return False
+    if not path.startswith("/api/admin/coordination/"):
+        return True
+    if method == "GET":
+        return path in CLONE_COORDINATION_GET_PATHS
+    if method == "POST":
+        return path in CLONE_COORDINATION_POST_PATHS
+    return False
+
+
 try:
     self_report()
 except Exception as _registration_error:
