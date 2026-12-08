@@ -5307,7 +5307,16 @@ def start_operational_log_audit_background():
                 page.get("chain_verification", {}).get("verified") is True
             )
             api_smoke["inventory_master_excluded"] = inventory.get("master_included") is False
+            api_smoke["passed"] = (
+                api_smoke["inventory_status"] == 200
+                and api_smoke["read_status"] == 200
+                and api_smoke["unauthorized_status"] == 401
+                and api_smoke["master_id_status"] == 403
+                and api_smoke["read_chain_verified"] is True
+                and api_smoke["inventory_master_excluded"] is True
+            )
         except Exception as api_error:
+            api_smoke["passed"] = False
             api_smoke["error_code"] = type(api_error).__name__
         report = {
             "expected_core_systems": len(expected),
