@@ -1,4 +1,4 @@
-"""Regression tests for the operations worker's Evolution advisory intake."""
+"""Regression tests for clone-owned Evolution advisory intake."""
 import unittest
 from unittest.mock import patch
 
@@ -6,34 +6,51 @@ import coordinator_work_orders
 
 
 class EvolutionAdvisoryDispatchTests(unittest.TestCase):
-    def test_operations_adapter_validates_packet_and_returns_advisory_only_context(self):
-        adapters = coordinator_work_orders.build_default_adapters()
-        handler = adapters["operations"]
-        expected = {
+    def test_operations_adapter_routes_evolution_advisory_to_clone_coordinator(self):
+        handler = coordinator_work_orders.build_default_adapters()["operations"]
+        expected_context = {
             "kind": "evolution_advisory_context",
             "packet_id": "packet-123",
+            "recipient_ai_id": "greenco-concierge-evolution-test",
+            "observations": [{
+                "severity": "high", "category": "runtime",
+                "title": "Worker heartbeat stale",
+                "detail": "Inspect worker before assigning work.",
+            }],
             "authority_granted": False,
             "actions": [],
         }
-        job = {
-            "work_order_id": "work-123",
-            "payload": {
-                "operation": "evolution_cycle_advisory_handoff",
-                "packet": {"schema_version": "test"},
-            },
+        expected_assessment = {
+            "kind": "concierge_discrepancy_assessment",
+            "status": "advisory_plan_only",
+            "work_packages": [],
+            "controls": {"source_changes": False, "deployment": False,
+                         "spending": False, "permission_changes": False,
+                         "human_approval_required": True},
         }
-        management = {
-            "status": "directives_issued", "directives_issued": 1,
-            "authority_granted": False, "execution_performed": False,
-        }
-        with patch("greenco_evolution_handoff.concierge_context", return_value=expected), \
-             patch("greenco_master_control.review_evolution_handoff", return_value=management) as review:
-            result = handler(job)
+        job = {"work_order_id": "work-123", "payload": {
+            "operation": "evolution_cycle_advisory_handoff",
+            "packet": {"schema_version": "test"},
+        }}
+        with patch("greenco_evolution_handoff.concierge_context", return_value=expected_context):
+            with patch("concierge_evolution_coordinator.assess_discrepancies",
+                       return_value=expected_assessment) as assess:
+                result = handler(job)
         self.assertTrue(result["verified"])
-        self.assertEqual(result["completion_kind"], "master_directed_evolution_specialist_routing")
-        self.assertEqual(result["concierge_context"], expected)
-        self.assertEqual(result["master_directives"], management)
-        review.assert_called_once_with(job["payload"]["packet"])
+        self.assertEqual(result["completion_kind"], "clone_owned_evolution_triage")
+        self.assertEqual(result["concierge_context"], expected_context)
+        self.assertEqual(result["clone_assessment"], expected_assessment)
+        self.assertEqual(result["owner_identity"], "greenco-concierge-evolution-test")
+        assess.assert_called_once()
+        self.assertFalse(result["authority_granted"])
+        self.assertFalse(result["execution_performed"])
+
+    def test_clone_owner_review_operation_remains_human_approval_gated(self):
+        handler = coordinator_work_orders.build_default_adapters()["operations"]
+        result = handler({"work_order_id": "work-review-1",
+                          "payload": {"operation": "clone_owner_review_required"}})
+        self.assertEqual(result["completion_kind"], "clone_owner_review_required")
+        self.assertTrue(result["approval_required"])
         self.assertFalse(result["authority_granted"])
         self.assertFalse(result["execution_performed"])
 
