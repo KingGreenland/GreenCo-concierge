@@ -119,6 +119,30 @@ class CloneMCPBridgeTests(unittest.TestCase):
                 })
         request.assert_not_called()
 
+    def test_clone_http_client_rejects_redirects(self):
+        redirect_handler = bridge._NoRedirect()
+        with self.assertRaisesRegex(RuntimeError, "redirect"):
+            redirect_handler.redirect_request(
+                None, None, 302, "Found", {}, "https://master.example.com/mcp"
+            )
+
+    def test_clone_http_client_rejects_short_interface_token_before_network(self):
+        with patch.dict("os.environ", {"GREENCO_CLONE_INTERFACE_TOKEN": "short"}):
+            with self.assertRaisesRegex(RuntimeError, "32 characters"):
+                bridge._request("/api/clone-interface/status")
+
+    def test_mcp_handler_rejects_short_bridge_token(self):
+        class FakeHandler:
+            headers = {"Authorization": "Bearer short"}
+            def secure_transport_request(self):
+                return True
+            def json_response(self, status, body):
+                self.response = (status, body)
+        handler = FakeHandler()
+        with patch.dict("os.environ", {"GREENCO_MCP_BRIDGE_TOKEN": "short"}):
+            bridge.handle(handler)
+        self.assertEqual(handler.response[0], 401)
+
     def test_message_length_is_bounded(self):
         with self.assertRaisesRegex(ValueError, "1 to 1,200"):
             bridge._call_tool("concierge_message", {"message": "x" * 1201})
