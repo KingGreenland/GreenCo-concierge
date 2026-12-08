@@ -143,6 +143,29 @@ class CloneMCPBridgeTests(unittest.TestCase):
                         bridge._call_tool("read_operating_log", {"system_id": system_id})
                     request.assert_not_called()
 
+    def test_agent_communication_capabilities_are_clone_verified(self):
+        payload = {
+            "scope": "clone_owned_agents_only",
+            "agents": [{"agent_id": "greenco-librarian"}] * 11,
+        }
+        with patch.object(bridge, "_request", side_effect=[GOOD_STATUS, payload]) as request:
+            result = bridge._call_tool("agent_communication_capabilities", {})
+        self.assertEqual(result["structuredContent"], payload)
+        self.assertEqual(request.call_args_list[1].args[0], "/api/clone-interface/communication/capabilities")
+
+    def test_agent_communication_capabilities_reject_master_identity(self):
+        payload = {
+            "scope": "clone_owned_agents_only",
+            "agents": [{"agent_id": "greenco-master-control"}] + [{"agent_id": "greenco-librarian"}] * 10,
+        }
+        with patch.object(bridge, "_request", side_effect=[GOOD_STATUS, payload]):
+            with self.assertRaisesRegex(RuntimeError, "Master-bound"):
+                bridge._call_tool("agent_communication_capabilities", {})
+
+    def test_writing_language_workflows_is_an_approved_read_document(self):
+        tool = next(item for item in bridge._tools() if item["name"] == "read_site_document")
+        self.assertIn("writing_language_workflows", tool["inputSchema"]["properties"]["document_key"]["enum"])
+
 
 if __name__ == "__main__":
     unittest.main()
