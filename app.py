@@ -2780,8 +2780,13 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(400, {"error": "A valid work-order object is required"})
                 return
             try:
-                work_order = coordinator_intake.submit_master_work_order(payload)
-                self.json_response(201, {"work_order": work_order, "durably_queued": True})
+                if is_clone_deployment():
+                    import greenco_clone_control
+                    result = greenco_clone_control.submit_work_order(payload)
+                    self.json_response(201, result)
+                else:
+                    work_order = coordinator_intake.submit_master_work_order(payload)
+                    self.json_response(201, {"work_order": work_order, "durably_queued": True})
             except coordinator_intake.WorkOrderIntakeError as exc:
                 self.json_response(400, {"error": str(exc)})
             except coordinator_work_orders.WorkOrderError as exc:
@@ -2801,8 +2806,13 @@ class Handler(BaseHTTPRequestHandler):
                 return
             try:
                 payload = self.read_json(60000)
-                package = concierge_coordination_ai.coordinate_request(payload, persist=True)
-                self.json_response(201, {"package": package, "persisted": True})
+                if is_clone_deployment():
+                    import greenco_clone_control
+                    package = greenco_clone_control.coordinate_request(payload, persist=True)
+                    self.json_response(202, package)
+                else:
+                    package = concierge_coordination_ai.coordinate_request(payload, persist=True)
+                    self.json_response(201, {"package": package, "persisted": True})
             except concierge_coordination_ai.CoordinationError as exc:
                 self.json_response(400, {"error": str(exc)})
             except Exception:
@@ -2812,6 +2822,9 @@ class Handler(BaseHTTPRequestHandler):
             r"/api/coordination/remote/([0-9a-fA-F-]{36})/report", path
         )
         if remote_coordinator_match:
+            if is_clone_deployment():
+                self.json_response(403, {"error": "Remote Master coordinator reports are disabled in Clone-only mode."})
+                return
             if not self.secure_transport_request():
                 self.json_response(403, {"error": "Remote coordinator reports require HTTPS"})
                 return
