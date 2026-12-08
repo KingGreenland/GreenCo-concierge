@@ -160,3 +160,12 @@ A source file or package existing in the repository is not proof that agents hav
 - Restricted the Clone's knowledge draw-point smoke test to the 11 Clone-owned agent IDs. The live pre-transfer bootstrap report had included the two Master-bound identities in its 13-agent draw-point roster; those identities are now excluded from Clone smoke acceptance.
 - Added tests for Clone-only writer authorization, non-owner read-only schema checks, ownership transfer/audit recording, catalog write denial, bootstrap owner gating, 11-agent draw-point acceptance, and research-worker owner gating.
 - The database schema ownership transfer itself will occur during the first successful Clone deployment of this source, because the Render SQL inspection tool is read-only and blocked by the empty external allowlist. No destructive migration, database deletion, credential rotation, or external allowlist change is required.
+
+
+### Explicit Matrix claim and read-back interface — 2026-12-08
+
+- Added authenticated Clone-only `POST /api/clone-interface/matrix/claim`. It accepts only an empty JSON object, requires HTTPS and the Clone bearer token, is rate-limited, and invokes the idempotent Clone-owned schema/ownership initializer. It never deletes existing library records.
+- Added authenticated Clone-only `GET /api/clone-interface/matrix/status`, which reads ownership metadata without DDL or mutation.
+- Added MCP tools `claim_clone_matrix_ownership` (explicit non-destructive write) and `clone_matrix_status` (read-only verification). The bridge validates exact Clone identity, service ID, Master isolation, and the durable owner row.
+- The local Clone interface smoke test now claims ownership and reads it back. This provides an acceptance gate for the first deployed startup.
+- Added tests for successful claims, Master-owner rejection, read-only status, and MCP identity checks.
