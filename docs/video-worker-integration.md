@@ -1,9 +1,9 @@
-# Master Concierge ↔ Video Evolution Worker
+# isolated clone Concierge ↔ Video Evolution Worker
 
 The Concierge development branch registers the separate Video Evolution Engine under the `video` work-order domain.
 
 ## Dispatch path
-1. Master Concierge enqueues a durable `video` work order with a staged `project_id`, bounded scene manifest, and render profile.
+1. isolated clone Concierge enqueues a durable `video` work order with a staged `project_id`, bounded scene manifest, and render profile.
 2. PostgreSQL queue claims the job using the existing lease, priority, retry, and idempotency controls.
 3. `video_worker_client.dispatch_video_job` sends the manifest to the separate worker over HTTPS.
 4. HMAC-SHA256 request and response signatures authenticate both directions.
