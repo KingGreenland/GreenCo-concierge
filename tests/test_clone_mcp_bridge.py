@@ -55,6 +55,15 @@ class CloneMCPBridgeTests(unittest.TestCase):
                 bridge._call_tool("concierge_message", {"message": "Do work"})
         self.assertEqual(request.call_count, 1)
 
+    def test_completion_ledger_is_in_read_document_allowlist(self):
+        tools = bridge._tools()
+        reader = next(item for item in tools if item["name"] == "read_site_document")
+        self.assertIn("completion_ledger", reader["inputSchema"]["properties"]["document_key"]["enum"])
+        self.assertEqual(
+            bridge._call_tool.__name__,
+            "_call_tool",
+        )
+
     def test_message_length_is_bounded(self):
         with self.assertRaisesRegex(ValueError, "1 to 1,200"):
             bridge._call_tool("concierge_message", {"message": "x" * 1201})
