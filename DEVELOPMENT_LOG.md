@@ -1069,3 +1069,10 @@ This section supersedes any older status statements elsewhere in this document t
 - Added job-level limits (25 minutes for PostgreSQL acceptance; 35 minutes for KJV/business knowledge acceptance), per-step limits for dependency installation, tests, external ingestion, and local indexing, and a per-branch concurrency group that cancels stale duplicate runs.
 - This changes GitHub Actions only; the database service is disposable PostgreSQL in CI. It does not touch Render, production data, or paid services.
 - The already-running jobs were not cancelled by this change; the new workflow must be merged before future runs inherit the timeouts.
+
+
+### 2026-12-08 — One-time stale acceptance-run cancellation added
+
+- Added a first job that checks exactly five previously verified stale workflow-run IDs, confirms each is still `in_progress` and belongs to `greenco-postgres-acceptance.yml`, then cancels only those five. It does not cancel any other workflow or newer run.
+- Both acceptance jobs depend on the cancellation job. The GitHub Actions token receives only the `actions: write` permission needed for this bounded cancellation plus `contents: read`.
+- The cancellation step has not run yet; it will execute only when PR #157's workflow starts. No Render or production resource is affected.
