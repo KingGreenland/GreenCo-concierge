@@ -30,6 +30,28 @@ _SCHEMA_READY=None
 
 class KnowledgeMatrixError(ValueError): pass
 
+CLONE_MATRIX_OWNER_SERVICE_ID = "srv-dc9j8jou01pc73a9sa10"
+CLONE_MATRIX_OWNER_ID = "greenco-concierge-evolution-test"
+
+
+def is_matrix_owner_runtime() -> bool:
+    """Only the isolated Clone service may mutate the shared knowledge Matrix."""
+    return (
+        os.environ.get("RENDER_SERVICE_ID", "").strip() == CLONE_MATRIX_OWNER_SERVICE_ID
+        and os.environ.get("GREENCO_MATRIX_OWNER", "").strip().lower() == "clone"
+    )
+
+
+def require_matrix_writer() -> None:
+    """Fail closed for every Matrix/catalog write outside the Clone owner runtime."""
+    if not is_matrix_owner_runtime():
+        raise KnowledgeMatrixError(
+            "Knowledge Matrix writes are owned by the isolated Clone Concierge; "
+            "this service is read-only."
+        )
+
+
+
 def _text(value, field, maximum, required=True):
     if value is None and not required: return None
     if not isinstance(value,str): raise KnowledgeMatrixError(f"{field} must be text.")
@@ -70,6 +92,21 @@ def ensure_schema():
     url=database.database_url()
     if not url: raise RuntimeError("DATABASE_URL is not configured")
     if _SCHEMA_READY==url: return
+    if not is_matrix_owner_runtime():
+        # Non-owner services may read an already-created Matrix, but must never
+        # bootstrap DDL, taxonomy seeds, ownership metadata, or indexes.
+        with database.connection() as c:
+            row = c.execute(
+                "SELECT to_regclass('public.knowledge_sources') AS sources, "
+                "to_regclass('public.knowledge_documents') AS documents, "
+                "to_regclass('public.knowledge_chunks') AS chunks, "
+                "to_regclass('public.knowledge_research_tasks') AS research_tasks"
+            ).fetchone()
+        if row and all(row.get(key) for key in ("sources", "documents", "chunks", "research_tasks")):
+            _SCHEMA_READY=url
+            return
+        raise KnowledgeMatrixError("The Clone-owned Matrix schema is not initialized; non-owner schema writes are blocked.")
+    require_matrix_writer()
     database.initialize_once()
     with database.connection() as c:
         c.execute("SELECT pg_advisory_xact_lock(%s)",(_SCHEMA_KEY,))
@@ -86,6 +123,7 @@ def ensure_schema():
 """CREATE TABLE IF NOT EXISTS knowledge_research_tasks(task_id UUID PRIMARY KEY,query_text TEXT NOT NULL,jurisdiction_code VARCHAR(40) REFERENCES knowledge_jurisdictions(jurisdiction_code),requested_by VARCHAR(160) NOT NULL DEFAULT 'system',status VARCHAR(24) NOT NULL DEFAULT 'queued' CHECK(status IN ('queued','researching','awaiting_review','completed','blocked','failed')),priority SMALLINT NOT NULL DEFAULT 50 CHECK(priority BETWEEN 0 AND 100),result_summary TEXT,evidence JSONB NOT NULL DEFAULT '[]'::jsonb,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())""",
 """CREATE TABLE IF NOT EXISTS knowledge_ingestion_runs(run_id UUID PRIMARY KEY,source_id UUID REFERENCES knowledge_sources(source_id) ON DELETE RESTRICT,status VARCHAR(24) NOT NULL,documents_seen INTEGER NOT NULL DEFAULT 0,documents_added INTEGER NOT NULL DEFAULT 0,chunks_added INTEGER NOT NULL DEFAULT 0,error_code VARCHAR(80),started_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),completed_at TIMESTAMPTZ)""",
 """CREATE TABLE IF NOT EXISTS knowledge_access_audit(audit_id BIGSERIAL PRIMARY KEY,actor VARCHAR(160) NOT NULL,action VARCHAR(80) NOT NULL,object_type VARCHAR(32) NOT NULL,object_ref VARCHAR(240),details JSONB NOT NULL DEFAULT '{}'::jsonb,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())""",
+"""CREATE TABLE IF NOT EXISTS knowledge_matrix_ownership(ownership_key VARCHAR(40) PRIMARY KEY CHECK(ownership_key='primary'),owner_service_id VARCHAR(80) NOT NULL,owner_id VARCHAR(120) NOT NULL,owner_label VARCHAR(160) NOT NULL,updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())""",
 """CREATE TABLE IF NOT EXISTS knowledge_test_cases(test_case_id UUID PRIMARY KEY,topic_key VARCHAR(80) REFERENCES knowledge_topics(topic_key),question TEXT NOT NULL,expected_source_ids JSONB NOT NULL DEFAULT '[]'::jsonb,expected_terms JSONB NOT NULL DEFAULT '[]'::jsonb,status VARCHAR(24) NOT NULL DEFAULT 'active' CHECK(status IN ('active','retired')),created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())"""
         ]
         for sql in statements: c.execute(sql)
@@ -95,9 +133,35 @@ def ensure_schema():
         for code,name,kind in JURISDICTIONS:
             c.execute("INSERT INTO knowledge_jurisdictions(jurisdiction_code,name,jurisdiction_type) VALUES(%s,%s,%s) ON CONFLICT DO NOTHING",(code,name,kind))
         c.execute("INSERT INTO knowledge_jurisdictions(jurisdiction_code,name,jurisdiction_type,parent_code) VALUES('US-PA','Pennsylvania, United States','state','US') ON CONFLICT DO NOTHING")
+        previous = c.execute(
+            "SELECT owner_service_id,owner_id FROM knowledge_matrix_ownership WHERE ownership_key='primary'"
+        ).fetchone()
+        c.execute(
+            """INSERT INTO knowledge_matrix_ownership(ownership_key,owner_service_id,owner_id,owner_label)
+               VALUES('primary',%s,%s,'GreenCo Clone Concierge')
+               ON CONFLICT(ownership_key) DO UPDATE SET
+                 owner_service_id=EXCLUDED.owner_service_id,
+                 owner_id=EXCLUDED.owner_id,
+                 owner_label=EXCLUDED.owner_label,
+                 updated_at=NOW()
+               WHERE knowledge_matrix_ownership.owner_service_id IS DISTINCT FROM EXCLUDED.owner_service_id
+                  OR knowledge_matrix_ownership.owner_id IS DISTINCT FROM EXCLUDED.owner_id""",
+            (CLONE_MATRIX_OWNER_SERVICE_ID, CLONE_MATRIX_OWNER_ID),
+        )
+        if not previous or previous.get("owner_service_id") != CLONE_MATRIX_OWNER_SERVICE_ID:
+            c.execute(
+                """INSERT INTO knowledge_access_audit(actor,action,object_type,object_ref,details)
+                   VALUES(%s,'matrix_ownership_transferred','knowledge_matrix','primary',%s::jsonb)""",
+                (CLONE_MATRIX_OWNER_ID, json.dumps({
+                    "previous_owner_service_id": previous.get("owner_service_id") if previous else None,
+                    "new_owner_service_id": CLONE_MATRIX_OWNER_SERVICE_ID,
+                    "owner_label": "GreenCo Clone Concierge",
+                })),
+            )
     _SCHEMA_READY=url
 
 def register_source(*,canonical_url,title,publisher=None,source_type="reference",authority_level="secondary",jurisdiction_code=None,version_label=None,license_status="link_only",review_status="pending",metadata=None):
+    require_matrix_writer()
     url=_url(canonical_url); title=_text(title,"title",500); publisher=_text(publisher,"publisher",240,False); version_label=_text(version_label or "unspecified","version_label",120)
     if authority_level not in {"primary","official_guidance","standards","secondary","community"}: raise KnowledgeMatrixError("Unsupported authority level.")
     if license_status not in {"link_only","approved_storage","public_domain","internal","restricted","unknown"}: raise KnowledgeMatrixError("Unsupported license status.")
@@ -113,6 +177,7 @@ RETURNING source_id::text AS source_id,review_status,license_status""",(sid,url,
     return dict(row)
 
 def ingest_document(source_id,content,*,title=None,language_code="en",metadata=None):
+    require_matrix_writer()
     try: source_id=str(uuid.UUID(str(source_id)))
     except (TypeError,ValueError,AttributeError): raise KnowledgeMatrixError("source_id must be a UUID.") from None
     if not isinstance(content,str) or len(content)>MAX_DOCUMENT_CHARS: raise KnowledgeMatrixError("Document content is invalid or too large.")
@@ -153,6 +218,7 @@ def repository_version_label():
     return commit[:120] if commit else "working-tree"
 
 def index_local_library():
+    require_matrix_writer()
     ensure_schema(); run_id=str(uuid.uuid4())
     out={"run_id":run_id,"documents_seen":0,"documents_added":0,"chunks_added":0,"errors":[]}
     with database.connection() as c:
@@ -215,6 +281,7 @@ ORDER BY CASE s.authority_level WHEN 'primary' THEN 1 WHEN 'official_guidance' T
     return ranked[:limit]
 
 def create_research_task(query,*,jurisdiction_code=None,requested_by="system",priority=50):
+    require_matrix_writer()
     query=_text(query,"query",2000); requested_by=_text(requested_by,"requested_by",160)
     if isinstance(priority,bool) or not isinstance(priority,int) or not 0<=priority<=100: raise KnowledgeMatrixError("priority must be between 0 and 100.")
     ensure_schema(); tid=str(uuid.uuid4())
@@ -224,6 +291,7 @@ def create_research_task(query,*,jurisdiction_code=None,requested_by="system",pr
     return dict(row)
 
 def create_or_get_research_task(query,*,jurisdiction_code=None,requested_by="system",priority=50):
+    require_matrix_writer()
     """Atomically reuse an active equivalent task or create exactly one new task.
 
     A transaction-scoped advisory lock serializes requests with the same normalized
@@ -303,7 +371,13 @@ def matrix_status():
         out={k:c.execute("SELECT COUNT(*) AS n FROM "+t).fetchone()["n"] for t,k in (("knowledge_sources","sources"),("knowledge_documents","documents"),("knowledge_chunks","chunks"),("knowledge_research_tasks","research_tasks"),("knowledge_test_cases","test_cases"))}
         out["approved_sources"]=c.execute("SELECT COUNT(*) AS n FROM knowledge_sources WHERE review_status='approved'").fetchone()["n"]
         out["pending_sources"]=c.execute("SELECT COUNT(*) AS n FROM knowledge_sources WHERE review_status='pending'").fetchone()["n"]
-    return {"version":VERSION,"database_schema":"initialized",**out}
+    with database.connection() as c:
+        ownership = c.execute(
+            "SELECT owner_service_id,owner_id,owner_label,updated_at FROM knowledge_matrix_ownership WHERE ownership_key='primary'"
+        ).fetchone()
+    return {"version":VERSION,"database_schema":"initialized",
+            "ownership": dict(ownership) if ownership else {"owner_service_id": None, "owner_id": None, "owner_label": "unassigned"},
+            **out}
 
 def build_worker_adapter():
     def handle(job):
