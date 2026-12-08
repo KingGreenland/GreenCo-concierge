@@ -2,16 +2,9 @@
 # The child hosts the complete application on loopback; this parent only proxies HTTP.
 import os as _clone_bootstrap_os
 _clone_bootstrap_service_id = _clone_bootstrap_os.environ.get("RENDER_SERVICE_ID", "").strip()
-_clone_bootstrap_is_clone = (
-    _clone_bootstrap_service_id == "srv-dc9j8jou01pc73a9sa10"
-    or (
-        _clone_bootstrap_service_id != "srv-dc83l9tg1s2s738k9cfg"
-        and _clone_bootstrap_os.environ.get("GREENCO_CLONE_INTERNAL_MODE", "").strip().lower() == "true"
-        and _clone_bootstrap_os.environ.get("GREENCO_CLONE_ID", "").strip() == "greenco-concierge-evolution-test"
-    )
-)
+_clone_bootstrap_is_render_clone = _clone_bootstrap_service_id == "srv-dc9j8jou01pc73a9sa10"
 if (__name__ == "__main__"
-        and _clone_bootstrap_is_clone
+        and _clone_bootstrap_is_render_clone
         and _clone_bootstrap_os.environ.get("GREENCO_CLONE_PROXY_CHILD") != "1"):
     import http.client as _clone_http_client
     import subprocess as _clone_subprocess
