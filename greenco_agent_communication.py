@@ -165,8 +165,10 @@ def generate_agent_writing(agent_id: str, *, operation: str, content: str,
     Only public text may be sent to the configured external model provider. This helper
     never stores the input/output, executes code, or publishes/deploys the result.
     """
+    if not isinstance(agent_id, str):
+        raise CommunicationError("Agent ID must be text.")
     capabilities_for(agent_id)
-    if operation not in WRITING_OPERATIONS:
+    if not isinstance(operation, str) or operation not in WRITING_OPERATIONS:
         raise CommunicationError("Unsupported writing operation.")
     content = _text(content, "content")
     target_locale = _text(target_locale, "target_locale")
