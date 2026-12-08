@@ -407,7 +407,7 @@ def respond(message: str, conversation=None, current_path: str = "/") -> dict:
             try:
                 import greenco_clone_control
                 result["clone_control"] = greenco_clone_control.coordinate_chat(
-                    message, conversation
+                    message, conversation, response=result
                 )
             except Exception as exc:
                 result["clone_control"] = {
