@@ -12,6 +12,15 @@ class WorkforceRoleAdapterTests(unittest.TestCase):
         self.assertFalse(inventory["duplicate_registry_created"])
         self.assertFalse(inventory["runtime_instances_verified"])
 
+    def test_command_roles_are_bound_to_clone_identities_not_master(self):
+        inventory = build_workforce_inventory([])
+        concierge = next(item for item in inventory["roles"] if item["role_id"] == "clone_concierge")
+        control = next(item for item in inventory["roles"] if item["role_id"] == "clone_control")
+        self.assertEqual(concierge["component_bindings"][0]["ai_id"], "greenco-concierge-evolution-test")
+        self.assertEqual(control["component_bindings"][0]["ai_id"], "greenco-clone-control")
+        self.assertNotIn("master_concierge", ROLE_BINDINGS)
+        self.assertNotIn("master_control", ROLE_BINDINGS)
+
     def test_integration_role_has_catalogued_component_but_is_not_runtime_verified(self):
         inventory = build_workforce_inventory([])
         role = next(item for item in inventory["roles"] if item["role_id"] == "integration_deployment")
