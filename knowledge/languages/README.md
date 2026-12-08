@@ -28,3 +28,8 @@ See:
 - `language-acceptance-test-catalog.md`
 
 The shared language catalog now contains 36 draft profiles: 29 human-language locales and 7 programming, markup, and data-language profiles. The locale set includes English (US/UK), Spanish (Spain/Mexico), Portuguese (Brazil/Portugal), Chinese (Simplified/Traditional), Arabic, Bengali, Dutch, French, German, Greek, Hebrew, Hindi, Indonesian, Italian, Japanese, Korean, Persian, Polish, Russian, Swahili, Thai, Turkish, Ukrainian, Urdu, and Vietnamese. These are reference profiles with illustrative examples, not a translation engine or evidence of fluency; native-speaker review is required before release. The registry currently has an in-memory prototype only. Durable Clone Matrix storage, agent delivery, installation acknowledgements, and competency results remain pending the independently verified Clone database boundary.
+
+
+## Matrix index overview
+
+- `catalog-overview.md` — concise index of all 36 draft language profiles, their locale/package identifiers, lifecycle caveats, and the source-of-truth catalog.
