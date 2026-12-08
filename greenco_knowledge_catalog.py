@@ -343,6 +343,8 @@ def retire_category(slug: str, *, approved_by: str, approval_ref: str,
                 "physical_delete": False, "approval_ref": approval_ref}
 
 def catalog_tree(*, include_proposed: bool = False) -> list[dict]:
+    import greenco_knowledge_matrix as matrix
+    matrix.require_matrix_writer()
     ensure_schema()
     with database.connection() as conn:
         rows = conn.execute(
@@ -505,6 +507,8 @@ def scan_files() -> dict:
     return stats
 
 def maintenance_report(*, limit: int = 100) -> dict:
+    import greenco_knowledge_matrix as matrix
+    matrix.require_matrix_writer()
     ensure_schema()
     limit = max(1, min(int(limit), 500))
     with database.connection() as conn:
@@ -523,6 +527,8 @@ def maintenance_report(*, limit: int = 100) -> dict:
             "maintenance_policy": "non_destructive; no automatic file deletion or movement"}
 
 def search_catalog(query: str, *, limit: int = 10, category_slug: str | None = None,
+    import greenco_knowledge_matrix as matrix
+    matrix.require_matrix_writer()
                    jurisdiction_code: str | None = None) -> list[dict]:
     if not isinstance(query, str) or not query.strip() or len(query) > 2000:
         return []
