@@ -29,6 +29,8 @@ class LibrarianOrchestratorTests(unittest.TestCase):
         self.assertEqual(result["status"], "queued")
         item = enqueue.call_args.kwargs
         self.assertEqual(item["domain"], "knowledge")
+        self.assertEqual(item["source"], "clone_concierge")
+        self.assertEqual(item["payload"]["requested_by"], "clone_concierge")
         self.assertFalse(item["requires_approval"])
         self.assertEqual(item["payload"]["operation"], "orchestrate_request")
         self.assertIn("knowledge_matrix_index", item["required_capabilities"])
