@@ -17,6 +17,15 @@ class CloneRegistryIsolationTests(unittest.TestCase):
             with self.assertRaisesRegex(greenco_ai_registry.AIRegistryError, "Master-bound"):
                 greenco_ai_registry._scope_ai_id("greenco-coordination-ai")
 
+    def test_unknown_ai_identity_is_rejected_from_clone_registry(self):
+        with patch.dict(os.environ, {
+            "RENDER_SERVICE_ID": "",
+            "GREENCO_CLONE_INTERNAL_MODE": "true",
+            "GREENCO_CLONE_ID": "greenco-concierge-evolution-test",
+        }):
+            with self.assertRaisesRegex(greenco_ai_registry.AIRegistryError, "outside the Clone"):
+                greenco_ai_registry._scope_ai_id("unregistered-ai")
+
     def test_registry_blocks_database_access_before_clone_isolation(self):
         with patch.dict(os.environ, {
             "RENDER_SERVICE_ID": "",
