@@ -138,6 +138,8 @@ def start() -> dict:
         return {"started": False, "reason": "isolated_clone_only"}
     if os.environ.get("GREENCO_KNOWLEDGE_RESEARCH_WORKER_ENABLED", "").strip().lower() != "true":
         return {"started": False, "reason": "feature_flag_disabled"}
+    if os.environ.get("GREENCO_CLONE_MATRIX_ISOLATED", "").strip().lower() != "true":
+        return {"started": False, "reason": "clone_matrix_isolation_not_verified"}
     thread = threading.Thread(
         target=worker_loop, name="greenco-knowledge-research-worker", daemon=True
     )
