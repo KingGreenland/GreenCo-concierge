@@ -10,7 +10,7 @@ from typing import Any
 
 import greenco_runtime_identity
 
-CLONE_SERVICE_ID = greenco_runtime_identity.logical_service_id()
+CLONE_SERVICE_ID = greenco_runtime_identity.CLONE_CONCIERGE_ID
 CLONE_AGENT_IDS = frozenset({
     "greenco-concierge-evolution-test",
     "greenco-conversation-ai",
@@ -134,7 +134,8 @@ def persist_reasoning_summary(summary: dict[str, Any], *, ai_id: str, service_id
     independently verified. No prompt text or hidden reasoning is accepted.
     """
     import os
-    if service_id != CLONE_SERVICE_ID or os.environ.get("RENDER_SERVICE_ID", "").strip() != CLONE_SERVICE_ID:
+    if (not greenco_runtime_identity.is_clone_runtime()
+            or service_id != greenco_runtime_identity.logical_service_id()):
         return {"recorded": False, "reason": "not_clone_service"}
     if ai_id not in CLONE_AGENT_IDS:
         return {"recorded": False, "reason": "outside_clone_allowlist"}
