@@ -76,11 +76,18 @@ def record_event(component_id: str,event_type: str,*,severity="info",actor_id=No
             if len(line.encode("utf-8"))>_MAX_EVENT_BYTES: raise InternalProgressError("event exceeds local ledger size limit")
             with path.open("a",encoding="utf-8") as handle:
                 handle.write(line); handle.flush(); os.fsync(handle.fileno())
-        persistent = os.environ.get("GREENCO_STORAGE_PERSISTENT", "").strip().lower() == "true"
+        persistent_declared = os.environ.get("GREENCO_STORAGE_PERSISTENT", "").strip().lower() == "true"
+        restart_verified = os.environ.get("GREENCO_STORAGE_PERSISTENCE_VERIFIED", "").strip().lower() == "true"
+        persistent = persistent_declared and restart_verified
+        storage_scope = (
+            "persistent_mount_verified" if persistent else
+            "persistent_mount_declared" if persistent_declared else
+            "container_local"
+        )
         return {
             "recorded": True,
             "durable": persistent,
-            "storage_scope": "persistent_mount" if persistent else "container_local",
+            "storage_scope": storage_scope,
             "path": str(path),
             "event_id": event["event_id"],
             "event_hash": event["event_hash"],
