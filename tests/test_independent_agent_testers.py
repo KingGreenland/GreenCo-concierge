@@ -26,7 +26,7 @@ class IndependentAgentTesterTests(unittest.TestCase):
             "greenco-fix-coding-ai",
             "greenco-program-creation-ai",
             "greenco-librarian",
-            "greenco-master-concierge",
+            "greenco-concierge-evolution-test",
         )
         testers = [create_agent_tester(ai_id) for ai_id in ids]
         self.assertEqual(len({id(tester) for tester in testers}), len(ids))
@@ -91,7 +91,7 @@ class IndependentAgentTesterTests(unittest.TestCase):
 
     def test_busy_state_is_local_to_each_instance(self):
         tester = create_agent_tester("greenco-program-evolution-ai")
-        other = create_agent_tester("greenco-master-concierge")
+        other = create_agent_tester("greenco-concierge-evolution-test")
         entered = threading.Event()
         release = threading.Event()
 
