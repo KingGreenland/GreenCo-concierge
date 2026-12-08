@@ -41,6 +41,10 @@ def _event_hash(event):
 
 def record_event(component_id: str,event_type: str,*,severity="info",actor_id=None,correlation_id=None,metadata=None)->dict:
     if not isinstance(component_id,str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,119}",component_id.strip()): raise InternalProgressError("valid component_id required")
+    if greenco_runtime_identity.is_clone_runtime() and component_id.strip() in {
+        "greenco-master-control", "greenco-coordination-ai", "greenco-master-concierge"
+    }:
+        raise InternalProgressError("Master-bound identities are excluded from the Clone progress ledger.")
     if not isinstance(event_type,str) or not re.fullmatch(r"[a-z][a-z0-9_.:-]{0,79}",event_type): raise InternalProgressError("valid event_type required")
     if severity not in {"info","warning","error","critical"}: raise InternalProgressError("unsupported severity")
     if metadata is not None and not isinstance(metadata,dict): raise InternalProgressError("metadata must be a mapping")
