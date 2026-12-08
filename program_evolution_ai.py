@@ -19,7 +19,7 @@ import database
 import greenco_runtime_identity
 
 AI_ID = "greenco-program-evolution-ai"
-SERVICE_ID = "srv-dc9j8jou01pc73a9sa10"
+SERVICE_ID = greenco_runtime_identity.RENDER_CLONE_SERVICE_ID
 DEFAULT_INTERVAL = 300
 MAX_REPORT_ROWS = 200
 
