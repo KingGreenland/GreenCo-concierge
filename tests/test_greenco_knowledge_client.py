@@ -23,14 +23,14 @@ class SharedKnowledgeClientTests(unittest.TestCase):
             "legal": "greenco-reasoning-core",
             "engineering": "greenco-creator-agent",
             "manufacturing": "greenco-creator-agent",
-            "member_support": "greenco-master-concierge",
+            "member_support": "greenco-concierge-evolution-test",
         }
         for domain, ai_id in expected.items():
             with self.subTest(domain=domain):
                 self.assertEqual(client.resolve_agent_id(domain), ai_id)
 
-    def test_unknown_domain_falls_back_to_master_concierge(self):
-        self.assertEqual(client.resolve_agent_id("unlisted-domain"), "greenco-master-concierge")
+    def test_unknown_domain_falls_back_to_clone_concierge(self):
+        self.assertEqual(client.resolve_agent_id("unlisted-domain"), "greenco-concierge-evolution-test")
 
     def test_unregistered_requested_ai_is_rejected(self):
         with self.assertRaises(client.KnowledgeClientError):
