@@ -34,6 +34,7 @@ class ClonePortabilityTests(unittest.TestCase):
                 "GREENCO_CLONE_MATRIX_ISOLATED": "false",
                 "GREENCO_INTERNAL_PROGRESS_LOG_PATH": "/persistent/clone/progress.jsonl",
                 "GREENCO_STORAGE_PERSISTENT": "false",
+                "GREENCO_STORAGE_PERSISTENCE_VERIFIED": "false",
             }
             result = greenco_portability.inspect_package(root, env)
             self.assertTrue(result["source_inventory"]["complete"])
@@ -41,6 +42,7 @@ class ClonePortabilityTests(unittest.TestCase):
             self.assertFalse(result["migration_ready"])
             self.assertFalse(result["configuration"]["database_isolation_declared"])
             self.assertFalse(result["configuration"]["storage_persistent_declared"])
+            self.assertFalse(result["configuration"]["storage_restart_verified"])
             self.assertTrue(any("isolation" in item.lower() for item in result["blockers"]))
             self.assertFalse(result["secret_values_returned"])
             serialized = json.dumps(result)
