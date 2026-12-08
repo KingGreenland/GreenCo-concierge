@@ -178,3 +178,9 @@ The Master service is NOT ready for deletion. It is already suspended and its ru
 - Added `tests/test_clone_identity_routing.py` covering Master ID preservation, Clone specialist ID separation, idempotent scoping, Clone root identity preservation, and fail-closed Matrix bootstrap/worker gates.
 - Commits in this change set: `e9b4f4eb96e8d3674a04a11f60828aabe5c577e8`, `80a678360084ddf7ef12ccafca7106c2ddec2b76`, `1b2fedbacd7185210fa8fffd9c44cc78fe2cd0d1`, `81a0cd52f3799f48a6638f71ccb18337b94d249f`, `a81498ac2071bc950e3c96071535c0b02c7e6810`, `5c9f837df41073186abaf93366838c2ffc8f967d`, `b7b2b13c1dee62213b0e311f10fe616893965e72`.
 - Verification status: source updates are committed; latest CodeQL workflow run `48148478559` is queued. No passing CI or deployed runtime verification exists for these changes yet. Render auto-deploy remains disabled, so the live Clone is unchanged. This is source-level routing and fail-closed protection, not a completed live transfer.
+
+
+## Follow-up identity inventory hardening — 2026-12-08
+- Extended Clone scoping to the AI discovery directory and unfiltered lifecycle-event inventory; these now exclude Master canonical IDs as well as the already-scoped Clone lookup paths.
+- Confirmed PR #139 head now points at `2d65a24a22a6c692fca34eacc7ce101e0af68a22`. Latest CI run status is still pending/queued from the preceding PR update; a new workflow record for this exact head has not yet appeared at the time of this log entry.
+- Current code changes still require syntax/unit/DB acceptance CI, then a controlled Clone-only deployment and runtime checks. The matrix remains deliberately held by `GREENCO_CLONE_MATRIX_ISOLATED` until DB/schema ownership is verified.
