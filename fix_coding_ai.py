@@ -511,8 +511,8 @@ def diagnose_runtime_failure(payload):
 
 def self_report():
     """Publish the Fix Coding AI's truthful lifecycle and capability status."""
-    import greenco_ai_registry
-    return greenco_ai_registry.report_self_status("greenco-fix-coding-ai", {
+    import greenco_ai_self_reporting
+    return greenco_ai_self_reporting.submit("greenco-fix-coding-ai", {
         "operational_state": "idle",
         "evolution_state": "new",
         "implementation_state": "partially_functional",
