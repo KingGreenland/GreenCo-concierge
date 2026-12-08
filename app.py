@@ -5241,6 +5241,33 @@ class Handler(BaseHTTPRequestHandler):
         print("%s - %s" % (self.address_string(), fmt % args))
 
 
+def start_video_worker_connection_smoke_test():
+    """Run one disposable signed render only when explicitly enabled on the clone."""
+    if (not is_clone_deployment()
+            or os.environ.get("GREENCO_VIDEO_CONNECTION_SMOKE_TEST", "").strip().lower() != "true"):
+        return
+
+    def run():
+        try:
+            import video_worker_client
+            result = video_worker_client.run_connection_smoke_test()
+            print("GREENCO_VIDEO_WORKER_CONNECTION_SMOKE_TEST: " + json.dumps({
+                "passed": result.get("verified") is True,
+                "completion_kind": result.get("completion_kind"),
+                "published": result.get("published"),
+                "renderer_version": result.get("renderer_version"),
+                "quality_passed": result.get("quality_report", {}).get("passed") is True,
+            }, sort_keys=True), flush=True)
+        except Exception as exc:
+            print("GREENCO_VIDEO_WORKER_CONNECTION_SMOKE_TEST: " + json.dumps({
+                "passed": False, "error_code": type(exc).__name__,
+            }, sort_keys=True), flush=True)
+
+    threading.Thread(
+        target=run, name="greenco-video-worker-connection-smoke", daemon=True
+    ).start()
+
+
 def start_operational_log_audit_background():
     """Verify that every core clone agent has a durable, intact operating stream."""
     try:
@@ -5402,6 +5429,7 @@ if __name__ == "__main__":
             print("GreenCo component auto-connect controller: " + json.dumps(component_autoconnect.start_background_recovery()), flush=True)
         register_runtime_ai_status()
         if is_clone_deployment():
+            start_video_worker_connection_smoke_test()
             threading.Thread(
                 target=start_operational_log_audit_background,
                 name="greenco-operational-log-audit",
