@@ -21,6 +21,9 @@ class CloneSelfReportingLanguageTests(unittest.TestCase):
                 self.assertIn("Evidence:", result["human_readable_note"])
                 self.assertIn("Next step:", result["human_readable_note"])
                 self.assertEqual(result["evolution_notes"], result["human_readable_note"])
+                self.assertLessEqual(len(result["evolution_notes"]), 500)
+                self.assertLessEqual(len(result["current_activity"]), 500)
+                self.assertLessEqual(len(result["evidence"]), 240)
 
     def test_code_fenced_report_is_replaced_with_readable_summary(self):
         with patch.dict(os.environ, {"RENDER_SERVICE_ID": "srv-dc9j8jou01pc73a9sa10"}):
