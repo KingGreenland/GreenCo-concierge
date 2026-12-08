@@ -2485,9 +2485,10 @@ class Handler(BaseHTTPRequestHandler):
                     })
                     return
                 if path.endswith("/run-agent-tests"):
+                    greenco_system_maintenance.synchronize_registered_testers()
                     reports = []
                     for ai_id, tester in sorted(CLONE_AGENT_TESTERS.items()):
-                        result = tester.run()
+                        result = tester.run(synchronize=False)
                         reports.append({
                             "ai_id": ai_id,
                             "state": result.get("state"),
@@ -5516,9 +5517,10 @@ def start_internal_test_audit_background():
         return
     try:
         initialized = _initialize_clone_agent_testers()
+        greenco_system_maintenance.synchronize_registered_testers()
         tester_reports = []
         for ai_id, tester in CLONE_AGENT_TESTERS.items():
-            report = tester.run()
+            report = tester.run(synchronize=False)
             tester_reports.append({
                 "ai_id": ai_id,
                 "state": report.get("state"),
