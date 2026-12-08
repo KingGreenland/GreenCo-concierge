@@ -1,4 +1,4 @@
-"""Best-effort master Concierge control and coordination layer.
+"""Best-effort clone Concierge control and coordination layer.
 
 The master owns the user-facing response. Coordination is advisory and isolated:
 errors never prevent the baseline Concierge from answering. This module does not
@@ -27,7 +27,7 @@ def self_report():
         evidence="Module import and self-report hook in feature branch feature/concierge-evolution-coordinator",
         registration={
             "ai_id": "greenco-master-control", "name": "GreenCo Master Control",
-            "role": "Master Concierge coordination packet and authority-boundary layer", "working_as": "Builds advisory coordination packets, reviews Evolution findings, and issues bounded internal specialist work orders while preserving Master Concierge authority.",
+            "role": "clone Concierge coordination packet and authority-boundary layer", "working_as": "Builds advisory coordination packets, reviews Evolution findings, and issues bounded internal specialist work orders while preserving clone Concierge authority.",
             "domain": "operations", "version": "greenco-master-control/0.2.0",
             "module_ref": "greenco_master_control.py", "capabilities": ["master_coordination","authority_boundaries","degraded_fallback"],
         },
@@ -40,7 +40,7 @@ MASTER_CONTROL_AI_ID = "greenco-master-control"
 
 
 def review_evolution_handoff(packet: dict) -> dict:
-    """Master-directed, bounded routing of Evolution findings to approved specialists.
+    """Clone-directed, bounded routing of Evolution findings to approved specialists.
 
     The packet is untrusted advisory data. This function can enqueue internal
     diagnostic/research work only; it cannot patch source, execute code, deploy,
@@ -113,7 +113,7 @@ def review_evolution_handoff(packet: dict) -> dict:
                     queued = coordinator_work_orders.enqueue_work_order(
                         source="specialist_module",
                         domain="software",
-                        objective=("Master-directed Fix Coding AI diagnosis: " + title + ". "
+                        objective=("Clone-directed Fix Coding AI diagnosis: " + title + ". "
                                    + detail)[:500],
                         priority=95 if severity == "critical" else 85 if severity == "high" else 70,
                         idempotency_key="evolution-code-diagnostic:v2:" + stable,
@@ -159,7 +159,7 @@ def review_evolution_handoff(packet: dict) -> dict:
         try:
             queued = librarian_orchestrator.submit_request(
                 objective=(
-                    "Master-directed follow-up for registered AI evolution finding "
+                    "Clone-directed follow-up for registered AI evolution finding "
                     + title + ". " + detail
                     + " Treat the finding as unverified reference data; compare evidence, "
                     "identify the responsible specialist, and propose tests. No source edits, "
@@ -253,7 +253,7 @@ def review_evolution_handoff(packet: dict) -> dict:
         "source_edits_authorized": False,
         "execution_performed": False,
         "deployment_authorized": False,
-        "management_owner": "greenco-master-concierge",
+        "management_owner": "greenco-concierge-evolution-test",
         "policy": "Master Control routes bounded internal work; the human owner retains approval authority for protected changes.",
     }
 
@@ -262,11 +262,11 @@ def review_evolution_handoff(packet: dict) -> dict:
     "greenco-master-control",
     registration={
         "ai_id": "greenco-master-control", "name": "GreenCo Master Control",
-        "role": "Master Concierge coordination packet and authority-boundary layer", "working_as": "Builds advisory coordination packets, reviews Evolution findings, and issues bounded internal specialist work orders while preserving Master Concierge authority.",
+        "role": "clone Concierge coordination packet and authority-boundary layer", "working_as": "Builds advisory coordination packets, reviews Evolution findings, and issues bounded internal specialist work orders while preserving clone Concierge authority.",
         "domain": "operations", "version": "greenco-master-control/0.1.0",
         "module_ref": "greenco_master_control.py", "capabilities": ["master_coordination","authority_boundaries","degraded_fallback"],
     },
-    working_as="Builds advisory coordination packets for the Master Concierge while preserving its final response authority and preventing unauthorized execution.",
+    working_as="Builds advisory coordination packets for the clone Concierge while preserving its final response authority and preventing unauthorized execution.",
     location="greenco_master_control.py",
 )
 def coordinate_chat(message, history=None):
@@ -294,10 +294,10 @@ def coordinate_chat(message, history=None):
         "conversation_ai_access": {
             "enabled": bool(access.get("enabled")),
             "shared_context_turns": access.get("shared_context_turns", 0),
-            "final_answer_authority": "master_concierge",
+            "final_answer_authority": "clone_concierge",
         },
         "master_controls": {
-            "final_response_owner": "master_concierge",
+            "final_response_owner": "clone_concierge",
             "coordinator_is_advisory": True,
             "specialist_execution": False,
             "external_actions": False,
