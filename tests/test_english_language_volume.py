@@ -26,7 +26,7 @@ class EnglishLanguageVolumeTests(unittest.TestCase):
             "vocabulary",
             "evidence",
             "definition",
-            "technical terminology",
+            "technical vocabulary",
         ):
             with self.subTest(required=required):
                 self.assertIn(required, text)
