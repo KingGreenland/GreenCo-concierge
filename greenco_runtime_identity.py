@@ -34,6 +34,7 @@ def service_scope() -> str:
 
 
 def logical_service_id() -> str:
+    service_id = os.environ.get("RENDER_SERVICE_ID", "").strip()
     if is_clone_runtime():
-        return os.environ.get("GREENCO_CLONE_ID", "").strip() or CLONE_CONCIERGE_ID
-    return os.environ.get("RENDER_SERVICE_ID", "").strip() or "local"
+        return service_id or os.environ.get("GREENCO_CLONE_ID", "").strip() or CLONE_CONCIERGE_ID
+    return service_id or "local"
