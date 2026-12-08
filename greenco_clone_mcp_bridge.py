@@ -72,7 +72,7 @@ def _tools():
          "inputSchema": {"type": "object", "properties": {
              "document_key": {"type": "string", "enum": [
                  "readme", "product_index", "program_reconciliation", "agent_platform_plan",
-                 "clone_interface", "virtual_acceptance", "homepage", "master_build_blueprint", "tonight_workload"
+                 "clone_interface", "virtual_acceptance", "homepage", "master_build_blueprint", "tonight_workload", "completion_ledger"
              ]}
          }, "required": ["document_key"], "additionalProperties": False}},
     ]
@@ -141,6 +141,7 @@ def _call_tool(name, args):
             "homepage": "index.html",
             "master_build_blueprint": "docs/MASTER_CAPABILITY_BUILD_BLUEPRINT.md",
             "tonight_workload": "docs/TONIGHT_CONTROLLED_WORKLOAD.md",
+            "completion_ledger": "docs/CLONE_MASTER_COMPLETION_LEDGER.md",
         }
         if key not in approved:
             raise ValueError("Document key is not allowlisted")
