@@ -94,6 +94,8 @@ class KnowledgeCatalogTests(unittest.TestCase):
         class Connection:
             def execute(self, sql, args=None):
                 statements.append((sql, args))
+                if "FROM concierge_work_order_approval_audit" in sql:
+                    return Cursor(row={"approval_id": 1})
                 if "SELECT node_id::text AS node_id,node_type,title,status" in sql:
                     return Cursor(rows=[{"node_id": "node-1", "node_type": "category", "title": "AI Engineering", "status": "active"}])
                 if "SELECT COUNT(*) AS n FROM knowledge_catalog_nodes" in sql:
@@ -112,7 +114,7 @@ class KnowledgeCatalogTests(unittest.TestCase):
         ):
             result = catalog.retire_category(
                 "ai-agent-engineering", approved_by="owner",
-                approval_ref="approved-work-order-123", requested_by="owner",
+                approval_ref="00000000-0000-4000-8000-000000000001", requested_by="owner",
             )
         self.assertEqual(result["status"], "retired")
         self.assertFalse(result["physical_delete"])
@@ -133,6 +135,8 @@ class KnowledgeCatalogTests(unittest.TestCase):
 
         class Connection:
             def execute(self, sql, args=None):
+                if "FROM concierge_work_order_approval_audit" in sql:
+                    return Cursor(row={"approval_id": 1})
                 if "SELECT node_id::text AS node_id,node_type,title,status" in sql:
                     return Cursor(rows=[{"node_id": "node-1", "node_type": "category", "title": "AI Engineering", "status": "active"}])
                 if "SELECT COUNT(*) AS n FROM knowledge_catalog_nodes" in sql:
@@ -151,7 +155,7 @@ class KnowledgeCatalogTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "active child"):
                 catalog.retire_category(
                     "ai-agent-engineering", approved_by="owner",
-                    approval_ref="approved-work-order-123",
+                    approval_ref="00000000-0000-4000-8000-000000000001",
                 )
 
     def test_maintenance_is_explicitly_non_destructive(self):
