@@ -42,6 +42,7 @@ def _enabled() -> bool:
     return (
         os.environ.get("GREENCO_PROGRAM_EVOLUTION_ENABLED", "").strip().lower() == "true"
         and greenco_runtime_identity.is_clone_runtime()
+        and os.environ.get("GREENCO_CLONE_MATRIX_ISOLATED", "").strip().lower() == "true"
         and bool(database.database_url())
     )
 
@@ -52,6 +53,9 @@ def _table_exists(conn, table: str) -> bool:
 
 
 def ensure_schema() -> None:
+    if (greenco_runtime_identity.is_clone_runtime()
+            and os.environ.get("GREENCO_CLONE_MATRIX_ISOLATED", "").strip().lower() != "true"):
+        raise RuntimeError("Clone database isolation is not verified; Evolver database access is blocked.")
     database.initialize_once()
     with database.connection() as conn:
         conn.execute("""
@@ -679,6 +683,11 @@ def run_connection_diagnostic() -> dict:
     """One-shot, read-only Librarian PostgreSQL retrieval followed by a Matrix probe."""
     if not greenco_runtime_identity.is_clone_runtime():
         return {"status": "blocked", "stage": "service_boundary", "reason": "development_service_only"}
+    if (os.environ.get("GREENCO_CLONE_MATRIX_ISOLATED", "").strip().lower() != "true"
+            or os.environ.get("GREENCO_CLONE_INTERNAL_TEST_OWNER_APPROVED", "").strip().lower() != "true"):
+        return {"status": "blocked", "stage": "isolation_gate",
+                "reason": "clone_database_isolation_and_owner_approval_required",
+                "database_queries_performed": False}
     if not database.database_url():
         return {"status": "blocked", "stage": "database_configuration", "reason": "database_not_configured"}
 
