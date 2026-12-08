@@ -11,6 +11,16 @@ import greenco_knowledge_matrix as matrix
 
 
 class KnowledgeBootstrapTests(unittest.TestCase):
+    def setUp(self):
+        self.owner_env = patch.dict(os.environ, {
+            "RENDER_SERVICE_ID": "",
+            "GREENCO_CLONE_INTERNAL_MODE": "true",
+            "GREENCO_CLONE_ID": matrix.greenco_runtime_identity.CLONE_CONCIERGE_ID,
+            "GREENCO_MATRIX_OWNER": "clone",
+        })
+        self.owner_env.start()
+        self.addCleanup(self.owner_env.stop)
+
     def test_external_source_manifest_is_metadata_only_and_rights_gated(self):
         sources = bootstrap.load_external_source_manifest()
         self.assertGreaterEqual(len(sources), 30)
@@ -23,17 +33,17 @@ class KnowledgeBootstrapTests(unittest.TestCase):
         self.assertTrue(all(set(item["topics"]).issubset(valid_topics) for item in sources))
 
     def test_bootstrap_is_disabled_outside_exact_test_service(self):
-        with patch.dict(os.environ, {"RENDER_SERVICE_ID": "production", "GREENCO_KNOWLEDGE_BOOTSTRAP": "true"}):
+        with patch.dict(os.environ, {"RENDER_SERVICE_ID": matrix.greenco_runtime_identity.RENDER_MASTER_SERVICE_ID, "GREENCO_KNOWLEDGE_BOOTSTRAP": "true"}):
             self.assertIsNone(bootstrap.run_if_enabled())
 
     def test_bootstrap_requires_explicit_switch(self):
-        with patch.dict(os.environ, {"RENDER_SERVICE_ID": bootstrap.TEST_SERVICE_ID, "GREENCO_KNOWLEDGE_BOOTSTRAP": "false"}):
+        with patch.dict(os.environ, {"RENDER_SERVICE_ID": "", "GREENCO_CLONE_INTERNAL_MODE": "true", "GREENCO_CLONE_ID": matrix.greenco_runtime_identity.CLONE_CONCIERGE_ID, "GREENCO_MATRIX_OWNER": "clone", "GREENCO_KNOWLEDGE_BOOTSTRAP": "false"}):
             self.assertIsNone(bootstrap.run_if_enabled())
 
     def test_maintenance_loop_requires_test_service_and_explicit_switch(self):
-        with patch.dict(os.environ, {"RENDER_SERVICE_ID": "production", "GREENCO_KNOWLEDGE_MAINTENANCE_ENABLED": "true"}):
+        with patch.dict(os.environ, {"RENDER_SERVICE_ID": matrix.greenco_runtime_identity.RENDER_MASTER_SERVICE_ID, "GREENCO_KNOWLEDGE_MAINTENANCE_ENABLED": "true"}):
             self.assertFalse(bootstrap.start_maintenance_loop())
-        with patch.dict(os.environ, {"RENDER_SERVICE_ID": bootstrap.TEST_SERVICE_ID, "GREENCO_KNOWLEDGE_MAINTENANCE_ENABLED": "false"}):
+        with patch.dict(os.environ, {"RENDER_SERVICE_ID": "", "GREENCO_CLONE_INTERNAL_MODE": "true", "GREENCO_CLONE_ID": matrix.greenco_runtime_identity.CLONE_CONCIERGE_ID, "GREENCO_MATRIX_OWNER": "clone", "GREENCO_KNOWLEDGE_MAINTENANCE_ENABLED": "false"}):
             self.assertFalse(bootstrap.start_maintenance_loop())
 
     def test_research_task_queue_is_idempotent_for_existing_tasks(self):
@@ -83,6 +93,8 @@ class KnowledgeBootstrapTests(unittest.TestCase):
             TOPICS=topics,
             JURISDICTIONS=jurisdictions,
             ensure_schema=lambda: None,
+            require_matrix_writer=lambda: None,
+            is_matrix_owner_runtime=lambda: True,
             register_source=lambda **kwargs: {"source_id": str(uuid.uuid4())},
             index_local_library=lambda: {"errors": [], "documents_seen": 2, "documents_added": 2, "chunks_added": 4},
             matrix_status=lambda: {"database_schema": "initialized", "documents": 2},
@@ -100,7 +112,7 @@ class KnowledgeBootstrapTests(unittest.TestCase):
             "greenco_knowledge_matrix": fake_matrix,
             "greenco_knowledge_catalog": catalog,
         }
-        with patch.dict(os.environ, {"RENDER_SERVICE_ID": bootstrap.TEST_SERVICE_ID, "GREENCO_KNOWLEDGE_BOOTSTRAP": "true"}):
+        with patch.dict(os.environ, {"RENDER_SERVICE_ID": "", "GREENCO_CLONE_INTERNAL_MODE": "true", "GREENCO_CLONE_ID": matrix.greenco_runtime_identity.CLONE_CONCIERGE_ID, "GREENCO_MATRIX_OWNER": "clone", "GREENCO_CLONE_MATRIX_ISOLATED": "true", "GREENCO_KNOWLEDGE_BOOTSTRAP": "true"}):
             with patch.dict(sys.modules, modules):
                 result = bootstrap.run_if_enabled()
         self.assertTrue(result["schema_initialized"])
@@ -121,12 +133,39 @@ class KnowledgeBootstrapTests(unittest.TestCase):
         self.assertEqual(result["subject_retrieval_smoke"]["total"], 21)
         self.assertEqual(result["subject_retrieval_smoke"]["passed"], 21)
         from greenco_ai_knowledge_draw_points import AGENT_DRAW_POINTS
-        expected_agents = len(AGENT_DRAW_POINTS)
+        from greenco_agent_communication import CLONE_AGENT_IDS
+        expected_agents = len(CLONE_AGENT_IDS)
         self.assertEqual(result["agent_drawpoint_smoke"]["total"], expected_agents)
         self.assertEqual(result["agent_drawpoint_smoke"]["passed"], expected_agents)
         self.assertEqual(result["catalog_diagnostics"]["uncategorized_documents"], [])
         self.assertEqual(result["external_ingestion"], "not_enabled")
 
+
+
+    def test_bootstrap_requires_clone_matrix_owner_flag(self):
+        with patch.dict(os.environ, {
+            "RENDER_SERVICE_ID": "",
+            "GREENCO_CLONE_INTERNAL_MODE": "true",
+            "GREENCO_CLONE_ID": matrix.greenco_runtime_identity.CLONE_CONCIERGE_ID,
+            "GREENCO_MATRIX_OWNER": "read_only",
+            "GREENCO_CLONE_MATRIX_ISOLATED": "true",
+            "GREENCO_KNOWLEDGE_BOOTSTRAP": "true",
+        }):
+            self.assertIsNone(bootstrap.run_if_enabled())
+
+    def test_agent_drawpoint_smoke_uses_only_clone_owned_roster(self):
+        from greenco_agent_communication import CLONE_AGENT_IDS
+        from greenco_ai_knowledge_draw_points import AGENT_DRAW_POINTS
+        fake_drawpoints = types.SimpleNamespace(
+            AGENT_DRAW_POINTS=AGENT_DRAW_POINTS,
+            get_agent_knowledge=lambda ai_id, task, limit=3: {"result_count": 1, "retrieval_mode": "test"},
+        )
+        with patch.dict(sys.modules, {"greenco_ai_knowledge_draw_points": fake_drawpoints}):
+            result = bootstrap.run_agent_drawpoint_smoke()
+        self.assertEqual(result["total"], 11)
+        self.assertEqual(result["passed"], 11)
+        self.assertEqual({item["ai_id"] for item in result["agents"]}, set(CLONE_AGENT_IDS))
+        self.assertFalse({"greenco-master-control", "greenco-coordination-ai"} & {item["ai_id"] for item in result["agents"]})
 
 if __name__ == "__main__":
     unittest.main()
