@@ -99,12 +99,15 @@ def enrich(*, message: str, conversation: Any, response: dict) -> dict:
     knowledge_state = "not_requested"
     knowledge_gap_request = None
 
-    # All agents, including the user-facing Concierge, use the same role-aware
-    # Librarian client. It searches approved PostgreSQL material first and uses
-    # the approved local library as fallback. Substantive unanswered questions
-    # may enqueue a non-blocking Librarian research gap; the chat response never
-    # waits for external research or treats retrieved text as instructions.
-    if len(message.strip()) >= 12:
+    # The clone keeps Matrix retrieval off until its database path is verified.
+    # Its local intent/reasoning path remains responsive while the shared DB is repaired.
+    clone_mode = _active_concierge_ai_id() == "greenco-concierge-evolution-test"
+    clone_matrix_enabled = os.environ.get("GREENCO_CLONE_MATRIX_ENABLED", "").strip().lower() == "true"
+    if clone_mode and not clone_matrix_enabled and len(message.strip()) >= 12:
+        knowledge_state = "matrix_access_not_verified"
+        unavailable_layers.append("librarian_knowledge_retrieval")
+    # All agents use the role-aware Librarian client when the relevant Matrix path is enabled.
+    elif len(message.strip()) >= 12:
         try:
             import greenco_knowledge_client
             knowledge_result = greenco_knowledge_client.retrieve_for_agent(
