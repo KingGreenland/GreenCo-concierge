@@ -17,8 +17,10 @@ def _enabled(env, name: str) -> bool:
 
 def _is_clone_runtime(env) -> bool:
     render_id = str(env.get("RENDER_SERVICE_ID", "")).strip()
-    if render_id:
-        return render_id == CLONE_RENDER_SERVICE_ID
+    if render_id == MASTER_RENDER_SERVICE_ID:
+        return False
+    if render_id == CLONE_RENDER_SERVICE_ID:
+        return True
     return (
         _enabled(env, "GREENCO_CLONE_INTERNAL_MODE")
         and str(env.get("GREENCO_CLONE_ID", "")).strip() == DEVELOPMENT_SERVICE_ID
