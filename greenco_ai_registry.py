@@ -405,6 +405,8 @@ def discover_ais(*, stale_after_seconds=300, limit=200):
         raise AIRegistryError("stale_after_seconds must be between 30 and 86400.")
     if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 500:
         raise AIRegistryError("limit must be an integer from 1 to 500.")
+    clone_runtime = os.environ.get("RENDER_SERVICE_ID", "").strip() == "srv-dc9j8jou01pc73a9sa10"
+    scope_filter = "WHERE ai_id LIKE '%-clone' OR ai_id='greenco-concierge-evolution-test'" if clone_runtime else ""
     with _database().connection() as conn:
         rows = conn.execute("""
             SELECT ai_id,name,role,domain,capabilities,availability,availability_note,
@@ -412,6 +414,7 @@ def discover_ais(*, stale_after_seconds=300, limit=200):
                    (last_seen_at >= NOW() - (%s * INTERVAL '1 second')) AS signal_fresh,
                    EXTRACT(EPOCH FROM (NOW() - last_seen_at)) AS seconds_since_signal
             FROM greenco_ai_registry
+            """ + scope_filter + """
             ORDER BY last_seen_at DESC NULLS LAST, ai_id
             LIMIT %s
         """, (stale_after_seconds, limit)).fetchall()
@@ -430,10 +433,16 @@ def list_events(ai_id=None, limit=200):
                 (ai_id, limit),
             ).fetchall()
         else:
-            rows = conn.execute(
-                "SELECT * FROM greenco_ai_registry_events ORDER BY recorded_at DESC,event_id DESC LIMIT %s",
-                (limit,),
-            ).fetchall()
+            if os.environ.get("RENDER_SERVICE_ID", "").strip() == "srv-dc9j8jou01pc73a9sa10":
+                rows = conn.execute(
+                    "SELECT * FROM greenco_ai_registry_events WHERE ai_id LIKE '%-clone' OR ai_id='greenco-concierge-evolution-test' ORDER BY recorded_at DESC,event_id DESC LIMIT %s",
+                    (limit,),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    "SELECT * FROM greenco_ai_registry_events ORDER BY recorded_at DESC,event_id DESC LIMIT %s",
+                    (limit,),
+                ).fetchall()
     return [dict(row) for row in rows]
 
 
