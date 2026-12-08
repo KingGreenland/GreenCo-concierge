@@ -100,6 +100,8 @@ def _record_clone_operational_event(
     current_location, current_activity, evidence, clone_human_report,
 ):
     """Write self-report events only for verified Clone-owned agent identities."""
+    if os.environ.get("RENDER_SERVICE_ID", "").strip() != "srv-dc9j8jou01pc73a9sa10":
+        return {"recorded": False, "durable": False, "reason": "not_clone_service"}
     if not clone_human_report:
         return {"recorded": False, "durable": False, "reason": "not_clone_agent"}
     import greenco_agent_communication as communication
