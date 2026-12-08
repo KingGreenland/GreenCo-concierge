@@ -9,12 +9,17 @@ import json
 import os
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlparse
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 DEFAULT_BASE_URL = "https://greenco-concierge-evolution-test.onrender.com"
 EXPECTED_CONCIERGE_ID = "greenco-concierge-evolution-test"
 EXPECTED_INTERFACE_ID = "greenco-clone-interface.v1"
 MAX_MESSAGE_CHARS = 1200
+
+
+class _NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise CloneInterfaceError("Redirects are blocked; clone identity must not change.")
 
 
 class CloneInterfaceError(RuntimeError):
@@ -48,7 +53,7 @@ class CloneConciergeClient:
             headers["Content-Type"] = "application/json"
         request = Request(self.base_url + path, data=body, headers=headers, method=method)
         try:
-            with urlopen(request, timeout=self.timeout) as response:
+            with build_opener(_NoRedirect).open(request, timeout=self.timeout) as response:
                 raw = response.read(2_000_001)
                 if len(raw) > 2_000_000:
                     raise CloneInterfaceError("Clone response exceeded the 2 MB client limit.")
@@ -82,6 +87,10 @@ class CloneConciergeClient:
         concierge = data.get("concierge") or {}
         if concierge.get("id") != EXPECTED_CONCIERGE_ID:
             raise CloneInterfaceError("Response identity does not match the isolated clone.")
+        if concierge.get("service_id") != "srv-dc9j8jou01pc73a9sa10":
+            raise CloneInterfaceError("Response service ID does not match the isolated clone.")
+        if (urlparse(concierge.get("url", "")).hostname or "").lower() != "greenco-concierge-evolution-test.onrender.com":
+            raise CloneInterfaceError("Response URL does not match the isolated clone.")
         if data.get("master_concierge_connected") is not False:
             raise CloneInterfaceError("Clone isolation check failed; request stopped.")
         return data
@@ -109,6 +118,8 @@ class CloneConciergeClient:
             raise CloneInterfaceError("Command response did not identify the clone interface.")
         if identity.get("concierge_id") != EXPECTED_CONCIERGE_ID:
             raise CloneInterfaceError("Command response identity mismatch; no fallback was attempted.")
+        if identity.get("service_id") != "srv-dc9j8jou01pc73a9sa10":
+            raise CloneInterfaceError("Command response service ID mismatch.")
         if identity.get("master_concierge_connected") is not False:
             raise CloneInterfaceError("Master isolation check failed; response rejected.")
         return data
