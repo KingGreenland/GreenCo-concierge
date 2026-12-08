@@ -98,3 +98,28 @@ def summarize_reasoning(result: dict[str, Any]) -> dict[str, Any]:
         "full_user_prompt_stored": False,
     }
     return {key: value for key, value in summary.items() if value != "" or key.endswith("_stored")}
+
+
+def self_report():
+    """Register the Clone's coordinator role under its existing Clone identity."""
+    from greenco_ai_self_reporting import submit
+    return submit(
+        "greenco-concierge-evolution-test",
+        operational_state="idle",
+        evolution_state="evolving",
+        implementation_state="partially_functional",
+        current_location="clone_governance_coordinator.py",
+        current_activity="Clone-owned governance and capability routing loaded; awaiting work.",
+        evolution_notes="Routes advisory tasks only to the Clone allowlist; does not dispatch, spend, deploy, or change permissions.",
+        evidence="Clone coordinator module self-report",
+        registration={
+            "ai_id": "greenco-concierge-evolution-test",
+            "name": "GreenCo Clone Concierge and Coordinator",
+            "role": "Clone-owned intake, governance, and specialist routing",
+            "working_as": "Coordinates the Clone agent family under human approval boundaries.",
+            "domain": "operations",
+            "version": "clone-governance-coordinator/1.0.0",
+            "module_ref": "clone_governance_coordinator.py",
+            "capabilities": ["task_intake", "governed_routing", "owner_reporting"],
+        },
+    )
