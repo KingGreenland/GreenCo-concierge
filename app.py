@@ -304,6 +304,7 @@ CLONE_OPERATING_LOG_IDS = frozenset({
     "greenco-integration-deployment-ai",
     "greenco-system-maintenance",
     "greenco-knowledge-research-worker",
+    "greenco-coordinator-worker",
 })
 
 CLONE_CONCIERGE_TESTER = None
