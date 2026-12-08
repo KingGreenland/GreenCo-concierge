@@ -396,6 +396,9 @@ class BrowserSmokeTests(unittest.TestCase):
     def test_concierge_widget_speech_controls_are_optional_and_typed_input_remains_available(self):
         self.page.set_viewport_size({"width": 390, "height": 844})
         self.page.goto(BASE_URL, wait_until="networkidle")
+        widget_response = self.page.request.get(BASE_URL + "/concierge-widget")
+        self.assertEqual(widget_response.status, 200)
+        self.assertIn("microphone=(self)", widget_response.headers.get("permissions-policy", ""))
         self.page.get_by_role("button", name="Ask GreenCo").click()
         frame = self.page.frame_locator("#greenco-concierge-frame")
         expect(frame.locator("#mic")).to_be_visible()
