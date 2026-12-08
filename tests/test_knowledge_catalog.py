@@ -74,6 +74,86 @@ class KnowledgeCatalogTests(unittest.TestCase):
         with self.assertRaises(matrix.KnowledgeMatrixError):
             matrix.build_worker_adapter()({"work_order_id": "bad", "payload": {"operation": "delete_all_files"}})
 
+
+    def test_retire_category_requires_owner_approval_reference(self):
+        with self.assertRaisesRegex(ValueError, "approving owner"):
+            catalog.retire_category("ai-agent-engineering", approved_by="", approval_ref="approval-1")
+
+    def test_retire_category_is_non_destructive_and_audited(self):
+        statements = []
+
+        class Cursor:
+            def __init__(self, rows=None, row=None):
+                self.rows = rows or []
+                self.row = row
+            def fetchall(self):
+                return self.rows
+            def fetchone(self):
+                return self.row
+
+        class Connection:
+            def execute(self, sql, args=None):
+                statements.append((sql, args))
+                if "SELECT node_id::text AS node_id,node_type,title,status" in sql:
+                    return Cursor(rows=[{"node_id": "node-1", "node_type": "category", "title": "AI Engineering", "status": "active"}])
+                if "SELECT COUNT(*) AS n FROM knowledge_catalog_nodes" in sql:
+                    return Cursor(row={"n": 0})
+                return Cursor()
+
+        from contextlib import contextmanager
+        @contextmanager
+        def connection():
+            yield Connection()
+
+        with (
+            patch.object(catalog, "ensure_schema"),
+            patch.object(catalog.database, "connection", side_effect=connection),
+            patch.object(catalog, "_event") as event,
+        ):
+            result = catalog.retire_category(
+                "ai-agent-engineering", approved_by="owner",
+                approval_ref="approved-work-order-123", requested_by="owner",
+            )
+        self.assertEqual(result["status"], "retired")
+        self.assertFalse(result["physical_delete"])
+        self.assertTrue(any("UPDATE knowledge_catalog_nodes SET status='retired'" in sql for sql, _ in statements))
+        self.assertFalse(any("DELETE FROM" in sql for sql, _ in statements))
+        event.assert_called_once()
+        self.assertEqual(event.call_args.args[1], "category_retired")
+
+    def test_retire_category_rejects_active_children(self):
+        class Cursor:
+            def __init__(self, rows=None, row=None):
+                self.rows = rows or []
+                self.row = row
+            def fetchall(self):
+                return self.rows
+            def fetchone(self):
+                return self.row
+
+        class Connection:
+            def execute(self, sql, args=None):
+                if "SELECT node_id::text AS node_id,node_type,title,status" in sql:
+                    return Cursor(rows=[{"node_id": "node-1", "node_type": "category", "title": "AI Engineering", "status": "active"}])
+                if "SELECT COUNT(*) AS n FROM knowledge_catalog_nodes" in sql:
+                    return Cursor(row={"n": 1})
+                return Cursor()
+
+        from contextlib import contextmanager
+        @contextmanager
+        def connection():
+            yield Connection()
+
+        with (
+            patch.object(catalog, "ensure_schema"),
+            patch.object(catalog.database, "connection", side_effect=connection),
+        ):
+            with self.assertRaisesRegex(ValueError, "active child"):
+                catalog.retire_category(
+                    "ai-agent-engineering", approved_by="owner",
+                    approval_ref="approved-work-order-123",
+                )
+
     def test_maintenance_is_explicitly_non_destructive(self):
         self.assertIn("never deletes", catalog.__doc__.lower())
 
