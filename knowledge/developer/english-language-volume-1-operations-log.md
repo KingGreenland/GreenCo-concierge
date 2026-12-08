@@ -14,3 +14,12 @@ This is the volume's append-only development and acceptance record. Add a new da
 - Live ingestion is blocked: the Render workspace exposes one PostgreSQL instance, so Clone/Master database separation is not proven; the Render SQL connector cannot connect while the database IP allowlist is empty. No database write, schema mutation, import, or deployment was attempted.
 - Existing Clone startup evidence: 13/13 registered agent knowledge draw-point smoke checks passed against the currently indexed Matrix. This does not yet prove retrieval of this new volume.
 - Next acceptance steps: verify a dedicated Clone database/schema; run the approved local catalog/bootstrap; verify volume hash and chunks; run source-scoped retrieval; verify all 13 agent draw points; inspect Librarian and per-agent logs; record the exact results here.
+
+
+## 2026-12-08 — Ported to active Clone/Librarian development line
+
+- Copied the original first-party volume, provenance manifest, and operations log from the earlier language foundation branch into `feature/english-language-volume-integration-2026-12-08`.
+- Active integration PR: #150, targeting `fix/librarian-retrieval-observability-and-gap-gating`.
+- The active Knowledge Matrix recursively catalogs `knowledge/`; this path is eligible for indexing after merge and approved deployment.
+- Current state remains `staged_not_live_indexed`. No database write, import, schema change, or deployment was performed.
+- Live indexing remains blocked until Clone/Master database identity and isolation are confirmed. The external SQL connector remains blocked by the empty database IP allowlist.
