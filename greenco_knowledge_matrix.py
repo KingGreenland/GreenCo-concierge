@@ -37,6 +37,7 @@ def is_matrix_owner_runtime() -> bool:
     return (
         greenco_runtime_identity.is_clone_runtime()
         and os.environ.get("GREENCO_MATRIX_OWNER", "").strip().lower() == "clone"
+        and os.environ.get("GREENCO_CLONE_MATRIX_ISOLATED", "").strip().lower() == "true"
     )
 
 
