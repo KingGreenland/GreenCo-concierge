@@ -5770,6 +5770,9 @@ def start_protected_clone_diagnostics_background():
         capacity_report = internal_test_capacity.run_local_capacity_smoke(
             owner_approved=True, service_id=service_id, port=local_port
         )
+        # Keep internal hostnames, ports, and resolved private IPs out of public/bridge diagnostics.
+        for private_field in ("host", "port", "resolved_private_ip"):
+            network_report.pop(private_field, None)
         report = {
             "database": database_report,
             "private_network": network_report,
