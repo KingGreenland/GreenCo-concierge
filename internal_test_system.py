@@ -103,6 +103,43 @@ def plan_test_modes(component_id, *, owner_approved=False,
     }
 
 
+SOURCE_DOMAIN_OVERRIDES = {
+    # Explicit ownership domains for modules whose filenames do not reliably
+    # communicate their responsibility to the conservative keyword classifier.
+    "advancement_classification.py": "ai_governance",
+    "advancement_reviews.py": "ai_governance",
+    "automation_capabilities.py": "creation",
+    "bidding_engine.py": "orchestration",
+    "browser_automation.py": "network",
+    "business_operations.py": "orchestration",
+    "character_customization.py": "creation",
+    "conversational_personality.py": "concierge",
+    "critical_event_detection.py": "resilience",
+    "cross_specialization.py": "ai_governance",
+    "custom_voice_consent.py": "security",
+    "finance_data.py": "data",
+    "greenco_clone_interface_client.py": "concierge",
+    "greenco_conversation_blend.py": "concierge",
+    "greenco_language_intelligence.py": "ai_quality",
+    "greenco_logic_system.py": "ai_quality",
+    "internal_test_system.py": "resilience",
+    "member_accounts.py": "security",
+    "member_commercial.py": "data",
+    "member_emergency_profile.py": "security",
+    "member_projects.py": "orchestration",
+    "piggyback_command.py": "network",
+    "plant_marketplace.py": "infrastructure",
+    "revenue_share.py": "data",
+    "scripts/__init__.py": "infrastructure",
+    "scripts/generate_owner_secret_file.py": "security",
+    "self_improvement.py": "evolution",
+    "signal_command_contract.py": "network",
+    "signal_finder.py": "network",
+    "social_marketplace.py": "orchestration",
+    "workforce_role_adapter.py": "ai_governance",
+}
+
+
 def discover_source_inventory(root):
     """Discover repository Python modules without importing or executing them."""
     base = Path(root).resolve()
@@ -116,9 +153,13 @@ def discover_source_inventory(root):
             continue
         path = relative.as_posix()
         registered = next((item for item in COMPONENTS if item["module"] == path), None)
+        explicit_domain = SOURCE_DOMAIN_OVERRIDES.get(path)
         stem = candidate.stem.lower()
         if registered:
             domain = registered["domain"]
+            mapped = True
+        elif explicit_domain:
+            domain = explicit_domain
             mapped = True
         else:
             keywords = {
@@ -138,6 +179,7 @@ def discover_source_inventory(root):
     return rows
 
 
+
 def build_system_assessment(root):
     inventory = assess_local_inventory(root)
     source_inventory = discover_source_inventory(root)
@@ -147,7 +189,7 @@ def build_system_assessment(root):
         "overall_status":inventory["status"],
         "inventory":inventory,
         "component_test_plans":{row["id"]:plan_test_modes(row["id"]) for row in COMPONENTS},
-        "coverage_domains":sorted({row["domain"] for row in COMPONENTS}),
+        "coverage_domains":sorted({row["domain"] for row in COMPONENTS} | {row["domain"] for row in source_inventory if row["mapped_to_test_domain"]}),
         "source_module_count":len(source_inventory),
         "source_modules":source_inventory,
         "unclassified_source_modules":unclassified,
