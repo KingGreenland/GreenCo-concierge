@@ -6063,7 +6063,7 @@ def run_protected_clone_diagnostics():
             network_report = internal_test_network.probe_explicit_target(
                 parsed.hostname, database_port,
                 owner_approved=True,
-                environment_verified=(service_id == internal_test_network.CLONE_SERVICE_ID),
+                environment_verified=greenco_runtime_identity.is_clone_runtime(),
                 allowed_targets={parsed.hostname},
                 allowed_ports={database_port},
                 timeout=1.0,
