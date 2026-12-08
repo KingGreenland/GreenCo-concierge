@@ -876,3 +876,14 @@ This section supersedes any older status statements elsewhere in this document t
 - The development and production Render services both expose a `DATABASE_URL` variable. The available SQL tool is read-only and the database's external IP allowlist is empty, so database separation cannot be independently confirmed. **Do not run the importer until the target is verified isolated or a dedicated schema/database is confirmed.**
 - GitHub Actions has not returned a workflow run or status for the latest head commit. Tests are authored but not reported as passing.
 - No Render service configuration, database, production branch, or production deployment was changed.
+
+
+## 2026-12-08 — English Language Volume 1 staged for shared-agent knowledge
+
+- Added `knowledge/developer/english-language-volume-1.md`, a GreenCo-authored English reference covering reading comprehension, parts of speech, sentence construction, grammar, punctuation, spelling, core vocabulary, technical vocabulary, and standardized agent writing/status language.
+- Added `knowledge/sources/english-language-volume-1.yaml` with volume identity, rights/provenance boundaries, shared-Matrix access design, and the Webster 1913 external dictionary candidate. Webster remains explicitly not downloaded or ingested.
+- Added `knowledge/developer/english-language-volume-1-operations-log.md` as the volume-specific revision and acceptance record.
+- Commits: volume `a0d9084ac2f3999a7bf53cefd1cdfb4292deaad8`; manifest `cf50d16fdc6f328717bec8555e3936952046fd3e`; operations log `7733e7448fa33d1e349ffc573b15c3e780a27c30`.
+- Existing runtime evidence from the isolated evolution test service reports shared Knowledge Matrix retrieval smoke passed for 13/13 registered Clone agent draw points. This is baseline evidence only; it does not prove retrieval of the newly staged volume.
+- Live indexing remains blocked pending proof that the test service's PostgreSQL target is isolated from the suspended Master/production service. The Render workspace currently lists one PostgreSQL instance, and the hosted read-only SQL connector cannot reach it because its IP allowlist is empty. No import, schema write, environment-variable change, or deployment was attempted.
+- Acceptance remains open until catalog SHA/version, Matrix document/chunk counts, source-scoped retrieval, 13-agent retrieval, and operating-log evidence are verified on an isolated test database.
