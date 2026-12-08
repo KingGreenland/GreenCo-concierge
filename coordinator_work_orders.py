@@ -32,6 +32,16 @@ def current_service_scope() -> str:
     if service_id == MASTER_SERVICE_ID:
         return "master"
     return "local"
+
+
+def worker_enabled_by_environment() -> bool:
+    """Use a distinct opt-in for the clone; legacy Master flags cannot start it."""
+    flag = (
+        "GREENCO_CLONE_COORDINATOR_WORKER_ENABLED"
+        if current_service_scope() == "clone"
+        else "GREENCO_COORDINATOR_WORKER_ENABLED"
+    )
+    return os.environ.get(flag, "").strip().lower() == "true"
 DEFAULT_LEASE_SECONDS = 180
 DEFAULT_MAX_ATTEMPTS = 6
 MAX_RETRY_SECONDS = 1800
@@ -872,8 +882,8 @@ class CoordinatorWorker:
         return totals
 
     def run_forever(self, interval_seconds: int = 10) -> None:
-        if os.environ.get("GREENCO_COORDINATOR_WORKER_ENABLED", "").strip().lower() != "true":
-            raise WorkOrderError("Coordinator worker is disabled until explicitly configured.")
+        if not worker_enabled_by_environment():
+            raise WorkOrderError("Coordinator worker is disabled until its service-scoped opt-in is configured.")
         if not isinstance(interval_seconds, int) or not 3 <= interval_seconds <= 300:
             raise WorkOrderError("interval_seconds must be between 3 and 300.")
         while True:
@@ -1129,12 +1139,7 @@ def capability_report() -> dict:
     if (os.environ.get("GREENCO_VIDEO_WORKER_URL", "").strip().startswith("https://")
             and len(os.environ.get("GREENCO_VIDEO_WORKER_SECRET", "")) >= 32):
         configured["video"] = ["video_quality_analysis", "render_validation"]
-    worker_flag = (
-        "GREENCO_CLONE_COORDINATOR_WORKER_ENABLED"
-        if current_service_scope() == "clone"
-        else "GREENCO_COORDINATOR_WORKER_ENABLED"
-    )
-    worker_enabled = os.environ.get(worker_flag, "").strip().lower() == "true"
+    worker_enabled = worker_enabled_by_environment()
     return {
         "service_scope": current_service_scope(),
         "durable_postgres_work_order_queue": True,
