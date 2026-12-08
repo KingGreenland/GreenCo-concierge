@@ -1,3 +1,4 @@
+import hashlib
 import json
 import unittest
 from unittest.mock import patch
@@ -79,6 +80,54 @@ class OperationalLogTests(unittest.TestCase):
         self.assertIn("BEFORE UPDATE OR DELETE", sql)
         self.assertIn("greenco_operational_events_no_truncate", sql)
         self.assertIn("BEFORE TRUNCATE", sql)
+
+    def test_hash_chain_verifies_and_detects_tampering(self):
+        system_id = "greenco-librarian"
+        event1 = {
+            "event_id": "00000000-0000-0000-0000-000000000001",
+            "system_id": system_id,
+            "occurred_at": "2026-12-08T00:00:00+00:00",
+            "event_type": "agent.started",
+            "severity": "info",
+            "actor_id": None,
+            "correlation_id": None,
+            "metadata": {"status": "ready"},
+            "previous_hash": None,
+        }
+        event1["event_hash"] = hashlib.sha256(
+            logs._canonical_event(
+                event1["event_id"], event1["system_id"], event1["occurred_at"],
+                event1["event_type"], event1["severity"], event1["actor_id"],
+                event1["correlation_id"], event1["metadata"], None,
+            ).encode("utf-8")
+        ).hexdigest()
+        event2 = {
+            "event_id": "00000000-0000-0000-0000-000000000002",
+            "system_id": system_id,
+            "occurred_at": "2026-12-08T00:01:00+00:00",
+            "event_type": "agent.completed",
+            "severity": "info",
+            "actor_id": None,
+            "correlation_id": None,
+            "metadata": {"status": "passed"},
+            "previous_hash": event1["event_hash"],
+        }
+        event2["event_hash"] = hashlib.sha256(
+            logs._canonical_event(
+                event2["event_id"], event2["system_id"], event2["occurred_at"],
+                event2["event_type"], event2["severity"], event2["actor_id"],
+                event2["correlation_id"], event2["metadata"], event2["previous_hash"],
+            ).encode("utf-8")
+        ).hexdigest()
+        with patch.object(logs, "read_events", return_value=[event2, event1]):
+            verified = logs.verify_chain(system_id, limit=10)
+        self.assertTrue(verified["verified"])
+        self.assertEqual(verified["checked"], 2)
+        tampered = dict(event2, metadata={"status": "tampered"})
+        with patch.object(logs, "read_events", return_value=[tampered, event1]):
+            failed = logs.verify_chain(system_id, limit=10)
+        self.assertFalse(failed["verified"])
+        self.assertEqual(failed["reason"], "event_hash_mismatch")
 
     def test_database_unavailable_never_claims_durable_record(self):
         with patch.object(logs.database, "database_url", return_value=""):
