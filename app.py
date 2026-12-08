@@ -1188,6 +1188,13 @@ class Handler(BaseHTTPRequestHandler):
                     for agent_id in sorted(greenco_agent_communication.CLONE_AGENT_IDS)
                 ],
                 "durable_matrix_persistence": False,
+                "model_assisted_writing": {
+                    "configured": bool(model_gateway.provider_status().get("configured")),
+                    "per_request_provider_consent_required": True,
+                    "per_request_cost_approval_required": True,
+                    "public_content_only": True,
+                    "persistence": False,
+                },
                 "runtime_validation": "pending_deployment_and_per_agent_acceptance",
             })
             return
