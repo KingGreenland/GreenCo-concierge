@@ -16,6 +16,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 import database
+import greenco_runtime_identity
 
 VERSION = "greenco-operational-log/1.0.0"
 _SYSTEM_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,119}$")
@@ -82,7 +83,7 @@ def _validate_system_id(system_id: str) -> str:
     if not isinstance(system_id, str) or not _SYSTEM_ID.fullmatch(system_id.strip()):
         raise OperationalLogError("a valid system_id is required")
     system_id = system_id.strip()
-    if os.environ.get("RENDER_SERVICE_ID", "").strip() == "srv-dc9j8jou01pc73a9sa10":
+    if greenco_runtime_identity.is_clone_runtime():
         if system_id != "greenco-concierge-evolution-test" and not system_id.endswith("-clone"):
             system_id += "-clone"
     return system_id
