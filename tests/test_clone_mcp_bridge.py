@@ -242,7 +242,7 @@ class CloneMCPBridgeTests(unittest.TestCase):
     def test_master_specific_documents_are_not_allowlisted(self):
         tool = next(item for item in bridge._tools() if item["name"] == "read_site_document")
         allowed = set(tool["inputSchema"]["properties"]["document_key"]["enum"])
-        self.assertEqual(allowed, {"clone_interface", "virtual_acceptance", "homepage", "writing_language_workflows", "human_language_foundations", "programming_language_foundations", "technical_writing_style_guide", "language_acceptance_tests"})
+        self.assertEqual(allowed, {"clone_interface", "completion_ledger", "virtual_acceptance", "homepage", "writing_language_workflows", "human_language_foundations", "programming_language_foundations", "technical_writing_style_guide", "language_acceptance_tests"})
 
     def test_library_reads_verify_live_clone_identity_before_access(self):
         with patch.object(bridge, "_request", return_value={
