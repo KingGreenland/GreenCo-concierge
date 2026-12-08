@@ -117,7 +117,12 @@ def coordinate_request(payload: dict, *, persist: bool = True) -> dict:
         raise ValueError("priority must be an integer from 0 to 100.")
 
     import concierge_evolution_coordinator
+    import clone_governance_coordinator
+    import greenco_agent_communication
     assessment = concierge_evolution_coordinator.assess_discrepancies({"items": items})
+    advisory_route = clone_governance_coordinator.route_request(
+        payload.get("domain", "operations")
+    )
     fingerprint = hashlib.sha256(
         json.dumps(items, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
     ).hexdigest()
@@ -128,6 +133,7 @@ def coordinate_request(payload: dict, *, persist: bool = True) -> dict:
         "objective": objective.strip(),
         "scope": "clone_discrepancy_assessment",
         "advisory_assessment": assessment,
+        "advisory_route": advisory_route,
         "source_ids": ["CLONE-REQUEST"],
         "authority_granted": False,
         "execution_performed": False,
@@ -140,6 +146,33 @@ def coordinate_request(payload: dict, *, persist: bool = True) -> dict:
             "persisted": False,
             "owner_identity": OWNER_AI_ID,
             "authority_granted": False,
+        }
+
+    import greenco_runtime_identity
+    if (greenco_runtime_identity.is_clone_runtime()
+            and os.environ.get("GREENCO_CLONE_MATRIX_ISOLATED", "").strip().lower() != "true"):
+        import greenco_internal_progress
+        ledger_result = greenco_internal_progress.record_event(
+            OWNER_AI_ID, "clone_control.assessment_created",
+            metadata={
+                "package_id": package["package_id"],
+                "objective": package["objective"],
+                "domain": payload.get("domain", "operations"),
+                "advisory_route": advisory_route,
+                "persisted": False,
+                "database_writes_deferred": True,
+            },
+        )
+        return {
+            "status": "local_only",
+            "package": package,
+            "persisted": False,
+            "progress_recorded": bool(ledger_result.get("recorded")),
+            "storage_scope": ledger_result.get("storage_scope", "unknown"),
+            "database_writes_deferred": True,
+            "owner_identity": OWNER_AI_ID,
+            "authority_granted": False,
+            "execution_performed": False,
         }
 
     import coordinator_work_orders
@@ -168,6 +201,16 @@ def submit_work_order(payload: dict) -> dict:
     """Submit an allow-listed, clone-scoped work order; all owner submissions require approval."""
     if not isinstance(payload, dict):
         raise ValueError("A structured work-order object is required.")
+    import greenco_runtime_identity
+    if (greenco_runtime_identity.is_clone_runtime()
+            and os.environ.get("GREENCO_CLONE_MATRIX_ISOLATED", "").strip().lower() != "true"):
+        return {
+            "status": "blocked",
+            "reason": "clone_database_isolation_not_verified",
+            "persisted": False,
+            "execution_performed": False,
+            "database_queries_performed": False,
+        }
     domain = payload.get("domain")
     objective = payload.get("objective")
     if not isinstance(domain, str) or not domain.strip():
