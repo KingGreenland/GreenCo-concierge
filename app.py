@@ -5241,6 +5241,37 @@ class Handler(BaseHTTPRequestHandler):
         print("%s - %s" % (self.address_string(), fmt % args))
 
 
+def start_operational_log_audit_background():
+    """Verify that every core clone agent has a durable, intact operating stream."""
+    try:
+        import greenco_ai_self_reporting
+        greenco_ai_self_reporting._CLONE_REPORT_QUEUE.join()
+        rows = operational_log.list_systems(limit=500)
+        present = {row.get("system_id") for row in rows}
+        expected = set(CLONE_OPERATING_LOG_IDS) - {
+            "greenco-system-maintenance", "greenco-knowledge-research-worker"
+        }
+        found = sorted(expected & present)
+        missing = sorted(expected - present)
+        chain_results = {
+            system_id: operational_log.verify_chain(system_id, limit=10).get("verified") is True
+            for system_id in found
+        }
+        report = {
+            "expected_core_systems": len(expected),
+            "streams_found": len(found),
+            "missing_streams": missing,
+            "chains_verified": sum(1 for value in chain_results.values() if value),
+            "chain_failures": sorted(key for key, value in chain_results.items() if not value),
+            "master_stream_excluded": "greenco-master-concierge" not in present,
+        }
+        print("GREENCO_CLONE_OPERATIONAL_LOG_AUDIT: " + json.dumps(report, sort_keys=True), flush=True)
+    except Exception as exc:
+        print("GREENCO_CLONE_OPERATIONAL_LOG_AUDIT: " + json.dumps({
+            "status": "unavailable", "error_code": type(exc).__name__,
+        }, sort_keys=True), flush=True)
+
+
 def start_knowledge_background_tasks():
     try:
         import greenco_knowledge_bootstrap
@@ -5303,6 +5334,12 @@ if __name__ == "__main__":
         else:
             print("GreenCo component auto-connect controller: " + json.dumps(component_autoconnect.start_background_recovery()), flush=True)
         register_runtime_ai_status()
+        if is_clone_deployment():
+            threading.Thread(
+                target=start_operational_log_audit_background,
+                name="greenco-operational-log-audit",
+                daemon=True,
+            ).start()
         try:
             import greenco_ai_registry
             _presence_service_id = os.environ.get("RENDER_SERVICE_ID") or os.environ.get("RENDER_SERVICE_NAME") or "greenco-local"
