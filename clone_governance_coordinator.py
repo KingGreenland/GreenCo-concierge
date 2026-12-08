@@ -50,7 +50,7 @@ def route_request(domain: str, *, available_agent_ids: set[str] | None = None) -
     role_key = {
         "general": "coordination", "operations": "coordination",
         "research": "research", "knowledge": "research",
-        "planning": "planning", "conversation": "conversation",
+        "planning": "planning", "conversation": "conversation", "member_support": "conversation",
         "writing": "writing", "language": "writing",
         "software": "software", "programming": "software",
         "creation": "creation", "program_creation": "creation",
