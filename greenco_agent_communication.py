@@ -76,6 +76,16 @@ def capabilities_for(agent_id: str) -> dict:
     }
 
 
+def language_context_for(agent_id: str, language_id: str = "en-us",
+                         version: str = "1.0.0") -> dict:
+    """Read the shared language profile for an allow-listed Clone agent."""
+    capabilities_for(agent_id)
+    import greenco_language_intelligence
+    return greenco_language_intelligence.get_agent_language_context(
+        agent_id, language_id, version
+    )
+
+
 def format_operating_note(agent_id: str, *, outcome: str, evidence: str,
                           next_step: str, status: str = "in_progress") -> str:
     """Create a concise readable operating-log entry."""
