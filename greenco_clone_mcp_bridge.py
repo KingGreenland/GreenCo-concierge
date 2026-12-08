@@ -10,12 +10,30 @@ import uuid
 import hmac
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError, URLError
+from urllib.parse import urlencode
 
 CLONE_ID = "greenco-concierge-evolution-test"
 CLONE_SERVICE_ID = "srv-dc9j8jou01pc73a9sa10"
 CLONE_BASE = "https://greenco-concierge-evolution-test.onrender.com"
 PROTOCOL_VERSION = "2025-03-26"
 MAX_MESSAGE = 1200
+CLONE_LOG_IDS = (
+    "greenco-concierge-evolution-test",
+    "greenco-program-evolution-ai",
+    "greenco-fix-coding-ai",
+    "greenco-program-creation-ai",
+    "greenco-librarian",
+    "greenco-conversation-ai",
+    "greenco-reasoning-core",
+    "greenco-conversation-blend",
+    "greenco-coordination-ai",
+    "greenco-master-control",
+    "greenco-creator-agent",
+    "greenco-video-evolution-ai",
+    "greenco-integration-deployment-ai",
+    "greenco-system-maintenance",
+    "greenco-knowledge-research-worker",
+)
 
 
 def _audit(method, outcome, request_id):
@@ -55,6 +73,16 @@ def _tools():
         {"name": "clone_status", "description": "Read the isolated GreenCo clone status, capabilities, database verification state, and Master isolation flag.",
          "annotations": {"readOnlyHint": True, "openWorldHint": False},
          "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False}},
+        {"name": "operating_log_inventory", "description": "List only the isolated clone's allowlisted per-agent and per-system operating-log streams; Master streams are excluded.",
+         "annotations": {"readOnlyHint": True, "openWorldHint": False},
+         "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False}},
+        {"name": "read_operating_log", "description": "Read a bounded page of one allowlisted clone agent/system's sanitized operating log and verify its recent hash chain. Master streams and arbitrary system IDs are inaccessible.",
+         "annotations": {"readOnlyHint": True, "openWorldHint": False},
+         "inputSchema": {"type": "object", "properties": {
+             "system_id": {"type": "string", "enum": list(CLONE_LOG_IDS)},
+             "limit": {"type": "integer", "minimum": 1, "maximum": 10},
+             "before_event_id": {"type": "string", "maxLength": 36},
+         }, "required": ["system_id"], "additionalProperties": False}},
         {"name": "concierge_message", "description": "Send a bounded development request to the cloned GreenCo Concierge and return its response. This does not authorize spending, production deployment, or Master routing.",
          "annotations": {"readOnlyHint": False, "destructiveHint": False, "openWorldHint": False},
          "inputSchema": {"type": "object", "properties": {
@@ -88,6 +116,30 @@ def _call_tool(name, args):
         if status.get("master_concierge_connected") is not False:
             raise RuntimeError("Master isolation verification failed")
         return _json_result(status)
+    if name == "operating_log_inventory":
+        status = _request("/api/clone-interface/status")
+        if status.get("concierge", {}).get("id") != CLONE_ID or status.get("concierge", {}).get("service_id") != CLONE_SERVICE_ID or status.get("master_concierge_connected") is not False:
+            raise RuntimeError("Clone identity or isolation check failed")
+        return _json_result(_request("/api/clone-interface/operating-logs"))
+    if name == "read_operating_log":
+        system_id = args.get("system_id")
+        limit = args.get("limit", 10)
+        before_event_id = args.get("before_event_id")
+        if system_id not in CLONE_LOG_IDS:
+            raise ValueError("system_id is not in the clone operating-log allowlist")
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 10:
+            raise ValueError("limit must be an integer from 1 to 10")
+        if before_event_id is not None and (
+            not isinstance(before_event_id, str) or len(before_event_id) > 36
+        ):
+            raise ValueError("before_event_id must be a bounded event identifier")
+        status = _request("/api/clone-interface/status")
+        if status.get("concierge", {}).get("id") != CLONE_ID or status.get("concierge", {}).get("service_id") != CLONE_SERVICE_ID or status.get("master_concierge_connected") is not False:
+            raise RuntimeError("Clone identity or isolation check failed")
+        params = {"system_id": system_id, "limit": limit}
+        if before_event_id:
+            params["before_event_id"] = before_event_id
+        return _json_result(_request("/api/clone-interface/operating-logs?" + urlencode(params)))
     if name == "concierge_message":
         message = args.get("message")
         conversation = args.get("conversation", [])
@@ -179,7 +231,7 @@ def handle(handler):
         if method == "initialize":
             result = {"protocolVersion": PROTOCOL_VERSION,
                       "capabilities": {"tools": {"listChanged": False}},
-                      "instructions": "Use this server only for the isolated GreenCo development clone. First call clone_status and verify master_concierge_connected=false. Use site_inventory to map the cloned website and its architecture documents. Use concierge_message for bounded development collaboration. Never route to the Master Concierge; spending and production deployment remain disabled.",
+                      "instructions": "Use this server only for the isolated GreenCo development clone. First call clone_status and verify master_concierge_connected=false. Use site_inventory to map the cloned website and its architecture documents. Use operating_log_inventory and read_operating_log to inspect only allowlisted clone streams. Use concierge_message for bounded development collaboration. Never route to the Master Concierge; spending and production deployment remain disabled.",
                       "serverInfo": {"name": "greenco-clone-concierge", "version": "1.0.0"}}
         elif method == "notifications/initialized":
             handler.json_response(202, {})
