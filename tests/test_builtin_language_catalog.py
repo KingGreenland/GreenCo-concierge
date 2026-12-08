@@ -4,7 +4,8 @@ from pathlib import Path
 
 from greenco_language_intelligence import (
     InMemoryLanguageRepository, LanguageService, LanguageServiceError,
-    register_builtin_language_catalog,
+    register_builtin_language_catalog, get_clone_language_service,
+    clone_language_catalog_status, get_agent_language_context,
 )
 
 
@@ -42,6 +43,37 @@ class BuiltinLanguageCatalogTests(unittest.TestCase):
                if item["specification"].get("direction") == "rtl"}
         self.assertTrue({"ar", "fa-IR", "ur-PK", "he-IL"}.issubset(rtl))
         self.assertEqual(catalog["status"], "draft_only_not_released")
+
+    def test_shared_clone_registry_loads_profiles_and_registers_all_agents_in_memory(self):
+        service = get_clone_language_service(reset=True)
+        status = clone_language_catalog_status()
+        self.assertEqual(len(service.repo.packages), 36)
+        self.assertEqual(len(service.repo.agents), 11)
+        self.assertEqual(status["packages_loaded_in_memory"], 36)
+        self.assertEqual(status["human_language_profiles"], 29)
+        self.assertEqual(status["technical_language_profiles"], 7)
+        self.assertEqual(status["clone_agents_registered"], 11)
+        self.assertEqual(status["released_packages"], 0)
+        self.assertEqual(status["rollouts_started"], 0)
+        self.assertEqual(status["storage_mode"], "in_memory")
+        self.assertFalse(status["matrix_persistence_verified"])
+
+    def test_each_clone_agent_can_read_english_profile_without_claiming_installation(self):
+        context = get_agent_language_context("greenco-librarian", "en-us", "1.0.0")
+        self.assertTrue(context["read_access"])
+        self.assertEqual(context["language_package"]["display_name"],
+                         "English (United States) — Plain Language Baseline")
+        self.assertEqual(context["language_package"]["state"], "draft")
+        self.assertEqual(context["delivery_state"], "shared_registry_reference_not_installed")
+        self.assertFalse(context["agent_installation_verified"])
+        self.assertFalse(context["matrix_persistence_verified"])
+
+    def test_communication_contract_exposes_shared_language_context(self):
+        from greenco_agent_communication import language_context_for
+        context = language_context_for("greenco-conversation-ai", "en-us")
+        self.assertEqual(context["agent_id"], "greenco-conversation-ai")
+        self.assertTrue(context["read_access"])
+        self.assertEqual(context["language_package"]["kind"], "human")
 
     def test_invalid_catalog_path_fails_closed(self):
         service = LanguageService(InMemoryLanguageRepository())
