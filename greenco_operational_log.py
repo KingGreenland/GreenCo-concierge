@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 import threading
 import uuid
@@ -80,7 +81,11 @@ def sanitize_metadata(metadata: dict | None) -> dict:
 def _validate_system_id(system_id: str) -> str:
     if not isinstance(system_id, str) or not _SYSTEM_ID.fullmatch(system_id.strip()):
         raise OperationalLogError("a valid system_id is required")
-    return system_id.strip()
+    system_id = system_id.strip()
+    if os.environ.get("RENDER_SERVICE_ID", "").strip() == "srv-dc9j8jou01pc73a9sa10":
+        if system_id != "greenco-concierge-evolution-test" and not system_id.endswith("-clone"):
+            system_id += "-clone"
+    return system_id
 
 
 def ensure_schema() -> None:
@@ -280,6 +285,7 @@ def list_systems(*, limit: int = 500) -> list[dict]:
                    MAX(occurred_at) AS last_event_at,
                    (ARRAY_AGG(event_type ORDER BY event_seq DESC))[1] AS last_event_type
             FROM greenco_operational_events
+            WHERE system_id LIKE '%-clone' OR system_id='greenco-concierge-evolution-test'
             GROUP BY system_id ORDER BY system_id LIMIT %s
         """, (limit,)).fetchall()
     return [dict(row) for row in rows]
