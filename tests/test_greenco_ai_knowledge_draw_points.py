@@ -7,9 +7,8 @@ import greenco_ai_knowledge_draw_points as draw
 
 
 class AgentKnowledgeDrawPointTests(unittest.TestCase):
-    def test_all_fourteen_registered_agents_have_distinct_draw_points(self):
+    def test_all_thirteen_clone_agents_have_distinct_draw_points(self):
         expected = {
-            "greenco-master-concierge",
             "greenco-concierge-evolution-test",
             "greenco-conversation-ai",
             "greenco-reasoning-core",
@@ -36,15 +35,15 @@ class AgentKnowledgeDrawPointTests(unittest.TestCase):
             draw.draw_point_for("unregistered-agent")
 
     def test_draw_point_returns_copies(self):
-        point = draw.draw_point_for("greenco-master-concierge")
+        point = draw.draw_point_for("greenco-concierge-evolution-test")
         point["topics"].append("unauthorized_topic")
-        self.assertNotIn("unauthorized_topic", draw.draw_point_for("greenco-master-concierge")["topics"])
+        self.assertNotIn("unauthorized_topic", draw.draw_point_for("greenco-concierge-evolution-test")["topics"])
 
     def test_bad_task_and_limit_are_rejected(self):
         with self.assertRaises(ValueError):
-            draw.get_agent_knowledge("greenco-master-concierge", "")
+            draw.get_agent_knowledge("greenco-concierge-evolution-test", "")
         with self.assertRaises(ValueError):
-            draw.get_agent_knowledge("greenco-master-concierge", "task", limit=99)
+            draw.get_agent_knowledge("greenco-concierge-evolution-test", "task", limit=99)
 
     def test_backend_failures_are_reported_without_fabricating_empty_success(self):
         fake_database = types.SimpleNamespace(database_url=lambda: "postgres://test", ping=lambda: True)
@@ -56,7 +55,7 @@ class AgentKnowledgeDrawPointTests(unittest.TestCase):
             "greenco_knowledge_retrieval": fake_local,
         }):
             result = draw.get_agent_knowledge(
-                "greenco-master-concierge", "project intake and source provenance"
+                "greenco-concierge-evolution-test", "project intake and source provenance"
             )
         self.assertEqual(result["retrieval_mode"], "unavailable")
         self.assertEqual(result["retrieval_diagnostics"]["postgres_error_code"], "RuntimeError")
@@ -71,7 +70,7 @@ class AgentKnowledgeDrawPointTests(unittest.TestCase):
             "greenco_knowledge_retrieval": fake_local,
         }):
             result = draw.get_agent_knowledge(
-                "greenco-master-concierge", "project intake and source provenance"
+                "greenco-concierge-evolution-test", "project intake and source provenance"
             )
         self.assertEqual(result["retrieval_mode"], "no_matches")
         self.assertTrue(result["retrieval_diagnostics"]["local_succeeded"])
@@ -80,11 +79,11 @@ class AgentKnowledgeDrawPointTests(unittest.TestCase):
         fake_database = types.SimpleNamespace(database_url=lambda: None, ping=lambda: False)
         with patch.dict(sys.modules, {"database": fake_database}):
             result = draw.get_agent_knowledge(
-                "greenco-master-concierge",
+                "greenco-concierge-evolution-test",
                 "project intake and source provenance",
                 limit=5,
             )
-        self.assertEqual(result["ai_id"], "greenco-master-concierge")
+        self.assertEqual(result["ai_id"], "greenco-concierge-evolution-test")
         self.assertEqual(result["authority"], "reference_only")
         self.assertIn(result["retrieval_mode"], {"local_markdown_fallback", "no_matches"})
         self.assertLessEqual(result["result_count"], 5)
