@@ -1,4 +1,6 @@
+import os
 import unittest
+from unittest.mock import patch
 
 import greenco_reasoning_core as core
 import greenco_conversation_ai as conversation
@@ -35,6 +37,22 @@ class ReasoningCoreTests(unittest.TestCase):
         self.assertEqual(result["conversation_context"]["turns_considered"], 2)
         self.assertIn("Build a small inventory tracker", result["message"])
         self.assertFalse(result["conversation_context"]["persistent_memory"])
+
+    def test_clone_reasoning_returns_plain_language_memory_summary_without_persisting(self):
+        with patch.dict(os.environ, {"RENDER_SERVICE_ID": "srv-dc9j8jou01pc73a9sa10"}):
+            result = core.analyze("Research and compare two safe ways to organize the project.")
+        self.assertIn("memory_summary", result)
+        self.assertIn("Conclusion", result["memory_summary"])
+        self.assertIn("Evidence", result["memory_summary"])
+        self.assertIn("Assumptions", result["memory_summary"])
+        self.assertIn("Next step", result["memory_summary"])
+        self.assertEqual(result["memory_summary_persistence"], "not_persisted_by_reasoning_core")
+        self.assertNotIn("```", result["memory_summary"])
+
+    def test_non_clone_reasoning_does_not_receive_clone_memory_summary(self):
+        with patch.dict(os.environ, {"RENDER_SERVICE_ID": "another-service"}):
+            result = core.analyze("Plan a safe test.")
+        self.assertNotIn("memory_summary", result)
 
     def test_no_actions_are_executed(self):
         result = core.analyze("Delete the production database")
