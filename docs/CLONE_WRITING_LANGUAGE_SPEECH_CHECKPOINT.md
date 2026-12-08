@@ -104,3 +104,16 @@ A source file or package existing in the repository is not proof that agents hav
 - Latest commits: `1d1c9934a68200da509fdbc288a0af335039dbce` (exact roster enforcement) and `d17c69103232473a18c1f467f0ae0d7ea6cc3c27` (roster regression tests). Browser workflow trigger change: `2777b23d1f5330f2197764d90ba110ed6db33959`.
 - Pull request #161 now has regression, CodeQL, and browser-smoke workflows queued/pending on its prior head; the latest commits will cause another exact-head validation cycle. No passing result is claimed until the new head's checks complete.
 - Communications source integration is now represented in the concierge MCP tool surface, but runtime delivery, model-backed generation, durable Matrix memory, and per-agent acknowledgements remain unverified.
+
+
+### Consent-gated model writing integrated — 2026-12-08
+
+- Added a shared `generate_agent_writing` adapter to the Clone communication module. All 11 Clone agents can request drafts, edits, rewrites, summaries, explanations, translations, localization, technical documents, and business documents through the same interface.
+- Added an authenticated HTTPS-only Clone endpoint at `/api/clone-interface/writing/generate` and an MCP tool with a strict 11-agent allowlist.
+- External model processing is opt-in per request. The request must identify content as public and explicitly approve both external provider processing and model usage cost. Private/sensitive content is rejected before any provider call.
+- The output is non-persistent, never executed or deployed, and marked for human review. The route reports a safe unavailable response if provider credentials/model configuration are missing.
+- Added unit tests covering all 11 agents, provider consent, cost consent, sensitive-data rejection, Master identity rejection, supported operations, and non-persistent output. Added MCP tests for consent gating and Clone identity checks, plus a local smoke check proving a no-consent request is rejected before provider use.
+- Latest source commits: `bd5451ad48d297600cf5332eee923a306e6bf213` (writer), `7a13eea0da281a090a5817b8b6f90a157257a3eb` (authenticated endpoint), `9dc32d36d7c15827a40958941bf756f0c51fce24` (provider readiness status), `80fbfcf98a47a8a43efef94431d5b7485a0f530e` (MCP writing tool), `d60a384de60dac654ebc70f9f7cddf3314d51ce1` (MCP tests), `d4bb23080503ccf36a632b318a026ca99b2b8788` (prompt formatting), and `3d14412625dfb9d1ae45f88c65a0d0f7acf313fc` (no-consent smoke test).
+- This adds a real model-backed writing path to the program source, but does not establish that provider credentials are configured on Render or that any model call has been made. No provider request or charge was made in this work.
+- Model-backed writing remains conditional on owner-configured provider credentials, the owner-controlled `MODEL_USAGE_ENABLED` setting, and explicit per-request approval. The current Render environment key inventory did not show `OPENAI_API_KEY` or `OPENAI_MODEL`; linked environment-group values are not visible through the available metadata, so provider readiness remains unverified.
+- The Clone chat's ordinary default path remains local and typed; the new writer is an explicit separate capability. No automatic external processing, data retention, or silent fallback to a paid model occurs.
