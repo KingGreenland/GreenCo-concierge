@@ -34,7 +34,7 @@ The feature branches have divergent ancestry relative to the Clone configured br
 
 ## Open items — do not mark complete prematurely
 - [ ] Confirm this ledger branch's automated tests pass.
-- [ ] Add owner-authenticated in-program read/export/verify access for the ledger; do not expose it publicly.
+- [~] Implemented an HTTPS + Clone-bearer-token protected in-program summary/events/verify/export API at `/api/clone-interface/internal-progress`; route and runtime acceptance tests are still pending.
 - [ ] Confirm persistent storage for the ledger or establish a verified owner-controlled export before host migration.
 - [ ] Prove Clone database identity is isolated from Master. Both services had database URL keys and only one managed database was visible in the reviewed workspace; identity was not proven. No DB query/write/migration is authorized until isolation is demonstrated.
 - [ ] Reconcile the language-writing branch, English Volume 1 branch and language AI foundation branch without losing content or source provenance.
