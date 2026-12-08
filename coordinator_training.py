@@ -72,7 +72,7 @@ def review_training_result(assignment: dict, review: dict) -> dict:
     return {
         "exercise_id": EXERCISE_ID,
         "work_order_id": assignment["work_order_id"],
-        "reviewed_by": "master_concierge_policy",
+        "reviewed_by": "clone_concierge_policy",
         "reviewed_at": datetime.now(timezone.utc).isoformat(),
         "worker": assignment["worker"],
         "status": "passed" if passed else "failed",
@@ -92,7 +92,7 @@ def review_training_result(assignment: dict, review: dict) -> dict:
 
 
 def run_training_assignment(job: dict) -> dict:
-    """Execute one allow-listed training exercise and return evidence to the master."""
+    """Execute one allow-listed training exercise and return evidence to the Clone Concierge."""
     if not isinstance(job, dict) or not isinstance(job.get("payload"), dict):
         raise TrainingError("A structured training work order is required.")
     if job["payload"].get("exercise_id") != EXERCISE_ID:
@@ -107,9 +107,9 @@ def run_training_assignment(job: dict) -> dict:
         "file_manifest": assignment["file_manifest"],
         "project_context": "Synthetic training fixture only. Do not execute or save.",
     })
-    master_review = review_training_result(assignment, review)
+    clone_review = review_training_result(assignment, review)
     return {
-        "verified": master_review["status"] == "passed",
+        "verified": clone_review["status"] == "passed",
         "evidence_ref": "synthetic-training:" + assignment["work_order_id"],
         "completion_kind": "supervised_worker_competency_exercise",
         "assignment": {
@@ -124,7 +124,7 @@ def run_training_assignment(job: dict) -> dict:
                 if isinstance(item, dict) and isinstance(item.get("code"), str)
             }),
         },
-        "master_review": master_review,
+        "clone_review": clone_review,
     }
 
 
@@ -132,7 +132,7 @@ def seed_baseline_training_order() -> dict:
     """Idempotently stage the baseline exercise when the isolated test poller is enabled."""
     import coordinator_work_orders
     return coordinator_work_orders.enqueue_work_order(
-        source="master_concierge",
+        source="clone_concierge",
         domain="software",
         objective="Run supervised baseline competency training for Fix Coding AI.",
         priority=95,
