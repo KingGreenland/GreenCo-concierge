@@ -141,7 +141,7 @@ def _tools():
          "annotations": {"readOnlyHint": True, "openWorldHint": False},
          "inputSchema": {"type": "object", "properties": {
              "document_key": {"type": "string", "enum": [
-                 "clone_interface", "virtual_acceptance", "homepage", "writing_language_workflows", "human_language_foundations", "programming_language_foundations", "technical_writing_style_guide", "language_acceptance_tests"
+                 "clone_interface", "completion_ledger", "virtual_acceptance", "homepage", "writing_language_workflows", "human_language_foundations", "programming_language_foundations", "technical_writing_style_guide", "language_acceptance_tests"
              ]}
          }, "required": ["document_key"], "additionalProperties": False}},
     ]
@@ -298,6 +298,7 @@ def _call_tool(name, args):
         key = args.get("document_key")
         approved = {
             "clone_interface": "docs/CLONE_CONCIERGE_INTERFACE.md",
+            "completion_ledger": "docs/CLONE_MASTER_COMPLETION_LEDGER.md",
             "virtual_acceptance": "docs/VIRTUAL_ACCEPTANCE_TEST_1.md",
             "homepage": "index.html",
             "writing_language_workflows": "knowledge/languages/writing-and-language-workflows.md",
