@@ -7,9 +7,18 @@ on:
   pull_request:
     branches:
       - feature/concierge-evolution-coordinator
+
+permissions:
+  contents: read
+
+concurrency:
+  group: greenco-postgres-acceptance-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: true
+
 jobs:
   postgres-acceptance:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     services:
       postgres:
         image: postgres:18
@@ -35,20 +44,27 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install application dependencies
+        timeout-minutes: 10
         run: pip install -r requirements.txt
       - name: Run coordinator PostgreSQL acceptance tests
+        timeout-minutes: 15
         run: python -m unittest discover -s tests -p 'test_coordinator_*_postgres.py' -v
       - name: Run AI registry PostgreSQL acceptance tests
+        timeout-minutes: 10
         run: python -m unittest discover -s tests -p 'test_greenco_ai_registry_postgres.py' -v
       - name: Run advancement classification PostgreSQL acceptance tests
+        timeout-minutes: 10
         run: python -m unittest discover -s tests -p 'test_advancement_reviews_postgres.py' -v
       - name: Run per-worker notes and Librarian Matrix PostgreSQL acceptance tests
+        timeout-minutes: 10
         run: python -m unittest discover -s tests -p 'test_greenco_worker_notes.py' -v
       - name: Run member program-income attribution PostgreSQL acceptance tests
+        timeout-minutes: 10
         run: python -m unittest discover -s tests -p 'test_member_commercial_postgres.py' -v
 
   kjv-knowledge-acceptance:
     runs-on: ubuntu-latest
+    timeout-minutes: 35
     services:
       postgres:
         image: postgres:18
@@ -76,18 +92,23 @@ jobs:
       - name: Install application dependencies
         run: pip install -r requirements.txt
       - name: Test KJV parser and rights guard
+        timeout-minutes: 5
         run: python -m unittest discover -s tests -p 'test_kjv_knowledge_seed.py' -v
       - name: Download, fingerprint, and ingest all KJV books into disposable PostgreSQL
+        timeout-minutes: 15
         run: python scripts/seed_kjv_knowledge.py
 
       - name: Test business-source extraction and host allowlist
+        timeout-minutes: 5
         run: python -m unittest discover -s tests -p 'test_us_business_knowledge_seed.py' -v
       - name: Download and index official U.S. business guidance into disposable PostgreSQL
+        timeout-minutes: 10
         env:
           GREENCO_BUSINESS_KNOWLEDGE_JURISDICTION: US
         run: python scripts/seed_us_business_knowledge.py
 
       - name: Index local business and morality guides into the disposable knowledge matrix
+        timeout-minutes: 10
         run: |
           python - <<'PY'
           import greenco_knowledge_matrix as matrix
@@ -105,4 +126,5 @@ jobs:
           PY
 
       - name: Verify Librarian work-order adapter against disposable PostgreSQL
+        timeout-minutes: 10
         run: python -m unittest discover -s tests -p 'test_librarian_adapter_postgres.py' -v
