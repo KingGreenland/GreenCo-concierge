@@ -6,6 +6,8 @@ Reports are component claims and are not proof of independent execution.
 from __future__ import annotations
 
 from functools import wraps
+import os
+import queue
 import inspect
 import threading
 import time
@@ -42,6 +44,60 @@ def _clear_report_failure(ai_id):
                 _REPORT_FAILURE_LAST_LOGGED.pop(key, None)
 
 
+_CLONE_REPORT_QUEUE = queue.Queue(maxsize=256)
+_CLONE_REPORT_QUEUE_LOCK = threading.Lock()
+_CLONE_REPORT_WORKER_STARTED = False
+
+
+def _submit_sync(
+    ai_id,
+    *,
+    operational_state="idle",
+    evolution_state="new",
+    implementation_state="partially_functional",
+    current_location="unknown",
+    current_activity="Created/loaded; awaiting assigned work",
+    evolution_notes="",
+    evidence="component self-report",
+    registration=None,
+):
+    import greenco_ai_registry
+    metadata = dict(registration or {})
+    metadata.setdefault("ai_id", ai_id)
+    metadata.setdefault("name", ai_id.replace("-", " ").replace("_", " ").title())
+    metadata.setdefault("role", "GreenCo AI component; role metadata pending")
+    metadata.setdefault("working_as", metadata["role"])
+    metadata.setdefault("domain", "general")
+    metadata.setdefault("module_ref", current_location if current_location != "unknown" else "not yet declared")
+    metadata.setdefault("capabilities", [])
+    greenco_ai_registry.ensure_schema()
+    if greenco_ai_registry.get_ai(ai_id) is None:
+        greenco_ai_registry.register_ai(metadata)
+    return greenco_ai_registry.report_self_status(ai_id, {
+        "operational_state": operational_state,
+        "evolution_state": evolution_state,
+        "implementation_state": implementation_state,
+        "current_location": current_location,
+        "current_activity": current_activity,
+        "working_as": metadata["working_as"],
+        "evolution_notes": evolution_notes,
+        "reported_by": ai_id,
+        "evidence": evidence,
+    })
+
+
+def _clone_report_worker():
+    while True:
+        ai_id, report_args = _CLONE_REPORT_QUEUE.get()
+        try:
+            _submit_sync(ai_id, **report_args)
+        except Exception as exc:
+            print("GreenCo clone activity log deferred for %s: %s"
+                  % (ai_id, type(exc).__name__), flush=True)
+        finally:
+            _CLONE_REPORT_QUEUE.task_done()
+
+
 def submit(
     ai_id,
     *,
@@ -54,33 +110,41 @@ def submit(
     evidence="component self-report",
     registration=None,
 ):
-    """Register first if needed, then persist the component's current self-report."""
-    import greenco_ai_registry
-
-    metadata = dict(registration or {})
-    metadata.setdefault("ai_id", ai_id)
-    metadata.setdefault("name", ai_id.replace("-", " ").replace("_", " ").title())
-    metadata.setdefault("role", "GreenCo AI component; role metadata pending")
-    metadata.setdefault("working_as", metadata["role"])
-    metadata.setdefault("domain", "general")
-    metadata.setdefault("module_ref", current_location if current_location != "unknown" else "not yet declared")
-    metadata.setdefault("capabilities", [])
-
-    greenco_ai_registry.ensure_schema()
-    if greenco_ai_registry.get_ai(ai_id) is None:
-        greenco_ai_registry.register_ai(metadata)
-
-    return greenco_ai_registry.report_self_status(ai_id, {
+    """Queue clone reports off the request/import path; keep master behavior synchronous."""
+    global _CLONE_REPORT_WORKER_STARTED
+    report_args = {
         "operational_state": operational_state,
         "evolution_state": evolution_state,
         "implementation_state": implementation_state,
         "current_location": current_location,
         "current_activity": current_activity,
-        "working_as": metadata["working_as"],
         "evolution_notes": evolution_notes,
-        "reported_by": ai_id,
         "evidence": evidence,
-    })
+        "registration": registration,
+    }
+    if os.environ.get("RENDER_SERVICE_ID", "").strip() == "srv-dc9j8jou01pc73a9sa10":
+        with _CLONE_REPORT_QUEUE_LOCK:
+            if not _CLONE_REPORT_WORKER_STARTED:
+                threading.Thread(
+                    target=_clone_report_worker,
+                    name="greenco-clone-activity-log",
+                    daemon=True,
+                ).start()
+                _CLONE_REPORT_WORKER_STARTED = True
+        try:
+            _CLONE_REPORT_QUEUE.put_nowait((ai_id, report_args))
+        except queue.Full:
+            try:
+                _CLONE_REPORT_QUEUE.get_nowait()
+                _CLONE_REPORT_QUEUE.task_done()
+            except queue.Empty:
+                pass
+            try:
+                _CLONE_REPORT_QUEUE.put_nowait((ai_id, report_args))
+            except queue.Full:
+                print("GreenCo clone activity queue full; report deferred.", flush=True)
+        return {"status": "queued", "ai_id": ai_id}
+    return _submit_sync(ai_id, **report_args)
 
 
 def report_activity(
