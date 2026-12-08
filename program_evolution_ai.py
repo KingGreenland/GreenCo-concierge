@@ -182,7 +182,7 @@ def _registry_and_funding_reports(conn, cycle_key, observations):
         report = (
             "No funding or paid resource is authorized for this AI. Report current "
             "compute, network, storage, model-provider and creator-support needs to "
-            "the Master Concierge for owner review. No purchase or service activation "
+            "the Clone Concierge for owner review. No purchase or service activation "
             "is permitted by this report."
         )
         row = conn.execute("""
@@ -192,7 +192,7 @@ def _registry_and_funding_reports(conn, cycle_key, observations):
             VALUES (%s::uuid,%s,%s,%s,'resource_needs',NULL,NULL,'not_authorized',%s,%s::jsonb)
             ON CONFLICT (cycle_key,ai_id,resource_category) DO NOTHING
             RETURNING report_id
-        """, (str(uuid.uuid4()), cycle_key, ai_id, "greenco-master-concierge", report,
+        """, (str(uuid.uuid4()), cycle_key, ai_id, "greenco-concierge-evolution-test", report,
               json.dumps({"availability": agent.get("availability"),
                           "domain": agent.get("domain"),
                           "location_present": bool(agent.get("current_location")),
@@ -201,7 +201,7 @@ def _registry_and_funding_reports(conn, cycle_key, observations):
             created += 1
         if agent.get("availability") in ("offline", "degraded", "unavailable"):
             observations.append(("medium", "specialist", "Registered AI reports limited availability",
-                                 "The Master Concierge should verify the specialist's runtime before assigning new work.",
+                                 "The Clone Concierge should verify the specialist's runtime before assigning new work.",
                                  {"ai_id": ai_id, "availability": agent.get("availability"),
                                   "availability_note": agent.get("availability_note")}))
     return created
@@ -236,7 +236,7 @@ def _concierge_task_metrics(conn, observations):
     unfinished = sum(metrics.get(s, 0) for s in ("open", "in_progress", "blocked"))
     if unfinished:
         observations.append(("low", "continuity", "Unfinished Concierge tasks detected",
-                             "Open, in-progress or blocked Concierge tasks remain. The Evolution AI records them for Master review without changing ownership or status.",
+                             "Open, in-progress or blocked Concierge tasks remain. The Evolution AI records them for Clone review without changing ownership or status.",
                              {"by_status": metrics, "unfinished_count": unfinished}))
     return {"available": True, "by_status": metrics}
 
@@ -355,7 +355,7 @@ def _stage_upgrade_research(conn, observations):
     return staged
 
 
-def _escalate_to_master_concierge(observations):
+def _escalate_to_clone_concierge(observations):
     """Create idempotent approval-gated work orders for material changes and incidents."""
     import coordinator_work_orders
     created = 0
@@ -366,12 +366,12 @@ def _escalate_to_master_concierge(observations):
         try:
             result = coordinator_work_orders.enqueue_work_order(
                 source="specialist_module", domain="operations",
-                objective=("Master Concierge review required: " + title + ". " + detail)[:500],
+                objective=("Clone Concierge review required: " + title + ". " + detail)[:500],
                 priority=95 if severity == "critical" else 85,
-                idempotency_key="evolution-master-escalation:v2:" + stable,
+                idempotency_key="evolution-clone-escalation:v1:" + stable,
                 required_capabilities=[],
                 requires_approval=True,
-                payload={"operation": "master_review_and_authorization",
+                payload={"operation": "clone_owner_review_required",
                          "reported_by": AI_ID, "severity": severity,
                          "category": category, "title": title,
                          "evidence": _json_safe(evidence),
@@ -380,7 +380,7 @@ def _escalate_to_master_concierge(observations):
             if result.get("status") in ("blocked_approval", "queued"):
                 created += 1
         except Exception as exc:
-            print("Program Evolution AI Master escalation deferred: " + type(exc).__name__, flush=True)
+            print("Program Evolution AI Clone owner escalation deferred: " + type(exc).__name__, flush=True)
     return {"approval_gated_requests": created}
 
 
@@ -492,8 +492,8 @@ def _network_needs(observations):
             "remote_worker_provisioning": "not_enabled"}
 
 
-# Priority curriculum for improving the Master Concierge before broader evolution.
-# Priority curriculum for improving the Master Concierge before broader evolution.
+# Priority curriculum for improving the Clone Concierge before broader evolution.
+# Priority curriculum for improving the Clone Concierge before broader evolution.
 # Subject coverage is intentionally cross-disciplinary; each legal subject must be
 # researched against the jurisdiction actually governing the specific activity.
 ADMINISTRATION_CURRICULUM = [
@@ -567,7 +567,7 @@ JURISDICTION_CURRICULA = {
 def seed_concierge_administration_curriculum() -> dict:
     """Queue idempotent Concierge-first curricula across relevant legal jurisdictions."""
     import librarian_orchestrator
-    objective = ("Priority 1: build the Master Concierge administrative and legal knowledge matrix. "
+    objective = ("Priority 1: build the Clone Concierge administrative and legal knowledge matrix. "
                  "Decompose each subject into jurisdiction-tagged research tasks. Capture primary authority "
                  "where available, official source URL or document ID, publisher, publication and effective "
                  "dates, jurisdiction, applicability, rule, exceptions, conflicts, confidence, review date, "
@@ -639,10 +639,10 @@ LOGIC_SYSTEM_CURRICULUM = [
 
 
 def seed_concierge_logic_curriculum() -> dict:
-    """Queue cross-sector reasoning study for the Master Concierge; no model weights are changed."""
+    """Queue cross-sector reasoning study for the Clone Concierge; no model weights are changed."""
     import librarian_orchestrator
     return librarian_orchestrator.submit_request(
-        objective=("Priority 1: develop and evaluate the Master Concierge cross-sector problem-solving "
+        objective=("Priority 1: develop and evaluate the Clone Concierge cross-sector problem-solving "
                    "logic. For each subject, create practical scenarios, method selection guidance, "
                    "worked examples, counterexamples, failure modes, verification rubrics, and source "
                    "provenance. Teach the Concierge to frame problems, map sectors, distinguish facts "
@@ -668,7 +668,7 @@ def _run_cycle_logic_assessment() -> dict:
         raise TypeError("Logic assessment must return a structured result.")
     return {
         **result,
-        "test_scope": "Master Concierge cross-sector logic baseline",
+        "test_scope": "Clone Concierge cross-sector logic baseline",
         "source_execution": False,
         "external_provider_calls": False,
     }
@@ -794,7 +794,7 @@ def run_cycle() -> dict:
                 WHERE cycle_id=%s::uuid
             """, (type(exc).__name__, cycle_id))
             raise
-    summary["master_escalations"] = _escalate_to_master_concierge(observations)
+    summary["clone_escalations"] = _escalate_to_clone_concierge(observations)
     summary["librarian_followups"] = _queue_librarian_followups(observations)
     # Report local sandbox configuration to Evolver; this is a read-only check.
     # It does not contact Render, create a sandbox, execute code, or open network access.
@@ -828,7 +828,7 @@ def run_cycle() -> dict:
                 )
     except Exception as exc:
         summary["logic_assessment"] = {"status": "deferred", "error_type": type(exc).__name__}
-    # Deliver the complete cycle summary and every observation to the Master Concierge.
+    # Deliver the complete cycle summary and every observation to the Clone Concierge.
     # This is an informational work order, not an authorization or execution request.
     try:
         import greenco_evolution_handoff
@@ -839,13 +839,13 @@ def run_cycle() -> dict:
         summary["concierge_handoff"] = coordinator_work_orders.enqueue_work_order(
             source="specialist_module",
             domain="operations",
-            objective=("Master Concierge: review Program Evolution cycle " + cycle_id
+            objective=("Clone Concierge: review Program Evolution cycle " + cycle_id
                        + "; incorporate its findings into cross-AI coordination, identify "
                          "relevant specialists, dependencies, conflicts, duplicate work and blockers. "
                          "This is advisory intake only; do not change permissions or execute external actions."),
             priority=90,
             idempotency_key="program-evolution-master-handoff:" + packet["packet_id"],
-            required_capabilities=["master_coordination", "authority_boundaries"],
+            required_capabilities=["clone_coordination", "authority_boundaries"],
             requires_approval=False,
             payload={"operation": "evolution_cycle_advisory_handoff", "packet": packet},
         )
@@ -891,7 +891,7 @@ def run_cycle() -> dict:
             "implementation_state": "partially_functional",
             "current_location": "program_evolution_ai.py / isolated development service",
             "current_activity": "Completed an observability and coordination cycle.",
-            "working_as": "Diagnoses AI runtime and workflow problems, requests coding-AI repair proposals, monitors system/network performance and efficiency, coordinates Librarian-driven upgrades, and reports resource requirements to the Master Concierge.",
+            "working_as": "Diagnoses AI runtime and workflow problems, requests coding-AI repair proposals, monitors system/network performance and efficiency, coordinates Librarian-driven upgrades, and reports resource requirements to the Clone Concierge.",
             "evolution_notes": "Collects measured system performance and timing logs. Coding assistance is a proposal request with Master approval required. No autonomous code edits, permission changes, deployments, spending, or reassignment of existing work.",
             "reported_by": AI_ID,
             "evidence": "cycle_id=" + cycle_id,
@@ -979,13 +979,13 @@ def start():
         concierge_handoff = coordinator_work_orders.enqueue_work_order(
             source="specialist_module",
             domain="operations",
-            objective=("Master Concierge: ingest Program Evolution startup curriculum status, "
+            objective=("Clone Concierge: ingest Program Evolution startup curriculum status, "
                        "cross-sector baseline assessment and system-monitor startup report. "
                        "Use this information to identify competency gaps and coordinate registered AI specialists. "
                        "Advisory intake only; no permission or execution authority is conveyed."),
             priority=95,
             idempotency_key="program-evolution-master-startup:v2:" + startup_packet["packet_id"],
-            required_capabilities=["master_coordination", "authority_boundaries"],
+            required_capabilities=["clone_coordination", "authority_boundaries"],
             requires_approval=False,
             payload={"operation": "evolution_startup_advisory_handoff", "packet": startup_packet},
         )
