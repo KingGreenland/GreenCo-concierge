@@ -22,6 +22,14 @@ class SystemMaintenanceOverlayTests(unittest.TestCase):
         self.assertIn(versioned_check, first._checks)
         self.assertIn(versioned_check, second._checks)
 
+    def test_batch_registration_synchronizes_independent_testers_once(self):
+        first = create_agent_tester("greenco-program-evolution-ai")
+        second = create_agent_tester("greenco-fix-coding-ai")
+        reports = maintenance.register_testers([first, second])
+        self.assertEqual({row["ai_id"] for row in reports}, {first.ai_id, second.ai_id})
+        self.assertTrue(all(row["overlay_version"] == OVERLAY_VERSION for row in reports))
+        self.assertIsNot(first._checks, second._checks)
+
     def test_overlay_install_is_idempotent(self):
         tester = create_agent_tester("greenco-librarian")
         install_tester_overlay(tester)
