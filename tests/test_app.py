@@ -1622,5 +1622,66 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertFalse(json.loads(body)["migration_ready"])
         self.assertFalse(json.loads(body)["secret_values_returned"])
 
+    def test_clone_communication_capabilities_endpoint_lists_clone_agents(self):
+        with patch.object(app, "is_clone_deployment", return_value=True):
+            status, _, body = self.get("/api/clone-interface/communication/capabilities")
+        self.assertEqual(status, 200)
+        payload = json.loads(body)
+        self.assertEqual(payload["scope"], "clone_owned_agents_only")
+        self.assertEqual(len(payload["agents"]), 11)
+        self.assertFalse(payload["durable_matrix_persistence"])
+
+    def test_clone_writing_endpoint_rejects_missing_provider_and_cost_consent(self):
+        import model_gateway
+        payload = {
+            "agent_id": "greenco-librarian",
+            "operation": "draft",
+            "content": "Public sample text.",
+            "data_sensitivity": "public",
+        }
+        with (
+            patch.object(app, "is_clone_deployment", return_value=True),
+            patch.object(Handler, "secure_transport_request", return_value=True),
+            patch.object(Handler, "clone_interface_authorized", return_value=True),
+            patch.object(model_gateway, "generate_concierge_reply") as provider,
+        ):
+            status, _, body = self.post("/api/clone-interface/writing/generate", payload)
+        self.assertEqual(status, 403)
+        self.assertFalse(json.loads(body).get("external_call_performed", True))
+        provider.assert_not_called()
+
+    def test_clone_writing_endpoint_passes_explicit_consent_to_writer(self):
+        import greenco_agent_communication
+        payload = {
+            "agent_id": "greenco-librarian",
+            "operation": "draft",
+            "content": "Public sample text.",
+            "target_locale": "en-US",
+            "tone": "clear and professional",
+            "data_sensitivity": "public",
+            "provider_processing_approved": True,
+            "model_usage_cost_approved": True,
+        }
+        expected = {"agent_id": "greenco-librarian", "persisted": False, "output": "Draft"}
+        with (
+            patch.object(app, "is_clone_deployment", return_value=True),
+            patch.object(Handler, "secure_transport_request", return_value=True),
+            patch.object(Handler, "clone_interface_authorized", return_value=True),
+            patch.object(greenco_agent_communication, "generate_agent_writing", return_value=expected) as writer,
+        ):
+            status, _, body = self.post("/api/clone-interface/writing/generate", payload)
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body), expected)
+        writer.assert_called_once_with(
+            "greenco-librarian",
+            operation="draft",
+            content="Public sample text.",
+            target_locale="en-US",
+            tone="clear and professional",
+            data_sensitivity="public",
+            provider_processing_approved=True,
+            model_usage_cost_approved=True,
+        )
+
 if __name__ == "__main__":
     unittest.main()
