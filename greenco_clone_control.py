@@ -118,7 +118,6 @@ def coordinate_request(payload: dict, *, persist: bool = True) -> dict:
 
     import concierge_evolution_coordinator
     import clone_governance_coordinator
-    import greenco_agent_communication
     assessment = concierge_evolution_coordinator.assess_discrepancies({"items": items})
     advisory_route = clone_governance_coordinator.route_request(
         payload.get("domain", "operations")
