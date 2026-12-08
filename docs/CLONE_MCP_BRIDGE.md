@@ -40,3 +40,12 @@ The bridge code and route are committed. Render reported the build successful an
 The controlling staged product and system architecture is [MASTER_CAPABILITY_BUILD_BLUEPRINT.md](MASTER_CAPABILITY_BUILD_BLUEPRINT.md). The clone's `read_site_document` tool exposes it as `master_build_blueprint`.
 
 The immediate queue is [TONIGHT_CONTROLLED_WORKLOAD.md](TONIGHT_CONTROLLED_WORKLOAD.md), exposed as `tonight_workload` through `read_site_document`.
+
+## Clone operating-log tools
+
+The authenticated bridge also exposes two read-only tools:
+
+- `operating_log_inventory` lists only the fixed allowlist of clone agent/system streams. It filters out all Master Concierge records.
+- `read_operating_log` reads at most 10 sanitized events from one allowlisted clone stream, supports cursor pagination by event ID, and returns recent hash-chain verification.
+
+The clone web route is `GET /api/clone-interface/operating-logs`. It requires the clone interface bearer token, rejects requests outside clone mode, validates the stream against a fixed allowlist, and never accepts an arbitrary system ID. The underlying operational event store is append-only and redacts credential-like metadata. This read API does not grant log-write, work-order, deployment, or permission authority.
