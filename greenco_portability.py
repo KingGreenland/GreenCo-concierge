@@ -86,6 +86,7 @@ def inspect_package(root: str | Path | None = None,
     database_isolation_declared = str(env.get("GREENCO_CLONE_MATRIX_ISOLATED", "")).strip().lower() == "true"
     progress_path_configured = bool(str(env.get("GREENCO_INTERNAL_PROGRESS_LOG_PATH", "")).strip())
     storage_persistent_declared = str(env.get("GREENCO_STORAGE_PERSISTENT", "")).strip().lower() == "true"
+    storage_restart_verified = str(env.get("GREENCO_STORAGE_PERSISTENCE_VERIFIED", "")).strip().lower() == "true"
 
     blockers = []
     if missing_files:
@@ -103,7 +104,9 @@ def inspect_package(root: str | Path | None = None,
     if not progress_path_configured:
         blockers.append("A Clone-owned progress-ledger storage path has not been configured.")
     if not storage_persistent_declared:
-        blockers.append("Persistent storage has not been explicitly attested; local ledger files may be lost when the host is replaced.")
+        blockers.append("Persistent storage has not been explicitly declared; local ledger files may be lost when the host is replaced.")
+    if not storage_restart_verified:
+        blockers.append("Persistent storage has not passed a write, restart and read-back verification.")
     blockers.extend(UNVERIFIABLE_MIGRATION_GATES)
 
     return {
@@ -125,6 +128,7 @@ def inspect_package(root: str | Path | None = None,
             "database_isolation_declared": database_isolation_declared,
             "progress_path_configured": progress_path_configured,
             "storage_persistent_declared": storage_persistent_declared,
+            "storage_restart_verified": storage_restart_verified,
             "secret_values_returned": False,
         },
         "migration_ready": False,
