@@ -5257,6 +5257,58 @@ def start_operational_log_audit_background():
             system_id: operational_log.verify_chain(system_id, limit=10).get("verified") is True
             for system_id in found
         }
+        api_smoke = {"inventory_status": None, "read_status": None,
+                     "unauthorized_status": None, "master_id_status": None,
+                     "read_chain_verified": False}
+        try:
+            import urllib.error
+            import urllib.parse
+            import urllib.request
+            token = os.environ.get("GREENCO_CLONE_INTERFACE_TOKEN", "").strip()
+            port = int(os.environ.get("PORT", "10001"))
+            base = "http://127.0.0.1:%s/api/clone-interface/operating-logs" % port
+            try:
+                urllib.request.urlopen(
+                    urllib.request.Request(base, headers={"X-Forwarded-Proto": "https"}),
+                    timeout=5,
+                )
+                api_smoke["unauthorized_status"] = 200
+            except urllib.error.HTTPError as exc:
+                api_smoke["unauthorized_status"] = exc.code
+            headers = {
+                "Authorization": "Bearer " + token,
+                "X-Forwarded-Proto": "https",
+                "Accept": "application/json",
+            }
+            with urllib.request.urlopen(
+                urllib.request.Request(base, headers=headers), timeout=8
+            ) as response:
+                api_smoke["inventory_status"] = response.status
+                inventory = json.loads(response.read(100000).decode("utf-8"))
+            master_url = base + "?" + urllib.parse.urlencode({
+                "system_id": "greenco-master-concierge", "limit": 1
+            })
+            try:
+                urllib.request.urlopen(
+                    urllib.request.Request(master_url, headers=headers), timeout=5
+                )
+                api_smoke["master_id_status"] = 200
+            except urllib.error.HTTPError as exc:
+                api_smoke["master_id_status"] = exc.code
+            librarian_url = base + "?" + urllib.parse.urlencode({
+                "system_id": "greenco-librarian", "limit": 5
+            })
+            with urllib.request.urlopen(
+                urllib.request.Request(librarian_url, headers=headers), timeout=8
+            ) as response:
+                api_smoke["read_status"] = response.status
+                page = json.loads(response.read(100000).decode("utf-8"))
+            api_smoke["read_chain_verified"] = (
+                page.get("chain_verification", {}).get("verified") is True
+            )
+            api_smoke["inventory_master_excluded"] = inventory.get("master_included") is False
+        except Exception as api_error:
+            api_smoke["error_code"] = type(api_error).__name__
         report = {
             "expected_core_systems": len(expected),
             "streams_found": len(found),
@@ -5264,6 +5316,7 @@ def start_operational_log_audit_background():
             "chains_verified": sum(1 for value in chain_results.values() if value),
             "chain_failures": sorted(key for key, value in chain_results.items() if not value),
             "master_stream_excluded": "greenco-master-concierge" not in present,
+            "api_smoke": api_smoke,
         }
         print("GREENCO_CLONE_OPERATIONAL_LOG_AUDIT: " + json.dumps(report, sort_keys=True), flush=True)
     except Exception as exc:
