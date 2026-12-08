@@ -1,4 +1,6 @@
+import json
 import unittest
+from pathlib import Path
 
 from greenco_language_intelligence import (
     InMemoryLanguageRepository, LanguageService, LanguageServiceError,
@@ -24,6 +26,22 @@ class BuiltinLanguageCatalogTests(unittest.TestCase):
         self.assertEqual(len(first["packages_created"]), 36)
         self.assertEqual(len(second["packages_created"]), 0)
         self.assertEqual(len(second["packages_already_present"]), 36)
+
+
+    def test_human_locale_profiles_have_unique_locales_and_review_gates(self):
+        catalog_path = Path(__file__).resolve().parents[1] / "data" / "clone_language_catalog_v1.json"
+        catalog = json.loads(catalog_path.read_text(encoding="utf-8"))
+        human = [item for item in catalog["packages"] if item.get("kind") == "human"]
+        self.assertEqual(len(human), 29)
+        locales = [item["specification"]["locale"] for item in human]
+        self.assertEqual(len(locales), len(set(locales)))
+        self.assertTrue(all(item["compatibility"].get("native_speaker_review_required") for item in human))
+        self.assertTrue(all(item["specification"].get("status") == "draft_profile_native_speaker_review_required"
+                            for item in human))
+        rtl = {item["specification"]["locale"] for item in human
+               if item["specification"].get("direction") == "rtl"}
+        self.assertTrue({"ar", "fa-IR", "ur-PK", "he-IL"}.issubset(rtl))
+        self.assertEqual(catalog["status"], "draft_only_not_released")
 
     def test_invalid_catalog_path_fails_closed(self):
         service = LanguageService(InMemoryLanguageRepository())
