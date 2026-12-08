@@ -35,7 +35,7 @@ class ConversationBlendKnowledgeTests(unittest.TestCase):
                 response=dict(self.response),
             )
         draw.assert_called_once_with(
-            "greenco-master-concierge",
+            "greenco-concierge-evolution-test",
             "Find the network administration reference",
             limit=3,
             queue_gaps=True,
@@ -47,6 +47,10 @@ class ConversationBlendKnowledgeTests(unittest.TestCase):
         self.assertIn("postgres_knowledge_retrieval", report["active_layers"])
         self.assertEqual(report["knowledge_references"][0]["authority_level"], "primary")
         self.assertEqual(report["knowledge_state"], "drawn")
+
+    def test_default_identity_is_clone_not_master(self):
+        with patch.dict("os.environ", {}, clear=True):
+            self.assertEqual(blend._active_concierge_ai_id(), "greenco-concierge-evolution-test")
 
     def test_uses_shared_librarian_local_markdown_fallback(self):
         fallback = [{
