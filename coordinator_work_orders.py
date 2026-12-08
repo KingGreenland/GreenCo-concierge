@@ -631,7 +631,7 @@ class CoordinatorWorker:
             "software": {"supervised_training", "code_diagnostics", "code_repair_proposal"},
             "video": {"video_quality_analysis", "render_validation"},
             "knowledge": {"knowledge_matrix_index", "knowledge_retrieval", "research_task_intake"},
-            "operations": {"master_coordination", "authority_boundaries"},
+            "operations": {"clone_coordination", "owner_authority_boundaries"},
             "engineering": {"component_contract_validation", "release_manifest_validation", "dependency_audit_evidence_review", "migration_validation_evidence_review", "health_check_evidence_review", "rollback_plan_evidence_review"},
         }
         self.minimum_adapter_capabilities = {
@@ -639,7 +639,7 @@ class CoordinatorWorker:
             "software": set(),
             "video": {"video_quality_analysis", "render_validation"},
             "knowledge": {"knowledge_matrix_index", "knowledge_retrieval", "research_task_intake"},
-            "operations": {"master_coordination", "authority_boundaries"},
+            "operations": {"clone_coordination", "owner_authority_boundaries"},
             "engineering": {"component_contract_validation", "release_manifest_validation", "dependency_audit_evidence_review", "migration_validation_evidence_review", "health_check_evidence_review", "rollback_plan_evidence_review"},
         }
         self.adapter_capabilities = {
@@ -749,7 +749,7 @@ class CoordinatorWorker:
                 payload = job.get("payload") if isinstance(job.get("payload"), dict) else {}
                 if job.get("domain") != "knowledge" and payload.get("request_knowledge_followup") is True:
                     try:
-                        ai_id = payload.get("ai_id", "greenco-master-concierge")
+                        ai_id = payload.get("ai_id", "greenco-concierge-evolution-test")
                         librarian_job = enqueue_work_order(
                             source="specialist_module", domain="knowledge",
                             objective="Librarian completion evidence follow-up: " + job.get("objective", "completed work order")[:430],
@@ -879,7 +879,7 @@ def enqueue_work_order(*, source: str, domain: str, objective: str, priority: in
                        dependencies: list[str] | None = None,
                        required_capabilities: list[str] | None = None,
                        requires_approval: bool = False) -> dict:
-    """Public intake seam for the master Concierge and specialist modules."""
+    """Public intake seam for the Clone Concierge and specialist modules."""
     initialize()
     return PostgresWorkOrderStore().enqueue({
         "source": source, "domain": domain, "objective": objective, "priority": priority,
@@ -1030,7 +1030,7 @@ def capability_report() -> dict:
     configured = {
         "research": ["evidence_staging", "conflict_detection", "discrepancy_assessment"],
         "knowledge": ["knowledge_matrix_index", "knowledge_retrieval", "research_task_intake"],
-        "operations": ["master_coordination", "authority_boundaries"],
+        "operations": ["clone_coordination", "owner_authority_boundaries"],
         "engineering": ["component_contract_validation", "release_manifest_validation", "dependency_audit_evidence_review", "migration_validation_evidence_review", "health_check_evidence_review", "rollback_plan_evidence_review"],
         "software": ["supervised_training", "code_diagnostics", "code_repair_proposal"],
     }
