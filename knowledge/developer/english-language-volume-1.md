@@ -257,4 +257,4 @@ This volume is considered live only when all of the following are evidenced:
 7. The ingestion and retrieval events are written to the Librarian and per-agent operating logs.
 8. The test report records exact document version, source identity, agent count, and pass/fail results.
 
-**Current limitation:** this file is staged in the language development branch. The live Render database is not safe to mutate until the Clone's database is proven isolated from the suspended Master/production service or a dedicated test database/schema is confirmed. The external SQL connector is currently blocked by the database's empty IP allowlist. No live indexing is claimed by this file.
+**Current limitation:** this file is staged on the active Clone/Librarian development line in PR #150. The live Render database is not safe to mutate until the Clone's database is proven isolated from the suspended Master/production service or a dedicated test database/schema is confirmed. The external SQL connector is currently blocked by the database's empty IP allowlist. No live indexing is claimed by this file.
