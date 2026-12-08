@@ -120,6 +120,11 @@ class OperationalLogTests(unittest.TestCase):
             with self.assertRaisesRegex(logs.OperationalLogError, "Master-bound"):
                 logs.record_event("greenco-master-control", "agent.self_reported")
 
+    def test_unknown_system_cannot_create_clone_operating_log_stream(self):
+        with patch.object(logs.greenco_runtime_identity, "is_clone_runtime", return_value=True):
+            with self.assertRaisesRegex(logs.OperationalLogError, "outside the Clone"):
+                logs.record_event("unregistered-master-agent", "agent.self_reported")
+
     def test_hash_chain_verifies_and_detects_tampering(self):
         system_id = "greenco-librarian"
         event1 = {
