@@ -101,6 +101,57 @@ class CloneSelfReportingLanguageTests(unittest.TestCase):
         self.assertEqual(result["reason"], "not_clone_agent")
         write.assert_not_called()
 
+    def test_clone_submit_records_locally_and_does_not_queue_database_write_before_isolation(self):
+        agent_id = sorted(CLONE_AGENT_IDS)[0]
+        with patch.dict(os.environ, {
+            "RENDER_SERVICE_ID": "",
+            "GREENCO_CLONE_INTERNAL_MODE": "true",
+            "GREENCO_CLONE_ID": "greenco-concierge-evolution-test",
+            "GREENCO_CLONE_MATRIX_ISOLATED": "false",
+        }), patch("greenco_internal_progress.record_event", return_value={
+            "recorded": True, "durable": False, "storage_scope": "container_local",
+        }) as local_write, patch.object(
+            operational_log, "record_event", return_value={"recorded": True, "durable": False}
+        ) as op_write, patch.object(reporting._CLONE_REPORT_QUEUE, "put_nowait") as enqueue:
+            result = reporting.submit(
+                agent_id,
+                operational_state="busy",
+                evolution_state="improving",
+                implementation_state="functional",
+                current_location="clone",
+                current_activity="Completed a bounded task.",
+                evolution_notes="Outcome: completed. Evidence: local test.",
+                evidence="Local acceptance test passed.",
+            )
+        self.assertEqual(result["status"], "local_only")
+        self.assertTrue(result["progress_recorded"])
+        self.assertTrue(result["operating_log_recorded"])
+        self.assertTrue(result["database_writes_deferred"])
+        local_write.assert_called_once()
+        op_write.assert_called_once()
+        enqueue.assert_not_called()
+
+    def test_clone_submit_rejects_master_bound_identity_before_local_logging(self):
+        with patch.dict(os.environ, {
+            "RENDER_SERVICE_ID": "",
+            "GREENCO_CLONE_INTERNAL_MODE": "true",
+            "GREENCO_CLONE_ID": "greenco-concierge-evolution-test",
+            "GREENCO_CLONE_MATRIX_ISOLATED": "false",
+        }), patch("greenco_internal_progress.record_event") as local_write:
+            result = reporting.submit(
+                "greenco-master-control",
+                operational_state="idle",
+                evolution_state="new",
+                implementation_state="unknown",
+                current_location="master",
+                current_activity="Must not enter Clone",
+                evolution_notes="No Clone work",
+                evidence="No Clone evidence",
+            )
+        self.assertEqual(result["status"], "rejected")
+        self.assertEqual(result["reason"], "outside_clone_agent_allowlist")
+        local_write.assert_not_called()
+
     def test_non_clone_environment_is_unchanged(self):
         with patch.dict(os.environ, {"RENDER_SERVICE_ID": "another-service"}):
             result = reporting._clone_human_report_fields(
