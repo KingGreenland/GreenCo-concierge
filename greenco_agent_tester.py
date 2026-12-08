@@ -27,7 +27,7 @@ SERVICE_TESTER_PROFILES = {
     "greenco-fix-coding-ai": "code_validation",
     "greenco-program-creation-ai": "program_readiness",
     "greenco-librarian": "knowledge_integrity",
-    "greenco-master-concierge": "conversation_coordination",
+    "greenco-concierge-evolution-test": "conversation_coordination",
     "greenco-conversation-ai": "conversation_quality",
     "greenco-reasoning-core": "reasoning_integrity",
     "greenco-conversation-blend": "conversation_blend_integrity",
