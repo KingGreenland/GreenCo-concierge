@@ -88,3 +88,19 @@ def dispatch_video_job(job: dict) -> dict:
         "renderer_version": result["renderer_version"],
         "published": False,
     }
+
+def run_connection_smoke_test() -> dict:
+    """Render one original synthetic sample through the isolated worker without queue dispatch."""
+    return dispatch_video_job({
+        "work_order_id": "22222222-2222-4222-8222-222222222222",
+        "payload": {
+            "project_id": "clone-smoke",
+            "scenes": [
+                {"image_path": "scene1.ppm", "duration_seconds": 2,
+                 "usage_rights_confirmed": True},
+                {"image_path": "scene2.ppm", "duration_seconds": 2,
+                 "usage_rights_confirmed": True},
+            ],
+            "profile": "preview",
+        },
+    })
