@@ -987,15 +987,18 @@ class Handler(BaseHTTPRequestHandler):
             except (TypeError, ValueError):
                 self.json_response(400, {"error": "limit must be an integer from 1 to 100"})
                 return
-            if not 1 <= limit <= 100:
-                self.json_response(400, {"error": "limit must be from 1 to 100"})
+            if not 1 <= limit <= 10:
+                self.json_response(400, {"error": "limit must be from 1 to 10"})
                 return
+            before_event_id = (query.get("before_event_id") or [""])[0].strip() or None
             try:
                 if system_id:
                     if system_id not in allowed_systems:
                         self.json_response(403, {"error": "Operating log is outside the clone allowlist"})
                         return
-                    events = operational_log.read_events(system_id, limit=limit)
+                    events = operational_log.read_events(
+                        system_id, limit=limit, before_event_id=before_event_id
+                    )
                     chain = operational_log.verify_chain(system_id, limit=limit)
                     self.json_response(200, {
                         "clone_id": "greenco-concierge-evolution-test",
