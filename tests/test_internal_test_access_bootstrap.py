@@ -14,6 +14,7 @@ class SharedTestAccessBootstrapTests(unittest.TestCase):
             for alias in node.names
         }
         self.assertIn("internal_test_access", imports)
+        self.assertIn("import sys", source)
         self.assertIn("greenco_agent_tester", imports)
         self.assertIn("program_evolution_ai", imports)
         self.assertIn('"greenco-program-evolution-ai": "program_evolution_ai"', source)
