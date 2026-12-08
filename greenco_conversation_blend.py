@@ -13,7 +13,7 @@ import os
 def _active_concierge_ai_id():
     if os.environ.get("RENDER_SERVICE_ID", "").strip() == "srv-dc9j8jou01pc73a9sa10":
         return "greenco-concierge-evolution-test"
-    return "greenco-master-concierge"
+    return "greenco-concierge-evolution-test"
 
 
 VERSION = "greenco-conversation-blend/0.2.0"
