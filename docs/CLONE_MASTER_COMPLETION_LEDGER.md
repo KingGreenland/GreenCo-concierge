@@ -76,20 +76,20 @@ Matrix database resource: `dpg-dc8464h5efls73a8u210-a`
 - No parked AI instances were found in a prior inventory. Do not fabricate agents.
 
 ## Immediate execution order
-1. Verify live rollout and exact-head GitHub checks for commit `4dd218deca54792cfaff7756681d5128cb7e145d`.
-2. Read clone startup logs for per-agent `retrieval_mode` and sanitized `retrieval_diagnostics`; isolate PostgreSQL exception class. Keep fallback clearly labeled.
-3. Repair clone-side DB retrieval without opening external DB access or changing Master data; add focused tests and rerun exact-head CI.
-4. Prove Matrix read/write/retrieval/audit from the clone process and verify database identity; only then enable the clone Matrix gate.
-5. Run Librarian taxonomy/retirement and bounded ingestion acceptance.
-6. Complete per-agent assigned retrieval, controlled knowledge update proposals and distinct operating logs.
-7. Validate clone hierarchy and two independent clone-scoped worker jobs before enabling coordinator dispatch.
-8. Build and test Integration & Deployment specialization and reconcile real reserve inventory.
-9. Implement and test speech pipeline with consent and no paid usage unless approved.
-10. Complete bridge authenticated MCP round-trip using a supported client; preserve auth and clone-only routing.
-11. Run full site/library workflow, recovery, low-rate network/load/soak, browser and security acceptance.
-12. Reconstruct every remaining historical user assignment from conversation/repository history and append each to this ledger with explicit VERIFIED / PARTIAL / BLOCKED / NOT STARTED state and evidence.
-13. Only mark project completion when every in-scope assignment is verified or explicitly transferred to the clone with a logged owner, evidence, and acceptance test. No blanket completion claim.
-
+1. Complete the queued exact-head CI checks for active base commit `4009065f004503c7d48378057c1e27c969363c2d` and PR #149. Merge the CI branch-coverage workflow only after its own regression and CodeQL checks pass.
+2. Complete regression/security validation for PR #150 (English volume), PR #151 (source classification/monthly maintenance), and PR #154 (MCP hardening). Do not merge draft PRs or call tests passed while jobs remain queued.
+3. Integrate accepted changes into `fix/librarian-retrieval-observability-and-gap-gating`; preserve the last live commit `3191a9f61a5015090359d7814e07685e148710ef` as the rollback point until acceptance.
+4. Resolve the seven pending self-report items under issue #152. Identify the queue owner and stable IDs first; do not clear, delete, or retry records until idempotency and database identity are proven.
+5. Verify the Render Matrix database identity and isolation from the Master/public Concierge. Keep the external IP allowlist closed and do not alter database credentials or schemas.
+6. Only after exact-head CI and database gates pass, manually deploy the accepted active branch to the Free Clone service (auto-deploy is off). Verify startup, 13/13 tester readiness, 13/13 log chains, zero missing streams, zero chain failures, and zero unclassified modules.
+7. Verify English Language Volume 1 is cataloged in the live Matrix and retrieve representative grammar, spelling, and vocabulary passages from PostgreSQL for every authorized Clone agent with no local fallback. Keep Webster 1913 external ingestion disabled until source admission is accepted.
+8. Verify the hardened MCP bridge with a supported authenticated MCP client: `initialize`, `tools/list`, `tools/call`, `clone_status`, and one `concierge_message` round-trip. ChatGPT Free cannot connect custom MCP servers; do not change plans or purchase anything without explicit approval.
+9. Keep the research worker and 21 queued tasks blocked under issue #155 until database isolation, source admission, and any recurring Render cost are explicitly approved. Do not create a paid worker or enable external ingestion.
+10. Complete Librarian taxonomy/retirement, bounded ingestion, per-agent retrieval, and controlled knowledge-update proposals with approval/audit evidence.
+11. Validate clone hierarchy, coordinator leases/heartbeats/retries, Integration & Deployment specialization, and actual reserve-agent inventory before enabling dispatch. Do not fabricate parked agents.
+12. Complete speech/STT/TTS only as a separately consented and cost-gated feature; text-language volume does not imply voice capability.
+13. Finish site/library workflow, backup/restore, low-rate load/soak, browser/security acceptance, and the remaining historical assignment reconstruction.
+14. Only mark project completion when every in-scope assignment is verified or explicitly transferred to the Clone with a logged owner, evidence, and acceptance test. No blanket completion claim.
 ## Evidence rule
 Each ledger update must identify the exact commit/deploy/test/run/log IDs and distinguish source implementation, successful build, live deployment, runtime smoke test, and full acceptance. Record blocked items with the specific missing capability and the next safe action. Never put credentials or raw DATABASE_URL values in this file.
 
