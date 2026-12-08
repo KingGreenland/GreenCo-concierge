@@ -117,6 +117,23 @@ class ModelGatewayTests(unittest.TestCase):
         self.assertEqual(result["coordination_package_id"], package["package_id"])
         self.assertFalse(result["conversation_persisted"])
 
+    def test_clone_concierge_receives_clone_owned_coordination_package(self):
+        package = {
+            "kind": "greenco_clone_concierge_intelligence_package",
+            "package_id": "clone-package-1",
+            "evidence": "Clone-owned advisory evidence only.",
+        }
+        opener = _Opener({"status": "completed", "output": [{
+            "type": "message", "content": [{"type": "output_text", "text": "I will assess the evidence."}]
+        }]})
+        result = model_gateway.generate_concierge_reply(
+            self.concierge_payload(), coordination_package=package, opener=opener
+        )
+        body = json.loads(opener.request.data.decode("utf-8"))
+        self.assertIn("Clone Concierge retains final synthesis", body["instructions"])
+        self.assertNotIn("Master Concierge retains final synthesis", body["instructions"])
+        self.assertEqual(result["coordination_package_id"], "clone-package-1")
+
     def test_master_concierge_rejects_malformed_coordination_package(self):
         with self.assertRaises(model_gateway.ModelGatewayError):
             model_gateway.generate_concierge_reply(
