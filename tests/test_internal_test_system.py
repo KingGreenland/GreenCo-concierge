@@ -57,6 +57,21 @@ class InternalTestSystemTests(unittest.TestCase):
         self.assertTrue(all(value is False for value in report["safety"].values()))
         self.assertIn("network_probe", report["next_profiles_blocked_until_separate_gates"])
 
+    def test_all_known_specialist_source_modules_have_explicit_domains(self):
+        root = Path(__file__).resolve().parents[1]
+        rows = testing.discover_source_inventory(root)
+        by_path = {row["path"]: row for row in rows}
+        missing_files = sorted(
+            path for path in testing.SOURCE_DOMAIN_OVERRIDES
+            if not (root / path).is_file()
+        )
+        self.assertEqual(missing_files, [])
+        for path, domain in testing.SOURCE_DOMAIN_OVERRIDES.items():
+            self.assertEqual(by_path[path]["domain"], domain)
+            self.assertTrue(by_path[path]["mapped_to_test_domain"])
+        unclassified = [row["path"] for row in rows if not row["mapped_to_test_domain"]]
+        self.assertEqual(unclassified, [])
+
     def test_report_keeps_safety_invariants_false(self):
         report = testing.build_system_assessment(Path(__file__).resolve().parents[1])
         self.assertTrue(all(value is False for value in report["safety_invariants"].values()))
