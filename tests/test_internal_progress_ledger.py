@@ -29,6 +29,15 @@ class InternalProgressLedgerTests(unittest.TestCase):
         self.assertTrue(progress.verify_ledger()["verified"])
         self.assertEqual(len(progress.export_jsonl().splitlines()), 2)
 
+    def test_master_bound_component_is_rejected_from_clone_ledger(self):
+        with patch.dict(os.environ, {
+            "RENDER_SERVICE_ID": "",
+            "GREENCO_CLONE_INTERNAL_MODE": "true",
+            "GREENCO_CLONE_ID": "greenco-concierge-evolution-test",
+        }):
+            with self.assertRaises(progress.InternalProgressError):
+                progress.record_event("greenco-master-control", "agent.self_reported")
+
     def test_container_local_storage_is_not_reported_as_migration_durable(self):
         result = progress.record_event("greenco-librarian-clone", "task.started")
         self.assertTrue(result["recorded"])
