@@ -401,19 +401,26 @@ def respond(message: str, conversation=None, current_path: str = "/") -> dict:
             "fallback": "baseline_response_preserved",
             "diagnostic": type(exc).__name__,
         })
-    # The evolution-test clone must never invoke the Master Concierge control plane.
-    # Its bounded response remains local until clone-scoped coordination is verified.
+    # The evolution-test clone uses its own control plane; it never invokes Master Control.
     if isinstance(message, str) and message.strip() and result.get("status") != "invalid":
         if os.environ.get("RENDER_SERVICE_ID", "").strip() == "srv-dc9j8jou01pc73a9sa10":
-            result["clone_control"] = {
-                "status": "isolated",
-                "version": "greenco-clone-control/0.1.0",
-                "final_response_owner": "greenco-concierge-evolution-test",
-                "coordinator_available": False,
-                "master_control_invoked": False,
-                "master_concierge_connected": False,
-                "next_stage": "clone_scoped_coordinator_validation",
-            }
+            try:
+                import greenco_clone_control
+                result["clone_control"] = greenco_clone_control.coordinate_chat(
+                    message, conversation
+                )
+            except Exception as exc:
+                result["clone_control"] = {
+                    "status": "degraded",
+                    "version": "greenco-clone-control/0.2.0",
+                    "final_response_owner": "greenco-concierge-evolution-test",
+                    "coordinator_available": False,
+                    "master_control_invoked": False,
+                    "master_concierge_connected": False,
+                    "authority_granted": False,
+                    "actions": [],
+                    "diagnostic": type(exc).__name__,
+                }
         else:
             try:
                 import greenco_master_control
