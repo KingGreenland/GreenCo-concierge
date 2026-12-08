@@ -238,6 +238,9 @@ import internal_test_access as internal_test_access_service
 import greenco_agent_tester
 import greenco_system_maintenance
 import internal_recovery_controller
+import internal_test_network
+import internal_test_database
+import internal_test_capacity
 from dataclasses import asdict
 from program_creation_ai import (
     ProgramRequestError, ProgramSafetyBlock, build_program_request, create_program_plan,
@@ -5721,11 +5724,90 @@ def start_operational_log_audit_background():
         }, sort_keys=True), flush=True)
 
 
+def start_protected_clone_diagnostics_background():
+    """Run owner-approved, bounded read-only DB/network and loopback capacity checks."""
+    if not is_clone_deployment():
+        return
+    if os.environ.get("GREENCO_CLONE_INTERNAL_TEST_OWNER_APPROVED", "").strip().lower() != "true":
+        print("GREENCO_CLONE_PROTECTED_DIAGNOSTICS: " + json.dumps({
+            "status": "blocked", "reason": "owner_approval_flag_not_set",
+        }, sort_keys=True), flush=True)
+        return
+    try:
+        service_id = os.environ.get("RENDER_SERVICE_ID", "").strip()
+        database_report = internal_test_database.run_read_only_acceptance(
+            owner_approved=True, service_id=service_id
+        )
+        parsed = urlparse(database.database_url()) if database.database_url() else None
+        if parsed and parsed.hostname and parsed.port:
+            network_report = internal_test_network.probe_explicit_target(
+                parsed.hostname, parsed.port,
+                owner_approved=True,
+                environment_verified=(service_id == internal_test_network.CLONE_SERVICE_ID),
+                allowed_targets={parsed.hostname},
+                allowed_ports={parsed.port},
+                timeout=1.0,
+            )
+        else:
+            network_report = {
+                "status": "blocked", "reason": "database_host_not_available",
+                "network_probe_performed": False,
+            }
+        try:
+            local_port = int(os.environ.get("PORT", "10001"))
+        except (TypeError, ValueError):
+            local_port = 0
+        capacity_report = internal_test_capacity.run_local_capacity_smoke(
+            owner_approved=True, service_id=service_id, port=local_port
+        )
+        report = {
+            "database": database_report,
+            "private_network": network_report,
+            "local_capacity": capacity_report,
+            "no_external_network_scan": True,
+            "no_database_writes": database_report.get("writes_performed") is False,
+            "no_matrix_mutation": database_report.get("matrix_changed") is False,
+        }
+        report["passed"] = (
+            database_report.get("status") == "passed"
+            and network_report.get("status") == "passed"
+            and capacity_report.get("status") == "passed"
+            and report["no_database_writes"] is True
+            and report["no_matrix_mutation"] is True
+        )
+        operational_log.record_event(
+            "greenco-concierge-evolution-test", "internal_test.protected_diagnostics_completed",
+            severity="info" if report["passed"] else "warning",
+            metadata={
+                "passed": report["passed"],
+                "database_status": database_report.get("status"),
+                "network_status": network_report.get("status"),
+                "capacity_status": capacity_report.get("status"),
+                "network_connections_attempted": network_report.get("connections_attempted", 0),
+                "capacity_requests_sent": capacity_report.get("requests_sent", 0),
+            },
+        )
+        print("GREENCO_CLONE_PROTECTED_DIAGNOSTICS: " + json.dumps(report, sort_keys=True), flush=True)
+    except Exception as exc:
+        operational_log.record_error(
+            "greenco-concierge-evolution-test", "protected_diagnostics",
+            exc, severity="error",
+        )
+        print("GREENCO_CLONE_PROTECTED_DIAGNOSTICS: " + json.dumps({
+            "passed": False, "error_code": type(exc).__name__,
+        }, sort_keys=True), flush=True)
+
+
 def start_knowledge_background_tasks():
     try:
         import greenco_knowledge_bootstrap
         bootstrap_result = greenco_knowledge_bootstrap.run_if_enabled()
         maintenance_started = greenco_knowledge_bootstrap.start_maintenance_loop()
+        threading.Thread(
+            target=start_protected_clone_diagnostics_background,
+            name="greenco-protected-clone-diagnostics",
+            daemon=True,
+        ).start()
         operational_log.record_event(
             "greenco-librarian", "librarian.bootstrap_completed",
             metadata={
