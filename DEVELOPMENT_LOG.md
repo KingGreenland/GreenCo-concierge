@@ -1121,3 +1121,14 @@ The owner has asked that the three separately started projects be tracked as **I
 
 - Opened draft PR #141 to the active clone development line (`fix/librarian-retrieval-observability-and-gap-gating`). It is intentionally unmerged pending CI evidence and inventory review.
 - Draft PR: https://github.com/KingGreenland/GreenCo-concierge/pull/141
+
+
+### 2026-12-08 — Strict Clone command client added
+
+- Added `greenco_clone_command_client.py`, a standard-library client for the Clone-only REST API. It pins the exact HTTPS host and Render service identity, rejects redirects, requires the Clone bearer token from the caller's environment, verifies interface version and disabled Master/fallback targets before each command, and exposes only the six server-allowlisted commands.
+- Work-order submission verifies the server response retains `approval_required=true`, `execution_authorized=false`, and `deployment_authorized=false`.
+- Added `tests/test_clone_command_client.py` for exact-host enforcement, token requirement, identity/fallback rejection, allowlist behavior, command sequencing, registry-event scope, and work-order approval boundaries.
+- Added `docs/clone-command-client.md` describing usage and the distinction between registry events and the separate hash-chained operational logs.
+- Commits: client `d4bcdc933a79073a25fc7a464248da1bda54e593`; tests `f20c10efb628aa9f7539734172f30d5203ec15ec`.
+- This resolves the source-level protocol mismatch with the earlier natural-language client: this new client targets the current allowlisted command API. It does not create a ChatGPT MCP connector or give this conversation direct network access. A separately authenticated MCP/connector host and explicit connection are still required for direct ChatGPT-to-Clone calls.
+- Static source and test files are committed; exact-head CI and live client-to-Clone round-trip remain pending. No token values were read or written, and no Render configuration or deployment was changed.
