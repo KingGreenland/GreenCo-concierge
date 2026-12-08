@@ -242,6 +242,24 @@ from program_creation_ai import (
 STARTED_AT = time.time()
 VERSION = "0.8.11"
 
+CLONE_OPERATING_LOG_IDS = frozenset({
+    "greenco-concierge-evolution-test",
+    "greenco-program-evolution-ai",
+    "greenco-fix-coding-ai",
+    "greenco-program-creation-ai",
+    "greenco-librarian",
+    "greenco-conversation-ai",
+    "greenco-reasoning-core",
+    "greenco-conversation-blend",
+    "greenco-coordination-ai",
+    "greenco-master-control",
+    "greenco-creator-agent",
+    "greenco-video-evolution-ai",
+    "greenco-integration-deployment-ai",
+    "greenco-system-maintenance",
+    "greenco-knowledge-research-worker",
+})
+
 _LAST_AI_STATUS_REPORT_AT = 0
 _LAST_AI_STATUS_REPORT_SUCCESS = None
 
@@ -972,23 +990,7 @@ class Handler(BaseHTTPRequestHandler):
             if not self.clone_interface_token_authorized():
                 self.json_response(401, {"error": "Clone bearer token authentication required"})
                 return
-            allowed_systems = {
-                "greenco-concierge-evolution-test",
-                "greenco-program-evolution-ai",
-                "greenco-fix-coding-ai",
-                "greenco-program-creation-ai",
-                "greenco-librarian",
-                "greenco-conversation-ai",
-                "greenco-reasoning-core",
-                "greenco-conversation-blend",
-                "greenco-coordination-ai",
-                "greenco-master-control",
-                "greenco-creator-agent",
-                "greenco-video-evolution-ai",
-                "greenco-integration-deployment-ai",
-                "greenco-system-maintenance",
-                "greenco-knowledge-research-worker",
-            }
+            allowed_systems = CLONE_OPERATING_LOG_IDS
             query = parse_qs(parsed.query)
             system_id = (query.get("system_id") or [""])[0].strip()
             try:
