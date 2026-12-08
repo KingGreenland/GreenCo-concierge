@@ -1,6 +1,6 @@
 | #148 | Additive structured REST command gateway | Closed as redundant after discovery of the existing deployed MCP bridge; no code from this PR was deployed. |
 | #149 | Expand regression workflow to all development branches | Open, ready for validation; full test and CodeQL runs queued. Merge only after checks pass. |
-| #150 | Stage English Language Volume 1 on active Clone knowledge path | Open draft; volume and provenance manifest staged, not live-indexed. |
+| #150 | Stage English Language Volume 1 on active Clone knowledge path | Open, ready for validation; authored volume, provenance/operations records, and static acceptance tests staged, not live-indexed. |
 | #151 | Complete source-domain classification and monthly maintenance automation | Open draft; 31 explicit module mappings, regression test, scheduled ephemeral-DB maintenance workflow; CI pending. |
 # GreenCo Clone — Master Completion Ledger
 
