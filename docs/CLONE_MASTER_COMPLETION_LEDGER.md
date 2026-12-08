@@ -239,3 +239,10 @@ These are real repository work packages discovered while reconstructing the user
 - PR #159 current head `0dcb5a9e058b708e0299d66775ad8ddedd38cb8f`: CodeQL run `48077936554` queued; security/regression run `48077936595` pending; no completed combined status checks.
 - Operational PR #139 head `4009065f004503c7d48378057c1e27c969363c2d`: CodeQL/regression pending; component auto-connect and disposable PostgreSQL acceptance queued. PR is open/unmerged, 294 commits/90 files, includes the Master-identified `DEVELOPMENT_LOG.md`; do not merge wholesale.
 - No CI pass or deployment acceptance is claimed.
+
+### 2026-12-08 — Clone scope and database-identity correction
+- PR #160 isolates Clone-only tester/log behavior and removes two Master-bound control identities from Clone maps/allowlists. It replaces global operating-log enumeration with reads limited to known Clone-owned IDs.
+- The prior Clone audit used global `list_systems()` and could create `agent.gated` records for Master-bound control stream IDs. Earlier Clone runtime audit logs show the old code executed. Because the Clone `DATABASE_URL` target is unverified, historical exposure to Master-related metadata/records remains unresolved if the two services shared a database.
+- Do not use the Master service/database to investigate. Clone Render service metadata confirms only that `DATABASE_URL` exists; secret values were not read and the target remains unknown.
+- PR #160 exact-head checks queued at last check: regression `48080300675`, CodeQL `48080300780`. No CI pass claimed.
+- No new database operations, secret reads, runtime execution, or deployment. Continue offline review until CI and Clone DB identity gates are satisfied.
