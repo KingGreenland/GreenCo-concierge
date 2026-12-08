@@ -26,6 +26,8 @@ def start_maintenance_loop() -> bool:
         return False
     if os.environ.get("GREENCO_KNOWLEDGE_MAINTENANCE_ENABLED", "").strip().lower() != "true":
         return False
+    if os.environ.get("GREENCO_CLONE_MATRIX_ISOLATED", "").strip().lower() != "true":
+        return False
     import threading
     import time
 
@@ -288,6 +290,8 @@ def run_if_enabled() -> dict | None:
         return None
     if os.environ.get("GREENCO_KNOWLEDGE_BOOTSTRAP", "").strip().lower() != "true":
         return None
+    if os.environ.get("GREENCO_CLONE_MATRIX_ISOLATED", "").strip().lower() != "true":
+        return {"status": "blocked", "reason": "clone_matrix_isolation_not_verified"}
     import database
     if not database.database_url() or not database.ping():
         raise RuntimeError("Knowledge bootstrap requires a reachable configured database.")
