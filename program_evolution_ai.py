@@ -844,7 +844,7 @@ def run_cycle() -> dict:
                          "relevant specialists, dependencies, conflicts, duplicate work and blockers. "
                          "This is advisory intake only; do not change permissions or execute external actions."),
             priority=90,
-            idempotency_key="program-evolution-master-handoff:" + packet["packet_id"],
+            idempotency_key="program-evolution-clone-handoff:" + packet["packet_id"],
             required_capabilities=["clone_coordination"],
             requires_approval=False,
             payload={"operation": "evolution_cycle_advisory_handoff", "packet": packet},
@@ -984,7 +984,7 @@ def start():
                        "Use this information to identify competency gaps and coordinate registered AI specialists. "
                        "Advisory intake only; no permission or execution authority is conveyed."),
             priority=95,
-            idempotency_key="program-evolution-master-startup:v2:" + startup_packet["packet_id"],
+            idempotency_key="program-evolution-clone-startup:v1:" + startup_packet["packet_id"],
             required_capabilities=["clone_coordination", "authority_boundaries"],
             requires_approval=False,
             payload={"operation": "evolution_startup_advisory_handoff", "packet": startup_packet},
