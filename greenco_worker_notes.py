@@ -123,10 +123,11 @@ def record_note(*, work_order_id, worker_id, event_type, domain, summary,
     return {"note_id": note_id, "matrix_reported": True, "specialist_ai_id": note["specialist_ai_id"]}
 
 
-def list_notes(*, specialist_ai_id=None, work_order_id=None, limit=50):
+def list_notes(*, specialist_ai_id=None, work_order_id=None, limit=50, service_scope=None):
     if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 100:
         raise WorkerNoteError("limit must be between 1 and 100")
     specialist = _text(specialist_ai_id, "specialist_ai_id", 80, False)
+    scope = _text(service_scope, "service_scope", 40, False)
     work_id = None
     if work_order_id is not None:
         try:
@@ -143,12 +144,14 @@ def list_notes(*, specialist_ai_id=None, work_order_id=None, limit=50):
     ensure_schema()
     with database.connection() as conn:
         rows = conn.execute("""
-            SELECT note_id::text AS note_id,work_order_id::text AS work_order_id,
-                   worker_id,specialist_ai_id,event_type,domain,summary,evidence_ref,
-                   details,created_at
-            FROM greenco_ai_worker_notes
-            WHERE (%s::text IS NULL OR specialist_ai_id=%s)
-              AND (%s::uuid IS NULL OR work_order_id=%s::uuid)
-            ORDER BY created_at DESC LIMIT %s
-        """, (specialist,specialist,work_id,work_id,limit)).fetchall()
+            SELECT n.note_id::text AS note_id,n.work_order_id::text AS work_order_id,
+                   n.worker_id,n.specialist_ai_id,n.event_type,n.domain,n.summary,n.evidence_ref,
+                   n.details,n.created_at
+            FROM greenco_ai_worker_notes AS n
+            JOIN concierge_work_orders AS w ON w.work_order_id=n.work_order_id
+            WHERE (%s::text IS NULL OR n.specialist_ai_id=%s)
+              AND (%s::uuid IS NULL OR n.work_order_id=%s::uuid)
+              AND (%s::text IS NULL OR w.service_scope=%s)
+            ORDER BY n.created_at DESC LIMIT %s
+        """, (specialist,specialist,work_id,work_id,scope,scope,limit)).fetchall()
     return [dict(row) for row in rows]
