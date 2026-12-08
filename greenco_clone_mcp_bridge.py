@@ -135,9 +135,11 @@ def _call_tool(name, args):
             raise RuntimeError("Clone identity or isolation check failed")
         capabilities = _request("/api/clone-interface/communication/capabilities")
         agents = capabilities.get("agents", [])
-        if capabilities.get("scope") != "clone_owned_agents_only" or len(agents) != 11:
+        from greenco_agent_communication import CLONE_AGENT_IDS
+        reported_ids = {item.get("agent_id") for item in agents if isinstance(item, dict)}
+        if capabilities.get("scope") != "clone_owned_agents_only" or reported_ids != set(CLONE_AGENT_IDS) or len(agents) != len(CLONE_AGENT_IDS):
             raise RuntimeError("Clone communication roster verification failed")
-        if any(item.get("agent_id") in {"greenco-master-control", "greenco-coordination-ai"} for item in agents):
+        if {"greenco-master-control", "greenco-coordination-ai"} & reported_ids:
             raise RuntimeError("Master-bound identity found in Clone communication roster")
         return _json_result(capabilities)
     if name == "operating_log_inventory":
