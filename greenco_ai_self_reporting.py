@@ -149,7 +149,8 @@ def submit(
     }
 
     # Clone-owned progress is recorded locally before any provider-backed work.
-    if os.environ.get("RENDER_SERVICE_ID", "").strip() == "srv-dc9j8jou01pc73a9sa10":
+    import greenco_runtime_identity
+    if greenco_runtime_identity.is_clone_runtime():
         try:
             import greenco_internal_progress
             ledger_result = greenco_internal_progress.record_event(
@@ -171,7 +172,8 @@ def submit(
         except Exception as ledger_error:
             print("Clone internal progress ledger unavailable: "
                   + type(ledger_error).__name__, flush=True)
-    if os.environ.get("RENDER_SERVICE_ID", "").strip() == "srv-dc9j8jou01pc73a9sa10":
+    import greenco_runtime_identity
+    if greenco_runtime_identity.is_clone_runtime():
         with _CLONE_REPORT_QUEUE_LOCK:
             if not _CLONE_REPORT_WORKER_STARTED:
                 threading.Thread(
