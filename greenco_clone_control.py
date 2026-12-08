@@ -104,6 +104,9 @@ def coordinate_chat(message: str, conversation: Any = None, response: dict | Non
 
 def coordinate_request(payload: dict, *, persist: bool = True) -> dict:
     """Create a clone-owned, advisory-only discrepancy assessment."""
+    import greenco_runtime_identity
+    if not greenco_runtime_identity.is_clone_runtime():
+        raise PermissionError("Clone Control is available only inside the Clone Concierge runtime.")
     if not isinstance(payload, dict):
         raise ValueError("A structured coordination request is required.")
     items = payload.get("items")
@@ -198,6 +201,9 @@ def coordinate_request(payload: dict, *, persist: bool = True) -> dict:
 
 def submit_work_order(payload: dict) -> dict:
     """Submit an allow-listed, clone-scoped work order; all owner submissions require approval."""
+    import greenco_runtime_identity
+    if not greenco_runtime_identity.is_clone_runtime():
+        return {"status": "blocked", "reason": "not_clone_runtime", "persisted": False}
     if not isinstance(payload, dict):
         raise ValueError("A structured work-order object is required.")
     import greenco_runtime_identity
