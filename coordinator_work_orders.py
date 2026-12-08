@@ -1,4 +1,4 @@
-"""Durable master-coordinator work-order queue and isolated module dispatcher.
+"""Durable service-scoped Concierge work-order queue and isolated module dispatcher.
 
 This queue records work; it never executes arbitrary payload text. Only explicitly
 registered Python adapters can receive jobs. Approval-gated work stays blocked.
