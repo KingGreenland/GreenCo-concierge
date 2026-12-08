@@ -23,6 +23,25 @@ def ledger_path() -> Path:
     configured = os.environ.get("GREENCO_INTERNAL_PROGRESS_LOG_PATH", "").strip()
     return Path(configured).expanduser() if configured else Path(__file__).resolve().parent / "data" / "operations" / "internal_progress.jsonl"
 
+def storage_status() -> dict:
+    """Describe ledger persistence without claiming an untested mount is durable."""
+    persistent_declared = os.environ.get("GREENCO_STORAGE_PERSISTENT", "").strip().lower() == "true"
+    restart_verified = os.environ.get("GREENCO_STORAGE_PERSISTENCE_VERIFIED", "").strip().lower() == "true"
+    durable = persistent_declared and restart_verified
+    scope = (
+        "persistent_mount_verified" if durable else
+        "persistent_mount_declared" if persistent_declared else
+        "container_local"
+    )
+    return {
+        "storage_scope": scope,
+        "durable": durable,
+        "persistent_mount_declared": persistent_declared,
+        "restart_verified": restart_verified,
+        "path": str(ledger_path()),
+    }
+
+
 def _safe(value, depth=0):
     if depth > 5: return "[depth-limited]"
     if value is None or isinstance(value,(bool,int,float)): return value
@@ -76,19 +95,10 @@ def record_event(component_id: str,event_type: str,*,severity="info",actor_id=No
             if len(line.encode("utf-8"))>_MAX_EVENT_BYTES: raise InternalProgressError("event exceeds local ledger size limit")
             with path.open("a",encoding="utf-8") as handle:
                 handle.write(line); handle.flush(); os.fsync(handle.fileno())
-        persistent_declared = os.environ.get("GREENCO_STORAGE_PERSISTENT", "").strip().lower() == "true"
-        restart_verified = os.environ.get("GREENCO_STORAGE_PERSISTENCE_VERIFIED", "").strip().lower() == "true"
-        persistent = persistent_declared and restart_verified
-        storage_scope = (
-            "persistent_mount_verified" if persistent else
-            "persistent_mount_declared" if persistent_declared else
-            "container_local"
-        )
+        storage = storage_status()
         return {
             "recorded": True,
-            "durable": persistent,
-            "storage_scope": storage_scope,
-            "path": str(path),
+            **storage,
             "event_id": event["event_id"],
             "event_hash": event["event_hash"],
         }
