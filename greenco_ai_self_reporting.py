@@ -9,6 +9,7 @@ from functools import wraps
 import os
 import queue
 import inspect
+import json
 import threading
 import time
 
@@ -119,14 +120,32 @@ def _submit_sync(
         current_activity = clone_human_report["current_activity"]
         evidence = clone_human_report["evidence"]
         evolution_notes = clone_human_report["evolution_notes"]
+        import greenco_agent_communication as communication
+        metadata["capabilities"] = sorted(
+            set(metadata["capabilities"]) | set(communication.CAPABILITIES)
+        )
     global _REGISTRY_SCHEMA_READY
     if not _REGISTRY_SCHEMA_READY:
         with _REGISTRY_SCHEMA_LOCK:
             if not _REGISTRY_SCHEMA_READY:
                 greenco_ai_registry.ensure_schema()
                 _REGISTRY_SCHEMA_READY = True
-    if greenco_ai_registry.get_ai(ai_id) is None:
+    existing_ai = greenco_ai_registry.get_ai(ai_id)
+    if existing_ai is None:
         greenco_ai_registry.register_ai(metadata)
+    elif clone_human_report:
+        existing_capabilities = existing_ai.get("capabilities") or []
+        if isinstance(existing_capabilities, str):
+            try:
+                existing_capabilities = json.loads(existing_capabilities)
+            except ValueError:
+                existing_capabilities = []
+        if not isinstance(existing_capabilities, list):
+            existing_capabilities = []
+        if not set(metadata["capabilities"]).issubset(set(existing_capabilities)):
+            metadata["availability"] = existing_ai.get("availability") or "unknown"
+            metadata["availability_note"] = existing_ai.get("availability_note")
+            greenco_ai_registry.register_ai(metadata)
     report = greenco_ai_registry.report_self_status(ai_id, {
         "operational_state": operational_state,
         "evolution_state": evolution_state,
