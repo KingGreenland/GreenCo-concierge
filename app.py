@@ -820,6 +820,9 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         parsed = urlparse(self.path)
         path = parsed.path.rstrip("/") or "/"
+        if is_clone_deployment() and (path.startswith("/api/admin/coordination/") or path.startswith("/api/coordination/remote/")):
+            self.json_response(404, {"error": "Master-only coordinator endpoints are disabled in the isolated clone"})
+            return
         if path == "/api/clone-interface/status":
             if not is_clone_deployment():
                 self.json_response(404, {"error": "Clone interface is available only on the isolated clone service"})
@@ -1237,7 +1240,7 @@ class Handler(BaseHTTPRequestHandler):
             self.json_response(200, {
                 "connected": True,
                 "model_ready": bool(provider.get("configured")),
-                "chat_scope": "development_clone_master_concierge_only",
+                "chat_scope": "development_clone_concierge_only" if is_clone_deployment() else "master_concierge_only",
                 "history_persistence": False,
                 "admin_actions_enabled": False
             })
@@ -2031,9 +2034,11 @@ class Handler(BaseHTTPRequestHandler):
             if db_connected and db_configured:
                 try:
                     import greenco_ai_registry
-                    ai_registry_ready = (
-                        greenco_ai_registry.get_ai("greenco-master-concierge") is not None
+                    health_ai_id = (
+                        "greenco-concierge-evolution-test"
+                        if is_clone_deployment() else "greenco-master-concierge"
                     )
+                    ai_registry_ready = greenco_ai_registry.get_ai(health_ai_id) is not None
                 except Exception:
                     ai_registry_ready = False
             local_ai_ready = False
@@ -2097,6 +2102,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlparse(self.path).path.rstrip("/")
+        if is_clone_deployment() and (path.startswith("/api/admin/coordination/") or path.startswith("/api/coordination/remote/")):
+            self.json_response(404, {"error": "Master-only coordinator endpoints are disabled in the isolated clone"})
+            return
         if path == "/api/admin/evolver/connection-diagnostic":
             if not self.same_origin_request():
                 self.json_response(403, {"error": "Cross-origin request rejected"})
