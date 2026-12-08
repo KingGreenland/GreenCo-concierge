@@ -22,6 +22,7 @@ _worker_stop = threading.Event()
 
 def process_one_task() -> dict:
     """Claim one queued task safely across workers and triage local evidence."""
+    matrix.require_matrix_writer()
     matrix.ensure_schema()
     with database.connection() as conn:
         row = conn.execute(
@@ -136,6 +137,8 @@ def worker_loop() -> None:
 def start() -> dict:
     if os.environ.get("RENDER_SERVICE_ID", "").strip() != "srv-dc9j8jou01pc73a9sa10":
         return {"started": False, "reason": "isolated_clone_only"}
+    if os.environ.get("GREENCO_MATRIX_OWNER", "").strip().lower() != "clone":
+        return {"started": False, "reason": "matrix_owner_read_only"}
     if os.environ.get("GREENCO_KNOWLEDGE_RESEARCH_WORKER_ENABLED", "").strip().lower() != "true":
         return {"started": False, "reason": "feature_flag_disabled"}
     thread = threading.Thread(
