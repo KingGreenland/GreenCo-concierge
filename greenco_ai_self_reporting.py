@@ -51,6 +51,45 @@ _REGISTRY_SCHEMA_LOCK = threading.Lock()
 _REGISTRY_SCHEMA_READY = False
 
 
+def _clone_human_report_fields(ai_id, *, operational_state, current_activity, evidence):
+    """Return a readable Clone-only report, excluding source-code blocks from memory fields."""
+    if os.environ.get("RENDER_SERVICE_ID", "").strip() != "srv-dc9j8jou01pc73a9sa10":
+        return None
+    try:
+        import greenco_agent_communication as communication
+        if ai_id not in communication.CLONE_AGENT_IDS:
+            return None
+        note = communication.format_operating_note(
+            ai_id,
+            outcome=current_activity,
+            evidence=evidence,
+            next_step="No next step was supplied by this activity report.",
+            status=operational_state,
+        )
+        return {
+            "current_activity": current_activity,
+            "evidence": evidence,
+            "evolution_notes": note,
+            "human_readable_note": note,
+        }
+    except Exception:
+        # Do not store a code block or break an agent's actual work when a report
+        # cannot be rendered into the required human-readable memory format.
+        fallback = (
+            f"Agent: {ai_id}\n"
+            f"Status: {operational_state}\n"
+            "Outcome: An activity report was received; a readable summary is required.\n"
+            "Evidence: No human-readable evidence summary was supplied.\n"
+            "Next step: Summarize the result in ordinary language and reference any code artifact separately."
+        )
+        return {
+            "current_activity": "Activity report received; readable summary required.",
+            "evidence": "No human-readable evidence summary was supplied.",
+            "evolution_notes": fallback,
+            "human_readable_note": fallback,
+        }
+
+
 def _submit_sync(
     ai_id,
     *,
@@ -72,6 +111,14 @@ def _submit_sync(
     metadata.setdefault("domain", "general")
     metadata.setdefault("module_ref", current_location if current_location != "unknown" else "not yet declared")
     metadata.setdefault("capabilities", [])
+    clone_human_report = _clone_human_report_fields(
+        ai_id, operational_state=operational_state,
+        current_activity=current_activity, evidence=evidence,
+    )
+    if clone_human_report:
+        current_activity = clone_human_report["current_activity"]
+        evidence = clone_human_report["evidence"]
+        evolution_notes = clone_human_report["evolution_notes"]
     global _REGISTRY_SCHEMA_READY
     if not _REGISTRY_SCHEMA_READY:
         with _REGISTRY_SCHEMA_LOCK:
@@ -104,6 +151,8 @@ def _submit_sync(
                 "current_location": current_location,
                 "current_activity": current_activity,
                 "evidence": evidence,
+                **({"human_readable_note": clone_human_report["human_readable_note"]}
+                   if clone_human_report else {}),
             },
         )
     except Exception:
