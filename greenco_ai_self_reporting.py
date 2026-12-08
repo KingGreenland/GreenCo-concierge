@@ -257,8 +257,13 @@ def submit(
         "registration": registration,
     }
 
-    # Clone-owned progress is recorded locally in readable form before provider-backed work.
+    # Clone-owned progress is recorded locally before any database-backed reporting.
     import greenco_runtime_identity
+    if greenco_runtime_identity.is_clone_runtime():
+        import greenco_agent_communication as communication
+        allowed_ids = set(communication.CLONE_AGENT_IDS) | {"greenco-concierge-evolution-test"}
+        if ai_id not in allowed_ids:
+            return {"status": "rejected", "ai_id": ai_id, "reason": "outside_clone_agent_allowlist"}
     clone_human_report = _clone_human_report_fields(
         ai_id, operational_state=operational_state,
         current_activity=current_activity, evidence=evidence,
@@ -291,6 +296,31 @@ def submit(
             print("Clone internal progress ledger unavailable: "
                   + type(ledger_error).__name__, flush=True)
     if greenco_runtime_identity.is_clone_runtime():
+        if os.environ.get("GREENCO_CLONE_MATRIX_ISOLATED", "").strip().lower() != "true":
+            local_log_result = {"recorded": False, "durable": False}
+            if clone_human_report:
+                try:
+                    local_log_result = _record_clone_operational_event(
+                        ai_id,
+                        operational_state=operational_state,
+                        evolution_state=evolution_state,
+                        implementation_state=implementation_state,
+                        current_location=current_location,
+                        current_activity=report_args["current_activity"],
+                        evidence=report_args["evidence"],
+                        clone_human_report=clone_human_report,
+                    )
+                except Exception as local_log_error:
+                    print("Clone local operating log unavailable: "
+                          + type(local_log_error).__name__, flush=True)
+            return {
+                "status": "local_only",
+                "ai_id": ai_id,
+                "progress_recorded": bool(ledger_result.get("recorded")) if "ledger_result" in locals() else False,
+                "operating_log_recorded": bool(local_log_result.get("recorded")),
+                "database_writes_deferred": True,
+                "storage_scope": (ledger_result.get("storage_scope") if "ledger_result" in locals() else "unavailable"),
+            }
         with _CLONE_REPORT_QUEUE_LOCK:
             if not _CLONE_REPORT_WORKER_STARTED:
                 threading.Thread(
