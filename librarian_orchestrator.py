@@ -263,7 +263,7 @@ def build_worker_adapter():
                 "evidence_ref": "librarian-research-candidate:" + job["work_order_id"],
             }
         if operation == "completion_draw":
-            ai_id = _clean(payload.get("ai_id", "greenco-master-concierge"), "ai_id", 120)
+            ai_id = _clean(payload.get("ai_id", "greenco-concierge-evolution-test"), "ai_id", 120)
             task = _clean(payload.get("task"), "task", MAX_OBJECTIVE_CHARS)
             result = complete_task_knowledge_check(
                 ai_id, task, jurisdiction_code=payload.get("jurisdiction_code")
