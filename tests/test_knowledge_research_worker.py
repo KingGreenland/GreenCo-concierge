@@ -26,6 +26,16 @@ class Connection:
 
 
 class ResearchWorkerTests(unittest.TestCase):
+    def setUp(self):
+        self.owner_env = patch.dict("os.environ", {
+            "RENDER_SERVICE_ID": "",
+            "GREENCO_CLONE_INTERNAL_MODE": "true",
+            "GREENCO_CLONE_ID": worker.matrix.greenco_runtime_identity.CLONE_CONCIERGE_ID,
+            "GREENCO_MATRIX_OWNER": "clone",
+        })
+        self.owner_env.start()
+        self.addCleanup(self.owner_env.stop)
+
     def _run(self, evidence):
         statements = []
         task = {
@@ -43,6 +53,7 @@ class ResearchWorkerTests(unittest.TestCase):
 
         with (
             patch.object(worker.matrix, "ensure_schema"),
+            patch.object(worker.matrix, "require_matrix_writer"),
             patch.object(worker.database, "connection", side_effect=connection),
             patch.object(worker.matrix, "search", return_value=evidence),
         ):
@@ -73,8 +84,8 @@ class ResearchWorkerTests(unittest.TestCase):
         def connection():
             yield Connection(None, statements)
         with patch.object(worker.matrix, "ensure_schema"), patch.object(
-            worker.database, "connection", side_effect=connection
-        ):
+            worker.matrix, "require_matrix_writer"
+        ), patch.object(worker.database, "connection", side_effect=connection):
             result = worker.process_one_task()
         self.assertEqual(result, {"processed": False, "reason": "queue_empty"})
 
@@ -94,6 +105,15 @@ class ResearchWorkerTests(unittest.TestCase):
         self.assertEqual(result["completion_kind"], "research_queue_triage")
         self.assertEqual(result["result"]["reason"], "queue_empty")
 
+
+
+    def test_worker_start_refuses_non_owner_even_if_feature_flag_is_enabled(self):
+        with patch.dict("os.environ", {
+            "RENDER_SERVICE_ID": "srv-dc9j8jou01pc73a9sa10",
+            "GREENCO_MATRIX_OWNER": "read_only",
+            "GREENCO_KNOWLEDGE_RESEARCH_WORKER_ENABLED": "true",
+        }):
+            self.assertEqual(worker.start(), {"started": False, "reason": "clone_matrix_owner_not_verified"})
 
 if __name__ == "__main__":
     unittest.main()
