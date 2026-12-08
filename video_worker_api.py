@@ -132,11 +132,65 @@ class Handler(BaseHTTPRequestHandler):
         print("video-worker " + (fmt % args)[:200])
 
 
+def _run_startup_smoke_test(port: int) -> None:
+    """Exercise the signed local render path using only bundled synthetic assets."""
+    import urllib.request
+    try:
+        time.sleep(1)
+        payload = {
+            "work_order_id": "11111111-1111-4111-8111-111111111111",
+            "project_id": "clone-smoke",
+            "profile": "preview",
+            "scenes": [
+                {"image_path": "scene1.ppm", "duration_seconds": 2,
+                 "usage_rights_confirmed": True},
+                {"image_path": "scene2.ppm", "duration_seconds": 2,
+                 "usage_rights_confirmed": True},
+            ],
+        }
+        body = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        timestamp = str(int(time.time()))
+        request = urllib.request.Request(
+            "http://127.0.0.1:%s/v1/render" % port, data=body, method="POST",
+            headers={
+                "Content-Type": "application/json",
+                "X-GreenCo-Timestamp": timestamp,
+                "X-GreenCo-Signature": _signature(timestamp, body),
+            },
+        )
+        with urllib.request.urlopen(request, timeout=180) as response:
+            response_body = response.read(MAX_BODY + 1)
+            response_timestamp = response.headers.get("X-GreenCo-Response-Timestamp", "")
+            response_signature = response.headers.get("X-GreenCo-Response-Signature", "")
+        if len(response_body) > MAX_BODY or not response_timestamp.isdigit():
+            raise RuntimeError("invalid_signed_response")
+        expected = _signature(response_timestamp, response_body)
+        if (abs(int(time.time()) - int(response_timestamp)) > MAX_CLOCK_SKEW
+                or not hmac.compare_digest(expected, response_signature)):
+            raise RuntimeError("response_signature_invalid")
+        result = json.loads(response_body.decode("utf-8"))
+        if (result.get("work_order_id") != payload["work_order_id"]
+                or result.get("status") != "rendered"
+                or result.get("quality_report", {}).get("passed") is not True
+                or result.get("published") is not False):
+            raise RuntimeError("render_acceptance_failed")
+        print("GREENCO_VIDEO_WORKER_SMOKE_TEST: PASS (HMAC request/response, FFmpeg render, quality gate, unpublished)", flush=True)
+    except Exception as exc:
+        print("GREENCO_VIDEO_WORKER_SMOKE_TEST: FAIL (%s)" % type(exc).__name__, flush=True)
+
+
 def main():
     _secret()
     host = "0.0.0.0"
     port = int(os.environ.get("PORT", "10000"))
-    ThreadingHTTPServer((host, port), Handler).serve_forever()
+    server = ThreadingHTTPServer((host, port), Handler)
+    if os.environ.get("GREENCO_VIDEO_WORKER_SELF_TEST", "").strip().lower() == "true":
+        import threading
+        threading.Thread(
+            target=_run_startup_smoke_test, args=(port,),
+            name="greenco-video-worker-smoke", daemon=True,
+        ).start()
+    server.serve_forever()
 
 
 if __name__ == "__main__":
