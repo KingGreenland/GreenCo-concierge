@@ -2,7 +2,7 @@
 from __future__ import annotations
 import hashlib, json, re, uuid, os
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import urlparse, quote
 import database
 import greenco_runtime_identity
 
@@ -98,9 +98,10 @@ def ensure_schema():
                 "SELECT to_regclass('public.knowledge_sources') AS sources, "
                 "to_regclass('public.knowledge_documents') AS documents, "
                 "to_regclass('public.knowledge_chunks') AS chunks, "
-                "to_regclass('public.knowledge_research_tasks') AS research_tasks"
+                "to_regclass('public.knowledge_research_tasks') AS research_tasks, "
+                "to_regclass('public.knowledge_matrix_ownership') AS ownership"
             ).fetchone()
-        if row and all(row.get(key) for key in ("sources", "documents", "chunks", "research_tasks")):
+        if row and all(row.get(key) for key in ("sources", "documents", "chunks", "research_tasks", "ownership")):
             _SCHEMA_READY=url
             return
         raise KnowledgeMatrixError(
@@ -123,7 +124,8 @@ def ensure_schema():
 """CREATE TABLE IF NOT EXISTS knowledge_research_tasks(task_id UUID PRIMARY KEY,query_text TEXT NOT NULL,jurisdiction_code VARCHAR(40) REFERENCES knowledge_jurisdictions(jurisdiction_code),requested_by VARCHAR(160) NOT NULL DEFAULT 'system',status VARCHAR(24) NOT NULL DEFAULT 'queued' CHECK(status IN ('queued','researching','awaiting_review','completed','blocked','failed')),priority SMALLINT NOT NULL DEFAULT 50 CHECK(priority BETWEEN 0 AND 100),result_summary TEXT,evidence JSONB NOT NULL DEFAULT '[]'::jsonb,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())""",
 """CREATE TABLE IF NOT EXISTS knowledge_ingestion_runs(run_id UUID PRIMARY KEY,source_id UUID REFERENCES knowledge_sources(source_id) ON DELETE RESTRICT,status VARCHAR(24) NOT NULL,documents_seen INTEGER NOT NULL DEFAULT 0,documents_added INTEGER NOT NULL DEFAULT 0,chunks_added INTEGER NOT NULL DEFAULT 0,error_code VARCHAR(80),started_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),completed_at TIMESTAMPTZ)""",
 """CREATE TABLE IF NOT EXISTS knowledge_access_audit(audit_id BIGSERIAL PRIMARY KEY,actor VARCHAR(160) NOT NULL,action VARCHAR(80) NOT NULL,object_type VARCHAR(32) NOT NULL,object_ref VARCHAR(240),details JSONB NOT NULL DEFAULT '{}'::jsonb,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())""",
-"""CREATE TABLE IF NOT EXISTS knowledge_test_cases(test_case_id UUID PRIMARY KEY,topic_key VARCHAR(80) REFERENCES knowledge_topics(topic_key),question TEXT NOT NULL,expected_source_ids JSONB NOT NULL DEFAULT '[]'::jsonb,expected_terms JSONB NOT NULL DEFAULT '[]'::jsonb,status VARCHAR(24) NOT NULL DEFAULT 'active' CHECK(status IN ('active','retired')),created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())"""
+"""CREATE TABLE IF NOT EXISTS knowledge_test_cases(test_case_id UUID PRIMARY KEY,topic_key VARCHAR(80) REFERENCES knowledge_topics(topic_key),question TEXT NOT NULL,expected_source_ids JSONB NOT NULL DEFAULT '[]'::jsonb,expected_terms JSONB NOT NULL DEFAULT '[]'::jsonb,status VARCHAR(24) NOT NULL DEFAULT 'active' CHECK(status IN ('active','retired')),created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())""",
+"""CREATE TABLE IF NOT EXISTS knowledge_matrix_ownership(ownership_key VARCHAR(40) PRIMARY KEY CHECK(ownership_key='primary'),owner_service_id VARCHAR(120) NOT NULL,owner_id VARCHAR(120) NOT NULL,owner_label VARCHAR(160) NOT NULL,updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())"""
         ]
         for sql in statements: c.execute(sql)
         for sql in ("CREATE INDEX IF NOT EXISTS knowledge_sources_review_idx ON knowledge_sources(review_status,authority_level)","CREATE INDEX IF NOT EXISTS knowledge_documents_source_idx ON knowledge_documents(source_id,document_status)","CREATE INDEX IF NOT EXISTS knowledge_chunks_document_idx ON knowledge_chunks(document_id,chunk_index)","CREATE INDEX IF NOT EXISTS knowledge_research_tasks_due_idx ON knowledge_research_tasks(status,priority DESC,created_at)","CREATE INDEX IF NOT EXISTS knowledge_audit_created_idx ON knowledge_access_audit(created_at DESC)","CREATE INDEX IF NOT EXISTS knowledge_chunks_fts_idx ON knowledge_chunks USING GIN (to_tsvector('english', chunk_text))"): c.execute(sql)
@@ -132,6 +134,22 @@ def ensure_schema():
         for code,name,kind in JURISDICTIONS:
             c.execute("INSERT INTO knowledge_jurisdictions(jurisdiction_code,name,jurisdiction_type) VALUES(%s,%s,%s) ON CONFLICT DO NOTHING",(code,name,kind))
         c.execute("INSERT INTO knowledge_jurisdictions(jurisdiction_code,name,jurisdiction_type,parent_code) VALUES('US-PA','Pennsylvania, United States','state','US') ON CONFLICT DO NOTHING")
+        owner = c.execute(
+            "SELECT owner_service_id,owner_id FROM knowledge_matrix_ownership WHERE ownership_key='primary'"
+        ).fetchone()
+        expected_service_id = greenco_runtime_identity.logical_service_id()
+        if owner is None:
+            c.execute(
+                "INSERT INTO knowledge_matrix_ownership(ownership_key,owner_service_id,owner_id,owner_label) "
+                "VALUES('primary',%s,%s,'GreenCo Clone Concierge')",
+                (expected_service_id, CLONE_MATRIX_OWNER_ID),
+            )
+        elif (owner.get("owner_id") != CLONE_MATRIX_OWNER_ID
+              or owner.get("owner_service_id") != expected_service_id):
+            raise KnowledgeMatrixError(
+                "Matrix ownership conflict: existing owner does not match this Clone runtime; "
+                "explicit migration transfer is required."
+            )
     _SCHEMA_READY=url
 
 def register_source(*,canonical_url,title,publisher=None,source_type="reference",authority_level="secondary",jurisdiction_code=None,version_label=None,license_status="link_only",review_status="pending",metadata=None):
@@ -179,6 +197,27 @@ VALUES(%s::uuid,%s::uuid,%s,%s,%s,%s) ON CONFLICT(document_id,chunk_index) DO UP
         c.execute("INSERT INTO knowledge_access_audit(actor,action,object_type,object_ref,details) VALUES('system','document_ingest','document',%s,%s::jsonb)",(did,json.dumps({"source_id":source_id,"chunks":len(chunks),"sha256":digest})))
     return {"document_id":did,"content_sha256":digest,"chunks_added":len(chunks)}
 
+def repository_source_url(relative_path):
+    """Build a provenance link to the exact source branch without embedding credentials."""
+    branch = (
+        os.environ.get("GREENCO_GIT_BRANCH", "").strip()
+        or os.environ.get("GIT_BRANCH", "").strip()
+        or os.environ.get("RENDER_GIT_BRANCH", "").strip()
+        or "main"
+    )
+    return "https://github.com/KingGreenland/GreenCo-concierge/blob/" + quote(branch, safe="/") + "/" + relative_path
+
+
+def repository_version_label():
+    """Prefer the source commit so indexed Matrix records can be traced to a build."""
+    commit = (
+        os.environ.get("GREENCO_GIT_COMMIT", "").strip()
+        or os.environ.get("GIT_COMMIT", "").strip()
+        or os.environ.get("RENDER_GIT_COMMIT", "").strip()
+    )
+    return commit[:120] if commit else "working-tree"
+
+
 def index_local_library():
     require_matrix_writer()
     ensure_schema(); run_id=str(uuid.uuid4())
@@ -195,8 +234,8 @@ def index_local_library():
             out["documents_seen"]+=1
             try:
                 content=path.read_text(encoding="utf-8"); rel=path.relative_to(ROOT).as_posix()
-                url="https://github.com/KingGreenland/GreenCo-concierge/blob/main/"+rel
-                src=register_source(canonical_url=url,title=path.stem.replace("-"," ").replace("_"," "),publisher="GreenCo Global",source_type="internal_repository",license_status="internal",review_status="approved",version_label="working-tree",metadata={"repository_path":rel,"sha256":hashlib.sha256(content.encode()).hexdigest()})
+                url=repository_source_url(rel)
+                src=register_source(canonical_url=url,title=path.stem.replace("-"," ").replace("_"," "),publisher="GreenCo Global",source_type="internal_repository",license_status="internal",review_status="approved",version_label=repository_version_label(),metadata={"repository_path":rel,"sha256":hashlib.sha256(content.encode()).hexdigest()})
                 result=ingest_document(src["source_id"],content,title=path.stem,metadata={"repository_path":rel})
                 try:
                     import greenco_knowledge_catalog
@@ -215,6 +254,7 @@ def index_local_library():
     return out
 
 def search(query,*,limit=5,jurisdiction_code=None):
+    require_matrix_writer()
     query=_text(query,"query",2000); terms=sorted(set(_tokens(query)))
     if not terms: return []
     if isinstance(limit,bool) or not isinstance(limit,int) or not 1<=limit<=20: raise KnowledgeMatrixError("limit must be between 1 and 20.")
@@ -327,13 +367,41 @@ def list_research_tasks(*, status=None, limit=50):
     return result
 
 
+def matrix_ownership_status():
+    """Read ownership metadata without creating schema or changing Matrix state."""
+    if not database.database_url():
+        raise KnowledgeMatrixError("DATABASE_URL is not configured")
+    with database.connection() as c:
+        table = c.execute(
+            "SELECT to_regclass('public.knowledge_matrix_ownership') AS ownership_table"
+        ).fetchone()
+        if not table or not table.get("ownership_table"):
+            return {
+                "schema_initialized": False,
+                "owner_service_id": None,
+                "owner_id": None,
+                "owner_label": "unassigned",
+            }
+        owner = c.execute(
+            "SELECT owner_service_id,owner_id,owner_label,updated_at "
+            "FROM knowledge_matrix_ownership WHERE ownership_key='primary'"
+        ).fetchone()
+    return {
+        "schema_initialized": True,
+        **(dict(owner) if owner else {
+            "owner_service_id": None, "owner_id": None, "owner_label": "unassigned"
+        }),
+    }
+
+
 def matrix_status():
     ensure_schema()
     with database.connection() as c:
         out={k:c.execute("SELECT COUNT(*) AS n FROM "+t).fetchone()["n"] for t,k in (("knowledge_sources","sources"),("knowledge_documents","documents"),("knowledge_chunks","chunks"),("knowledge_research_tasks","research_tasks"),("knowledge_test_cases","test_cases"))}
         out["approved_sources"]=c.execute("SELECT COUNT(*) AS n FROM knowledge_sources WHERE review_status='approved'").fetchone()["n"]
         out["pending_sources"]=c.execute("SELECT COUNT(*) AS n FROM knowledge_sources WHERE review_status='pending'").fetchone()["n"]
-    return {"version":VERSION,"database_schema":"initialized",**out}
+    return {"version":VERSION,"database_schema":"initialized",
+            "ownership": matrix_ownership_status(), **out}
 
 def build_worker_adapter():
     def handle(job):
