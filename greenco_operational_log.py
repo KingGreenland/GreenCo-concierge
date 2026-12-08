@@ -117,6 +117,7 @@ def _validate_system_id(system_id: str) -> str:
             "greenco-clone-control",
             "greenco-system-maintenance",
             "greenco-knowledge-research-worker",
+            "greenco-coordinator-worker",
         }
         base_id = system_id[:-6] if system_id.endswith("-clone") else system_id
         if base_id not in clone_log_ids:
