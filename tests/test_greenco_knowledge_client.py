@@ -14,12 +14,12 @@ class SharedKnowledgeClientTests(unittest.TestCase):
 
     def test_resolves_all_coordinator_domains_to_existing_agents(self):
         expected = {
-            "billing": "greenco-master-control",
-            "finance": "greenco-master-control",
+            "billing": "greenco-clone-control",
+            "finance": "greenco-clone-control",
             "investment": "greenco-reasoning-core",
-            "payments": "greenco-master-control",
-            "infrastructure": "greenco-coordination-ai",
-            "identity": "greenco-master-control",
+            "payments": "greenco-clone-control",
+            "infrastructure": "greenco-clone-control",
+            "identity": "greenco-clone-control",
             "legal": "greenco-reasoning-core",
             "engineering": "greenco-creator-agent",
             "manufacturing": "greenco-creator-agent",
