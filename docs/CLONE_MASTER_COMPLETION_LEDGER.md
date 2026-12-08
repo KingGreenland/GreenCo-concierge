@@ -67,6 +67,7 @@ Matrix database resource: `dpg-dc8464h5efls73a8u210-a`
 | G-030 | Zero-unclassified source inventory and monthly maintenance automation | IMPLEMENTED IN SOURCE PR; VALIDATION PENDING | PR #151 maps all 31 previously unclassified modules, adds a zero-unclassified regression test, and stages a monthly GitHub Actions maintenance workflow using ephemeral PostgreSQL and a report artifact. |
 | G-031 | Harden the ChatGPT-facing Clone MCP bridge | IMPLEMENTED IN SOURCE PR; VALIDATION PENDING | PR #154 rejects redirects, requires 32-character minimum bearer tokens, rate-limits the `/mcp` route, and tests JSON-RPC initialize/tools-list/tools-call. Live authenticated MCP client acceptance remains blocked by ChatGPT account capability. |
 | G-032 | Prove Clone/Master database isolation and preserve free PostgreSQL data | BLOCKED—IDENTITY UNKNOWN; EXPIRY 2027-01-01 | Only one Render Postgres resource is listed; Clone and suspended Master services both have `DATABASE_URL` keys, but their values were not read. External IP allowlist is empty. Issue #156 tracks identity proof, logical separation, private export/restore, and expiry preservation. Free Postgres has no managed backups; no DDL/DML or paid upgrade without approval. |
+| G-033 | Bound disposable PostgreSQL acceptance CI and prevent indefinite runs | IMPLEMENTED IN PR #157; EXISTING RUNS STILL IN PROGRESS | Five PostgreSQL acceptance runs remained in progress for 13+ hours; coordinator tests and KJV ingestion were still active. PR #157 adds job/step timeouts and per-branch concurrency for future runs. Existing runs were not cancelled and must not be marked passed. |
 ## Historical context requiring reconciliation
 - Prior clone-only branch work was reported merged at commit `5041815` with 1,141 tests/CodeQL/etc. passing, but this is historical evidence only; it does not validate the current feature branch/head.
 - Earlier recovery work reported a 1,188 regression-test pass and smaller focused acceptance suites on an older commit. Never reuse these counts as current-head test evidence.
@@ -76,7 +77,7 @@ Matrix database resource: `dpg-dc8464h5efls73a8u210-a`
 - No parked AI instances were found in a prior inventory. Do not fabricate agents.
 
 ## Immediate execution order
-1. Complete the queued exact-head CI checks for active base commit `4009065f004503c7d48378057c1e27c969363c2d` and PR #149. Merge the CI branch-coverage workflow only after its own regression and CodeQL checks pass.
+1. Complete the queued exact-head CI checks for active base commit `4009065f004503c7d48378057c1e27c969363c2d` and PR #149. Validate PR #157's bounded PostgreSQL acceptance workflow; the five pre-existing 13-hour jobs remain in progress and are not evidence of a pass. Merge CI workflow changes only after their checks pass.
 2. Complete regression/security validation for PR #150 (English volume), PR #151 (source classification/monthly maintenance), and PR #154 (MCP hardening). Do not merge draft PRs or call tests passed while jobs remain queued.
 3. Integrate accepted changes into `fix/librarian-retrieval-observability-and-gap-gating`; preserve the last live commit `3191a9f61a5015090359d7814e07685e148710ef` as the rollback point until acceptance.
 4. Resolve the seven pending self-report items under issue #152. Identify the queue owner and stable IDs first; do not clear, delete, or retry records until idempotency and database identity are proven.
@@ -100,7 +101,7 @@ These are real repository work packages discovered while reconstructing the user
 
 | PR / issue | Work package | Current disposition |
 |---|---|---|
-| #154 | Harden the deployed Clone MCP bridge: redirect rejection, token minimum, rate limit, JSON-RPC protocol tests | Open, ready for validation; exact-head CI pending; authenticated live MCP handshake still blocked. |
+| #157 | Bound disposable PostgreSQL acceptance workflow runtimes | Open, ready for validation; 25/35-minute job limits, per-step timeouts, and per-branch concurrency added. Existing 13-hour runs remain in progress. |\n| #154 | Harden the deployed Clone MCP bridge: redirect rejection, token minimum, rate limit, JSON-RPC protocol tests | Open, ready for validation; exact-head CI pending; authenticated live MCP handshake still blocked. |
 | #153 | ChatGPT custom MCP connector acceptance for the existing Clone bridge | Open issue; blocked by account capability and authenticated client handshake. Free cannot connect custom MCP; Pro is read/fetch only. |
 | #152 | Investigate seven pending self-report items after the 13/13 log-chain audit | Open issue; preserve all queue items and do not retry/clear until queue owner and database target are proven. |
 | #155 | Activate Clone knowledge research worker and process 21 queued tasks | Open issue; no worker service exists, external ingestion disabled, and any paid resource requires explicit approval after database/source gates. |
