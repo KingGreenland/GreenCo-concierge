@@ -212,3 +212,10 @@ These are real repository work packages discovered while reconstructing the user
 - Documentation is being staged on `docs/nonblocking-completion-control-2026-12-08` for PR #159; this does not change the Clone's operational working branch or deploy anything.
 - Status: checkpoint and operations log created; ledger cross-reference added. Synthetic continuity validation and exact-head reconciliation remain pending. Do not describe the recovery procedure or non-blocking policy as runtime-enforced until tested, integrated, deployed and verified.
 - Safety: no Master service/database operation, no Clone production write, no secrets or environment values read, no Render config change, no paid resource, and no deployment occurred in this documentation task.
+
+### Synthetic non-blocking policy validation — 2026-12-08
+- Added `docs/CLONE_NONBLOCKING_CONTROL_VALIDATION.md`; four documented design walkthroughs passed (blocked DB dependency, failing agent isolation, timed-out exact-SHA CI, conversation interruption/resume).
+- This is design-level documentation validation only, not automated tests or runtime acceptance. PR #159 remains open/unmerged and exact-head CI was pending at inspection.
+- Exact PR head: `bc9d7144047dac286d60ddee3f12b1e06d9ab731`; pending CodeQL `48075523000` and security/regression `48075523287`.
+- Render Clone identity rechecked: `greenco-concierge-evolution-test` / `srv-dc9j8jou01pc73a9sa10`. Latest listed live deploy `dep-dcbnngc9v7es73bv2m60` runs commit `3191a9f61a5015090359d7814e07685e148710ef`; later source changes are not proven live.
+- No Master operations, DB changes, secret reads, configuration changes, or deployment.
