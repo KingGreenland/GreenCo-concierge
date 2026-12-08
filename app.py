@@ -793,6 +793,16 @@ class Handler(BaseHTTPRequestHandler):
         host = self.headers.get("Host", "")
         return origin in ("https://" + host, "http://" + host)
 
+    def clone_interface_authorized(self):
+        expected = os.environ.get("GREENCO_CLONE_INTERFACE_TOKEN", "").strip()
+        supplied = self.headers.get("Authorization", "")
+        if expected and supplied.startswith("Bearer "):
+            if hmac.compare_digest(supplied[7:], expected):
+                return True
+        origin = self.headers.get("Origin")
+        host = self.headers.get("Host", "")
+        return bool(origin) and origin in ("https://" + host, "http://" + host)
+
     def secure_transport_request(self):
         """Trust TLS termination only at the configured HTTPS reverse proxy."""
         forwarded = self.headers.get("X-Forwarded-Proto", "").split(",")[0].strip().lower()
@@ -855,6 +865,7 @@ class Handler(BaseHTTPRequestHandler):
                         "spending_enabled": False,
                         "production_deployment_enabled": False,
                         "master_concierge_routing_enabled": False,
+                        "non_browser_clients_require_bearer_token": True,
                     },
                 })
             except Exception:
@@ -2104,6 +2115,9 @@ class Handler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path.rstrip("/")
         if is_clone_deployment() and (path.startswith("/api/admin/coordination/") or path.startswith("/api/coordination/remote/")):
             self.json_response(404, {"error": "Master-only coordinator endpoints are disabled in the isolated clone"})
+            return
+        if is_clone_deployment() and path == "/api/concierge/command":
+            self.json_response(404, {"error": "Use the isolated clone interface endpoint"})
             return
         if path == "/api/admin/evolver/connection-diagnostic":
             if not self.same_origin_request():
@@ -4012,6 +4026,9 @@ class Handler(BaseHTTPRequestHandler):
             # The public clone widget uses the clone-only route; the legacy route remains for existing clients.
             if path == "/api/clone-interface/command" and not is_clone_deployment():
                 self.json_response(404, {"error": "Clone command interface is unavailable on this service"})
+                return
+            if path == "/api/clone-interface/command" and not self.clone_interface_authorized():
+                self.json_response(401, {"error": "Clone interface authentication required"})
                 return
             # Stateless, bounded intent routing only. No profile or conversation data is stored.
             if rate_limited(self.client_address[0], bucket_name="clone-concierge-command" if is_clone_deployment() else "general", maximum=25 if is_clone_deployment() else RATE_MAX_REQUESTS):
