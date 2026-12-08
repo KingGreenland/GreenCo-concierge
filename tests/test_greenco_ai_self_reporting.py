@@ -5,6 +5,32 @@ import greenco_ai_self_reporting as reporting
 
 
 class AISelfRegistrationTests(unittest.TestCase):
+    @patch("greenco_operational_log.record_event", return_value={"recorded": True, "durable": True})
+    @patch("greenco_ai_registry.report_self_status", return_value={"ai_id": "logged-worker"})
+    @patch("greenco_ai_registry.get_ai", return_value={"ai_id": "logged-worker"})
+    @patch("greenco_ai_registry.ensure_schema")
+    def test_self_report_appends_to_its_own_operating_stream(
+        self, ensure_schema, get_ai, report, record_event
+    ):
+        with patch.dict("os.environ", {}, clear=True):
+            reporting.submit("logged-worker", operational_state="idle", current_activity="Waiting")
+        record_event.assert_called_once()
+        self.assertEqual(record_event.call_args.args[0], "logged-worker")
+        self.assertEqual(record_event.call_args.args[1], "agent.self_reported")
+        self.assertEqual(record_event.call_args.kwargs["metadata"]["operational_state"], "idle")
+
+    @patch("greenco_operational_log.record_event", return_value={"recorded": False, "durable": False})
+    @patch("greenco_ai_registry.report_self_status", return_value={"ai_id": "log-down-worker"})
+    @patch("greenco_ai_registry.get_ai", return_value={"ai_id": "log-down-worker"})
+    @patch("greenco_ai_registry.ensure_schema")
+    def test_log_unavailable_does_not_break_agent_self_report(
+        self, ensure_schema, get_ai, report, record_event
+    ):
+        with patch.dict("os.environ", {}, clear=True):
+            result = reporting.submit("log-down-worker")
+        self.assertEqual(result, {"ai_id": "log-down-worker"})
+        record_event.assert_called_once()
+
     @patch("greenco_ai_registry.report_self_status", return_value={"ai_id": "new-worker"})
     @patch("greenco_ai_registry.register_ai")
     @patch("greenco_ai_registry.get_ai", return_value=None)
