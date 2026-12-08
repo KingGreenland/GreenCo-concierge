@@ -1,10 +1,41 @@
 import unittest
+import os
 import uuid
 from contextlib import contextmanager
 from unittest.mock import patch
 import greenco_knowledge_matrix as matrix
 
 class KnowledgeMatrixUnitTests(unittest.TestCase):
+    def setUp(self):
+        self.clone_env = patch.dict(os.environ, {
+            "RENDER_SERVICE_ID": "",
+            "GREENCO_CLONE_INTERNAL_MODE": "true",
+            "GREENCO_CLONE_ID": matrix.greenco_runtime_identity.CLONE_CONCIERGE_ID,
+            "GREENCO_MATRIX_OWNER": "clone",
+        })
+        self.clone_env.start()
+
+    def tearDown(self):
+        self.clone_env.stop()
+
+    def test_matrix_owner_is_portable_and_master_identity_overrides_flags(self):
+        self.assertTrue(matrix.is_matrix_owner_runtime())
+        with patch.dict(os.environ, {
+            "RENDER_SERVICE_ID": matrix.greenco_runtime_identity.RENDER_MASTER_SERVICE_ID,
+            "GREENCO_CLONE_INTERNAL_MODE": "true",
+            "GREENCO_CLONE_ID": matrix.greenco_runtime_identity.CLONE_CONCIERGE_ID,
+            "GREENCO_MATRIX_OWNER": "clone",
+        }):
+            self.assertFalse(matrix.is_matrix_owner_runtime())
+            with self.assertRaises(matrix.KnowledgeMatrixError):
+                matrix.require_matrix_writer()
+
+    def test_matrix_writes_fail_closed_without_clone_owner_flag(self):
+        with patch.dict(os.environ, {"GREENCO_MATRIX_OWNER": "not-clone"}):
+            self.assertFalse(matrix.is_matrix_owner_runtime())
+            with self.assertRaises(matrix.KnowledgeMatrixError):
+                matrix.require_matrix_writer()
+
     def test_chunking_produces_overlapping_chunks(self):
         content=("alpha beta gamma delta epsilon\n"*90).strip()
         chunks=matrix._chunk_text(content,chunk_chars=300,overlap=40)
