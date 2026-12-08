@@ -127,3 +127,13 @@ A source file or package existing in the repository is not proof that agents hav
 - This makes the full source library available to the Clone's MCP interface in small, controlled reads. It is not a substitute for indexing those assets into the durable Matrix.
 - Language library access remains source-backed until the Clone Matrix write boundary is verified and the librarian performs a bounded index with read-back verification.
 - New commits: `1b01cda408168888fba870b97bcf5a95843af44a` (paged library MCP tool) and `913125bb4a6c5f5b253e53bad6a3a83012198ee2` (catalog paging and document tests).
+
+
+### Matrix library staging and source provenance — 2026-12-08
+
+- Confirmed the existing Matrix indexer scans supported files recursively beneath `knowledge/`, not just `knowledge/developer/`. The language documents therefore fall within its scan scope.
+- Added `knowledge/languages/catalog-overview.md` and a complete structured copy at `knowledge/languages/clone-language-catalog.json` (all 36 packages, examples, conformance tests, provenance, and compatibility fields). The README now indexes both.
+- Updated Matrix source provenance generation to use the deployed `RENDER_GIT_BRANCH` and `RENDER_GIT_COMMIT` when available, instead of always linking to `main`. Added unit tests for branch/commit URLs and safe local fallback.
+- Added a regression test confirming the Matrix-indexable JSON copy matches the canonical catalog exactly and remains draft-only.
+- These assets are staged for the Librarian's existing Matrix indexing workflow. No Matrix write or indexing run has occurred. The live database target must be verified before the Librarian's `index_local_library` operation is allowed.
+- New commits: `ed75af35bae5b8d0f4b7937f79684d4d4b1fa6ac` (catalog overview), `57aace44eef700a58b8d6813c9b3235a4f5fdfb1` (structured catalog copy), `4a7169adb1e4e2c2f4aaa13509000b5cc01508c1` (README index), `221e75f3835a0d9270c4af73d158f2e599f86616` (catalog-copy test), `9b3497a0b37570e43e2eaf246841e03854d2a3d8` (branch-aware provenance), and `42b095346364e233cdaef71499fd57c0fa5392b6` (provenance tests).
