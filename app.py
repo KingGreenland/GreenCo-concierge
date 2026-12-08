@@ -494,11 +494,14 @@ def register_runtime_ai_status():
                 _registered_ai = greenco_ai_registry.get_ai(ai_id)
                 if _registered_ai:
                     _status = _registered_ai.get("current_status") or {}
+                    _presence_capabilities = list(_registered_ai.get("capabilities") or [])
+                    if is_test_deployment and "internal_test_access" not in _presence_capabilities:
+                        _presence_capabilities.append("internal_test_access")
                     greenco_ai_registry.start_presence_heartbeat(
                         ai_id,
                         service_id=_presence_service_id,
                         current_location=module_name + " / loaded Concierge runtime",
-                        capabilities=_registered_ai.get("capabilities") or [],
+                        capabilities=_presence_capabilities,
                         interval_seconds=120,
                         activity_provider=lambda status=_status: {
                             "current_activity": "AI module loaded and self-report verified; available for Concierge coordination",
