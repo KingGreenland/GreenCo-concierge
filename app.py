@@ -5422,6 +5422,15 @@ def start_evolver_connection_diagnostic_background():
     print("GreenCo Evolver connection diagnostic starting (development-only, read-only).", flush=True)
     try:
         result = program_evolution_ai.run_connection_diagnostic()
+        operational_log.record_event(
+            "greenco-program-evolution-ai", "evolver.connection_diagnostic",
+            severity="info" if result.get("status") == "passed" else "warning",
+            metadata={
+                "status": result.get("status"),
+                "postgres_succeeded": result.get("postgres_succeeded"),
+                "local_fallback_used": result.get("local_fallback_used"),
+            },
+        )
         print("GreenCo Evolver connection diagnostic: " + json.dumps(result, default=str), flush=True)
     except Exception as exc:
         print("GreenCo Evolver connection diagnostic failed: " + type(exc).__name__, flush=True)
@@ -5431,6 +5440,13 @@ def start_program_evolution_ai_background():
     """Initialize the opt-in development Evolver without blocking HTTP port binding."""
     try:
         evolution_start = program_evolution_ai.start()
+        operational_log.record_event(
+            "greenco-program-evolution-ai", "agent.started",
+            metadata={
+                "status": evolution_start.get("status", "started") if isinstance(evolution_start, dict) else "started",
+                "clone_service_id": os.environ.get("RENDER_SERVICE_ID", ""),
+            },
+        )
         print("Program Evolution AI background startup: " + json.dumps(evolution_start, default=str), flush=True)
     except Exception as exc:
         print("Program Evolution AI background startup failed: " + type(exc).__name__, flush=True)
