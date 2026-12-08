@@ -118,5 +118,33 @@ class CloneControlTests(unittest.TestCase):
         self.assertEqual(result["dispatch_status"], "pending_runtime_verification")
 
 
+
+    def test_clone_coordination_route_policy_allows_local_routes_and_blocks_master_routes(self):
+        allowed = [
+            ("GET", "/api/admin/coordination/network"),
+            ("GET", "/api/admin/coordination/worker-notes"),
+            ("GET", "/api/admin/coordination/assignments"),
+            ("POST", "/api/admin/coordination/work-orders"),
+            ("POST", "/api/admin/coordination/coordinate"),
+            ("POST", "/api/admin/coordination/work-orders/approve"),
+            ("POST", "/api/admin/coordination/worker-control"),
+        ]
+        blocked = [
+            ("GET", "/api/coordination/remote/00000000-0000-0000-0000-000000000000/report"),
+            ("POST", "/api/admin/coordination/remote-credentials"),
+            ("POST", "/api/admin/coordination/remote-credentials/revoke"),
+            ("POST", "/api/admin/coordination/assignments"),
+            ("POST", "/api/admin/coordination/route"),
+            ("POST", "/api/admin/coordination/scale-request"),
+            ("POST", "/api/admin/coordination/packages"),
+            ("DELETE", "/api/admin/coordination/work-orders"),
+        ]
+        for method, path in allowed:
+            with self.subTest(method=method, path=path):
+                self.assertTrue(greenco_clone_control.coordination_route_allowed(method, path))
+        for method, path in blocked:
+            with self.subTest(method=method, path=path):
+                self.assertFalse(greenco_clone_control.coordination_route_allowed(method, path))
+
 if __name__ == "__main__":
     unittest.main()
