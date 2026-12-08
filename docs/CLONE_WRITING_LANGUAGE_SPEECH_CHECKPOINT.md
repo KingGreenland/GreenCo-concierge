@@ -63,3 +63,12 @@ A source file or package existing in the repository is not proof that agents hav
 - PR #160 remains open; its regression/security and CodeQL workflows were queued at the last check. Do not merge or deploy the language branch until exact-head CI passes and the strict isolation changes are integrated.
 - Render lists one Postgres resource named `greenco-concierge-db`. The Clone service has a `DATABASE_URL` key, but the target identity has not been independently proven separate from the suspended Master service. The existing startup indexing appears to have written to the configured Matrix; this continuation performed no database writes, migrations, language indexing, or package rollout.
 - Durable language registry persistence, shared memory-note writes, agent installation acknowledgements, and per-agent competency tests remain blocked until the Clone-only database boundary is proven. Speech remains browser-native and unverified on real devices; typed messaging is the fallback.
+
+
+### Locale acceptance coverage added — 2026-12-08
+
+- Added a catalog unit test covering 29 unique human-language locale tags, native-speaker review flags, draft-only lifecycle state, and right-to-left locale coverage.
+- The test exposed one inconsistent English baseline profile; it has now been updated to carry the same explicit review gate as the other human-language profiles.
+- Latest language feature branch head: `f41db352b989b91fb699b86ba736d9b6adf16aea`.
+- The catalog's structural invariants were rechecked after the correction. These are source-level checks only; the Python unit test suite has not been executed in a runner.
+- PR #160 security/regression and CodeQL checks remain queued at the latest check. Do not merge or deploy until those exact-head checks complete successfully.
