@@ -1,0 +1,121 @@
+import unittest
+from types import SimpleNamespace
+from pathlib import Path
+
+import internal_test_access as access
+
+
+class SharedAgentTestAccessTests(unittest.TestCase):
+    def test_service_is_available_with_explicit_non_privileged_boundary(self):
+        result = access.service_capabilities()
+        self.assertTrue(result["available_to_active_agents"])
+        self.assertTrue(result["agent_identity_is_attribution_not_authorization"])
+        self.assertIn("protected_database_queries", result["unavailable_capabilities"])
+        self.assertEqual(len(result["capabilities"]), len(set(result["capabilities"])))
+        self.assertFalse(result["network_accessed"])
+        self.assertFalse(result["database_accessed"])
+
+    def test_any_valid_agent_can_read_shared_component_registry(self):
+        result = access.list_components("greenco-network-monitor")
+        self.assertEqual(result["access"], "read_only")
+        self.assertGreaterEqual(len(result["components"]), 15)
+        self.assertEqual(result["registry_errors"], [])
+        result["components"][0]["safe_tests"].append("unsafe_profile")
+        fresh = access.list_components("greenco-network-monitor")
+        self.assertNotIn("unsafe_profile", fresh["components"][0]["safe_tests"])
+
+    def test_agent_cannot_elevate_to_protected_or_execution_profiles(self):
+        result = access.plan_agent_tests("greenco-evolver", "matrix_database")
+        self.assertEqual(result["allowed_modes"], ["static", "synthetic"])
+        self.assertFalse(result["execution_authorized"])
+        self.assertFalse(result["elevation_possible_from_agent_api"])
+
+    def test_unknown_component_is_blocked(self):
+        result = access.plan_agent_tests("greenco-librarian", "not-a-component")
+        self.assertEqual(result["status"], "blocked")
+        self.assertEqual(result["allowed_modes"], [])
+
+    def test_invalid_agent_identity_is_rejected(self):
+        with self.assertRaises(access.AgentTestAccessError):
+            access.list_components("../owner")
+
+    def test_shared_offline_suite_reports_attribution_and_no_side_effects(self):
+        root = Path(__file__).resolve().parents[1]
+        result = access.run_shared_offline_suite("greenco-program-creation-ai", root)
+        self.assertIn("requested_by_agent", result)
+        self.assertEqual(result["status"], "passed", result["tests"])
+        self.assertFalse(result["safety"]["network_accessed"])
+        self.assertFalse(result["safety"]["database_accessed"])
+        self.assertFalse(result["safety"]["matrix_changed"])
+        self.assertFalse(result["execution_authorized"])
+
+    def test_evolver_adapter_uses_shared_service_and_disclaims_live_verification(self):
+        root = Path(__file__).resolve().parents[1]
+        result = access.evolver_test_snapshot(root)
+        self.assertEqual(result["service_version"], access.VERSION)
+        self.assertFalse(result["deployment_verified"])
+        self.assertFalse(result["protected_runtime_verified"])
+
+    def test_agent_source_access_is_limited_to_repository_root(self):
+        with self.assertRaises(access.AgentTestAccessError):
+            access.run_shared_offline_suite("greenco-librarian", Path("/tmp"))
+
+    def test_agent_can_read_inventory_and_safety_invariants(self):
+        root = Path(__file__).resolve().parents[1]
+        result = access.assess_source_inventory("greenco-network-monitor", root)
+        self.assertEqual(result["access"], "read_only")
+        invariants = access.read_safety_invariants("greenco-network-monitor", root)
+        self.assertFalse(invariants["internet_egress_opened"])
+        self.assertFalse(invariants["production_matrix_write_performed"])
+
+    def test_each_agent_gets_an_independent_facade(self):
+        evolver = access.create_agent_access("greenco-program-evolution-ai")
+        librarian = access.create_agent_access("greenco-librarian")
+        self.assertIsNot(evolver, librarian)
+        self.assertEqual(evolver.agent_id, "greenco-program-evolution-ai")
+        self.assertEqual(librarian.agent_id, "greenco-librarian")
+        self.assertEqual(evolver.list_components()["requester"], evolver.agent_id)
+        self.assertEqual(librarian.plan_tests("matrix_database")["requester"], librarian.agent_id)
+
+    def test_loaded_modules_receive_their_own_operating_log(self):
+        root = Path(__file__).resolve().parents[1]
+        module = SimpleNamespace(__file__=str(root / "sample_module.py"))
+        bound = access.bind_loaded_modules({"sample_module": module}, root)
+        self.assertEqual(bound, ["sample_module"])
+        self.assertEqual(module.operational_log.system_id, "greenco-module-sample_module")
+        self.assertEqual(module.internal_test_access.agent_id, "greenco-module-sample_module")
+
+    def test_each_agent_facade_is_scoped_to_its_own_operating_log(self):
+        evolver = access.create_agent_access("greenco-program-evolution-ai")
+        librarian = access.create_agent_access("greenco-librarian")
+        self.assertEqual(evolver.operational_log.system_id, evolver.agent_id)
+        self.assertEqual(librarian.operational_log.system_id, librarian.agent_id)
+        self.assertIsNot(evolver.operational_log, librarian.operational_log)
+
+    def test_evolver_snapshot_is_scoped_to_evolver_facade(self):
+        root = Path(__file__).resolve().parents[1]
+        evolver = access.create_agent_access("greenco-program-evolution-ai")
+        librarian = access.create_agent_access("greenco-librarian")
+        result = evolver.evolver_test_snapshot(root)
+        self.assertEqual(result["service_version"], access.VERSION)
+        self.assertFalse(result["deployment_verified"])
+        with self.assertRaises(access.AgentTestAccessError):
+            librarian.evolver_test_snapshot(root)
+
+    def test_loaded_modules_receive_distinct_facades_only_from_trusted_tree(self):
+        from types import SimpleNamespace
+        root = Path(__file__).resolve().parents[1]
+        inside_a = SimpleNamespace(__file__=str(root / "internal_test_access.py"))
+        inside_b = SimpleNamespace(__file__=str(root / "internal_test_system.py"))
+        outside = SimpleNamespace(__file__="/tmp/not-a-greenco-module.py")
+        bound = access.bind_loaded_modules(
+            {"agent_a": inside_a, "agent_b": inside_b, "external": outside}, root
+        )
+        self.assertEqual(bound, ["agent_a", "agent_b"])
+        self.assertIsNot(inside_a.internal_test_access, inside_b.internal_test_access)
+        self.assertEqual(inside_a.internal_test_access.agent_id, "greenco-module-agent_a")
+        self.assertFalse(hasattr(outside, "internal_test_access"))
+
+
+if __name__ == "__main__":
+    unittest.main()
