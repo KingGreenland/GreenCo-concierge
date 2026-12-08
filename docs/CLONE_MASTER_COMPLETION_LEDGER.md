@@ -227,3 +227,10 @@ These are real repository work packages discovered while reconstructing the user
 - **G-027 protected diagnostics:** audit at 03:42:34Z passed=true; all six required DB tables present; two SELECT-only checks; no DDL/DML/Matrix mutation; private TCP connection sent no payload; five local health requests returned 200. However the logged path is `/_internal/bootstrap-health`, not `/health`; reconcile the route mismatch before full acceptance.
 - Latest listed live deploy remains `dep-dcbnngc9v7es73bv2m60` on `3191a9f61a5015090359d7814e07685e148710ef`. Do not infer later source changes are deployed.
 - PR #159 latest head `7d6ad37b751390ef46edfe0757131c851fca0af3`: no workflow runs or combined status checks returned; CI remains unverified. PR open/unmerged.
+
+### Operational branch release-gate review — 2026-12-08
+- Clone operational branch `fix/librarian-retrieval-observability-and-gap-gating` compares as 9 commits ahead of live deploy commit `3191a9f61a5015090359d7814e07685e148710ef`, 0 behind.
+- Current source and unit test correct the protected diagnostic metadata path to `/health`; the live deployed commit still emits the stale `/_internal/bootstrap-health` metadata while the request itself is `GET /health`. This source fix is not yet deployed.
+- PR #139 remains open/unmerged at head `4009065f004503c7d48378057c1e27c969363c2d` (294 commits, 90 changed files). CodeQL and regression are pending; component auto-connect and disposable PostgreSQL acceptance are queued. No passing exact-head CI evidence.
+- PR #139's changed files include `DEVELOPMENT_LOG.md`, a Master-identified log explicitly excluded from this Clone workflow. Do not use or inspect it for Clone status and do not merge the large PR wholesale. Require a Clone-only integration boundary before merge/deploy.
+- Deployment remains blocked on exact-head CI and PR scope review; no deploy or Master operation performed.
