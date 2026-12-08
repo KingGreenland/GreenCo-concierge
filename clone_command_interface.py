@@ -90,7 +90,7 @@ def execute(command, payload=None):
         import greenco_ai_registry
         greenco_ai_registry.ensure_schema()
         return {
-            "agents": greenco_ai_registry.discover_ais(stale_after_seconds=300, limit=250),
+            "agents": greenco_ai_registry.discover_ais(stale_after_seconds=300, limit=200),
             "semantics": "Registry presence and self-reports are not proof of independent execution.",
         }
     if command == "get_agent_report":
