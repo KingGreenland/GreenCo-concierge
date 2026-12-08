@@ -60,16 +60,20 @@ def _clone_human_report_fields(ai_id, *, operational_state, current_activity, ev
         import greenco_agent_communication as communication
         if ai_id not in communication.CLONE_AGENT_IDS:
             return None
+        # Registry columns deliberately have small bounded text fields. Keep the
+        # memory summary compact so a language upgrade cannot break self-reporting.
+        safe_activity = current_activity[:180] if isinstance(current_activity, str) else current_activity
+        safe_evidence = evidence[:120] if isinstance(evidence, str) else evidence
         note = communication.format_operating_note(
             ai_id,
-            outcome=current_activity,
-            evidence=evidence,
-            next_step="No next step was supplied by this activity report.",
+            outcome=safe_activity,
+            evidence=safe_evidence,
+            next_step="Check the assigned work order for the next action.",
             status=operational_state,
         )
         return {
-            "current_activity": current_activity,
-            "evidence": evidence,
+            "current_activity": safe_activity,
+            "evidence": safe_evidence,
             "evolution_notes": note,
             "human_readable_note": note,
         }
