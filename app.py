@@ -1184,7 +1184,7 @@ class Handler(BaseHTTPRequestHandler):
                         "conversation_router": True,
                         "bounded_intent_routing": True,
                         "program_plan_handoff": True,
-                        "writing_and_language": "source_enabled_not_runtime_verified",
+                        "writing_and_language": "shared_catalog_loaded_in_memory_matrix_indexing_pending",
                         "writing_language_agent_count": len(greenco_agent_communication.CLONE_AGENT_IDS),
                         "speech_input": "optional_browser_native_with_typed_fallback",
                         "speech_output": "optional_browser_native_with_text_fallback",
