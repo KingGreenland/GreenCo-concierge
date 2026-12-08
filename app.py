@@ -570,6 +570,28 @@ def run_clone_interface_smoke_test():
         "current_path": "/",
     }).encode("utf-8")
     try:
+        status_request = urllib.request.Request(
+            "http://127.0.0.1:%s/api/clone-interface/status" % port,
+            headers={"Accept": "application/json"},
+        )
+        with urllib.request.urlopen(status_request, timeout=8) as response:
+            status_data = json.loads(response.read(50000).decode("utf-8"))
+        if status_data.get("status") != "connected":
+            raise RuntimeError("clone status endpoint is not connected")
+        if status_data.get("concierge", {}).get("id") != "greenco-concierge-evolution-test":
+            raise RuntimeError("clone status endpoint identity mismatch")
+        if status_data.get("master_concierge_connected") is not False:
+            raise RuntimeError("clone status endpoint isolation mismatch")
+
+        widget_request = urllib.request.Request(
+            "http://127.0.0.1:%s/concierge-widget" % port,
+            headers={"Accept": "text/html"},
+        )
+        with urllib.request.urlopen(widget_request, timeout=8) as response:
+            widget_html = response.read(500000)
+        if b"/api/clone-interface/status" not in widget_html or b"/api/clone-interface/command" not in widget_html:
+            raise RuntimeError("clone widget page is missing its clone API wiring")
+
         unauthorized = urllib.request.Request(
             base, data=payload,
             headers={"Content-Type": "application/json"},
@@ -605,7 +627,7 @@ def run_clone_interface_smoke_test():
             raise RuntimeError("master isolation verification failed")
         if clone_control.get("master_control_invoked") is not False:
             raise RuntimeError("master control isolation verification failed")
-        print("GREENCO_CLONE_INTERFACE_SMOKE_TEST: PASS (auth, command, clone identity, master isolation)", flush=True)
+        print("GREENCO_CLONE_INTERFACE_SMOKE_TEST: PASS (widget, status, auth, command, clone identity, master isolation)", flush=True)
     except Exception as exc:
         print("GREENCO_CLONE_INTERFACE_SMOKE_TEST: FAIL (%s)" % type(exc).__name__, flush=True)
 
