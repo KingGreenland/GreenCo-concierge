@@ -182,6 +182,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 import database
+import greenco_operational_log as operational_log
 import component_autoconnect
 import email_validation
 import complaint_reporting
@@ -5145,15 +5146,41 @@ class Handler(BaseHTTPRequestHandler):
             self.json_response(503, {"error": "Inquiry database is temporarily unavailable"})
 
     def log_message(self, fmt, *args):
+        status_code = None
+        if len(args) > 1:
+            try:
+                status_code = int(args[1])
+            except (TypeError, ValueError):
+                status_code = None
+        method = str(getattr(self, "command", "UNKNOWN"))[:12]
+        if is_clone_deployment() and (
+            (status_code is not None and status_code >= 400)
+            or method in {"POST", "PUT", "PATCH", "DELETE"}
+        ):
+            operational_log.record_event(
+                "greenco-concierge-evolution-test", "concierge.http_request_completed",
+                severity="warning" if status_code is not None and status_code >= 400 else "info",
+                metadata={"method": method, "status_code": status_code},
+            )
         print("%s - %s" % (self.address_string(), fmt % args))
 
 
 def start_knowledge_background_tasks():
     try:
         import greenco_knowledge_bootstrap
-        greenco_knowledge_bootstrap.run_if_enabled()
-        greenco_knowledge_bootstrap.start_maintenance_loop()
+        bootstrap_result = greenco_knowledge_bootstrap.run_if_enabled()
+        maintenance_started = greenco_knowledge_bootstrap.start_maintenance_loop()
+        operational_log.record_event(
+            "greenco-librarian", "librarian.bootstrap_completed",
+            metadata={
+                "bootstrap_status": (bootstrap_result or {}).get("status", "not_started"),
+                "maintenance_started": bool(maintenance_started),
+            },
+        )
     except Exception as exc:
+        operational_log.record_error(
+            "greenco-librarian", "knowledge_bootstrap", exc, severity="error"
+        )
         print("GreenCo knowledge bootstrap failed: " + type(exc).__name__, flush=True)
 
 
@@ -5192,6 +5219,10 @@ if __name__ == "__main__":
     def initialize_runtime():
         if is_clone_deployment():
             _COORDINATOR_WORKER_ENABLED.clear()
+            operational_log.record_startup(
+                "greenco-concierge-evolution-test", version=VERSION,
+                instance_id=os.environ.get("RENDER_SERVICE_ID") or "clone-local",
+            )
             print("Clone-only runtime mode: master-directed coordinator worker and shared auto-connect are held disabled.", flush=True)
         else:
             print("GreenCo component auto-connect controller: " + json.dumps(component_autoconnect.start_background_recovery()), flush=True)
