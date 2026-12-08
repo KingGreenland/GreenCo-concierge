@@ -84,6 +84,7 @@ def inspect_package(root: str | Path | None = None,
     missing_keys = [key for key in required_keys if not str(env.get(key, "")).strip()]
     matrix_owner_ready = str(env.get("GREENCO_MATRIX_OWNER", "")).strip().lower() == "clone"
     progress_path_configured = bool(str(env.get("GREENCO_INTERNAL_PROGRESS_LOG_PATH", "")).strip())
+    storage_persistent_declared = str(env.get("GREENCO_STORAGE_PERSISTENT", "")).strip().lower() == "true"
 
     blockers = []
     if missing_files:
@@ -98,6 +99,8 @@ def inspect_package(root: str | Path | None = None,
         blockers.append("GREENCO_MATRIX_OWNER must be set to clone before Matrix writes are enabled.")
     if not progress_path_configured:
         blockers.append("A Clone-owned progress-ledger storage path has not been configured.")
+    if not storage_persistent_declared:
+        blockers.append("Persistent storage has not been explicitly attested; local ledger files may be lost when the host is replaced.")
     blockers.extend(UNVERIFIABLE_MIGRATION_GATES)
 
     return {
@@ -117,6 +120,7 @@ def inspect_package(root: str | Path | None = None,
             "missing_keys": missing_keys,
             "matrix_owner_ready": matrix_owner_ready,
             "progress_path_configured": progress_path_configured,
+            "storage_persistent_declared": storage_persistent_declared,
             "secret_values_returned": False,
         },
         "migration_ready": False,
