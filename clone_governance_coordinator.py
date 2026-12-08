@@ -35,7 +35,7 @@ ROLE_CAPABILITIES = {
     "creative": ("greenco-creator-agent", ("creative_workflows", "asset_planning")),
     "video": ("greenco-video-evolution-ai", ("video_analysis", "render_validation")),
     "integration": ("greenco-integration-deployment-ai", ("integration_review", "deployment_readiness")),
-    "coordination": ("greenco-concierge-evolution-test", ("task_intake", "governed_routing", "owner_reporting")),
+    "coordination": ("greenco-concierge-evolution-test", ("task_intake", "governed_routing", "clone_coordination", "owner_reporting")),
 }
 
 PROTECTED_DOMAINS = frozenset({
