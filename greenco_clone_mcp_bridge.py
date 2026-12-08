@@ -127,12 +127,12 @@ def _tools():
         {"name": "site_inventory", "description": "Return a bounded inventory of the cloned repository's top-level structure and key architecture documents for ground-up site familiarization.",
          "annotations": {"readOnlyHint": True, "openWorldHint": False},
          "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False}},
-        {"name": "read_site_document", "description": "Read one approved GreenCo architecture or website document by its document key. Use this to build a grounded, section-by-section map of the site. Arbitrary paths and source secrets are not accessible.",
+        {"name": "read_site_document", "description": "Read one approved Clone architecture, language, or website document by its document key. Master-specific documents, arbitrary paths, and source secrets are not accessible.",
          "annotations": {"readOnlyHint": True, "openWorldHint": False},
          "inputSchema": {"type": "object", "properties": {
              "document_key": {"type": "string", "enum": [
                  "readme", "product_index", "program_reconciliation", "agent_platform_plan",
-                 "clone_interface", "virtual_acceptance", "homepage", "master_build_blueprint", "tonight_workload", "completion_ledger", "writing_language_workflows", "human_language_foundations", "programming_language_foundations", "technical_writing_style_guide", "language_acceptance_tests"
+                 "clone_interface", "virtual_acceptance", "homepage", "writing_language_workflows", "human_language_foundations", "programming_language_foundations", "technical_writing_style_guide", "language_acceptance_tests"
              ]}
          }, "required": ["document_key"], "additionalProperties": False}},
     ]
