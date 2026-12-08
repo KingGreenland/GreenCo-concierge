@@ -82,7 +82,7 @@ class CloneMCPBridgeTests(unittest.TestCase):
 
     def test_read_operating_log_rejects_excessive_limit(self):
         with patch.object(bridge, "_request") as request:
-            with self.assertRaisesRegex(ValueError, "1 to 10"):
+            with self.assertRaisesRegex(ValueError, "1 to 5"):
                 bridge._call_tool("read_operating_log", {
                     "system_id": "greenco-librarian", "limit": 1000
                 })
