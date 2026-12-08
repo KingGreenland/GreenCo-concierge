@@ -62,6 +62,30 @@ class AgentKnowledgeDrawPointTests(unittest.TestCase):
         self.assertEqual(result["retrieval_diagnostics"]["local_error_code"], "OSError")
         self.assertEqual(result["result_count"], 0)
 
+    def test_postgres_retry_uses_tokenized_queries_without_name_error(self):
+        calls = {"count": 0}
+
+        def search(query, *args, **kwargs):
+            calls["count"] += 1
+            if calls["count"] >= 4:
+                return [{"source": "matrix", "title": "Verified PostgreSQL result",
+                         "excerpt": "bounded reference excerpt"}]
+            return []
+
+        fake_database = types.SimpleNamespace(database_url=lambda: "postgres://test", ping=lambda: True)
+        fake_matrix = types.SimpleNamespace(search=search)
+        with patch.dict(sys.modules, {
+            "database": fake_database,
+            "greenco_knowledge_matrix": fake_matrix,
+        }):
+            result = draw.get_agent_knowledge(
+                "greenco-concierge-evolution-test", "deployment observability and reliability"
+            )
+        self.assertEqual(result["retrieval_mode"], "postgres_full_text")
+        self.assertTrue(result["retrieval_diagnostics"]["postgres_succeeded"])
+        self.assertIsNone(result["retrieval_diagnostics"]["postgres_error_code"])
+        self.assertEqual(result["result_count"], 1)
+
     def test_successful_empty_local_search_is_a_real_knowledge_gap(self):
         fake_database = types.SimpleNamespace(database_url=lambda: None, ping=lambda: False)
         fake_local = types.SimpleNamespace(search=lambda *args, **kwargs: [])
