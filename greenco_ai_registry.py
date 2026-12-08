@@ -407,7 +407,7 @@ def discover_ais(*, stale_after_seconds=300, limit=200):
         raise AIRegistryError("stale_after_seconds must be between 30 and 86400.")
     if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 500:
         raise AIRegistryError("limit must be an integer from 1 to 500.")
-    clone_runtime = os.environ.get("RENDER_SERVICE_ID", "").strip() == "srv-dc9j8jou01pc73a9sa10"
+    clone_runtime = greenco_runtime_identity.is_clone_runtime()
     scope_filter = "WHERE ai_id LIKE '%-clone' OR ai_id='greenco-concierge-evolution-test'" if clone_runtime else ""
     with _database().connection() as conn:
         rows = conn.execute("""
