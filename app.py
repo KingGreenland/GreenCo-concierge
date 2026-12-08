@@ -402,8 +402,13 @@ _COORDINATOR_WORKER_ENABLED = threading.Event()
 _AUTO_START_DECISION = coordinator_auto_start.evaluate_auto_start(
     os.environ, database_available=bool(database.database_url())
 )
+_COORDINATOR_WORKER_FLAG = (
+    "GREENCO_CLONE_COORDINATOR_WORKER_ENABLED"
+    if os.environ.get("RENDER_SERVICE_ID", "").strip() == "srv-dc9j8jou01pc73a9sa10"
+    else "GREENCO_COORDINATOR_WORKER_ENABLED"
+)
 if (_AUTO_START_DECISION["enabled"]
-        or (os.environ.get("GREENCO_COORDINATOR_WORKER_ENABLED", "").strip().lower() == "true"
+        or (os.environ.get(_COORDINATOR_WORKER_FLAG, "").strip().lower() == "true"
             and database.database_url())):
     _COORDINATOR_WORKER_ENABLED.set()
 
