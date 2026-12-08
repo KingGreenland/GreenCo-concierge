@@ -63,7 +63,8 @@ def _master_runtime_only(function):
     """Fail closed: legacy Master coordination APIs are not callable by the Clone."""
     @wraps(function)
     def guarded(*args, **kwargs):
-        if os.environ.get("RENDER_SERVICE_ID", "").strip() == "srv-dc9j8jou01pc73a9sa10":
+        import greenco_runtime_identity
+        if greenco_runtime_identity.is_clone_runtime():
             raise CoordinationError(
                 "Legacy Master coordination is disabled in the Clone; use clone_governance_coordinator."
             )
@@ -904,7 +905,8 @@ def build_chat_package(message, history=None):
 
 # This module is master-only. The isolated clone may import its definitions for
 # legacy route compatibility, but it must not register or activate the master coordinator.
-if os.environ.get("RENDER_SERVICE_ID", "").strip() != "srv-dc9j8jou01pc73a9sa10":
+import greenco_runtime_identity
+if not greenco_runtime_identity.is_clone_runtime():
     try:
         self_report()
     except Exception as _registration_error:
