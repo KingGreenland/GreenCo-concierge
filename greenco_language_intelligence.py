@@ -396,3 +396,50 @@ def get_agent_language_context(agent_id: str, language_id: str = "en-us",
                                version: str = "1.0.0") -> dict:
     """Shared language reference entry point for any allow-listed Clone agent."""
     return get_clone_language_service().agent_language_context(agent_id, language_id, version)
+
+
+
+def read_english_volume_section(section_title: str | None = None, *, max_chars: int = 4000) -> dict:
+    """Read one bounded English-volume section without requiring Matrix connectivity."""
+    if isinstance(max_chars, bool) or not isinstance(max_chars, int) or not 500 <= max_chars <= 8000:
+        raise LanguageServiceError("max_chars must be an integer from 500 to 8,000.")
+    path = Path(__file__).resolve().parent / "knowledge" / "languages" / "english-language-volume-1.md"
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except OSError as exc:
+        raise LanguageServiceError("English Language Volume 1 source is unavailable.") from exc
+    selected_heading = None
+    selected_lines = lines
+    if section_title:
+        wanted = _required(section_title, "section_title", 160).lstrip("#").strip().casefold()
+        heading_index = None
+        heading_level = None
+        for index, line in enumerate(lines):
+            match = re.match(r"^(#{1,6})\s+(.+?)\s*$", line)
+            if match and match.group(2).casefold() == wanted:
+                heading_index = index
+                heading_level = len(match.group(1))
+                selected_heading = match.group(2)
+                break
+        if heading_index is None:
+            raise LanguageServiceError("Requested English-volume section was not found.")
+        end_index = len(lines)
+        for index in range(heading_index + 1, len(lines)):
+            match = re.match(r"^(#{1,6})\s+(.+?)\s*$", lines[index])
+            if match and len(match.group(1)) <= heading_level:
+                end_index = index
+                break
+        selected_lines = lines[heading_index:end_index]
+    content = "\n".join(selected_lines).strip()
+    truncated = len(content) > max_chars
+    if truncated:
+        content = content[:max_chars].rsplit("\n", 1)[0]
+    return {
+        "source": "knowledge/languages/english-language-volume-1.md",
+        "section": selected_heading or "document_excerpt",
+        "content": content,
+        "truncated": truncated,
+        "read_only": True,
+        "matrix_indexed": None,
+        "indexing_status": "not_verified_database_isolation_gate_closed",
+    }
