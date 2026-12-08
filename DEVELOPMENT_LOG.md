@@ -1154,3 +1154,10 @@ The owner has asked that the three separately started projects be tracked as **I
 - Both the Clone web service and the suspended Master `greenco-concierge` service have a `DATABASE_URL` key. Secret values were not read; it is not proven whether they target the same database.
 - Render documents a 14-day grace period after expiry before deleting Free Postgres data. Issue #156 tracks database identity/isolation, safe private export/restore, and expiry preservation. No IP allowlist, database, schema, role, credential, or service configuration was changed.
 - Treat database isolation and backup/export as release blockers for live English-volume indexing, queue draining, and research-worker activation.
+
+
+### 2026-12-08 — PostgreSQL acceptance workflow hang mitigation tracked
+
+- Observed five disposable PostgreSQL acceptance workflow runs in progress for more than 13 hours. Coordinator PostgreSQL tests and KJV/business knowledge ingestion steps were still active; job logs were not available while runs remained in progress.
+- PR #157 adds bounded job/step timeouts and per-branch concurrency on the parent feature branch's acceptance workflow. Existing runs were not cancelled and remain unverified.
+- No Render database, service, secret, or paid resource was changed.
