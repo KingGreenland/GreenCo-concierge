@@ -34,14 +34,20 @@ def run_read_only_acceptance(*, owner_approved: bool,
             objects = conn.execute(
                 """
                 SELECT
-                    to_regclass('public.greenco_internal_test_events')::text AS test_ledger,
-                    to_regclass('public.greenco_ai_worker_notes')::text AS worker_notes,
-                    to_regclass('public.knowledge_access_audit')::text AS librarian_audit
+                    to_regclass('public.greenco_operational_events')::text AS operational_log,
+                    to_regclass('public.greenco_ai_registry')::text AS agent_registry,
+                    to_regclass('public.knowledge_documents')::text AS knowledge_documents,
+                    to_regclass('public.knowledge_chunks')::text AS knowledge_chunks,
+                    to_regclass('public.knowledge_access_audit')::text AS librarian_audit,
+                    to_regclass('public.knowledge_catalog_nodes')::text AS librarian_catalog
                 """
             ).fetchone()
         present = {
             key: bool(objects.get(key))
-            for key in ("test_ledger", "worker_notes", "librarian_audit")
+            for key in (
+                "operational_log", "agent_registry", "knowledge_documents",
+                "knowledge_chunks", "librarian_audit", "librarian_catalog",
+            )
         }
         missing = [key for key, value in present.items() if not value]
         return {
