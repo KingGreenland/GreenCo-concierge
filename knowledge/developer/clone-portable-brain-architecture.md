@@ -79,6 +79,7 @@ The website connects through authenticated, versioned APIs. If the website is of
 
 Implemented in the isolated candidate:
 - Provider-independent Clone runtime identity with a Master override.
+- Matrix mutation guard now uses the same portable Clone identity plus the explicit `GREENCO_MATRIX_OWNER=clone` owner flag; non-owner schema checks are read-only and fail closed if the schema is absent.
 - Clone-local append-only progress ledger with redaction, hash-chain verification and export.
 - Agent self-report hook into the local ledger.
 - Owner-protected HTTPS endpoint for progress summary, events, verification and export.
