@@ -1121,3 +1121,13 @@ The owner has asked that the three separately started projects be tracked as **I
 
 - Opened draft PR #141 to the active clone development line (`fix/librarian-retrieval-observability-and-gap-gating`). It is intentionally unmerged pending CI evidence and inventory review.
 - Draft PR: https://github.com/KingGreenland/GreenCo-concierge/pull/141
+
+
+## 2026-12-08 — Source inventory classification repair on active Clone line
+
+- Ported the 31 explicit source-domain assignments to the active Clone/Librarian branch instead of relying on the older PR #143 app snapshot.
+- Added a regression test that checks all override paths exist, each has the intended responsibility domain, and no discovered Python source module remains unclassified.
+- Coverage-domain reporting now includes domains represented by discovered source modules as well as registered test components.
+- This is a static inventory change only; it imports no source modules and executes no discovered source code during classification.
+- CI is pending. Runtime recovery remains degraded until this branch passes the full regression suite and the Clone internal audit reports zero unclassified source modules.
+- No deployment, database write, network probe, secret access, or permission change was performed.
