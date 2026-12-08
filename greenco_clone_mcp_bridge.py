@@ -93,6 +93,20 @@ def _tools():
              "offset": {"type": "integer", "minimum": 0},
              "limit": {"type": "integer", "minimum": 1, "maximum": 10}
          }, "required": ["group"], "additionalProperties": False}},
+        {"name": "read_agent_language_context", "description": "Read one shared language profile for a registered Clone agent. The profile is a draft reference, not proof of translation fluency or a completed rollout.",
+         "annotations": {"readOnlyHint": True, "openWorldHint": False},
+         "inputSchema": {"type": "object", "properties": {
+             "agent_id": {"type": "string"},
+             "language_id": {"type": "string"},
+             "version": {"type": "string"}
+         }, "required": ["agent_id"], "additionalProperties": False}},
+        {"name": "read_english_volume_section", "description": "Read one bounded section of the Clone's English Language Volume 1 for an allow-listed agent. The source is local; Matrix indexing remains unverified.",
+         "annotations": {"readOnlyHint": True, "openWorldHint": False},
+         "inputSchema": {"type": "object", "properties": {
+             "agent_id": {"type": "string"},
+             "section": {"type": "string"},
+             "max_chars": {"type": "integer", "minimum": 500, "maximum": 8000}
+         }, "required": ["agent_id"], "additionalProperties": False}},
         {"name": "generate_agent_writing", "description": "Create a draft, edit, rewrite, summary, explanation, translation, localization, technical document, or business document for one Clone agent. This sends PUBLIC text to the configured external model provider and may incur usage costs. Both explicit processing consent and cost approval are mandatory; no content is stored, executed, or deployed.",
          "annotations": {"readOnlyHint": False, "destructiveHint": False, "openWorldHint": True},
          "inputSchema": {"type": "object", "properties": {
@@ -198,6 +212,32 @@ def _call_tool(name, args):
             "packages": page,
             "runtime_fluency_proven": False,
         })
+    if name == "read_agent_language_context":
+        _verify_clone_identity()
+        from greenco_agent_communication import CLONE_AGENT_IDS
+        agent_id = args.get("agent_id")
+        if agent_id not in CLONE_AGENT_IDS:
+            raise ValueError("agent_id is not in the Clone communication roster")
+        language_id = args.get("language_id", "en-us")
+        version = args.get("version", "1.0.0")
+        if not isinstance(language_id, str) or not isinstance(version, str):
+            raise ValueError("language_id and version must be text")
+        query = urlencode({"agent_id": agent_id, "language_id": language_id, "version": version})
+        return _json_result(_request("/api/clone-interface/communication/language-context?" + query))
+    if name == "read_english_volume_section":
+        _verify_clone_identity()
+        from greenco_agent_communication import CLONE_AGENT_IDS
+        agent_id = args.get("agent_id")
+        if agent_id not in CLONE_AGENT_IDS:
+            raise ValueError("agent_id is not in the Clone communication roster")
+        section = args.get("section", "")
+        max_chars = args.get("max_chars", 4000)
+        if not isinstance(section, str):
+            raise ValueError("section must be text")
+        if isinstance(max_chars, bool) or not isinstance(max_chars, int) or not 500 <= max_chars <= 8000:
+            raise ValueError("max_chars must be an integer from 500 to 8000")
+        query = urlencode({"agent_id": agent_id, "section": section, "max_chars": max_chars})
+        return _json_result(_request("/api/clone-interface/communication/english-reference?" + query))
     if name == "generate_agent_writing":
         from greenco_agent_communication import CLONE_AGENT_IDS
         if args.get("agent_id") not in CLONE_AGENT_IDS:
