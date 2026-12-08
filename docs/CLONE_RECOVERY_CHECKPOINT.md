@@ -1,0 +1,48 @@
+# Clone Concierge — Recovery Checkpoint
+
+**Checkpoint date:** 2026-12-08  
+**Scope:** ONLY the isolated Clone Concierge, `greenco-concierge-evolution-test`.  
+**Repository:** `KingGreenland/GreenCo-concierge`  
+**Recovery policy:** This file and `docs/CLONE_MASTER_COMPLETION_LEDGER.md` are the authoritative Clone development handoff. The general `DEVELOPMENT_LOG.md` is explicitly excluded because its service header identifies the Master Concierge.
+
+## Absolute target lock
+- All code review, documentation, tests, work orders, integrations, and deployment investigations in this workflow target the Clone Concierge only.
+- Clone Render service ID: `srv-dc9j8jou01pc73a9sa10`.
+- Clone runtime identity: `greenco-concierge-evolution-test`.
+- Do not use the Master Concierge as a working target, fallback, source of runtime state, or destination for changes.
+- Do not inspect, modify, deploy, restart, reconnect, or otherwise operate the Master service or its database.
+- If a repository file or tool result is ambiguous about which service it describes, stop using that source and verify the Clone identity before proceeding.
+- Keep the Clone/Master separation intact. No routing, database, credential, allowlist, production-write, destructive, or paid-resource changes without the existing explicit gates.
+
+## Source-of-truth hierarchy
+1. This checkpoint: current resume point, target lock, and next actions.
+2. `docs/CLONE_MASTER_COMPLETION_LEDGER.md`: complete assignment register, status definitions, evidence and outstanding project work.
+3. `docs/CLONE_RECOVERY_OPERATIONS_LOG.md`: append-only continuity/recovery events for this Clone workflow.
+4. Clone-specific subsystem/agent operating logs and evidence referenced by the ledger.
+5. Pull requests, commits, CI runs, and Clone Render deployment/runtime evidence. A PR or source file is not proof of deployment or runtime acceptance.
+
+## Current documentation change
+- Continuity-control proposal and this checkpoint are being prepared on branch `docs/nonblocking-completion-control-2026-12-08`, associated with Clone-only PR #159.
+- PR #159 is documentation-only and unmerged. The policy is proposed, not active in runtime.
+- Existing Clone ledger's operational working branch is recorded as `fix/librarian-retrieval-observability-and-gap-gating`. Do not confuse that branch with the documentation branch for PR #159.
+- No runtime code, database, Render service configuration, environment variables, secrets, service routing, or deployment has been changed by this continuity task.
+
+## Resume protocol
+At the beginning of every resumed work session:
+1. Read this checkpoint first.
+2. Read the Clone completion ledger and latest Clone recovery operations log.
+3. Verify the repository, branch, commit, and Clone service identity before any runtime action.
+4. Reconcile the last logged action against GitHub/Render evidence; never assume an interrupted action succeeded.
+5. Continue the first ready, unblocked Clone task in the ledger's priority order. A blocked database or protected task must not stop unrelated offline Clone work.
+6. Update the Clone recovery operations log and checkpoint after each meaningful milestone and before ending a session.
+7. Keep each subsystem's own operating log; the central log references, but does not replace, those logs.
+
+## Known next work
+- Finish this continuity package and validate that the checkpoint, ledger and operations log cross-reference one another.
+- Validate the non-blocking policy with offline synthetic scenarios: blocked database dependency alongside independent work; one failing agent alongside healthy agents; timed-out CI; interruption/resume.
+- Then resume the Clone ledger's outstanding work in priority order, starting with exact-head Clone CI/deployment reconciliation and the operating-log/internal-testing runtime acceptance items.
+- Do not mark a task complete without exact commit/deploy/test/log evidence.
+- Do not claim background execution continues when no execution is active.
+
+## Session boundary
+A ChatGPT conversation may lose working context. This repository checkpoint preserves project state but does not guarantee the chat session itself will never reset. The Clone's own runtime/database persistence is a separate system and must be diagnosed independently if the Clone itself restarts or loses work.
