@@ -73,6 +73,9 @@ def capabilities_for(agent_id: str) -> dict:
         "default_output": "plain_language",
         "code_policy": "code_is_a_separate_deliverable_not_a_memory_or_reasoning_note",
         "memory_policy": "store_decision_summaries_evidence_assumptions_and_next_steps_not_private_chain_of_thought",
+        "language_catalog_access": "shared_in_memory_catalog",
+        "english_volume_access": "bounded_local_sections",
+        "translation_execution_policy": "requires_consent_gated_model_or_a separately verified local translation engine",
     }
 
 
