@@ -5,7 +5,7 @@ on:
   push:
     branches: ['main']
   pull_request:
-    branches: ['main', 'integration/**', 'fix/clone-only-tester-isolation-2026-12-08']
+    branches: ['main', 'integration/**', 'fix/librarian-retrieval-observability-and-gap-gating', 'fix/clone-only-tester-isolation-2026-12-08']
     types: [opened, synchronize, reopened]
 
 concurrency:
