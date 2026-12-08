@@ -74,6 +74,18 @@ def _tools():
         {"name": "agent_communication_capabilities", "description": "Read the Clone-only writing, language, and human-readable reporting contract for all 11 Clone agents. Reports the current persistence and validation state; it does not claim model fluency.",
          "annotations": {"readOnlyHint": True, "openWorldHint": False},
          "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False}},
+        {"name": "generate_agent_writing", "description": "Create a draft, edit, rewrite, summary, explanation, translation, localization, technical document, or business document for one Clone agent. This sends PUBLIC text to the configured external model provider and may incur usage costs. Both explicit processing consent and cost approval are mandatory; no content is stored, executed, or deployed.",
+         "annotations": {"readOnlyHint": False, "destructiveHint": False, "openWorldHint": True},
+         "inputSchema": {"type": "object", "properties": {
+             "agent_id": {"type": "string", "enum": sorted(__import__("greenco_agent_communication").CLONE_AGENT_IDS)},
+             "operation": {"type": "string", "enum": ["draft", "edit", "rewrite", "summarize", "explain", "translate", "localize", "technical_document", "business_document"]},
+             "content": {"type": "string", "minLength": 1, "maxLength": 4000},
+             "target_locale": {"type": "string", "maxLength": 40},
+             "tone": {"type": "string", "maxLength": 120},
+             "data_sensitivity": {"type": "string", "enum": ["public"]},
+             "provider_processing_approved": {"type": "boolean", "const": True},
+             "model_usage_cost_approved": {"type": "boolean", "const": True}
+         }, "required": ["agent_id", "operation", "content", "data_sensitivity", "provider_processing_approved", "model_usage_cost_approved"], "additionalProperties": False}},
         {"name": "operating_log_inventory", "description": "List only the isolated clone's allowlisted per-agent and per-system operating-log streams; Master streams are excluded.",
          "annotations": {"readOnlyHint": True, "openWorldHint": False},
          "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False}},
@@ -142,6 +154,18 @@ def _call_tool(name, args):
         if {"greenco-master-control", "greenco-coordination-ai"} & reported_ids:
             raise RuntimeError("Master-bound identity found in Clone communication roster")
         return _json_result(capabilities)
+    if name == "generate_agent_writing":
+        from greenco_agent_communication import CLONE_AGENT_IDS
+        if args.get("agent_id") not in CLONE_AGENT_IDS:
+            raise ValueError("agent_id is not in the Clone communication roster")
+        if args.get("data_sensitivity") != "public":
+            raise PermissionError("Only public content may be sent to the external writing provider")
+        if args.get("provider_processing_approved") is not True or args.get("model_usage_cost_approved") is not True:
+            raise PermissionError("Explicit provider-processing consent and model-usage cost approval are both required")
+        status = _request("/api/clone-interface/status")
+        if status.get("concierge", {}).get("id") != CLONE_ID or status.get("concierge", {}).get("service_id") != CLONE_SERVICE_ID or status.get("master_concierge_connected") is not False:
+            raise RuntimeError("Clone identity or isolation check failed")
+        return _json_result(_request("/api/clone-interface/writing/generate", method="POST", payload=args))
     if name == "operating_log_inventory":
         status = _request("/api/clone-interface/status")
         if status.get("concierge", {}).get("id") != CLONE_ID or status.get("concierge", {}).get("service_id") != CLONE_SERVICE_ID or status.get("master_concierge_connected") is not False:
