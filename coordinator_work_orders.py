@@ -1079,9 +1079,23 @@ def work_order_scope_inventory() -> dict:
             GROUP BY service_scope, status
             ORDER BY service_scope, status
         """).fetchall()
+        origins = conn.execute("""
+            SELECT service_scope, source, domain, status,
+                   COALESCE(payload->>'operation', 'none') AS operation,
+                   COALESCE(payload->>'ai_id', 'none') AS ai_id,
+                   COUNT(*)::int AS count
+            FROM concierge_work_orders
+            GROUP BY service_scope, source, domain, status,
+                     COALESCE(payload->>'operation', 'none'),
+                     COALESCE(payload->>'ai_id', 'none')
+            ORDER BY service_scope, source, domain, status, operation, ai_id
+            LIMIT 200
+        """).fetchall()
     entries = [dict(row) for row in rows]
+    origin_groups = [dict(row) for row in origins]
     return {
         "entries": entries,
+        "origin_groups": origin_groups,
         "legacy_unscoped_present": any(row.get("service_scope") == "legacy_unscoped" for row in entries),
         "total": sum(int(row.get("count", 0)) for row in entries),
         "read_only": True,
