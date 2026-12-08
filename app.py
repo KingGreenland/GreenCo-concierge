@@ -348,6 +348,8 @@ def _initialize_clone_agent_testers():
 
             CLONE_CONCIERGE_TEST_ACCESS = CLONE_AGENT_TEST_ACCESS["greenco-concierge-evolution-test"]
             CLONE_CONCIERGE_TESTER = CLONE_AGENT_TESTERS["greenco-concierge-evolution-test"]
+            globals()["internal_test_access"] = CLONE_CONCIERGE_TEST_ACCESS
+            globals()["agent_tester"] = CLONE_CONCIERGE_TESTER
             _CLONE_AGENT_TESTERS_INITIALIZED = True
             operational_log.record_event(
                 "greenco-concierge-evolution-test", "internal_test.agent_testers_initialized",
