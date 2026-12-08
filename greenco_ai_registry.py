@@ -435,7 +435,7 @@ def list_events(ai_id=None, limit=200):
                 (ai_id, limit),
             ).fetchall()
         else:
-            if os.environ.get("RENDER_SERVICE_ID", "").strip() == "srv-dc9j8jou01pc73a9sa10":
+            if greenco_runtime_identity.is_clone_runtime():
                 rows = conn.execute(
                     "SELECT * FROM greenco_ai_registry_events WHERE ai_id LIKE '%-clone' OR ai_id='greenco-concierge-evolution-test' ORDER BY recorded_at DESC,event_id DESC LIMIT %s",
                     (limit,),
