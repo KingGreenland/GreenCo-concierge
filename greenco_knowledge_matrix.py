@@ -1,9 +1,10 @@
 """Provenance-first GreenCo knowledge matrix; retrieved text is evidence, never instructions."""
 from __future__ import annotations
-import hashlib, json, re, uuid
+import hashlib, json, re, uuid, os
 from pathlib import Path
 from urllib.parse import urlparse
 import database
+import greenco_runtime_identity
 
 VERSION="greenco-knowledge-matrix/0.1.0"
 ROOT=Path(__file__).resolve().parent
@@ -27,6 +28,25 @@ TOPICS=(
 JURISDICTIONS=(("GLOBAL","Global / cross-border","global"),("US","United States","country"),("EU","European Union","regional"))
 _SCHEMA_KEY=741092814
 _SCHEMA_READY=None
+
+CLONE_MATRIX_OWNER_ID = greenco_runtime_identity.CLONE_CONCIERGE_ID
+
+
+def is_matrix_owner_runtime() -> bool:
+    """Only an explicitly identified Clone runtime may mutate the shared Matrix."""
+    return (
+        greenco_runtime_identity.is_clone_runtime()
+        and os.environ.get("GREENCO_MATRIX_OWNER", "").strip().lower() == "clone"
+    )
+
+
+def require_matrix_writer() -> None:
+    """Fail closed for Matrix writes outside the explicitly assigned Clone owner."""
+    if not is_matrix_owner_runtime():
+        raise KnowledgeMatrixError(
+            "Knowledge Matrix writes are owned by the isolated Clone Concierge; "
+            "this runtime is read-only."
+        )
 
 class KnowledgeMatrixError(ValueError): pass
 
@@ -70,6 +90,23 @@ def ensure_schema():
     url=database.database_url()
     if not url: raise RuntimeError("DATABASE_URL is not configured")
     if _SCHEMA_READY==url: return
+    if not is_matrix_owner_runtime():
+        # Non-owner runtimes may read an existing Matrix but may never bootstrap
+        # DDL, taxonomy seeds, ownership metadata or indexes.
+        with database.connection() as c:
+            row = c.execute(
+                "SELECT to_regclass('public.knowledge_sources') AS sources, "
+                "to_regclass('public.knowledge_documents') AS documents, "
+                "to_regclass('public.knowledge_chunks') AS chunks, "
+                "to_regclass('public.knowledge_research_tasks') AS research_tasks"
+            ).fetchone()
+        if row and all(row.get(key) for key in ("sources", "documents", "chunks", "research_tasks")):
+            _SCHEMA_READY=url
+            return
+        raise KnowledgeMatrixError(
+            "The Clone-owned Matrix schema is not initialized; non-owner schema writes are blocked."
+        )
+    require_matrix_writer()
     database.initialize_once()
     with database.connection() as c:
         c.execute("SELECT pg_advisory_xact_lock(%s)",(_SCHEMA_KEY,))
@@ -98,6 +135,7 @@ def ensure_schema():
     _SCHEMA_READY=url
 
 def register_source(*,canonical_url,title,publisher=None,source_type="reference",authority_level="secondary",jurisdiction_code=None,version_label=None,license_status="link_only",review_status="pending",metadata=None):
+    require_matrix_writer()
     url=_url(canonical_url); title=_text(title,"title",500); publisher=_text(publisher,"publisher",240,False); version_label=_text(version_label or "unspecified","version_label",120)
     if authority_level not in {"primary","official_guidance","standards","secondary","community"}: raise KnowledgeMatrixError("Unsupported authority level.")
     if license_status not in {"link_only","approved_storage","public_domain","internal","restricted","unknown"}: raise KnowledgeMatrixError("Unsupported license status.")
@@ -113,6 +151,7 @@ RETURNING source_id::text AS source_id,review_status,license_status""",(sid,url,
     return dict(row)
 
 def ingest_document(source_id,content,*,title=None,language_code="en",metadata=None):
+    require_matrix_writer()
     try: source_id=str(uuid.UUID(str(source_id)))
     except (TypeError,ValueError,AttributeError): raise KnowledgeMatrixError("source_id must be a UUID.") from None
     if not isinstance(content,str) or len(content)>MAX_DOCUMENT_CHARS: raise KnowledgeMatrixError("Document content is invalid or too large.")
@@ -141,6 +180,7 @@ VALUES(%s::uuid,%s::uuid,%s,%s,%s,%s) ON CONFLICT(document_id,chunk_index) DO UP
     return {"document_id":did,"content_sha256":digest,"chunks_added":len(chunks)}
 
 def index_local_library():
+    require_matrix_writer()
     ensure_schema(); run_id=str(uuid.uuid4())
     out={"run_id":run_id,"documents_seen":0,"documents_added":0,"chunks_added":0,"errors":[]}
     with database.connection() as c:
@@ -203,6 +243,7 @@ ORDER BY CASE s.authority_level WHEN 'primary' THEN 1 WHEN 'official_guidance' T
     return ranked[:limit]
 
 def create_research_task(query,*,jurisdiction_code=None,requested_by="system",priority=50):
+    require_matrix_writer()
     query=_text(query,"query",2000); requested_by=_text(requested_by,"requested_by",160)
     if isinstance(priority,bool) or not isinstance(priority,int) or not 0<=priority<=100: raise KnowledgeMatrixError("priority must be between 0 and 100.")
     ensure_schema(); tid=str(uuid.uuid4())
@@ -212,6 +253,7 @@ def create_research_task(query,*,jurisdiction_code=None,requested_by="system",pr
     return dict(row)
 
 def create_or_get_research_task(query,*,jurisdiction_code=None,requested_by="system",priority=50):
+    require_matrix_writer()
     """Atomically reuse an active equivalent task or create exactly one new task.
 
     A transaction-scoped advisory lock serializes requests with the same normalized
