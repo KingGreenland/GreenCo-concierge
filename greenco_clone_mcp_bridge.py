@@ -131,7 +131,6 @@ def _tools():
          "annotations": {"readOnlyHint": True, "openWorldHint": False},
          "inputSchema": {"type": "object", "properties": {
              "document_key": {"type": "string", "enum": [
-                 "readme", "product_index", "program_reconciliation", "agent_platform_plan",
                  "clone_interface", "virtual_acceptance", "homepage", "writing_language_workflows", "human_language_foundations", "programming_language_foundations", "technical_writing_style_guide", "language_acceptance_tests"
              ]}
          }, "required": ["document_key"], "additionalProperties": False}},
@@ -292,10 +291,6 @@ def _call_tool(name, args):
         from pathlib import Path
         key = args.get("document_key")
         approved = {
-            "readme": "README.md",
-            "product_index": "MASTER_PRODUCT_INDEX.md",
-            "program_reconciliation": "MASTER_PROGRAM_RECONCILIATION.md",
-            "agent_platform_plan": "AGENT_PLATFORM_PLAN.md",
             "clone_interface": "docs/CLONE_CONCIERGE_INTERFACE.md",
             "virtual_acceptance": "docs/VIRTUAL_ACCEPTANCE_TEST_1.md",
             "homepage": "index.html",
