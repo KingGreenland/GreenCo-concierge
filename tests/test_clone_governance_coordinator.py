@@ -54,11 +54,13 @@ def test_reasoning_persistence_is_disabled_until_clone_database_is_verified(monk
 
 def test_reasoning_persistence_rejects_master_and_unknown_id(monkeypatch):
     monkeypatch.setenv("GREENCO_CLONE_REASONING_LOG_ENABLED", "true")
-    monkeypatch.setenv("RENDER_SERVICE_ID", coordinator.CLONE_SERVICE_ID)
+    monkeypatch.setenv("RENDER_SERVICE_ID", "")
+    monkeypatch.setenv("GREENCO_CLONE_INTERNAL_MODE", "true")
+    monkeypatch.setenv("GREENCO_CLONE_ID", coordinator.CLONE_SERVICE_ID)
     result = coordinator.persist_reasoning_summary(
         {"goal": "Test"},
         ai_id="greenco-master-control",
-        service_id=coordinator.CLONE_SERVICE_ID,
+        service_id=coordinator.greenco_runtime_identity.logical_service_id(),
     )
     assert result == {"recorded": False, "reason": "outside_clone_allowlist"}
 
@@ -71,7 +73,9 @@ def test_member_support_routes_to_clone_conversation_agent():
 
 def test_legacy_master_coordination_api_is_blocked_in_clone(monkeypatch):
     import concierge_coordination_ai as legacy
-    monkeypatch.setenv("RENDER_SERVICE_ID", coordinator.CLONE_SERVICE_ID)
+    monkeypatch.setenv("RENDER_SERVICE_ID", "")
+    monkeypatch.setenv("GREENCO_CLONE_INTERNAL_MODE", "true")
+    monkeypatch.setenv("GREENCO_CLONE_ID", coordinator.CLONE_SERVICE_ID)
     try:
         legacy.list_packages()
     except legacy.CoordinationError as exc:
