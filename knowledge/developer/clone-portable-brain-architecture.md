@@ -104,3 +104,12 @@ No migration, database write, deployment, paid infrastructure change or Master m
 The architecture is logically separated, but the physical split is not complete yet: the current `app.py` still serves both the Clone API and some website pages. The HTML assets are client surfaces and must not become the source of agent intelligence, Matrix state or operating authority. A later cutover can host the website separately and reconnect it through the documented Clone API. Until that separate-host test passes, the website/core split is an architectural contract, not a completed deployment change.
 
 Legacy Master-only modules remain in the shared source checkout for compatibility. They are not part of the active Clone agent roster; Clone reporting, coordination, work orders and Matrix ownership reject Master-bound identities and routes.
+
+
+## Operational gates and current readiness
+
+- The portability manifest enumerates the critical runtime files, language catalog, knowledge roots, website client assets, provider adapter and legacy compatibility modules. A full Git checkout is the canonical source package; copying only the website files is not a valid Clone export.
+- Clone database access is blocked until the Clone identity and `GREENCO_CLONE_MATRIX_ISOLATED=true` are both explicit. Matrix mutation additionally requires `GREENCO_MATRIX_OWNER=clone`. A configuration flag is an attestation, not independent proof of database isolation.
+- Before database isolation, the Clone's operating logs and agent progress use the internal JSONL ledger. The default is container-local. It is not called durable until a persistent mount is declared and a write/restart/read-back test is verified.
+- The English Language Volume 1 and multilingual language catalog are source files in the package. Matrix indexing, retrieval acceptance and individual agent acknowledgements remain pending; source presence is not evidence of successful indexing.
+- Model-assisted writing requires per-request provider-processing and model-cost approval. Browser-native speech remains optional and must retain typed input as a fallback.
