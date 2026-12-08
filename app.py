@@ -2446,6 +2446,7 @@ class Handler(BaseHTTPRequestHandler):
         if path in {
             "/api/clone-interface/internal-testing/run-offline",
             "/api/clone-interface/internal-testing/run-agent-tests",
+            "/api/clone-interface/internal-testing/run-protected-diagnostics",
         }:
             if not is_clone_deployment():
                 self.json_response(404, {"error": "Clone internal testing is unavailable on this service"})
@@ -2465,6 +2466,15 @@ class Handler(BaseHTTPRequestHandler):
                 return
             try:
                 _initialize_clone_agent_testers()
+                if path.endswith("/run-protected-diagnostics"):
+                    result = start_protected_clone_diagnostics_background()
+                    status_code = 200 if result and result.get("passed") is True else 503
+                    self.json_response(status_code, {
+                        "clone_id": "greenco-concierge-evolution-test",
+                        "master_included": False,
+                        "diagnostics": result,
+                    })
+                    return
                 if path.endswith("/run-agent-tests"):
                     reports = []
                     for ai_id, tester in sorted(CLONE_AGENT_TESTERS.items()):
@@ -5727,25 +5737,25 @@ def start_operational_log_audit_background():
 def start_protected_clone_diagnostics_background():
     """Run owner-approved, bounded read-only DB/network and loopback capacity checks."""
     if not is_clone_deployment():
-        return
+        return {"status": "blocked", "reason": "not_clone"}
     if os.environ.get("GREENCO_CLONE_INTERNAL_TEST_OWNER_APPROVED", "").strip().lower() != "true":
-        print("GREENCO_CLONE_PROTECTED_DIAGNOSTICS: " + json.dumps({
-            "status": "blocked", "reason": "owner_approval_flag_not_set",
-        }, sort_keys=True), flush=True)
-        return
+        blocked = {"status": "blocked", "reason": "owner_approval_flag_not_set"}
+        print("GREENCO_CLONE_PROTECTED_DIAGNOSTICS: " + json.dumps(blocked, sort_keys=True), flush=True)
+        return blocked
     try:
         service_id = os.environ.get("RENDER_SERVICE_ID", "").strip()
         database_report = internal_test_database.run_read_only_acceptance(
             owner_approved=True, service_id=service_id
         )
         parsed = urlparse(database.database_url()) if database.database_url() else None
-        if parsed and parsed.hostname and parsed.port:
+        if parsed and parsed.hostname:
+            database_port = parsed.port or 5432
             network_report = internal_test_network.probe_explicit_target(
-                parsed.hostname, parsed.port,
+                parsed.hostname, database_port,
                 owner_approved=True,
                 environment_verified=(service_id == internal_test_network.CLONE_SERVICE_ID),
                 allowed_targets={parsed.hostname},
-                allowed_ports={parsed.port},
+                allowed_ports={database_port},
                 timeout=1.0,
             )
         else:
@@ -5788,14 +5798,15 @@ def start_protected_clone_diagnostics_background():
             },
         )
         print("GREENCO_CLONE_PROTECTED_DIAGNOSTICS: " + json.dumps(report, sort_keys=True), flush=True)
+        return report
     except Exception as exc:
         operational_log.record_error(
             "greenco-concierge-evolution-test", "protected_diagnostics",
             exc, severity="error",
         )
-        print("GREENCO_CLONE_PROTECTED_DIAGNOSTICS: " + json.dumps({
-            "passed": False, "error_code": type(exc).__name__,
-        }, sort_keys=True), flush=True)
+        failed = {"passed": False, "error_code": type(exc).__name__}
+        print("GREENCO_CLONE_PROTECTED_DIAGNOSTICS: " + json.dumps(failed, sort_keys=True), flush=True)
+        return failed
 
 
 def start_knowledge_background_tasks():
