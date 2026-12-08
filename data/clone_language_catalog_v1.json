@@ -1,0 +1,390 @@
+{
+  "schema_version": "1.0",
+  "catalog_version": "greenco-clone-language-catalog/1.0.0",
+  "status": "draft_only_not_released",
+  "packages": [
+    {
+      "language_id": "en-us",
+      "version": "1.0.0",
+      "kind": "human",
+      "display_name": "English (United States) — Plain Language Baseline",
+      "rights_status": "internal",
+      "specification": {
+        "locale": "en-US",
+        "scope": "plain-language conversation, technical writing, business writing and operational records",
+        "rules": [
+          "Put the main point first",
+          "Use complete sentences and descriptive headings",
+          "Preserve names, numbers, dates, units, negation and source citations",
+          "Separate facts, assumptions, uncertainty and recommendations",
+          "Use accessible language and define acronyms"
+        ]
+      },
+      "examples": [
+        {
+          "input": "Summarize the test result for a non-technical reader.",
+          "expected": "A concise explanation of what was tested, what passed, what failed, and what remains unknown."
+        },
+        {
+          "input": "Prepare an agent handoff.",
+          "expected": "Task, completed work, evidence, blockers, next action and owner."
+        }
+      ],
+      "conformance_tests": [
+        {
+          "name": "plain_language_summary",
+          "expected": "contains_result_evidence_and_limitation"
+        },
+        {
+          "name": "meaning_preservation",
+          "expected": "preserves_numbers_names_negation_and_units"
+        },
+        {
+          "name": "memory_note",
+          "expected": "contains_conclusion_evidence_assumptions_and_next_step"
+        }
+      ],
+      "provenance": [
+        "GreenCo internal guide: knowledge/languages/human-language-foundations.md",
+        "GreenCo internal guide: knowledge/languages/technical-writing-style-guide.md"
+      ],
+      "compatibility": {
+        "localization": "en-US",
+        "requires_external_model_for_freeform_translation": false
+      }
+    },
+    {
+      "language_id": "python",
+      "version": "1.0.0",
+      "kind": "programming",
+      "display_name": "Python Language Reference Profile",
+      "rights_status": "internal",
+      "specification": {
+        "family": "general-purpose programming language",
+        "scope": [
+          "syntax",
+          "expressions",
+          "data structures",
+          "functions",
+          "modules",
+          "exceptions",
+          "typing",
+          "packaging",
+          "testing"
+        ],
+        "execution_policy": "restricted sandbox only",
+        "external_specification": "link_only"
+      },
+      "examples": [
+        {
+          "input": "def add(a, b): return a + b",
+          "expected": "Defines a function that returns the sum of two arguments."
+        }
+      ],
+      "conformance_tests": [
+        {
+          "name": "syntax_parse",
+          "expected": "valid_source_parses"
+        },
+        {
+          "name": "negative_syntax",
+          "expected": "invalid_source_rejected"
+        },
+        {
+          "name": "sandbox_limits",
+          "expected": "execution_has_time_memory_and_network_controls"
+        }
+      ],
+      "provenance": [
+        "GreenCo internal guide: knowledge/languages/programming-language-foundations.md",
+        "Official Python documentation pointer: https://docs.python.org/3/"
+      ],
+      "compatibility": {
+        "runtime": "Python 3; exact minor version supplied by target runtime"
+      }
+    },
+    {
+      "language_id": "javascript",
+      "version": "1.0.0",
+      "kind": "programming",
+      "display_name": "JavaScript / ECMAScript Reference Profile",
+      "rights_status": "internal",
+      "specification": {
+        "family": "general-purpose programming language",
+        "scope": [
+          "values",
+          "objects",
+          "functions",
+          "modules",
+          "promises",
+          "async-await",
+          "browser APIs",
+          "runtime compatibility"
+        ],
+        "external_specification": "link_only"
+      },
+      "examples": [
+        {
+          "input": "const total = values.reduce((sum, value) => sum + value, 0);",
+          "expected": "Computes the sum of the values in an array."
+        }
+      ],
+      "conformance_tests": [
+        {
+          "name": "syntax_parse",
+          "expected": "valid_source_parses_in_declared_runtime"
+        },
+        {
+          "name": "async_behavior",
+          "expected": "promise_and_async_contracts_are_tested"
+        },
+        {
+          "name": "browser_compatibility",
+          "expected": "browser_api_support_is_feature_detected"
+        }
+      ],
+      "provenance": [
+        "GreenCo internal guide: knowledge/languages/programming-language-foundations.md",
+        "Official ECMAScript specification pointer: https://www.ecma-international.org/publications-and-standards/standards/ecma-262/"
+      ],
+      "compatibility": {
+        "runtime": "ECMAScript implementation and target browser/runtime must be declared"
+      }
+    },
+    {
+      "language_id": "html",
+      "version": "1.0.0",
+      "kind": "markup",
+      "display_name": "HTML Semantic Markup Reference Profile",
+      "rights_status": "internal",
+      "specification": {
+        "family": "markup language",
+        "scope": [
+          "document structure",
+          "semantic elements",
+          "forms",
+          "accessibility",
+          "browser parsing"
+        ],
+        "external_specification": "link_only"
+      },
+      "examples": [
+        {
+          "input": "<main><h1>Project status</h1><p>Testing is in progress.</p></main>",
+          "expected": "A semantic main region with a heading and paragraph."
+        }
+      ],
+      "conformance_tests": [
+        {
+          "name": "document_validation",
+          "expected": "valid_structure_and_nesting"
+        },
+        {
+          "name": "accessibility",
+          "expected": "semantic_controls_and_labels_present"
+        },
+        {
+          "name": "safe_rendering",
+          "expected": "untrusted_text_is_not_inserted_as_executable_markup"
+        }
+      ],
+      "provenance": [
+        "GreenCo internal guide: knowledge/languages/programming-language-foundations.md",
+        "WHATWG HTML Living Standard pointer: https://html.spec.whatwg.org/multipage/"
+      ],
+      "compatibility": {
+        "standard": "WHATWG HTML Living Standard"
+      }
+    },
+    {
+      "language_id": "css",
+      "version": "1.0.0",
+      "kind": "markup",
+      "display_name": "CSS Presentation Reference Profile",
+      "rights_status": "internal",
+      "specification": {
+        "family": "stylesheet language",
+        "scope": [
+          "selectors",
+          "cascade",
+          "layout",
+          "responsive design",
+          "accessibility preferences"
+        ],
+        "external_specification": "link_only"
+      },
+      "examples": [
+        {
+          "input": ".notice { max-width: 60rem; line-height: 1.5; }",
+          "expected": "Limits notice width and improves line spacing."
+        }
+      ],
+      "conformance_tests": [
+        {
+          "name": "stylesheet_parse",
+          "expected": "valid_rules_parse"
+        },
+        {
+          "name": "responsive_layout",
+          "expected": "layout_adapts_to_viewport"
+        },
+        {
+          "name": "reduced_motion",
+          "expected": "motion_respects_user_preference"
+        }
+      ],
+      "provenance": [
+        "GreenCo internal guide: knowledge/languages/programming-language-foundations.md",
+        "W3C CSS Snapshot pointer: https://www.w3.org/TR/CSS/"
+      ],
+      "compatibility": {
+        "standard": "CSS standards track; browser support must be checked"
+      }
+    },
+    {
+      "language_id": "sql",
+      "version": "1.0.0",
+      "kind": "programming",
+      "display_name": "SQL / PostgreSQL Query Reference Profile",
+      "rights_status": "internal",
+      "specification": {
+        "family": "declarative query language",
+        "scope": [
+          "select",
+          "joins",
+          "constraints",
+          "transactions",
+          "indexes",
+          "query plans"
+        ],
+        "safety": [
+          "parameterized queries",
+          "least privilege",
+          "explicit transaction scope"
+        ],
+        "external_specification": "link_only"
+      },
+      "examples": [
+        {
+          "input": "SELECT name FROM projects WHERE status = $1;",
+          "expected": "Returns project names for a parameterized status value."
+        }
+      ],
+      "conformance_tests": [
+        {
+          "name": "parameter_binding",
+          "expected": "user_values_are_bound_not_concatenated"
+        },
+        {
+          "name": "transaction_safety",
+          "expected": "writes_are_transactional_and_authorized"
+        },
+        {
+          "name": "query_plan_review",
+          "expected": "performance_is_measured_with_explain"
+        }
+      ],
+      "provenance": [
+        "GreenCo internal guide: knowledge/languages/programming-language-foundations.md",
+        "PostgreSQL documentation pointer: https://www.postgresql.org/docs/current/"
+      ],
+      "compatibility": {
+        "dialect": "PostgreSQL; target major version must be declared"
+      }
+    },
+    {
+      "language_id": "json",
+      "version": "1.0.0",
+      "kind": "data",
+      "display_name": "JSON Data Interchange Reference Profile",
+      "rights_status": "internal",
+      "specification": {
+        "family": "data serialization format",
+        "scope": [
+          "objects",
+          "arrays",
+          "strings",
+          "numbers",
+          "booleans",
+          "null",
+          "escaping",
+          "schema validation"
+        ],
+        "external_specification": "link_only"
+      },
+      "examples": [
+        {
+          "input": "{\"status\":\"ready\",\"count\":3}",
+          "expected": "An object with a string status and numeric count."
+        }
+      ],
+      "conformance_tests": [
+        {
+          "name": "json_parse",
+          "expected": "valid_json_parses"
+        },
+        {
+          "name": "invalid_json",
+          "expected": "malformed_json_rejected"
+        },
+        {
+          "name": "schema_validation",
+          "expected": "required_fields_and_types_checked"
+        }
+      ],
+      "provenance": [
+        "GreenCo internal guide: knowledge/languages/programming-language-foundations.md",
+        "IETF RFC 8259 pointer: https://www.rfc-editor.org/rfc/rfc8259.html"
+      ],
+      "compatibility": {
+        "encoding": "UTF-8"
+      }
+    },
+    {
+      "language_id": "markdown",
+      "version": "1.0.0",
+      "kind": "markup",
+      "display_name": "Markdown Documentation Reference Profile",
+      "rights_status": "internal",
+      "specification": {
+        "family": "lightweight markup",
+        "scope": [
+          "headings",
+          "lists",
+          "tables",
+          "links",
+          "code fences",
+          "readable technical documents"
+        ],
+        "external_specification": "link_only"
+      },
+      "examples": [
+        {
+          "input": "# Result\\n\\n- Completed\\n- Evidence recorded",
+          "expected": "A heading followed by a two-item list."
+        }
+      ],
+      "conformance_tests": [
+        {
+          "name": "heading_hierarchy",
+          "expected": "headings_are_logically_nested"
+        },
+        {
+          "name": "link_integrity",
+          "expected": "links_have_descriptive_labels"
+        },
+        {
+          "name": "code_artifact_separation",
+          "expected": "source_code_is_separate_from_reasoning_notes"
+        }
+      ],
+      "provenance": [
+        "GreenCo internal guide: knowledge/languages/technical-writing-style-guide.md",
+        "GreenCo internal guide: knowledge/languages/programming-language-foundations.md"
+      ],
+      "compatibility": {
+        "dialect": "CommonMark-compatible Markdown; renderer behavior may vary"
+      }
+    }
+  ]
+}
