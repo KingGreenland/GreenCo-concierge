@@ -82,6 +82,7 @@ Implemented in the isolated candidate:
 - Clone-local append-only progress ledger with redaction, hash-chain verification and export.
 - Agent self-report hook into the local ledger.
 - Owner-protected HTTPS endpoint for progress summary, events, verification and export.
+- Read-only portability inventory module and owner-protected `/api/clone-interface/portability` endpoint; reports source/config gaps without returning secret values or claiming migration readiness.
 - In-program audit/migration control register.
 
 Not yet accepted:
