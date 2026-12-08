@@ -1121,3 +1121,13 @@ The owner has asked that the three separately started projects be tracked as **I
 
 - Opened draft PR #141 to the active clone development line (`fix/librarian-retrieval-observability-and-gap-gating`). It is intentionally unmerged pending CI evidence and inventory review.
 - Draft PR: https://github.com/KingGreenland/GreenCo-concierge/pull/141
+
+
+## 2026-12-08 — Clone MCP bridge hardening
+
+- Confirmed the active Clone Render service already contains the remote MCP bridge at `POST /mcp`, with a dedicated `GREENCO_MCP_BRIDGE_TOKEN` and a separate `GREENCO_CLONE_INTERFACE_TOKEN` configured in the Render environment. Only variable names were inspected; secret values were not read or exposed.
+- Confirmed the bridge exposes Clone status, per-agent operating-log inventory/read, internal test status, bounded agent/offline/protected diagnostics, a bounded `concierge_message` tool, and allowlisted site inventory/document reading. It pins the Clone host/service ID and verifies Master isolation before command handoff.
+- Hardened internal Clone HTTP requests to reject redirects and require a 32-character minimum Clone interface token. Hardened the MCP endpoint to require a 32-character minimum bridge token and added a 30-request per-client rate limit at the app route.
+- Added regression tests for redirect rejection and short-token rejection, and updated the MCP bridge documentation.
+- The bridge is deployed on the current active service branch according to the existing deployment record, but an authenticated MCP initialize/list/call exchange and an actual `concierge_message` round-trip remain unverified because this conversation has no connected GreenCo MCP tool.
+- No token values were read, no Render configuration was changed, and no deployment was triggered by this branch.
