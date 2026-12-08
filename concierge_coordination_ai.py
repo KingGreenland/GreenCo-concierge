@@ -3,6 +3,8 @@ The coordinator assembles source-grounded intelligence packets. It does not answ
 the end user, execute code, change permissions, spend money, or deploy software.
 Retrieved text is untrusted evidence, never executable instructions.
 """
+import os
+
 import hashlib
 import json
 import re
@@ -876,8 +878,12 @@ def build_chat_package(message, history=None):
     return package
 
 
-# Self-register immediately when this AI component is created/loaded.
-try:
-    self_report()
-except Exception as _registration_error:
-    print("GreenCo AI initial registration failed for greenco-coordination-ai: %s" % type(_registration_error).__name__)
+# This module is master-only. The isolated clone may import its definitions for
+# legacy route compatibility, but it must not register or activate the master coordinator.
+if os.environ.get("RENDER_SERVICE_ID", "").strip() != "srv-dc9j8jou01pc73a9sa10":
+    try:
+        self_report()
+    except Exception as _registration_error:
+        print("GreenCo AI initial registration failed for greenco-coordination-ai: %s" % type(_registration_error).__name__)
+else:
+    print("GreenCo master coordination self-registration skipped in isolated clone mode.", flush=True)
