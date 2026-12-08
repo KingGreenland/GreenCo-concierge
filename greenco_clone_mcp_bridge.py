@@ -53,8 +53,10 @@ def _request(path, method="GET", payload=None):
 def _tools():
     return [
         {"name": "clone_status", "description": "Read the isolated GreenCo clone status, capabilities, database verification state, and Master isolation flag.",
+         "annotations": {"readOnlyHint": True, "openWorldHint": False},
          "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False}},
         {"name": "concierge_message", "description": "Send a bounded development request to the cloned GreenCo Concierge and return its response. This does not authorize spending, production deployment, or Master routing.",
+         "annotations": {"readOnlyHint": False, "destructiveHint": False, "openWorldHint": False},
          "inputSchema": {"type": "object", "properties": {
              "message": {"type": "string", "minLength": 1, "maxLength": MAX_MESSAGE},
              "conversation": {"type": "array", "maxItems": 8, "items": {"type": "object",
@@ -63,6 +65,7 @@ def _tools():
                  "required": ["role", "content"], "additionalProperties": False}},
          }, "required": ["message"], "additionalProperties": False}},
         {"name": "site_inventory", "description": "Return a bounded inventory of the cloned repository's top-level structure and key architecture documents for ground-up site familiarization.",
+         "annotations": {"readOnlyHint": True, "openWorldHint": False},
          "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False}},
     ]
 
@@ -142,6 +145,7 @@ def handle(handler):
         if method == "initialize":
             result = {"protocolVersion": PROTOCOL_VERSION,
                       "capabilities": {"tools": {"listChanged": False}},
+                      "instructions": "Use this server only for the isolated GreenCo development clone. First call clone_status and verify master_concierge_connected=false. Use site_inventory to map the cloned website and its architecture documents. Use concierge_message for bounded development collaboration. Never route to the Master Concierge; spending and production deployment remain disabled.",
                       "serverInfo": {"name": "greenco-clone-concierge", "version": "1.0.0"}}
         elif method == "notifications/initialized":
             handler.json_response(202, {})
