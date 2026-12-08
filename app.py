@@ -1331,7 +1331,10 @@ class Handler(BaseHTTPRequestHandler):
                     self.respond(200, "application/x-ndjson", payload, no_store=True)
                     return
                 if mode == "verify":
-                    self.json_response(200, greenco_internal_progress.verify_ledger(limit=1000))
+                    self.json_response(200, {
+                        "verification": greenco_internal_progress.verify_ledger(limit=1000),
+                        "storage": greenco_internal_progress.storage_status(),
+                    })
                     return
                 if mode == "events":
                     component_id = (query.get("component_id") or [""])[0].strip() or None
@@ -1346,6 +1349,7 @@ class Handler(BaseHTTPRequestHandler):
                     self.json_response(200, {
                         "clone_id": "greenco-concierge-evolution-test",
                         "master_included": False,
+                        "storage": greenco_internal_progress.storage_status(),
                         "events": greenco_internal_progress.read_events(component_id=component_id, limit=limit),
                     })
                     return
@@ -1361,6 +1365,7 @@ class Handler(BaseHTTPRequestHandler):
                     "event_count_in_recent_window": len(events),
                     "components": component_ids,
                     "verification": greenco_internal_progress.verify_ledger(limit=1000),
+                    "storage": greenco_internal_progress.storage_status(),
                     "export_endpoint": "/api/clone-interface/internal-progress?mode=export",
                 })
             except Exception as exc:
