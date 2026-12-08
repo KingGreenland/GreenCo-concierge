@@ -259,5 +259,35 @@ class CloneMCPBridgeTests(unittest.TestCase):
         self.assertIn("Translation safeguards", result["structuredContent"]["content"])
 
 
+
+    def test_clone_matrix_status_verifies_owner_record_and_clone_identity(self):
+        payload = {
+            "clone_id": bridge.CLONE_ID,
+            "service_id": bridge.CLONE_SERVICE_ID,
+            "master_concierge_connected": False,
+            "owner_verified": True,
+            "matrix": {"ownership": {
+                "owner_service_id": bridge.CLONE_SERVICE_ID,
+                "owner_id": bridge.CLONE_ID,
+                "owner_label": "GreenCo Clone Concierge",
+            }},
+        }
+        with patch.object(bridge, "_request", side_effect=[GOOD_STATUS, payload]) as request:
+            result = bridge._call_tool("clone_matrix_status", {})
+        self.assertTrue(result["structuredContent"]["owner_verified"])
+        self.assertEqual(request.call_args_list[1].args[0], "/api/clone-interface/matrix/status")
+
+    def test_clone_matrix_status_rejects_unverified_owner(self):
+        payload = {
+            "clone_id": bridge.CLONE_ID,
+            "service_id": bridge.CLONE_SERVICE_ID,
+            "master_concierge_connected": False,
+            "owner_verified": False,
+            "matrix": {"ownership": {"owner_service_id": "srv-master", "owner_id": "greenco-master-control"}},
+        }
+        with patch.object(bridge, "_request", side_effect=[GOOD_STATUS, payload]):
+            with self.assertRaisesRegex(RuntimeError, "not yet verified"):
+                bridge._call_tool("clone_matrix_status", {})
+
 if __name__ == "__main__":
     unittest.main()
