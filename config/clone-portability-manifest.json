@@ -159,13 +159,18 @@
   "deployment_adapters": [
     "render.yaml"
   ],
-  "master_excluded_components": [
+  "legacy_master_code_present_in_repository": true,
+  "master_runtime_components_disabled": [
+    "greenco-master-control",
+    "greenco-coordination-ai",
+    "Master service and database identity",
+    "Master-bound reporting, presence and remote coordinator routes"
+  ],
+  "legacy_master_compatibility_modules": [
     "greenco_master_control.py",
     "concierge_coordination_ai.py",
     "component_autoconnect.py",
     "coordinator_governance.py",
-    "coordinator_auto_start.py",
-    "greenco-master-control",
-    "greenco-coordination-ai"
+    "coordinator_auto_start.py"
   ]
 }
