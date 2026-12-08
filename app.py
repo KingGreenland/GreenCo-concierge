@@ -546,7 +546,7 @@ def register_runtime_ai_status():
                 )
         service_name = os.environ.get("RENDER_SERVICE_NAME", "").strip()
         service_id = os.environ.get("RENDER_SERVICE_ID", "").strip()
-        is_test_deployment = service_name == "greenco-concierge-evolution-test" or service_id == "srv-dc9j8jou01pc73a9sa10"
+        is_test_deployment = service_name == "greenco-concierge-evolution-test" or greenco_runtime_identity.is_clone_runtime()
         if is_test_deployment:
             greenco_ai_registry.report_self_status("greenco-concierge-evolution-test", {
                 "operational_state": "idle",
@@ -1099,7 +1099,7 @@ class Handler(BaseHTTPRequestHandler):
                     "status": "connected",
                     "concierge": {
                         "id": "greenco-concierge-evolution-test",
-                        "service_id": "srv-dc9j8jou01pc73a9sa10",
+                        "service_id": greenco_runtime_identity.logical_service_id(),
                         "url": "https://greenco-concierge-evolution-test.onrender.com",
                         "role": "isolated development clone",
                     },
@@ -6165,7 +6165,7 @@ if __name__ == "__main__":
                 )
         except Exception as _presence_error:
             print("Master Concierge presence startup deferred: " + type(_presence_error).__name__, flush=True)
-        if os.environ.get("RENDER_SERVICE_ID", "").strip() == "srv-dc9j8jou01pc73a9sa10":
+        if greenco_runtime_identity.is_clone_runtime():
             threading.Thread(target=start_knowledge_background_tasks,
                              name="greenco-knowledge-bootstrap", daemon=True).start()
             if os.environ.get("GREENCO_KNOWLEDGE_RESEARCH_WORKER_ENABLED", "").strip().lower() == "true":
