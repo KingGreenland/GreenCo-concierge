@@ -18,7 +18,9 @@
           "Preserve names, numbers, dates, units, negation and source citations",
           "Separate facts, assumptions, uncertainty and recommendations",
           "Use accessible language and define acronyms"
-        ]
+        ],
+        "status": "draft_profile_native_speaker_review_required",
+        "translation_policy": "English baseline profile; no translation engine is implied. High-impact localization still requires qualified review."
       },
       "examples": [
         {
@@ -50,7 +52,8 @@
       ],
       "compatibility": {
         "localization": "en-US",
-        "requires_external_model_for_freeform_translation": false
+        "requires_external_model_for_freeform_translation": false,
+        "native_speaker_review_required": true
       }
     },
     {
