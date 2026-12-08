@@ -86,6 +86,16 @@ def language_context_for(agent_id: str, language_id: str = "en-us",
     )
 
 
+def english_reference_for(agent_id: str, section_title: str | None = None,
+                          *, max_chars: int = 4000) -> dict:
+    """Read a bounded English-volume section for an allow-listed Clone agent."""
+    capabilities_for(agent_id)
+    import greenco_language_intelligence
+    return greenco_language_intelligence.read_english_volume_section(
+        section_title, max_chars=max_chars
+    )
+
+
 def format_operating_note(agent_id: str, *, outcome: str, evidence: str,
                           next_step: str, status: str = "in_progress") -> str:
     """Create a concise readable operating-log entry."""
