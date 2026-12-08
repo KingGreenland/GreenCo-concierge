@@ -1121,3 +1121,14 @@ The owner has asked that the three separately started projects be tracked as **I
 
 - Opened draft PR #141 to the active clone development line (`fix/librarian-retrieval-observability-and-gap-gating`). It is intentionally unmerged pending CI evidence and inventory review.
 - Draft PR: https://github.com/KingGreenland/GreenCo-concierge/pull/141
+
+
+### 2026-12-08 — Structured Clone command gateway integrated without replacing existing interface
+
+- Created branch `feature/clone-command-allowlist-integration-2026-12-08` from the active evolution-test branch `fix/librarian-retrieval-observability-and-gap-gating`, rather than merging the older conflicting PR #147 app snapshot.
+- Added `clone_command_interface.py` with fixed Clone service identity, bearer-token authorization, no Master/fallback target, six allowlisted commands, Clone roster filtering, Clone-only agent report/log allowlists, hash-chained operating-log retrieval and verification, read-only runtime inspection, and approval-gated work-order intake.
+- Integrated new `GET /api/clone-interface/command-status` and `POST /api/clone-interface/commands` routes into the current app while preserving the existing `/api/clone-interface/status`, `/api/clone-interface/command`, `/api/clone-interface/operating-logs`, and internal-testing routes. The existing Clone widget/client is not replaced.
+- Added `greenco_clone_command_client.py`, tests for service identity, Master exclusion, hash-chain retrieval, request allowlists, and approval boundaries, plus `docs/clone-command-allowlist.md`.
+- Reused the same Clone operating-log ID allowlist for the app and command gateway so the two surfaces do not drift.
+- Added this integration branch to the push regression workflow. CI and live Clone round-trip are still pending; no claim of test success or deployment is made.
+- No Render environment variable, secret, database schema, live Matrix data, production service, or paid resource was changed.
