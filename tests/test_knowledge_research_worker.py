@@ -32,6 +32,7 @@ class ResearchWorkerTests(unittest.TestCase):
             "GREENCO_CLONE_INTERNAL_MODE": "true",
             "GREENCO_CLONE_ID": worker.matrix.greenco_runtime_identity.CLONE_CONCIERGE_ID,
             "GREENCO_MATRIX_OWNER": "clone",
+            "GREENCO_CLONE_MATRIX_ISOLATED": "true",
         })
         self.owner_env.start()
         self.addCleanup(self.owner_env.stop)
