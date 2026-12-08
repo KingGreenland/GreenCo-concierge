@@ -1,0 +1,83 @@
+openapi: 3.1.0
+info:
+  title: GreenCo Clone Concierge Interface
+  version: 1.0.0
+  description: >
+    Isolated interface for greenco-concierge-evolution-test. This API never
+    routes to the Master Concierge. Non-browser clients must use the
+    GREENCO_CLONE_INTERFACE_TOKEN bearer credential.
+servers:
+  - url: https://greenco-concierge-evolution-test.onrender.com
+paths:
+  /api/clone-interface/status:
+    get:
+      operationId: getCloneConciergeStatus
+      summary: Check isolated clone status
+      responses:
+        "200":
+          description: Clone status and isolation boundary
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  interface_id:
+                    type: string
+                    const: greenco-clone-interface.v1
+                  status:
+                    type: string
+                    enum: [connected, starting]
+                  master_concierge_connected:
+                    type: boolean
+                    const: false
+        "503":
+          description: Clone runtime is starting or unavailable
+  /api/clone-interface/command:
+    post:
+      operationId: sendCloneConciergeCommand
+      summary: Send a bounded message to the isolated clone
+      security:
+        - cloneBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [message]
+              properties:
+                message:
+                  type: string
+                  minLength: 1
+                  maxLength: 1200
+                conversation:
+                  type: array
+                  maxItems: 8
+                  items:
+                    type: object
+                    required: [role, content]
+                    properties:
+                      role:
+                        type: string
+                        enum: [user, assistant]
+                      content:
+                        type: string
+                        maxLength: 500
+                current_path:
+                  type: string
+                  maxLength: 300
+      responses:
+        "200":
+          description: Clone response with identity proof
+        "400":
+          description: Invalid request
+        "401":
+          description: Bearer token required
+        "503":
+          description: Clone runtime unavailable
+components:
+  securitySchemes:
+    cloneBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: GreenCo clone interface token
