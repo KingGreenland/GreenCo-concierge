@@ -184,6 +184,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 import database
+import greenco_agent_communication
 import greenco_operational_log as operational_log
 import component_autoconnect
 import email_validation
@@ -725,6 +726,16 @@ def decorate_clone_interface_result(result):
             "service_id": "srv-dc9j8jou01pc73a9sa10",
             "master_concierge_connected": False,
         }
+        result["writing_language"] = {
+            "version": greenco_agent_communication.VERSION,
+            "scope": "clone_owned_agents_only",
+            "agent_count": len(greenco_agent_communication.CLONE_AGENT_IDS),
+            "default_communication": "plain_language",
+            "capabilities": sorted(greenco_agent_communication.CAPABILITIES),
+            "memory_note_policy": "decision_summaries_evidence_assumptions_and_next_steps",
+            "private_chain_of_thought_storage": False,
+            "durable_matrix_persistence": False,
+        }
     return result
 
 def run_clone_interface_smoke_test():
@@ -1117,6 +1128,11 @@ class Handler(BaseHTTPRequestHandler):
                         "conversation_router": True,
                         "bounded_intent_routing": True,
                         "program_plan_handoff": True,
+                        "writing_and_language": "source_enabled_not_runtime_verified",
+                        "writing_language_agent_count": len(greenco_agent_communication.CLONE_AGENT_IDS),
+                        "speech_input": "optional_browser_native_with_typed_fallback",
+                        "speech_output": "optional_browser_native_with_text_fallback",
+                        "durable_language_rollout": False,
                         "model_backed_autonomous_reasoning": False,
                         "unattended_external_actions": False,
                     },
@@ -1130,6 +1146,23 @@ class Handler(BaseHTTPRequestHandler):
                 })
             except Exception:
                 self.json_response(503, {"error": "Clone interface status is temporarily unavailable"})
+            return
+        if path == "/api/clone-interface/communication/capabilities":
+            if not is_clone_deployment():
+                self.json_response(404, {"error": "Clone communication capabilities are unavailable on this service"})
+                return
+            self.json_response(200, {
+                "version": greenco_agent_communication.VERSION,
+                "scope": "clone_owned_agents_only",
+                "default_communication": "plain_language",
+                "capabilities": sorted(greenco_agent_communication.CAPABILITIES),
+                "agents": [
+                    greenco_agent_communication.capabilities_for(agent_id)
+                    for agent_id in sorted(greenco_agent_communication.CLONE_AGENT_IDS)
+                ],
+                "durable_matrix_persistence": False,
+                "runtime_validation": "pending_deployment_and_per_agent_acceptance",
+            })
             return
         if path == "/api/clone-interface/operating-logs":
             if not is_clone_deployment():
