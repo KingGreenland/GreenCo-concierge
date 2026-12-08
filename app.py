@@ -3423,7 +3423,7 @@ class Handler(BaseHTTPRequestHandler):
                 }
                 if not is_clone_deployment() and control.get("status") not in {"degraded", "not_run"}:
                     try:
-                        package_id = control.get("package_id"
+                        package_id = control.get("package_id")
                         if package_id:
                             coordinator_assignment = concierge_coordination_ai.route_workload(
                                 "member_support", member_id=None, workload_id=package_id
