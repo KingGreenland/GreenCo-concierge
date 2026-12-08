@@ -39,7 +39,11 @@ class InternalProgressLedgerTests(unittest.TestCase):
                 progress.record_event("greenco-master-control", "agent.self_reported")
 
     def test_container_local_storage_is_not_reported_as_migration_durable(self):
-        result = progress.record_event("greenco-librarian-clone", "task.started")
+        with patch.dict(os.environ, {
+            "GREENCO_STORAGE_PERSISTENT": "false",
+            "GREENCO_STORAGE_PERSISTENCE_VERIFIED": "false",
+        }):
+            result = progress.record_event("greenco-librarian-clone", "task.started")
         self.assertTrue(result["recorded"])
         self.assertFalse(result["durable"])
         self.assertEqual(result["storage_scope"], "container_local")
