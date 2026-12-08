@@ -465,6 +465,8 @@ def register_runtime_ai_status():
             ).start()
         if is_test_deployment:
             greenco_ai_registry.ensure_schema()
+            tester_init = _initialize_clone_agent_testers()
+            print("Clone agent test-access initialization: " + json.dumps(tester_init, sort_keys=True), flush=True)
         else:
             greenco_ai_registry.register_core_components()
         component_modules = (
