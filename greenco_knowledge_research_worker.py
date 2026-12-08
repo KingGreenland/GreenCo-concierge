@@ -123,7 +123,11 @@ def run_once() -> dict:
 
 
 def worker_loop() -> None:
-    """Run only when explicitly enabled on the isolated test service."""
+    """Run only when the portable Clone owns an isolated Matrix."""
+    if not matrix.is_matrix_owner_runtime():
+        return
+    if os.environ.get("GREENCO_CLONE_MATRIX_ISOLATED", "").strip().lower() != "true":
+        return
     while not _worker_stop.is_set():
         try:
             result = process_one_task()
@@ -135,8 +139,8 @@ def worker_loop() -> None:
 
 
 def start() -> dict:
-    if os.environ.get("RENDER_SERVICE_ID", "").strip() != "srv-dc9j8jou01pc73a9sa10":
-        return {"started": False, "reason": "isolated_clone_only"}
+    if not matrix.is_matrix_owner_runtime():
+        return {"started": False, "reason": "clone_matrix_owner_not_verified"}
     if os.environ.get("GREENCO_KNOWLEDGE_RESEARCH_WORKER_ENABLED", "").strip().lower() != "true":
         return {"started": False, "reason": "feature_flag_disabled"}
     if os.environ.get("GREENCO_CLONE_MATRIX_ISOLATED", "").strip().lower() != "true":
