@@ -579,5 +579,22 @@ class CoordinatorWorkerTests(unittest.TestCase):
                     )
             self.assertEqual(enqueue.call_args.args[0]["service_scope"], "clone")
 
+    def test_clone_work_order_database_is_blocked_until_isolation_is_verified(self):
+        import coordinator_work_orders
+        with patch.dict(os.environ, {
+            "RENDER_SERVICE_ID": "",
+            "GREENCO_CLONE_INTERNAL_MODE": "true",
+            "GREENCO_CLONE_ID": "greenco-concierge-evolution-test",
+            "GREENCO_CLONE_MATRIX_ISOLATED": "false",
+        }):
+            with patch("coordinator_work_orders.database.initialize_once") as initialize, \
+                 patch("coordinator_work_orders.database.connection") as connection:
+                with self.assertRaises(WorkOrderError):
+                    coordinator_work_orders.initialize()
+                with self.assertRaises(WorkOrderError):
+                    PostgresWorkOrderStore()
+                initialize.assert_not_called()
+                connection.assert_not_called()
+
 if __name__ == "__main__":
     unittest.main()
