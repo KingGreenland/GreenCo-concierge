@@ -63,3 +63,21 @@ The bridge exposes three clone-only tools for oversight:
 The two run tools are bounded, offline-only operations. They do not perform network scans, database probes, project-code execution, deployment, publication, or production mutation. They write test results to the relevant clone operating-log streams. All three endpoints require HTTPS plus the clone bearer token, verify clone mode, and explicitly exclude the Master Concierge.
 
 The additional `run_clone_protected_diagnostics` tool is separately owner-gated. It performs only two read-only PostgreSQL SELECT statements against the clone database, one TCP connection to the exact private host/port parsed from the clone's DATABASE_URL (no payload), and five loopback GET requests to the clone's `/health` endpoint. It refuses to run unless the clone-specific owner-approval environment flag is enabled. It performs no DDL/DML, network scanning, public-IP connection, project-code execution, or production access.
+
+
+## ChatGPT connection requirements (checked 2026-12-08)
+
+OpenAI's current Help Center states that custom MCP server connections with full tool support are available on ChatGPT Business and Enterprise/Edu. Pro can connect custom MCP servers with read/fetch permissions only; Free does not currently support custom MCP server connections. Custom MCP setup is web-only, not mobile.
+
+For an eligible account/workspace:
+
+1. Open ChatGPT on the web.
+2. Open Plugins and choose the plus button, then **Add custom MCP server** (the legacy workspace flow may instead be under Settings/Workspace settings → Apps → Create).
+3. Name the app and enter `https://greenco-concierge-evolution-test.onrender.com/mcp` as the public HTTPS endpoint.
+4. Configure authentication so the request sends `Authorization: Bearer <GREENCO_MCP_BRIDGE_TOKEN>`. The bridge expects this dedicated MCP token; do not use or expose the internal `GREENCO_CLONE_INTERFACE_TOKEN`, which remains server-side in Render.
+5. Review the discovered tool list and risk warning. Enable only the tools you intend to use.
+6. Test in a new web conversation by selecting or @-mentioning the app. First call `clone_status`; confirm the clone ID and `master_concierge_connected=false` before calling `concierge_message`.
+
+If the available ChatGPT connection flow cannot send the required Bearer header, do not disable authentication. Update the bridge to a supported auth flow first. Never paste either token into a conversation, issue, source file, or log.
+
+Official guidance: https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt
