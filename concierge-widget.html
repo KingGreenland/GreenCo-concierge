@@ -32,7 +32,9 @@ checkCloneConnection().then(connected=>{if(!connected){const retry=setInterval(a
 const speechStatus=document.getElementById("speech-status"),micButton=document.getElementById("mic"),speakButton=document.getElementById("speak"),stopSpeechButton=document.getElementById("stop-speech");
 let speechRecognition=null,speechEnabled=false,listening=false;
 const SpeechRecognitionApi=window.SpeechRecognition||window.webkitSpeechRecognition;
+const speechOutputAvailable=!!(window.speechSynthesis&&window.SpeechSynthesisUtterance);
 if(!SpeechRecognitionApi){micButton.disabled=true;micButton.title="Speech recognition is not available in this browser. You can still type normally.";speechStatus.textContent="Voice input is not supported in this browser. Typed messages remain available.";}
+if(!speechOutputAvailable){speakButton.disabled=true;stopSpeechButton.disabled=true;speakButton.title="Spoken replies are not supported in this browser. Written replies remain available.";if(SpeechRecognitionApi)speechStatus.textContent="Spoken replies are not supported here. Written replies remain available.";}
 micButton.addEventListener("click",()=>{
  if(!SpeechRecognitionApi)return;
  if(listening){try{speechRecognition.stop();}catch(_){}return;}
