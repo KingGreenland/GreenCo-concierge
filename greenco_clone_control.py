@@ -7,6 +7,8 @@ permissions, execute code, spend money, deploy, or call the Master Concierge.
 from __future__ import annotations
 
 import os
+import json
+import hashlib
 from typing import Any
 
 VERSION = "greenco-clone-control/0.2.0"
@@ -96,6 +98,113 @@ def coordinate_chat(message: str, conversation: Any = None, response: dict | Non
         "human_owner_retains_final_authority": True,
         "actions": [],
         "next_stage": "verify_clone_scoped_worker_before_assignment_dispatch",
+    }
+
+
+
+def coordinate_request(payload: dict, *, persist: bool = True) -> dict:
+    """Create a clone-owned, advisory-only discrepancy assessment."""
+    if not isinstance(payload, dict):
+        raise ValueError("A structured coordination request is required.")
+    items = payload.get("items")
+    if not isinstance(items, list) or not 1 <= len(items) <= 50:
+        raise ValueError("items must contain between 1 and 50 discrepancy records.")
+    objective = payload.get("objective") or "Review the submitted discrepancy evidence."
+    if not isinstance(objective, str) or not objective.strip() or len(objective.strip()) > 1000:
+        raise ValueError("objective must be non-empty text of at most 1,000 characters.")
+    priority = payload.get("priority", 70)
+    if isinstance(priority, bool) or not isinstance(priority, int) or not 0 <= priority <= 100:
+        raise ValueError("priority must be an integer from 0 to 100.")
+
+    import concierge_evolution_coordinator
+    assessment = concierge_evolution_coordinator.assess_discrepancies({"items": items})
+    if not persist:
+        return {
+            "status": "assessed",
+            "package": assessment,
+            "persisted": False,
+            "owner_identity": OWNER_AI_ID,
+            "authority_granted": False,
+        }
+
+    import coordinator_work_orders
+    fingerprint = hashlib.sha256(
+        json.dumps(items, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
+    order = coordinator_work_orders.enqueue_work_order(
+        source="administrator",
+        domain="operations",
+        objective="Clone Control discrepancy assessment: " + objective.strip()[:400],
+        priority=priority,
+        idempotency_key="clone-control-assessment:v1:" + fingerprint,
+        required_capabilities=["clone_coordination", "owner_authority_boundaries"],
+        payload={"operation": "clone_discrepancy_assessment", "items": items},
+        requires_approval=False,
+    )
+    return {
+        "status": order.get("status", "queued"),
+        "package": assessment,
+        "persisted": True,
+        "work_order": order,
+        "owner_identity": OWNER_AI_ID,
+        "authority_granted": False,
+        "execution_performed": False,
+    }
+
+
+def submit_work_order(payload: dict) -> dict:
+    """Submit an allow-listed, clone-scoped work order; all owner submissions require approval."""
+    if not isinstance(payload, dict):
+        raise ValueError("A structured work-order object is required.")
+    domain = payload.get("domain")
+    objective = payload.get("objective")
+    if not isinstance(domain, str) or not domain.strip():
+        raise ValueError("domain is required.")
+    if not isinstance(objective, str) or not objective.strip() or len(objective.strip()) > 1800:
+        raise ValueError("objective must be non-empty text of at most 1,800 characters.")
+    job_payload = payload.get("payload", {})
+    if not isinstance(job_payload, dict):
+        raise ValueError("payload must be a JSON object.")
+    priority = payload.get("priority", 60)
+    if isinstance(priority, bool) or not isinstance(priority, int) or not 0 <= priority <= 100:
+        raise ValueError("priority must be an integer from 0 to 100.")
+
+    import coordinator_work_orders
+    capabilities = coordinator_work_orders.capability_report()
+    available_domains = capabilities.get("configured_adapter_domains", [])
+    if domain not in available_domains:
+        raise ValueError("No verified clone worker adapter is configured for that domain.")
+    required = capabilities.get("adapter_capabilities", {}).get(domain, [])
+    if not required:
+        raise ValueError("The selected clone worker adapter has no declared capabilities.")
+    idempotency_key = payload.get("idempotency_key")
+    if idempotency_key is not None and (
+        not isinstance(idempotency_key, str) or not idempotency_key.strip() or len(idempotency_key) > 180
+    ):
+        raise ValueError("idempotency_key must be non-empty text of at most 180 characters.")
+    if idempotency_key is None:
+        material = json.dumps(
+            {"domain": domain, "objective": objective.strip(), "payload": job_payload},
+            ensure_ascii=False, sort_keys=True, separators=(",", ":"),
+        )
+        idempotency_key = "clone-owner-work-order:v1:" + hashlib.sha256(material.encode("utf-8")).hexdigest()
+    order = coordinator_work_orders.enqueue_work_order(
+        source="administrator",
+        domain=domain,
+        objective=objective.strip(),
+        priority=priority,
+        payload=job_payload,
+        idempotency_key=idempotency_key,
+        required_capabilities=required,
+        requires_approval=True,
+    )
+    return {
+        "work_order": order,
+        "durably_queued": True,
+        "service_scope": coordinator_work_orders.current_service_scope(),
+        "requires_approval": True,
+        "execution_performed": False,
+        "owner_identity": OWNER_AI_ID,
     }
 
 
