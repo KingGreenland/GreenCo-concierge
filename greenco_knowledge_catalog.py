@@ -285,8 +285,19 @@ def retire_category(slug: str, *, approved_by: str, approval_ref: str,
         raise ValueError("An approving owner identity is required.")
     if not isinstance(approval_ref, str) or not approval_ref.strip() or len(approval_ref) > 200:
         raise ValueError("An owner approval reference is required.")
+    try:
+        approval_ref = str(uuid.UUID(approval_ref))
+    except (ValueError, TypeError, AttributeError):
+        raise ValueError("A valid approved work-order UUID is required.")
     ensure_schema()
     with database.connection() as conn:
+        approval = conn.execute(
+            "SELECT approval_id FROM concierge_work_order_approval_audit "
+            "WHERE work_order_id=%s::uuid AND approved_by=%s AND action='approved' LIMIT 1",
+            (approval_ref, approved_by.strip()),
+        ).fetchone()
+        if not approval:
+            raise PermissionError("Section retirement requires a matching approved work-order audit record.")
         nodes = conn.execute(
             "SELECT node_id::text AS node_id,node_type,title,status FROM knowledge_catalog_nodes "
             "WHERE slug=%s AND status <> 'retired' ORDER BY created_at LIMIT 2",
@@ -548,7 +559,7 @@ def handle_operation(job: dict) -> dict:
     elif op == "retire_category":
         result = retire_category(payload.get("slug", ""),
                                  approved_by=payload.get("approved_by", ""),
-                                 approval_ref=payload.get("approval_ref", ""),
+                                 approval_ref=job.get("work_order_id", ""),
                                  requested_by=payload.get("requested_by", "coordinator"))
     elif op == "classify_document":
         result = classify_document(payload.get("document_id", ""), payload.get("text", ""),
