@@ -101,7 +101,8 @@ These are real repository work packages discovered while reconstructing the user
 
 | PR / issue | Work package | Current disposition |
 |---|---|---|
-| #157 | Bound disposable PostgreSQL acceptance workflow runtimes | Open, ready for validation; 25/35-minute job limits, per-step timeouts, and per-branch concurrency added. Existing 13-hour runs remain in progress. |\n| #154 | Harden the deployed Clone MCP bridge: redirect rejection, token minimum, rate limit, JSON-RPC protocol tests | Open, ready for validation; exact-head CI pending; authenticated live MCP handshake still blocked. |
+| #157 | Bound disposable PostgreSQL acceptance workflow runtimes | Open, ready for validation; 25/35-minute job limits, per-step timeouts, and per-branch concurrency added. Existing 13-hour runs remain in progress. |
+| #154 | Harden the deployed Clone MCP bridge: redirect rejection, token minimum, rate limit, JSON-RPC protocol tests | Open, ready for validation; exact-head CI pending; authenticated live MCP handshake still blocked. |
 | #153 | ChatGPT custom MCP connector acceptance for the existing Clone bridge | Open issue; blocked by account capability and authenticated client handshake. Free cannot connect custom MCP; Pro is read/fetch only. |
 | #152 | Investigate seven pending self-report items after the 13/13 log-chain audit | Open issue; preserve all queue items and do not retry/clear until queue owner and database target are proven. |
 | #155 | Activate Clone knowledge research worker and process 21 queued tasks | Open issue; no worker service exists, external ingestion disabled, and any paid resource requires explicit approval after database/source gates. |
