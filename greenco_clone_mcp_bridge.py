@@ -8,7 +8,7 @@ import os
 import time
 import uuid
 import hmac
-from urllib.request import Request, urlopen
+from urllib.request import Request, HTTPRedirectHandler, build_opener
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 
@@ -17,6 +17,11 @@ CLONE_SERVICE_ID = "srv-dc9j8jou01pc73a9sa10"
 CLONE_BASE = "https://greenco-concierge-evolution-test.onrender.com"
 PROTOCOL_VERSION = "2025-03-26"
 MAX_MESSAGE = 1200
+
+
+class _NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise RuntimeError("MCP bridge rejected an HTTP redirect; Clone host identity must remain fixed.")
 CLONE_LOG_IDS = (
     "greenco-concierge-evolution-test",
     "greenco-program-evolution-ai",
@@ -52,8 +57,8 @@ def _json_result(value):
 
 def _request(path, method="GET", payload=None):
     token = os.environ.get("GREENCO_CLONE_INTERFACE_TOKEN", "").strip()
-    if not token:
-        raise RuntimeError("Clone interface token is not configured")
+    if len(token) < 32:
+        raise RuntimeError("Clone interface token is missing or shorter than 32 characters")
     body = None if payload is None else json.dumps(payload).encode("utf-8")
     req = Request(CLONE_BASE + path, data=body, method=method, headers={
         "Authorization": "Bearer " + token,
@@ -61,7 +66,7 @@ def _request(path, method="GET", payload=None):
         "Accept": "application/json",
         "User-Agent": "GreenCo-Clone-MCP/1.0",
     })
-    with urlopen(req, timeout=18) as response:
+    with build_opener(_NoRedirect).open(req, timeout=18) as response:
         raw = response.read(128001)
         if len(raw) > 128000:
             raise RuntimeError("Clone response exceeded the bridge limit")
@@ -244,7 +249,7 @@ def handle(handler):
     request_id = uuid.uuid4().hex
     supplied = handler.headers.get("Authorization", "")
     expected = os.environ.get("GREENCO_MCP_BRIDGE_TOKEN", "").strip()
-    if not expected or not supplied.startswith("Bearer ") or not hmac.compare_digest(supplied[7:], expected):
+    if len(expected) < 32 or not supplied.startswith("Bearer ") or not hmac.compare_digest(supplied[7:], expected):
         handler.json_response(401, {"error": "MCP bridge authentication required"})
         _audit("http_auth", "rejected", request_id)
         return
