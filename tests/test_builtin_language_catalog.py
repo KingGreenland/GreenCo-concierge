@@ -48,6 +48,16 @@ class BuiltinLanguageCatalogTests(unittest.TestCase):
         with self.assertRaises(LanguageServiceError):
             register_builtin_language_catalog(service, "/missing/clone-language-catalog.json")
 
+    def test_matrix_index_copy_matches_source_catalog(self):
+        import json
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[1]
+        source = json.loads((root / "data" / "clone_language_catalog_v1.json").read_text(encoding="utf-8"))
+        matrix_copy = json.loads((root / "knowledge" / "languages" / "clone-language-catalog.json").read_text(encoding="utf-8"))
+        self.assertEqual(matrix_copy, source)
+        self.assertEqual(len(matrix_copy["packages"]), 36)
+        self.assertEqual(matrix_copy["status"], "draft_only_not_released")
+
 
 if __name__ == "__main__":
     unittest.main()
