@@ -219,3 +219,11 @@ These are real repository work packages discovered while reconstructing the user
 - Exact PR head: `bc9d7144047dac286d60ddee3f12b1e06d9ab731`; pending CodeQL `48075523000` and security/regression `48075523287`.
 - Render Clone identity rechecked: `greenco-concierge-evolution-test` / `srv-dc9j8jou01pc73a9sa10`. Latest listed live deploy `dep-dcbnngc9v7es73bv2m60` runs commit `3191a9f61a5015090359d7814e07685e148710ef`; later source changes are not proven live.
 - No Master operations, DB changes, secret reads, configuration changes, or deployment.
+
+### Latest runtime evidence reconciliation — 2026-12-08
+- Clone Render service identity was rechecked and logs queried on `srv-dc9j8jou01pc73a9sa10` only.
+- **G-007 operating-log streams:** runtime audit passed at 03:18:09Z and 03:40:08Z with 13/13 expected streams, 13 hash chains verified, no chain failures/missing streams, API smoke 401/403/200/200, and Master stream excluded. Seven queued self-report jobs remained at 03:40; 11 streams active, two control streams gated. Mark stream coverage/integrity accepted, but keep queue drain and gated-agent activation outstanding.
+- **G-026 internal testing:** audit at 03:41:36Z passed=true; 13 testers ready, no tester failures, 5/5 offline checks, recovery drill passed, no database/network/project-code execution. Recovery state is degraded and source inventory contains unclassified modules. Tester/recovery smoke is accepted; overall G-026 remains partial.
+- **G-027 protected diagnostics:** audit at 03:42:34Z passed=true; all six required DB tables present; two SELECT-only checks; no DDL/DML/Matrix mutation; private TCP connection sent no payload; five local health requests returned 200. However the logged path is `/_internal/bootstrap-health`, not `/health`; reconcile the route mismatch before full acceptance.
+- Latest listed live deploy remains `dep-dcbnngc9v7es73bv2m60` on `3191a9f61a5015090359d7814e07685e148710ef`. Do not infer later source changes are deployed.
+- PR #159 latest head `7d6ad37b751390ef46edfe0757131c851fca0af3`: no workflow runs or combined status checks returned; CI remains unverified. PR open/unmerged.
