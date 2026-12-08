@@ -54,3 +54,10 @@ A ChatGPT conversation may lose working context. This repository checkpoint pres
 - File retrieval verification passed for checkpoint, operations log, Clone ledger, and non-blocking policy. This validates repository presence/cross-reference only, not runtime behavior.
 - Exact-head CI for the newest documentation commit has not been verified. No CI pass is claimed.
 - Next safe action: check CI against the latest PR head, then continue Clone-only ledger tasks; do not merge or deploy merely because checks finish.
+
+## Synthetic policy validation — 2026-12-08
+- Validation record: `docs/CLONE_NONBLOCKING_CONTROL_VALIDATION.md`.
+- Four documented design walkthroughs passed: blocked DB dependency with independent work continuing; one failing agent isolated while healthy work continues; timed-out CI bounded and tied to exact SHA; conversation interruption resumed from durable records.
+- This is a documentation/design walkthrough only, not automated tests or runtime acceptance.
+- PR #159 exact head at validation: `bc9d7144047dac286d60ddee3f12b1e06d9ab731`; CodeQL run `48075523000` and security/regression run `48075523287` were pending. No CI pass claimed.
+- Clone service identity rechecked: `greenco-concierge-evolution-test`, `srv-dc9j8jou01pc73a9sa10`; latest listed live deploy `dep-dcbnngc9v7es73bv2m60` on `3191a9f61a5015090359d7814e07685e148710ef`. This does not establish deployment of later operational-branch commits.
