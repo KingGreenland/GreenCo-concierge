@@ -94,3 +94,13 @@ A source file or package existing in the repository is not proof that agents hav
 - This is source-level integration only. The feature branch is not deployed; Render still serves the older operational branch with auto-deploy disabled. Exact-head CI has not yet been demonstrated as passing, and these unit tests have not been run locally in this session.
 - The Clone Matrix still uses the existing shared, unscoped knowledge-table names. Render exposes one Postgres resource and does not expose the secret `DATABASE_URL` target through the available metadata. Therefore durable Matrix writes, schema changes, indexing, and package rollout remain blocked; do not mistake the new MCP reader or source files for durable Matrix installation.
 - Next completion gate: prove the Clone database boundary without querying the Master service or database; then add a Clone-only durable registry and append-only memory/log write path, run exact-head regression and CodeQL checks, deploy only the Clone branch, and verify saved records by reading them back.
+
+
+### Final communications hardening and CI wiring — 2026-12-08
+
+- Tightened the MCP capability reader to verify the exact unique 11-agent roster against `greenco_agent_communication.CLONE_AGENT_IDS`, not merely the number of returned entries.
+- Expanded the MCP bridge tests to cover the exact roster, Master-bound identity rejection, the 13-stream Clone log allowlist, and approved access to the writing/language workflow manual.
+- Updated browser-smoke workflow pull-request filters so PRs targeting `fix/librarian-retrieval-observability-and-gap-gating` actually run the browser acceptance suite.
+- Latest commits: `1d1c9934a68200da509fdbc288a0af335039dbce` (exact roster enforcement) and `d17c69103232473a18c1f467f0ae0d7ea6cc3c27` (roster regression tests). Browser workflow trigger change: `2777b23d1f5330f2197764d90ba110ed6db33959`.
+- Pull request #161 now has regression, CodeQL, and browser-smoke workflows queued/pending on its prior head; the latest commits will cause another exact-head validation cycle. No passing result is claimed until the new head's checks complete.
+- Communications source integration is now represented in the concierge MCP tool surface, but runtime delivery, model-backed generation, durable Matrix memory, and per-agent acknowledgements remain unverified.
