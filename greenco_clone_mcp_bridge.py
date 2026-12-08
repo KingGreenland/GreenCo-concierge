@@ -84,7 +84,7 @@ def _tools():
         {"name": "claim_clone_matrix_ownership", "description": "Idempotently assign the primary knowledge Matrix to the isolated Clone Concierge. This initializes missing Matrix schema objects and writes an ownership audit record; it does not delete or replace existing library records.",
          "annotations": {"readOnlyHint": False, "destructiveHint": False, "openWorldHint": False},
          "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False}},
-        {"name": "clone_matrix_status", "description": "Read the authenticated Clone Matrix owner record and bounded database counts. Confirms whether the Clone service is the recorded sole Matrix writer; never changes data.",
+        {"name": "clone_matrix_status", "description": "Read the authenticated Clone Matrix owner record and schema state. Confirms whether the Clone service is the recorded sole Matrix writer; never changes data.",
          "annotations": {"readOnlyHint": True, "openWorldHint": False},
          "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False}},
         {"name": "agent_communication_capabilities", "description": "Read the Clone-only writing, language, and human-readable reporting contract for all 11 Clone agents. Reports the current persistence and validation state; it does not claim model fluency.",
