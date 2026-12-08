@@ -33,3 +33,4 @@ The shared language catalog now contains 36 draft profiles: 29 human-language lo
 ## Matrix index overview
 
 - `catalog-overview.md` — concise index of all 36 draft language profiles, their locale/package identifiers, lifecycle caveats, and the source-of-truth catalog.
+- `clone-language-catalog.json` — complete structured catalog copy (36 packages, examples, conformance checks, provenance, and compatibility metadata) staged under `knowledge/` so the existing Matrix indexer can ingest it.
