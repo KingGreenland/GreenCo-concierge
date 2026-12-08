@@ -1,0 +1,2073 @@
+{
+  "schema_version": "1.0",
+  "catalog_version": "greenco-clone-language-catalog/1.1.0",
+  "status": "draft_only_not_released",
+  "packages": [
+    {
+      "language_id": "en-us",
+      "version": "1.0.0",
+      "kind": "human",
+      "display_name": "English (United States) — Plain Language Baseline",
+      "rights_status": "internal",
+      "specification": {
+        "locale": "en-US",
+        "scope": "plain-language conversation, technical writing, business writing and operational records",
+        "rules": [
+          "Put the main point first",
+          "Use complete sentences and descriptive headings",
+          "Preserve names, numbers, dates, units, negation and source citations",
+          "Separate facts, assumptions, uncertainty and recommendations",
+          "Use accessible language and define acronyms"
+        ],
+        "status": "draft_profile_native_speaker_review_required",
+        "translation_policy": "English baseline profile; no translation engine is implied. High-impact localization still requires qualified review."
+      },
+      "examples": [
+        {
+          "input": "Summarize the test result for a non-technical reader.",
+          "expected": "A concise explanation of what was tested, what passed, what failed, and what remains unknown."
+        },
+        {
+          "input": "Prepare an agent handoff.",
+          "expected": "Task, completed work, evidence, blockers, next action and owner."
+        }
+      ],
+      "conformance_tests": [
+        {
+          "name": "plain_language_summary",
+          "expected": "contains_result_evidence_and_limitation"
+        },
+        {
+          "name": "meaning_preservation",
+          "expected": "preserves_numbers_names_negation_and_units"
+        },
+        {
+          "name": "memory_note",
+          "expected": "contains_conclusion_evidence_assumptions_and_next_step"
+        }
+      ],
+      "provenance": [
+        "GreenCo internal guide: knowledge/languages/human-language-foundations.md",
+        "GreenCo internal guide: knowledge/languages/technical-writing-style-guide.md"
+      ],
+      "compatibility": {
+        "localization": "en-US",
+        "requires_external_model_for_freeform_translation": false,
+        "native_speaker_review_required": true
+      }
+    },
+    {
+      "language_id": "python",
+      "version": "1.0.0",
+      "kind": "programming",
+      "display_name": "Python Language Reference Profile",
+      "rights_status": "internal",
+      "specification": {
+        "family": "general-purpose programming language",
+        "scope": [
+          "syntax",
+          "expressions",
+          "data structures",
+          "functions",
+          "modules",
+          "exceptions",
+          "typing",
+          "packaging",
+          "testing"
+        ],
+        "execution_policy": "restricted sandbox only",
+        "external_specification": "link_only"
+      },
+      "examples": [
+        {
+          "input": "def add(a, b): return a + b",
+          "expected": "Defines a function that returns the sum of two arguments."
+        }
+      ],
+      "conformance_tests": [
+        {
+          "name": "syntax_parse",
+          "expected": "valid_source_parses"
+        },
+        {
+          "name": "negative_syntax",
+          "expected": "invalid_source_rejected"
+        },
+        {
+          "name": "sandbox_limits",
+          "expected": "execution_has_time_memory_and_network_controls"
+        }
+      ],
+      "provenance": [
+        "GreenCo internal guide: knowledge/languages/programming-language-foundations.md",
+        "Official Python documentation pointer: https://docs.python.org/3/"
+      ],
+      "compatibility": {
+        "runtime": "Python 3; exact minor version supplied by target runtime"
+      }
+    },
+    {
+      "language_id": "javascript",
+      "version": "1.0.0",
+      "kind": "programming",
+      "display_name": "JavaScript / ECMAScript Reference Profile",
+      "rights_status": "internal",
+      "specification": {
+        "family": "general-purpose programming language",
+        "scope": [
+          "values",
+          "objects",
+          "functions",
+          "modules",
+          "promises",
+          "async-await",
+          "browser APIs",
+          "runtime compatibility"
+        ],
+        "external_specification": "link_only"
+      },
+      "examples": [
+        {
+          "input": "const total = values.reduce((sum, value) => sum + value, 0);",
+          "expected": "Computes the sum of the values in an array."
+        }
+      ],
+      "conformance_tests": [
+        {
+          "name": "syntax_parse",
+          "expected": "valid_source_parses_in_declared_runtime"
+        },
+        {
+          "name": "async_behavior",
+          "expected": "promise_and_async_contracts_are_tested"
+        },
+        {
+          "name": "browser_compatibility",
+          "expected": "browser_api_support_is_feature_detected"
+        }
+      ],
+      "provenance": [
+        "GreenCo internal guide: knowledge/languages/programming-language-foundations.md",
+        "Official ECMAScript specification pointer: https://www.ecma-international.org/publications-and-standards/standards/ecma-262/"
+      ],
+      "compatibility": {
+        "runtime": "ECMAScript implementation and target browser/runtime must be declared"
+      }
+    },
+    {
+      "language_id": "html",
+      "version": "1.0.0",
+      "kind": "markup",
+      "display_name": "HTML Semantic Markup Reference Profile",
+      "rights_status": "internal",
+      "specification": {
+        "family": "markup language",
+        "scope": [
+          "document structure",
+          "semantic elements",
+          "forms",
+          "accessibility",
+          "browser parsing"
+        ],
+        "external_specification": "link_only"
+      },
+      "examples": [
+        {
+          "input": "<main><h1>Project status</h1><p>Testing is in progress.</p></main>",
+          "expected": "A semantic main region with a heading and paragraph."
+        }
+      ],
+      "conformance_tests": [
+        {
+          "name": "document_validation",
+          "expected": "valid_structure_and_nesting"
+        },
+        {
+          "name": "accessibility",
+          "expected": "semantic_controls_and_labels_present"
+        },
+        {
+          "name": "safe_rendering",
+          "expected": "untrusted_text_is_not_inserted_as_executable_markup"
+        }
+      ],
+      "provenance": [
+        "GreenCo internal guide: knowledge/languages/programming-language-foundations.md",
+        "WHATWG HTML Living Standard pointer: https://html.spec.whatwg.org/multipage/"
+      ],
+      "compatibility": {
+        "standard": "WHATWG HTML Living Standard"
+      }
+    },
+    {
+      "language_id": "css",
+      "version": "1.0.0",
+      "kind": "markup",
+      "display_name": "CSS Presentation Reference Profile",
+      "rights_status": "internal",
+      "specification": {
+        "family": "stylesheet language",
+        "scope": [
+          "selectors",
+          "cascade",
+          "layout",
+          "responsive design",
+          "accessibility preferences"
+        ],
+        "external_specification": "link_only"
+      },
+      "examples": [
+        {
+          "input": ".notice { max-width: 60rem; line-height: 1.5; }",
+          "expected": "Limits notice width and improves line spacing."
+        }
+      ],
+      "conformance_tests": [
+        {
+          "name": "stylesheet_parse",
+          "expected": "valid_rules_parse"
+        },
+        {
+          "name": "responsive_layout",
+          "expected": "layout_adapts_to_viewport"
+        },
+        {
+          "name": "reduced_motion",
+          "expected": "motion_respects_user_preference"
+        }
+      ],
+      "provenance": [
+        "GreenCo internal guide: knowledge/languages/programming-language-foundations.md",
+        "W3C CSS Snapshot pointer: https://www.w3.org/TR/CSS/"
+      ],
+      "compatibility": {
+        "standard": "CSS standards track; browser support must be checked"
+      }
+    },
+    {
+      "language_id": "sql",
+      "version": "1.0.0",
+      "kind": "programming",
+      "display_name": "SQL / PostgreSQL Query Reference Profile",
+      "rights_status": "internal",
+      "specification": {
+        "family": "declarative query language",
+        "scope": [
+          "select",
+          "joins",
+          "constraints",
+          "transactions",
+          "indexes",
+          "query plans"
+        ],
+        "safety": [
+          "parameterized queries",
+          "least privilege",
+          "explicit transaction scope"
+        ],
+        "external_specification": "link_only"
+      },
+      "examples": [
+        {
+          "input": "SELECT name FROM projects WHERE status = $1;",
+          "expected": "Returns project names for a parameterized status value."
+        }
+      ],
+      "conformance_tests": [
+        {
+          "name": "parameter_binding",
+          "expected": "user_values_are_bound_not_concatenated"
+        },
+        {
+          "name": "transaction_safety",
+          "expected": "writes_are_transactional_and_authorized"
+        },
+        {
+          "name": "query_plan_review",
+          "expected": "performance_is_measured_with_explain"
+        }
+      ],
+      "provenance": [
+        "GreenCo internal guide: knowledge/languages/programming-language-foundations.md",
+        "PostgreSQL documentation pointer: https://www.postgresql.org/docs/current/"
+      ],
+      "compatibility": {
+        "dialect": "PostgreSQL; target major version must be declared"
+      }
+    },
+    {
+      "language_id": "json",
+      "version": "1.0.0",
+      "kind": "data",
+      "display_name": "JSON Data Interchange Reference Profile",
+      "rights_status": "internal",
+      "specification": {
+        "family": "data serialization format",
+        "scope": [
+          "objects",
+          "arrays",
+          "strings",
+          "numbers",
+          "booleans",
+          "null",
+          "escaping",
+          "schema validation"
+        ],
+        "external_specification": "link_only"
+      },
+      "examples": [
+        {
+          "input": "{\"status\":\"ready\",\"count\":3}",
+          "expected": "An object with a string status and numeric count."
+        }
+      ],
+      "conformance_tests": [
+        {
+          "name": "json_parse",
+          "expected": "valid_json_parses"
+        },
+        {
+          "name": "invalid_json",
+          "expected": "malformed_json_rejected"
+        },
+        {
+          "name": "schema_validation",
+          "expected": "required_fields_and_types_checked"
+        }
+      ],
+      "provenance": [
+        "GreenCo internal guide: knowledge/languages/programming-language-foundations.md",
+        "IETF RFC 8259 pointer: https://www.rfc-editor.org/rfc/rfc8259.html"
+      ],
+      "compatibility": {
+        "encoding": "UTF-8"
+      }
+    },
+    {
+      "language_id": "markdown",
+      "version": "1.0.0",
+      "kind": "markup",
+      "display_name": "Markdown Documentation Reference Profile",
+      "rights_status": "internal",
+      "specification": {
+        "family": "lightweight markup",
+        "scope": [
+          "headings",
+          "lists",
+          "tables",
+          "links",
+          "code fences",
+          "readable technical documents"
+        ],
+        "external_specification": "link_only"
+      },
+      "examples": [
+        {
+          "input": "# Result\\n\\n- Completed\\n- Evidence recorded",
+          "expected": "A heading followed by a two-item list."
+        }
+      ],
+      "conformance_tests": [
+        {
+          "name": "heading_hierarchy",
+          "expected": "headings_are_logically_nested"
+        },
+        {
+          "name": "link_integrity",
+          "expected": "links_have_descriptive_labels"
+        },
+        {
+          "name": "code_artifact_separation",
+          "expected": "source_code_is_separate_from_reasoning_notes"
+        }
+      ],
+      "provenance": [
+        "GreenCo internal guide: knowledge/languages/technical-writing-style-guide.md",
+        "GreenCo internal guide: knowledge/languages/programming-language-foundations.md"
+      ],
+      "compatibility": {
+        "dialect": "CommonMark-compatible Markdown; renderer behavior may vary"
+      }
+    },
+    {
+      "language_id": "ar",
+      "version": "1.0.0",
+      "kind": "human",
+      "display_name": "Arabic (Modern Standard) — Localization Profile",
+      "rights_status": "internal",
+      "specification": {
+        "locale": "ar",
+        "script": "Arabic",
+        "direction": "rtl",
+        "scope": "Readable conversation, localization, translation review, technical and business writing",
+        "status": "draft_profile_native_speaker_review_required",
+        "rules": [
+          "Preserve meaning, intent, negation, names, numbers, dates, units, citations and formatting",
+          "Use natural grammar and register appropriate to the audience and region",
+          "Do not silently localize legal, financial, safety or technical terms; flag ambiguity",
+          "Preserve the correct writing system, diacritics and punctuation",
+          "For right-to-left text, preserve bidirectional rendering and embedded numerals or URLs"
+        ],
+        "translation_policy": "A language profile is guidance, not proof of translation fluency. High-impact translations require qualified human review."
+      },
+      "examples": [
+        {
+          "input": "Hello",
+          "expected": "مرحبًا",
+          "review_note": "Illustrative greeting only; native-speaker review required before release."
+        },
+        {
+          "input": "Summarize a technical test result.",
+          "expected": "A concise, audience-appropriate summary that preserves all measurements, outcomes and limitations."
+        }
+      ],
+      "conformance_tests": [
+        {
+          "name": "meaning_preservation",
+          "expected": "meaning_negation_names_numbers_and_units_are_preserved"
+        },
+        {
+          "name": "script_and_locale",
+          "expected": "declared_script_and_locale_are_used_correctly"
+        },
+        {
+          "name": "audience_register",
+          "expected": "register_is_appropriate_for_the_declared_audience"
+        },
+        {
+          "name": "human_review",
+          "expected": "native_speaker_review_is_recorded_before_release"
+        }
+      ],
+      "provenance": [
+        "GreenCo internally authored localization profile; native-speaker review pending.",
+        "Unicode Common Locale Data Repository reference pointer: https://cldr.unicode.org/"
+      ],
+      "compatibility": {
+        "locale": "ar",
+        "writing_direction": "rtl",
+        "native_speaker_review_required": true
+      }
+    },
+    {
+      "language_id": "bn",
+      "version": "1.0.0",
+      "kind": "human",
+      "display_name": "Bengali — Localization Profile",
+      "rights_status": "internal",
+      "specification": {
+        "locale": "bn-BD",
+        "script": "Bengali",
+        "direction": "ltr",
+        "scope": "Readable conversation, localization, translation review, technical and business writing",
+        "status": "draft_profile_native_speaker_review_required",
+        "rules": [
+          "Preserve meaning, intent, negation, names, numbers, dates, units, citations and formatting",
+          "Use natural grammar and register appropriate to the audience and region",
+          "Do not silently localize legal, financial, safety or technical terms; flag ambiguity",
+          "Preserve the correct writing system, diacritics and punctuation",
+          "For right-to-left text, preserve bidirectional rendering and embedded numerals or URLs"
+        ],
+        "translation_policy": "A language profile is guidance, not proof of translation fluency. High-impact translations require qualified human review."
+      },
+      "examples": [
+        {
+          "input": "Hello",
+          "expected": "হ্যালো",
+          "review_note": "Illustrative greeting only; native-speaker review required before release."
+        },
+        {
+          "input": "Summarize a technical test result.",
+          "expected": "A concise, audience-appropriate summary that preserves all measurements, outcomes and limitations."
+        }
+      ],
+      "conformance_tests": [
+        {
+          "name": "meaning_preservation",
+          "expected": "meaning_negation_names_numbers_and_units_are_preserved"
+        },
+        {
+          "name": "script_and_locale",
+          "expected": "declared_script_and_locale_are_used_correctly"
+        },
+        {
+          "name": "audience_register",
+          "expected": "register_is_appropriate_for_the_declared_audience"
+        },
+        {
+          "name": "human_review",
+          "expected": "native_speaker_review_is_recorded_before_release"
+        }
+      ],
+      "provenance": [
+        "GreenCo internally authored localization profile; native-speaker review pending.",
+        "Unicode Common Locale Data Repository reference pointer: https://cldr.unicode.org/"
+      ],
+      "compatibility": {
+        "locale": "bn-BD",
+        "writing_direction": "ltr",
+        "native_speaker_review_required": true
+      }
+    },
+    {
+      "language_id": "zh-hans",
+      "version": "1.0.0",
+      "kind": "human",
+      "display_name": "Chinese (Simplified) — Localization Profile",
+      "rights_status": "internal",
+      "specification": {
+        "locale": "zh-Hans",
+        "script": "Simplified Chinese",
+        "direction": "ltr",
+        "scope": "Readable conversation, localization, translation review, technical and business writing",
+        "status": "draft_profile_native_speaker_review_required",
+        "rules": [
+          "Preserve meaning, intent, negation, names, numbers, dates, units, citations and formatting",
+          "Use natural grammar and register appropriate to the audience and region",
+          "Do not silently localize legal, financial, safety or technical terms; flag ambiguity",
+          "Preserve the correct writing system, diacritics and punctuation",
+          "For right-to-left text, preserve bidirectional rendering and embedded numerals or URLs"
+        ],
+        "translation_policy": "A language profile is guidance, not proof of translation fluency. High-impact translations require qualified human review."
+      },
+      "examples": [
+        {
+          "input": "Hello",
+          "expected": "你好",
+          "review_note": "Illustrative greeting only; native-speaker review required before release."
+        },
+        {
+          "input": "Summarize a technical test result.",
+          "expected": "A concise, audience-appropriate summary that preserves all measurements, outcomes and limitations."
+        }
+      ],
+      "conformance_tests": [
+        {
+          "name": "meaning_preservation",
+          "expected": "meaning_negation_names_numbers_and_units_are_preserved"
+        },
+        {
+          "name": "script_and_locale",
+          "expected": "declared_script_and_locale_are_used_correctly"
+        },
+        {
+          "name": "audience_register",
+          "expected": "register_is_appropriate_for_the_declared_audience"
+        },
+        {
+          "name": "human_review",
+          "expected": "native_speaker_review_is_recorded_before_release"
+        }
+      ],
+      "provenance": [
+        "GreenCo internally authored localization profile; native-speaker review pending.",
+        "Unicode Common Locale Data Repository reference pointer: https://cldr.unicode.org/"
+      ],
+      "compatibility": {
+        "locale": "zh-Hans",
+        "writing_direction": "ltr",
+        "native_speaker_review_required": true
+      }
+    },
+    {
+      "language_id": "zh-hant",
+      "version": "1.0.0",
+      "kind": "human",
+      "display_name": "Chinese (Traditional) — Localization Profile",
+      "rights_status": "internal",
+      "specification": {
+        "locale": "zh-Hant",
+        "script": "Traditional Chinese",
+        "direction": "ltr",
+        "scope": "Readable conversation, localization, translation review, technical and business writing",
+        "status": "draft_profile_native_speaker_review_required",
+        "rules": [
+          "Preserve meaning, intent, negation, names, numbers, dates, units, citations and formatting",
+          "Use natural grammar and register appropriate to the audience and region",
+          "Do not silently localize legal, financial, safety or technical terms; flag ambiguity",
+          "Preserve the correct writing system, diacritics and punctuation",
+          "For right-to-left text, preserve bidirectional rendering and embedded numerals or URLs"
+        ],
+        "translation_policy": "A language profile is guidance, not proof of translation fluency. High-impact translations require qualified human review."
+      },
+      "examples": [
+        {
+          "input": "Hello",
+          "expected": "你好",
+          "review_note": "Illustrative greeting only; native-speaker review required before release."
+        },
+        {
+          "input": "Summarize a technical test result.",
+          "expected": "A concise, audience-appropriate summary that preserves all measurements, outcomes and limitations."
+        }
+      ],
+      "conformance_tests": [
+        {
+          "name": "meaning_preservation",
+          "expected": "meaning_negation_names_numbers_and_units_are_preserved"
+        },
+        {
+          "name": "script_and_locale",
+          "expected": "declared_script_and_locale_are_used_correctly"
+        },
+        {
+          "name": "audience_register",
+          "expected": "register_is_appropriate_for_the_declared_audience"
+        },
+        {
+          "name": "human_review",
+          "expected": "native_speaker_review_is_recorded_before_release"
+        }
+      ],
+      "provenance": [
+        "GreenCo internally authored localization profile; native-speaker review pending.",
+        "Unicode Common Locale Data Repository reference pointer: https://cldr.unicode.org/"
+      ],
+      "compatibility": {
+        "locale": "zh-Hant",
+        "writing_direction": "ltr",
+        "native_speaker_review_required": true
+      }
+    },
+    {
+      "language_id": "nl",
+      "version": "1.0.0",
+      "kind": "human",
+      "display_name": "Dutch — Localization Profile",
+      "rights_status": "internal",
+      "specification": {
+        "locale": "nl-NL",
+        "script": "Latin",
+        "direction": "ltr",
+        "scope": "Readable conversation, localization, translation review, technical and business writing",
+        "status": "draft_profile_native_speaker_review_required",
+        "rules": [
+          "Preserve meaning, intent, negation, names, numbers, dates, units, citations and formatting",
+          "Use natural grammar and register appropriate to the audience and region",
+          "Do not silently localize legal, financial, safety or technical terms; flag ambiguity",
+          "Preserve the correct writing system, diacritics and punctuation",
+          "For right-to-left text, preserve bidirectional rendering and embedded numerals or URLs"
+        ],
+        "translation_policy": "A language profile is guidance, not proof of translation fluency. High-impact translations require qualified human review."
+      },
+      "examples": [
+        {
+          "input": "Hello",
+          "expected": "Hallo",
+          "review_note": "Illustrative greeting only; native-speaker review required before release."
+        },
+        {
+          "input": "Summarize a technical test result.",
+          "expected": "A concise, audience-appropriate summary that preserves all measurements, outcomes and limitations."
+        }
+      ],
+      "conformance_tests": [
+        {
+          "name": "meaning_preservation",
+          "expected": "meaning_negation_names_numbers_and_units_are_preserved"
+        },
+        {
+          "name": "script_and_locale",
+          "expected": "declared_script_and_locale_are_used_correctly"
+        },
+        {
+          "name": "audience_register",
+          "expected": "register_is_appropriate_for_the_declared_audience"
+        },
+        {
+          "name": "human_review",
+          "expected": "native_speaker_review_is_recorded_before_release"
+        }
+      ],
+      "provenance": [
+        "GreenCo internally authored localization profile; native-speaker review pending.",
+        "Unicode Common Locale Data Repository reference pointer: https://cldr.unicode.org/"
+      ],
+      "compatibility": {
+        "locale": "nl-NL",
+        "writing_direction": "ltr",
+        "native_speaker_review_required": true
+      }
+    },
+    {
+      "language_id": "en-gb",
+      "version": "1.0.0",
+      "kind": "human",
+      "display_name": "English (United Kingdom) — Localization Profile",
+      "rights_status": "internal",
+      "specification": {
+        "locale": "en-GB",
+        "script": "Latin",
+        "direction": "ltr",
+        "scope": "Readable conversation, localization, translation review, technical and business writing",
+        "status": "draft_profile_native_speaker_review_required",
+        "rules": [
+          "Preserve meaning, intent, negation, names, numbers, dates, units, citations and formatting",
+          "Use natural grammar and register appropriate to the audience and region",
+          "Do not silently localize legal, financial, safety or technical terms; flag ambiguity",
+          "Preserve the correct writing system, diacritics and punctuation",
+          "For right-to-left text, preserve bidirectional rendering and embedded numerals or URLs"
+        ],
+        "translation_policy": "A language profile is guidance, not proof of translation fluency. High-impact translations require qualified human review."
+      },
+      "examples": [
+        {
+          "input": "Hello",
+          "expected": "Hello",
+          "review_note": "Illustrative greeting only; native-speaker review required before release."
+        },
+        {
+          "input": "Summarize a technical test result.",
+          "expected": "A concise, audience-appropriate summary that preserves all measurements, outcomes and limitations."
+        }
+      ],
+      "conformance_tests": [
+        {
+          "name": "meaning_preservation",
+          "expected": "meaning_negation_names_numbers_and_units_are_preserved"
+        },
+        {
+          "name": "script_and_locale",
+          "expected": "declared_script_and_locale_are_used_correctly"
+        },
+        {
+          "name": "audience_register",
+          "expected": "register_is_appropriate_for_the_declared_audience"
+        },
+        {
+          "name": "human_review",
+          "expected": "native_speaker_review_is_recorded_before_release"
+        }
+      ],
+      "provenance": [
+        "GreenCo internally authored localization profile; native-speaker review pending.",
+        "Unicode Common Locale Data Repository reference pointer: https://cldr.unicode.org/"
+      ],
+      "compatibility": {
+        "locale": "en-GB",
+        "writing_direction": "ltr",
+        "native_speaker_review_required": true
+      }
+    },
+    {
+      "language_id": "fr",
+      "version": "1.0.0",
+      "kind": "human",
+      "display_name": "French — Localization Profile",
+      "rights_status": "internal",
+      "specification": {
+        "locale": "fr-FR",
+        "script": "Latin",
+        "direction": "ltr",
+        "scope": "Readable conversation, localization, translation review, technical and business writing",
+        "status": "draft_profile_native_speaker_review_required",
+        "rules": [
+          "Preserve meaning, intent, negation, names, numbers, dates, units, citations and formatting",
+          "Use natural grammar and register appropriate to the audience and region",
+          "Do not silently localize legal, financial, safety or technical terms; flag ambiguity",
+          "Preserve the correct writing system, diacritics and punctuation",
+          "For right-to-left text, preserve bidirectional rendering and embedded numerals or URLs"
+        ],
+        "translation_policy": "A language profile is guidance, not proof of translation fluency. High-impact translations require qualified human review."
+      },
+      "examples": [
+        {
+          "input": "Hello",
+          "expected": "Bonjour",
+          "review_note": "Illustrative greeting only; native-speaker review required before release."
+        },
+        {
+          "input": "Summarize a technical test result.",
+          "expected": "A concise, audience-appropriate summary that preserves all measurements, outcomes and limitations."
+        }
+      ],
+      "conformance_tests": [
+        {
+          "name": "meaning_preservation",
+          "expected": "meaning_negation_names_numbers_and_units_are_preserved"
+        },
+        {
+          "name": "script_and_locale",
+          "expected": "declared_script_and_locale_are_used_correctly"
+        },
+        {
+          "name": "audience_register",
+          "expected": "register_is_appropriate_for_the_declared_audience"
+        },
+        {
+          "name": "human_review",
+          "expected": "native_speaker_review_is_recorded_before_release"
+        }
+      ],
+      "provenance": [
+        "GreenCo internally authored localization profile; native-speaker review pending.",
+        "Unicode Common Locale Data Repository reference pointer: https://cldr.unicode.org/"
+      ],
+      "compatibility": {
+        "locale": "fr-FR",
+        "writing_direction": "ltr",
+        "native_speaker_review_required": true
+      }
+    },
+    {
+      "language_id": "de",
+      "version": "1.0.0",
+      "kind": "human",
+      "display_name": "German — Localization Profile",
+      "rights_status": "internal",
+      "specification": {
+        "locale": "de-DE",
+        "script": "Latin",
+        "direction": "ltr",
+        "scope": "Readable conversation, localization, translation review, technical and business writing",
+        "status": "draft_profile_native_speaker_review_required",
+        "rules": [
+          "Preserve meaning, intent, negation, names, numbers, dates, units, citations and formatting",
+          "Use natural grammar and register appropriate to the audience and region",
+          "Do not silently localize legal, financial, safety or technical terms; flag ambiguity",
+          "Preserve the correct writing system, diacritics and punctuation",
+          "For right-to-left text, preserve bidirectional rendering and embedded numerals or URLs"
+        ],
+        "translation_policy": "A language profile is guidance, not proof of translation fluency. High-impact translations require qualified human review."
+      },
+      "examples": [
+        {
+          "input": "Hello",
+          "expected": "Hallo",
+          "review_note": "Illustrative greeting only; native-speaker review required before release."
+        },
+        {
+          "input": "Summarize a technical test result.",
+          "expected": "A concise, audience-appropriate summary that preserves all measurements, outcomes and limitations."
+        }
+      ],
+      "conformance_tests": [
+        {
+          "name": "meaning_preservation",
+          "expected": "meaning_negation_names_numbers_and_units_are_preserved"
+        },
+        {
+          "name": "script_and_locale",
+          "expected": "declared_script_and_locale_are_used_correctly"
+        },
+        {
+          "name": "audience_register",
+          "expected": "register_is_appropriate_for_the_declared_audience"
+        },
+        {
+          "name": "human_review",
+          "expected": "native_speaker_review_is_recorded_before_release"
+        }
+      ],
+      "provenance": [
+        "GreenCo internally authored localization profile; native-speaker review pending.",
+        "Unicode Common Locale Data Repository reference pointer: https://cldr.unicode.org/"
+      ],
+      "compatibility": {
+        "locale": "de-DE",
+        "writing_direction": "ltr",
+        "native_speaker_review_required": true
+      }
+    },
+    {
+      "language_id": "el",
+      "version": "1.0.0",
+      "kind": "human",
+      "display_name": "Greek — Localization Profile",
+      "rights_status": "internal",
+      "specification": {
+        "locale": "el-GR",
+        "script": "Greek",
+        "direction": "ltr",
+        "scope": "Readable conversation, localization, translation review, technical and business writing",
+        "status": "draft_profile_native_speaker_review_required",
+        "rules": [
+          "Preserve meaning, intent, negation, names, numbers, dates, units, citations and formatting",
+          "Use natural grammar and register appropriate to the audience and region",
+          "Do not silently localize legal, financial, safety or technical terms; flag ambiguity",
+          "Preserve the correct writing system, diacritics and punctuation",
+          "For right-to-left text, preserve bidirectional rendering and embedded numerals or URLs"
+        ],
+        "translation_policy": "A language profile is guidance, not proof of translation fluency. High-impact translations require qualified human review."
+      },
+      "examples": [
+        {
+          "input": "Hello",
+          "expected": "Γειά σου",
+          "review_note": "Illustrative greeting only; native-speaker review required before release."
+        },
+        {
+          "input": "Summarize a technical test result.",
+          "expected": "A concise, audience-appropriate summary that preserves all measurements, outcomes and limitations."
+        }
+      ],
+      "conformance_tests": [
+        {
+          "name": "meaning_preservation",
+          "expected": "meaning_negation_names_numbers_and_units_are_preserved"
+        },
+        {
+          "name": "script_and_locale",
+          "expected": "declared_script_and_locale_are_used_correctly"
+        },
+        {
+          "name": "audience_register",
+          "expected": "register_is_appropriate_for_the_declared_audience"
+        },
+        {
+          "name": "human_review",
+          "expected": "native_speaker_review_is_recorded_before_release"
+        }
+      ],
+      "provenance": [
+        "GreenCo internally authored localization profile; native-speaker review pending.",
+        "Unicode Common Locale Data Repository reference pointer: https://cldr.unicode.org/"
+      ],
+      "compatibility": {
+        "locale": "el-GR",
+        "writing_direction": "ltr",
+        "native_speaker_review_required": true
+      }
+    },
+    {
+      "language_id": "hi",
+      "version": "1.0.0",
+      "kind": "human",
+      "display_name": "Hindi — Localization Profile",
+      "rights_status": "internal",
+      "specification": {
+        "locale": "hi-IN",
+        "script": "Devanagari",
+        "direction": "ltr",
+        "scope": "Readable conversation, localization, translation review, technical and business writing",
+        "status": "draft_profile_native_speaker_review_required",
+        "rules": [
+          "Preserve meaning, intent, negation, names, numbers, dates, units, citations and formatting",
+          "Use natural grammar and register appropriate to the audience and region",
+          "Do not silently localize legal, financial, safety or technical terms; flag ambiguity",
+          "Preserve the correct writing system, diacritics and punctuation",
+          "For right-to-left text, preserve bidirectional rendering and embedded numerals or URLs"
+        ],
+        "translation_policy": "A language profile is guidance, not proof of translation fluency. High-impact translations require qualified human review."
+      },
+      "examples": [
+        {
+          "input": "Hello",
+          "expected": "नमस्ते",
+          "review_note": "Illustrative greeting only; native-speaker review required before release."
+        },
+        {
+          "input": "Summarize a technical test result.",
+          "expected": "A concise, audience-appropriate summary that preserves all measurements, outcomes and limitations."
+        }
+      ],
+      "conformance_tests": [
+        {
+          "name": "meaning_preservation",
+          "expected": "meaning_negation_names_numbers_and_units_are_preserved"
+        },
+        {
+          "name": "script_and_locale",
+          "expected": "declared_script_and_locale_are_used_correctly"
+        },
+        {
+          "name": "audience_register",
+          "expected": "register_is_appropriate_for_the_declared_audience"
+        },
+        {
+          "name": "human_review",
+          "expected": "native_speaker_review_is_recorded_before_release"
+        }
+      ],
+      "provenance": [
+        "GreenCo internally authored localization profile; native-speaker review pending.",
+        "Unicode Common Locale Data Repository reference pointer: https://cldr.unicode.org/"
+      ],
+      "compatibility": {
+        "locale": "hi-IN",
+        "writing_direction": "ltr",
+        "native_speaker_review_required": true
+      }
+    },
+    {
+      "language_id": "id",
+      "version": "1.0.0",
+      "kind": "human",
+      "display_name": "Indonesian — Localization Profile",
+      "rights_status": "internal",
+      "specification": {
+        "locale": "id-ID",
+        "script": "Latin",
+        "direction": "ltr",
+        "scope": "Readable conversation, localization, translation review, technical and business writing",
+        "status": "draft_profile_native_speaker_review_required",
+        "rules": [
+          "Preserve meaning, intent, negation, names, numbers, dates, units, citations and formatting",
+          "Use natural grammar and register appropriate to the audience and region",
+          "Do not silently localize legal, financial, safety or technical terms; flag ambiguity",
+          "Preserve the correct writing system, diacritics and punctuation",
+          "For right-to-left text, preserve bidirectional rendering and embedded numerals or URLs"
+        ],
+        "translation_policy": "A language profile is guidance, not proof of translation fluency. High-impact translations require qualified human review."
+      },
+      "examples": [
+        {
+          "input": "Hello",
+          "expected": "Halo",
+          "review_note": "Illustrative greeting only; native-speaker review required before release."
+        },
+        {
+          "input": "Summarize a technical test result.",
+          "expected": "A concise, audience-appropriate summary that preserves all measurements, outcomes and limitations."
+        }
+      ],
+      "conformance_tests": [
+        {
+          "name": "meaning_preservation",
+          "expected": "meaning_negation_names_numbers_and_units_are_preserved"
+        },
+        {
+          "name": "script_and_locale",
+          "expected": "declared_script_and_locale_are_used_correctly"
+        },
+        {
+          "name": "audience_register",
+          "expected": "register_is_appropriate_for_the_declared_audience"
+        },
+        {
+          "name": "human_review",
+          "expected": "native_speaker_review_is_recorded_before_release"
+        }
+      ],
+      "provenance": [
+        "GreenCo internally authored localization profile; native-speaker review pending.",
+        "Unicode Common Locale Data Repository reference pointer: https://cldr.unicode.org/"
+      ],
+      "compatibility": {
+        "locale": "id-ID",
+        "writing_direction": "ltr",
+        "native_speaker_review_required": true
+      }
+    },
+    {
+      "language_id": "it",
+      "version": "1.0.0",
+      "kind": "human",
+      "display_name": "Italian — Localization Profile",
+      "rights_status": "internal",
+      "specification": {
+        "locale": "it-IT",
+        "script": "Latin",
+        "direction": "ltr",
+        "scope": "Readable conversation, localization, translation review, technical and business writing",
+        "status": "draft_profile_native_speaker_review_required",
+        "rules": [
+          "Preserve meaning, intent, negation, names, numbers, dates, units, citations and formatting",
+          "Use natural grammar and register appropriate to the audience and region",
+          "Do not silently localize legal, financial, safety or technical terms; flag ambiguity",
+          "Preserve the correct writing system, diacritics and punctuation",
+          "For right-to-left text, preserve bidirectional rendering and embedded numerals or URLs"
+        ],
+        "translation_policy": "A language profile is guidance, not proof of translation fluency. High-impact translations require qualified human review."
+      },
+      "examples": [
+        {
+          "input": "Hello",
+          "expected": "Ciao",
+          "review_note": "Illustrative greeting only; native-speaker review required before release."
+        },
+        {
+          "input": "Summarize a technical test result.",
+          "expected": "A concise, audience-appropriate summary that preserves all measurements, outcomes and limitations."
+        }
+      ],
+      "conformance_tests": [
+        {
+          "name": "meaning_preservation",
+          "expected": "meaning_negation_names_numbers_and_units_are_preserved"
+        },
+        {
+          "name": "script_and_locale",
+          "expected": "declared_script_and_locale_are_used_correctly"
+        },
+        {
+          "name": "audience_register",
+          "expected": "register_is_appropriate_for_the_declared_audience"
+        },
+        {
+          "name": "human_review",
+          "expected": "native_speaker_review_is_recorded_before_release"
+        }
+      ],
+      "provenance": [
+        "GreenCo internally authored localization profile; native-speaker review pending.",
+        "Unicode Common Locale Data Repository reference pointer: https://cldr.unicode.org/"
+      ],
+      "compatibility": {
+        "locale": "it-IT",
+        "writing_direction": "ltr",
+        "native_speaker_review_required": true
+      }
+    },
+    {
+      "language_id": "ja",
+      "version": "1.0.0",
+      "kind": "human",
+      "display_name": "Japanese — Localization Profile",
+      "rights_status": "internal",
+      "specification": {
+        "locale": "ja-JP",
+        "script": "Japanese scripts",
+        "direction": "ltr",
+        "scope": "Readable conversation, localization, translation review, technical and business writing",
+        "status": "draft_profile_native_speaker_review_required",
+        "rules": [
+          "Preserve meaning, intent, negation, names, numbers, dates, units, citations and formatting",
+          "Use natural grammar and register appropriate to the audience and region",
+          "Do not silently localize legal, financial, safety or technical terms; flag ambiguity",
+          "Preserve the correct writing system, diacritics and punctuation",
+          "For right-to-left text, preserve bidirectional rendering and embedded numerals or URLs"
+        ],
+        "translation_policy": "A language profile is guidance, not proof of translation fluency. High-impact translations require qualified human review."
+      },
+      "examples": [
+        {
+          "input": "Hello",
+          "expected": "こんにちは",
+          "review_note": "Illustrative greeting only; native-speaker review required before release."
+        },
+        {
+          "input": "Summarize a technical test result.",
+          "expected": "A concise, audience-appropriate summary that preserves all measurements, outcomes and limitations."
+        }
+      ],
+      "conformance_tests": [
+        {
+          "name": "meaning_preservation",
+          "expected": "meaning_negation_names_numbers_and_units_are_preserved"
+        },
+        {
+          "name": "script_and_locale",
+          "expected": "declared_script_and_locale_are_used_correctly"
+        },
+        {
+          "name": "audience_register",
+          "expected": "register_is_appropriate_for_the_declared_audience"
+        },
+        {
+          "name": "human_review",
+          "expected": "native_speaker_review_is_recorded_before_release"
+        }
+      ],
+      "provenance": [
+        "GreenCo internally authored localization profile; native-speaker review pending.",
+        "Unicode Common Locale Data Repository reference pointer: https://cldr.unicode.org/"
+      ],
+      "compatibility": {
+        "locale": "ja-JP",
+        "writing_direction": "ltr",
+        "native_speaker_review_required": true
+      }
+    },
+    {
+      "language_id": "ko",
+      "version": "1.0.0",
+      "kind": "human",
+      "display_name": "Korean — Localization Profile",
+      "rights_status": "internal",
+      "specification": {
+        "locale": "ko-KR",
+        "script": "Hangul",
+        "direction": "ltr",
+        "scope": "Readable conversation, localization, translation review, technical and business writing",
+        "status": "draft_profile_native_speaker_review_required",
+        "rules": [
+          "Preserve meaning, intent, negation, names, numbers, dates, units, citations and formatting",
+          "Use natural grammar and register appropriate to the audience and region",
+          "Do not silently localize legal, financial, safety or technical terms; flag ambiguity",
+          "Preserve the correct writing system, diacritics and punctuation",
+          "For right-to-left text, preserve bidirectional rendering and embedded numerals or URLs"
+        ],
+        "translation_policy": "A language profile is guidance, not proof of translation fluency. High-impact translations require qualified human review."
+      },
+      "examples": [
+        {
+          "input": "Hello",
+          "expected": "안녕하세요",
+          "review_note": "Illustrative greeting only; native-speaker review required before release."
+        },
+        {
+          "input": "Summarize a technical test result.",
+          "expected": "A concise, audience-appropriate summary that preserves all measurements, outcomes and limitations."
+        }
+      ],
+      "conformance_tests": [
+        {
+          "name": "meaning_preservation",
+          "expected": "meaning_negation_names_numbers_and_units_are_preserved"
+        },
+        {
+          "name": "script_and_locale",
+          "expected": "declared_script_and_locale_are_used_correctly"
+        },
+        {
+          "name": "audience_register",
+          "expected": "register_is_appropriate_for_the_declared_audience"
+        },
+        {
+          "name": "human_review",
+          "expected": "native_speaker_review_is_recorded_before_release"
+        }
+      ],
+      "provenance": [
+        "GreenCo internally authored localization profile; native-speaker review pending.",
+        "Unicode Common Locale Data Repository reference pointer: https://cldr.unicode.org/"
+      ],
+      "compatibility": {
+        "locale": "ko-KR",
+        "writing_direction": "ltr",
+        "native_speaker_review_required": true
+      }
+    },
+    {
+      "language_id": "fa",
+      "version": "1.0.0",
+      "kind": "human",
+      "display_name": "Persian (Farsi) — Localization Profile",
+      "rights_status": "internal",
+      "specification": {
+        "locale": "fa-IR",
+        "script": "Perso-Arabic",
+        "direction": "rtl",
+        "scope": "Readable conversation, localization, translation review, technical and business writing",
+        "status": "draft_profile_native_speaker_review_required",
+        "rules": [
+          "Preserve meaning, intent, negation, names, numbers, dates, units, citations and formatting",
+          "Use natural grammar and register appropriate to the audience and region",
+          "Do not silently localize legal, financial, safety or technical terms; flag ambiguity",
+          "Preserve the correct writing system, diacritics and punctuation",
+          "For right-to-left text, preserve bidirectional rendering and embedded numerals or URLs"
+        ],
+        "translation_policy": "A language profile is guidance, not proof of translation fluency. High-impact translations require qualified human review."
+      },
+      "examples": [
+        {
+          "input": "Hello",
+          "expected": "سلام",
+          "review_note": "Illustrative greeting only; native-speaker review required before release."
+        },
+        {
+          "input": "Summarize a technical test result.",
+          "expected": "A concise, audience-appropriate summary that preserves all measurements, outcomes and limitations."
+        }
+      ],
+      "conformance_tests": [
+        {
+          "name": "meaning_preservation",
+          "expected": "meaning_negation_names_numbers_and_units_are_preserved"
+        },
+        {
+          "name": "script_and_locale",
+          "expected": "declared_script_and_locale_are_used_correctly"
+        },
+        {
+          "name": "audience_register",
+          "expected": "register_is_appropriate_for_the_declared_audience"
+        },
+        {
+          "name": "human_review",
+          "expected": "native_speaker_review_is_recorded_before_release"
+        }
+      ],
+      "provenance": [
+        "GreenCo internally authored localization profile; native-speaker review pending.",
+        "Unicode Common Locale Data Repository reference pointer: https://cldr.unicode.org/"
+      ],
+      "compatibility": {
+        "locale": "fa-IR",
+        "writing_direction": "rtl",
+        "native_speaker_review_required": true
+      }
+    },
+    {
+      "language_id": "pl",
+      "version": "1.0.0",
+      "kind": "human",
+      "display_name": "Polish — Localization Profile",
+      "rights_status": "internal",
+      "specification": {
+        "locale": "pl-PL",
+        "script": "Latin",
+        "direction": "ltr",
+        "scope": "Readable conversation, localization, translation review, technical and business writing",
+        "status": "draft_profile_native_speaker_review_required",
+        "rules": [
+          "Preserve meaning, intent, negation, names, numbers, dates, units, citations and formatting",
+          "Use natural grammar and register appropriate to the audience and region",
+          "Do not silently localize legal, financial, safety or technical terms; flag ambiguity",
+          "Preserve the correct writing system, diacritics and punctuation",
+          "For right-to-left text, preserve bidirectional rendering and embedded numerals or URLs"
+        ],
+        "translation_policy": "A language profile is guidance, not proof of translation fluency. High-impact translations require qualified human review."
+      },
+      "examples": [
+        {
+          "input": "Hello",
+          "expected": "Cześć",
+          "review_note": "Illustrative greeting only; native-speaker review required before release."
+        },
+        {
+          "input": "Summarize a technical test result.",
+          "expected": "A concise, audience-appropriate summary that preserves all measurements, outcomes and limitations."
+        }
+      ],
+      "conformance_tests": [
+        {
+          "name": "meaning_preservation",
+          "expected": "meaning_negation_names_numbers_and_units_are_preserved"
+        },
+        {
+          "name": "script_and_locale",
+          "expected": "declared_script_and_locale_are_used_correctly"
+        },
+        {
+          "name": "audience_register",
+          "expected": "register_is_appropriate_for_the_declared_audience"
+        },
+        {
+          "name": "human_review",
+          "expected": "native_speaker_review_is_recorded_before_release"
+        }
+      ],
+      "provenance": [
+        "GreenCo internally authored localization profile; native-speaker review pending.",
+        "Unicode Common Locale Data Repository reference pointer: https://cldr.unicode.org/"
+      ],
+      "compatibility": {
+        "locale": "pl-PL",
+        "writing_direction": "ltr",
+        "native_speaker_review_required": true
+      }
+    },
+    {
+      "language_id": "pt-br",
+      "version": "1.0.0",
+      "kind": "human",
+      "display_name": "Portuguese (Brazil) — Localization Profile",
+      "rights_status": "internal",
+      "specification": {
+        "locale": "pt-BR",
+        "script": "Latin",
+        "direction": "ltr",
+        "scope": "Readable conversation, localization, translation review, technical and business writing",
+        "status": "draft_profile_native_speaker_review_required",
+        "rules": [
+          "Preserve meaning, intent, negation, names, numbers, dates, units, citations and formatting",
+          "Use natural grammar and register appropriate to the audience and region",
+          "Do not silently localize legal, financial, safety or technical terms; flag ambiguity",
+          "Preserve the correct writing system, diacritics and punctuation",
+          "For right-to-left text, preserve bidirectional rendering and embedded numerals or URLs"
+        ],
+        "translation_policy": "A language profile is guidance, not proof of translation fluency. High-impact translations require qualified human review."
+      },
+      "examples": [
+        {
+          "input": "Hello",
+          "expected": "Olá",
+          "review_note": "Illustrative greeting only; native-speaker review required before release."
+        },
+        {
+          "input": "Summarize a technical test result.",
+          "expected": "A concise, audience-appropriate summary that preserves all measurements, outcomes and limitations."
+        }
+      ],
+      "conformance_tests": [
+        {
+          "name": "meaning_preservation",
+          "expected": "meaning_negation_names_numbers_and_units_are_preserved"
+        },
+        {
+          "name": "script_and_locale",
+          "expected": "declared_script_and_locale_are_used_correctly"
+        },
+        {
+          "name": "audience_register",
+          "expected": "register_is_appropriate_for_the_declared_audience"
+        },
+        {
+          "name": "human_review",
+          "expected": "native_speaker_review_is_recorded_before_release"
+        }
+      ],
+      "provenance": [
+        "GreenCo internally authored localization profile; native-speaker review pending.",
+        "Unicode Common Locale Data Repository reference pointer: https://cldr.unicode.org/"
+      ],
+      "compatibility": {
+        "locale": "pt-BR",
+        "writing_direction": "ltr",
+        "native_speaker_review_required": true
+      }
+    },
+    {
+      "language_id": "pt-pt",
+      "version": "1.0.0",
+      "kind": "human",
+      "display_name": "Portuguese (Portugal) — Localization Profile",
+      "rights_status": "internal",
+      "specification": {
+        "locale": "pt-PT",
+        "script": "Latin",
+        "direction": "ltr",
+        "scope": "Readable conversation, localization, translation review, technical and business writing",
+        "status": "draft_profile_native_speaker_review_required",
+        "rules": [
+          "Preserve meaning, intent, negation, names, numbers, dates, units, citations and formatting",
+          "Use natural grammar and register appropriate to the audience and region",
+          "Do not silently localize legal, financial, safety or technical terms; flag ambiguity",
+          "Preserve the correct writing system, diacritics and punctuation",
+          "For right-to-left text, preserve bidirectional rendering and embedded numerals or URLs"
+        ],
+        "translation_policy": "A language profile is guidance, not proof of translation fluency. High-impact translations require qualified human review."
+      },
+      "examples": [
+        {
+          "input": "Hello",
+          "expected": "Olá",
+          "review_note": "Illustrative greeting only; native-speaker review required before release."
+        },
+        {
+          "input": "Summarize a technical test result.",
+          "expected": "A concise, audience-appropriate summary that preserves all measurements, outcomes and limitations."
+        }
+      ],
+      "conformance_tests": [
+        {
+          "name": "meaning_preservation",
+          "expected": "meaning_negation_names_numbers_and_units_are_preserved"
+        },
+        {
+          "name": "script_and_locale",
+          "expected": "declared_script_and_locale_are_used_correctly"
+        },
+        {
+          "name": "audience_register",
+          "expected": "register_is_appropriate_for_the_declared_audience"
+        },
+        {
+          "name": "human_review",
+          "expected": "native_speaker_review_is_recorded_before_release"
+        }
+      ],
+      "provenance": [
+        "GreenCo internally authored localization profile; native-speaker review pending.",
+        "Unicode Common Locale Data Repository reference pointer: https://cldr.unicode.org/"
+      ],
+      "compatibility": {
+        "locale": "pt-PT",
+        "writing_direction": "ltr",
+        "native_speaker_review_required": true
+      }
+    },
+    {
+      "language_id": "ru",
+      "version": "1.0.0",
+      "kind": "human",
+      "display_name": "Russian — Localization Profile",
+      "rights_status": "internal",
+      "specification": {
+        "locale": "ru-RU",
+        "script": "Cyrillic",
+        "direction": "ltr",
+        "scope": "Readable conversation, localization, translation review, technical and business writing",
+        "status": "draft_profile_native_speaker_review_required",
+        "rules": [
+          "Preserve meaning, intent, negation, names, numbers, dates, units, citations and formatting",
+          "Use natural grammar and register appropriate to the audience and region",
+          "Do not silently localize legal, financial, safety or technical terms; flag ambiguity",
+          "Preserve the correct writing system, diacritics and punctuation",
+          "For right-to-left text, preserve bidirectional rendering and embedded numerals or URLs"
+        ],
+        "translation_policy": "A language profile is guidance, not proof of translation fluency. High-impact translations require qualified human review."
+      },
+      "examples": [
+        {
+          "input": "Hello",
+          "expected": "Здравствуйте",
+          "review_note": "Illustrative greeting only; native-speaker review required before release."
+        },
+        {
+          "input": "Summarize a technical test result.",
+          "expected": "A concise, audience-appropriate summary that preserves all measurements, outcomes and limitations."
+        }
+      ],
+      "conformance_tests": [
+        {
+          "name": "meaning_preservation",
+          "expected": "meaning_negation_names_numbers_and_units_are_preserved"
+        },
+        {
+          "name": "script_and_locale",
+          "expected": "declared_script_and_locale_are_used_correctly"
+        },
+        {
+          "name": "audience_register",
+          "expected": "register_is_appropriate_for_the_declared_audience"
+        },
+        {
+          "name": "human_review",
+          "expected": "native_speaker_review_is_recorded_before_release"
+        }
+      ],
+      "provenance": [
+        "GreenCo internally authored localization profile; native-speaker review pending.",
+        "Unicode Common Locale Data Repository reference pointer: https://cldr.unicode.org/"
+      ],
+      "compatibility": {
+        "locale": "ru-RU",
+        "writing_direction": "ltr",
+        "native_speaker_review_required": true
+      }
+    },
+    {
+      "language_id": "es-es",
+      "version": "1.0.0",
+      "kind": "human",
+      "display_name": "Spanish (Spain) — Localization Profile",
+      "rights_status": "internal",
+      "specification": {
+        "locale": "es-ES",
+        "script": "Latin",
+        "direction": "ltr",
+        "scope": "Readable conversation, localization, translation review, technical and business writing",
+        "status": "draft_profile_native_speaker_review_required",
+        "rules": [
+          "Preserve meaning, intent, negation, names, numbers, dates, units, citations and formatting",
+          "Use natural grammar and register appropriate to the audience and region",
+          "Do not silently localize legal, financial, safety or technical terms; flag ambiguity",
+          "Preserve the correct writing system, diacritics and punctuation",
+          "For right-to-left text, preserve bidirectional rendering and embedded numerals or URLs"
+        ],
+        "translation_policy": "A language profile is guidance, not proof of translation fluency. High-impact translations require qualified human review."
+      },
+      "examples": [
+        {
+          "input": "Hello",
+          "expected": "Hola",
+          "review_note": "Illustrative greeting only; native-speaker review required before release."
+        },
+        {
+          "input": "Summarize a technical test result.",
+          "expected": "A concise, audience-appropriate summary that preserves all measurements, outcomes and limitations."
+        }
+      ],
+      "conformance_tests": [
+        {
+          "name": "meaning_preservation",
+          "expected": "meaning_negation_names_numbers_and_units_are_preserved"
+        },
+        {
+          "name": "script_and_locale",
+          "expected": "declared_script_and_locale_are_used_correctly"
+        },
+        {
+          "name": "audience_register",
+          "expected": "register_is_appropriate_for_the_declared_audience"
+        },
+        {
+          "name": "human_review",
+          "expected": "native_speaker_review_is_recorded_before_release"
+        }
+      ],
+      "provenance": [
+        "GreenCo internally authored localization profile; native-speaker review pending.",
+        "Unicode Common Locale Data Repository reference pointer: https://cldr.unicode.org/"
+      ],
+      "compatibility": {
+        "locale": "es-ES",
+        "writing_direction": "ltr",
+        "native_speaker_review_required": true
+      }
+    },
+    {
+      "language_id": "es-mx",
+      "version": "1.0.0",
+      "kind": "human",
+      "display_name": "Spanish (Mexico) — Localization Profile",
+      "rights_status": "internal",
+      "specification": {
+        "locale": "es-MX",
+        "script": "Latin",
+        "direction": "ltr",
+        "scope": "Readable conversation, localization, translation review, technical and business writing",
+        "status": "draft_profile_native_speaker_review_required",
+        "rules": [
+          "Preserve meaning, intent, negation, names, numbers, dates, units, citations and formatting",
+          "Use natural grammar and register appropriate to the audience and region",
+          "Do not silently localize legal, financial, safety or technical terms; flag ambiguity",
+          "Preserve the correct writing system, diacritics and punctuation",
+          "For right-to-left text, preserve bidirectional rendering and embedded numerals or URLs"
+        ],
+        "translation_policy": "A language profile is guidance, not proof of translation fluency. High-impact translations require qualified human review."
+      },
+      "examples": [
+        {
+          "input": "Hello",
+          "expected": "Hola",
+          "review_note": "Illustrative greeting only; native-speaker review required before release."
+        },
+        {
+          "input": "Summarize a technical test result.",
+          "expected": "A concise, audience-appropriate summary that preserves all measurements, outcomes and limitations."
+        }
+      ],
+      "conformance_tests": [
+        {
+          "name": "meaning_preservation",
+          "expected": "meaning_negation_names_numbers_and_units_are_preserved"
+        },
+        {
+          "name": "script_and_locale",
+          "expected": "declared_script_and_locale_are_used_correctly"
+        },
+        {
+          "name": "audience_register",
+          "expected": "register_is_appropriate_for_the_declared_audience"
+        },
+        {
+          "name": "human_review",
+          "expected": "native_speaker_review_is_recorded_before_release"
+        }
+      ],
+      "provenance": [
+        "GreenCo internally authored localization profile; native-speaker review pending.",
+        "Unicode Common Locale Data Repository reference pointer: https://cldr.unicode.org/"
+      ],
+      "compatibility": {
+        "locale": "es-MX",
+        "writing_direction": "ltr",
+        "native_speaker_review_required": true
+      }
+    },
+    {
+      "language_id": "sw",
+      "version": "1.0.0",
+      "kind": "human",
+      "display_name": "Swahili — Localization Profile",
+      "rights_status": "internal",
+      "specification": {
+        "locale": "sw-KE",
+        "script": "Latin",
+        "direction": "ltr",
+        "scope": "Readable conversation, localization, translation review, technical and business writing",
+        "status": "draft_profile_native_speaker_review_required",
+        "rules": [
+          "Preserve meaning, intent, negation, names, numbers, dates, units, citations and formatting",
+          "Use natural grammar and register appropriate to the audience and region",
+          "Do not silently localize legal, financial, safety or technical terms; flag ambiguity",
+          "Preserve the correct writing system, diacritics and punctuation",
+          "For right-to-left text, preserve bidirectional rendering and embedded numerals or URLs"
+        ],
+        "translation_policy": "A language profile is guidance, not proof of translation fluency. High-impact translations require qualified human review."
+      },
+      "examples": [
+        {
+          "input": "Hello",
+          "expected": "Hujambo",
+          "review_note": "Illustrative greeting only; native-speaker review required before release."
+        },
+        {
+          "input": "Summarize a technical test result.",
+          "expected": "A concise, audience-appropriate summary that preserves all measurements, outcomes and limitations."
+        }
+      ],
+      "conformance_tests": [
+        {
+          "name": "meaning_preservation",
+          "expected": "meaning_negation_names_numbers_and_units_are_preserved"
+        },
+        {
+          "name": "script_and_locale",
+          "expected": "declared_script_and_locale_are_used_correctly"
+        },
+        {
+          "name": "audience_register",
+          "expected": "register_is_appropriate_for_the_declared_audience"
+        },
+        {
+          "name": "human_review",
+          "expected": "native_speaker_review_is_recorded_before_release"
+        }
+      ],
+      "provenance": [
+        "GreenCo internally authored localization profile; native-speaker review pending.",
+        "Unicode Common Locale Data Repository reference pointer: https://cldr.unicode.org/"
+      ],
+      "compatibility": {
+        "locale": "sw-KE",
+        "writing_direction": "ltr",
+        "native_speaker_review_required": true
+      }
+    },
+    {
+      "language_id": "th",
+      "version": "1.0.0",
+      "kind": "human",
+      "display_name": "Thai — Localization Profile",
+      "rights_status": "internal",
+      "specification": {
+        "locale": "th-TH",
+        "script": "Thai",
+        "direction": "ltr",
+        "scope": "Readable conversation, localization, translation review, technical and business writing",
+        "status": "draft_profile_native_speaker_review_required",
+        "rules": [
+          "Preserve meaning, intent, negation, names, numbers, dates, units, citations and formatting",
+          "Use natural grammar and register appropriate to the audience and region",
+          "Do not silently localize legal, financial, safety or technical terms; flag ambiguity",
+          "Preserve the correct writing system, diacritics and punctuation",
+          "For right-to-left text, preserve bidirectional rendering and embedded numerals or URLs"
+        ],
+        "translation_policy": "A language profile is guidance, not proof of translation fluency. High-impact translations require qualified human review."
+      },
+      "examples": [
+        {
+          "input": "Hello",
+          "expected": "สวัสดี",
+          "review_note": "Illustrative greeting only; native-speaker review required before release."
+        },
+        {
+          "input": "Summarize a technical test result.",
+          "expected": "A concise, audience-appropriate summary that preserves all measurements, outcomes and limitations."
+        }
+      ],
+      "conformance_tests": [
+        {
+          "name": "meaning_preservation",
+          "expected": "meaning_negation_names_numbers_and_units_are_preserved"
+        },
+        {
+          "name": "script_and_locale",
+          "expected": "declared_script_and_locale_are_used_correctly"
+        },
+        {
+          "name": "audience_register",
+          "expected": "register_is_appropriate_for_the_declared_audience"
+        },
+        {
+          "name": "human_review",
+          "expected": "native_speaker_review_is_recorded_before_release"
+        }
+      ],
+      "provenance": [
+        "GreenCo internally authored localization profile; native-speaker review pending.",
+        "Unicode Common Locale Data Repository reference pointer: https://cldr.unicode.org/"
+      ],
+      "compatibility": {
+        "locale": "th-TH",
+        "writing_direction": "ltr",
+        "native_speaker_review_required": true
+      }
+    },
+    {
+      "language_id": "tr",
+      "version": "1.0.0",
+      "kind": "human",
+      "display_name": "Turkish — Localization Profile",
+      "rights_status": "internal",
+      "specification": {
+        "locale": "tr-TR",
+        "script": "Latin",
+        "direction": "ltr",
+        "scope": "Readable conversation, localization, translation review, technical and business writing",
+        "status": "draft_profile_native_speaker_review_required",
+        "rules": [
+          "Preserve meaning, intent, negation, names, numbers, dates, units, citations and formatting",
+          "Use natural grammar and register appropriate to the audience and region",
+          "Do not silently localize legal, financial, safety or technical terms; flag ambiguity",
+          "Preserve the correct writing system, diacritics and punctuation",
+          "For right-to-left text, preserve bidirectional rendering and embedded numerals or URLs"
+        ],
+        "translation_policy": "A language profile is guidance, not proof of translation fluency. High-impact translations require qualified human review."
+      },
+      "examples": [
+        {
+          "input": "Hello",
+          "expected": "Merhaba",
+          "review_note": "Illustrative greeting only; native-speaker review required before release."
+        },
+        {
+          "input": "Summarize a technical test result.",
+          "expected": "A concise, audience-appropriate summary that preserves all measurements, outcomes and limitations."
+        }
+      ],
+      "conformance_tests": [
+        {
+          "name": "meaning_preservation",
+          "expected": "meaning_negation_names_numbers_and_units_are_preserved"
+        },
+        {
+          "name": "script_and_locale",
+          "expected": "declared_script_and_locale_are_used_correctly"
+        },
+        {
+          "name": "audience_register",
+          "expected": "register_is_appropriate_for_the_declared_audience"
+        },
+        {
+          "name": "human_review",
+          "expected": "native_speaker_review_is_recorded_before_release"
+        }
+      ],
+      "provenance": [
+        "GreenCo internally authored localization profile; native-speaker review pending.",
+        "Unicode Common Locale Data Repository reference pointer: https://cldr.unicode.org/"
+      ],
+      "compatibility": {
+        "locale": "tr-TR",
+        "writing_direction": "ltr",
+        "native_speaker_review_required": true
+      }
+    },
+    {
+      "language_id": "uk",
+      "version": "1.0.0",
+      "kind": "human",
+      "display_name": "Ukrainian — Localization Profile",
+      "rights_status": "internal",
+      "specification": {
+        "locale": "uk-UA",
+        "script": "Cyrillic",
+        "direction": "ltr",
+        "scope": "Readable conversation, localization, translation review, technical and business writing",
+        "status": "draft_profile_native_speaker_review_required",
+        "rules": [
+          "Preserve meaning, intent, negation, names, numbers, dates, units, citations and formatting",
+          "Use natural grammar and register appropriate to the audience and region",
+          "Do not silently localize legal, financial, safety or technical terms; flag ambiguity",
+          "Preserve the correct writing system, diacritics and punctuation",
+          "For right-to-left text, preserve bidirectional rendering and embedded numerals or URLs"
+        ],
+        "translation_policy": "A language profile is guidance, not proof of translation fluency. High-impact translations require qualified human review."
+      },
+      "examples": [
+        {
+          "input": "Hello",
+          "expected": "Вітаю",
+          "review_note": "Illustrative greeting only; native-speaker review required before release."
+        },
+        {
+          "input": "Summarize a technical test result.",
+          "expected": "A concise, audience-appropriate summary that preserves all measurements, outcomes and limitations."
+        }
+      ],
+      "conformance_tests": [
+        {
+          "name": "meaning_preservation",
+          "expected": "meaning_negation_names_numbers_and_units_are_preserved"
+        },
+        {
+          "name": "script_and_locale",
+          "expected": "declared_script_and_locale_are_used_correctly"
+        },
+        {
+          "name": "audience_register",
+          "expected": "register_is_appropriate_for_the_declared_audience"
+        },
+        {
+          "name": "human_review",
+          "expected": "native_speaker_review_is_recorded_before_release"
+        }
+      ],
+      "provenance": [
+        "GreenCo internally authored localization profile; native-speaker review pending.",
+        "Unicode Common Locale Data Repository reference pointer: https://cldr.unicode.org/"
+      ],
+      "compatibility": {
+        "locale": "uk-UA",
+        "writing_direction": "ltr",
+        "native_speaker_review_required": true
+      }
+    },
+    {
+      "language_id": "ur",
+      "version": "1.0.0",
+      "kind": "human",
+      "display_name": "Urdu — Localization Profile",
+      "rights_status": "internal",
+      "specification": {
+        "locale": "ur-PK",
+        "script": "Perso-Arabic",
+        "direction": "rtl",
+        "scope": "Readable conversation, localization, translation review, technical and business writing",
+        "status": "draft_profile_native_speaker_review_required",
+        "rules": [
+          "Preserve meaning, intent, negation, names, numbers, dates, units, citations and formatting",
+          "Use natural grammar and register appropriate to the audience and region",
+          "Do not silently localize legal, financial, safety or technical terms; flag ambiguity",
+          "Preserve the correct writing system, diacritics and punctuation",
+          "For right-to-left text, preserve bidirectional rendering and embedded numerals or URLs"
+        ],
+        "translation_policy": "A language profile is guidance, not proof of translation fluency. High-impact translations require qualified human review."
+      },
+      "examples": [
+        {
+          "input": "Hello",
+          "expected": "سلام",
+          "review_note": "Illustrative greeting only; native-speaker review required before release."
+        },
+        {
+          "input": "Summarize a technical test result.",
+          "expected": "A concise, audience-appropriate summary that preserves all measurements, outcomes and limitations."
+        }
+      ],
+      "conformance_tests": [
+        {
+          "name": "meaning_preservation",
+          "expected": "meaning_negation_names_numbers_and_units_are_preserved"
+        },
+        {
+          "name": "script_and_locale",
+          "expected": "declared_script_and_locale_are_used_correctly"
+        },
+        {
+          "name": "audience_register",
+          "expected": "register_is_appropriate_for_the_declared_audience"
+        },
+        {
+          "name": "human_review",
+          "expected": "native_speaker_review_is_recorded_before_release"
+        }
+      ],
+      "provenance": [
+        "GreenCo internally authored localization profile; native-speaker review pending.",
+        "Unicode Common Locale Data Repository reference pointer: https://cldr.unicode.org/"
+      ],
+      "compatibility": {
+        "locale": "ur-PK",
+        "writing_direction": "rtl",
+        "native_speaker_review_required": true
+      }
+    },
+    {
+      "language_id": "vi",
+      "version": "1.0.0",
+      "kind": "human",
+      "display_name": "Vietnamese — Localization Profile",
+      "rights_status": "internal",
+      "specification": {
+        "locale": "vi-VN",
+        "script": "Latin",
+        "direction": "ltr",
+        "scope": "Readable conversation, localization, translation review, technical and business writing",
+        "status": "draft_profile_native_speaker_review_required",
+        "rules": [
+          "Preserve meaning, intent, negation, names, numbers, dates, units, citations and formatting",
+          "Use natural grammar and register appropriate to the audience and region",
+          "Do not silently localize legal, financial, safety or technical terms; flag ambiguity",
+          "Preserve the correct writing system, diacritics and punctuation",
+          "For right-to-left text, preserve bidirectional rendering and embedded numerals or URLs"
+        ],
+        "translation_policy": "A language profile is guidance, not proof of translation fluency. High-impact translations require qualified human review."
+      },
+      "examples": [
+        {
+          "input": "Hello",
+          "expected": "Xin chào",
+          "review_note": "Illustrative greeting only; native-speaker review required before release."
+        },
+        {
+          "input": "Summarize a technical test result.",
+          "expected": "A concise, audience-appropriate summary that preserves all measurements, outcomes and limitations."
+        }
+      ],
+      "conformance_tests": [
+        {
+          "name": "meaning_preservation",
+          "expected": "meaning_negation_names_numbers_and_units_are_preserved"
+        },
+        {
+          "name": "script_and_locale",
+          "expected": "declared_script_and_locale_are_used_correctly"
+        },
+        {
+          "name": "audience_register",
+          "expected": "register_is_appropriate_for_the_declared_audience"
+        },
+        {
+          "name": "human_review",
+          "expected": "native_speaker_review_is_recorded_before_release"
+        }
+      ],
+      "provenance": [
+        "GreenCo internally authored localization profile; native-speaker review pending.",
+        "Unicode Common Locale Data Repository reference pointer: https://cldr.unicode.org/"
+      ],
+      "compatibility": {
+        "locale": "vi-VN",
+        "writing_direction": "ltr",
+        "native_speaker_review_required": true
+      }
+    },
+    {
+      "language_id": "he",
+      "version": "1.0.0",
+      "kind": "human",
+      "display_name": "Hebrew — Localization Profile",
+      "rights_status": "internal",
+      "specification": {
+        "locale": "he-IL",
+        "script": "Hebrew",
+        "direction": "rtl",
+        "scope": "Readable conversation, localization, translation review, technical and business writing",
+        "status": "draft_profile_native_speaker_review_required",
+        "rules": [
+          "Preserve meaning, intent, negation, names, numbers, dates, units, citations and formatting",
+          "Use natural grammar and register appropriate to the audience and region",
+          "Do not silently localize legal, financial, safety or technical terms; flag ambiguity",
+          "Preserve the correct writing system, diacritics and punctuation",
+          "For right-to-left text, preserve bidirectional rendering and embedded numerals or URLs"
+        ],
+        "translation_policy": "A language profile is guidance, not proof of translation fluency. High-impact translations require qualified human review."
+      },
+      "examples": [
+        {
+          "input": "Hello",
+          "expected": "שלום",
+          "review_note": "Illustrative greeting only; native-speaker review required before release."
+        },
+        {
+          "input": "Summarize a technical test result.",
+          "expected": "A concise, audience-appropriate summary that preserves all measurements, outcomes and limitations."
+        }
+      ],
+      "conformance_tests": [
+        {
+          "name": "meaning_preservation",
+          "expected": "meaning_negation_names_numbers_and_units_are_preserved"
+        },
+        {
+          "name": "script_and_locale",
+          "expected": "declared_script_and_locale_are_used_correctly"
+        },
+        {
+          "name": "audience_register",
+          "expected": "register_is_appropriate_for_the_declared_audience"
+        },
+        {
+          "name": "human_review",
+          "expected": "native_speaker_review_is_recorded_before_release"
+        }
+      ],
+      "provenance": [
+        "GreenCo internally authored localization profile; native-speaker review pending.",
+        "Unicode Common Locale Data Repository reference pointer: https://cldr.unicode.org/"
+      ],
+      "compatibility": {
+        "locale": "he-IL",
+        "writing_direction": "rtl",
+        "native_speaker_review_required": true
+      }
+    }
+  ]
+}
