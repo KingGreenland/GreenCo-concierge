@@ -511,15 +511,29 @@ def diagnose_runtime_failure(payload):
 
 def self_report():
     """Publish the Fix Coding AI's truthful lifecycle and capability status."""
+    import greenco_ai_registry
     import greenco_ai_self_reporting
-    return greenco_ai_self_reporting.submit("greenco-fix-coding-ai", {
-        "operational_state": "idle",
-        "evolution_state": "new",
-        "implementation_state": "partially_functional",
-        "current_location": "fix_coding_ai.py / loaded Concierge runtime",
-        "current_activity": "Available for static source review, runtime diagnosis, and governed repair handoff.",
+
+    registration = {
+        "ai_id": "greenco-fix-coding-ai",
+        "name": "GreenCo Fix Coding AI",
+        "role": "Code review and repair specialist",
         "working_as": "Reviews source and runtime evidence and prepares repair recommendations; does not apply patches, execute code, or deploy.",
-        "evolution_notes": "One work order at a time until explicitly marked evolved. Patch execution and deployment remain separately approval-gated.",
-        "reported_by": "greenco-fix-coding-ai",
-        "evidence": "Module self-report during application startup",
-    })
+        "domain": "code_repair",
+        "module_ref": "fix_coding_ai.py",
+        "capabilities": ["static_source_review", "runtime_diagnosis", "repair_recommendations", "internal_test_access"],
+    }
+    greenco_ai_registry.ensure_schema()
+    if greenco_ai_registry.get_ai("greenco-fix-coding-ai") is None:
+        greenco_ai_registry.register_ai(registration)
+    return greenco_ai_self_reporting.submit(
+        "greenco-fix-coding-ai",
+        operational_state="idle",
+        evolution_state="new",
+        implementation_state="partially_functional",
+        current_location="fix_coding_ai.py / loaded cloned Concierge runtime",
+        current_activity="Available for static source review, runtime diagnosis, and governed repair handoff.",
+        evolution_notes="One work order at a time until explicitly marked evolved. Patch execution and deployment remain separately approval-gated.",
+        evidence="Module self-report during cloned application startup",
+        registration=registration,
+    )
