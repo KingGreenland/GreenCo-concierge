@@ -344,6 +344,8 @@ def register_runtime_ai_status():
         )
         _presence_service_id = os.environ.get("RENDER_SERVICE_ID") or os.environ.get("RENDER_SERVICE_NAME") or "greenco-local"
         for module_name, ai_id in component_modules:
+            if is_test_deployment and module_name in {"greenco_master_control", "concierge_coordination_ai"}:
+                continue
             try:
                 module = __import__(module_name)
                 module.self_report()
