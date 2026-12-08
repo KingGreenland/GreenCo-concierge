@@ -31,12 +31,17 @@ class ClonePortabilityTests(unittest.TestCase):
                 "DATABASE_URL": "postgres://secret-value",
                 "GREENCO_CLONE_INTERFACE_TOKEN": "secret-token",
                 "GREENCO_MATRIX_OWNER": "clone",
+                "GREENCO_CLONE_MATRIX_ISOLATED": "false",
                 "GREENCO_INTERNAL_PROGRESS_LOG_PATH": "/persistent/clone/progress.jsonl",
+                "GREENCO_STORAGE_PERSISTENT": "false",
             }
             result = greenco_portability.inspect_package(root, env)
             self.assertTrue(result["source_inventory"]["complete"])
             self.assertTrue(result["runtime_identity"]["recognized"])
             self.assertFalse(result["migration_ready"])
+            self.assertFalse(result["configuration"]["database_isolation_declared"])
+            self.assertFalse(result["configuration"]["storage_persistent_declared"])
+            self.assertTrue(any("isolation" in item.lower() for item in result["blockers"]))
             self.assertFalse(result["secret_values_returned"])
             serialized = json.dumps(result)
             self.assertNotIn("secret-value", serialized)
