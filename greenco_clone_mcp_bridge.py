@@ -282,13 +282,14 @@ def _call_tool(name, args):
                          if p.name not in {".git", "__pycache__", ".venv"})
         return _json_result({
             "repository": "KingGreenland/GreenCo-concierge",
-            "branch": "fix/librarian-retrieval-observability-and-gap-gating",
+            "branch": os.environ.get("GREENCO_GIT_BRANCH", os.environ.get("RENDER_GIT_BRANCH", "unknown")),
             "clone_id": CLONE_ID, "master_fallback": False,
             "top_level_entries": entries[:250],
             "architecture_documents": [
-                "README.md", "MASTER_PRODUCT_INDEX.md", "MASTER_PROGRAM_RECONCILIATION.md",
-                "AGENT_PLATFORM_PLAN.md", "docs/CLONE_CONCIERGE_INTERFACE.md",
-                "docs/VIRTUAL_ACCEPTANCE_TEST_1.md",
+                "README.md", "AGENT_PLATFORM_PLAN.md",
+                "docs/CLONE_CONCIERGE_INTERFACE.md", "docs/VIRTUAL_ACCEPTANCE_TEST_1.md",
+                "knowledge/developer/clone-portable-brain-architecture.md",
+                "knowledge/developer/clone-audit-and-migration-control-register-2026-12-08.md",
             ],
             "note": "Use read_site_document to inspect approved architecture and website documents.",
         })
