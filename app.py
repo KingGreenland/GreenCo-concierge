@@ -90,6 +90,79 @@ if (__name__ == "__main__"
     raise SystemExit(0)
 
 import asyncio
+
+# In the clone child, bind a lightweight liveness/interface listener before importing
+# the full application. Once imports finish, the live server swaps to Handler.
+_CLONE_CHILD_SERVER = None
+_CLONE_CHILD_SERVER_THREAD = None
+if (__name__ == "__main__"
+        and _clone_bootstrap_os.environ.get("RENDER_SERVICE_ID", "").strip() == "srv-dc9j8jou01pc73a9sa10"
+        and _clone_bootstrap_os.environ.get("GREENCO_CLONE_PROXY_CHILD") == "1"):
+    from http.server import BaseHTTPRequestHandler as _CloneStartupBaseHandler, ThreadingHTTPServer as _CloneStartupHTTPServer
+    from pathlib import Path as _CloneStartupPath
+
+    class _CloneStartupHandler(_CloneStartupBaseHandler):
+        def _send(self, status, content_type, body, head_only=False):
+            data = body if isinstance(body, bytes) else body.encode("utf-8")
+            self.send_response(status)
+            self.send_header("Content-Type", content_type + "; charset=utf-8")
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("X-Frame-Options", "SAMEORIGIN")
+            self.end_headers()
+            if not head_only:
+                try:
+                    self.wfile.write(data)
+                except (BrokenPipeError, ConnectionResetError):
+                    pass
+
+        def do_GET(self):
+            path = self.path.split("?", 1)[0].rstrip("/") or "/"
+            if path == "/health":
+                self._send(200, "application/json", '{"status":"starting","runtime_ready":false,"service":"greenco-concierge-evolution-test"}')
+                return
+            if path == "/api/clone-interface/status":
+                self._send(200, "application/json", '{"interface_id":"greenco-clone-interface.v1","status":"starting","runtime_ready":false,"master_concierge_connected":false}')
+                return
+            page_name = {" / ": "index.html", "/": "index.html", "/index.html": "index.html",
+                         "/concierge-widget": "concierge-widget.html"}.get(path)
+            if page_name:
+                try:
+                    body = (_CloneStartupPath(__file__).resolve().parent / page_name).read_text(encoding="utf-8")
+                    self._send(200, "text/html", body)
+                except OSError:
+                    self._send(503, "text/plain", "Clone interface is starting")
+                return
+            self._send(503, "application/json", '{"error":"Clone runtime is still loading","runtime_ready":false}')
+
+        def do_HEAD(self):
+            path = self.path.split("?", 1)[0].rstrip("/") or "/"
+            if path == "/health":
+                self._send(200, "application/json", '{"status":"starting","runtime_ready":false}', head_only=True)
+            else:
+                self._send(503, "application/json", '{"runtime_ready":false}', head_only=True)
+
+        def do_POST(self):
+            self._send(503, "application/json", '{"error":"Clone runtime is still loading","runtime_ready":false}')
+
+        def do_PATCH(self):
+            self.do_POST()
+
+        def log_message(self, fmt, *args):
+            return
+
+    _clone_child_port = int(_clone_bootstrap_os.environ.get("PORT", "10001"))
+    _CLONE_CHILD_SERVER = _CloneStartupHTTPServer(("0.0.0.0", _clone_child_port), _CloneStartupHandler)
+    _CLONE_CHILD_SERVER_THREAD = __import__("threading").Thread(
+        target=_CLONE_CHILD_SERVER.serve_forever,
+        name="greenco-clone-early-listener",
+        daemon=True,
+    )
+    _CLONE_CHILD_SERVER_THREAD.start()
+    print("GreenCo clone child liveness listener bound on port %s before runtime imports"
+          % _clone_child_port, flush=True)
+
 import base64
 import hmac
 import hashlib
@@ -4978,8 +5051,13 @@ if __name__ == "__main__":
     # Bind the HTTP listener before database, registry, and worker initialization.
     # Render health checks can reach /health while optional startup tasks run.
     port = int(os.environ.get("PORT", "10000"))
-    server = ThreadingHTTPServer(("0.0.0.0", port), Handler)
-    print("GreenCo Concierge v%s listening on port %s" % (VERSION, port), flush=True)
+    if is_clone_deployment() and _CLONE_CHILD_SERVER is not None:
+        server = _CLONE_CHILD_SERVER
+        server.RequestHandlerClass = Handler
+        print("GreenCo clone application routes are now active on port %s" % port, flush=True)
+    else:
+        server = ThreadingHTTPServer(("0.0.0.0", port), Handler)
+        print("GreenCo Concierge v%s listening on port %s" % (VERSION, port), flush=True)
 
     def initialize_runtime():
         if is_clone_deployment():
@@ -5061,4 +5139,7 @@ if __name__ == "__main__":
         name="greenco-runtime-initialization",
         daemon=True,
     ).start()
-    server.serve_forever()
+    if is_clone_deployment() and _CLONE_CHILD_SERVER is not None:
+        threading.Event().wait()
+    else:
+        server.serve_forever()
