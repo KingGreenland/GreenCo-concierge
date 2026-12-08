@@ -5907,7 +5907,18 @@ if __name__ == "__main__":
                 "greenco-concierge-evolution-test", version=VERSION,
                 instance_id=os.environ.get("RENDER_SERVICE_ID") or "clone-local",
             )
-            print("Clone-only runtime mode: master-directed coordinator worker and shared auto-connect are held disabled.", flush=True)
+            print("Clone-only runtime mode: Master-directed worker and shared auto-connect are held disabled.", flush=True)
+            try:
+                import coordinator_work_orders
+                coordinator_work_orders.initialize()
+                scope_inventory = coordinator_work_orders.work_order_scope_inventory()
+                print("GREENCO_CLONE_WORK_ORDER_SCOPE_AUDIT: " + json.dumps(scope_inventory, sort_keys=True), flush=True)
+            except Exception as _scope_audit_error:
+                print("GREENCO_CLONE_WORK_ORDER_SCOPE_AUDIT: " + json.dumps({
+                    "status": "unavailable",
+                    "error_code": type(_scope_audit_error).__name__,
+                    "worker_enabled": False,
+                }, sort_keys=True), flush=True)
         else:
             print("GreenCo component auto-connect controller: " + json.dumps(component_autoconnect.start_background_recovery()), flush=True)
         register_runtime_ai_status()
