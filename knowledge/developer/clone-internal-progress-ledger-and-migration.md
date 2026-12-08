@@ -8,7 +8,8 @@ Provider dashboards, pull-request comments, and hosting-provider activity feeds 
 ## Runtime storage
 - Set `GREENCO_INTERNAL_PROGRESS_LOG_PATH` to a directory mounted by the Clone host if records must survive container replacement.
 - Without that setting, the default is `data/operations/internal_progress.jsonl` under the application directory. This is suitable for local development but may be ephemeral on a hosted container.
-- Export with `greenco_internal_progress.export_jsonl()`; verify with `greenco_internal_progress.verify_ledger()`.
+- Owner-only HTTPS API (Clone bearer token required): `GET /api/clone-interface/internal-progress` for summary, `?mode=events&component_id=<id>` for events, `?mode=verify` for integrity verification, and `?mode=export` for portable JSONL export. The route is Clone-only and does not include Master streams.
+- Programmatic export is also available with `greenco_internal_progress.export_jsonl()`; verify with `greenco_internal_progress.verify_ledger()`.
 - Do not place credentials, tokens, database URLs, or private keys in event metadata. Redaction is a safety net, not permission to log secrets.
 
 ## Recorded work
