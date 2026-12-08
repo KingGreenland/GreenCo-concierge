@@ -274,7 +274,7 @@ CLONE_AGENT_TEST_COMPONENTS = {
     "greenco-coordination-ai": "coordinator_and_work_orders",
     "greenco-master-control": "master_control_and_concierge_ai",
     "greenco-creator-agent": "program_creation_ai",
-    "greenco-video-evolution-ai": "video_evolution_worker",
+    "greenco-video-evolution-ai": "video_worker_client",
     "greenco-integration-deployment-ai": "connectivity_and_relay",
 }
 CLONE_AGENT_TESTERS = {}
