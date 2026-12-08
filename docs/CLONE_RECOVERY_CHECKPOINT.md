@@ -48,8 +48,9 @@ At the beginning of every resumed work session:
 A ChatGPT conversation may lose working context. This repository checkpoint preserves project state but does not guarantee the chat session itself will never reset. The Clone's own runtime/database persistence is a separate system and must be diagnosed independently if the Clone itself restarts or loses work.
 
 ## Latest verified handoff — 2026-12-08
-- Documentation branch head after checkpoint/ledger/log changes: `0db31c608ab111db09135a28886749ad625efd58`.
+- The prior checked commit `0db31c608ab111db09135a28886749ad625efd58` had CodeQL run `48075309399` and security/regression run `48075309250` pending when inspected. Those run IDs are not evidence for subsequent commits.
+- Additional documentation commits then updated this checkpoint and operations log; latest recorded operations-log commit at the time of this checkpoint refresh: `cf558762fb5698db6f13919c31c57700a09fadec`.
 - PR #159: open, unmerged; base `fix/librarian-retrieval-observability-and-gap-gating`; head `docs/nonblocking-completion-control-2026-12-08`.
-- Exact-head pull-request checks for this documentation commit are pending: CodeQL run `48075309399`; security/regression run `48075309250`. No pass result is recorded yet.
 - File retrieval verification passed for checkpoint, operations log, Clone ledger, and non-blocking policy. This validates repository presence/cross-reference only, not runtime behavior.
-- Next safe action: monitor these PR checks, then continue Clone-only ledger tasks; do not merge or deploy merely because the checks finish.
+- Exact-head CI for the newest documentation commit has not been verified. No CI pass is claimed.
+- Next safe action: check CI against the latest PR head, then continue Clone-only ledger tasks; do not merge or deploy merely because checks finish.
