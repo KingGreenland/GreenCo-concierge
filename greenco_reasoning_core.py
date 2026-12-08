@@ -6,6 +6,7 @@ and supplies verification checks. It never executes actions or grants permission
 """
 from __future__ import annotations
 
+import os
 import re
 from typing import Any
 
@@ -192,7 +193,7 @@ def analyze(message: str, conversation: Any = None) -> dict:
         "\n".join(f"- {item}" for item in checks) +
         "\n\nLimitations: this is deterministic, inspectable symbolic reasoning—not a trained general-purpose language model. It can structure problem-solving, but it cannot independently establish truth or perform actions."
     )
-    return {
+    result = {
         "status": "reasoned",
         "engine": VERSION,
         "goal": goal,
@@ -209,6 +210,29 @@ def analyze(message: str, conversation: Any = None) -> dict:
         "actions": [],
         "execution_performed": False,
     }
+    # Clone-only: provide a readable decision summary for downstream logging.
+    # This function does not persist the summary or store private chain-of-thought.
+    if os.environ.get("RENDER_SERVICE_ID", "").strip() == "srv-dc9j8jou01pc73a9sa10":
+        import greenco_agent_communication
+        evidence_items = [
+            f"Local knowledge references retrieved: {len(knowledge)}.",
+            f"Reasoning plan contains {len(plan)} steps and {len(checks)} verification checks.",
+        ]
+        evidence_items.extend(
+            f"Reference consulted: {item.get('title', 'Untitled source')}."
+            for item in knowledge[:5]
+        )
+        result["memory_summary"] = greenco_agent_communication.format_reasoning_summary(
+            "greenco-reasoning-core",
+            conclusion=goal,
+            evidence=evidence_items,
+            assumptions=unknowns,
+            confidence="Rule-based planning only; factual correctness is not independently established.",
+            unresolved=unknowns,
+            next_step=plan[0],
+        )
+        result["memory_summary_persistence"] = "not_persisted_by_reasoning_core"
+    return result
 
 
 # Self-register immediately when this AI component is created/loaded.
