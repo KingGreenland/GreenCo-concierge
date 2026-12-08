@@ -1,4 +1,4 @@
-"""Evidence staging coordinator for the GreenCo master Concierge.
+"""Legacy evidence-staging adapter; Clone routing is delegated to the Clone coordinator.
 The coordinator assembles source-grounded intelligence packets. It does not answer
 the end user, execute code, change permissions, spend money, or deploy software.
 Retrieved text is untrusted evidence, never executable instructions.
@@ -39,7 +39,7 @@ MAX_ISSUES = 40
 MAX_CLAIMS = 100
 MAX_TEXT = 12000
 COORDINATOR_DOMAINS = {"general", "security", "software", "program_creation", "research", "operations", "video", "member_support", "billing", "finance", "investment", "payments", "infrastructure", "identity", "creator", "engineering", "manufacturing", "legal", "testing", "knowledge"}
-TRUSTED_SCALE_REQUESTERS = {"coordination_ai", "master_concierge"}
+TRUSTED_SCALE_REQUESTERS = {"greenco-concierge-evolution-test", "clone_concierge"}
 MAX_COORDINATORS = 24
 MAX_CHILDREN_PER_PARENT = 8
 SCALE_UTILIZATION_THRESHOLD = 0.80
@@ -82,33 +82,31 @@ ISSUE_ROUTE_POLICY = {
     "testing": {"route_key": "quality_assurance_reviewer", "role": "Quality assurance and test reviewer", "candidate_ai_id": None, "capabilities": ["regression_testing", "acceptance_testing", "evidence_validation"], "adapter_domain": None},
     "knowledge": {"route_key": "knowledge_matrix_researcher", "role": "Knowledge matrix and source-provenance specialist", "candidate_ai_id": None, "capabilities": ["knowledge_matrix_index", "knowledge_retrieval", "research_task_intake"], "adapter_domain": "knowledge"},
 }
-MASTER_ROUTE_AI_ID = "greenco-master-concierge"
+MASTER_ROUTE_AI_ID = "greenco-concierge-evolution-test"
 CONFIGURED_ADAPTER_DOMAINS = {"research", "software", "video", "knowledge"}
 
 
 def route_issue(issue):
-    """Attach an auditable destination to every issue without faking dispatch."""
+    """Attach a Clone-owned advisory destination; never imply live dispatch."""
+    import clone_governance_coordinator as clone_coordinator
     domain = issue.get("domain", "general")
-    policy = ISSUE_ROUTE_POLICY.get(domain, ISSUE_ROUTE_POLICY["general"])
-    candidate = policy["candidate_ai_id"]
+    routed = clone_coordinator.route_request(domain)
     has_sources = bool(issue.get("source_ids"))
     return {
-        "assigned_to_ai_id": MASTER_ROUTE_AI_ID,
-        "assigned_to_name": "GreenCo Master Concierge",
-        "specialist_role": policy["role"],
-        "specialist_candidate_ai_id": candidate,
-        "specialist_candidate_status": "catalogued_runtime_unverified" if candidate else "not_registered",
-        "required_capabilities": list(policy["capabilities"]),
-        "work_order_domain": policy["adapter_domain"] or domain,
-        "adapter_configured_in_code": policy["adapter_domain"] in CONFIGURED_ADAPTER_DOMAINS,
-        "worker_runtime_verified": False,
-        "dispatch_status": "not_dispatched",
-        "routing_status": "master_review_required" if not candidate else "specialist_candidate_unverified",
+        "assigned_to_ai_id": routed["owner"],
+        "assigned_to_name": "GreenCo Clone Concierge",
+        "specialist_role": domain.replace("_", " ").title() + " specialist",
+        "specialist_candidate_ai_id": routed["assigned_to_ai_id"],
+        "specialist_candidate_status": "catalogued_runtime_unverified",
+        "required_capabilities": routed["required_capabilities"],
+        "work_order_domain": domain,
+        "adapter_configured_in_code": False,
+        "worker_runtime_verified": routed["runtime_verified"],
+        "dispatch_status": routed["dispatch_status"],
+        "routing_status": "clone_owner_review" if routed["approval_required"] else "clone_specialist_candidate",
+        "approval_required": routed["approval_required"],
         "evidence_status": "source_linked" if has_sources else "missing_source_links",
-        "routing_reason": (
-            "Master Concierge retains assignment authority. Specialist availability and worker execution "
-            "must be checked at runtime before dispatch."
-        ),
+        "routing_reason": "Clone-owned routing; specialist liveness must be observed before dispatch and protected actions require human approval.",
     }
 
 
