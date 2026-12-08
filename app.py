@@ -2103,8 +2103,9 @@ class Handler(BaseHTTPRequestHandler):
                 if path == "/health" and not is_clone_deployment() else None
             )
             storage_ready = intake_enabled()
-            # Minimal read-only query; clone liveness does not depend on the shared Matrix DB.
-            db_connected = database.ping()
+            # Do not make clone liveness wait on a potentially blocked shared Matrix connection.
+            # Matrix verification is reported separately; the local interface can remain online.
+            db_connected = False if is_clone_deployment() else database.ping()
             db_configured = bool(database.database_url())
             ai_registry_ready = False
             if db_connected and db_configured:
