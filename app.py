@@ -878,6 +878,12 @@ class Handler(BaseHTTPRequestHandler):
         host = self.headers.get("Host", "")
         return origin in ("https://" + host, "http://" + host)
 
+    def clone_interface_token_authorized(self):
+        expected = os.environ.get("GREENCO_CLONE_INTERFACE_TOKEN", "").strip()
+        supplied = self.headers.get("Authorization", "")
+        return bool(expected and supplied.startswith("Bearer ")
+                    and hmac.compare_digest(supplied[7:], expected))
+
     def clone_interface_authorized(self):
         expected = os.environ.get("GREENCO_CLONE_INTERFACE_TOKEN", "").strip()
         supplied = self.headers.get("Authorization", "")
@@ -960,8 +966,11 @@ class Handler(BaseHTTPRequestHandler):
             if not is_clone_deployment():
                 self.json_response(404, {"error": "Clone operating logs are unavailable on this service"})
                 return
-            if not self.clone_interface_authorized():
-                self.json_response(401, {"error": "Clone interface authentication required"})
+            if not self.secure_transport_request():
+                self.json_response(403, {"error": "HTTPS is required"})
+                return
+            if not self.clone_interface_token_authorized():
+                self.json_response(401, {"error": "Clone bearer token authentication required"})
                 return
             allowed_systems = {
                 "greenco-concierge-evolution-test",
