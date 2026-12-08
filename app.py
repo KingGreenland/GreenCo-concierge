@@ -5931,7 +5931,7 @@ if __name__ == "__main__":
                     "greenco-concierge-evolution-test",
                     service_id=_presence_service_id,
                     current_location="app.py / isolated Clone Concierge runtime",
-                    capabilities=["user_conversation", "clone_request_intake", "isolated_testing"],
+                    capabilities=["user_conversation", "clone_request_intake", "clone_coordination", "specialist_delegation", "isolated_testing"],
                     interval_seconds=120,
                     activity_provider=lambda: {
                         "current_activity": "Isolated Clone Concierge online; master routing disabled",
