@@ -48,6 +48,14 @@ class WorkOrderError(ValueError):
     """Invalid work-order data or worker configuration."""
 
 
+def require_clone_database_isolation() -> None:
+    if (
+        greenco_runtime_identity.is_clone_runtime()
+        and os.environ.get("GREENCO_CLONE_MATRIX_ISOLATED", "").strip().lower() != "true"
+    ):
+        raise WorkOrderError("Clone database isolation is not verified; work-order database access is blocked.")
+
+
 def _clean_text(value: Any, field: str, maximum: int, *, required: bool = True) -> str:
     if not isinstance(value, str):
         raise WorkOrderError(f"{field} must be text.")
@@ -92,6 +100,7 @@ def _json_object(value: Any, field: str) -> dict:
 
 
 def initialize() -> None:
+    require_clone_database_isolation()
     database.initialize_once()
     # The AI registry is required to enforce per-AI lifecycle and concurrency policy.
     import greenco_ai_registry
@@ -190,6 +199,9 @@ def initialize() -> None:
 
 class PostgresWorkOrderStore:
     """PostgreSQL persistence with atomic claims, idempotency and lease recovery."""
+
+    def __init__(self):
+        require_clone_database_isolation()
 
     def enqueue(self, item: dict) -> dict:
         if not isinstance(item, dict):
