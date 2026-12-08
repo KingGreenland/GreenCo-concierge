@@ -267,7 +267,7 @@ class SandboxRunnerTests(unittest.TestCase):
             with self.assertRaises(sandbox_runner.SandboxUnavailable):
                 sandbox_runner.execute_python("print('hello')")
 
-    def test_render_default_sandbox_group_is_supported(self):
+    def test_render_sandbox_requires_explicit_group_and_fails_closed(self):
         env = {
             "RENDER_API_KEY": "test-token",
             "RENDER_WORKSPACE_ID": "tea-test",
@@ -275,9 +275,9 @@ class SandboxRunnerTests(unittest.TestCase):
         }
         with patch.dict(os.environ, env, clear=True), patch.object(sandbox_runner.importlib.util, "find_spec", return_value=object()):
             status = sandbox_runner.status()
-        self.assertTrue(status["configured"])
-        self.assertTrue(status["enabled"])
-        self.assertEqual(status["group_selection"], "Render default group")
+        self.assertFalse(status["configured"])
+        self.assertFalse(status["enabled"])
+        self.assertEqual(status["group_selection"], "blocked_no_group_selected")
         self.assertFalse(status["sandbox_group_configured"])
 
     def test_source_size_is_checked_before_sandbox_creation(self):
