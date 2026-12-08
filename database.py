@@ -431,6 +431,23 @@ def connection():
         yield conn
 
 
+@contextmanager
+def read_only_connection():
+    """Open a bounded PostgreSQL session that cannot write or mutate schema."""
+    url = database_url()
+    if not url:
+        raise RuntimeError("DATABASE_URL is not configured")
+    with psycopg.connect(
+        url,
+        row_factory=dict_row,
+        connect_timeout=5,
+        options="-c default_transaction_read_only=on -c statement_timeout=3000 -c lock_timeout=1000",
+    ) as conn:
+        with conn.transaction():
+            conn.execute("SET TRANSACTION READ ONLY")
+            yield conn
+
+
 def ping():
     """Return whether PostgreSQL answers a minimal read-only health query."""
     try:
