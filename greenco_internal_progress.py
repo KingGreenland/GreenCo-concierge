@@ -53,7 +53,7 @@ def record_event(component_id: str,event_type: str,*,severity="info",actor_id=No
                 with path.open("rb") as existing:
                     existing.seek(0,os.SEEK_END); size=existing.tell()
                     if size:
-                        existing.seek(max(0,size-8192))
+                        existing.seek(max(0,size-32768))
                         tail=existing.read().decode("utf-8",errors="replace").splitlines()
                         for old_line in reversed(tail):
                             try:
