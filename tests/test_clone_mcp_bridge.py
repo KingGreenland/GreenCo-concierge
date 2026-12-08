@@ -209,6 +209,33 @@ class CloneMCPBridgeTests(unittest.TestCase):
         self.assertIs(props["provider_processing_approved"]["const"], True)
         self.assertIs(props["model_usage_cost_approved"]["const"], True)
 
+    def test_read_language_catalog_returns_bounded_human_locale_pages(self):
+        result = bridge._call_tool("read_language_catalog", {"group": "human", "offset": 0, "limit": 10})
+        payload = result["structuredContent"]
+        self.assertEqual(payload["total_count"], 29)
+        self.assertEqual(len(payload["packages"]), 10)
+        self.assertEqual(payload["status"], "draft_only_not_released")
+        self.assertEqual(payload["next_offset"], 10)
+        self.assertFalse(payload["runtime_fluency_proven"])
+
+    def test_read_language_catalog_returns_technical_profiles(self):
+        result = bridge._call_tool("read_language_catalog", {"group": "technical", "offset": 0, "limit": 10})
+        payload = result["structuredContent"]
+        self.assertEqual(payload["total_count"], 7)
+        self.assertEqual(len(payload["packages"]), 7)
+        self.assertIsNone(payload["next_offset"])
+
+    def test_read_language_catalog_rejects_oversized_page(self):
+        with self.assertRaisesRegex(ValueError, "limit"):
+            bridge._call_tool("read_language_catalog", {"group": "human", "offset": 0, "limit": 11})
+
+    def test_language_foundation_documents_are_approved_for_reading(self):
+        tool = next(item for item in bridge._tools() if item["name"] == "read_site_document")
+        allowed = tool["inputSchema"]["properties"]["document_key"]["enum"]
+        for key in ("human_language_foundations", "programming_language_foundations",
+                    "technical_writing_style_guide", "language_acceptance_tests"):
+            self.assertIn(key, allowed)
+
 
 if __name__ == "__main__":
     unittest.main()
