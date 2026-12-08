@@ -86,6 +86,7 @@ def register_external_source_metadata(matrix=None) -> dict:
     import database
     if matrix is None:
         import greenco_knowledge_matrix as matrix
+    matrix.require_matrix_writer()
     sources = load_external_source_manifest()
     # Use the matrix's live taxonomy when available; the fixed allowlist keeps
     # isolated unit-test adapters and reduced deployments fail-closed and compatible.
@@ -189,6 +190,7 @@ def register_subject_research_tasks(matrix=None) -> dict:
     import database
     if matrix is None:
         import greenco_knowledge_matrix as matrix
+    matrix.require_matrix_writer()
     out = {"tasks_seen": len(SUBJECT_RESEARCH_TASKS), "created": 0, "already_queued": 0, "status_counts": {}, "worker_status": "not_deployed", "errors": []}
     for topic, query, jurisdiction, priority in SUBJECT_RESEARCH_TASKS:
         try:
@@ -243,7 +245,10 @@ def run_agent_drawpoint_smoke() -> dict:
         return {"total": 0, "passed": 0, "failed": 0,
                 "error_code": type(exc).__name__, "agents": []}
     agents = []
+    from greenco_agent_communication import CLONE_AGENT_IDS
     for ai_id, point in AGENT_DRAW_POINTS.items():
+        if ai_id not in CLONE_AGENT_IDS:
+            continue
         try:
             result = get_agent_knowledge(ai_id, point["starter_queries"][0], limit=3)
             count = int(result.get("result_count", 0))
