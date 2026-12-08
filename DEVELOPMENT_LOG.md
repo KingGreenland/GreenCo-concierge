@@ -1146,3 +1146,11 @@ The owner has asked that the three separately started projects be tracked as **I
 
 - Updated `docs/CLONE_MASTER_COMPLETION_LEDGER.md` with current live deploy/base-head commits, queued CI run IDs, new PR/issue dispositions, English volume status, MCP connector plan blocker, seven pending reports, and 21 queued research tasks.
 - Corrected superseded PR statuses and refreshed immediate execution order. No runtime or database action was performed.
+
+
+### 2026-12-08 — Database isolation and retention blocker discovered
+
+- Render workspace lists exactly one PostgreSQL resource: `greenco-concierge-db`, Free, 1 GB, expires `2027-01-01T16:10:58Z`, with an empty external IP allowlist and no managed Free-tier backups.
+- Both the Clone web service and the suspended Master `greenco-concierge` service have a `DATABASE_URL` key. Secret values were not read; it is not proven whether they target the same database.
+- Render documents a 14-day grace period after expiry before deleting Free Postgres data. Issue #156 tracks database identity/isolation, safe private export/restore, and expiry preservation. No IP allowlist, database, schema, role, credential, or service configuration was changed.
+- Treat database isolation and backup/export as release blockers for live English-volume indexing, queue draining, and research-worker activation.
