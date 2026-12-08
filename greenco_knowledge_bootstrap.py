@@ -294,7 +294,8 @@ def catalog_diagnostics() -> dict:
 
 
 def run_if_enabled() -> dict | None:
-    if os.environ.get("RENDER_SERVICE_ID", "").strip() != TEST_SERVICE_ID:
+    import greenco_knowledge_matrix as matrix
+    if not matrix.is_matrix_owner_runtime():
         return None
     if os.environ.get("GREENCO_KNOWLEDGE_BOOTSTRAP", "").strip().lower() != "true":
         return None
@@ -303,7 +304,6 @@ def run_if_enabled() -> dict | None:
     import database
     if not database.database_url() or not database.ping():
         raise RuntimeError("Knowledge bootstrap requires a reachable configured database.")
-    import greenco_knowledge_matrix as matrix
     import greenco_knowledge_catalog as catalog
 
     print("GREENCO_KNOWLEDGE_BOOTSTRAP stage=database_ready", flush=True)
