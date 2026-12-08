@@ -155,7 +155,7 @@ def coordinate_request(payload: dict, *, persist: bool = True) -> dict:
     )
     return {
         "status": order.get("status", "queued"),
-        "package": assessment,
+        "package": package,
         "persisted": True,
         "work_order": order,
         "owner_identity": OWNER_AI_ID,
