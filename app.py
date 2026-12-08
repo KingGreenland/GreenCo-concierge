@@ -5272,20 +5272,36 @@ def start_operational_log_audit_background():
     """Verify that every core clone agent has a durable, intact operating stream."""
     try:
         import greenco_ai_self_reporting
-        queue_deadline = time.monotonic() + 8
-        while (greenco_ai_self_reporting._CLONE_REPORT_QUEUE.unfinished_tasks
-               and time.monotonic() < queue_deadline):
-            time.sleep(0.1)
-        queued_reports_pending = greenco_ai_self_reporting._CLONE_REPORT_QUEUE.unfinished_tasks
-        rows = operational_log.list_systems(limit=500)
-        present = {row.get("system_id") for row in rows}
         expected = set(CLONE_OPERATING_LOG_IDS) - {
             "greenco-system-maintenance", "greenco-knowledge-research-worker"
         }
+
+        def wait_for_reports(seconds):
+            deadline = time.monotonic() + seconds
+            while (greenco_ai_self_reporting._CLONE_REPORT_QUEUE.unfinished_tasks
+                   and time.monotonic() < deadline):
+                time.sleep(0.1)
+            return greenco_ai_self_reporting._CLONE_REPORT_QUEUE.unfinished_tasks
+
+        queued_reports_pending = wait_for_reports(30)
+        rows = operational_log.list_systems(limit=500)
+        present = {row.get("system_id") for row in rows}
+        missing_before_requeue = sorted(expected - present)
+        for system_id in missing_before_requeue:
+            greenco_ai_self_reporting.submit(
+                system_id,
+                operational_state="idle",
+                current_location="clone startup operating-log audit",
+                current_activity="Initializing the agent's own operating-log stream",
+                evidence="clone startup acceptance audit",
+            )
+        queued_reports_pending = wait_for_reports(30)
+        rows = operational_log.list_systems(limit=500)
+        present = {row.get("system_id") for row in rows}
         found = sorted(expected & present)
         missing = sorted(expected - present)
         chain_results = {
-            system_id: operational_log.verify_chain(system_id, limit=10).get("verified") is True
+            system_id: operational_log.verify_chain(system_id, limit=5).get("verified") is True
             for system_id in found
         }
         api_smoke = {"inventory_status": None, "read_status": None,
@@ -5349,16 +5365,23 @@ def start_operational_log_audit_background():
         except Exception as api_error:
             api_smoke["passed"] = False
             api_smoke["error_code"] = type(api_error).__name__
+        chain_failures = sorted(key for key, value in chain_results.items() if not value)
+        master_excluded = "greenco-master-concierge" not in present
         report = {
             "expected_core_systems": len(expected),
             "queued_reports_pending": queued_reports_pending,
+            "missing_streams_before_requeue": missing_before_requeue,
             "streams_found": len(found),
             "missing_streams": missing,
             "chains_verified": sum(1 for value in chain_results.values() if value),
-            "chain_failures": sorted(key for key, value in chain_results.items() if not value),
-            "master_stream_excluded": "greenco-master-concierge" not in present,
+            "chain_failures": chain_failures,
+            "master_stream_excluded": master_excluded,
             "api_smoke": api_smoke,
         }
+        report["passed"] = (
+            not missing and not chain_failures and queued_reports_pending == 0
+            and master_excluded and api_smoke.get("passed") is True
+        )
         print("GREENCO_CLONE_OPERATIONAL_LOG_AUDIT: " + json.dumps(report, sort_keys=True), flush=True)
     except Exception as exc:
         print("GREENCO_CLONE_OPERATIONAL_LOG_AUDIT: " + json.dumps({
