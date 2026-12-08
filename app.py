@@ -5353,6 +5353,80 @@ class Handler(BaseHTTPRequestHandler):
         print("%s - %s" % (self.address_string(), fmt % args))
 
 
+def start_internal_test_audit_background():
+    """Run offline source, per-agent tester, and synthetic recovery acceptance only."""
+    if not is_clone_deployment():
+        return
+    try:
+        initialized = _initialize_clone_agent_testers()
+        tester_reports = []
+        for ai_id, tester in CLONE_AGENT_TESTERS.items():
+            report = tester.run()
+            tester_reports.append({
+                "ai_id": ai_id,
+                "state": report.get("state"),
+                "passed": report.get("passed", 0),
+                "failed": report.get("failed", 0),
+            })
+        assessment = internal_test_system.build_system_assessment(ROOT)
+        offline_suite = internal_test_system.run_offline_suite(ROOT)
+        recovery = internal_recovery_controller.build_recovery_snapshot(
+            ROOT, requester="greenco-concierge-evolution-test"
+        )
+        recovery_drill = internal_recovery_controller.run_synthetic_recovery_drill(
+            ROOT, requester="greenco-concierge-evolution-test"
+        )
+        report = {
+            "tester_initialization": initialized.get("status"),
+            "tester_count": len(tester_reports),
+            "tester_ready_count": sum(1 for row in tester_reports if row["state"] == "ready"),
+            "tester_failures": [row for row in tester_reports if row["failed"]],
+            "offline_suite_status": offline_suite.get("status"),
+            "offline_suite_summary": offline_suite.get("summary"),
+            "source_assessment_status": assessment.get("overall_status"),
+            "source_module_count": assessment.get("source_module_count"),
+            "unclassified_source_modules": assessment.get("unclassified_source_modules"),
+            "recovery_state": recovery.get("state"),
+            "recovery_drill_status": recovery_drill.get("status"),
+            "network_accessed": offline_suite.get("safety", {}).get("network_accessed"),
+            "database_accessed": offline_suite.get("safety", {}).get("database_accessed"),
+            "production_mutated": offline_suite.get("safety", {}).get("production_mutated"),
+            "gated_control_agents": ["greenco-master-control", "greenco-coordination-ai"],
+        }
+        report["passed"] = (
+            initialized.get("status") in {"initialized", "already_initialized"}
+            and report["tester_count"] == len(greenco_agent_tester.SERVICE_TESTER_PROFILES)
+            and report["tester_ready_count"] == report["tester_count"]
+            and not report["tester_failures"]
+            and report["offline_suite_status"] == "passed"
+            and report["recovery_drill_status"] == "passed"
+            and report["network_accessed"] is False
+            and report["database_accessed"] is False
+            and report["production_mutated"] is False
+        )
+        operational_log.record_event(
+            "greenco-concierge-evolution-test", "internal_test.audit_completed",
+            severity="info" if report["passed"] else "warning",
+            metadata={
+                "passed": report["passed"],
+                "tester_count": report["tester_count"],
+                "tester_ready_count": report["tester_ready_count"],
+                "offline_suite_status": report["offline_suite_status"],
+                "recovery_state": report["recovery_state"],
+                "recovery_drill_status": report["recovery_drill_status"],
+            },
+        )
+        print("GREENCO_CLONE_INTERNAL_TEST_AUDIT: " + json.dumps(report, sort_keys=True), flush=True)
+    except Exception as exc:
+        operational_log.record_error(
+            "greenco-concierge-evolution-test", "internal_test_audit",
+            exc, severity="error",
+        )
+        print("GREENCO_CLONE_INTERNAL_TEST_AUDIT: " + json.dumps({
+            "passed": False, "error_code": type(exc).__name__,
+        }, sort_keys=True), flush=True)
+
+
 def start_video_worker_connection_smoke_test():
     """Run one disposable signed render only when explicitly enabled on the clone."""
     if (not is_clone_deployment()
@@ -5590,6 +5664,11 @@ if __name__ == "__main__":
         register_runtime_ai_status()
         if is_clone_deployment():
             start_video_worker_connection_smoke_test()
+            threading.Thread(
+                target=start_internal_test_audit_background,
+                name="greenco-internal-test-audit",
+                daemon=True,
+            ).start()
             threading.Thread(
                 target=start_operational_log_audit_background,
                 name="greenco-operational-log-audit",
