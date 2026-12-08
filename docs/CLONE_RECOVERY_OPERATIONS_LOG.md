@@ -38,3 +38,10 @@ Append-only log for continuity, interruption recovery, and handoff events in the
 - Latest listed live Clone deploy remains `dep-dcbnngc9v7es73bv2m60` / commit `3191a9f61a5015090359d7814e07685e148710ef`.
 - PR #159 latest head `7d6ad37b751390ef46edfe0757131c851fca0af3` has no workflow runs or combined status checks returned; CI unverified. PR remains open/unmerged.
 - Next: reconcile the operational branch's latest source against the live commit, correct the local health-path discrepancy if code confirms it, and continue safe source/test work. Do not trigger deployment until exact-head tests and the protected release gates are reconciled.
+
+## 2026-12-08 — Operational branch release-gate review
+- GitHub compare confirms Clone operational branch `fix/librarian-retrieval-observability-and-gap-gating` is 9 commits ahead of live deploy commit `3191a9f61a5015090359d7814e07685e148710ef` and 0 behind.
+- Current branch source and its unit test now report/assert `/health`; the live deployed commit still reports `/_internal/bootstrap-health` as metadata while sending GET `/health`. Source correction is staged but not live.
+- PR #139 is open/unmerged, head `4009065f004503c7d48378057c1e27c969363c2d`, 294 commits and 90 changed files. Exact-head CodeQL and regression checks are queued/pending; component auto-connect and disposable PostgreSQL checks are queued. No pass claimed.
+- PR #139 includes `DEVELOPMENT_LOG.md` among changed files. That file is explicitly excluded from Clone workflow because its header identifies the Master Concierge. Do not read/use it for Clone status or merge PR #139 wholesale. Isolate Clone-only changes before any integration.
+- No deployment was triggered. Current blockers are exact-head CI completion and broad-PR scope separation/review.
