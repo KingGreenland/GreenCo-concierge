@@ -90,7 +90,7 @@ def execute(command, payload=None):
         import database
         connected = False
         try:
-            with database.connection() as conn:
+            with database.read_only_connection() as conn:
                 conn.execute("SELECT 1")
                 connected = True
         except Exception:
@@ -104,7 +104,6 @@ def execute(command, payload=None):
         }
     if command == "get_roster":
         import greenco_ai_registry
-        greenco_ai_registry.ensure_schema()
         agents = greenco_ai_registry.discover_ais(stale_after_seconds=300, limit=200)
         return {
             "agents": [
