@@ -93,6 +93,24 @@ def execute(command, payload=None):
             "agents": greenco_ai_registry.discover_ais(stale_after_seconds=300, limit=250),
             "semantics": "Registry presence and self-reports are not proof of independent execution.",
         }
+    if command == "get_agent_report":
+        agent_id = _bounded_text(payload.get("agent_id"), "agent_id", 180)
+        import greenco_ai_registry
+        report = greenco_ai_registry.get_ai(agent_id)
+        if report is None:
+            raise InterfaceError("Agent was not found in the Clone-visible registry.")
+        return {"agent": report, "execution_verified": False}
+    if command == "get_operating_logs":
+        agent_id = _bounded_text(payload.get("agent_id"), "agent_id", 180)
+        limit = payload.get("limit", 50)
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 200:
+            raise InterfaceError("limit must be an integer from 1 to 200.")
+        import greenco_ai_registry
+        return {
+            "agent_id": agent_id,
+            "events": greenco_ai_registry.list_events(ai_id=agent_id, limit=limit),
+            "log_scope": "agent-keyed registry events",
+        }
     if command == "get_runtime":
         import coordinator_work_orders
         store = coordinator_work_orders.PostgresWorkOrderStore()
@@ -138,4 +156,4 @@ def execute(command, payload=None):
 
 
 def command_allowlist():
-    return ["get_status", "get_roster", "get_runtime", "submit_work_order"]
+    return ["get_status", "get_roster", "get_agent_report", "get_operating_logs", "get_runtime", "submit_work_order"]
