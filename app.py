@@ -712,9 +712,7 @@ def report_active_concierge_activity(operational_state, current_location, curren
         return report_clone_concierge_activity(
             operational_state, current_location, current_activity, evidence
         )
-    return report_master_concierge_activity(
-        operational_state, current_location, current_activity, evidence
-    )
+    return {"recorded": False, "reason": "master_fallback_disabled_in_clone_branch"}
 
 
 def decorate_clone_interface_result(result):
@@ -3623,43 +3621,16 @@ class Handler(BaseHTTPRequestHandler):
                 # Coordinator consultation already ran inside the master Concierge
                 # as a fail-open advisory layer. Routing/lease bookkeeping is optional:
                 # it must never turn a valid Concierge answer into an HTTP failure.
-                control = reply.get("master_control", {})
-                coordinator_assignment = {
-                    "assigned": False,
-                    "status": "not_attempted",
-                    "reason": "Advisory control package is available; workload lease is optional."
-                }
-                if control.get("status") not in {"degraded", "not_run"}:
-                    try:
-                        package_id = control.get("package_id")
-                        if package_id:
-                            coordinator_assignment = concierge_coordination_ai.route_workload(
-                                "member_support", member_id=None, workload_id=package_id
-                            )
-                            if coordinator_assignment.get("assigned"):
-                                try:
-                                    coordinator_governance.finish_workload(
-                                        coordinator_assignment["lease_id"], "completed",
-                                        latency_ms=max(0, int((time.monotonic() - workload_started) * 1000))
-                                    )
-                                except Exception as lease_error:
-                                    coordinator_assignment["lease_close_status"] = "degraded"
-                                    coordinator_assignment["lease_close_error"] = type(lease_error).__name__
-                    except Exception as routing_error:
-                        coordinator_assignment = {
-                            "assigned": False,
-                            "status": "degraded",
-                            "error": type(routing_error).__name__,
-                            "master_retains_authority": True
-                        }
+                                import clone_governance_coordinator
+                clone_route = clone_governance_coordinator.route_request("member_support")
                 reply["coordination"] = {
-                    "package_id": control.get("package_id"),
-                    "status": control.get("status", "degraded"),
-                    "source_count": control.get("evidence_summary", {}).get("source_count", 0),
-                    "ephemeral": True,
-                    "coordinator_assignment": coordinator_assignment,
-                    "master_remains_final_answer_authority": True,
-                    "fallback": "concierge_response_not_blocked"
+                    "owner": "greenco-concierge-evolution-test",
+                    "assigned_to_ai_id": clone_route["assigned_to_ai_id"],
+                    "required_capabilities": clone_route["required_capabilities"],
+                    "runtime_verified": clone_route["runtime_verified"],
+                    "dispatch_status": "not_dispatched",
+                    "approval_required": clone_route["approval_required"],
+                    "authority": "Clone-owned; human owner retains protected-action approval",
                 }
                 reply["provider"] = "greenco_local"
                 reply["external_model_calls"] = 0
@@ -3709,42 +3680,16 @@ class Handler(BaseHTTPRequestHandler):
                 if reply.get("status") == "invalid":
                     self.member_json_response(400, {"error": reply.get("message", "Invalid message")})
                     return
-                control = reply.get("master_control", {})
-                coordinator_assignment = {
-                    "assigned": False, "status": "not_attempted",
-                    "reason": "Master control consultation is advisory; routing leases are optional."
-                }
-                if control.get("status") not in {"degraded", "not_run"}:
-                    try:
-                        package_id = control.get("package_id")
-                        if package_id:
-                            coordinator_assignment = concierge_coordination_ai.route_workload(
-                                "member_support", member_id=member_id,
-                                workload_id=package_id
-                            )
-                            if coordinator_assignment.get("assigned"):
-                                try:
-                                    coordinator_governance.finish_workload(
-                                        coordinator_assignment["lease_id"], "completed",
-                                        latency_ms=max(0, int((time.monotonic() - workload_started) * 1000))
-                                    )
-                                except Exception as lease_error:
-                                    coordinator_assignment["lease_close_status"] = "degraded"
-                                    coordinator_assignment["lease_close_error"] = type(lease_error).__name__
-                    except Exception as routing_error:
-                        coordinator_assignment = {
-                            "assigned": False, "status": "degraded",
-                            "error": type(routing_error).__name__,
-                            "master_retains_authority": True
-                        }
+                                import clone_governance_coordinator
+                clone_route = clone_governance_coordinator.route_request("member_support")
                 reply["coordination"] = {
-                    "package_id": control.get("package_id"),
-                    "status": control.get("status", "degraded"),
-                    "source_count": control.get("evidence_summary", {}).get("source_count", 0),
-                    "ephemeral": True,
-                    "coordinator_assignment": coordinator_assignment,
-                    "master_remains_final_answer_authority": True,
-                    "fallback": "member_concierge_response_not_blocked"
+                    "owner": "greenco-concierge-evolution-test",
+                    "assigned_to_ai_id": clone_route["assigned_to_ai_id"],
+                    "required_capabilities": clone_route["required_capabilities"],
+                    "runtime_verified": clone_route["runtime_verified"],
+                    "dispatch_status": "not_dispatched",
+                    "approval_required": clone_route["approval_required"],
+                    "authority": "Clone-owned; human owner retains protected-action approval",
                 }
                 reply["provider"] = "greenco_local"
                 reply["external_model_calls"] = 0
