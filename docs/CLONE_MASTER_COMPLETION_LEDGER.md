@@ -2,7 +2,6 @@
 | #149 | Expand regression workflow to all development branches | Open, ready for validation; full test and CodeQL runs queued. Merge only after checks pass. |
 | #150 | Stage English Language Volume 1 on active Clone knowledge path | Open draft; volume and provenance manifest staged, not live-indexed. |
 | #151 | Complete source-domain classification and monthly maintenance automation | Open draft; 31 explicit module mappings, regression test, scheduled ephemeral-DB maintenance workflow; CI pending. |
-| #154 | Harden deployed Clone MCP bridge | Open, ready for validation; redirect/token/rate-limit and JSON-RPC tests added; live handshake still blocked. |
 # GreenCo Clone — Master Completion Ledger
 
 Last updated: 2026-12-08
