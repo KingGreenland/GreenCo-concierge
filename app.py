@@ -1000,7 +1000,7 @@ class Handler(BaseHTTPRequestHandler):
             "base-uri 'self'; form-action 'self' mailto:; "
             + ("frame-ancestors 'self'" if request_path == "/concierge-widget" else "frame-ancestors 'none'")
         )
-        self.send_header("Permissions-Policy", "camera=(), microphone=(), geolocation=(self)" if request_path == "/emergency-call" else "camera=(), microphone=(), geolocation=()")
+        self.send_header("Permissions-Policy", "camera=(), microphone=(self), geolocation=()" if request_path == "/concierge-widget" else ("camera=(), microphone=(), geolocation=(self)" if request_path == "/emergency-call" else "camera=(), microphone=(), geolocation=()"))
         if no_store or content_type == "application/json":
             self.send_header("Cache-Control", "no-store")
         self.end_headers()
