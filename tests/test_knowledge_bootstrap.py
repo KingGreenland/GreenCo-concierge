@@ -17,6 +17,7 @@ class KnowledgeBootstrapTests(unittest.TestCase):
             "GREENCO_CLONE_INTERNAL_MODE": "true",
             "GREENCO_CLONE_ID": matrix.greenco_runtime_identity.CLONE_CONCIERGE_ID,
             "GREENCO_MATRIX_OWNER": "clone",
+            "GREENCO_CLONE_MATRIX_ISOLATED": "true",
         })
         self.owner_env.start()
         self.addCleanup(self.owner_env.stop)
@@ -37,13 +38,15 @@ class KnowledgeBootstrapTests(unittest.TestCase):
             self.assertIsNone(bootstrap.run_if_enabled())
 
     def test_bootstrap_requires_explicit_switch(self):
-        with patch.dict(os.environ, {"RENDER_SERVICE_ID": "", "GREENCO_CLONE_INTERNAL_MODE": "true", "GREENCO_CLONE_ID": matrix.greenco_runtime_identity.CLONE_CONCIERGE_ID, "GREENCO_MATRIX_OWNER": "clone", "GREENCO_KNOWLEDGE_BOOTSTRAP": "false"}):
+        with patch.dict(os.environ, {"RENDER_SERVICE_ID": "", "GREENCO_CLONE_INTERNAL_MODE": "true", "GREENCO_CLONE_ID": matrix.greenco_runtime_identity.CLONE_CONCIERGE_ID, "GREENCO_MATRIX_OWNER": "clone",
+            "GREENCO_CLONE_MATRIX_ISOLATED": "true", "GREENCO_KNOWLEDGE_BOOTSTRAP": "false"}):
             self.assertIsNone(bootstrap.run_if_enabled())
 
     def test_maintenance_loop_requires_test_service_and_explicit_switch(self):
         with patch.dict(os.environ, {"RENDER_SERVICE_ID": matrix.greenco_runtime_identity.RENDER_MASTER_SERVICE_ID, "GREENCO_KNOWLEDGE_MAINTENANCE_ENABLED": "true"}):
             self.assertFalse(bootstrap.start_maintenance_loop())
-        with patch.dict(os.environ, {"RENDER_SERVICE_ID": "", "GREENCO_CLONE_INTERNAL_MODE": "true", "GREENCO_CLONE_ID": matrix.greenco_runtime_identity.CLONE_CONCIERGE_ID, "GREENCO_MATRIX_OWNER": "clone", "GREENCO_KNOWLEDGE_MAINTENANCE_ENABLED": "false"}):
+        with patch.dict(os.environ, {"RENDER_SERVICE_ID": "", "GREENCO_CLONE_INTERNAL_MODE": "true", "GREENCO_CLONE_ID": matrix.greenco_runtime_identity.CLONE_CONCIERGE_ID, "GREENCO_MATRIX_OWNER": "clone",
+            "GREENCO_CLONE_MATRIX_ISOLATED": "true", "GREENCO_KNOWLEDGE_MAINTENANCE_ENABLED": "false"}):
             self.assertFalse(bootstrap.start_maintenance_loop())
 
     def test_research_task_queue_is_idempotent_for_existing_tasks(self):
@@ -112,7 +115,8 @@ class KnowledgeBootstrapTests(unittest.TestCase):
             "greenco_knowledge_matrix": fake_matrix,
             "greenco_knowledge_catalog": catalog,
         }
-        with patch.dict(os.environ, {"RENDER_SERVICE_ID": "", "GREENCO_CLONE_INTERNAL_MODE": "true", "GREENCO_CLONE_ID": matrix.greenco_runtime_identity.CLONE_CONCIERGE_ID, "GREENCO_MATRIX_OWNER": "clone", "GREENCO_CLONE_MATRIX_ISOLATED": "true", "GREENCO_KNOWLEDGE_BOOTSTRAP": "true"}):
+        with patch.dict(os.environ, {"RENDER_SERVICE_ID": "", "GREENCO_CLONE_INTERNAL_MODE": "true", "GREENCO_CLONE_ID": matrix.greenco_runtime_identity.CLONE_CONCIERGE_ID, "GREENCO_MATRIX_OWNER": "clone",
+            "GREENCO_CLONE_MATRIX_ISOLATED": "true", "GREENCO_CLONE_MATRIX_ISOLATED": "true", "GREENCO_KNOWLEDGE_BOOTSTRAP": "true"}):
             with patch.dict(sys.modules, modules):
                 result = bootstrap.run_if_enabled()
         self.assertTrue(result["schema_initialized"])
