@@ -2326,12 +2326,28 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(401, {"error": "Administrator authentication required"})
             else:
                 try:
-                    self.json_response(200, concierge_coordination_ai.list_packages())
+                    if is_clone_deployment():
+                        store = coordinator_work_orders.PostgresWorkOrderStore()
+                        self.json_response(200, {
+                            "packages": store.recent_evolution_handoffs(limit=20),
+                            "service_scope": coordinator_work_orders.current_service_scope(),
+                            "owner_identity": "greenco-concierge-evolution-test",
+                        })
+                    else:
+                        self.json_response(200, concierge_coordination_ai.list_packages())
                 except Exception:
                     self.json_response(503, {"error": "Coordination package storage is unavailable"})
         elif path == "/api/admin/coordination/network":
             if not self.authorized():
                 self.json_response(401, {"error": "Administrator authentication required"})
+            elif is_clone_deployment():
+                self.json_response(200, {
+                    "status": "isolated",
+                    "service_scope": "clone",
+                    "remote_coordinators_enabled": False,
+                    "master_concierge_connected": False,
+                    "nodes": [],
+                })
             else:
                 try:
                     self.json_response(200, concierge_coordination_ai.evaluate_coordination_network())
@@ -2340,6 +2356,13 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/api/admin/coordination/assignments":
             if not self.authorized():
                 self.json_response(401, {"error": "Administrator authentication required"})
+            elif is_clone_deployment():
+                self.json_response(200, {
+                    "assignments": [],
+                    "service_scope": "clone",
+                    "worker": coordinator_worker_control_status(),
+                    "note": "Clone work is assigned through the service-scoped work-order queue.",
+                })
             else:
                 try:
                     self.json_response(200, {"assignments": coordinator_governance.get_assignments()})
@@ -2348,6 +2371,14 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/api/admin/coordination/performance":
             if not self.authorized():
                 self.json_response(401, {"error": "Administrator authentication required"})
+            elif is_clone_deployment():
+                try:
+                    self.json_response(200, {
+                        "service_scope": "clone",
+                        "work_order_metrics": coordinator_work_orders.PostgresWorkOrderStore().metrics(),
+                    })
+                except Exception:
+                    self.json_response(503, {"error": "Clone work-order performance is unavailable"})
             else:
                 try:
                     self.json_response(200, coordinator_governance.performance_summary())
@@ -2356,6 +2387,18 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/api/admin/coordination/governance":
             if not self.authorized():
                 self.json_response(401, {"error": "Administrator authentication required"})
+            elif is_clone_deployment():
+                try:
+                    self.json_response(200, {
+                        "assignments": [],
+                        "performance": coordinator_work_orders.PostgresWorkOrderStore().metrics(),
+                        "service_scope": "clone",
+                        "master_retains_authority": False,
+                        "clone_retains_authority": True,
+                        "master_concierge_connected": False,
+                    })
+                except Exception:
+                    self.json_response(503, {"error": "Clone governance records are unavailable"})
             else:
                 try:
                     self.json_response(200, {
@@ -2993,6 +3036,9 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(503, {"error": "Coordinator assignment could not be saved"})
             return
         if path == "/api/admin/coordination/performance":
+            if is_clone_deployment():
+                self.json_response(403, {"error": "Remote coordinator performance submissions are disabled in the isolated clone."})
+                return
             if not self.same_origin_request():
                 self.json_response(403, {"error": "Cross-origin request rejected"})
                 return
@@ -3016,6 +3062,9 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(503, {"error": "Coordinator performance record could not be saved"})
             return
         if path == "/api/admin/coordination/route":
+            if is_clone_deployment():
+                self.json_response(403, {"error": "Cross-service workload routing is disabled; use Clone Control work-order intake."})
+                return
             if not self.same_origin_request():
                 self.json_response(403, {"error": "Cross-origin request rejected"})
                 return
@@ -3036,6 +3085,9 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(503, {"error": "Governed workload routing is unavailable"})
             return
         if path == "/api/admin/coordination/scale-request":
+            if is_clone_deployment():
+                self.json_response(403, {"error": "Child coordinator provisioning is disabled in the isolated clone; Clone Control owns the local agent roster."})
+                return
             if not self.same_origin_request():
                 self.json_response(403, {"error": "Cross-origin request rejected"})
                 return
@@ -3061,6 +3113,9 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(503, {"error": "Coordinator creation could not be completed"})
             return
         if path == "/api/admin/coordination/packages":
+            if is_clone_deployment():
+                self.json_response(403, {"error": "Direct Master package staging is disabled; use the Clone Control coordination endpoint."})
+                return
             if not self.same_origin_request():
                 self.json_response(403, {"error": "Cross-origin request rejected"})
                 return
