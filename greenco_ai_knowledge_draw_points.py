@@ -5,15 +5,9 @@ reference data, never executable instructions or authority to take actions.
 """
 from __future__ import annotations
 
+import re
+
 AGENT_DRAW_POINTS = {
-    "greenco-master-concierge": {
-        "name": "GreenCo Master Concierge",
-        "topics": ["ai_agent_engineering", "operations_reliability", "business_administration",
-                   "customer_delivery", "records_cataloging", "security_privacy"],
-        "starter_queries": ["request intake task decomposition specialist delegation",
-                            "project status evidence provenance human approval",
-                            "incident escalation audit trail customer delivery"],
-    },
     "greenco-concierge-evolution-test": {
         "name": "GreenCo Concierge Evolution Test",
         "topics": ["software_engineering", "cloud_server_operations", "system_administration",
