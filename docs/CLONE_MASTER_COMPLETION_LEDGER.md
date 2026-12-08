@@ -80,7 +80,7 @@ Matrix database resource: `dpg-dc8464h5efls73a8u210-a`
 2. Complete regression/security validation for PR #150 (English volume), PR #151 (source classification/monthly maintenance), and PR #154 (MCP hardening). Do not merge draft PRs or call tests passed while jobs remain queued.
 3. Integrate accepted changes into `fix/librarian-retrieval-observability-and-gap-gating`; preserve the last live commit `3191a9f61a5015090359d7814e07685e148710ef` as the rollback point until acceptance.
 4. Resolve the seven pending self-report items under issue #152. Identify the queue owner and stable IDs first; do not clear, delete, or retry records until idempotency and database identity are proven.
-5. Verify the Render Matrix database identity and isolation from the Master/public Concierge. Keep the external IP allowlist closed and do not alter database credentials or schemas.
+5. Urgently resolve issue #156: prove the Render Matrix database identity/isolation from the suspended Master and preserve data before the Free Postgres expiry on 2027-01-01 (14-day grace, then deletion). Keep the external IP allowlist closed and do not alter database credentials or schemas without approval.
 6. Only after exact-head CI and database gates pass, manually deploy the accepted active branch to the Free Clone service (auto-deploy is off). Verify startup, 13/13 tester readiness, 13/13 log chains, zero missing streams, zero chain failures, and zero unclassified modules.
 7. Verify English Language Volume 1 is cataloged in the live Matrix and retrieve representative grammar, spelling, and vocabulary passages from PostgreSQL for every authorized Clone agent with no local fallback. Keep Webster 1913 external ingestion disabled until source admission is accepted.
 8. Verify the hardened MCP bridge with a supported authenticated MCP client: `initialize`, `tools/list`, `tools/call`, `clone_status`, and one `concierge_message` round-trip. ChatGPT Free cannot connect custom MCP servers; do not change plans or purchase anything without explicit approval.
@@ -105,8 +105,8 @@ These are real repository work packages discovered while reconstructing the user
 | #152 | Investigate seven pending self-report items after the 13/13 log-chain audit | Open issue; preserve all queue items and do not retry/clear until queue owner and database target are proven. |
 | #155 | Activate Clone knowledge research worker and process 21 queued tasks | Open issue; no worker service exists, external ingestion disabled, and any paid resource requires explicit approval after database/source gates. |
 | #156 | Prove Clone/Master database isolation and preserve the free PostgreSQL database before expiry | Open issue; only one Render Postgres resource exists, both services have `DATABASE_URL` keys, target identity unknown, and the free DB expires 2027-01-01. No secrets or database values were read. |
-| #151 | Complete source-domain classification and monthly maintenance automation | Open draft; 31 explicit module mappings, zero-unclassified regression test, monthly ephemeral-Postgres maintenance workflow/docs; CI pending. |
-| #150 | Stage English Language Volume 1 in the active Clone knowledge library | Open draft; authored volume and provenance/operations records staged, not live-indexed. |
+| #151 | Complete source-domain classification and monthly maintenance automation | Open, ready for validation; 31 explicit module mappings, zero-unclassified regression test, monthly ephemeral-Postgres maintenance workflow/docs, and reconciled completion ledger; CI pending. |
+| #150 | Stage English Language Volume 1 in the active Clone knowledge library | Open, ready for validation; authored volume, provenance/operations records, and static acceptance tests staged, not live-indexed. |
 | #149 | Expand regression workflow to all development branches | Open, ready for validation; regression/CodeQL runs queued. Merge only after checks pass. |
 | #148 | Additive structured REST command gateway | Closed as redundant after discovery of the existing deployed MCP bridge; no code from this PR was deployed. |
 | #147 | Older Clone-only command gateway/app snapshot | Closed as superseded; it conflicted with newer active app routes and would risk replacing current operating-log/internal-testing features. |
@@ -231,8 +231,8 @@ These are real repository work packages discovered while reconstructing the user
 
 ### Active pull requests
 - PR #149 — CI branch coverage expansion; ready for validation, regression/CodeQL queued.
-- PR #150 — English Language Volume 1 staged in `knowledge/developer/`; draft; not live-indexed.
-- PR #151 — 31-module source classification repair, zero-unclassified regression test, monthly maintenance workflow/docs; draft; exact-head CI pending.
+- PR #150 — English Language Volume 1 staged in `knowledge/developer/`; ready for validation; static acceptance tests added; not live-indexed.
+- PR #151 — 31-module source classification repair, zero-unclassified regression test, monthly maintenance workflow/docs, and updated completion ledger; ready for validation; exact-head CI pending.
 - PR #154 — harden the existing MCP bridge; ready for validation; exact-head CI and live MCP client handshake pending.
 - PR #145 remains open for Librarian/research queue safety; previous test failures were patched on its branch, but exact-head CI and worker activation remain outstanding.
 
