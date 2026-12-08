@@ -15,7 +15,7 @@ if (__name__ == "__main__"
         def _forward(self):
             try:
                 length = int(self.headers.get("Content-Length", "0") or "0")
-                if length < 0 or length > 2_000_000:
+                if length < 0 or length > 16_000_000:
                     raise ValueError("request too large")
                 body = self.rfile.read(length) if length else None
                 headers = {
@@ -4984,8 +4984,9 @@ if __name__ == "__main__":
     def initialize_runtime():
         if is_clone_deployment():
             _COORDINATOR_WORKER_ENABLED.clear()
-            print("Clone-only runtime mode: master-directed coordinator worker is held disabled.", flush=True)
-        print("GreenCo component auto-connect controller: " + json.dumps(component_autoconnect.start_background_recovery()), flush=True)
+            print("Clone-only runtime mode: master-directed coordinator worker and shared auto-connect are held disabled.", flush=True)
+        else:
+            print("GreenCo component auto-connect controller: " + json.dumps(component_autoconnect.start_background_recovery()), flush=True)
         register_runtime_ai_status()
         try:
             import greenco_ai_registry
