@@ -224,9 +224,12 @@ def run_campaign_cycle(*, limit: int = MAX_AIS_PER_CYCLE) -> dict:
 
     registry = greenco_ai_registry.list_ais(limit=500)
     candidates = []
+    legacy_master_ids = {"greenco-master-concierge", "greenco-master-control", "greenco-coordination-ai"}
     for row in registry:
         item = _status(row)
         if item["evolution_state"] in {"retired", "paused"}:
+            continue
+        if item["ai_id"] in legacy_master_ids:
             continue
         candidates.append(item)
 
@@ -358,11 +361,11 @@ def run_campaign_cycle(*, limit: int = MAX_AIS_PER_CYCLE) -> dict:
                 "Evolution AI continuous improvement: review prior cycle outcomes, prioritize unresolved blockers and update versioned curricula",
                 "Evolution AI conversation and language competence: multilingual readiness, dialogue continuity, ambiguity and safe interpretation",
             ])
-        elif ai_id == "greenco-master-control":
+        elif ai_id == "greenco-clone-control":
             subjects.extend([
-                "Master Control logic: specialist capability matching, priority, dependencies, conflict detection and delegation",
-                "Master Control supervision: work-order verification, duplicate suppression, failure escalation and owner reporting",
-                "Master Control decision quality: evidence ranking, uncertainty, reversibility, authority checks and acceptance criteria",
+                "Clone Control logic: specialist capability matching, priority, dependencies, conflict detection and delegation",
+                "Clone Control supervision: work-order verification, duplicate suppression, failure escalation and owner reporting",
+                "Clone Control decision quality: evidence ranking, uncertainty, reversibility, authority checks and acceptance criteria",
             ])
         objective = (
             "Evolution campaign for registered AI " + str(ai_id) + ". Build a sourced, versioned "
