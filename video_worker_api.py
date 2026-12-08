@@ -54,7 +54,7 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
-        if self.path == "/health":
+        if self.path in {"/", "/health"}:
             self._send(200, {"status": "ok", "service": "greenco-video-worker"})
             return
         self._send(404, {"error": "not_found"})
