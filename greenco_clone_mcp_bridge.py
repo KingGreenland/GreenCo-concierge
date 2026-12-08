@@ -83,7 +83,7 @@ def _call_tool(name, args):
         raise ValueError("Tool arguments must be an object")
     if name == "clone_status":
         status = _request("/api/clone-interface/status")
-        if status.get("concierge", {}).get("service_id") != CLONE_SERVICE_ID:
+        if status.get("concierge", {}).get("id") != CLONE_ID or status.get("concierge", {}).get("service_id") != CLONE_SERVICE_ID:
             raise RuntimeError("Clone identity verification failed")
         if status.get("master_concierge_connected") is not False:
             raise RuntimeError("Master isolation verification failed")
@@ -104,7 +104,7 @@ def _call_tool(name, args):
                 raise ValueError("Conversation content exceeds limit")
             clean.append({"role": turn["role"], "content": content})
         status = _request("/api/clone-interface/status")
-        if status.get("concierge", {}).get("service_id") != CLONE_SERVICE_ID or status.get("master_concierge_connected") is not False:
+        if status.get("concierge", {}).get("id") != CLONE_ID or status.get("concierge", {}).get("service_id") != CLONE_SERVICE_ID or status.get("master_concierge_connected") is not False:
             raise RuntimeError("Clone identity or isolation check failed")
         result = _request("/api/clone-interface/command", "POST",
                           {"message": message, "conversation": clean})
