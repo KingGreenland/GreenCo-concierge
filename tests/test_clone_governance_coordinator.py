@@ -37,3 +37,25 @@ def test_reasoning_summary_excludes_prompt_and_private_reasoning():
     assert result["full_user_prompt_stored"] is False
     assert "chain_of_thought" not in result
     assert "prompt" not in result
+
+
+def test_reasoning_persistence_is_disabled_until_clone_database_is_verified(monkeypatch):
+    monkeypatch.delenv("GREENCO_CLONE_REASONING_LOG_ENABLED", raising=False)
+    monkeypatch.setenv("RENDER_SERVICE_ID", coordinator.CLONE_SERVICE_ID)
+    result = coordinator.persist_reasoning_summary(
+        {"goal": "Test", "prompt": "private"}, 
+        ai_id="greenco-reasoning-core",
+        service_id=coordinator.CLONE_SERVICE_ID,
+    )
+    assert result == {"recorded": False, "reason": "feature_gate_disabled"}
+
+
+def test_reasoning_persistence_rejects_master_and_unknown_id(monkeypatch):
+    monkeypatch.setenv("GREENCO_CLONE_REASONING_LOG_ENABLED", "true")
+    monkeypatch.setenv("RENDER_SERVICE_ID", coordinator.CLONE_SERVICE_ID)
+    result = coordinator.persist_reasoning_summary(
+        {"goal": "Test"},
+        ai_id="greenco-master-control",
+        service_id=coordinator.CLONE_SERVICE_ID,
+    )
+    assert result == {"recorded": False, "reason": "outside_clone_allowlist"}
