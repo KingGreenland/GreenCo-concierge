@@ -25,12 +25,12 @@ class SharedTestAccessBootstrapTests(unittest.TestCase):
         self.assertIn("module.agent_tester = CLONE_AGENT_TESTERS[ai_id]", source)
         self.assertLess(source.index("_initialize_clone_agent_testers()"), source.index("module.self_report()"))
 
-    def test_all_thirteen_roles_have_module_and_component_mappings(self):
-        source = (Path(__file__).resolve().parents[1] / "app.py").read_text(encoding="utf-8")
-        self.assertIn("CLONE_AGENT_MODULES = {", source)
-        self.assertIn("CLONE_AGENT_TEST_COMPONENTS = {", source)
-        self.assertIn('"greenco-librarian": "librarian_orchestrator"', source)
-        self.assertIn('"greenco-video-evolution-ai": "video_worker_client"', source)
+    def test_clone_owned_roles_have_module_and_component_mappings(self):
+        import app
+        self.assertIn("greenco-librarian", app.CLONE_AGENT_MODULES)
+        self.assertIn("greenco-video-evolution-ai", app.CLONE_AGENT_TEST_COMPONENTS)
+        self.assertEqual(set(app.CLONE_AGENT_MODULES), set(app.CLONE_AGENT_TEST_COMPONENTS))
+        self.assertEqual(len(app.CLONE_AGENT_TEST_COMPONENTS), 11)
 
     def test_evolver_and_concierge_receive_dedicated_facades_and_testers(self):
         source = (Path(__file__).resolve().parents[1] / "app.py").read_text(encoding="utf-8")
@@ -50,11 +50,12 @@ class SharedTestAccessBootstrapTests(unittest.TestCase):
         self.assertIn('if is_test_deployment and "internal_test_access" not in _presence_capabilities:', source)
         self.assertIn('_presence_capabilities.append("internal_test_access")', source)
 
-    def test_control_roles_remain_gated_from_master_bound_runtime(self):
-        source = (Path(__file__).resolve().parents[1] / "app.py").read_text(encoding="utf-8")
-        self.assertIn('module_name in {"greenco_master_control", "concierge_coordination_ai"}', source)
-        self.assertIn('"greenco-master-control"', source)
-        self.assertIn('"greenco-coordination-ai"', source)
+    def test_master_bound_control_roles_are_not_in_clone_runtime_or_log_allowlists(self):
+        import app
+        for ai_id in ("greenco-master-control", "greenco-coordination-ai"):
+            self.assertNotIn(ai_id, app.CLONE_AGENT_MODULES)
+            self.assertNotIn(ai_id, app.CLONE_AGENT_TEST_COMPONENTS)
+            self.assertNotIn(ai_id, app.CLONE_OPERATING_LOG_IDS)
 
 
 if __name__ == "__main__":
