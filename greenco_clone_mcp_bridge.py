@@ -26,8 +26,6 @@ CLONE_LOG_IDS = (
     "greenco-conversation-ai",
     "greenco-reasoning-core",
     "greenco-conversation-blend",
-    "greenco-coordination-ai",
-    "greenco-master-control",
     "greenco-creator-agent",
     "greenco-video-evolution-ai",
     "greenco-integration-deployment-ai",
@@ -86,7 +84,7 @@ def _tools():
         {"name": "clone_internal_test_status", "description": "Read the cloned Concierge's independent agent tester roster, source assessment, and synthetic recovery snapshot. No Master system data is returned.",
          "annotations": {"readOnlyHint": True, "openWorldHint": False},
          "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False}},
-        {"name": "run_clone_agent_tests", "description": "Run the clone's 13 independent, bounded agent identity/component-plan checks. This does not perform network scans, database writes, project code execution, or production changes.",
+        {"name": "run_clone_agent_tests", "description": "Run the clone's 11 independent, bounded agent identity/component-plan checks. This does not perform network scans, database writes, project code execution, or production changes.",
          "annotations": {"readOnlyHint": False, "destructiveHint": False, "openWorldHint": False},
          "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False}},
         {"name": "run_clone_offline_tests", "description": "Run the clone's offline static/synthetic source test suite and synthetic recovery drill. It does not access the network or database, execute project code, or mutate production.",
@@ -263,7 +261,7 @@ def handle(handler):
         if method == "initialize":
             result = {"protocolVersion": PROTOCOL_VERSION,
                       "capabilities": {"tools": {"listChanged": False}},
-                      "instructions": "Use this server only for the isolated GreenCo development clone. First call clone_status and verify master_concierge_connected=false. Use site_inventory to map the cloned website and its architecture documents. Use operating_log_inventory and read_operating_log to inspect only allowlisted clone streams. Use clone_internal_test_status, run_clone_agent_tests, and run_clone_offline_tests for offline checks. Use run_clone_protected_diagnostics only for the owner's bounded read-only database/private-network/loopback checks. Use concierge_message for bounded development collaboration. Never route to the Master Concierge; spending and production deployment remain disabled.",
+                      "instructions": "Use this server only for the isolated GreenCo development clone. First call clone_status and verify master_concierge_connected=false. Use site_inventory to map the cloned website and its architecture documents. Use operating_log_inventory and read_operating_log to inspect only the 11 Clone agent streams plus the two Clone support streams. Master Control and Master-bound Coordination AI are not in this server's allowlist. Use clone_internal_test_status, run_clone_agent_tests, and run_clone_offline_tests for offline checks. Use run_clone_protected_diagnostics only for the owner's bounded read-only database/private-network/loopback checks. Use concierge_message for bounded development collaboration. Never route to the Master Concierge; spending and production deployment remain disabled.",
                       "serverInfo": {"name": "greenco-clone-concierge", "version": "1.0.0"}}
         elif method == "notifications/initialized":
             handler.json_response(202, {})

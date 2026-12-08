@@ -261,8 +261,6 @@ CLONE_AGENT_MODULES = {
     "greenco-conversation-ai": "greenco_conversation_ai",
     "greenco-reasoning-core": "greenco_reasoning_core",
     "greenco-conversation-blend": "greenco_conversation_blend",
-    "greenco-coordination-ai": "concierge_coordination_ai",
-    "greenco-master-control": "greenco_master_control",
     "greenco-creator-agent": "creator_agent",
     "greenco-video-evolution-ai": "video_evolution",
     "greenco-integration-deployment-ai": "integration_deployment_ai",
@@ -276,8 +274,6 @@ CLONE_AGENT_TEST_COMPONENTS = {
     "greenco-conversation-ai": "clone_concierge",
     "greenco-reasoning-core": "logic_and_training",
     "greenco-conversation-blend": "clone_concierge",
-    "greenco-coordination-ai": "coordinator_and_work_orders",
-    "greenco-master-control": "master_control_and_concierge_ai",
     "greenco-creator-agent": "program_creation_ai",
     "greenco-video-evolution-ai": "video_worker_client",
     "greenco-integration-deployment-ai": "connectivity_and_relay",
@@ -296,8 +292,6 @@ CLONE_OPERATING_LOG_IDS = frozenset({
     "greenco-conversation-ai",
     "greenco-reasoning-core",
     "greenco-conversation-blend",
-    "greenco-coordination-ai",
-    "greenco-master-control",
     "greenco-creator-agent",
     "greenco-video-evolution-ai",
     "greenco-integration-deployment-ai",
@@ -307,6 +301,29 @@ CLONE_OPERATING_LOG_IDS = frozenset({
 
 CLONE_CONCIERGE_TESTER = None
 CLONE_CONCIERGE_TEST_ACCESS = None
+
+
+def _clone_operating_log_inventory():
+    """Return summaries only for allowlisted Clone streams; never enumerate other systems."""
+    systems = []
+    for system_id in sorted(CLONE_OPERATING_LOG_IDS):
+        events = operational_log.read_events(system_id, limit=1)
+        latest = events[0] if events else {}
+        systems.append({
+            "system_id": system_id,
+            "event_count": None,
+            "last_event_at": latest.get("occurred_at"),
+            "last_event_type": latest.get("event_type"),
+        })
+    return systems
+
+
+def _clone_operating_log_presence(system_ids):
+    """Check existence only for explicitly supplied Clone-owned stream IDs."""
+    return {
+        system_id: bool(operational_log.read_events(system_id, limit=1))
+        for system_id in sorted(system_ids)
+    }
 
 
 def _initialize_clone_agent_testers():
@@ -320,7 +337,12 @@ def _initialize_clone_agent_testers():
             return {"status": "already_initialized", "tester_count": len(CLONE_AGENT_TESTERS)}
         try:
             component_ids = {row["id"] for row in internal_test_system.COMPONENTS}
-            for ai_id, profile in greenco_agent_tester.SERVICE_TESTER_PROFILES.items():
+            clone_profiles = {
+                ai_id: profile
+                for ai_id, profile in greenco_agent_tester.SERVICE_TESTER_PROFILES.items()
+                if ai_id in CLONE_AGENT_TEST_COMPONENTS
+            }
+            for ai_id, profile in clone_profiles.items():
                 tester = greenco_agent_tester.create_agent_tester(ai_id, profile)
                 component_id = CLONE_AGENT_TEST_COMPONENTS.get(ai_id)
 
@@ -1148,10 +1170,7 @@ class Handler(BaseHTTPRequestHandler):
                         "chain_verification": chain,
                     })
                 else:
-                    systems = [
-                        row for row in operational_log.list_systems(limit=500)
-                        if row.get("system_id") in allowed_systems
-                    ]
+                    systems = _clone_operating_log_inventory()
                     self.json_response(200, {
                         "clone_id": "greenco-concierge-evolution-test",
                         "master_included": False,
@@ -2498,7 +2517,7 @@ class Handler(BaseHTTPRequestHandler):
                             "results": result.get("results", []),
                         })
                     passed = (
-                        len(reports) == len(greenco_agent_tester.SERVICE_TESTER_PROFILES)
+                        {row.get("ai_id") for row in reports} == set(CLONE_AGENT_TEST_COMPONENTS)
                         and all(row.get("accepted") is True and row.get("failed") == 0 for row in reports)
                     )
                     operational_log.record_event(
@@ -5551,11 +5570,11 @@ def start_internal_test_audit_background():
             "database_accessed": offline_suite.get("safety", {}).get("database_accessed"),
             "matrix_changed": offline_suite.get("safety", {}).get("matrix_changed"),
             "project_code_executed": offline_suite.get("safety", {}).get("project_code_executed"),
-            "gated_control_agents": ["greenco-master-control", "greenco-coordination-ai"],
         }
         report["passed"] = (
             initialized.get("status") in {"initialized", "already_initialized"}
-            and report["tester_count"] == len(greenco_agent_tester.SERVICE_TESTER_PROFILES)
+            and report["tester_count"] == len(CLONE_AGENT_TEST_COMPONENTS)
+            and {row["ai_id"] for row in tester_reports} == set(CLONE_AGENT_TEST_COMPONENTS)
             and report["tester_ready_count"] == report["tester_count"]
             and not report["tester_failures"]
             and report["offline_suite_status"] == "passed"
@@ -5621,44 +5640,34 @@ def start_video_worker_connection_smoke_test():
 
 
 def start_operational_log_audit_background():
-    """Verify all 13 clone role streams while documenting the two gated control roles."""
+    """Verify only Clone-owned streams; never enumerate or initialize Master-only streams."""
     try:
         import greenco_ai_self_reporting
         expected = set(CLONE_OPERATING_LOG_IDS) - {
             "greenco-system-maintenance", "greenco-knowledge-research-worker"
-        }
-        gated_systems = {
-            "greenco-master-control",
-            "greenco-coordination-ai",
         }
         queue_deadline = time.monotonic() + 10
         while (greenco_ai_self_reporting._CLONE_REPORT_QUEUE.unfinished_tasks
                and time.monotonic() < queue_deadline):
             time.sleep(0.1)
         queued_reports_pending = greenco_ai_self_reporting._CLONE_REPORT_QUEUE.unfinished_tasks
-        rows = operational_log.list_systems(limit=500)
-        present = {row.get("system_id") for row in rows}
-        missing_before_initialization = sorted(expected - present)
+        presence_before = _clone_operating_log_presence(expected)
+        missing_before_initialization = sorted(
+            system_id for system_id, exists in presence_before.items() if not exists
+        )
         for system_id in missing_before_initialization:
-            is_gated = system_id in gated_systems
             operational_log.record_event(
                 system_id,
-                "agent.gated" if is_gated else "agent.stream_initialized",
-                severity="warning" if is_gated else "info",
+                "agent.stream_initialized",
+                severity="info",
                 metadata={
-                    "runtime_status": "gated" if is_gated else "awaiting_first_self_report",
-                    "reason": (
-                        "Current module still contains Master Concierge routing/approval assumptions; "
-                        "keep unloaded until clone-specific authority and owner-approval gates are implemented."
-                        if is_gated else
-                        "Clone agent is in the approved roster; initialized its dedicated log stream pending its next self-report."
-                    ),
+                    "runtime_status": "awaiting_first_self_report",
+                    "reason": "Clone agent is in the approved roster; initialized its dedicated log stream pending its next self-report.",
                 },
             )
-        rows = operational_log.list_systems(limit=500)
-        present = {row.get("system_id") for row in rows}
-        found = sorted(expected & present)
-        missing = sorted(expected - present)
+        presence_after = _clone_operating_log_presence(expected)
+        found = sorted(system_id for system_id, exists in presence_after.items() if exists)
+        missing = sorted(system_id for system_id, exists in presence_after.items() if not exists)
         chain_results = {
             system_id: operational_log.verify_chain(system_id, limit=5).get("verified") is True
             for system_id in found
@@ -5725,11 +5734,10 @@ def start_operational_log_audit_background():
             api_smoke["passed"] = False
             api_smoke["error_code"] = type(api_error).__name__
         chain_failures = sorted(key for key, value in chain_results.items() if not value)
-        master_excluded = "greenco-master-concierge" not in present
+        master_excluded = "greenco-master-concierge" not in CLONE_OPERATING_LOG_IDS
         report = {
             "expected_clone_roles": len(expected),
-            "active_streams": len(found) - len(gated_systems & set(found)),
-            "gated_streams": sorted(gated_systems & set(found)),
+            "active_streams": len(found),
             "queued_reports_pending": queued_reports_pending,
             "missing_streams_before_initialization": missing_before_initialization,
             "streams_found": len(found),
