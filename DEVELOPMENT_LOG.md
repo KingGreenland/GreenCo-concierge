@@ -1139,3 +1139,11 @@ The owner has asked that the three separately started projects be tracked as **I
 - Marked PR #148 ready for validation after confirming it is cleanly mergeable against the active Clone development branch and that its app changes preserve all existing Clone routes.
 - Closed superseded PR #147 because its older app.py snapshot conflicts with the current active branch and would risk replacing newer Clone operating-log and internal-testing features. Its intended allowlisted functionality is represented by this additive integration PR.
 - Regression validation is now expected from the PR synchronize event; no tests are marked passed until GitHub Actions reports a successful run.
+
+
+### 2026-12-08 — Operating-log architecture reference ported to active Clone line
+
+- Ported `knowledge/developer/system-wide-operating-logs.md` from the older system-wide logging PR into the active Clone command-gateway branch.
+- Clarified that the Clone allowlist excludes the Master Concierge identity and that each deployment owns its own stream access.
+- The current active branch already contains the same `greenco_operational_log.py` implementation as the older logging PR, plus newer app routes, monitoring, and test integrations. Runtime audit evidence reports 13 verified Clone log chains, zero missing streams, and zero chain failures.
+- Backup/restore acceptance and seven queued self-report items remain open operational checks; no claim of complete disaster recovery is made.
