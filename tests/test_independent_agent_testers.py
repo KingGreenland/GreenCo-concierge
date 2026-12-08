@@ -1,0 +1,116 @@
+import threading
+import unittest
+from unittest.mock import patch
+
+from greenco_agent_tester import (
+    BUSY, DEGRADED, OFFLINE, READY, AgentTester, AgentTesterError,
+    create_agent_tester, SERVICE_TESTER_PROFILES,
+)
+
+
+class IndependentAgentTesterTests(unittest.TestCase):
+    def test_all_registered_service_ai_profiles_have_independent_resources(self):
+        testers = [create_agent_tester(ai_id) for ai_id in SERVICE_TESTER_PROFILES]
+        self.assertEqual(len(testers), 13)
+        self.assertEqual(len({id(tester) for tester in testers}), 13)
+        self.assertEqual(len({id(tester._run_lock) for tester in testers}), 13)
+        self.assertEqual(len({id(tester._history) for tester in testers}), 13)
+        self.assertEqual(len({id(tester._checks) for tester in testers}), 13)
+        for tester in testers:
+            self.assertEqual(tester.ai_id, tester.status()["ai_id"])
+            self.assertEqual(tester.state, READY)
+
+    def test_required_service_agents_receive_distinct_instances(self):
+        ids = (
+            "greenco-program-evolution-ai",
+            "greenco-fix-coding-ai",
+            "greenco-program-creation-ai",
+            "greenco-librarian",
+            "greenco-concierge-evolution-test",
+        )
+        testers = [create_agent_tester(ai_id) for ai_id in ids]
+        self.assertEqual(len({id(tester) for tester in testers}), len(ids))
+        self.assertEqual([tester.state for tester in testers], [READY] * len(ids))
+        for tester, ai_id in zip(testers, ids):
+            self.assertEqual(tester.ai_id, ai_id)
+            self.assertTrue(tester.run()["accepted"])
+
+    def test_state_and_history_are_not_shared(self):
+        first = create_agent_tester("greenco-librarian")
+        second = create_agent_tester("greenco-fix-coding-ai")
+        first.set_offline("maintenance")
+        self.assertEqual(first.state, OFFLINE)
+        self.assertEqual(second.state, READY)
+        self.assertEqual(first.history(), [])
+        self.assertEqual(second.history(), [])
+
+    def test_failed_check_marks_only_own_tester_degraded(self):
+        first = create_agent_tester("greenco-program-creation-ai")
+        second = create_agent_tester("greenco-librarian")
+        first.register_check("known_failure", lambda context: False)
+        report = first.run()
+        self.assertEqual(report["state"], DEGRADED)
+        self.assertEqual(second.state, READY)
+
+    def test_exception_text_is_not_exposed(self):
+        tester = create_agent_tester("greenco-fix-coding-ai")
+        tester.register_check("raises", lambda context: (_ for _ in ()).throw(RuntimeError("secret")))
+        report = tester.run()
+        self.assertEqual(report["results"][-1]["status"], "error")
+        self.assertEqual(report["results"][-1]["detail"], "RuntimeError")
+        self.assertNotIn("secret", str(report))
+
+    def test_duplicate_check_rejected(self):
+        tester = create_agent_tester("greenco-librarian")
+        with self.assertRaises(AgentTesterError):
+            tester.register_check("tester_identity", lambda context: True)
+
+    def test_returned_reports_cannot_mutate_private_history(self):
+        tester = create_agent_tester("greenco-librarian")
+        report = tester.run()
+        report["results"][0]["status"] = "tampered"
+        history = tester.history()
+        self.assertEqual(history[0]["results"][0]["status"], "passed")
+        history[0]["results"][0]["status"] = "tampered_again"
+        self.assertEqual(tester.history()[0]["results"][0]["status"], "passed")
+        status = tester.status()
+        status["last_run"]["results"][0]["status"] = "tampered_status"
+        self.assertEqual(tester.status()["last_run"]["results"][0]["status"], "passed")
+
+    def test_agent_tester_writes_to_its_own_operating_stream(self):
+        import greenco_agent_tester
+        tester = create_agent_tester("greenco-librarian")
+        with patch.object(greenco_agent_tester.operational_log, "record_event") as record:
+            report = tester.run()
+        self.assertTrue(report["accepted"])
+        agent_calls = [call for call in record.call_args_list
+                       if call.args[0] == "greenco-librarian"]
+        recorded = [call.args[1] for call in agent_calls]
+        self.assertIn("agent_test.requested", recorded)
+        self.assertIn("agent_test.completed", recorded)
+
+    def test_busy_state_is_local_to_each_instance(self):
+        tester = create_agent_tester("greenco-program-evolution-ai")
+        other = create_agent_tester("greenco-concierge-evolution-test")
+        entered = threading.Event()
+        release = threading.Event()
+
+        def wait_check(context):
+            entered.set()
+            release.wait(2)
+            return True
+
+        tester.register_check("wait", wait_check)
+        thread = threading.Thread(target=tester.run)
+        thread.start()
+        self.assertTrue(entered.wait(1))
+        self.assertEqual(tester.state, BUSY)
+        self.assertEqual(other.state, READY)
+        release.set()
+        thread.join(2)
+        self.assertFalse(thread.is_alive())
+        self.assertEqual(tester.state, READY)
+
+
+if __name__ == "__main__":
+    unittest.main()
