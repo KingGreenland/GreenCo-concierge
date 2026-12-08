@@ -592,7 +592,7 @@ def report_deployment_health():
         greenco_ai_registry.ensure_schema()
         service_name = os.environ.get("RENDER_SERVICE_NAME", "").strip()
         service_id = os.environ.get("RENDER_SERVICE_ID", "").strip()
-        is_test_deployment = service_name == "greenco-concierge-evolution-test" or service_id == "srv-dc9j8jou01pc73a9sa10"
+        is_test_deployment = service_name == "greenco-concierge-evolution-test" or greenco_runtime_identity.is_clone_runtime()
         # Recover a missing registry row after a transient startup/database outage.
         if not is_test_deployment and greenco_ai_registry.get_ai("greenco-master-concierge") is None:
             greenco_ai_registry.register_core_components()
