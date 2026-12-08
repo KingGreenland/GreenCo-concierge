@@ -150,9 +150,7 @@ def coordinate_request(payload: dict, *, persist: bool = True) -> dict:
             "authority_granted": False,
         }
 
-    import greenco_runtime_identity
-    if (greenco_runtime_identity.is_clone_runtime()
-            and os.environ.get("GREENCO_CLONE_MATRIX_ISOLATED", "").strip().lower() != "true"):
+    if (os.environ.get("GREENCO_CLONE_MATRIX_ISOLATED", "").strip().lower() != "true"):
         import greenco_internal_progress
         ledger_result = greenco_internal_progress.record_event(
             OWNER_AI_ID, "clone_control.assessment_created",
@@ -206,7 +204,6 @@ def submit_work_order(payload: dict) -> dict:
         return {"status": "blocked", "reason": "not_clone_runtime", "persisted": False}
     if not isinstance(payload, dict):
         raise ValueError("A structured work-order object is required.")
-    import greenco_runtime_identity
     if (greenco_runtime_identity.is_clone_runtime()
             and os.environ.get("GREENCO_CLONE_MATRIX_ISOLATED", "").strip().lower() != "true"):
         return {
