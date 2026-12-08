@@ -7,6 +7,7 @@ Provider dashboards, pull-request comments, and hosting-provider activity feeds 
 
 ## Runtime storage
 - Set `GREENCO_INTERNAL_PROGRESS_LOG_PATH` to a directory mounted by the Clone host if records must survive container replacement.
+- For a non-Render host, set both `GREENCO_CLONE_INTERNAL_MODE=true` and `GREENCO_CLONE_ID=greenco-concierge-evolution-test`. The known Master Render service ID explicitly overrides these flags; do not set Clone flags on Master.
 - Without that setting, the default is `data/operations/internal_progress.jsonl` under the application directory. This is suitable for local development but may be ephemeral on a hosted container.
 - Owner-only HTTPS API (Clone bearer token required): `GET /api/clone-interface/internal-progress` for summary, `?mode=events&component_id=<id>` for events, `?mode=verify` for integrity verification, and `?mode=export` for portable JSONL export. The route is Clone-only and does not include Master streams.
 - Programmatic export is also available with `greenco_internal_progress.export_jsonl()`; verify with `greenco_internal_progress.verify_ledger()`.
