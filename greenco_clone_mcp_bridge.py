@@ -72,7 +72,7 @@ def _tools():
          "inputSchema": {"type": "object", "properties": {
              "document_key": {"type": "string", "enum": [
                  "readme", "product_index", "program_reconciliation", "agent_platform_plan",
-                 "clone_interface", "virtual_acceptance", "homepage"
+                 "clone_interface", "virtual_acceptance", "homepage", "master_build_blueprint"
              ]}
          }, "required": ["document_key"], "additionalProperties": False}},
     ]
@@ -139,6 +139,7 @@ def _call_tool(name, args):
             "clone_interface": "docs/CLONE_CONCIERGE_INTERFACE.md",
             "virtual_acceptance": "docs/VIRTUAL_ACCEPTANCE_TEST_1.md",
             "homepage": "index.html",
+            "master_build_blueprint": "docs/MASTER_CAPABILITY_BUILD_BLUEPRINT.md",
         }
         if key not in approved:
             raise ValueError("Document key is not allowlisted")
