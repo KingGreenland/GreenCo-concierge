@@ -10,7 +10,7 @@ This is a remote MCP Streamable HTTP endpoint for the isolated development clone
 
 - `clone_status` — verify clone identity, capability flags, and Master isolation.
 - `site_inventory` — list the cloned repository's top-level structure and key architecture documents.
-- `read_site_document` — read an allowlisted architecture or website document (`README`, product index, program reconciliation, agent plan, clone interface, acceptance report, or homepage).
+- `read_site_document` — read an allowlisted architecture or website document (`README`, product index, program reconciliation, agent plan, clone interface, acceptance report, homepage, or master capability blueprint).
 - `concierge_message` — send a bounded development request to the clone and return its response.
 
 ## Security boundaries
@@ -34,3 +34,7 @@ Use the endpoint above with Streamable HTTP and bearer-token authentication wher
 ## Acceptance status
 
 The bridge code and route are committed. Render reported the build successful and the service live for the bridge deployment. The MCP initialize/list/call exchange and an actual Concierge message still require an authenticated MCP client test; a successful Render deployment alone does not prove those end-to-end operations.
+
+## Master development design
+
+The controlling staged product and system architecture is [MASTER_CAPABILITY_BUILD_BLUEPRINT.md](MASTER_CAPABILITY_BUILD_BLUEPRINT.md). The clone's `read_site_document` tool exposes it as `master_build_blueprint`.
