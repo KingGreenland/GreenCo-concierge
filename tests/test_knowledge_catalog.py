@@ -6,6 +6,14 @@ import greenco_knowledge_matrix as matrix
 
 
 class KnowledgeCatalogTests(unittest.TestCase):
+    def setUp(self):
+        self.owner_env = patch.dict("os.environ", {
+            "RENDER_SERVICE_ID": matrix.CLONE_MATRIX_OWNER_SERVICE_ID,
+            "GREENCO_MATRIX_OWNER": "clone",
+        })
+        self.owner_env.start()
+        self.addCleanup(self.owner_env.stop)
+
     def test_category_engine_returns_explainable_ranked_suggestions(self):
         results = catalog.category_suggestions(
             "Configure PostgreSQL database indexes and network DNS security"
@@ -183,6 +191,17 @@ class KnowledgeCatalogTests(unittest.TestCase):
     def test_maintenance_is_explicitly_non_destructive(self):
         self.assertIn("never deletes", catalog.__doc__.lower())
 
+
+
+    def test_catalog_writes_are_rejected_outside_clone_owner(self):
+        with patch.dict("os.environ", {
+            "RENDER_SERVICE_ID": "srv-dc83l9tg1s2s738k9cfg",
+            "GREENCO_MATRIX_OWNER": "read_only",
+        }):
+            with patch.object(catalog, "ensure_schema") as ensure:
+                with self.assertRaises(matrix.KnowledgeMatrixError):
+                    catalog.create_category("Master-only category")
+                ensure.assert_not_called()
 
 if __name__ == "__main__":
     unittest.main()
