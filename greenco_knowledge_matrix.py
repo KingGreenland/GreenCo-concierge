@@ -32,12 +32,19 @@ _SCHEMA_READY=None
 CLONE_MATRIX_OWNER_ID = greenco_runtime_identity.CLONE_CONCIERGE_ID
 
 
-def is_matrix_owner_runtime() -> bool:
-    """Only an explicitly identified Clone runtime may mutate the shared Matrix."""
+def is_clone_matrix_runtime() -> bool:
+    """True only after the Clone identity and database-isolation gate are explicit."""
     return (
         greenco_runtime_identity.is_clone_runtime()
-        and os.environ.get("GREENCO_MATRIX_OWNER", "").strip().lower() == "clone"
         and os.environ.get("GREENCO_CLONE_MATRIX_ISOLATED", "").strip().lower() == "true"
+    )
+
+
+def is_matrix_owner_runtime() -> bool:
+    """Only the explicitly isolated Clone runtime may mutate the shared Matrix."""
+    return (
+        is_clone_matrix_runtime()
+        and os.environ.get("GREENCO_MATRIX_OWNER", "").strip().lower() == "clone"
     )
 
 
@@ -92,8 +99,13 @@ def ensure_schema():
     if not url: raise RuntimeError("DATABASE_URL is not configured")
     if _SCHEMA_READY==url: return
     if not is_matrix_owner_runtime():
-        # Non-owner runtimes may read an existing Matrix but may never bootstrap
-        # DDL, taxonomy seeds, ownership metadata or indexes.
+        # Never contact the database until the Clone isolation gate is explicit.
+        if not is_clone_matrix_runtime():
+            raise KnowledgeMatrixError(
+                "Clone database isolation is not verified; Matrix database access is blocked."
+            )
+        # An isolated Clone runtime without writer ownership may only inspect
+        # whether an existing schema is present; it cannot bootstrap or mutate it.
         with database.connection() as c:
             row = c.execute(
                 "SELECT to_regclass('public.knowledge_sources') AS sources, "
@@ -371,8 +383,8 @@ def list_research_tasks(*, status=None, limit=50):
 
 def matrix_ownership_status():
     """Read ownership metadata without creating schema or changing Matrix state."""
-    if not greenco_runtime_identity.is_clone_runtime():
-        raise KnowledgeMatrixError("Only the Clone Concierge may inspect Matrix ownership.")
+    if not is_clone_matrix_runtime():
+        raise KnowledgeMatrixError("Clone database isolation is not verified; Matrix ownership reads are blocked.")
     if not database.database_url():
         raise KnowledgeMatrixError("DATABASE_URL is not configured")
     with database.connection() as c:
