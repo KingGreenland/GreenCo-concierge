@@ -83,6 +83,15 @@ def _tools():
              "limit": {"type": "integer", "minimum": 1, "maximum": 5},
              "before_event_id": {"type": "string", "maxLength": 36},
          }, "required": ["system_id"], "additionalProperties": False}},
+        {"name": "clone_internal_test_status", "description": "Read the cloned Concierge's independent agent tester roster, source assessment, and synthetic recovery snapshot. No Master system data is returned.",
+         "annotations": {"readOnlyHint": True, "openWorldHint": False},
+         "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False}},
+        {"name": "run_clone_agent_tests", "description": "Run the clone's 13 independent, bounded agent identity/component-plan checks. This does not perform network scans, database writes, project code execution, or production changes.",
+         "annotations": {"readOnlyHint": False, "destructiveHint": False, "openWorldHint": False},
+         "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False}},
+        {"name": "run_clone_offline_tests", "description": "Run the clone's offline static/synthetic source test suite and synthetic recovery drill. It does not access the network or database, execute project code, or mutate production.",
+         "annotations": {"readOnlyHint": False, "destructiveHint": False, "openWorldHint": False},
+         "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False}},
         {"name": "concierge_message", "description": "Send a bounded development request to the cloned GreenCo Concierge and return its response. This does not authorize spending, production deployment, or Master routing.",
          "annotations": {"readOnlyHint": False, "destructiveHint": False, "openWorldHint": False},
          "inputSchema": {"type": "object", "properties": {
@@ -140,6 +149,21 @@ def _call_tool(name, args):
         if before_event_id:
             params["before_event_id"] = before_event_id
         return _json_result(_request("/api/clone-interface/operating-logs?" + urlencode(params)))
+    if name == "clone_internal_test_status":
+        status = _request("/api/clone-interface/status")
+        if status.get("concierge", {}).get("id") != CLONE_ID or status.get("concierge", {}).get("service_id") != CLONE_SERVICE_ID or status.get("master_concierge_connected") is not False:
+            raise RuntimeError("Clone identity or isolation check failed")
+        return _json_result(_request("/api/clone-interface/internal-testing"))
+    if name == "run_clone_agent_tests":
+        status = _request("/api/clone-interface/status")
+        if status.get("concierge", {}).get("id") != CLONE_ID or status.get("concierge", {}).get("service_id") != CLONE_SERVICE_ID or status.get("master_concierge_connected") is not False:
+            raise RuntimeError("Clone identity or isolation check failed")
+        return _json_result(_request("/api/clone-interface/internal-testing/run-agent-tests", "POST", {}))
+    if name == "run_clone_offline_tests":
+        status = _request("/api/clone-interface/status")
+        if status.get("concierge", {}).get("id") != CLONE_ID or status.get("concierge", {}).get("service_id") != CLONE_SERVICE_ID or status.get("master_concierge_connected") is not False:
+            raise RuntimeError("Clone identity or isolation check failed")
+        return _json_result(_request("/api/clone-interface/internal-testing/run-offline", "POST", {}))
     if name == "concierge_message":
         message = args.get("message")
         conversation = args.get("conversation", [])
@@ -231,7 +255,7 @@ def handle(handler):
         if method == "initialize":
             result = {"protocolVersion": PROTOCOL_VERSION,
                       "capabilities": {"tools": {"listChanged": False}},
-                      "instructions": "Use this server only for the isolated GreenCo development clone. First call clone_status and verify master_concierge_connected=false. Use site_inventory to map the cloned website and its architecture documents. Use operating_log_inventory and read_operating_log to inspect only allowlisted clone streams. Use concierge_message for bounded development collaboration. Never route to the Master Concierge; spending and production deployment remain disabled.",
+                      "instructions": "Use this server only for the isolated GreenCo development clone. First call clone_status and verify master_concierge_connected=false. Use site_inventory to map the cloned website and its architecture documents. Use operating_log_inventory and read_operating_log to inspect only allowlisted clone streams. Use clone_internal_test_status, run_clone_agent_tests, and run_clone_offline_tests for the clone's offline-only test and recovery functions. Use concierge_message for bounded development collaboration. Never route to the Master Concierge; spending and production deployment remain disabled.",
                       "serverInfo": {"name": "greenco-clone-concierge", "version": "1.0.0"}}
         elif method == "notifications/initialized":
             handler.json_response(202, {})
