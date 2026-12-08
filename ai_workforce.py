@@ -32,17 +32,17 @@ UNIVERSAL_WORKER_RULES = (
 # They do not assert that floor processes or agents are deployed.
 ROLE_CATALOG = (
     {
-        "role_id": "master_concierge",
+        "role_id": "clone_concierge",
         "position": 1,
-        "title": "Master Concierge / Project Director",
+        "title": "Clone Concierge / Project Director",
         "floor_id": "command",
         "specialty": "project_direction",
         "specialized_logic": ("own_project_graph", "prioritize_and_escalate", "coordinate_customer_status"),
     },
     {
-        "role_id": "master_control",
+        "role_id": "clone_control",
         "position": 2,
-        "title": "Master Control / Operations Coordinator",
+        "title": "Clone Control / Operations Coordinator",
         "floor_id": "command",
         "specialty": "operations_routing",
         "specialized_logic": ("route_typed_tasks", "enforce_dependencies_and_leases", "monitor_capacity_and_retries"),
@@ -106,7 +106,7 @@ ROLE_CATALOG = (
 )
 
 FLOOR_CATALOG = (
-    {"floor_id": "command", "title": "Command & Coordination", "role_ids": ("master_concierge", "master_control")},
+    {"floor_id": "command", "title": "Command & Coordination", "role_ids": ("clone_concierge", "clone_control")},
     {"floor_id": "discovery", "title": "Research & Information", "role_ids": ("research_information",)},
     {"floor_id": "planning", "title": "Requirements & Planning", "role_ids": ("requirements_planning",)},
     {"floor_id": "architecture", "title": "Architecture & API Discovery", "role_ids": ("software_architecture",)},
