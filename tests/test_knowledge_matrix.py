@@ -216,6 +216,14 @@ class KnowledgeMatrixUnitTests(unittest.TestCase):
                     matrix.ensure_schema()
                 connection.assert_not_called()
 
+    def test_matrix_ownership_read_is_blocked_before_isolation_without_connection(self):
+        with patch.dict(os.environ, {"GREENCO_CLONE_MATRIX_ISOLATED": "false"}):
+            with patch.object(matrix.database, "database_url", return_value="postgres://not-used"), \
+                 patch.object(matrix.database, "connection") as connection:
+                with self.assertRaises(matrix.KnowledgeMatrixError):
+                    matrix.matrix_ownership_status()
+                connection.assert_not_called()
+
     def test_matrix_owner_flag_is_not_enough_without_isolation_gate(self):
         with patch.dict(os.environ, {"GREENCO_CLONE_MATRIX_ISOLATED": "false", "GREENCO_MATRIX_OWNER": "clone"}):
             self.assertFalse(matrix.is_clone_matrix_runtime())
