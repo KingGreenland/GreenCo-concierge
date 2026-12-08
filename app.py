@@ -4550,6 +4550,43 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 self.member_json_response(503, {"error": "Personal profile service is temporarily unavailable"})
             return
+        if path == "/api/clone-interface/writing/generate":
+            if not is_clone_deployment():
+                self.json_response(404, {"error": "Clone writing is unavailable on this service"})
+                return
+            if not self.secure_transport_request():
+                self.json_response(403, {"error": "HTTPS is required"})
+                return
+            if not self.clone_interface_authorized():
+                self.json_response(401, {"error": "Clone interface authentication required"})
+                return
+            payload = self.read_json(12000)
+            if not isinstance(payload, dict):
+                self.json_response(400, {"error": "A writing request is required"})
+                return
+            try:
+                result = greenco_agent_communication.generate_agent_writing(
+                    payload.get("agent_id", ""),
+                    operation=payload.get("operation", ""),
+                    content=payload.get("content", ""),
+                    target_locale=payload.get("target_locale", "en-US"),
+                    tone=payload.get("tone", "clear and professional"),
+                    data_sensitivity=payload.get("data_sensitivity", "unknown"),
+                    provider_processing_approved=payload.get("provider_processing_approved") is True,
+                    model_usage_cost_approved=payload.get("model_usage_cost_approved") is True,
+                )
+                self.json_response(200, result)
+            except PermissionError as exc:
+                self.json_response(403, {"error": str(exc), "external_call_performed": False})
+            except greenco_agent_communication.CommunicationError as exc:
+                self.json_response(400, {"error": str(exc), "external_call_performed": False})
+            except model_gateway.ModelNotConfigured as exc:
+                self.json_response(503, {"error": str(exc), "external_call_performed": False})
+            except model_gateway.ModelGatewayError as exc:
+                self.json_response(502, {"error": str(exc), "external_call_performed": False})
+            except Exception:
+                self.json_response(503, {"error": "Clone writing service is temporarily unavailable", "external_call_performed": False})
+            return
         if path in ("/api/concierge/command", "/api/clone-interface/command"):
             # The public clone widget uses the clone-only route; the legacy route remains for existing clients.
             if path == "/api/clone-interface/command" and not is_clone_deployment():
