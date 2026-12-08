@@ -235,6 +235,7 @@ import coordinator_auto_start
 import coordinator_intake
 import concierge_ai_bridge
 import program_evolution_ai
+import clone_command_interface
 import internal_test_system
 import internal_test_access as internal_test_access_service
 import greenco_agent_tester
@@ -287,23 +288,7 @@ CLONE_AGENT_TEST_ACCESS = {}
 _CLONE_AGENT_TESTERS_INITIALIZED = False
 _CLONE_AGENT_TESTERS_LOCK = threading.Lock()
 
-CLONE_OPERATING_LOG_IDS = frozenset({
-    "greenco-concierge-evolution-test",
-    "greenco-program-evolution-ai",
-    "greenco-fix-coding-ai",
-    "greenco-program-creation-ai",
-    "greenco-librarian",
-    "greenco-conversation-ai",
-    "greenco-reasoning-core",
-    "greenco-conversation-blend",
-    "greenco-coordination-ai",
-    "greenco-master-control",
-    "greenco-creator-agent",
-    "greenco-video-evolution-ai",
-    "greenco-integration-deployment-ai",
-    "greenco-system-maintenance",
-    "greenco-knowledge-research-worker",
-})
+CLONE_OPERATING_LOG_IDS = clone_command_interface.CLONE_LOG_SYSTEM_IDS
 
 CLONE_CONCIERGE_TESTER = None
 CLONE_CONCIERGE_TEST_ACCESS = None
@@ -1070,6 +1055,23 @@ class Handler(BaseHTTPRequestHandler):
         path = parsed.path.rstrip("/") or "/"
         if is_clone_deployment() and (path.startswith("/api/admin/coordination/") or path.startswith("/api/coordination/remote/")):
             self.json_response(404, {"error": "Master-only coordinator endpoints are disabled in the isolated clone"})
+            return
+        if path == "/api/clone-interface/command-status":
+            if not is_clone_deployment():
+                self.json_response(404, {"error": "Clone command gateway is unavailable on this service"})
+                return
+            if not self.secure_transport_request():
+                self.json_response(400, {"error": "HTTPS is required"})
+                return
+            try:
+                identity = clone_command_interface.authorize(self.headers)
+                result = clone_command_interface.execute("get_status")
+                result["authenticated_identity"] = identity
+                self.json_response(200, result)
+            except clone_command_interface.InterfaceUnauthorized as exc:
+                self.json_response(401, {"error": str(exc)})
+            except Exception as exc:
+                self.json_response(503, {"error": "Clone command status unavailable", "error_type": type(exc).__name__})
             return
         if path == "/api/clone-interface/status":
             if not is_clone_deployment():
@@ -2452,6 +2454,28 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlparse(self.path).path.rstrip("/")
+        if path == "/api/clone-interface/commands":
+            if not is_clone_deployment():
+                self.json_response(404, {"error": "Clone command gateway is unavailable on this service"})
+                return
+            if not self.secure_transport_request():
+                self.json_response(400, {"error": "HTTPS is required"})
+                return
+            try:
+                clone_command_interface.authorize(self.headers)
+                payload = self.read_json(clone_command_interface.MAX_BODY_BYTES)
+                if not isinstance(payload, dict) or set(payload) - {"command", "payload"}:
+                    self.json_response(400, {"error": "Provide command and optional payload only"})
+                    return
+                result = clone_command_interface.execute(payload.get("command"), payload.get("payload"))
+                self.json_response(200, {"ok": True, "result": result})
+            except clone_command_interface.InterfaceUnauthorized as exc:
+                self.json_response(401, {"error": str(exc)})
+            except clone_command_interface.InterfaceError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception as exc:
+                self.json_response(503, {"error": "Clone command could not be completed", "error_type": type(exc).__name__})
+            return
         if path in {
             "/api/clone-interface/internal-testing/run-offline",
             "/api/clone-interface/internal-testing/run-agent-tests",
