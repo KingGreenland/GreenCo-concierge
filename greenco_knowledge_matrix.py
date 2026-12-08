@@ -1,8 +1,8 @@
 """Provenance-first GreenCo knowledge matrix; retrieved text is evidence, never instructions."""
 from __future__ import annotations
-import hashlib, json, re, uuid
+import hashlib, json, re, uuid, os
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import urlparse, quote
 import database
 
 VERSION="greenco-knowledge-matrix/0.1.0"
@@ -140,6 +140,18 @@ VALUES(%s::uuid,%s::uuid,%s,%s,%s,%s) ON CONFLICT(document_id,chunk_index) DO UP
         c.execute("INSERT INTO knowledge_access_audit(actor,action,object_type,object_ref,details) VALUES('system','document_ingest','document',%s,%s::jsonb)",(did,json.dumps({"source_id":source_id,"chunks":len(chunks),"sha256":digest})))
     return {"document_id":did,"content_sha256":digest,"chunks_added":len(chunks)}
 
+
+def repository_source_url(relative_path):
+    """Build a provenance link to the exact deployed source branch."""
+    branch = os.environ.get("RENDER_GIT_BRANCH", "main").strip() or "main"
+    return "https://github.com/KingGreenland/GreenCo-concierge/blob/" + quote(branch, safe="/") + "/" + relative_path
+
+
+def repository_version_label():
+    """Prefer the deployed commit SHA so Matrix entries are traceable to a release."""
+    commit = os.environ.get("RENDER_GIT_COMMIT", "").strip()
+    return commit[:120] if commit else "working-tree"
+
 def index_local_library():
     ensure_schema(); run_id=str(uuid.uuid4())
     out={"run_id":run_id,"documents_seen":0,"documents_added":0,"chunks_added":0,"errors":[]}
@@ -155,8 +167,8 @@ def index_local_library():
             out["documents_seen"]+=1
             try:
                 content=path.read_text(encoding="utf-8"); rel=path.relative_to(ROOT).as_posix()
-                url="https://github.com/KingGreenland/GreenCo-concierge/blob/main/"+rel
-                src=register_source(canonical_url=url,title=path.stem.replace("-"," ").replace("_"," "),publisher="GreenCo Global",source_type="internal_repository",license_status="internal",review_status="approved",version_label="working-tree",metadata={"repository_path":rel,"sha256":hashlib.sha256(content.encode()).hexdigest()})
+                url=repository_source_url(rel)
+                src=register_source(canonical_url=url,title=path.stem.replace("-"," ").replace("_"," "),publisher="GreenCo Global",source_type="internal_repository",license_status="internal",review_status="approved",version_label=repository_version_label(),metadata={"repository_path":rel,"sha256":hashlib.sha256(content.encode()).hexdigest()})
                 result=ingest_document(src["source_id"],content,title=path.stem,metadata={"repository_path":rel})
                 try:
                     import greenco_knowledge_catalog
