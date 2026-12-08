@@ -61,7 +61,7 @@ class CloneMCPBridgeTests(unittest.TestCase):
         self.assertIn("completion_ledger", reader["inputSchema"]["properties"]["document_key"]["enum"])
 
     def test_clone_internal_test_status_verifies_identity_before_read(self):
-        payload = {"clone_id": bridge.CLONE_ID, "master_included": False, "tester_count": 13}
+        payload = {"clone_id": bridge.CLONE_ID, "master_included": False, "tester_count": 11}
         with patch.object(bridge, "_request", side_effect=[GOOD_STATUS, payload]) as request:
             result = bridge._call_tool("clone_internal_test_status", {})
         self.assertEqual(result["structuredContent"], payload)
@@ -108,7 +108,7 @@ class CloneMCPBridgeTests(unittest.TestCase):
         self.assertIn("system_id=greenco-librarian", request.call_args_list[1].args[0])
         with patch.object(bridge, "_request") as request:
             with self.assertRaisesRegex(ValueError, "allowlist"):
-                bridge._call_tool("read_operating_log", {"system_id": "greenco-master-concierge"})
+                bridge._call_tool("read_operating_log", {"system_id": "greenco-master-control"})
         request.assert_not_called()
 
     def test_read_operating_log_rejects_excessive_limit(self):
@@ -122,6 +122,26 @@ class CloneMCPBridgeTests(unittest.TestCase):
     def test_message_length_is_bounded(self):
         with self.assertRaisesRegex(ValueError, "1 to 1,200"):
             bridge._call_tool("concierge_message", {"message": "x" * 1201})
+
+    def test_master_bound_streams_are_not_allowlisted(self):
+        self.assertNotIn("greenco-master-control", bridge.CLONE_LOG_IDS)
+        self.assertNotIn("greenco-coordination-ai", bridge.CLONE_LOG_IDS)
+        self.assertEqual(len(bridge.CLONE_LOG_IDS), 13)
+
+    def test_read_log_schema_uses_only_clone_owned_streams(self):
+        tool = next(item for item in bridge._tools() if item["name"] == "read_operating_log")
+        allowed = tool["inputSchema"]["properties"]["system_id"]["enum"]
+        self.assertEqual(set(allowed), set(bridge.CLONE_LOG_IDS))
+        self.assertNotIn("greenco-master-control", allowed)
+        self.assertNotIn("greenco-coordination-ai", allowed)
+
+    def test_master_bound_log_reads_are_rejected_before_network_access(self):
+        for system_id in ("greenco-master-control", "greenco-coordination-ai"):
+            with self.subTest(system_id=system_id):
+                with patch.object(bridge, "_request") as request:
+                    with self.assertRaisesRegex(ValueError, "allowlist"):
+                        bridge._call_tool("read_operating_log", {"system_id": system_id})
+                    request.assert_not_called()
 
 
 if __name__ == "__main__":
