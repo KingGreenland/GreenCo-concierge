@@ -41,7 +41,7 @@ class CoordinatorAutoStartTests(unittest.TestCase):
 
     def test_disabled_on_any_other_service(self):
         result = coordinator_auto_start.evaluate_auto_start(
-            self.env(RENDER_SERVICE_ID="production-service"),
+            self.env(RENDER_SERVICE_ID="production-service", GREENCO_CLONE_INTERNAL_MODE="false", GREENCO_CLONE_ID=""),
             database_available=True,
         )
         self.assertFalse(result["enabled"])
