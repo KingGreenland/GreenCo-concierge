@@ -6249,10 +6249,13 @@ if __name__ == "__main__":
             )
             print("Clone-only runtime mode: Master-directed worker and shared auto-connect are held disabled.", flush=True)
             try:
-                import coordinator_work_orders
-                coordinator_work_orders.initialize()
-                scope_inventory = coordinator_work_orders.work_order_scope_inventory()
-                print("GREENCO_CLONE_WORK_ORDER_SCOPE_AUDIT: " + json.dumps(scope_inventory, sort_keys=True), flush=True)
+                if clone_database_isolation_verified():
+                    import coordinator_work_orders
+                    coordinator_work_orders.initialize()
+                    scope_inventory = coordinator_work_orders.work_order_scope_inventory()
+                    print("GREENCO_CLONE_WORK_ORDER_SCOPE_AUDIT: " + json.dumps(scope_inventory, sort_keys=True), flush=True)
+                else:
+                    print("GREENCO_CLONE_WORK_ORDER_SCOPE_AUDIT: database initialization deferred until isolation is verified.", flush=True)
             except Exception as _scope_audit_error:
                 print("GREENCO_CLONE_WORK_ORDER_SCOPE_AUDIT: " + json.dumps({
                     "status": "unavailable",
@@ -6277,14 +6280,27 @@ if __name__ == "__main__":
                 print("GREENCO_CLONE_CONTROL_BOOTSTRAP: " + type(_clone_control_error).__name__, flush=True)
         else:
             print("GreenCo component auto-connect controller: " + json.dumps(component_autoconnect.start_background_recovery()), flush=True)
-        register_runtime_ai_status()
+        if not is_clone_deployment() or clone_database_isolation_verified():
+            register_runtime_ai_status()
+        else:
+            try:
+                import greenco_internal_progress
+                greenco_internal_progress.record_event(
+                    "greenco-concierge-evolution-test", "agent_registry.initialization_deferred",
+                    metadata={"reason": "database_isolation_not_verified"},
+                )
+                threading.Thread(target=run_clone_interface_smoke_test,
+                                 name="greenco-clone-interface-smoke-test", daemon=True).start()
+            except Exception:
+                pass
         if is_clone_deployment():
-            start_video_worker_connection_smoke_test()
-            threading.Thread(
-                target=start_internal_test_audit_background,
-                name="greenco-internal-test-audit",
-                daemon=True,
-            ).start()
+            if clone_database_isolation_verified():
+                start_video_worker_connection_smoke_test()
+                threading.Thread(
+                    target=start_internal_test_audit_background,
+                    name="greenco-internal-test-audit",
+                    daemon=True,
+                ).start()
             threading.Thread(
                 target=start_operational_log_audit_background,
                 name="greenco-operational-log-audit",
@@ -6292,7 +6308,9 @@ if __name__ == "__main__":
             ).start()
         try:
             import greenco_ai_registry
-            _presence_service_id = os.environ.get("RENDER_SERVICE_ID") or os.environ.get("RENDER_SERVICE_NAME") or "greenco-local"
+            if is_clone_deployment() and not clone_database_isolation_verified():
+                raise RuntimeError("clone_database_isolation_not_verified")
+            _presence_service_id = greenco_runtime_identity.logical_service_id()
             if is_clone_deployment():
                 greenco_ai_registry.start_presence_heartbeat(
                     "greenco-concierge-evolution-test",
@@ -6335,7 +6353,7 @@ if __name__ == "__main__":
                 except Exception as _research_worker_error:
                     print("GreenCo knowledge research worker failed to start: " + type(_research_worker_error).__name__, flush=True)
         if is_clone_deployment():
-            if os.environ.get("GREENCO_CLONE_COORDINATOR_WORKER_ENABLED", "").strip().lower() == "true":
+            if clone_database_isolation_verified() and os.environ.get("GREENCO_CLONE_COORDINATOR_WORKER_ENABLED", "").strip().lower() == "true":
                 _COORDINATOR_WORKER_ENABLED.set()
                 threading.Thread(
                     target=coordinator_worker_loop,
@@ -6354,13 +6372,13 @@ if __name__ == "__main__":
             print("GreenCo coordinator control loop started; activation is owner-controlled.")
         # Start the web listener first; Evolver initialization may perform bounded database work.
         # Keep that work off the critical port-binding path so Render health checks can reach the clone.
-        if os.environ.get("GREENCO_PROGRAM_EVOLUTION_ENABLED", "").strip().lower() == "true":
+        if os.environ.get("GREENCO_PROGRAM_EVOLUTION_ENABLED", "").strip().lower() == "true" and (not is_clone_deployment() or clone_database_isolation_verified()):
             threading.Thread(
                 target=start_program_evolution_ai_background,
                 name="greenco-program-evolution-startup",
                 daemon=True,
             ).start()
-        if (is_clone_deployment() and os.environ.get("GREENCO_CLONE_MATRIX_ISOLATED", "").strip().lower() == "true"):
+        if (clone_database_isolation_verified() and os.environ.get("GREENCO_CLONE_INTERNAL_TEST_OWNER_APPROVED", "").strip().lower() == "true"):
             threading.Thread(
                 target=start_evolver_connection_diagnostic_background,
                 name="greenco-evolver-connection-diagnostic",
