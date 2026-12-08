@@ -329,6 +329,12 @@ def register_runtime_ai_status():
         import greenco_ai_registry
         is_test_deployment = is_clone_deployment()
         if is_test_deployment:
+            threading.Thread(
+                target=run_clone_interface_smoke_test,
+                name="greenco-clone-interface-smoke-test",
+                daemon=True,
+            ).start()
+        if is_test_deployment:
             greenco_ai_registry.ensure_schema()
         else:
             greenco_ai_registry.register_core_components()
@@ -2092,9 +2098,12 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/api/games/platforms":
             self.json_response(200, game_platforms.list_platforms())
         elif path in ("/health", "/api/status"):
-            registry_write_ready = report_deployment_health() if path == "/health" else None
+            registry_write_ready = (
+                report_deployment_health()
+                if path == "/health" and not is_clone_deployment() else None
+            )
             storage_ready = intake_enabled()
-            # Minimal read-only query; only a boolean is exposed, never connection details.
+            # Minimal read-only query; clone liveness does not depend on the shared Matrix DB.
             db_connected = database.ping()
             db_configured = bool(database.database_url())
             ai_registry_ready = False
@@ -2120,12 +2129,19 @@ class Handler(BaseHTTPRequestHandler):
                 and bool(os.environ.get("MEMBER_ARTIFACT_ENCRYPTION_KEY"))
                 and scanner_status["reachable"]
             )
-            ready = not db_configured or (
-                db_connected and ai_registry_ready
-                and (path != "/health" or registry_write_ready is True)
+            ready = (
+                local_ai_ready if is_clone_deployment() else
+                (not db_configured or (
+                    db_connected and ai_registry_ready
+                    and (path != "/health" or registry_write_ready is True)
+                ))
+            )
+            health_status = (
+                "degraded" if is_clone_deployment() and db_configured and not db_connected
+                else ("ok" if ready else "degraded")
             )
             body = {
-                "status": "ok" if ready else "degraded", "ready": ready,
+                "status": health_status, "ready": ready,
                 "service": "greenco-concierge", "version": VERSION,
                 "uptime_seconds": int(time.time() - STARTED_AT),
                 "database_connected": db_connected,
@@ -5150,12 +5166,6 @@ if __name__ == "__main__":
         else:
             print("GreenCo component auto-connect controller: " + json.dumps(component_autoconnect.start_background_recovery()), flush=True)
         register_runtime_ai_status()
-        if is_clone_deployment():
-            threading.Thread(
-                target=run_clone_interface_smoke_test,
-                name="greenco-clone-interface-smoke-test",
-                daemon=True,
-            ).start()
         try:
             import greenco_ai_registry
             _presence_service_id = os.environ.get("RENDER_SERVICE_ID") or os.environ.get("RENDER_SERVICE_NAME") or "greenco-local"
