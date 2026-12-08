@@ -7,6 +7,14 @@ model, tool execution, persistent conversation storage, or external action occur
 from __future__ import annotations
 
 from typing import Any
+import os
+
+
+def _active_concierge_ai_id():
+    if os.environ.get("RENDER_SERVICE_ID", "").strip() == "srv-dc9j8jou01pc73a9sa10":
+        return "greenco-concierge-evolution-test"
+    return "greenco-master-concierge"
+
 
 VERSION = "greenco-conversation-blend/0.2.0"
 
@@ -100,7 +108,7 @@ def enrich(*, message: str, conversation: Any, response: dict) -> dict:
         try:
             import greenco_knowledge_client
             knowledge_result = greenco_knowledge_client.retrieve_for_agent(
-                "greenco-master-concierge",
+                _active_concierge_ai_id(),
                 message[:MAX_QUERY_CHARS],
                 limit=3,
                 queue_gaps=len(message.strip()) >= 40,
@@ -181,8 +189,8 @@ def enrich(*, message: str, conversation: Any, response: dict) -> dict:
             "requires_explicit_review_for_training": True,
         },
         "authority": {
-            "final_response_owner": "master_concierge",
-            "coordinator_role": "advisory_and_workload_coordination",
+            "final_response_owner": _active_concierge_ai_id(),
+            "coordinator_role": "clone_local_advisory_only" if _active_concierge_ai_id() == "greenco-concierge-evolution-test" else "advisory_and_workload_coordination",
             "retrieved_content_is_authority": False,
             "external_actions_performed": False,
         },
