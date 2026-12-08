@@ -27,13 +27,14 @@ The feature branches have divergent ancestry relative to the Clone configured br
 
 ## Provider-independent program ledger
 - The Clone source now includes `greenco_internal_progress.py`, an append-only JSONL progress ledger with secret-field redaction, event hashes, verification and export helpers.
+- The Clone source now includes `greenco_runtime_identity.py`; the known Clone service remains recognized, and a future non-Render host can be identified only with both explicit Clone flags. The known Master service ID overrides those flags.
 - Clone AI self-report submission is wired to record progress locally before queuing provider/database-backed reporting.
 - The ledger default path is `data/operations/internal_progress.jsonl` under the application directory.
 - For migration-safe persistence, configure `GREENCO_INTERNAL_PROGRESS_LOG_PATH` to a mounted, Clone-owned data directory. A container-local path can disappear when a container is replaced; do not call it migration-safe until the path is confirmed persistent and an export is verified.
 - The ledger is not a replacement for agent-level acceptance tests. It records progress claims and runtime events, not proof of independent AI execution.
 
 ## Open items — do not mark complete prematurely
-- [ ] Confirm this ledger branch's automated tests pass.
+- [ ] Confirm this ledger branch's automated tests pass, including migrated-host identity and Master override tests.
 - [~] Implemented an HTTPS + Clone-bearer-token protected in-program summary/events/verify/export API at `/api/clone-interface/internal-progress`; route and runtime acceptance tests are still pending.
 - [ ] Confirm persistent storage for the ledger or establish a verified owner-controlled export before host migration.
 - [ ] Prove Clone database identity is isolated from Master. Both services had database URL keys and only one managed database was visible in the reviewed workspace; identity was not proven. No DB query/write/migration is authorized until isolation is demonstrated.
