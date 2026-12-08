@@ -186,6 +186,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 import database
+import greenco_agent_communication
 import greenco_runtime_identity
 import greenco_operational_log as operational_log
 import component_autoconnect
@@ -320,9 +321,12 @@ def _initialize_clone_agent_testers():
             return {"status": "already_initialized", "tester_count": len(CLONE_AGENT_TESTERS)}
         try:
             component_ids = {row["id"] for row in internal_test_system.COMPONENTS}
-            for ai_id, profile in greenco_agent_tester.SERVICE_TESTER_PROFILES.items():
-                if ai_id in {"greenco-coordination-ai", "greenco-master-control"}:
-                    continue
+            clone_profiles = {
+                ai_id: profile
+                for ai_id, profile in greenco_agent_tester.SERVICE_TESTER_PROFILES.items()
+                if ai_id in CLONE_AGENT_TEST_COMPONENTS
+            }
+            for ai_id, profile in clone_profiles.items():
                 tester = greenco_agent_tester.create_agent_tester(ai_id, profile)
                 component_id = CLONE_AGENT_TEST_COMPONENTS.get(ai_id)
 
@@ -699,9 +703,7 @@ def report_active_concierge_activity(operational_state, current_location, curren
         return report_clone_concierge_activity(
             operational_state, current_location, current_activity, evidence
         )
-    return report_master_concierge_activity(
-        operational_state, current_location, current_activity, evidence
-    )
+    return {"recorded": False, "reason": "master_fallback_disabled_in_clone_branch"}
 
 
 def decorate_clone_interface_result(result):
@@ -711,6 +713,16 @@ def decorate_clone_interface_result(result):
             "concierge_id": "greenco-concierge-evolution-test",
             "service_id": greenco_runtime_identity.logical_service_id(),
             "master_concierge_connected": False,
+        }
+        result["writing_language"] = {
+            "version": greenco_agent_communication.VERSION,
+            "scope": "clone_owned_agents_only",
+            "agent_count": len(greenco_agent_communication.CLONE_AGENT_IDS),
+            "default_communication": "plain_language",
+            "capabilities": sorted(greenco_agent_communication.CAPABILITIES),
+            "memory_note_policy": "decision_summaries_evidence_assumptions_and_next_steps",
+            "private_chain_of_thought_storage": False,
+            "durable_matrix_persistence": False,
         }
     return result
 
@@ -939,7 +951,7 @@ class Handler(BaseHTTPRequestHandler):
                 'style="border:0;border-radius:24px;padding:13px 18px;background:#baf477;color:#102016;font-weight:800;box-shadow:0 8px 24px #0008">Ask GreenCo</button></div>'
                 '<iframe id="greenco-concierge-frame" title="GreenCo conversational concierge" src="/concierge-widget" '
                 'style="display:none;position:fixed;right:16px;bottom:16px;width:360px;height:520px;max-width:calc(100vw - 24px);max-height:calc(100vh - 24px);border:0;z-index:9999;background:transparent" '
-                'allow="clipboard-read; clipboard-write"></iframe>'
+                'allow="clipboard-read; clipboard-write; microphone"></iframe>'
                 '<script>window.addEventListener("message",function(e){if(e.data&&e.data.type==="greenco-concierge-minimize"){document.getElementById("greenco-concierge-frame").style.display="none";document.getElementById("greenco-concierge-launcher").style.display="block";document.getElementById("greenco-concierge-launcher").querySelector("button").style.display="block";}});</script>'
                 "</body>"
             )
@@ -957,7 +969,13 @@ class Handler(BaseHTTPRequestHandler):
             "base-uri 'self'; form-action 'self' mailto:; "
             + ("frame-ancestors 'self'" if request_path == "/concierge-widget" else "frame-ancestors 'none'")
         )
-        self.send_header("Permissions-Policy", "camera=(), microphone=(), geolocation=(self)" if request_path == "/emergency-call" else "camera=(), microphone=(), geolocation=()")
+        if request_path == "/emergency-call":
+            permissions_policy = "camera=(), microphone=(), geolocation=(self)"
+        elif request_path == "/concierge-widget" or (content_type == "text/html" and request_path not in private_pages):
+            permissions_policy = "camera=(), microphone=(self), geolocation=()"
+        else:
+            permissions_policy = "camera=(), microphone=(), geolocation=()"
+        self.send_header("Permissions-Policy", permissions_policy)
         if no_store or content_type == "application/json":
             self.send_header("Cache-Control", "no-store")
         self.end_headers()
@@ -1106,6 +1124,11 @@ class Handler(BaseHTTPRequestHandler):
                         "conversation_router": True,
                         "bounded_intent_routing": True,
                         "program_plan_handoff": True,
+                        "writing_and_language": "source_enabled_not_runtime_verified",
+                        "writing_language_agent_count": len(greenco_agent_communication.CLONE_AGENT_IDS),
+                        "speech_input": "optional_browser_native_with_typed_fallback",
+                        "speech_output": "optional_browser_native_with_text_fallback",
+                        "durable_language_rollout": False,
                         "model_backed_autonomous_reasoning": False,
                         "unattended_external_actions": False,
                     },
@@ -1119,6 +1142,30 @@ class Handler(BaseHTTPRequestHandler):
                 })
             except Exception:
                 self.json_response(503, {"error": "Clone interface status is temporarily unavailable"})
+            return
+        if path == "/api/clone-interface/communication/capabilities":
+            if not is_clone_deployment():
+                self.json_response(404, {"error": "Clone communication capabilities are unavailable on this service"})
+                return
+            self.json_response(200, {
+                "version": greenco_agent_communication.VERSION,
+                "scope": "clone_owned_agents_only",
+                "default_communication": "plain_language",
+                "capabilities": sorted(greenco_agent_communication.CAPABILITIES),
+                "agents": [
+                    greenco_agent_communication.capabilities_for(agent_id)
+                    for agent_id in sorted(greenco_agent_communication.CLONE_AGENT_IDS)
+                ],
+                "durable_matrix_persistence": False,
+                "model_assisted_writing": {
+                    "configured": bool(model_gateway.provider_status().get("configured")),
+                    "per_request_provider_consent_required": True,
+                    "per_request_cost_approval_required": True,
+                    "public_content_only": True,
+                    "persistence": False,
+                },
+                "runtime_validation": "pending_deployment_and_per_agent_acceptance",
+            })
             return
         if path == "/api/clone-interface/operating-logs":
             if not is_clone_deployment():
@@ -4653,6 +4700,43 @@ class Handler(BaseHTTPRequestHandler):
                 self.member_json_response(400, {"error": str(exc)})
             except Exception:
                 self.member_json_response(503, {"error": "Personal profile service is temporarily unavailable"})
+            return
+        if path == "/api/clone-interface/writing/generate":
+            if not is_clone_deployment():
+                self.json_response(404, {"error": "Clone writing is unavailable on this service"})
+                return
+            if not self.secure_transport_request():
+                self.json_response(403, {"error": "HTTPS is required"})
+                return
+            if not self.clone_interface_authorized():
+                self.json_response(401, {"error": "Clone interface authentication required"})
+                return
+            payload = self.read_json(12000)
+            if not isinstance(payload, dict):
+                self.json_response(400, {"error": "A writing request is required"})
+                return
+            try:
+                result = greenco_agent_communication.generate_agent_writing(
+                    payload.get("agent_id", ""),
+                    operation=payload.get("operation", ""),
+                    content=payload.get("content", ""),
+                    target_locale=payload.get("target_locale", "en-US"),
+                    tone=payload.get("tone", "clear and professional"),
+                    data_sensitivity=payload.get("data_sensitivity", "unknown"),
+                    provider_processing_approved=payload.get("provider_processing_approved") is True,
+                    model_usage_cost_approved=payload.get("model_usage_cost_approved") is True,
+                )
+                self.json_response(200, result)
+            except PermissionError as exc:
+                self.json_response(403, {"error": str(exc), "external_call_performed": False})
+            except greenco_agent_communication.CommunicationError as exc:
+                self.json_response(400, {"error": str(exc), "external_call_performed": False})
+            except model_gateway.ModelNotConfigured as exc:
+                self.json_response(503, {"error": str(exc), "external_call_performed": False})
+            except model_gateway.ModelGatewayError as exc:
+                self.json_response(502, {"error": str(exc), "external_call_performed": False})
+            except Exception:
+                self.json_response(503, {"error": "Clone writing service is temporarily unavailable", "external_call_performed": False})
             return
         if path in ("/api/concierge/command", "/api/clone-interface/command"):
             # The public clone widget uses the clone-only route; the legacy route remains for existing clients.
