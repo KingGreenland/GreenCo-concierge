@@ -9,6 +9,7 @@ from functools import wraps
 import os
 import queue
 import inspect
+import json
 import threading
 import time
 
@@ -44,6 +45,80 @@ def _clear_report_failure(ai_id):
                 _REPORT_FAILURE_LAST_LOGGED.pop(key, None)
 
 
+
+def _clone_human_report_fields(ai_id, *, operational_state, current_activity, evidence):
+    """Create a readable, Clone-only operating note; never store source-code blocks as memory."""
+    import greenco_runtime_identity
+    if not greenco_runtime_identity.is_clone_runtime():
+        return None
+    import greenco_agent_communication as communication
+    if ai_id not in communication.CLONE_AGENT_IDS:
+        return None
+    safe_activity = current_activity[:180] if isinstance(current_activity, str) else ""
+    safe_evidence = evidence[:120] if isinstance(evidence, str) else ""
+    try:
+        note = communication.format_operating_note(
+            ai_id,
+            outcome=safe_activity.strip() or "Activity report received.",
+            evidence=safe_evidence,
+            next_step="Check the assigned work order for the next action.",
+            status=operational_state,
+        )
+        return {
+            "current_activity": safe_activity.strip() or "Activity report received.",
+            "evidence": safe_evidence,
+            "evolution_notes": note,
+            "human_readable_note": note,
+        }
+    except Exception:
+        fallback = (
+            f"Agent: {ai_id}\n"
+            f"Status: {operational_state}\n"
+            "Outcome: An activity report was received; a readable summary is required.\n"
+            "Evidence: No human-readable evidence summary was supplied.\n"
+            "Next step: Summarize the result in ordinary language and reference any code artifact separately."
+        )
+        return {
+            "current_activity": "Activity report received; readable summary required.",
+            "evidence": "No human-readable evidence summary was supplied.",
+            "evolution_notes": fallback,
+            "human_readable_note": fallback,
+        }
+
+
+def _record_clone_operational_event(
+    ai_id, *, operational_state, evolution_state, implementation_state,
+    current_location, current_activity, evidence, clone_human_report,
+):
+    """Append readable activity only for allowlisted Clone-owned agents."""
+    import greenco_runtime_identity
+    if not greenco_runtime_identity.is_clone_runtime() or not clone_human_report:
+        return {"recorded": False, "reason": "not_clone_agent"}
+    import greenco_agent_communication as communication
+    if ai_id not in communication.CLONE_AGENT_IDS:
+        return {"recorded": False, "reason": "outside_clone_allowlist"}
+    import greenco_operational_log
+    result = greenco_operational_log.record_event(
+        ai_id, "agent.self_reported",
+        metadata={
+            "operational_state": operational_state,
+            "evolution_state": evolution_state,
+            "implementation_state": implementation_state,
+            "current_location": current_location,
+            "current_activity": current_activity,
+            "evidence": evidence,
+            "human_readable_note": clone_human_report["human_readable_note"],
+        },
+    )
+    if not result.get("recorded") or not result.get("durable"):
+        print(
+            "GreenCo Clone operating-log write was not durable for %s (%s)"
+            % (ai_id, result.get("error_code", "unknown")),
+            flush=True,
+        )
+    return result
+
+
 _CLONE_REPORT_QUEUE = queue.Queue(maxsize=256)
 _CLONE_REPORT_QUEUE_LOCK = threading.Lock()
 _CLONE_REPORT_WORKER_STARTED = False
@@ -72,14 +147,46 @@ def _submit_sync(
     metadata.setdefault("domain", "general")
     metadata.setdefault("module_ref", current_location if current_location != "unknown" else "not yet declared")
     metadata.setdefault("capabilities", [])
+    clone_human_report = _clone_human_report_fields(
+        ai_id, operational_state=operational_state,
+        current_activity=current_activity, evidence=evidence,
+    )
+    if clone_human_report:
+        current_activity = clone_human_report["current_activity"]
+        evidence = clone_human_report["evidence"]
+        evolution_notes = clone_human_report["evolution_notes"]
+        existing_caps = metadata.get("capabilities") or []
+        if isinstance(existing_caps, str):
+            try:
+                existing_caps = json.loads(existing_caps)
+            except ValueError:
+                existing_caps = []
+        if not isinstance(existing_caps, list):
+            existing_caps = []
+        import greenco_agent_communication as communication
+        metadata["capabilities"] = sorted(set(existing_caps) | set(communication.CAPABILITIES))
     global _REGISTRY_SCHEMA_READY
     if not _REGISTRY_SCHEMA_READY:
         with _REGISTRY_SCHEMA_LOCK:
             if not _REGISTRY_SCHEMA_READY:
                 greenco_ai_registry.ensure_schema()
                 _REGISTRY_SCHEMA_READY = True
-    if greenco_ai_registry.get_ai(ai_id) is None:
+    existing_ai = greenco_ai_registry.get_ai(ai_id)
+    if existing_ai is None:
         greenco_ai_registry.register_ai(metadata)
+    elif clone_human_report:
+        existing_caps = existing_ai.get("capabilities") or []
+        if isinstance(existing_caps, str):
+            try:
+                existing_caps = json.loads(existing_caps)
+            except ValueError:
+                existing_caps = []
+        if not isinstance(existing_caps, list):
+            existing_caps = []
+        if not set(metadata["capabilities"]).issubset(set(existing_caps)):
+            metadata["availability"] = existing_ai.get("availability") or "unknown"
+            metadata["availability_note"] = existing_ai.get("availability_note")
+            greenco_ai_registry.register_ai(metadata)
     report = greenco_ai_registry.report_self_status(ai_id, {
         "operational_state": operational_state,
         "evolution_state": evolution_state,
@@ -91,23 +198,25 @@ def _submit_sync(
         "reported_by": ai_id,
         "evidence": evidence,
     })
-    # Clone reports are already processed by the bounded background worker.
-    # Append a durable per-agent event without allowing log failures to block work.
-    try:
-        import greenco_operational_log
-        greenco_operational_log.record_event(
-            ai_id, "agent.self_reported",
-            metadata={
-                "operational_state": operational_state,
-                "evolution_state": evolution_state,
-                "implementation_state": implementation_state,
-                "current_location": current_location,
-                "current_activity": current_activity,
-                "evidence": evidence,
-            },
-        )
-    except Exception:
-        pass
+    # Only the Clone allowlist writes readable per-agent operating events.
+    if clone_human_report:
+        try:
+            _record_clone_operational_event(
+                ai_id,
+                operational_state=operational_state,
+                evolution_state=evolution_state,
+                implementation_state=implementation_state,
+                current_location=current_location,
+                current_activity=current_activity,
+                evidence=evidence,
+                clone_human_report=clone_human_report,
+            )
+        except Exception as exc:
+            print(
+                "GreenCo Clone operating-log write failed for %s (%s)"
+                % (ai_id, type(exc).__name__),
+                flush=True,
+            )
     return report
 
 
@@ -148,8 +257,16 @@ def submit(
         "registration": registration,
     }
 
-    # Clone-owned progress is recorded locally before any provider-backed work.
+    # Clone-owned progress is recorded locally in readable form before provider-backed work.
     import greenco_runtime_identity
+    clone_human_report = _clone_human_report_fields(
+        ai_id, operational_state=operational_state,
+        current_activity=current_activity, evidence=evidence,
+    )
+    if clone_human_report:
+        report_args["current_activity"] = clone_human_report["current_activity"]
+        report_args["evidence"] = clone_human_report["evidence"]
+        report_args["evolution_notes"] = clone_human_report["evolution_notes"]
     if greenco_runtime_identity.is_clone_runtime():
         try:
             import greenco_internal_progress
@@ -161,9 +278,10 @@ def submit(
                     "evolution_state": evolution_state,
                     "implementation_state": implementation_state,
                     "current_location": current_location,
-                    "current_activity": current_activity,
-                    "evolution_notes": evolution_notes,
-                    "evidence": evidence,
+                    "current_activity": report_args["current_activity"],
+                    "evolution_notes": report_args["evolution_notes"],
+                    "evidence": report_args["evidence"],
+                    "human_readable_note": clone_human_report["human_readable_note"] if clone_human_report else None,
                 },
             )
             if not ledger_result.get("recorded"):
