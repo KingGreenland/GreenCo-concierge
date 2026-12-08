@@ -166,6 +166,49 @@ class CloneMCPBridgeTests(unittest.TestCase):
         tool = next(item for item in bridge._tools() if item["name"] == "read_site_document")
         self.assertIn("writing_language_workflows", tool["inputSchema"]["properties"]["document_key"]["enum"])
 
+    def test_generate_agent_writing_requires_both_explicit_approvals(self):
+        with patch.object(bridge, "_request") as request:
+            with self.assertRaises(PermissionError):
+                bridge._call_tool("generate_agent_writing", {
+                    "agent_id": "greenco-librarian", "operation": "draft",
+                    "content": "Public copy.", "data_sensitivity": "public",
+                    "provider_processing_approved": True, "model_usage_cost_approved": False,
+                })
+            request.assert_not_called()
+
+    def test_generate_agent_writing_rejects_master_and_sensitive_content(self):
+        for args in [
+            {"agent_id": "greenco-master-control", "operation": "draft", "content": "Public copy.",
+             "data_sensitivity": "public", "provider_processing_approved": True, "model_usage_cost_approved": True},
+            {"agent_id": "greenco-librarian", "operation": "draft", "content": "Private record.",
+             "data_sensitivity": "sensitive", "provider_processing_approved": True, "model_usage_cost_approved": True},
+        ]:
+            with self.subTest(args=args):
+                with patch.object(bridge, "_request") as request:
+                    with self.assertRaises((ValueError, PermissionError)):
+                        bridge._call_tool("generate_agent_writing", args)
+                    request.assert_not_called()
+
+    def test_generate_agent_writing_posts_only_after_clone_identity_check(self):
+        args = {
+            "agent_id": "greenco-librarian", "operation": "summarize",
+            "content": "Public project notes.", "data_sensitivity": "public",
+            "provider_processing_approved": True, "model_usage_cost_approved": True,
+        }
+        payload = {"output": "A concise summary.", "persisted": False}
+        with patch.object(bridge, "_request", side_effect=[GOOD_STATUS, payload]) as request:
+            result = bridge._call_tool("generate_agent_writing", args)
+        self.assertEqual(result["structuredContent"], payload)
+        self.assertEqual(request.call_args_list[1].args[0], "/api/clone-interface/writing/generate")
+        self.assertEqual(request.call_args_list[1].kwargs["method"], "POST")
+
+    def test_generate_agent_writing_tool_schema_is_public_only_and_consent_gated(self):
+        tool = next(item for item in bridge._tools() if item["name"] == "generate_agent_writing")
+        props = tool["inputSchema"]["properties"]
+        self.assertEqual(props["data_sensitivity"]["enum"], ["public"])
+        self.assertIs(props["provider_processing_approved"]["const"], True)
+        self.assertIs(props["model_usage_cost_approved"]["const"], True)
+
 
 if __name__ == "__main__":
     unittest.main()
