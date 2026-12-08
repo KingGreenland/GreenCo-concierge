@@ -4,7 +4,7 @@ import uuid
 import os
 from unittest.mock import patch
 
-from coordinator_work_orders import (CoordinatorWorker, PostgresWorkOrderStore, WorkOrderError, ALLOWED_DOMAINS, current_service_scope, enqueue_work_order)
+from coordinator_work_orders import (CoordinatorWorker, PostgresWorkOrderStore, WorkOrderError, ALLOWED_DOMAINS, current_service_scope, enqueue_work_order, worker_enabled_by_environment)
 
 
 class MemoryStore:
@@ -533,6 +533,22 @@ class CoordinatorWorkerTests(unittest.TestCase):
         self.assertEqual(result["completed"], 1)
         enqueue.assert_not_called()
 
+
+    def test_legacy_master_worker_flag_cannot_enable_clone_worker(self):
+        with patch.dict(os.environ, {
+            "RENDER_SERVICE_ID": "srv-dc9j8jou01pc73a9sa10",
+            "GREENCO_COORDINATOR_WORKER_ENABLED": "true",
+            "GREENCO_CLONE_COORDINATOR_WORKER_ENABLED": "false",
+        }):
+            self.assertFalse(worker_enabled_by_environment())
+
+    def test_clone_worker_requires_its_own_explicit_flag(self):
+        with patch.dict(os.environ, {
+            "RENDER_SERVICE_ID": "srv-dc9j8jou01pc73a9sa10",
+            "GREENCO_COORDINATOR_WORKER_ENABLED": "false",
+            "GREENCO_CLONE_COORDINATOR_WORKER_ENABLED": "true",
+        }):
+            self.assertTrue(worker_enabled_by_environment())
 
     def test_clone_worker_is_pinned_to_clone_work_order_scope(self):
         with patch.dict(os.environ, {"RENDER_SERVICE_ID": "srv-dc9j8jou01pc73a9sa10"}):
