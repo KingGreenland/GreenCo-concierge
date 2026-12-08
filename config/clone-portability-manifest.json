@@ -22,7 +22,8 @@
     "greenco_ai_self_reporting.py",
     "coordinator_work_orders.py",
     "program_evolution_ai.py",
-    "greenco_portability.py"
+    "greenco_portability.py",
+    "greenco_knowledge_matrix.py"
   ],
   "knowledge_roots": [
     "knowledge/"
