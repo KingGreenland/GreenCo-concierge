@@ -75,6 +75,14 @@ class CloneMCPBridgeTests(unittest.TestCase):
         self.assertEqual(request.call_args_list[1].args[0], "/api/clone-interface/internal-testing/run-agent-tests")
         self.assertEqual(request.call_args_list[1].args[1], "POST")
 
+    def test_clone_protected_diagnostics_use_clone_only_post_endpoint(self):
+        payload = {"clone_id": bridge.CLONE_ID, "master_included": False, "passed": True}
+        with patch.object(bridge, "_request", side_effect=[GOOD_STATUS, payload]) as request:
+            result = bridge._call_tool("run_clone_protected_diagnostics", {})
+        self.assertEqual(result["structuredContent"], payload)
+        self.assertEqual(request.call_args_list[1].args[0], "/api/clone-interface/internal-testing/run-protected-diagnostics")
+        self.assertEqual(request.call_args_list[1].args[1], "POST")
+
     def test_clone_offline_tests_use_clone_only_post_endpoint(self):
         payload = {"clone_id": bridge.CLONE_ID, "master_included": False, "passed": True}
         with patch.object(bridge, "_request", side_effect=[GOOD_STATUS, payload]) as request:
