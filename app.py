@@ -275,7 +275,7 @@ CLONE_AGENT_TEST_COMPONENTS = {
     "greenco-conversation-ai": "clone_concierge",
     "greenco-reasoning-core": "logic_and_training",
     "greenco-conversation-blend": "clone_concierge",
-    "greenco-clone-control": "coordinator_and_work_orders",
+    "greenco-clone-control": "clone_control_and_concierge_ai",
     "greenco-creator-agent": "program_creation_ai",
     "greenco-video-evolution-ai": "video_worker_client",
     "greenco-integration-deployment-ai": "connectivity_and_relay",
