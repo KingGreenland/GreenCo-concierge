@@ -38,6 +38,67 @@ class CloneControlTests(unittest.TestCase):
         self.assertFalse(result["authority_granted"])
         self.assertFalse(result["assignment_dispatch_enabled"])
 
+    @patch("concierge_evolution_coordinator.assess_discrepancies", return_value={
+        "kind": "concierge_discrepancy_assessment",
+        "status": "advisory_plan_only",
+        "work_packages": [],
+        "controls": {"source_changes": False, "deployment": False,
+                     "spending": False, "permission_changes": False,
+                     "human_approval_required": True},
+    })
+    @patch("coordinator_work_orders.enqueue_work_order", return_value={"work_order_id": "clone-work-1", "status": "queued"})
+    def test_coordinate_request_queues_clone_owned_advisory_assessment(self, enqueue, assess):
+        result = greenco_clone_control.coordinate_request({
+            "objective": "Review worker health gaps",
+            "items": [{
+                "id": "gap-1", "class": "operational_gap", "stage": "discovered",
+                "title": "Worker heartbeat missing", "detail": "No recent heartbeat evidence.",
+                "impact": 4, "urgency": 4, "confidence": 3, "effort": 2,
+            }],
+        })
+        self.assertTrue(result["persisted"])
+        self.assertEqual(result["owner_identity"], "greenco-clone-control")
+        self.assertFalse(result["authority_granted"])
+        self.assertEqual(result["work_order"]["work_order_id"], "clone-work-1")
+        kwargs = enqueue.call_args.kwargs
+        self.assertEqual(kwargs["source"], "administrator")
+        self.assertEqual(kwargs["domain"], "operations")
+        self.assertEqual(kwargs["payload"]["operation"], "clone_discrepancy_assessment")
+        self.assertEqual(kwargs["required_capabilities"], ["clone_coordination", "owner_authority_boundaries"])
+        self.assertFalse(kwargs["requires_approval"])
+        assess.assert_called_once()
+
+    @patch("coordinator_work_orders.enqueue_work_order", return_value={"work_order_id": "clone-admin-1", "status": "blocked_approval"})
+    @patch("coordinator_work_orders.capability_report", return_value={
+        "configured_adapter_domains": ["software"],
+        "adapter_capabilities": {"software": ["code_diagnostics", "code_repair_proposal"]},
+    })
+    def test_owner_work_order_intake_is_allowlisted_and_requires_approval(self, capability_report, enqueue):
+        result = greenco_clone_control.submit_work_order({
+            "domain": "software",
+            "objective": "Diagnose a reported code failure",
+            "payload": {"operation": "diagnose_and_propose_repair"},
+        })
+        self.assertTrue(result["requires_approval"])
+        self.assertFalse(result["execution_performed"])
+        self.assertEqual(result["service_scope"], "clone")
+        kwargs = enqueue.call_args.kwargs
+        self.assertEqual(kwargs["source"], "administrator")
+        self.assertEqual(kwargs["required_capabilities"], ["code_diagnostics", "code_repair_proposal"])
+        self.assertTrue(kwargs["requires_approval"])
+
+    @patch("coordinator_work_orders.capability_report", return_value={
+        "configured_adapter_domains": ["software"],
+        "adapter_capabilities": {"software": ["code_diagnostics", "code_repair_proposal"]},
+    })
+    def test_owner_work_order_intake_rejects_unconfigured_domains(self, capability_report):
+        with self.assertRaisesRegex(ValueError, "No verified clone worker adapter"):
+            greenco_clone_control.submit_work_order({
+                "domain": "payments",
+                "objective": "Process a payment",
+                "payload": {"operation": "charge"},
+            })
+
     def test_invalid_input_fails_closed(self):
         result = greenco_clone_control.coordinate_chat("")
         self.assertEqual(result["status"], "invalid")
