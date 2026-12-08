@@ -17,8 +17,13 @@ def evaluate_auto_start(env=None, *, database_available: bool = False) -> dict:
     """Return a transparent decision; this function never starts a worker itself."""
     env = env or {}
     reasons = []
-    if not _enabled(env, "GREENCO_COORDINATOR_AUTO_START_ENABLED"):
-        reasons.append("automatic-start feature flag is off")
+    worker_flag = (
+        "GREENCO_CLONE_COORDINATOR_WORKER_ENABLED"
+        if str(env.get("RENDER_SERVICE_ID", "")).strip() == DEVELOPMENT_SERVICE_ID
+        else "GREENCO_COORDINATOR_AUTO_START_ENABLED"
+    )
+    if not _enabled(env, worker_flag):
+        reasons.append("service-scoped worker opt-in flag is off")
     if not _enabled(env, "GREENCO_PROGRAM_EVOLUTION_ENABLED"):
         reasons.append("Program Evolution AI is not enabled")
     if str(env.get("RENDER_SERVICE_ID", "")).strip() != DEVELOPMENT_SERVICE_ID:
@@ -27,7 +32,7 @@ def evaluate_auto_start(env=None, *, database_available: bool = False) -> dict:
         reasons.append("work-order database is unavailable")
     return {
         "enabled": not reasons,
-        "service_id": str(env.get("RENDER_SERVICE_ID", "")).strip() or None,
+        "service_id": str(env.get("RENDER_SERVICE_ID", "")).strip() or None,\n        "worker_flag": worker_flag,
         "reasons": reasons,
         "scope": "eligible queued work orders only",
         "approval_gates_preserved": True,
