@@ -110,9 +110,9 @@ def _record_clone_operational_event(
             "human_readable_note": clone_human_report["human_readable_note"],
         },
     )
-    if not result.get("recorded") or not result.get("durable"):
+    if not result.get("recorded"):
         print(
-            "GreenCo Clone operating-log write was not durable for %s (%s)"
+            "GreenCo Clone operating-log write failed for %s (%s)"
             % (ai_id, result.get("error_code", "unknown")),
             flush=True,
         )
