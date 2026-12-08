@@ -66,6 +66,16 @@ def _request(path, method="GET", payload=None):
         return json.loads(raw.decode("utf-8"))
 
 
+
+def _verify_clone_identity():
+    status = _request("/api/clone-interface/status")
+    if status.get("concierge", {}).get("id") != CLONE_ID or status.get("concierge", {}).get("service_id") != CLONE_SERVICE_ID:
+        raise RuntimeError("Clone identity verification failed")
+    if status.get("master_concierge_connected") is not False:
+        raise RuntimeError("Master isolation verification failed")
+    return status
+
+
 def _tools():
     return [
         {"name": "clone_status", "description": "Read the isolated GreenCo clone status, capabilities, database verification state, and Master isolation flag.",
@@ -141,16 +151,10 @@ def _call_tool(name, args):
     if not isinstance(args, dict):
         raise ValueError("Tool arguments must be an object")
     if name == "clone_status":
-        status = _request("/api/clone-interface/status")
-        if status.get("concierge", {}).get("id") != CLONE_ID or status.get("concierge", {}).get("service_id") != CLONE_SERVICE_ID:
-            raise RuntimeError("Clone identity verification failed")
-        if status.get("master_concierge_connected") is not False:
-            raise RuntimeError("Master isolation verification failed")
+        status = _verify_clone_identity()
         return _json_result(status)
     if name == "agent_communication_capabilities":
-        status = _request("/api/clone-interface/status")
-        if status.get("concierge", {}).get("id") != CLONE_ID or status.get("concierge", {}).get("service_id") != CLONE_SERVICE_ID or status.get("master_concierge_connected") is not False:
-            raise RuntimeError("Clone identity or isolation check failed")
+        status = _verify_clone_identity()
         capabilities = _request("/api/clone-interface/communication/capabilities")
         agents = capabilities.get("agents", [])
         from greenco_agent_communication import CLONE_AGENT_IDS
@@ -161,6 +165,7 @@ def _call_tool(name, args):
             raise RuntimeError("Master-bound identity found in Clone communication roster")
         return _json_result(capabilities)
     if name == "read_language_catalog":
+        _verify_clone_identity()
         from pathlib import Path
         group = args.get("group")
         offset = args.get("offset", 0)
@@ -288,6 +293,7 @@ def _call_tool(name, args):
             "note": "Use read_site_document to inspect approved architecture and website documents.",
         })
     if name == "read_site_document":
+        _verify_clone_identity()
         from pathlib import Path
         key = args.get("document_key")
         approved = {
