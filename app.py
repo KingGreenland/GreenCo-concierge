@@ -763,6 +763,20 @@ def run_clone_interface_smoke_test():
             raise RuntimeError("clone status endpoint identity mismatch")
         if status_data.get("master_concierge_connected") is not False:
             raise RuntimeError("clone status endpoint isolation mismatch")
+        if status_data.get("capabilities", {}).get("writing_language_agent_count") != 11:
+            raise RuntimeError("clone writing/language roster is not the expected 11 agents")
+
+        communication_request = urllib.request.Request(
+            "http://127.0.0.1:%s/api/clone-interface/communication/capabilities" % port,
+            headers={"Accept": "application/json"},
+        )
+        with urllib.request.urlopen(communication_request, timeout=8) as response:
+            communication_data = json.loads(response.read(50000).decode("utf-8"))
+        communication_agents = {item.get("agent_id") for item in communication_data.get("agents", [])}
+        if len(communication_agents) != 11:
+            raise RuntimeError("clone communication capability roster is incomplete")
+        if {"greenco-master-control", "greenco-coordination-ai"} & communication_agents:
+            raise RuntimeError("master-bound identity leaked into clone communication roster")
 
         widget_request = urllib.request.Request(
             "http://127.0.0.1:%s/concierge-widget" % port,
@@ -772,6 +786,11 @@ def run_clone_interface_smoke_test():
             widget_html = response.read(500000)
         if b"/api/clone-interface/status" not in widget_html or b"/api/clone-interface/command" not in widget_html:
             raise RuntimeError("clone widget page is missing its clone API wiring")
+        if (b'id="mic"' not in widget_html or b'id="speak"' not in widget_html
+                or b"SpeechRecognition" not in widget_html or b"speechSynthesis" not in widget_html):
+            raise RuntimeError("clone widget is missing optional browser speech controls")
+        if b"Typed messages remain available" not in widget_html and b"typed messages remain available" not in widget_html.lower():
+            raise RuntimeError("clone widget speech fallback is not documented")
 
         unauthorized = urllib.request.Request(
             base, data=payload,
