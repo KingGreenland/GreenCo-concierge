@@ -845,7 +845,7 @@ def run_cycle() -> dict:
                          "This is advisory intake only; do not change permissions or execute external actions."),
             priority=90,
             idempotency_key="program-evolution-master-handoff:" + packet["packet_id"],
-            required_capabilities=["clone_coordination", "authority_boundaries"],
+            required_capabilities=["clone_coordination"],
             requires_approval=False,
             payload={"operation": "evolution_cycle_advisory_handoff", "packet": packet},
         )
