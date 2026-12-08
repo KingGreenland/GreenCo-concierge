@@ -296,3 +296,12 @@ Every registered clone role receives:
 The clone runs the static/synthetic test suite at startup and exposes bounded MCP tools for test status, per-agent tests, and offline suite/recovery tests. Network probes, database probes, sandbox execution, publishing, deployment, and production mutations remain separate gated capabilities and are not invoked by these offline tools.
 
 Two control roles—Master Control and Coordination AI—remain unloaded until their old Master Concierge routing/approval assumptions are rewritten to clone-only, human-owner-approved behavior. They still receive tester profiles and a gated operating-log record; their presence in the catalog is not represented as active runtime authority.
+
+### Protected clone diagnostics
+
+The clone also has separately owner-gated acceptance probes:
+- PostgreSQL: two bounded SELECT-only queries through a transaction forced read-only, verifying the AI registry, append-only operating-log table, and Librarian document/chunk/catalog/audit tables.
+- Private network: exactly one TCP connect to the private host and port parsed from the clone's own DATABASE_URL, with no payload; only a private resolved IP is accepted.
+- Local capacity: five sequential loopback GET /health requests, bounded timeouts and CPU/RSS measurement.
+
+These are never part of the offline suite. They require the clone service ID and a server-side owner-approval flag; no subnet scan, public target, database write, DDL, project execution, or production access is permitted.
