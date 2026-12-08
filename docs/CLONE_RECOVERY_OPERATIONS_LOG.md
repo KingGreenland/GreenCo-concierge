@@ -29,3 +29,12 @@ Append-only log for continuity, interruption recovery, and handoff events in the
 - Revalidated Clone Render identity: `greenco-concierge-evolution-test`, service `srv-dc9j8jou01pc73a9sa10`, operational branch `fix/librarian-retrieval-observability-and-gap-gating`.
 - Latest listed live Clone deployment: `dep-dcbnngc9v7es73bv2m60`, commit `3191a9f61a5015090359d7814e07685e148710ef`. Ledger source changes newer than this live commit remain unverified in runtime.
 - No runtime, database, secrets, Render configuration, routing, allowlist, or deployment changes made. Master Concierge and its database were not accessed.
+
+## 2026-12-08 — Fresh Clone runtime log reconciliation
+- Re-read only the Clone Render service `srv-dc9j8jou01pc73a9sa10` logs; no Master service/database was accessed.
+- Operational-log audit passed at 03:18:09Z and 03:40:08Z: 13/13 expected clone streams, 13 hash chains verified, zero chain failures/missing streams, strict API smoke 401/403/200/200, Master stream excluded. At 03:40:08Z, 7 self-report jobs remained queued; 11 streams active and two control streams remained gated. Coverage/integrity passes; queue drain and control-agent activation remain outstanding.
+- Internal testing audit passed at 03:41:36Z: 13 testers ready, no tester failures, offline suite 5/5, recovery drill passed, and no DB/network/project-code execution. Recovery state remains degraded and unclassified source modules remain, so G-026 is partial, not fully complete.
+- Protected diagnostics passed at 03:42:34Z: six required DB tables present, two SELECT-only queries, no writes/DDL/Matrix changes; one private TCP connect with no payload; five local health requests returned 200. The logged path is `/_internal/bootstrap-health`, not `/health`; route acceptance requires reconciliation.
+- Latest listed live Clone deploy remains `dep-dcbnngc9v7es73bv2m60` / commit `3191a9f61a5015090359d7814e07685e148710ef`.
+- PR #159 latest head `7d6ad37b751390ef46edfe0757131c851fca0af3` has no workflow runs or combined status checks returned; CI unverified. PR remains open/unmerged.
+- Next: reconcile the operational branch's latest source against the live commit, correct the local health-path discrepancy if code confirms it, and continue safe source/test work. Do not trigger deployment until exact-head tests and the protected release gates are reconciled.
