@@ -1061,3 +1061,23 @@ This section supersedes any older status statements elsewhere in this document t
 - CodeQL and browser-smoke checks were previously successful on checkpoint b050b1f1093976bd42fa39855a6d994cfa993b18. They have not been rerun against the newest registry-throttle and agreement-key changes.
 - No deployment was triggered. The test service still needs its Render Internal Database URL assigned to DATABASE_URL; the available Render read-only service and Postgres metadata tools do not reveal that secret value. Production remains suspended; payments remain disabled.
 - Verification-only PR #137 was closed after its prior CodeQL/browser-smoke checks and current feature-branch push acceptance checks; it was not merged. Production/main was not changed.
+
+
+## 2026-12-08 — Bound disposable PostgreSQL acceptance jobs
+
+- The existing `greenco-postgres-acceptance.yml` had two jobs with no job or step timeouts. Runs from 2026-12-07 remained in progress for more than 13 hours, with KJV ingestion and coordinator PostgreSQL acceptance steps still running.
+- Added job-level limits (25 minutes for PostgreSQL acceptance; 35 minutes for KJV/business knowledge acceptance), per-step limits for dependency installation, tests, external ingestion, and local indexing, and a per-branch concurrency group that cancels stale duplicate runs.
+- This changes GitHub Actions only; the database service is disposable PostgreSQL in CI. It does not touch Render, production data, or paid services.
+- The already-running jobs were not cancelled by this change; the new workflow must be merged before future runs inherit the timeouts.
+
+
+### 2026-12-08 — One-time stale acceptance-run cancellation added
+
+- Added a first job that checks exactly five previously verified stale workflow-run IDs, confirms each is still `in_progress` and belongs to `greenco-postgres-acceptance.yml`, then cancels only those five. It does not cancel any other workflow or newer run.
+- Both acceptance jobs depend on the cancellation job. The GitHub Actions token receives only the `actions: write` permission needed for this bounded cancellation plus `contents: read`.
+- The cancellation step has not run yet; it will execute only when PR #157's workflow starts. No Render or production resource is affected.
+
+
+### 2026-12-08 — Least-privilege CI cancellation permissions
+
+- Scoped `actions: write` to the one-time stale-run cancellation job only. PostgreSQL test jobs retain `contents: read` and cannot cancel other workflows.
