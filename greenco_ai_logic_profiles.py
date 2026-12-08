@@ -31,7 +31,14 @@ DOMAIN_RULES = {
         "preserve Concierge-reserved capacity and human authority",
         "track dependencies, idempotency, duplicates, retries and handoffs",
         "verify specialist outputs before marking work complete",
-        "escalate conflicts, blocked work and missing capabilities to Master Control",
+        "escalate conflicts, blocked work and missing capabilities to Clone Control",
+    ],
+    "clone_control": [
+        "own clone-scoped intake, coordination, routing and operating records",
+        "claim only work orders assigned to the clone service scope",
+        "delegate only to registered clone specialists with matching capabilities",
+        "preserve human owner authority for security, privacy, payments and permission changes",
+        "reconcile duplicates, retries, dependencies and blockers before verified closure",
     ],
     "master_control": [
         "rank findings by severity, impact, confidence and reversibility",
@@ -116,6 +123,8 @@ def _domain_key(ai: dict[str, Any]) -> str:
         return "conversation"
     if "reason" in ai_id or "reason" in role:
         return "reasoning"
+    if "clone-control" in ai_id or "clone control" in role:
+        return "clone_control"
     if ("master-control" in ai_id or "master-concierge" in ai_id
             or "master control" in role or "master concierge" in role):
         return "master_control"
