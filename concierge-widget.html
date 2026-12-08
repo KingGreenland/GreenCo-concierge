@@ -10,9 +10,10 @@ header strong{color:#baf477;letter-spacing:.08em}header small{display:block;colo
 #messages{flex:1;overflow:auto;padding:13px;display:flex;flex-direction:column;gap:9px}
 .msg{max-width:92%;padding:10px 12px;border-radius:13px;background:#183223;color:#edf6ef;white-space:pre-wrap}
 .msg.user{align-self:flex-end;background:#294735}.msg a{color:#baf477;text-decoration:underline}
-form{display:flex;gap:8px;padding:11px;border-top:1px solid #294735;background:#102219}
+form{display:flex;gap:8px;padding:11px;border-top:1px solid #294735;background:#102219;align-items:center}
 input{min-width:0;flex:1;border:1px solid #456447;border-radius:20px;background:#08140e;color:#fff;padding:11px}
 button{border:0;border-radius:20px;background:#baf477;color:#102016;font-weight:800;padding:9px 14px;cursor:pointer}
+button:disabled{opacity:.45;cursor:not-allowed}#mic,#speak,#stop-speech{font-size:12px;padding:9px 10px}#speech-status{font-size:10px;color:#a2b5a7;padding:0 13px 8px;min-height:18px}
 #close{background:transparent;color:#edf6ef;padding:4px 8px}
 #hint{font-size:10px;color:#a2b5a7;padding:0 13px 9px}
 @media(max-width:440px){#panel{border-radius:16px}}
@@ -21,14 +22,36 @@ button{border:0;border-radius:20px;background:#baf477;color:#102016;font-weight:
 <header><div><strong>GREENCO CLONE CONCIERGE</strong><small id="connection-status">Connecting to isolated clone…</small></div><button id="close" type="button" aria-label="Minimize concierge">−</button></header>
 <div id="messages" aria-live="polite"><div class="msg">Hi. Tell me what you need in your own words. I'll use the conversation to find the right place and avoid unnecessary questions.</div></div>
 <div id="hint">Connected only to the isolated evolution-test clone · master Concierge routing is disabled</div>
-<form id="send"><input id="message" maxlength="1200" autocomplete="off" placeholder="What would you like to do?" aria-label="Your request"><button>Send</button></form>
+<div id="speech-status" role="status" aria-live="polite">Speech is optional. Typed messages always work.</div>\n<form id="send"><button id="mic" type="button" aria-label="Start voice input">🎙</button><input id="message" maxlength="1200" autocomplete="off" placeholder="What would you like to do?" aria-label="Your request"><button>Send</button></form>\n<div style="display:flex;gap:8px;padding:0 11px 10px;background:#102219"><button id="speak" type="button" aria-pressed="false">Read replies: off</button><button id="stop-speech" type="button">Stop speech</button></div>
 </section>
 <script>
 const messages=document.getElementById("messages"),form=document.getElementById("send"),input=document.getElementById("message");
 const history=[];
 async function checkCloneConnection(){try{const r=await fetch("/api/clone-interface/status",{credentials:"same-origin"});const s=await r.json();const cloneIdentity=s.concierge?.id==="greenco-concierge-evolution-test"&&s.master_concierge_connected===false;if(r.ok&&s.status==="connected"&&s.interface_id==="greenco-clone-interface.v1"&&cloneIdentity){const matrixVerified=s.connection?.database_verified===true;document.getElementById("connection-status").textContent=matrixVerified?"Connected · clone + Matrix verified":"Connected · clone only; Matrix not verified";return true;}document.getElementById("connection-status").textContent="Clone runtime starting…";return false;}catch(_){document.getElementById("connection-status").textContent="Clone connection unavailable";return false;}}
 checkCloneConnection().then(connected=>{if(!connected){const retry=setInterval(async()=>{if(await checkCloneConnection())clearInterval(retry);},5000);}});
-function add(text,role="assistant",path){const node=document.createElement("div");node.className="msg "+(role==="user"?"user":"");node.textContent=text;if(path){const link=document.createElement("a");link.href=path;link.textContent="Open "+path;node.append(document.createElement("br"),link);}messages.append(node);messages.scrollTop=messages.scrollHeight;}
+const speechStatus=document.getElementById("speech-status"),micButton=document.getElementById("mic"),speakButton=document.getElementById("speak"),stopSpeechButton=document.getElementById("stop-speech");
+let speechRecognition=null,speechEnabled=false,listening=false;
+const SpeechRecognitionApi=window.SpeechRecognition||window.webkitSpeechRecognition;
+if(!SpeechRecognitionApi){micButton.disabled=true;micButton.title="Speech recognition is not available in this browser. You can still type normally.";speechStatus.textContent="Voice input is not supported in this browser. Typed messages remain available.";}
+micButton.addEventListener("click",()=>{
+ if(!SpeechRecognitionApi)return;
+ if(listening){try{speechRecognition.stop();}catch(_){}return;}
+ try{
+  speechRecognition=new SpeechRecognitionApi();
+  speechRecognition.lang=document.documentElement.lang||"en-US";
+  speechRecognition.continuous=false;speechRecognition.interimResults=false;listening=true;
+  micButton.textContent="■";micButton.setAttribute("aria-label","Stop voice input");
+  speechStatus.textContent="Listening once. Your words will appear in the text box for review.";
+  speechRecognition.onresult=event=>{const transcript=event.results?.[0]?.[0]?.transcript;if(transcript)input.value=(input.value+" "+transcript).trim();};
+  speechRecognition.onerror=event=>{speechStatus.textContent=event.error==="not-allowed"?"Microphone permission was denied. You can type instead.":"Voice input stopped ("+(event.error||"unavailable")+"). You can type instead.";};
+  speechRecognition.onend=()=>{listening=false;micButton.textContent="🎙";micButton.setAttribute("aria-label","Start voice input");if(speechStatus.textContent.startsWith("Listening"))speechStatus.textContent="Voice input finished. Review the text, then press Send.";};
+  speechRecognition.start();
+ }catch(_){listening=false;micButton.textContent="🎙";speechStatus.textContent="Could not start voice input. Typed messages remain available.";}
+});
+speakButton.addEventListener("click",()=>{speechEnabled=!speechEnabled;speakButton.textContent="Read replies: "+(speechEnabled?"on":"off");speakButton.setAttribute("aria-pressed",String(speechEnabled));if(!speechEnabled&&window.speechSynthesis)window.speechSynthesis.cancel();speechStatus.textContent=speechEnabled?"Spoken replies enabled. They begin only after you turn this on.":"Spoken replies disabled.";});
+stopSpeechButton.addEventListener("click",()=>{if(window.speechSynthesis)window.speechSynthesis.cancel();speechStatus.textContent="Speech stopped.";});
+function speakReply(text){if(!speechEnabled||!window.speechSynthesis||!window.SpeechSynthesisUtterance)return;try{window.speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(text);utterance.lang=document.documentElement.lang||"en-US";utterance.onerror=()=>{speechStatus.textContent="Spoken reply unavailable. The written reply is still shown.";};window.speechSynthesis.speak(utterance);}catch(_){speechStatus.textContent="Spoken reply unavailable. The written reply is still shown.";}}
+function add(text,role="assistant",path){const node=document.createElement("div");node.className="msg "+(role==="user"?"user":"");node.textContent=text;if(path){const link=document.createElement("a");link.href=path;link.textContent="Open "+path;node.append(document.createElement("br"),link);}messages.append(node);messages.scrollTop=messages.scrollHeight;if(role!=="user")speakReply(text);}
 form.addEventListener("submit",async e=>{e.preventDefault();const message=input.value.trim();if(!message)return;input.value="";add(message,"user");history.push({role:"user",content:message});try{const response=await fetch("/api/clone-interface/command",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({message,current_path:window.parent.location.pathname,conversation:history.slice(-6)})});const data=await response.json();if(!response.ok)throw new Error(data.error||"Please try again.");add(data.message||"I couldn't complete that request.");history.push({role:"assistant",content:data.message||""});if(data.status==="navigate"&&data.actions?.[0]?.path){const target=data.actions[0].path;const note=document.createElement("div");note.className="msg";const link=document.createElement("a");link.href=target;link.textContent="Open "+(data.actions[0].label||"requested area");note.append(link);messages.append(note);if(target!==location.pathname){window.parent.location.href=target;}}}catch(err){add(err.message||"The concierge is temporarily unavailable.");}});
 document.getElementById("close").addEventListener("click",()=>{window.parent.postMessage({type:"greenco-concierge-minimize"},"*");});
 </script></body></html>
