@@ -22,6 +22,7 @@ _worker_stop = threading.Event()
 
 def process_one_task() -> dict:
     """Claim one queued task safely across workers and triage local evidence."""
+    matrix.require_matrix_writer()
     matrix.ensure_schema()
     with database.connection() as conn:
         row = conn.execute(
