@@ -248,6 +248,7 @@ def run_agent_drawpoint_smoke() -> dict:
             agents.append({
                 "ai_id": ai_id, "passed": count > 0, "result_count": count,
                 "retrieval_mode": result.get("retrieval_mode", "unknown"),
+                "retrieval_diagnostics": result.get("retrieval_diagnostics", {}),
             })
         except Exception as exc:
             agents.append({"ai_id": ai_id, "passed": False, "result_count": 0,
