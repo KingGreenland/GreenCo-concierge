@@ -51,3 +51,15 @@ Give all eleven Clone-owned agents a common foundation for readable writing, hum
 ## Completion rule
 
 A source file or package existing in the repository is not proof that agents have received, installed, or learned it. Report per-agent readiness only from runtime acknowledgements and passing competency evidence.
+
+
+## Follow-up findings — 2026-12-08
+
+- Expanded the draft language catalog to 36 unique packages: 29 human-language locale profiles and 7 programming/markup/data profiles. The catalog loader cap is now 40 and the idempotency test expects 36. Static structural validation passed for all 36 package records; the Python unit tests have not yet been executed.
+- Updated the language-library README and human-language foundations guide to state the locale coverage and native-speaker review requirement.
+- The feature branch head is now `83ec58573f8f7f0e7757150321553b64f76a95c2`.
+- Render clone service remains live on the older `fix/librarian-retrieval-observability-and-gap-gating` branch, not this language feature branch. Auto-deploy is disabled.
+- Latest clone startup diagnostics showed 13/13 knowledge draw-point checks and 21/21 subject-retrieval checks passing, and indexed 45 documents / 302 chunks. The 13-agent diagnostic roster included `greenco-master-control` and `greenco-coordination-ai`; this is not proof of active Master control, but it means the live service has not yet demonstrated the strict Clone-only roster enforced by PR #160.
+- PR #160 remains open; its regression/security and CodeQL workflows were queued at the last check. Do not merge or deploy the language branch until exact-head CI passes and the strict isolation changes are integrated.
+- Render lists one Postgres resource named `greenco-concierge-db`. The Clone service has a `DATABASE_URL` key, but the target identity has not been independently proven separate from the suspended Master service. The existing startup indexing appears to have written to the configured Matrix; this continuation performed no database writes, migrations, language indexing, or package rollout.
+- Durable language registry persistence, shared memory-note writes, agent installation acknowledgements, and per-agent competency tests remain blocked until the Clone-only database boundary is proven. Speech remains browser-native and unverified on real devices; typed messaging is the fallback.
