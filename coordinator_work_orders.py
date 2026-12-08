@@ -19,6 +19,19 @@ import database
 ALLOWED_DOMAINS = {"general", "security", "software", "program_creation", "research", "operations", "video", "member_support", "billing", "finance", "investment", "payments", "infrastructure", "identity", "creator", "engineering", "manufacturing", "legal", "testing", "knowledge"}
 STATUSES = {"queued", "processing", "blocked_approval", "completed", "retry_wait", "dead_letter"}
 MAX_PAYLOAD_BYTES = 64_000
+
+CLONE_SERVICE_ID = "srv-dc9j8jou01pc73a9sa10"
+MASTER_SERVICE_ID = "srv-dc83l9tg1s2s738k9cfg"
+
+
+def current_service_scope() -> str:
+    """Return the fixed work-queue ownership partition for this Render service."""
+    service_id = os.environ.get("RENDER_SERVICE_ID", "").strip()
+    if service_id == CLONE_SERVICE_ID:
+        return "clone"
+    if service_id == MASTER_SERVICE_ID:
+        return "master"
+    return "local"
 DEFAULT_LEASE_SECONDS = 180
 DEFAULT_MAX_ATTEMPTS = 6
 MAX_RETRY_SECONDS = 1800
@@ -89,6 +102,7 @@ def initialize() -> None:
                 dependencies JSONB NOT NULL DEFAULT '[]'::jsonb,
                 required_capabilities JSONB NOT NULL DEFAULT '[]'::jsonb,
                 payload JSONB NOT NULL DEFAULT '{}'::jsonb,
+                service_scope VARCHAR(40) NOT NULL DEFAULT 'legacy_unscoped',
                 status VARCHAR(24) NOT NULL DEFAULT 'queued'
                     CHECK (status IN ('queued','processing','blocked_approval','completed','retry_wait','dead_letter')),
                 requires_approval BOOLEAN NOT NULL DEFAULT FALSE,
@@ -107,6 +121,8 @@ def initialize() -> None:
                 completed_at TIMESTAMPTZ
             )
         """)
+        conn.execute("ALTER TABLE concierge_work_orders ADD COLUMN IF NOT EXISTS service_scope VARCHAR(40) NOT NULL DEFAULT 'legacy_unscoped'")
+        conn.execute("CREATE INDEX IF NOT EXISTS concierge_work_orders_scope_due_idx ON concierge_work_orders (service_scope, status, next_attempt_at, priority DESC, created_at)")
         conn.execute("CREATE INDEX IF NOT EXISTS concierge_work_orders_due_idx ON concierge_work_orders (status, next_attempt_at, priority DESC, created_at)")
         conn.execute("CREATE INDEX IF NOT EXISTS concierge_work_orders_lease_idx ON concierge_work_orders (status, lease_expires_at)")
         conn.execute("""
@@ -187,6 +203,7 @@ class PostgresWorkOrderStore:
             raise WorkOrderError("required_capabilities must be a list of at most 40 entries.")
         caps = [_clean_text(x, "capability", 80) for x in caps]
         payload = _json_object(item.get("payload", {}), "payload")
+        service_scope = _clean_text(item.get("service_scope", "legacy_unscoped"), "service_scope", 40)
         work_id = _uuid(item.get("work_order_id") or uuid.uuid4())
         idem = _clean_text(item.get("idempotency_key") or work_id, "idempotency_key", 180)
         max_attempts = item.get("max_attempts", DEFAULT_MAX_ATTEMPTS)
@@ -200,16 +217,16 @@ class PostgresWorkOrderStore:
             row = conn.execute("""
                 INSERT INTO concierge_work_orders (
                     work_order_id, idempotency_key, source, domain, objective, priority,
-                    dependencies, required_capabilities, payload, status, requires_approval,
+                    dependencies, required_capabilities, payload, service_scope, status, requires_approval,
                     max_attempts
-                ) VALUES (%s::uuid,%s,%s,%s,%s,%s,%s::jsonb,%s::jsonb,%s::jsonb,%s,%s,%s)
+                ) VALUES (%s::uuid,%s,%s,%s,%s,%s,%s::jsonb,%s::jsonb,%s::jsonb,%s,%s,%s,%s)
                 ON CONFLICT (idempotency_key) DO UPDATE
                     SET idempotency_key = EXCLUDED.idempotency_key
                 RETURNING work_order_id::text AS work_order_id, status, created_at
             """, (
                 work_id, idem, _clean_text(item.get("source", "coordinator"), "source", 80),
                 domain, _clean_text(item.get("objective"), "objective", 500), priority,
-                json.dumps(deps), json.dumps(caps), json.dumps(payload), status,
+                json.dumps(deps), json.dumps(caps), json.dumps(payload), service_scope, status,
                 requires_approval, max_attempts,
             )).fetchone()
         return dict(row)
@@ -236,12 +253,14 @@ class PostgresWorkOrderStore:
 
     def claim_next(self, worker_id: str, domains: list[str], lease_seconds: int = DEFAULT_LEASE_SECONDS,
                    capabilities_by_domain: dict[str, list[str]] | None = None,
-                   minimum_capabilities_by_domain: dict[str, list[str]] | None = None):
+                   minimum_capabilities_by_domain: dict[str, list[str]] | None = None,
+                   service_scope: str | None = None):
         if not isinstance(lease_seconds, int) or not 15 <= lease_seconds <= 3600:
             raise WorkOrderError("lease_seconds must be between 15 and 3600.")
         if not domains or any(d not in ALLOWED_DOMAINS for d in domains):
             raise WorkOrderError("Worker must declare supported work-order domains.")
         worker = _clean_text(worker_id, "worker_id", 120)
+        scope = _clean_text(service_scope, "service_scope", 40, required=False) if service_scope is not None else None
         with database.connection() as conn:
             # Serialize claims for all not-yet-evolved AIs in a stable order.
             # The following claim statement gets a fresh READ COMMITTED snapshot
@@ -262,12 +281,14 @@ class PostgresWorkOrderStore:
                     lease_owner = NULL, lease_expires_at = NULL, updated_at = NOW(),
                     last_error_code = 'lease_expired'
                 WHERE status = 'processing' AND lease_expires_at < NOW()
-            """)
+                  AND (%s::text IS NULL OR service_scope=%s)
+            """, (scope, scope))
             row = conn.execute("""
                 WITH candidate AS (
                     SELECT q.work_order_id
                     FROM concierge_work_orders q
                     WHERE q.status IN ('queued','retry_wait')
+                      AND (%s::text IS NULL OR q.service_scope=%s)
                       AND q.next_attempt_at <= NOW()
                       AND q.domain = ANY(%s)
                       AND jsonb_array_length(q.required_capabilities) > 0
@@ -311,6 +332,7 @@ class PostgresWorkOrderStore:
                           q.priority, q.payload, q.required_capabilities,
                           q.attempts, q.max_attempts, q.lease_owner
             """, (
+                scope, scope,
                 domains,
                 json.dumps(capabilities_by_domain or {}),
                 json.dumps(minimum_capabilities_by_domain or {}),
@@ -623,9 +645,10 @@ class CoordinatorWorker:
     """Dispatches only to explicitly registered adapters; payload is always untrusted data."""
 
     def __init__(self, store=None, adapters=None, worker_id=None, max_concurrency=2,
-                 adapter_capabilities=None):
+                 adapter_capabilities=None, service_scope=None):
         self.store = store or PostgresWorkOrderStore()
         self.adapters = dict(adapters or {})
+        self.service_scope = _clean_text(service_scope or current_service_scope(), "service_scope", 40)
         default_capabilities = {
             "research": {"evidence_staging", "conflict_detection", "discrepancy_assessment"},
             "software": {"supervised_training", "code_diagnostics", "code_repair_proposal"},
@@ -813,11 +836,13 @@ class CoordinatorWorker:
                 domain: sorted(self.minimum_adapter_capabilities.get(domain, set()))
                 for domain in domains
             }
-            job = self.store.claim_next(
-                self.worker_id, domains,
-                capabilities_by_domain=capabilities_by_domain,
-                minimum_capabilities_by_domain=minimum_capabilities_by_domain,
-            )
+            claim_kwargs = {
+                "capabilities_by_domain": capabilities_by_domain,
+                "minimum_capabilities_by_domain": minimum_capabilities_by_domain,
+            }
+            if isinstance(self.store, PostgresWorkOrderStore):
+                claim_kwargs["service_scope"] = self.service_scope
+            job = self.store.claim_next(self.worker_id, domains, **claim_kwargs)
             if not job:
                 break
             jobs.append(job)
@@ -884,6 +909,7 @@ def enqueue_work_order(*, source: str, domain: str, objective: str, priority: in
     return PostgresWorkOrderStore().enqueue({
         "source": source, "domain": domain, "objective": objective, "priority": priority,
         "payload": payload or {}, "idempotency_key": idempotency_key,
+        "service_scope": current_service_scope(),
         "dependencies": dependencies or [],
         "required_capabilities": required_capabilities or [],
         "requires_approval": requires_approval,
@@ -1041,6 +1067,7 @@ def capability_report() -> dict:
         configured["video"] = ["video_quality_analysis", "render_validation"]
     worker_enabled = os.environ.get("GREENCO_COORDINATOR_WORKER_ENABLED", "").strip().lower() == "true"
     return {
+        "service_scope": current_service_scope(),
         "durable_postgres_work_order_queue": True,
         "atomic_claims_and_duplicate_prevention": True,
         "priority_and_dependency_ordering": True,
