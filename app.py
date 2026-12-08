@@ -1173,7 +1173,8 @@ class Handler(BaseHTTPRequestHandler):
                     },
                     "language_volume": {
                         "english_source_present": (ROOT / "knowledge" / "languages" / "english-language-volume-1.md").is_file(),
-                        "matrix_indexed": False,
+                        "matrix_indexed": None,
+                        "indexing_status": "not_verified_database_isolation_gate_closed",
                         "agent_acknowledgements_verified": False,
                     },
                     "master_concierge_connected": False,
