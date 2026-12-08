@@ -15,6 +15,7 @@ Give all eleven Clone-owned agents a common foundation for readable writing, hum
 - Added `greenco_agent_communication.py` with an explicit eleven-agent Clone roster, shared communication capabilities, and plain-language templates for operating notes, decision summaries, and handoffs.
 - The memory-note contract stores conclusions, evidence, assumptions, confidence, unresolved questions, and next steps. It explicitly excludes private chain-of-thought and keeps source code in separate code artifacts.
 - Added unit tests for all eleven Clone identities, exclusion of Master-bound identities, readable notes, handoffs, and code-fence rejection in memory-note fields.
+- Integrated the communication standard into Clone self-reporting: the eleven Clone agents receive shared writing capabilities in their registry metadata, and their status/evolution notes gain a readable summary. Code-fenced reports are replaced with a plain-language fallback. Existing agent capabilities and availability are preserved when the registry profile needs a one-time capability update.
 - Added eight curated draft language profiles: English (US), Python, JavaScript/ECMAScript, HTML, CSS, SQL/PostgreSQL, JSON, and Markdown.
 - Added an idempotent opt-in catalog loader. It creates draft packages only; it does not release packages or start rollouts.
 - Added five internal library references covering writing, human language, programming languages, speech accessibility, and acceptance tests.
@@ -26,6 +27,7 @@ Give all eleven Clone-owned agents a common foundation for readable writing, hum
 ## Verification state
 
 - Source files and tests are committed to this feature branch.
+- Self-report integration is source-level only; registry/log writes have not been run against any database.
 - GitHub Actions and browser smoke tests must run against the exact PR head.
 - No production or Clone deployment was performed.
 - No database connection string or secret was read.
