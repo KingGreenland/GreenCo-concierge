@@ -272,6 +272,50 @@ def create_category(title: str, *, parent_slug: str | None = None, description: 
                {"title": title, "parent_slug": parent_slug, "requested_by": requested_by})
         return dict(row)
 
+def retire_category(slug: str, *, approved_by: str, approval_ref: str,
+                   requested_by: str = "coordinator") -> dict:
+    """Retire a taxonomy node without deleting records, files, or document links.
+
+    A durable owner-approved work-order reference is mandatory. Domain roots and
+    nodes with active children cannot be retired until their taxonomy is reconciled.
+    """
+    if not isinstance(slug, str) or not slug.strip() or len(slug) > 120:
+        raise ValueError("A valid category slug is required.")
+    if not isinstance(approved_by, str) or not approved_by.strip() or len(approved_by) > 160:
+        raise ValueError("An approving owner identity is required.")
+    if not isinstance(approval_ref, str) or not approval_ref.strip() or len(approval_ref) > 200:
+        raise ValueError("An owner approval reference is required.")
+    ensure_schema()
+    with database.connection() as conn:
+        nodes = conn.execute(
+            "SELECT node_id::text AS node_id,node_type,title,status FROM knowledge_catalog_nodes "
+            "WHERE slug=%s AND status <> 'retired' ORDER BY created_at LIMIT 2",
+            (_slug(slug),),
+        ).fetchall()
+        if len(nodes) != 1:
+            raise ValueError("Category slug must identify exactly one non-retired node.")
+        target = nodes[0]
+        if target["node_type"] == "domain":
+            raise ValueError("Domain roots cannot be retired through the category operation.")
+        children = conn.execute(
+            "SELECT COUNT(*) AS n FROM knowledge_catalog_nodes WHERE parent_id=%s::uuid AND status='active'",
+            (target["node_id"],),
+        ).fetchone()["n"]
+        if children:
+            raise ValueError("Reconcile or retire active child sections before retiring this section.")
+        conn.execute(
+            "UPDATE knowledge_catalog_nodes SET status='retired',updated_at=NOW() WHERE node_id=%s::uuid",
+            (target["node_id"],),
+        )
+        _event(conn, "category_retired", target["node_id"], {
+            "slug": _slug(slug), "title": target["title"],
+            "requested_by": requested_by, "approved_by": approved_by,
+            "approval_ref": approval_ref, "physical_delete": False,
+        }, "warning")
+        return {"node_id": target["node_id"], "slug": _slug(slug),
+                "title": target["title"], "status": "retired",
+                "physical_delete": False, "approval_ref": approval_ref}
+
 def catalog_tree(*, include_proposed: bool = False) -> list[dict]:
     ensure_schema()
     with database.connection() as conn:
@@ -501,6 +545,11 @@ def handle_operation(job: dict) -> dict:
     elif op == "find_subcategories":
         result = find_subcategories(payload.get("query", ""), parent_slug=payload.get("parent_slug"),
                                     limit=payload.get("limit", 10))
+    elif op == "retire_category":
+        result = retire_category(payload.get("slug", ""),
+                                 approved_by=payload.get("approved_by", ""),
+                                 approval_ref=payload.get("approval_ref", ""),
+                                 requested_by=payload.get("requested_by", "coordinator"))
     elif op == "classify_document":
         result = classify_document(payload.get("document_id", ""), payload.get("text", ""),
                                    requested_by=payload.get("requested_by", "catalog_engine"))
