@@ -710,7 +710,9 @@ def run_connection_diagnostic() -> dict:
             "result_count": int(librarian.get("result_count", 0)),
             "postgres_attempted": retrieval_diagnostics.get("postgres_attempted") is True,
             "postgres_succeeded": postgres_ok,
+            "postgres_error_code": retrieval_diagnostics.get("postgres_error_code"),
             "local_fallback_used": retrieval_diagnostics.get("local_attempted") is True,
+            "local_error_code": retrieval_diagnostics.get("local_error_code"),
         }
         if not postgres_ok:
             result.update({
