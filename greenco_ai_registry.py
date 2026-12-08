@@ -17,6 +17,12 @@ from datetime import datetime, timezone
 
 def _database():
     # Keep registry validation/import independent of the optional database driver.
+    # Clone database access is blocked until the owner has verified isolation.
+    if (
+        greenco_runtime_identity.is_clone_runtime()
+        and os.environ.get("GREENCO_CLONE_MATRIX_ISOLATED", "").strip().lower() != "true"
+    ):
+        raise RuntimeError("Clone database isolation is not verified; AI registry database access is blocked.")
     import database
     return database
 
