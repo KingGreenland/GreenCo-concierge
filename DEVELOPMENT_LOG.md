@@ -1131,3 +1131,9 @@ The owner has asked that the three separately started projects be tracked as **I
 - Added regression tests for redirect rejection and short-token rejection, and updated the MCP bridge documentation.
 - The bridge is deployed on the current active service branch according to the existing deployment record, but an authenticated MCP initialize/list/call exchange and an actual `concierge_message` round-trip remain unverified because this conversation has no connected GreenCo MCP tool.
 - No token values were read, no Render configuration was changed, and no deployment was triggered by this branch.
+
+
+### 2026-12-08 — MCP protocol-level offline tests added
+
+- Added offline tests for JSON-RPC `initialize`, `tools/list`, `tools/call`, and HTTPS enforcement, in addition to the redirect and short-token tests.
+- These tests verify the protocol handler and tool discovery without requiring the live bearer token or sending a network request. They do not replace the required authenticated live MCP client handshake.
