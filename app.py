@@ -5954,6 +5954,18 @@ if __name__ == "__main__":
                     "worker_enabled": False,
                 }, sort_keys=True), flush=True)
             try:
+                import owner_auth
+                print("GREENCO_CLONE_OWNER_AUTH_AUDIT: " + json.dumps({
+                    "configured": owner_auth.configured(),
+                    "authorized_owner_count": len(owner_auth.allowed_emails()),
+                    "google_client_id_present": bool(os.environ.get("GOOGLE_CLIENT_ID")),
+                    "google_client_secret_present": bool(os.environ.get("GOOGLE_CLIENT_SECRET")),
+                    "google_redirect_uri_present": os.environ.get("GOOGLE_REDIRECT_URI", "").startswith("https://"),
+                    "owner_session_secret_present": len(os.environ.get("OWNER_SESSION_SECRET", "")) >= 32,
+                }, sort_keys=True), flush=True)
+            except Exception as _owner_auth_error:
+                print("GREENCO_CLONE_OWNER_AUTH_AUDIT: " + type(_owner_auth_error).__name__, flush=True)
+            try:
                 import greenco_clone_control
             except Exception as _clone_control_error:
                 print("GREENCO_CLONE_CONTROL_BOOTSTRAP: " + type(_clone_control_error).__name__, flush=True)
