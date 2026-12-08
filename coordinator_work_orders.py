@@ -15,6 +15,7 @@ import uuid
 from typing import Any, Callable
 
 import database
+import greenco_runtime_identity
 
 ALLOWED_DOMAINS = {"general", "security", "software", "program_creation", "research", "operations", "video", "member_support", "billing", "finance", "investment", "payments", "infrastructure", "identity", "creator", "engineering", "manufacturing", "legal", "testing", "knowledge"}
 STATUSES = {"queued", "processing", "blocked_approval", "completed", "retry_wait", "dead_letter"}
@@ -26,12 +27,7 @@ MASTER_SERVICE_ID = "srv-dc83l9tg1s2s738k9cfg"
 
 def current_service_scope() -> str:
     """Return the fixed work-queue ownership partition for this Render service."""
-    service_id = os.environ.get("RENDER_SERVICE_ID", "").strip()
-    if service_id == CLONE_SERVICE_ID:
-        return "clone"
-    if service_id == MASTER_SERVICE_ID:
-        return "master"
-    return "local"
+    return greenco_runtime_identity.service_scope()
 
 
 def worker_enabled_by_environment() -> bool:
