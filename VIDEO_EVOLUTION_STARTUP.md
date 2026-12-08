@@ -45,3 +45,17 @@ This branch carries forward the provider-neutral video project planner and produ
 
 ## Release boundary
 No production merge or deployment. The Concierge may review and propose work, but this record does not represent an autonomous running agent or a completed render.
+
+## Disposable worker clone deployment — 2026-12-08
+
+- Separate Render web service: greenco-video-evolution-test.
+- Service ID: srv-dcbnas6tlv9c738087kg.
+- URL: https://greenco-video-evolution-test.onrender.com.
+- Branch: feature/video-evolution-isolated-development; Dockerfile: Dockerfile.video-worker.
+- Plan/region: free / Ohio. Automatic deploy is disabled.
+- Live deploy: dep-dcbnaui2unsc73engb9g.
+- Original synthetic PPM test assets are bundled under video-assets/clone-smoke.
+- Worker environment stores its HMAC secret only in Render. Asset root is /app/video-assets; output root is /tmp/video-output.
+- Runtime smoke test passed at 2026-12-08T03:12:56Z: signed HMAC request/response, FFmpeg MP4 render, technical quality gate, and unpublished result.
+- Storage limitation: output is ephemeral; no persistent disk or artifact download/persistence has been provisioned. Do not publish or represent this worker as production-ready until durable artifact retrieval is implemented and separately accepted.
+- Concierge-to-worker signed smoke test is the next integration gate. Coordinator dispatch remains disabled.
