@@ -392,6 +392,26 @@ class BrowserSmokeTests(unittest.TestCase):
         frame.locator(".msg").nth(2).wait_for(state="visible", timeout=5000)
         self.assertGreaterEqual(frame.locator(".msg").count(), 3)
 
+
+    def test_concierge_widget_speech_controls_are_optional_and_typed_input_remains_available(self):
+        self.page.set_viewport_size({"width": 390, "height": 844})
+        self.page.goto(BASE_URL, wait_until="networkidle")
+        self.page.get_by_role("button", name="Ask GreenCo").click()
+        frame = self.page.frame_locator("#greenco-concierge-frame")
+        expect(frame.locator("#mic")).to_be_visible()
+        expect(frame.locator("#speak")).to_be_visible()
+        expect(frame.locator("#stop-speech")).to_be_visible()
+        textbox = frame.get_by_role("textbox", name="Your request")
+        textbox.fill("A typed request remains available.")
+        self.assertEqual(textbox.input_value(), "A typed request remains available.")
+        speak = frame.locator("#speak")
+        self.assertEqual(speak.get_attribute("aria-pressed"), "false")
+        speak.click()
+        self.assertEqual(speak.get_attribute("aria-pressed"), "true")
+        speak.click()
+        self.assertEqual(speak.get_attribute("aria-pressed"), "false")
+        frame.locator("#stop-speech").click()
+
     def test_initial_mobile_page_payload_is_bounded(self):
         self.page.set_viewport_size({"width": 390, "height": 844})
         self.page.goto(BASE_URL, wait_until="networkidle")
