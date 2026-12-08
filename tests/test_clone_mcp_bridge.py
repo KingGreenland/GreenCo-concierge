@@ -146,7 +146,7 @@ class CloneMCPBridgeTests(unittest.TestCase):
     def test_agent_communication_capabilities_are_clone_verified(self):
         payload = {
             "scope": "clone_owned_agents_only",
-            "agents": [{"agent_id": "greenco-librarian"}] * 11,
+            "agents": [{"agent_id": agent_id} for agent_id in sorted(__import__("greenco_agent_communication").CLONE_AGENT_IDS)],
         }
         with patch.object(bridge, "_request", side_effect=[GOOD_STATUS, payload]) as request:
             result = bridge._call_tool("agent_communication_capabilities", {})
@@ -156,7 +156,7 @@ class CloneMCPBridgeTests(unittest.TestCase):
     def test_agent_communication_capabilities_reject_master_identity(self):
         payload = {
             "scope": "clone_owned_agents_only",
-            "agents": [{"agent_id": "greenco-master-control"}] + [{"agent_id": "greenco-librarian"}] * 10,
+            "agents": [{"agent_id": "greenco-master-control"}] + [{"agent_id": agent_id} for agent_id in sorted(__import__("greenco_agent_communication").CLONE_AGENT_IDS - {"greenco-librarian"})],
         }
         with patch.object(bridge, "_request", side_effect=[GOOD_STATUS, payload]):
             with self.assertRaisesRegex(RuntimeError, "Master-bound"):
