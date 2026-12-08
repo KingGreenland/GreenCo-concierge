@@ -3,7 +3,7 @@
 import os as _clone_bootstrap_os
 _clone_bootstrap_service_id = _clone_bootstrap_os.environ.get("RENDER_SERVICE_ID", "").strip()
 _clone_bootstrap_is_clone = (
-    _clone_bootstrap_greenco_runtime_identity.is_clone_runtime()
+    _clone_bootstrap_service_id == "srv-dc9j8jou01pc73a9sa10"
     or (
         _clone_bootstrap_service_id != "srv-dc83l9tg1s2s738k9cfg"
         and _clone_bootstrap_os.environ.get("GREENCO_CLONE_INTERNAL_MODE", "").strip().lower() == "true"
