@@ -367,18 +367,42 @@ def list_research_tasks(*, status=None, limit=50):
     return result
 
 
+def matrix_ownership_status():
+    """Read ownership metadata without creating schema or changing Matrix state."""
+    if not database.database_url():
+        raise KnowledgeMatrixError("DATABASE_URL is not configured")
+    with database.connection() as c:
+        table = c.execute(
+            "SELECT to_regclass('public.knowledge_matrix_ownership') AS ownership_table"
+        ).fetchone()
+        if not table or not table.get("ownership_table"):
+            return {
+                "schema_initialized": False,
+                "owner_service_id": None,
+                "owner_id": None,
+                "owner_label": "unassigned",
+            }
+        owner = c.execute(
+            "SELECT owner_service_id,owner_id,owner_label,updated_at "
+            "FROM knowledge_matrix_ownership WHERE ownership_key='primary'"
+        ).fetchone()
+    return {
+        "schema_initialized": True,
+        **(dict(owner) if owner else {
+            "owner_service_id": None, "owner_id": None, "owner_label": "unassigned"
+        }),
+    }
+
+
 def matrix_status():
     ensure_schema()
     with database.connection() as c:
         out={k:c.execute("SELECT COUNT(*) AS n FROM "+t).fetchone()["n"] for t,k in (("knowledge_sources","sources"),("knowledge_documents","documents"),("knowledge_chunks","chunks"),("knowledge_research_tasks","research_tasks"),("knowledge_test_cases","test_cases"))}
         out["approved_sources"]=c.execute("SELECT COUNT(*) AS n FROM knowledge_sources WHERE review_status='approved'").fetchone()["n"]
         out["pending_sources"]=c.execute("SELECT COUNT(*) AS n FROM knowledge_sources WHERE review_status='pending'").fetchone()["n"]
-    with database.connection() as c:
-        ownership = c.execute(
-            "SELECT owner_service_id,owner_id,owner_label,updated_at FROM knowledge_matrix_ownership WHERE ownership_key='primary'"
-        ).fetchone()
+    ownership = matrix_ownership_status()
     return {"version":VERSION,"database_schema":"initialized",
-            "ownership": dict(ownership) if ownership else {"owner_service_id": None, "owner_id": None, "owner_label": "unassigned"},
+            "ownership": ownership,
             **out}
 
 def build_worker_adapter():
