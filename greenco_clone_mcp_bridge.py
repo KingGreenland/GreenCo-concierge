@@ -81,6 +81,9 @@ def _tools():
         {"name": "clone_status", "description": "Read the isolated GreenCo clone status, capabilities, database verification state, and Master isolation flag.",
          "annotations": {"readOnlyHint": True, "openWorldHint": False},
          "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False}},
+        {"name": "clone_matrix_status", "description": "Read the authenticated Clone Matrix owner record and bounded database counts. Confirms whether the Clone service is the recorded sole Matrix writer; never changes data.",
+         "annotations": {"readOnlyHint": True, "openWorldHint": False},
+         "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False}},
         {"name": "agent_communication_capabilities", "description": "Read the Clone-only writing, language, and human-readable reporting contract for all 11 Clone agents. Reports the current persistence and validation state; it does not claim model fluency.",
          "annotations": {"readOnlyHint": True, "openWorldHint": False},
          "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False}},
@@ -153,6 +156,17 @@ def _call_tool(name, args):
     if name == "clone_status":
         status = _verify_clone_identity()
         return _json_result(status)
+    if name == "clone_matrix_status":
+        _verify_clone_identity()
+        result = _request("/api/clone-interface/matrix/status")
+        if result.get("clone_id") != CLONE_ID or result.get("service_id") != CLONE_SERVICE_ID or result.get("master_concierge_connected") is not False:
+            raise RuntimeError("Clone Matrix identity or isolation verification failed")
+        if result.get("owner_verified") is not True:
+            raise RuntimeError("Clone is not yet verified as the Matrix owner")
+        ownership = (result.get("matrix") or {}).get("ownership") or {}
+        if ownership.get("owner_service_id") != CLONE_SERVICE_ID or ownership.get("owner_id") != CLONE_ID:
+            raise RuntimeError("Clone Matrix owner read-back does not match the isolated Clone")
+        return _json_result(result)
     if name == "agent_communication_capabilities":
         status = _verify_clone_identity()
         capabilities = _request("/api/clone-interface/communication/capabilities")
@@ -343,7 +357,7 @@ def handle(handler):
         if method == "initialize":
             result = {"protocolVersion": PROTOCOL_VERSION,
                       "capabilities": {"tools": {"listChanged": False}},
-                      "instructions": "Use this server only for the isolated GreenCo development clone. First call clone_status and verify the exact Clone identity and master_concierge_connected=false. Use site_inventory to map the cloned website. Use operating_log_inventory and read_operating_log to inspect only the 11 Clone agent streams plus the two Clone support streams; Master Control and Master-bound Coordination AI are excluded. Use agent_communication_capabilities to inspect the exact 11-agent writing/language contract. Use read_language_catalog in pages of at most 10 profiles; all profiles are draft references, not proof of fluency. Use read_site_document only for the allowlisted Clone interface and language documents. Use generate_agent_writing only when the user explicitly approves external processing and usage cost for public, non-sensitive text; never send secrets or sensitive data, and never call the provider by default. Use clone_internal_test_status, run_clone_agent_tests, and run_clone_offline_tests for offline checks. Use run_clone_protected_diagnostics only for bounded read-only diagnostics. Use concierge_message for bounded development collaboration. Never read Master-specific documents, route to the Master Concierge, incur provider costs without explicit approval, or deploy to production.",
+                      "instructions": "Use this server only for the isolated GreenCo development clone. First call clone_status and verify the exact Clone identity and master_concierge_connected=false, then call clone_matrix_status and require owner_verified=true before Matrix work. Use site_inventory to map the cloned website. Use operating_log_inventory and read_operating_log to inspect only the 11 Clone agent streams plus the two Clone support streams; Master Control and Master-bound Coordination AI are excluded. Use agent_communication_capabilities to inspect the exact 11-agent writing/language contract. Use read_language_catalog in pages of at most 10 profiles; all profiles are draft references, not proof of fluency. Use read_site_document only for the allowlisted Clone interface and language documents. Use generate_agent_writing only when the user explicitly approves external processing and usage cost for public, non-sensitive text; never send secrets or sensitive data, and never call the provider by default. Use clone_internal_test_status, run_clone_agent_tests, and run_clone_offline_tests for offline checks. Use run_clone_protected_diagnostics only for bounded read-only diagnostics. Use concierge_message for bounded development collaboration. Never read Master-specific documents, route to the Master Concierge, incur provider costs without explicit approval, or deploy to production.",
                       "serverInfo": {"name": "greenco-clone-concierge", "version": "1.0.0"}}
         elif method == "notifications/initialized":
             handler.json_response(202, {})
