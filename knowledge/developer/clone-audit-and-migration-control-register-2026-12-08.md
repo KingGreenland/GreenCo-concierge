@@ -15,6 +15,10 @@
 - No Master deployment was found in the December 6–8 deployment history reviewed.
 - These are historical observations, not a guarantee of current provider state. Recheck only if a deployment decision is later authorized.
 
+## Repository hygiene finding
+- December 7–8 default-branch history includes development-only documentation/test content that was later removed (including commit references `6c138ef` and `5091d48`). The reviewed Render history shows no corresponding Master deployment. Preserve the cleanup commits; do not rewrite default-branch history during migration.
+- `main`, the Clone configured branch, and the language feature branches have materially divergent ancestry. Never use a blind merge to resolve this.
+
 ## Source workstreams preserved
 The following branches contain distinct work and must not be deleted or overwritten:
 1. `review/clone-writing-language-communications-2026-12-08` — broad Clone writing, language, reporting, speech and tests; PR #162; head `b58e61a3cea5a6c2a0bcaa7ae11184ebca285dfe`.
@@ -27,7 +31,7 @@ The feature branches have divergent ancestry relative to the Clone configured br
 
 ## Provider-independent program ledger
 - The Clone source now includes `greenco_internal_progress.py`, an append-only JSONL progress ledger with secret-field redaction, event hashes, verification and export helpers.
-- The Clone source now includes `greenco_runtime_identity.py`; the known Clone service remains recognized, and a future non-Render host can be identified only with both explicit Clone flags. The known Master service ID overrides those flags.
+- The Clone source now includes `greenco_runtime_identity.py`; the known Clone service remains recognized, and a future non-Render host can be identified only with both explicit Clone flags. The known Master service ID overrides those flags. The Render-specific early proxy bootstrap remains Render-only so a new host does not inherit Render subprocess behavior.
 - Clone AI self-report submission is wired to record progress locally before queuing provider/database-backed reporting.
 - The ledger default path is `data/operations/internal_progress.jsonl` under the application directory.
 - For migration-safe persistence, configure `GREENCO_INTERNAL_PROGRESS_LOG_PATH` to a mounted, Clone-owned data directory. A container-local path can disappear when a container is replaced; do not call it migration-safe until the path is confirmed persistent and an export is verified.
@@ -37,6 +41,7 @@ The feature branches have divergent ancestry relative to the Clone configured br
 - [ ] Confirm this ledger branch's automated tests pass, including migrated-host identity and Master override tests.
 - [~] Implemented an HTTPS + Clone-bearer-token protected in-program summary/events/verify/export API at `/api/clone-interface/internal-progress`; route and runtime acceptance tests are still pending.
 - [ ] Confirm persistent storage for the ledger or establish a verified owner-controlled export before host migration.
+- [ ] Complete a repository-wide scan for remaining provider/service-ID assumptions in all Clone agents and workers before moving hosts.
 - [ ] Prove Clone database identity is isolated from Master. Both services had database URL keys and only one managed database was visible in the reviewed workspace; identity was not proven. No DB query/write/migration is authorized until isolation is demonstrated.
 - [ ] Reconcile the language-writing branch, English Volume 1 branch and language AI foundation branch without losing content or source provenance.
 - [ ] Check the language volume for source rights, licensing, attribution, duplicate material and quality before indexing.
