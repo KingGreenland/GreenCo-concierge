@@ -37,21 +37,37 @@ The feature branches have divergent ancestry relative to the Clone configured br
 - For migration-safe persistence, configure `GREENCO_INTERNAL_PROGRESS_LOG_PATH` to a mounted, Clone-owned data directory. A container-local path can disappear when a container is replaced; do not call it migration-safe until the path is confirmed persistent and an export is verified.
 - The ledger is not a replacement for agent-level acceptance tests. It records progress claims and runtime events, not proof of independent AI execution.
 
+## Current portable-Concierge integration candidate — 2026-12-08
+
+- Integration branch: `integration/clone-portable-brain-language-2026-12-08`
+- PR: #164 (draft, open, unmerged); latest observed head: `67e2602a5470678479ab36dfb300df730a6b1eeb`.
+- No deployment, merge, database migration/write, provider move, or Master change has been performed.
+- The architecture contract now defines the Concierge as the independent brain and the website as a connected client branch. The current `app.py` still serves both API and website pages; the physical website split remains unfinished and is explicitly documented.
+- The portability manifest now enumerates 109 critical runtime modules/assets plus knowledge roots, website assets, deployment adapters and legacy compatibility modules. A complete Git checkout remains the canonical source package.
+- Clone database access fails closed until Clone identity and `GREENCO_CLONE_MATRIX_ISOLATED=true` are explicit. Matrix mutation additionally requires `GREENCO_MATRIX_OWNER=clone`. The flag is an owner attestation, not independent database proof.
+- Registry, work-order, Evolver, Matrix, Librarian and database diagnostic paths have isolation guards. Clone Control can create an advisory route and record it locally; actual work-order persistence/dispatch remains blocked until isolation.
+- The internal JSONL progress ledger is active as a code path, with secret redaction, hash-chain verification, export, and owner-protected API. Per-agent operating-log streams fall back to this ledger before database isolation. Current default storage is container-local.
+- Ledger durability requires both `GREENCO_STORAGE_PERSISTENT=true` and `GREENCO_STORAGE_PERSISTENCE_VERIFIED=true`; the latter must follow a successful write/restart/read-back test. Neither has been verified on the running Clone.
+- The shared language service now loads 36 profiles (29 human-language, 7 technical) into memory and registers the 11 Clone communication agents. Agents can read their language profile and bounded sections of English Language Volume 1. Packages remain drafts; no rollout/installation or Matrix persistence is claimed.
+- Dictionary/source pointers for Webster, Wiktionary, Green's Dictionary of Slang, Merriam-Webster, OED, Cambridge and a future KJV reference are link-only with rights review pending. No external dictionary content has been copied.
+- Browser-native speech input/output remains optional with typed fallback. Browser/device acceptance is not complete. Model-assisted writing remains gated by per-request provider-processing and model-cost approval.
+- GitHub Actions for the latest observed head were queued/pending when last checked; no passing CI result is established.
+
 ## Open items — do not mark complete prematurely
-- [ ] Confirm this ledger branch's automated tests pass, including migrated-host identity and Master override tests.
-- [~] Added a machine-readable portability manifest, read-only package audit and owner-protected `/api/clone-interface/portability` endpoint; automated endpoint and package-audit tests are pending.
-- [~] Implemented an HTTPS + Clone-bearer-token protected in-program summary/events/verify/export API at `/api/clone-interface/internal-progress`; route and runtime acceptance tests are still pending.
-- [ ] Confirm persistent storage for the ledger or establish a verified owner-controlled export before host migration.
-- [~] Matrix write ownership was moved to the portable Clone identity plus explicit `GREENCO_MATRIX_OWNER=clone`; unit tests were added for migrated-host identity and Master override. Full runtime/database acceptance remains blocked by unproven database isolation.
-- [ ] Complete a repository-wide scan for remaining provider/service-ID assumptions in all Clone agents and workers before moving hosts.
-- [ ] Prove Clone database identity is isolated from Master. Both services had database URL keys and only one managed database was visible in the reviewed workspace; identity was not proven. No DB query/write/migration is authorized until isolation is demonstrated.
-- [ ] Reconcile the language-writing branch, English Volume 1 branch and language AI foundation branch without losing content or source provenance.
-- [ ] Check the language volume for source rights, licensing, attribution, duplicate material and quality before indexing.
-- [ ] Verify the language catalog loader and resource adapter actually load from the Matrix, not just from in-memory constants.
-- [ ] Confirm exact Clone-owned agent roster and remove/replace Master-bound identities only after tracing their dependencies. Strict Clone-only runtime acceptance has not passed.
-- [ ] Run unit/regression tests, Matrix retrieval tests, and individual agent competency tests on the consolidated candidate.
+- [ ] Obtain passing automated security, regression and browser-smoke workflows for the latest integration head; current runs were queued/pending.
+- [~] Internal progress ledger and protected read/export/verify API implemented in source; actual running-Clone integration and persistence remain unverified.
+- [~] Portable Clone identity and Master override implemented; full repository-wide service-ID assumption scan remains open.
+- [~] Database access gates added to registry, work orders, Evolver, Matrix, Librarian and diagnostic paths; independently prove the actual database is Clone-only before enabling the gate.
+- [ ] Configure a Clone-owned persistent mount, write the internal ledger, restart/replace the runtime, read it back, verify its hash chain, and only then set the persistence-verification flag.
+- [~] Shared in-memory language catalog loaded for 11 agents; English volume can be read locally in bounded sections. Matrix indexing, retrieval quality and agent acknowledgements remain unverified.
+- [~] Dictionary and future KJV source pointers registered link-only; complete rights/provenance review before any content ingestion.
+- [ ] Run the owner-approved read-only database acceptance test after isolation proof; do not run DDL, writes or migrations before then.
+- [ ] Complete per-agent competency tests for all 11 Clone agents, including language-context reading, plain-language reporting, writing workflow, and individual operating-log verification.
 - [ ] Test speech on iOS Safari, desktop Safari, Chrome and Firefox: microphone permission, transcription review-before-send, TTS, failure handling and typed fallback.
-- [ ] Deploy only to Clone after all gates pass and the migration/rollback plan is verified.
+- [ ] Separate the website client into its own host/service and verify it communicates with the Clone only through the documented API on a clean host.
+- [ ] Reconcile remaining PR #162/base overlaps file-by-file; preserve original branches and avoid blind merge/rebase.
+- [ ] Complete export/restore on a clean provider using the full repository checkout, Matrix snapshot, internal logs, configuration templates and secure credential transfer.
+- [ ] Deploy only to Clone after all gates pass and a rollback point is recorded.
 - [ ] Keep Master suspended and untouched.
 
 ## Task-control standard
