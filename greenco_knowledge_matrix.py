@@ -148,7 +148,9 @@ def ensure_schema():
                   OR knowledge_matrix_ownership.owner_id IS DISTINCT FROM EXCLUDED.owner_id""",
             (CLONE_MATRIX_OWNER_SERVICE_ID, CLONE_MATRIX_OWNER_ID),
         )
-        if not previous or previous.get("owner_service_id") != CLONE_MATRIX_OWNER_SERVICE_ID:
+        if (not previous
+                or previous.get("owner_service_id") != CLONE_MATRIX_OWNER_SERVICE_ID
+                or previous.get("owner_id") != CLONE_MATRIX_OWNER_ID):
             c.execute(
                 """INSERT INTO knowledge_access_audit(actor,action,object_type,object_ref,details)
                    VALUES(%s,'matrix_ownership_transferred','knowledge_matrix','primary',%s::jsonb)""",
