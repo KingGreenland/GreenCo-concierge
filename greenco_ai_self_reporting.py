@@ -70,7 +70,7 @@ def submit(
     if greenco_ai_registry.get_ai(ai_id) is None:
         greenco_ai_registry.register_ai(metadata)
 
-    return greenco_ai_registry.report_self_status(ai_id, {
+    report = greenco_ai_registry.report_self_status(ai_id, {
         "operational_state": operational_state,
         "evolution_state": evolution_state,
         "implementation_state": implementation_state,
@@ -81,6 +81,24 @@ def submit(
         "reported_by": ai_id,
         "evidence": evidence,
     })
+    # Every component that uses the mandatory self-report hook gets its own
+    # durable operating-log stream; logging failure never blocks its work.
+    try:
+        import greenco_operational_log
+        greenco_operational_log.record_event(
+            ai_id, "agent.self_reported",
+            metadata={
+                "operational_state": operational_state,
+                "evolution_state": evolution_state,
+                "implementation_state": implementation_state,
+                "current_location": current_location,
+                "current_activity": current_activity,
+                "evidence": evidence,
+            },
+        )
+    except Exception:
+        pass
+    return report
 
 
 def report_activity(
