@@ -236,13 +236,16 @@ class PostgresWorkOrderStore:
         work_id = _uuid(work_order_id)
         actor = _clean_text(approved_by, "approved_by", 254)
         approval_note = _clean_text(note or "", "approval_note", 1000, required=False)
+        scope = current_service_scope()
+        scope_filter = scope if scope in {"clone", "master"} else None
         with database.connection() as conn:
             row = conn.execute("""
                 UPDATE concierge_work_orders
                 SET requires_approval = FALSE, status = 'queued', updated_at = NOW()
                 WHERE work_order_id = %s::uuid AND status = 'blocked_approval'
+                  AND (%s::text IS NULL OR service_scope=%s)
                 RETURNING work_order_id
-            """, (work_id,)).fetchone()
+            """, (work_id, scope_filter, scope_filter)).fetchone()
             if row is not None:
                 conn.execute("""
                     INSERT INTO concierge_work_order_approval_audit
@@ -306,6 +309,7 @@ class PostgresWorkOrderStore:
                                 OR NOT EXISTS (
                                     SELECT 1 FROM concierge_work_orders active
                                     WHERE active.status = 'processing'
+                                      AND active.service_scope = q.service_scope
                                       AND active.payload->>'ai_id' = q.payload->>'ai_id'
                                       AND active.work_order_id <> q.work_order_id
                                 )
@@ -316,6 +320,7 @@ class PostgresWorkOrderStore:
                         SELECT 1 FROM jsonb_array_elements_text(q.dependencies) dep(id)
                         LEFT JOIN concierge_work_orders d ON d.work_order_id::text = dep.id
                         WHERE d.work_order_id IS NULL OR d.status <> 'completed'
+                           OR d.service_scope <> q.service_scope
                       )
                     ORDER BY q.priority DESC, q.created_at ASC
                     FOR UPDATE SKIP LOCKED
@@ -563,6 +568,8 @@ class PostgresWorkOrderStore:
             raise WorkOrderError("Dead-letter review limit must be an integer.") from exc
         if not 1 <= limit <= 50:
             raise WorkOrderError("Dead-letter review limit must be between 1 and 50.")
+        scope = current_service_scope()
+        scope_filter = scope if scope in {"clone", "master"} else None
         with database.connection() as conn:
             rows = conn.execute(
                 """
@@ -599,10 +606,11 @@ class PostgresWorkOrderStore:
                     ), '[]'::json) AS recent_events
                 FROM concierge_work_orders AS w
                 WHERE w.status = 'dead_letter'
+                  AND (%s::text IS NULL OR w.service_scope=%s)
                 ORDER BY w.updated_at DESC
                 LIMIT %s
                 """,
-                (limit,),
+                (scope_filter, scope_filter, limit),
             ).fetchall()
         return [dict(row) for row in rows]
 
@@ -615,7 +623,7 @@ class PostgresWorkOrderStore:
                 SELECT work_order_id::text AS work_order_id, status,
                        created_at::text AS created_at, updated_at::text AS updated_at,
                        payload->'packet' AS packet,
-                       result->'master_directives' AS master_directives,
+                       result->'clone_assessment' AS clone_assessment,
                        result->>'completion_kind' AS completion_kind,
                        last_error_code
                 FROM concierge_work_orders
@@ -623,20 +631,27 @@ class PostgresWorkOrderStore:
                     'evolution_cycle_advisory_handoff',
                     'evolution_startup_advisory_handoff'
                 )
+                  AND (%s::text IS NULL OR service_scope=%s)
                 ORDER BY created_at DESC
                 LIMIT %s
-            """, (limit,)).fetchall()
+            """, (scope_filter, scope_filter, limit)).fetchall()
         return [dict(row) for row in rows]
 
     def metrics(self) -> dict:
+        scope = current_service_scope()
+        scope_filter = scope if scope in {"clone", "master"} else None
         with database.connection() as conn:
             counts = conn.execute("""
-                SELECT status, COUNT(*) AS count FROM concierge_work_orders GROUP BY status
-            """).fetchall()
+                SELECT status, COUNT(*) AS count FROM concierge_work_orders
+                WHERE (%s::text IS NULL OR service_scope=%s)
+                GROUP BY status
+            """, (scope_filter, scope_filter)).fetchall()
             oldest = conn.execute("""
                 SELECT EXTRACT(EPOCH FROM (NOW()-MIN(created_at))) AS age_seconds
-                FROM concierge_work_orders WHERE status IN ('queued','retry_wait','blocked_approval')
-            """).fetchone()
+                FROM concierge_work_orders
+                WHERE status IN ('queued','retry_wait','blocked_approval')
+                  AND (%s::text IS NULL OR service_scope=%s)
+            """, (scope_filter, scope_filter)).fetchone()
             return {"status_counts": {r["status"]: r["count"] for r in counts},
                     "oldest_pending_age_seconds": float(oldest["age_seconds"] or 0)}
 
@@ -1052,6 +1067,25 @@ def build_default_adapters() -> dict[str, Callable[[dict], dict]]:
     return adapters
 
 
+def work_order_scope_inventory() -> dict:
+    """Read-only inventory of queued work by owner scope; legacy work stays unassigned."""
+    initialize()
+    with database.connection() as conn:
+        rows = conn.execute("""
+            SELECT service_scope, status, COUNT(*)::int AS count
+            FROM concierge_work_orders
+            GROUP BY service_scope, status
+            ORDER BY service_scope, status
+        """).fetchall()
+    entries = [dict(row) for row in rows]
+    return {
+        "entries": entries,
+        "legacy_unscoped_present": any(row.get("service_scope") == "legacy_unscoped" for row in entries),
+        "total": sum(int(row.get("count", 0)) for row in entries),
+        "read_only": True,
+    }
+
+
 def capability_report() -> dict:
     configured = {
         "research": ["evidence_staging", "conflict_detection", "discrepancy_assessment"],
@@ -1102,7 +1136,9 @@ def active_work_order_for_ai(ai_id: str) -> str | None:
             SELECT work_order_id::text AS work_order_id
             FROM concierge_work_orders
             WHERE status='processing' AND payload->>'ai_id'=%s
+              AND (%s::text IS NULL OR service_scope=%s)
             ORDER BY started_at DESC NULLS LAST
             LIMIT 1
-        """, (ai_id,)).fetchone()
+        """, (ai_id, current_service_scope() if current_service_scope() in {"clone", "master"} else None,
+              current_service_scope() if current_service_scope() in {"clone", "master"} else None)).fetchone()
     return row["work_order_id"] if row else None
