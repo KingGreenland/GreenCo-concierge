@@ -61,7 +61,7 @@ class CloneMCPBridgeTests(unittest.TestCase):
         self.assertIn("completion_ledger", reader["inputSchema"]["properties"]["document_key"]["enum"])
 
     def test_clone_internal_test_status_verifies_identity_before_read(self):
-        payload = {"clone_id": bridge.CLONE_ID, "master_included": False, "tester_count": 13}
+        payload = {"clone_id": bridge.CLONE_ID, "master_included": False, "tester_count": 12}
         with patch.object(bridge, "_request", side_effect=[GOOD_STATUS, payload]) as request:
             result = bridge._call_tool("clone_internal_test_status", {})
         self.assertEqual(result["structuredContent"], payload)
@@ -110,6 +110,11 @@ class CloneMCPBridgeTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "allowlist"):
                 bridge._call_tool("read_operating_log", {"system_id": "greenco-master-concierge"})
         request.assert_not_called()
+        for legacy_id in ("greenco-master-control", "greenco-coordination-ai"):
+            with patch.object(bridge, "_request") as request:
+                with self.assertRaisesRegex(ValueError, "allowlist"):
+                    bridge._call_tool("read_operating_log", {"system_id": legacy_id})
+                request.assert_not_called()
 
     def test_read_operating_log_rejects_excessive_limit(self):
         with patch.object(bridge, "_request") as request:
