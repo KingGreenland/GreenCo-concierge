@@ -8,7 +8,9 @@ from __future__ import annotations
 
 from typing import Any
 
-CLONE_SERVICE_ID = "srv-dc9j8jou01pc73a9sa10"
+import greenco_runtime_identity
+
+CLONE_SERVICE_ID = greenco_runtime_identity.logical_service_id()
 CLONE_AGENT_IDS = frozenset({
     "greenco-concierge-evolution-test",
     "greenco-conversation-ai",
