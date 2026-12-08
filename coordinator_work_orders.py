@@ -21,12 +21,12 @@ ALLOWED_DOMAINS = {"general", "security", "software", "program_creation", "resea
 STATUSES = {"queued", "processing", "blocked_approval", "completed", "retry_wait", "dead_letter"}
 MAX_PAYLOAD_BYTES = 64_000
 
-CLONE_SERVICE_ID = greenco_runtime_identity.RENDER_CLONE_SERVICE_ID
+CLONE_SERVICE_ID = greenco_runtime_identity.logical_service_id()
 MASTER_SERVICE_ID = greenco_runtime_identity.RENDER_MASTER_SERVICE_ID
 
 
 def current_service_scope() -> str:
-    """Return the fixed work-queue ownership partition for this Render service."""
+    """Return the fixed work-queue ownership partition for this program runtime."""
     return greenco_runtime_identity.service_scope()
 
 
