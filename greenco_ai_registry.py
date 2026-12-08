@@ -242,7 +242,7 @@ def update_availability(ai_id, availability, note=None):
 
 def record_heartbeat(ai_id, note=None, presence=None):
     """Record an observed heartbeat and optional bounded discovery metadata."""
-    ai_id = _ai_id(ai_id)
+    ai_id = _scope_ai_id(ai_id)
     note = _text(note, "note", 500, required=False)
     if presence is not None and not isinstance(presence, dict):
         raise AIRegistryError("presence must be an object.")
@@ -321,7 +321,7 @@ def start_presence_heartbeat(ai_id, *, service_id, current_location, capabilitie
 
 def report_self_status(ai_id, report):
     """Persist a component's own bounded lifecycle/status report and audit event."""
-    ai_id = _ai_id(ai_id)
+    ai_id = _scope_ai_id(ai_id)
     if not isinstance(report, dict):
         raise AIRegistryError("Self-report must be an object.")
     operational = _text(report.get("operational_state", "unknown"), "operational_state", 24)
@@ -371,7 +371,7 @@ def report_self_status(ai_id, report):
 
 
 def get_ai(ai_id):
-    ai_id = _ai_id(ai_id)
+    ai_id = _scope_ai_id(ai_id)
     with _database().connection() as conn:
         row = conn.execute("SELECT * FROM greenco_ai_registry WHERE ai_id=%s", (ai_id,)).fetchone()
     return dict(row) if row else None
@@ -383,15 +383,17 @@ def list_ais(availability=None, limit=200):
         raise AIRegistryError("limit must be an integer from 1 to 500.")
     if availability is not None:
         availability = _availability(availability)
+    clone_runtime = os.environ.get("RENDER_SERVICE_ID", "").strip() == "srv-dc9j8jou01pc73a9sa10"
+    scope_clause = " AND (ai_id LIKE '%-clone' OR ai_id='greenco-concierge-evolution-test')" if clone_runtime else ""
     with _database().connection() as conn:
         if availability:
             rows = conn.execute(
-                "SELECT * FROM greenco_ai_registry WHERE availability=%s ORDER BY created_at, ai_id LIMIT %s",
+                "SELECT * FROM greenco_ai_registry WHERE availability=%s" + scope_clause + " ORDER BY created_at, ai_id LIMIT %s",
                 (availability, limit),
             ).fetchall()
         else:
             rows = conn.execute(
-                "SELECT * FROM greenco_ai_registry ORDER BY created_at, ai_id LIMIT %s",
+                "SELECT * FROM greenco_ai_registry WHERE TRUE" + scope_clause + " ORDER BY created_at, ai_id LIMIT %s",
                 (limit,),
             ).fetchall()
     return [dict(row) for row in rows]
@@ -422,7 +424,7 @@ def list_events(ai_id=None, limit=200):
         raise AIRegistryError("limit must be an integer from 1 to 1000.")
     with _database().connection() as conn:
         if ai_id is not None:
-            ai_id = _ai_id(ai_id)
+            ai_id = _scope_ai_id(ai_id)
             rows = conn.execute(
                 "SELECT * FROM greenco_ai_registry_events WHERE ai_id=%s ORDER BY recorded_at DESC,event_id DESC LIMIT %s",
                 (ai_id, limit),
