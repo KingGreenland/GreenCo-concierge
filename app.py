@@ -1203,6 +1203,64 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 self.json_response(503, {"error": "Clone interface status is temporarily unavailable"})
             return
+        if path == "/api/clone-interface/communication/language-context":
+            if not is_clone_deployment():
+                self.json_response(404, {"error": "Clone language context is unavailable on this service"})
+                return
+            if not self.secure_transport_request():
+                self.json_response(403, {"error": "HTTPS is required"})
+                return
+            if not self.clone_interface_token_authorized():
+                self.json_response(401, {"error": "Clone bearer token authentication required"})
+                return
+            query = parse_qs(parsed.query)
+            agent_id = (query.get("agent_id") or [""])[0].strip()
+            language_id = (query.get("language_id") or ["en-us"])[0].strip()
+            version = (query.get("version") or ["1.0.0"])[0].strip()
+            if not agent_id:
+                self.json_response(400, {"error": "agent_id is required"})
+                return
+            try:
+                self.json_response(200, greenco_agent_communication.language_context_for(
+                    agent_id, language_id, version
+                ))
+            except greenco_agent_communication.CommunicationError as exc:
+                self.json_response(403, {"error": str(exc)})
+            except Exception as exc:
+                self.json_response(503, {"error": "Clone language context is temporarily unavailable",
+                                         "error_code": type(exc).__name__})
+            return
+        if path == "/api/clone-interface/communication/english-reference":
+            if not is_clone_deployment():
+                self.json_response(404, {"error": "Clone English reference is unavailable on this service"})
+                return
+            if not self.secure_transport_request():
+                self.json_response(403, {"error": "HTTPS is required"})
+                return
+            if not self.clone_interface_token_authorized():
+                self.json_response(401, {"error": "Clone bearer token authentication required"})
+                return
+            query = parse_qs(parsed.query)
+            agent_id = (query.get("agent_id") or [""])[0].strip()
+            section = (query.get("section") or [""])[0].strip() or None
+            try:
+                max_chars = int((query.get("max_chars") or ["4000"])[0])
+            except (TypeError, ValueError):
+                self.json_response(400, {"error": "max_chars must be an integer from 500 to 8000"})
+                return
+            if not agent_id:
+                self.json_response(400, {"error": "agent_id is required"})
+                return
+            try:
+                self.json_response(200, greenco_agent_communication.english_reference_for(
+                    agent_id, section, max_chars=max_chars
+                ))
+            except greenco_agent_communication.CommunicationError as exc:
+                self.json_response(403, {"error": str(exc)})
+            except Exception as exc:
+                self.json_response(503, {"error": "Clone English reference is temporarily unavailable",
+                                         "error_code": type(exc).__name__})
+            return
         if path == "/api/clone-interface/communication/capabilities":
             if not is_clone_deployment():
                 self.json_response(404, {"error": "Clone communication capabilities are unavailable on this service"})
