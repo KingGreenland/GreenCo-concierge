@@ -1,0 +1,35 @@
+# GreenCo Clone MCP Bridge
+
+**Endpoint:** https://greenco-concierge-evolution-test.onrender.com/mcp  
+**Service:** `srv-dc9j8jou01pc73a9sa10`  
+**Repository branch:** `fix/librarian-retrieval-observability-and-gap-gating`
+
+This is a remote MCP Streamable HTTP endpoint for the isolated development clone only.
+
+## Tools
+
+- `clone_status` — verify clone identity, capability flags, and Master isolation.
+- `site_inventory` — list the cloned repository's top-level structure and key architecture documents.
+- `concierge_message` — send a bounded development request to the clone and return its response.
+
+## Security boundaries
+
+- HTTPS only.
+- Separate bearer secret: `GREENCO_MCP_BRIDGE_TOKEN`, stored as a Render environment variable.
+- The bridge never accepts caller-supplied destination URLs.
+- The bridge hard-pins the clone host and verifies the clone service identity before message handoff.
+- The Master Concierge is never used as a fallback.
+- Spending, production deployment, and unattended external actions are not granted by this bridge.
+- Calls emit structured audit records to Render application logs. Prompt bodies and bearer secrets are not logged.
+
+## Render configuration
+
+The Render service must retain the existing `GREENCO_CLONE_INTERFACE_TOKEN` and have `GREENCO_MCP_BRIDGE_TOKEN` configured. The latter is generated separately and must never be committed to Git or pasted into source files. Rotate it in Render if it is exposed.
+
+## Connecting an MCP client
+
+Use the endpoint above with Streamable HTTP and bearer-token authentication where the client supports it. For a ChatGPT custom app, check the current plan and workspace requirements and use the authentication methods offered by ChatGPT's custom MCP connection flow. Do not disable authentication to work around a client limitation.
+
+## Acceptance status
+
+The bridge code and route are committed. Render reported the build successful and the service live for the bridge deployment. The MCP initialize/list/call exchange and an actual Concierge message still require an authenticated MCP client test; a successful Render deployment alone does not prove those end-to-end operations.
