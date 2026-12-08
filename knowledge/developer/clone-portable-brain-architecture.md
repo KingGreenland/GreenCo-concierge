@@ -113,3 +113,6 @@ Legacy Master-only modules remain in the shared source checkout for compatibilit
 - Before database isolation, the Clone's operating logs and agent progress use the internal JSONL ledger. The default is container-local. It is not called durable until a persistent mount is declared and a write/restart/read-back test is verified.
 - The English Language Volume 1 and multilingual language catalog are source files in the package. Matrix indexing, retrieval acceptance and individual agent acknowledgements remain pending; source presence is not evidence of successful indexing.
 - Model-assisted writing requires per-request provider-processing and model-cost approval. Browser-native speech remains optional and must retain typed input as a fallback.
+
+
+The runtime now loads the repository-owned 36-profile catalog (29 human-language and 7 technical profiles) into a shared in-memory language registry and registers the 11 Clone communication agents. Every allow-listed agent can read its language profile and bounded sections of English Language Volume 1 through the shared communication contract. These are reference reads only: packages remain drafts, no rollout/installation is claimed, and Matrix persistence remains unverified.
