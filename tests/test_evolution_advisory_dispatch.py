@@ -54,6 +54,33 @@ class EvolutionAdvisoryDispatchTests(unittest.TestCase):
         self.assertFalse(result["authority_granted"])
         self.assertFalse(result["execution_performed"])
 
+    def test_clone_discrepancy_assessment_operation_is_advisory_only(self):
+        handler = coordinator_work_orders.build_default_adapters()["operations"]
+        expected = {
+            "kind": "concierge_discrepancy_assessment",
+            "status": "advisory_plan_only",
+            "work_packages": [],
+            "controls": {"source_changes": False, "deployment": False,
+                         "spending": False, "permission_changes": False,
+                         "human_approval_required": True},
+        }
+        job = {
+            "work_order_id": "work-assessment-1",
+            "payload": {
+                "operation": "clone_discrepancy_assessment",
+                "items": [{"id": "gap-1"}],
+            },
+        }
+        with patch("concierge_evolution_coordinator.assess_discrepancies",
+                   return_value=expected) as assess:
+            result = handler(job)
+        self.assertTrue(result["verified"])
+        self.assertEqual(result["completion_kind"], "clone_owned_discrepancy_assessment")
+        self.assertEqual(result["clone_assessment"], expected)
+        self.assertFalse(result["authority_granted"])
+        self.assertFalse(result["execution_performed"])
+        assess.assert_called_once_with({"items": [{"id": "gap-1"}]})
+
     def test_operations_adapter_rejects_unrecognized_operation(self):
         handler = coordinator_work_orders.build_default_adapters()["operations"]
         with self.assertRaises(coordinator_work_orders.WorkOrderError):
