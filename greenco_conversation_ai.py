@@ -10,6 +10,7 @@ from __future__ import annotations
 from collections import Counter, defaultdict
 from dataclasses import dataclass
 import math
+import os
 import re
 import json
 from pathlib import Path
@@ -400,23 +401,34 @@ def respond(message: str, conversation=None, current_path: str = "/") -> dict:
             "fallback": "baseline_response_preserved",
             "diagnostic": type(exc).__name__,
         })
-    # Master coordination is an optional, advisory layer. It cannot replace the
-    # answer or block it if the coordinator/database is unavailable.
+    # The evolution-test clone must never invoke the Master Concierge control plane.
+    # Its bounded response remains local until clone-scoped coordination is verified.
     if isinstance(message, str) and message.strip() and result.get("status") != "invalid":
-        try:
-            import greenco_master_control
-            result["master_control"] = greenco_master_control.coordinate_chat(
-                message, conversation
-            )
-        except Exception as exc:
-            result["master_control"] = {
-                "status": "degraded",
-                "version": "greenco-master-control/0.1.0",
-                "final_response_owner": "master_concierge",
+        if os.environ.get("RENDER_SERVICE_ID", "").strip() == "srv-dc9j8jou01pc73a9sa10":
+            result["clone_control"] = {
+                "status": "isolated",
+                "version": "greenco-clone-control/0.1.0",
+                "final_response_owner": "greenco-concierge-evolution-test",
                 "coordinator_available": False,
-                "fallback": "baseline_response_preserved",
-                "diagnostic": type(exc).__name__,
+                "master_control_invoked": False,
+                "master_concierge_connected": False,
+                "next_stage": "clone_scoped_coordinator_validation",
             }
+        else:
+            try:
+                import greenco_master_control
+                result["master_control"] = greenco_master_control.coordinate_chat(
+                    message, conversation
+                )
+            except Exception as exc:
+                result["master_control"] = {
+                    "status": "degraded",
+                    "version": "greenco-master-control/0.1.0",
+                    "final_response_owner": "master_concierge",
+                    "coordinator_available": False,
+                    "fallback": "baseline_response_preserved",
+                    "diagnostic": type(exc).__name__,
+                }
     return result
 
 
