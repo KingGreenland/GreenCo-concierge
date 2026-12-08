@@ -1074,9 +1074,11 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         parsed = urlparse(self.path)
         path = parsed.path.rstrip("/") or "/"
-        if is_clone_deployment() and (path.startswith("/api/admin/coordination/") or path.startswith("/api/coordination/remote/")):
-            self.json_response(404, {"error": "Master-only coordinator endpoints are disabled in the isolated clone"})
-            return
+        if is_clone_deployment():
+            import greenco_clone_control
+            if not greenco_clone_control.coordination_route_allowed("GET", path):
+                self.json_response(404, {"error": "Master-only or remote coordination endpoints are disabled in the isolated clone"})
+                return
         if path == "/api/clone-interface/status":
             if not is_clone_deployment():
                 self.json_response(404, {"error": "Clone interface is available only on the isolated clone service"})
@@ -2612,9 +2614,11 @@ class Handler(BaseHTTPRequestHandler):
             import greenco_clone_mcp_bridge
             greenco_clone_mcp_bridge.handle(self)
             return
-        if is_clone_deployment() and (path.startswith("/api/admin/coordination/") or path.startswith("/api/coordination/remote/")):
-            self.json_response(404, {"error": "Master-only coordinator endpoints are disabled in the isolated clone"})
-            return
+        if is_clone_deployment():
+            import greenco_clone_control
+            if not greenco_clone_control.coordination_route_allowed("POST", path):
+                self.json_response(404, {"error": "Master-only or unsupported coordination actions are disabled in the isolated clone"})
+                return
         if is_clone_deployment() and path == "/api/concierge/command":
             self.json_response(404, {"error": "Use the isolated clone interface endpoint"})
             return
