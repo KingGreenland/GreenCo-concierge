@@ -52,7 +52,7 @@ Build shared capabilities once behind versioned interfaces. Each component must 
 - Separate portable core logic from provider-specific adapters and deployment configuration.
 - Use environment-variable names and example placeholders only; never include secrets.
 - Provide local/test mode with deterministic in-memory fakes and disposable databases.
-- Provide a manifest of required files, dependencies, startup order, health checks, optional integrations and version compatibility.
+- Provide a manifest of required files, dependencies, startup order, health checks, optional integrations and version compatibility. The required inventory must include every active Clone service-level AI module and the Clone knowledge-research worker, while excluding Master-only agent modules and Master fallback code.
 - Verify a clean install/build from the manifest without relying on hidden Master resources.
 
 **Acceptance:** bundle integrity passes; then a clean isolated environment can install, start, run offline tests, and report missing optional integrations without contacting Master or incurring charges. The clean-install and full runtime acceptance steps remain separate from source-manifest verification.
