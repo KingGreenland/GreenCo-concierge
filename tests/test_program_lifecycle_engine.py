@@ -227,5 +227,66 @@ class ProgramLifecycleEngineTests(unittest.TestCase):
         self.assertFalse(result["persisted"])
         self.assertEqual(result["reason"], "authenticated_owner_required")
 
+
+    def test_librarian_matrix_adapter_uses_only_approved_trusted_dated_sources(self):
+        from program_lifecycle_engine import librarian_matrix_research_adapter
+        source = {
+            "source_id": "nist-source-1",
+            "source": "https://nvlpubs.nist.gov/example",
+            "publisher": "National Institute of Standards and Technology",
+            "published_at": "2026-01-15",
+            "retrieved_at": "2026-12-01T00:00:00+00:00",
+            "authority_level": "primary",
+            "title": "NIST Software Security Guidance",
+            "excerpt": "Use secure development practices and verify software components.",
+        }
+        with patch("greenco_knowledge_matrix.search", return_value=[source]) as search:
+            evidence = librarian_matrix_research_adapter({"subjects": ["Program Lifecycle Engine"]})
+        self.assertTrue(evidence)
+        self.assertEqual(evidence[0]["publisher"], source["publisher"])
+        self.assertEqual(evidence[0]["authority"], "government_standard")
+        self.assertEqual(evidence[0]["published_at"], "2026-01-15")
+        self.assertEqual(evidence[0]["control"], "security")
+        self.assertTrue(search.called)
+
+    def test_librarian_matrix_adapter_rejects_untrusted_or_undated_sources(self):
+        from program_lifecycle_engine import librarian_matrix_research_adapter
+        results = [
+            {
+                "source_id": "untrusted", "source": "https://unknown.example/doc",
+                "publisher": "Unknown", "published_at": "2026-01-01",
+                "retrieved_at": "2026-12-01T00:00:00+00:00",
+                "authority_level": "primary", "title": "Untrusted", "excerpt": "Example text",
+            },
+            {
+                "source_id": "undated", "source": "https://nvlpubs.nist.gov/doc",
+                "publisher": "National Institute of Standards and Technology",
+                "published_at": None, "retrieved_at": "2026-12-01T00:00:00+00:00",
+                "authority_level": "primary", "title": "Undated", "excerpt": "Example text",
+            },
+        ]
+        with patch("greenco_knowledge_matrix.search", return_value=results):
+            evidence = librarian_matrix_research_adapter({"subjects": ["Program Lifecycle Engine"]})
+        self.assertEqual(evidence, [])
+
+    def test_component_evolver_adapter_requires_completed_research_and_second_pass(self):
+        from program_lifecycle_engine import component_evolver_second_pass
+        review = {
+            "decision": "upgrade_existing",
+            "research": {"coverage_complete": True},
+            "evolution_pass": {"second_pass_completed": True, "evolver_run_id": "run-123"},
+        }
+        with patch("component_evolution_review.run_component_review", return_value=review) as run:
+            result = component_evolver_second_pass(
+                {"project_id": "lifecycle-fixture", "manifest": {"title": "Fixture", "version": "0.1.0"}},
+                research_adapter=lambda request: [],
+                evolver_adapter=lambda request: {},
+                as_of="2026-12-09",
+            )
+        run.assert_called_once()
+        self.assertTrue(result["completed"])
+        self.assertTrue(result["accepted"])
+        self.assertEqual(result["run_id"], "run-123")
+
 if __name__ == "__main__":
     unittest.main()
