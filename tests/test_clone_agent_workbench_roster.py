@@ -38,7 +38,7 @@ class CloneWorkbenchRosterTests(unittest.TestCase):
                 self.assertEqual(len(english["sha256"]), 64)
                 self.assertTrue(english["content"].strip())
                 index = Path("knowledge/KNOWLEDGE_LIBRARY_VOLUME_INDEX.md").read_text(encoding="utf-8")
-                volumes = re.findall(r"^\\|\\s*K-[^|]*\\|\\s*`([^`]+)`\\s*\\|", index, flags=re.MULTILINE)
+                volumes = re.findall(r"^\|\s*K-[^|]*\|\s*`([^`]+)`\s*\|", index, flags=re.MULTILINE)
                 self.assertEqual(len(volumes), 20)
                 for volume in volumes:
                     with self.subTest(agent_id=agent_id, volume=volume):
