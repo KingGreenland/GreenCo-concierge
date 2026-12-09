@@ -107,6 +107,24 @@ GitHub may host source and code review, but it is not the authority for protecte
 ### Recovery and audit
 Each test run must record a unique run ID, code revision, environment identity, test profile, timestamps, outcome, and evidence digest. States are passed, failed, blocked, not_run, or inconclusive. Missing evidence is never a pass. Logs redact secrets and personal data.
 
+## Internal test result evidence ledger
+
+`internal_test_result_ledger.py` creates a compact, hash-bound index for each
+site, agent, offline, or protected-diagnostic test run. It records the run ID,
+run kind, code revision when supplied, service identity, test counts, bounded
+test identifiers/statuses, and a SHA-256 digest. It does not store raw source,
+full logs, credentials, or private exception text. Each active agent facade can
+append its own result event to its own operating-log stream.
+
+The ledger uses the existing append-only, hash-chained operational log:
+- When the exact Clone database-write gate is verified and PostgreSQL logging
+  succeeds, the record reports `postgresql_append_only` and `durable=true`.
+- When the gate is closed or the database write fails, it falls back to the
+  existing local hash-chained file and explicitly reports
+  `local_ephemeral_hash_chained` and `durable=false`.
+- A local fallback is not treated as durable persistence. No database write
+  or schema initialization is attempted by the ledger itself.
+
 ## Permissions and safety gates
 
 Automated test identities are read-only by default and never inherit owner privileges.
