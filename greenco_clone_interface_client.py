@@ -18,7 +18,7 @@ DEFAULT_RENDER_SERVICE_ID = "srv-dc9j8jou01pc73a9sa10"
 MAX_MESSAGE_CHARS = 1200
 
 
-def _configured_public_host(base_url: str) -> str:
+def _configured_public_host() -> str:
     configured = os.environ.get("GREENCO_CLONE_PUBLIC_HOST", "").strip().lower()
     if configured:
         return configured
@@ -57,7 +57,7 @@ class CloneConciergeClient:
         self.timeout = max(5, min(int(timeout), 60))
         parsed_base = urlparse(self.base_url)
         host = (parsed_base.hostname or "").lower()
-        expected_host = _configured_public_host(self.base_url)
+        expected_host = _configured_public_host()
         if (parsed_base.scheme != "https" or not host or host != expected_host
                 or parsed_base.username or parsed_base.password or parsed_base.port):
             raise ValueError("Clone client requires HTTPS to the configured Clone host; Master Concierge fallback is disabled.")
