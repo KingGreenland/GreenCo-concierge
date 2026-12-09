@@ -1,4 +1,6 @@
 import unittest
+import re
+from pathlib import Path
 
 import app
 import internal_test_access
@@ -35,6 +37,14 @@ class CloneWorkbenchRosterTests(unittest.TestCase):
                 )
                 self.assertEqual(len(english["sha256"]), 64)
                 self.assertTrue(english["content"].strip())
+                index = Path("knowledge/KNOWLEDGE_LIBRARY_VOLUME_INDEX.md").read_text(encoding="utf-8")
+                volumes = re.findall(r"^\\|\\s*K-[^|]*\\|\\s*`([^`]+)`\\s*\\|", index, flags=re.MULTILINE)
+                self.assertEqual(len(volumes), 20)
+                for volume in volumes:
+                    with self.subTest(agent_id=agent_id, volume=volume):
+                        source = facade.read_program_source("knowledge/developer/" + volume)
+                        self.assertEqual(len(source["sha256"]), 64)
+                        self.assertTrue(source["content"].strip())
 
     def test_research_worker_can_receive_its_own_non_privileged_workbench(self):
         facade = internal_test_access.create_agent_access("greenco-knowledge-research-worker")
