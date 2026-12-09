@@ -345,6 +345,30 @@ def list_research_tasks(*, status=None, limit=50):
     return result
 
 
+def matrix_connection_check():
+    """Read-only check that Matrix tables exist and are reachable; never creates schema."""
+    required_tables = (
+        "knowledge_sources", "knowledge_documents", "knowledge_chunks",
+        "knowledge_research_tasks", "knowledge_test_cases",
+    )
+    with database.connection() as conn:
+        row = conn.execute("""
+            SELECT
+                to_regclass('public.knowledge_sources') IS NOT NULL AS knowledge_sources,
+                to_regclass('public.knowledge_documents') IS NOT NULL AS knowledge_documents,
+                to_regclass('public.knowledge_chunks') IS NOT NULL AS knowledge_chunks,
+                to_regclass('public.knowledge_research_tasks') IS NOT NULL AS knowledge_research_tasks,
+                to_regclass('public.knowledge_test_cases') IS NOT NULL AS knowledge_test_cases
+        """).fetchone()
+    missing = [table for table in required_tables if not row.get(table, False)]
+    return {
+        "ready": not missing,
+        "read_only": True,
+        "required_tables": list(required_tables),
+        "missing_tables": missing,
+    }
+
+
 def matrix_status():
     ensure_schema()
     with database.connection() as c:
