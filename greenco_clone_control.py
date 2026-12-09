@@ -282,6 +282,33 @@ CLONE_COORDINATION_POST_PATHS = frozenset({
 })
 
 
+
+def work_order_status(work_order_id: str) -> dict:
+    """Return Clone-scoped work-order status, worker notes and evidence to the Concierge."""
+    if not isinstance(work_order_id, str) or len(work_order_id) > 80:
+        return {"status": "invalid", "reason": "invalid_work_order_id"}
+    try:
+        import coordinator_work_orders
+        if coordinator_work_orders.current_service_scope() != "clone":
+            return {"status": "blocked", "reason": "not_clone_scope"}
+        order = coordinator_work_orders.PostgresWorkOrderStore().get_work_order(work_order_id)
+        if order is None:
+            return {"status": "not_found", "reason": "not_in_clone_queue"}
+        return {
+            "status": "available",
+            "owner_identity": OWNER_AI_ID,
+            "work_order": order,
+            "master_control_invoked": False,
+            "authority_granted": False,
+        }
+    except Exception as exc:
+        return {
+            "status": "unavailable",
+            "error_code": type(exc).__name__,
+            "master_control_invoked": False,
+            "authority_granted": False,
+        }
+
 def coordination_route_allowed(method: str, path: str) -> bool:
     """Allow only Clone-local coordination APIs; fail closed for Master/remote routes."""
     if not isinstance(method, str) or not isinstance(path, str):
