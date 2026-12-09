@@ -240,7 +240,7 @@ class ProgramCreationAITests(unittest.TestCase):
             })
         self.assertEqual(result["operation"], "repair")
         self.assertIn("Existing project and findings JSON", provider.call_args.args[0]["description"])
-        self.assertIn("Return the complete project", provider.call_args.args[0]["constraints"])
+        self.assertTrue(any(item.startswith("Return the complete project") for item in provider.call_args.args[0]["constraints"]))
 
 if __name__ == "__main__":
     unittest.main()
