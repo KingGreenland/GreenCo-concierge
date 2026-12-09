@@ -123,6 +123,20 @@ class DatabaseAccessGateTests(unittest.TestCase):
             self.assertFalse(database.initialize_once())
         connection.assert_not_called()
 
+    def test_read_only_diagnostics_refuse_wrong_host_before_connecting(self):
+        with patch.dict(os.environ, {
+            "RENDER_SERVICE_ID": database.CLONE_SERVICE_ID,
+            "GREENCO_CLONE_INTERNAL_TEST_OWNER_APPROVED": "true",
+            "GREENCO_CLONE_DATABASE_NAME": "greenco_clone_matrix",
+            "GREENCO_CLONE_DATABASE_HOST": "clone-db.synthetic.invalid",
+        }, clear=True), patch.object(
+            database, "database_url", return_value="postgresql://master-db.synthetic.invalid/db"
+        ), patch.object(database.psycopg, "connect") as connect:
+            with self.assertRaisesRegex(RuntimeError, "host does not match"):
+                with database.read_only_connection():
+                    self.fail("wrong host must not be contacted by diagnostics")
+            connect.assert_not_called()
+
     def test_read_only_database_diagnostics_require_clone_owner_approval(self):
         with patch.dict(os.environ, {
             "RENDER_SERVICE_ID": "srv-not-clone",
