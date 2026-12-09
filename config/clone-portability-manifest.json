@@ -149,7 +149,8 @@
     "ai_workforce.py",
     "automation_capabilities.py",
     "central_concierge_connector.py",
-    "piggyback_connectivity.py"
+    "piggyback_connectivity.py",
+    "member_emergency_profile.py"
   ],
   "knowledge_roots": [
     "knowledge/"
