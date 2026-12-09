@@ -56,7 +56,7 @@ def build_assignment(work_order_id: str) -> dict:
 
 
 def review_training_result(assignment: dict, review: dict) -> dict:
-    """Master-side rubric: compare evidence to ground truth and identify failure owner."""
+    """Clone-side rubric: compare evidence to ground truth and identify failure owner."""
     if not isinstance(assignment, dict) or assignment.get("exercise_id") != EXERCISE_ID:
         raise TrainingError("Unsupported training assignment.")
     if not isinstance(review, dict) or not isinstance(review.get("findings"), list):
