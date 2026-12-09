@@ -33,7 +33,7 @@ GitHub Actions were triggered by draft PR #167 against the active clone branch. 
 5. Speech-to-text and text-to-speech provider/runtime integration, consent, voice controls, rate limits, and load tests.
 6. Owner-authenticated test-system endpoints and dashboard; current test engine is an offline Python module, not a deployed control panel.
 7. Per-agent test plans and actual adapter tests for Concierge, Librarian, Coordinator, Evolver, Coder, Program Creator, and other registered specialists.
-8. Durable test ledger, scheduler, clone identity verification, read-only database acceptance, allowlisted network diagnostics, and bounded loopback smoke tests. These require separate integration and exact clone-environment verification.
+8. Append-only redacted PostgreSQL test/agent ledger is now implemented behind a dedicated table initializer and strict read-only event reader. Runtime persistence remains unverified until the clone's database grants permit the isolated audit-table operation; without durable evidence, runs are reported inconclusive. Scheduler, clone identity verification, protected read-only acceptance, allowlisted network diagnostics, and bounded loopback smoke tests remain open.
 9. Isolated code-generation/execution sandbox, dependency and license scanning, secret scanning, static analysis, unit/integration/security acceptance, artifact provenance, and reproducible rollback.
 10. End-to-end program lifecycle: requirements -> architecture -> implementation -> sandbox tests -> review -> owner approval -> release. No production deployment or external side effect is authorized by this work.
 
