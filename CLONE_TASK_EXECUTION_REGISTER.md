@@ -1413,3 +1413,13 @@ Read the current active Clone files and PR #142 head for the modules named by is
 - PR #121 historical exact-head audit: at head `c142d93a4d137aa2573eca3b41c938cdc730b874`, the general test check passed but member acceptance failed at “Run PostgreSQL coordinator work-order capability tests”; member-acceptance scenarios were skipped. The later PR description records repairs and head `f045044e639b9c5722b214c0085f2a3de3737111`, but says no workflow run/commit status exists for that exact head. Separate PostgreSQL integration remains unrun because an independently verified disposable database is unavailable. Do not describe PR #121 as green.
 - The current task register records 160 branches/159 non-active ancestry comparisons, 153 PRs and 15 issues; however, all branch and PR counts are point-in-time snapshots. The seven-day personal-context retrieval returned summarized checkpoints, not complete raw conversation exports. CLONE-TASK-024 and 025 therefore remain open.
 - The PR #166 count is inconsistent across records: the current PR body says 505 changed files; its preserved main-target inventory says 547 (+91,124/−257); an earlier register checkpoint says 541. The head SHA also changed across inventory snapshots. Resolve by refreshing the live PR head/base and enumerating the exact current changed-file set before any review decision. It remains draft and must not be merged or retargeted.
+
+
+## 2026-12-09 — PR #139 / #166 shared-head clarification
+
+The preserved inventory documents show that PR #139 and PR #166 both use the same head branch, `fix/librarian-retrieval-observability-and-gap-gating`, but compare it against different bases:
+
+- PR #139 compares the Clone branch against historical `feature/concierge-evolution-coordinator` and its recorded head snapshot has 219 changed files.
+- PR #166 compares that same Clone branch against `main` and its recorded inventory has 547 changed files (while the PR body and an earlier register snapshot report 505 and 541 respectively).
+
+These are not two independent feature branches whose contents should be merged into the Clone. They are two different proposed merge comparisons for the same accumulated Clone branch. The different changed-file counts reflect different base histories and snapshots; they do not prove that the branch is mergeable or release-ready. The latest task-register update itself advances the shared Clone head to `b6441fa59e36a32b603064263631d968fc01e442`; neither PR was merged, retargeted, or deployed. Keep both PRs unmerged while the current head/base and exact diff inventories are refreshed. Do not use either PR as a shortcut to main or production.
