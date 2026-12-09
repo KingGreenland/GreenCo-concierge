@@ -57,7 +57,7 @@ class ConciergeApiTests(unittest.TestCase):
     def test_widget_is_served(self):
         status, body, headers = self.request("/concierge-widget")
         self.assertEqual(status, 200)
-        self.assertIn("GREENCO CONCIERGE", body)
+        self.assertIn("GREENCO CLONE CONCIERGE", body)
         self.assertEqual(headers.get("X-Frame-Options"), "SAMEORIGIN")
         self.assertIn("frame-ancestors 'self'", headers.get("Content-Security-Policy", ""))
 
