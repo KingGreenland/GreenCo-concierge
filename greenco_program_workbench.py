@@ -38,7 +38,7 @@ _EXCLUDED_DIRS = frozenset({
 })
 _SENSITIVE_PARTS = frozenset({
     ".env", "secrets", "secret", "credentials", "credential",
-    "private_key", "id_rsa", "id_ed25519", "authorized_keys",
+    "private_key", "id_rsa", "id_ed25519", "authorized_keys", "password", "api_key", "apikey",
 })
 _AGENT_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,79}$")
 
@@ -76,7 +76,7 @@ def _normalize_path(relative_path: str) -> str:
     if any(part.startswith(".") or part.lower() in _EXCLUDED_DIRS for part in parts[:-1]):
         raise WorkbenchError("Hidden, generated, or private directories are not available.")
     filename = parts[-1].lower()
-    if any(marker in filename for marker in _SENSITIVE_PARTS):
+    if any(marker in filename for marker in _SENSITIVE_PARTS) or re.search(r"(?:^|[._-])token(?:[._-]|$)", filename):
         raise WorkbenchError("Credential and secret files are not available to the workbench.")
     if filename.endswith((".pem", ".key", ".p12", ".pfx", ".crt", ".cer")):
         raise WorkbenchError("Private key and certificate files are not available.")
