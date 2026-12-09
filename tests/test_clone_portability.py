@@ -66,6 +66,37 @@ class ClonePortabilityTests(unittest.TestCase):
         self.assertIn("index.html", result["source_inventory"]["missing_website_branch_assets"])
         self.assertTrue(any("website branch assets" in item.lower() for item in result["blockers"]))
 
+    def test_repository_clone_package_manifest_resolves_all_required_files(self):
+        root = Path(__file__).resolve().parents[1]
+        result = greenco_portability.inspect_package(
+            root,
+            {
+                "GREENCO_CLONE_INTERNAL_MODE": "true",
+                "GREENCO_CLONE_ID": greenco_portability.CLONE_ID,
+                "DATABASE_URL": "postgres://redacted-test",
+                "GREENCO_CLONE_INTERFACE_TOKEN": "redacted-test-token",
+                "GREENCO_MATRIX_OWNER": "clone",
+                "GREENCO_CLONE_MATRIX_ISOLATED": "false",
+                "GREENCO_INTERNAL_PROGRESS_LOG_PATH": "/clone/progress.jsonl",
+                "GREENCO_STORAGE_PERSISTENT": "false",
+                "GREENCO_STORAGE_PERSISTENCE_VERIFIED": "false",
+            },
+        )
+        self.assertTrue(result["manifest_present"])
+        self.assertEqual(result["source_inventory"]["missing_files"], [])
+        self.assertEqual(result["source_inventory"]["missing_website_branch_assets"], [])
+        self.assertEqual(result["source_inventory"]["missing_deployment_adapters"], [])
+        self.assertFalse(result["migration_ready"])
+
+    def test_render_adapter_uses_dedicated_clone_database_and_closed_isolation_gate(self):
+        root = Path(__file__).resolve().parents[1]
+        render_config = (root / "render.yaml").read_text(encoding="utf-8")
+        self.assertIn("branch: integration/clone-portable-brain-language-2026-12-08", render_config)
+        self.assertIn("GREENCO_CLONE_MATRIX_ISOLATED", render_config)
+        self.assertIn('value: "false"', render_config)
+        self.assertIn("greenco-concierge-clone-db", render_config)
+        self.assertNotIn("name: greenco-concierge-db", render_config)
+
     def test_master_identity_overrides_clone_flags(self):
         env = {
             "RENDER_SERVICE_ID": greenco_portability.MASTER_RENDER_SERVICE_ID,
