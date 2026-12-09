@@ -139,8 +139,8 @@
     },
     {
       "id": "clone_operational_logs",
-      "module": "internal_test_access.py",
-      "default_state": "local_ephemeral_per_agent_jsonl",
+      "module": "greenco_operational_log.py",
+      "default_state": "local_ephemeral_hash_chained_jsonl",
       "activation_requirements": [
         "verified_clone_database_identity",
         "clone_database_scope_isolation",
