@@ -236,18 +236,16 @@ def _expected_library_volume_paths(knowledge_root: Path) -> list[Path]:
         paths.append(candidate)
     return paths
 def index_local_library():
+    # Validate the complete authored-volume manifest before touching the database.
+    # A malformed or incomplete index must not create a partial ingestion run.
+    knowledge_root = KNOWLEDGE_DIR.parent
+    expected_paths = _expected_library_volume_paths(knowledge_root)
     ensure_schema()
     run_id=str(uuid.uuid4())
-    out={"run_id":run_id,"documents_seen":0,"documents_added":0,"chunks_added":0,"errors":[]}
+    out={"run_id":run_id,"documents_seen":0,"documents_added":0,"chunks_added":0,
+         "expected_volumes":len(expected_paths),"errors":[]}
     with database.connection() as c:
         c.execute("INSERT INTO knowledge_ingestion_runs(run_id,status) VALUES(%s::uuid,'running')",(run_id,))
-    knowledge_root = KNOWLEDGE_DIR.parent
-    try:
-        expected_paths = _expected_library_volume_paths(knowledge_root)
-        out["expected_volumes"] = len(expected_paths)
-    except Exception as exc:
-        out["errors"].append({"path":"KNOWLEDGE_LIBRARY_VOLUME_INDEX.md",
-                              "error_code":"volume_manifest_"+type(exc).__name__})
     if knowledge_root.exists():
         allowed_suffixes = {".md", ".txt", ".rst", ".yaml", ".yml", ".json"}
         for path in sorted(p for p in knowledge_root.rglob("*")
