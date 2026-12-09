@@ -66,6 +66,38 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertGreater(int(response.getheader("Content-Length", "0")), 0)
         connection.close()
 
+
+    def test_internal_testing_routes_require_owner_authentication(self):
+        with patch.object(Handler, "authorized", return_value=False):
+            status, _, _ = self.get("/api/admin/internal-testing/assessment")
+            self.assertEqual(status, 401)
+            status, _, _ = self.get("/api/admin/internal-testing/run-offline")
+            self.assertEqual(status, 401)
+
+    def test_internal_testing_assessment_uses_local_inventory_only(self):
+        with (
+            patch.object(Handler, "authorized", return_value=True),
+            patch.object(app.internal_test_access, "assess_source_inventory", return_value={
+                "assessment": {"overall_status": "inventory_valid", "inventory": {"component_count": 16}}
+            }) as assess,
+        ):
+            status, _, body = self.get("/api/admin/internal-testing/assessment")
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body)["overall_status"], "inventory_valid")
+        assess.assert_called_once_with("greenco-admin", app.ROOT)
+
+    def test_internal_testing_runner_never_reports_unrecorded_pass(self):
+        report = {"status": "inconclusive", "ledger_status": "unavailable",
+                  "execution_authorized": False, "safety": {"matrix_changed": False}}
+        with (
+            patch.object(Handler, "authorized", return_value=True),
+            patch.object(app.internal_test_access, "run_shared_offline_suite", return_value=report),
+        ):
+            status, _, body = self.get("/api/admin/internal-testing/run-offline")
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body)["status"], "inconclusive")
+        self.assertEqual(json.loads(body)["ledger_status"], "unavailable")
+
     def test_workforce_role_inventory_is_authenticated_and_read_only(self):
         with patch.object(Handler, "authorized", return_value=False):
             status, _, _ = self.get("/api/admin/coordination/workforce-roles")

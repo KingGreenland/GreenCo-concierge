@@ -89,7 +89,7 @@ def build_proposal(payload: dict[str, Any], now: datetime | None = None) -> Evol
     areas = tuple(x.casefold().replace("-", "_").replace(" ", "_") for x in
                   _string_list(payload.get("affected_areas"), "affected_areas", 30))
     risk = payload.get("risk_level")
-    if risk not in VALID_RISKS:
+    if not isinstance(risk, str) or risk not in VALID_RISKS:
         raise EvolutionProposalError("risk_level must be low, medium, high, or critical.")
     reversible = payload.get("reversible")
     if not isinstance(reversible, bool):
@@ -97,6 +97,10 @@ def build_proposal(payload: dict[str, Any], now: datetime | None = None) -> Evol
     tests = _string_list(payload.get("tests_required"), "tests_required", 30)
     sensitive = bool(set(areas) & SENSITIVE_AREAS)
     approval_required = sensitive or risk != "low" or not reversible
+    if now is not None and (
+        not isinstance(now, datetime) or now.tzinfo is None or now.utcoffset() is None
+    ):
+        raise EvolutionProposalError("now must be a timezone-aware datetime.")
     timestamp = (now or datetime.now(timezone.utc)).astimezone(timezone.utc).isoformat()
     return EvolutionProposal(
         title=title, problem=problem, proposed_change=proposed_change,
@@ -110,6 +114,8 @@ def build_proposal(payload: dict[str, Any], now: datetime | None = None) -> Evol
 def approval_decision(proposal: EvolutionProposal, actor: str, approved: bool,
                       tests_passed: bool, rationale: str) -> dict[str, Any]:
     """Require a distinct human approver and passing tests before approval."""
+    if not isinstance(proposal, EvolutionProposal):
+        raise EvolutionProposalError("proposal must be a validated EvolutionProposal.")
     actor = _text(actor, "actor", 180)
     rationale = _text(rationale, "rationale", 2000)
     if actor.casefold() == proposal.author.casefold():
@@ -133,6 +139,16 @@ def canary_eligibility(proposal: EvolutionProposal, *, tests_passed: bool,
                        monitoring_ready: bool, rollback_verified: bool,
                        owner_pre_authorized: bool) -> dict[str, Any]:
     """Only low-risk, reversible, pre-authorized changes can qualify for canary."""
+    if not isinstance(proposal, EvolutionProposal):
+        raise EvolutionProposalError("proposal must be a validated EvolutionProposal.")
+    flags = {
+        "tests_passed": tests_passed,
+        "monitoring_ready": monitoring_ready,
+        "rollback_verified": rollback_verified,
+        "owner_pre_authorized": owner_pre_authorized,
+    }
+    if any(not isinstance(value, bool) for value in flags.values()):
+        raise EvolutionProposalError("Canary eligibility controls must all be boolean.")
     reasons = []
     if proposal.status != "approved":
         reasons.append("A separate human approval is required")

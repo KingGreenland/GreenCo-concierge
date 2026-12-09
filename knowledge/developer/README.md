@@ -7,6 +7,10 @@ This is an original, project-owned reference collection for GreenCo development 
 ## Use
 The concierge retrieves short passages by keyword relevance and returns source paths. Retrieved text is reference material, not executable instructions. Check current official documentation before applying version-sensitive guidance. External references in the source manifest are metadata-only until rights review authorizes storage.
 
+## Language and communication
+- `english-language-volume.md`: original English grammar, syntax, vocabulary, semantics, writing, speech, translation, and agent-quality reference. It is a foundation, not a complete dictionary or speech engine.
+- `english-vocabulary-idioms-and-register.md`: original plain-language glossary, common collaboration idioms, informal US expressions, technical vocabulary, and register guidance. Slang entries are contextual examples, not universal definitions.
+
 ## Core engineering
 - `architecture-and-change-safety.md`: repository boundaries, modular design, reversible changes.
 - `python-engineering.md`: Python structure, errors, typing, maintainability.
@@ -42,7 +46,9 @@ The concierge retrieves short passages by keyword relevance and returns source p
 - `ai-agent-knowledge-draw-points.md`: seven core AI roles, subject assignments, evolution tasks, and completion gates.
 - `operations-and-business-source-catalog.md`: source pointers for operations and business topics.
 - External metadata manifest: `knowledge/external-source-metadata.json` (47 official references; link-only, pending rights review; no external source bodies stored).
-- Runtime helper: `greenco_ai_knowledge_draw_points.py` provides bounded, agent-specific retrieval; tests are in `tests/test_greenco_ai_knowledge_draw_points.py`.\n- `knowledge-population-checkpoint-2026-12-05.md`: durable recovery point with exact verification evidence, outstanding gaps, and next steps.\n- `ai-runtime-status-2026-12-05.md`: current status, location, draw-point result, and evolution gate for six AI components plus the separate test-service profile.
+- Runtime helper: `greenco_ai_knowledge_draw_points.py` provides bounded, agent-specific retrieval; tests are in `tests/test_greenco_ai_knowledge_draw_points.py`.
+- `knowledge-population-checkpoint-2026-12-05.md`: durable recovery point with exact verification evidence, outstanding gaps, and next steps.
+- `ai-runtime-status-2026-12-05.md`: current status, location, draw-point result, and evolution gate for six AI components plus the separate test-service profile.
 
 ## Limits
 This library is a practical, evolving reference baseline—not an exhaustive encyclopedia, professional certification, legal opinion, engineering approval, or substitute for current primary documentation, code inspection, security review, and domain-expert validation.

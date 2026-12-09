@@ -29,6 +29,7 @@ class AgentKnowledgeDrawPointTests(unittest.TestCase):
             point = draw.draw_point_for(ai_id)
             self.assertEqual(point["ai_id"], ai_id)
             self.assertTrue(point["topics"])
+            self.assertIn("writing_communication", point["topics"])
             self.assertTrue(point["starter_queries"])
 
     def test_unknown_agent_fails_closed(self):

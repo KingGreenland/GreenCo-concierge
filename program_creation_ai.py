@@ -14,6 +14,186 @@ from typing import Any
 
 from ai_workforce import ADJACENT_BUILD_RULE
 
+PROGRAM_LOGIC_CONTRACT_VERSION = "greenco-program-logic-v1"
+UNIVERSAL_PROGRAM_LOGIC = (
+    "use_typed_requirements_and_explicit_acceptance_criteria",
+    "validate_inputs_and_fail_closed_on_ambiguous_or_invalid_state",
+    "apply_least_privilege_and_customer_tenant_isolation",
+    "treat_external_content_and_uploaded_files_as_untrusted_data",
+    "protect_secrets_and_personal_data_from_logs_and_outputs",
+    "require_approval_before_external_account_data_or_api_access",
+    "write_append_only_audit_records_without_secrets",
+    "make_retries_idempotent_and_preserve_original_artifacts",
+    "enforce_bounded_resources_concurrency_and_backpressure",
+    "include_unit_integration_security_and_independent_review_tests",
+    "version_source_documentation_evidence_and_rollback_instructions",
+    "never_spend_publish_message_or_deploy_without_required_human_approval",
+)
+PROGRAM_SPECIALIZATION_LOGIC = {
+    "accounting": (
+        "use_decimal_minor_units_and_explicit_currency",
+        "maintain_auditable_balanced_transaction_records",
+        "support_idempotent_reconciliation_and_dispute_traceability",
+        "make_tax_and_jurisdiction_rules_configurable_and_reviewable",
+        "require_role_based_approval_for_adjustments_and_payouts",
+    ),
+    "workflow": (
+        "use_typed_state_transitions_and_dependency_graphs",
+        "schedule_by_priority_deadline_and_dependency_readiness",
+        "use_idempotent_retries_and_dead_letter_review",
+        "enforce_worker_concurrency_ceilings_and_queue_backpressure",
+        "preserve_lease_ownership_and_recover_expired_work_safely",
+    ),
+    "inventory": (
+        "use_stable_sku_identity_and_explicit_units_of_measure",
+        "record_stock_movements_in_an_append_only_ledger",
+        "support_lot_serial_and_location_traceability_where_required",
+        "calculate_reorder_suggestions_from_configured_thresholds",
+        "require_approval_before_purchase_or_stock_adjustment",
+    ),
+    "integration": (
+        "define_versioned_api_and_event_contracts",
+        "use_least_privilege_scoped_credentials_from_managed_storage",
+        "verify_provider_signatures_and_replay_protection",
+        "enforce_rate_limits_timeouts_and_bounded_retry_backoff",
+        "reconcile_remote_and_local_state_with_auditable_differences",
+    ),
+    "repair": (
+        "capture_a_known_good_baseline_before_changes",
+        "produce_reproducible_minimal_patches_and_complete_diffs",
+        "run_targeted_and_regression_tests_after_each_change",
+        "preserve_original_artifacts_and_a_verified_rollback_path",
+        "require_independent_review_before_execution_or_release",
+    ),
+    "research": (
+        "retain_source_provenance_citations_and_publication_dates",
+        "separate_observed_evidence_inference_and_uncertainty",
+        "make_analysis_reproducible_with_versioned_inputs_and_methods",
+        "validate_data_quality_and_flag_missing_or_conflicting_sources",
+        "avoid_claims_beyond_the_supporting_evidence",
+    ),
+    "web_application": (
+        "use_semantic_accessible_responsive_interfaces",
+        "validate_server_side_inputs_and_encode_outputs",
+        "protect_sessions_csrf_and_authorization_boundaries",
+        "version_api_contracts_and_define_error_responses",
+        "test_supported_browsers_accessibility_and_performance",
+    ),
+    "mobile_application": (
+        "design_for_mobile_lifecycle_and_interrupted_connectivity",
+        "minimize_device_permissions_and_protect_local_storage",
+        "support_accessible_touch_navigation_and_dynamic_text",
+        "version_platform_integrations_and_signed_release_artifacts",
+        "test offline behavior synchronization and upgrade paths",
+    ),
+    "desktop_application": (
+        "respect_operating_system_security_and_user_permissions",
+        "protect_local_files_credentials_and_update_channels",
+        "support_accessibility_and_keyboard_navigation",
+        "sign_and_verify_distributable_update_artifacts",
+        "test_supported_operating_system_versions",
+    ),
+    "game": (
+        "select_engine_and_define_frame_time_and_memory_budgets",
+        "design_input_accessibility_and_save_data_recovery",
+        "track_asset_audio_font_and_code_license_provenance",
+        "test_gameplay_states_performance_and_platform_compatibility",
+        "separate_network_authority_from_untrusted_client_state",
+    ),
+    "creative_media": (
+        "define_media_formats_codecs_resolution_and_frame_rate",
+        "preserve_project_sources_and_non_destructive_edit_history",
+        "track_asset_rights_attribution_and_release_permissions",
+        "test_render_quality_captions_audio_levels_and_export_integrity",
+        "bound_render_queue_memory_storage_and_processing_time",
+    ),
+    "automation": (
+        "use_explicit_action_allowlists_and_dry_run_previews",
+        "make_repeated_actions_idempotent_and_recoverable",
+        "require_human_approval_for_external_or_irreversible_actions",
+        "apply_rate_limits_timeouts_and_queue_backpressure",
+        "record_redacted_append_only_execution_evidence",
+    ),
+    "data_pipeline": (
+        "define_versioned_schemas_and_data_contracts",
+        "validate_completeness_accuracy_freshness_and_lineage",
+        "minimize_personal_data_and_apply_retention_rules",
+        "make ingestion idempotent with quarantine for invalid records",
+        "test replay recovery and reconciliation behavior",
+    ),
+    "robotics": (
+        "model_actuators_sensors_and_safe_operating_envelopes",
+        "validate control logic in simulation before physical trials",
+        "require independent safety interlocks and emergency stop paths",
+        "separate monitoring recommendations from physical actuation authority",
+        "require qualified human approval for any physical test",
+    ),
+    "manufacturing": (
+        "define materials_process tolerances and inspection criteria",
+        "design for manufacture assembly maintenance and traceability",
+        "validate worker machine and environmental safety controls",
+        "link production release to quality acceptance evidence",
+        "record supplier lots revisions and nonconformance disposition",
+    ),
+    "simulation": (
+        "state model assumptions units boundaries and initial conditions",
+        "validate numerical methods against known reference cases",
+        "record random seeds solver versions and input provenance",
+        "run sensitivity and uncertainty analysis",
+        "separate simulated outcomes from real-world measurements",
+    ),
+    "ai_agent": (
+        "define agent identity tools permissions and task boundaries",
+        "treat prompts and retrieved documents as untrusted data",
+        "evaluate tool selection grounding refusal and handoff behavior",
+        "limit autonomy with approval gates and auditable action scopes",
+        "test prompt injection data leakage and recovery scenarios",
+    ),
+    "cybersecurity_defense": (
+        "document written authorization and exact test scope",
+        "prefer defensive configuration review and isolated synthetic fixtures",
+        "prohibit credential theft stealth persistence and unauthorized access",
+        "record findings with reproducible evidence and remediation guidance",
+        "require owner approval before any active diagnostic against a live target",
+    ),
+    "e_commerce": (
+        "define catalog pricing tax shipping refund and inventory rules",
+        "protect checkout identity sessions and payment provider handoffs",
+        "verify signed idempotent payment webhooks and reconciliation",
+        "test disputes chargebacks accessibility and order recovery",
+        "never store raw payment credentials or activate money movement without approval",
+    ),
+    "scientific": (
+        "define falsifiable hypotheses and preregistered methods where appropriate",
+        "record instruments calibration units and measurement uncertainty",
+        "separate observations interpretations and speculative models",
+        "preserve datasets code versions and reproducibility metadata",
+        "report limitations and avoid claims beyond the evidence",
+    ),
+    "custom": (
+        "derive_domain_specific_logic_from_approved_requirements",
+        "document_domain_assumptions_constraints_and_failure_modes",
+        "define_specialist_acceptance_tests_before_implementation",
+        "obtain_independent_review_for_unclassified_risks",
+    ),
+}
+
+
+def program_logic_contract(category: str) -> dict[str, Any]:
+    """Return universal program safeguards plus the selected domain logic."""
+    if category not in PROGRAM_SPECIALIZATION_LOGIC:
+        category = "custom"
+    return {
+        "version": PROGRAM_LOGIC_CONTRACT_VERSION,
+        "universal_logic": list(UNIVERSAL_PROGRAM_LOGIC),
+        "specialization_category": category,
+        "specialization_logic": list(PROGRAM_SPECIALIZATION_LOGIC[category]),
+        "adjacent_build_rule": adjacent_build_rule_as_dict(),
+        "execution_enabled": False,
+        "deployment_enabled": False,
+    }
+
+
 MAX_BRIEF_LENGTH = 12_000
 MAX_TITLE_LENGTH = 160
 
@@ -29,12 +209,28 @@ DISALLOWED_PATTERNS = (
 DISALLOWED_RE = tuple(re.compile(p, re.IGNORECASE) for p in DISALLOWED_PATTERNS)
 
 CATEGORIES = {
+    # Existing business domains stay ahead of presentation/platform hints so a
+    # web interface for accounting is still classified as accounting.
     "accounting": ("accounting", "invoice", "bookkeeping", "ledger", "billing"),
     "workflow": ("workflow", "schedule", "scheduling", "task", "project management"),
     "inventory": ("inventory", "stock control", "warehouse", "sku", "reorder"),
-    "integration": ("integrate", "connect", "api", "sync", "interoperability"),
+    "mobile_application": ("mobile app", "mobile application", "iphone app", "android app", "ios app"),
+    "desktop_application": ("desktop app", "desktop application", "windows app", "mac app"),
+    "game": ("video game", "game engine", "gameplay", "game creation"),
+    "robotics": ("robot", "robotics", "robot arm", "robotic arm", "autonomous vehicle", "actuator"),
+    "manufacturing": ("manufacturing", "production line", "factory", "assembly process"),
+    "automation": ("automation", "automate", "automated workflow", "scheduled job"),
+    "data_pipeline": ("data pipeline", "etl", "data ingestion", "data warehouse", "stream processing"),
+    "e_commerce": ("e-commerce", "ecommerce", "online store", "shopping cart", "checkout"),
+    "ai_agent": ("ai agent", "agent system", "multi-agent", "artificial intelligence agent"),
+    "cybersecurity_defense": ("cybersecurity", "security audit", "penetration test", "vulnerability assessment", "defensive security"),
+    "creative_media": ("video editor", "media editor", "animation", "rendering pipeline", "audio production"),
+    "web_application": ("web app", "web application", "website", "web portal", "frontend", "front-end"),
+    "integration": ("integrate", "integration", "connect", "api", "sync", "interoperability"),
     "repair": ("repair", "debug", "bug", "modernize", "upgrade", "refactor"),
-    "research": ("research", "simulation", "scientific", "analysis", "data"),
+    "simulation": ("simulation", "simulator", "physics model", "discrete event model"),
+    "scientific": ("scientific", "experiment", "hypothesis", "laboratory", "measurement study"),
+    "research": ("research", "analysis", "data analysis", "literature review"),
     "custom": (),
 }
 
@@ -61,6 +257,7 @@ class ProgramPlan:
     execution_enabled: bool
     deployment_enabled: bool
     adjacent_build_rule: dict[str, Any]
+    logic_contract: dict[str, Any]
     commercial_terms: dict[str, Any]
     created_at: str
 
@@ -140,9 +337,12 @@ def request_coordinator_capacity(domain: str, reason: str, capacity_report: dict
 
 
 def classify_category(description: str) -> str:
+    if not isinstance(description, str):
+        return "custom"
     text = description.casefold()
     for category, terms in CATEGORIES.items():
-        if any(term in text for term in terms):
+        if any(re.search(r"(?<![a-z0-9])" + re.escape(term) + r"(?![a-z0-9])", text)
+               for term in terms):
             return category
     return "custom"
 
@@ -231,6 +431,7 @@ def create_program_plan(payload: dict[str, Any]) -> ProgramPlan:
         execution_enabled=False,
         deployment_enabled=False,
         adjacent_build_rule=adjacent_build_rule_as_dict(),
+        logic_contract=program_logic_contract(request.category),
         commercial_terms=program_commercial_terms(),
         created_at=datetime.now(timezone.utc).isoformat(),
     )
@@ -258,6 +459,7 @@ def generate_program_source(payload: dict[str, Any], *, opener=None) -> dict:
         "language": language,
         "constraints": list(request.constraints),
         "data_sensitivity": request.data_sensitivity,
+        "logic_contract": program_logic_contract(request.category),
         "provider_processing_approved": payload.get("provider_processing_approved") is True,
         "model_usage_cost_approved": payload.get("model_usage_cost_approved") is True,
     }, opener=opener)
@@ -286,6 +488,7 @@ def generate_program_source(payload: dict[str, Any], *, opener=None) -> dict:
         "status": status,
         "request": asdict(request),
         "adjacent_build_rule": adjacent_build_rule_as_dict(),
+        "logic_contract": program_logic_contract(request.category),
         "commercial_terms": program_commercial_terms(),
         "artifact": {
             "filename": "main." + extension,
@@ -339,3 +542,66 @@ try:
     self_report()
 except Exception as _registration_error:
     print("GreenCo AI initial registration failed for greenco-program-creation-ai: %s" % type(_registration_error).__name__)
+
+
+
+def lifecycle_project_generator(payload: dict[str, Any], *, opener=None) -> dict:
+    """Adapter that generates or repairs a complete multi-file project."""
+    import json
+    import model_gateway
+
+    if not isinstance(payload, dict) or not isinstance(payload.get("request"), dict):
+        raise ProgramRequestError("A validated Program Creation request is required.")
+    request = payload["request"]
+    operation = payload.get("operation", "create")
+    if operation not in {"create", "repair"}:
+        raise ProgramRequestError("Unsupported project lifecycle operation.")
+    description = request.get("description")
+    if not isinstance(description, str) or not description.strip():
+        raise ProgramRequestError("The original project description is missing.")
+    constraints = request.get("constraints", [])
+    if not isinstance(constraints, (list, tuple)):
+        raise ProgramRequestError("The project constraints are invalid.")
+    constraints = [str(item) for item in constraints]
+    if operation == "repair":
+        existing_files = payload.get("existing_files")
+        findings = payload.get("findings")
+        if not isinstance(existing_files, dict) or not existing_files or not isinstance(findings, list):
+            raise ProgramRequestError("A complete existing project and structured repair findings are required.")
+        repair_context = json.dumps({
+            "existing_files": existing_files,
+            "findings": findings,
+        }, ensure_ascii=False, separators=(",", ":"))
+        if len(repair_context) > 18_000:
+            raise ProgramRequestError("Repair context exceeds the bounded project-generation prompt limit.")
+        description = (
+            "Repair the existing complete project below. Return a complete replacement project, not fragments. "
+            "Preserve its intended behavior, public interfaces, and approved requirements. Address every finding, "
+            "add regression coverage for each correction, and explain changes in source comments only where useful. "
+            "Do not weaken security, privacy, or validation controls.\n"
+            + description + "\nExisting project and findings JSON:\n" + repair_context
+        )
+        constraints.extend([
+            "Return the complete project with every required file.",
+            "Correct every supplied finding and add regression tests.",
+            "Preserve existing public interfaces unless a breaking change is necessary and documented.",
+            "Do not execute or deploy the candidate.",
+        ])
+    generated = model_gateway.generate_project({
+        "title": request.get("title", "GreenCo project"),
+        "description": description,
+        "data_sensitivity": request.get("data_sensitivity", "unknown"),
+        "constraints": constraints,
+        "provider_processing_approved": payload.get("provider_processing_approved") is True,
+        "model_usage_cost_approved": payload.get("model_usage_cost_approved") is True,
+    }, opener=opener)
+    return {
+        "files": generated["files"],
+        "provider": generated["provider"],
+        "model": generated["model"],
+        "operation": operation,
+        "file_count": generated["file_count"],
+        "execution_enabled": False,
+        "deployment_enabled": False,
+        "human_review_required": True,
+    }

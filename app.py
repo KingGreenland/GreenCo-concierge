@@ -64,6 +64,38 @@ import coordinator_auto_start
 import coordinator_intake
 import concierge_ai_bridge
 import program_evolution_ai
+import program_creation_ai
+import program_lifecycle_engine
+import program_independent_reviewer
+import program_project_storage
+import greenco_knowledge_client
+import librarian_orchestrator
+import greenco_reasoning_core
+import greenco_master_control
+import greenco_conversation_ai
+import greenco_conversation_blend
+import greenco_language_intelligence
+import internal_test_access
+import component_evolution_review
+
+# Bind the shared, fail-closed offline test interface to the loaded specialist
+# modules. Agent identity is attribution only; this does not grant privileged tests.
+for _greenco_agent_module in (
+    program_evolution_ai, program_creation_ai, program_lifecycle_engine, program_independent_reviewer, program_project_storage, fix_coding_ai,
+    coordinator_work_orders, concierge_coordination_ai,
+    concierge_evolution_coordinator, concierge_ai_bridge,
+    greenco_knowledge_client, librarian_orchestrator,
+    greenco_reasoning_core, greenco_master_control,
+    greenco_conversation_ai, greenco_conversation_blend,
+    greenco_language_intelligence, creator_agent, creator_integrations,
+    video_evolution, adaptive_learning, self_improvement, model_gateway,
+    sandbox_runner, coordinator_governance, coordinator_intake,
+    central_federation_worker,
+):
+    _greenco_agent_module.internal_test_access = internal_test_access
+    _greenco_agent_module.language_intelligence = greenco_language_intelligence
+    _greenco_agent_module.component_evolution_review = component_evolution_review
+
 from dataclasses import asdict
 from program_creation_ai import (
     ProgramRequestError, ProgramSafetyBlock, build_program_request, create_program_plan,
@@ -1302,6 +1334,36 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(401, {"error": "Administrator authentication required"})
             else:
                 self.json_response(200, {"authenticated": True, "email": self.authenticated_email()})
+        elif path == "/api/admin/internal-testing/assessment":
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+            else:
+                try:
+                    report = internal_test_access.assess_source_inventory(
+                        "greenco-admin", ROOT
+                    )["assessment"]
+                    self.json_response(200, report)
+                except Exception as exc:
+                    self.json_response(503, {
+                        "status": "inconclusive",
+                        "error": "Internal testing inventory is temporarily unavailable",
+                        "error_type": type(exc).__name__,
+                    })
+        elif path == "/api/admin/internal-testing/run-offline":
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+            else:
+                try:
+                    report = internal_test_access.run_shared_offline_suite(
+                        "greenco-admin", ROOT
+                    )
+                    self.json_response(200, report)
+                except Exception as exc:
+                    self.json_response(503, {
+                        "status": "inconclusive",
+                        "error": "Offline internal test suite could not complete",
+                        "error_type": type(exc).__name__,
+                    })
         elif path == "/api/admin/participation-products":
             if not self.authorized():
                 self.json_response(401, {"error": "Administrator authentication required"})
@@ -4173,11 +4235,11 @@ class Handler(BaseHTTPRequestHandler):
                         "finding_count_reduced": repaired_review["finding_count"] < review["finding_count"],
                         "static_review_clean": repaired_review["finding_count"] == 0,
                         "requires_regression_tests": True,
-                        "human_acceptance_required": False,
+                        "human_acceptance_required": True,
                         "machine_validation_required": True,
                     },
                     "execution": "not_run", "deployment": "disabled",
-                    "original_preserved": True, "review_required": False,
+                    "original_preserved": True, "review_required": True,
                     "machine_validation_required": True,
                 })
             except fix_coding_ai.FixCodingRequestError as exc:

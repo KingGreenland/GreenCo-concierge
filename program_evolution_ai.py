@@ -22,6 +22,12 @@ SERVICE_ID = "srv-dc9j8jou01pc73a9sa10"
 DEFAULT_INTERVAL = 300
 MAX_REPORT_ROWS = 200
 
+_maintenance_lock = threading.Lock()
+_maintenance_thread = None
+_maintenance_stop_event = None
+_presence_stop_event = None
+_maintenance_starting = False
+
 
 def _json_safe(value):
     """Normalize database-native values before crossing JSONB work-order boundaries."""
@@ -620,6 +626,11 @@ def _run_cycle_logic_assessment() -> dict:
     }
 
 
+def _cycle_completion_state(summary: dict) -> str:
+    """Do not report a cycle complete when its final summary was not persisted."""
+    return "completed" if summary.get("cycle_summary_persisted") is True else "completed_unpersisted"
+
+
 def run_cycle() -> dict:
     ensure_schema()
     cycle_id = str(uuid.uuid4())
@@ -749,12 +760,20 @@ def run_cycle() -> dict:
         })
     except Exception:
         pass
-    return {"cycle_id": cycle_id, "state": "completed", **summary}
+    return {"cycle_id": cycle_id, "state": _cycle_completion_state(summary), **summary}
+
+
+def _interval_seconds() -> int:
+    try:
+        requested = int(os.environ.get("GREENCO_PROGRAM_EVOLUTION_INTERVAL_SECONDS", DEFAULT_INTERVAL))
+    except (TypeError, ValueError):
+        requested = DEFAULT_INTERVAL
+    return max(60, min(requested, 3600))
 
 
 def maintenance_loop(stop_event=None):
     stop_event = stop_event or threading.Event()
-    interval = max(60, min(int(os.environ.get("GREENCO_PROGRAM_EVOLUTION_INTERVAL_SECONDS", DEFAULT_INTERVAL)), 3600))
+    interval = _interval_seconds()
     while not stop_event.is_set():
         if _enabled():
             try:
@@ -765,7 +784,7 @@ def maintenance_loop(stop_event=None):
         stop_event.wait(interval)
 
 
-def start():
+def _start_enabled():
     if not _enabled():
         return {"started": False, "reason": "feature flag off, wrong service, or database unavailable"}
     import greenco_system_monitor
@@ -847,9 +866,61 @@ def start():
             "evolution_state": "evolving",
         },
     )
-    thread = threading.Thread(target=maintenance_loop, name="greenco-program-evolution-ai", daemon=True)
-    thread.start()
-    return {"started": True, "priority_objective": "master_concierge_cross_sector_reasoning_and_administrative_knowledge", "administration_curriculum": curriculum, "administration_curriculum_error": curriculum_error, "logic_curriculum": logic_curriculum, "logic_curriculum_error": logic_curriculum_error, "logic_assessment": logic_assessment, "logic_assessment_error": logic_assessment_error, "system_monitor": monitor_result, "ai_evolution_campaign": evolution_campaign, "concierge_handoff": concierge_handoff, "presence": {k:v for k,v in presence.items() if k not in {"thread", "stop_event"}}, "interval_seconds": max(60, min(int(os.environ.get("GREENCO_PROGRAM_EVOLUTION_INTERVAL_SECONDS", DEFAULT_INTERVAL)), 3600))}
+    global _maintenance_thread, _maintenance_stop_event, _presence_stop_event
+    stop_event = threading.Event()
+    thread = threading.Thread(
+        target=maintenance_loop, args=(stop_event,),
+        name="greenco-program-evolution-ai", daemon=True,
+    )
+    with _maintenance_lock:
+        _maintenance_stop_event = stop_event
+        _presence_stop_event = presence.get("stop_event")
+        _maintenance_thread = thread
+        thread.start()
+    return {"started": True, "priority_objective": "master_concierge_cross_sector_reasoning_and_administrative_knowledge", "administration_curriculum": curriculum, "administration_curriculum_error": curriculum_error, "logic_curriculum": logic_curriculum, "logic_curriculum_error": logic_curriculum_error, "logic_assessment": logic_assessment, "logic_assessment_error": logic_assessment_error, "system_monitor": monitor_result, "ai_evolution_campaign": evolution_campaign, "concierge_handoff": concierge_handoff, "presence": {k:v for k,v in presence.items() if k not in {"thread", "stop_event"}}, "interval_seconds": _interval_seconds()}
+
+
+def start():
+    """Start at most one enabled maintenance loop; repeated calls are harmless."""
+    global _maintenance_starting
+    if not _enabled():
+        return {"started": False, "reason": "feature flag off, wrong service, or database unavailable"}
+    with _maintenance_lock:
+        if _maintenance_thread is not None and _maintenance_thread.is_alive():
+            return {"started": True, "already_running": True, "interval_seconds": _interval_seconds()}
+        if _maintenance_starting:
+            return {"started": False, "reason": "start already in progress"}
+        _maintenance_starting = True
+    try:
+        return _start_enabled()
+    finally:
+        with _maintenance_lock:
+            _maintenance_starting = False
+
+
+def stop(timeout_seconds: int = 10) -> dict:
+    """Stop the maintenance and presence loops without touching durable work."""
+    if isinstance(timeout_seconds, bool) or not isinstance(timeout_seconds, int):
+        raise ValueError("timeout_seconds must be an integer.")
+    timeout_seconds = max(0, min(timeout_seconds, 30))
+    with _maintenance_lock:
+        thread = _maintenance_thread
+        stop_event = _maintenance_stop_event
+        presence_event = _presence_stop_event
+        if stop_event is not None:
+            stop_event.set()
+        if presence_event is not None:
+            presence_event.set()
+    if thread is not None and thread is not threading.current_thread():
+        thread.join(timeout=timeout_seconds)
+    still_running = bool(thread is not None and thread.is_alive())
+    return {
+        "stopped": not still_running,
+        "already_stopped": thread is None or not thread.is_alive(),
+        "maintenance_thread_still_running": still_running,
+        "presence_stop_requested": presence_event is not None,
+        "timeout_seconds": timeout_seconds,
+    }
 
 
 if __name__ == "__main__":
