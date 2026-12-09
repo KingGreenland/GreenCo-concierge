@@ -1,7 +1,20 @@
 """Version 2: compatible metadata and due-date extension over v1 SQLite data."""
 from __future__ import annotations
 import json
+from datetime import datetime, timezone
 from ..v1.manager import WorkOrderManager as V1WorkOrderManager, WorkOrderError, _now, _required
+
+def _iso_utc(value, field):
+    if not isinstance(value, str) or not value.strip() or len(value) > 40:
+        raise WorkOrderError(f"{field} must be an ISO-8601 timestamp.")
+    try:
+        parsed = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise WorkOrderError(f"{field} must be an ISO-8601 timestamp.") from exc
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc).isoformat()
+
 
 class WorkOrderManager(V1WorkOrderManager):
     schema_version = 2
@@ -35,7 +48,7 @@ class WorkOrderManager(V1WorkOrderManager):
         current = self.get(order_id)
         actor = _required(actor, "actor", 80)
         if due_at is not None:
-            due_at = _required(due_at, "due_at", 40)
+            due_at = _iso_utc(due_at, "due_at")
         if not isinstance(tags, (list, tuple)) or len(tags) > 20:
             raise WorkOrderError("tags must be a list of at most 20 labels.")
         clean_tags = [_required(tag, "tag", 40) for tag in tags]
@@ -49,8 +62,7 @@ class WorkOrderManager(V1WorkOrderManager):
         return self.get(order_id)
 
     def list_overdue(self, *, now_iso):
-        if not isinstance(now_iso, str):
-            raise WorkOrderError("now_iso must be an ISO-8601 text value.")
+        now_iso = _iso_utc(now_iso, "now_iso")
         rows = self.connection.execute(
             """SELECT * FROM work_orders WHERE due_at IS NOT NULL AND due_at < ?
                AND status NOT IN ('completed','cancelled') ORDER BY due_at, id""", (now_iso,)
