@@ -276,3 +276,11 @@ For every task update, record: task ID, prior status, new status, exact commit/d
 - Both module-start and runtime-initialization readiness checks now pass the Matrix gate explicitly. If it is disabled, the readiness check returns `clone_matrix_gate_disabled` without pinging the database or inspecting the queue.
 - Added tests for the closed-gate behavior and for all-agent knowledge access remaining unavailable until the explicit Matrix gate is enabled; once enabled, retrieval uses the shared identity-aware Librarian client.
 - This deliberately preserves the user's existing connection-checker gate. No environment variable was enabled and no Matrix read/write was attempted.
+
+
+## Matrix verification gate correction — 2026-12-09
+
+- The operating-cycle readiness function already requires an explicit Matrix-enabled state. The app startup and runtime recheck now pass the actual `GREENCO_CLONE_MATRIX_ENABLED` setting into that gate; without it, the worker remains off.
+- The local-library indexing seed independently checks the same flag and returns `matrix_access_not_verified` without writing a queue order when Matrix is not verified.
+- Tests now cover the fail-closed seed behavior. The positive seed tests set the Matrix flag explicitly and still use a mocked queue, not a live database.
+- Standing instructions bumped to `clone-standing-instructions:v5`; seed bumped to `clone-operating-cycle:v6`. The worker remains disabled in the live Clone and no Matrix write has been attempted.
