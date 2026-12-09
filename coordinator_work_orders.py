@@ -796,6 +796,21 @@ class CoordinatorWorker:
                 # authorize actions. A missing knowledge service must not silently grant
                 # authority or corrupt the work order; it is recorded as unavailable.
                 execution_job = dict(job)
+                dependency_evidence = []
+                dependencies = job.get("dependencies") if isinstance(job.get("dependencies"), list) else []
+                if dependencies and isinstance(self.store, PostgresWorkOrderStore):
+                    for dependency_id in dependencies[:8]:
+                        dependency = self.store.get_work_order(dependency_id)
+                        if not dependency or dependency.get("status") != "completed":
+                            raise WorkOrderError("A required helper dependency is not completed.")
+                        dependency_result = dependency.get("result") if isinstance(dependency.get("result"), dict) else {}
+                        dependency_evidence.append({
+                            "work_order_id": dependency.get("work_order_id"),
+                            "status": dependency.get("status"),
+                            "evidence_ref": dependency.get("evidence_ref"),
+                            "support_report": dependency_result.get("support_report", {}),
+                        })
+                    execution_job["dependency_evidence"] = dependency_evidence
                 if job.get("domain") != "knowledge":
                     try:
                         import greenco_agent_knowledge
@@ -831,6 +846,8 @@ class CoordinatorWorker:
                 result = handler(execution_job)
                 if not isinstance(result, dict) or result.get("verified") is not True:
                     raise WorkOrderError("Adapter did not return a verified structured result.")
+                if dependency_evidence:
+                    result["dependency_evidence"] = dependency_evidence
                 # PostgreSQL adapters may return datetime/date/Decimal values. Normalize
                 # once at the durable completion boundary so valid work is not retried
                 # merely because a nested result is not natively JSON serializable.
