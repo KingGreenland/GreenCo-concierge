@@ -414,3 +414,9 @@ The 13 tester identities are the current source-defined Clone roster, including 
 
 - Current feature-branch source defines 13 independent tester profiles in `SERVICE_TESTER_PROFILES`; the knowledge research worker has its own profile as the thirteenth identity. The current independent-tester unit test asserts 13. The workbench roster test also now asserts 13 identities and exercises each against the 22 indexed knowledge volumes.
 - This resolves the source-level count discrepancy in CLONE-TASK-013. It does not resolve deployment/source revision drift or prove all 13 runtime testers have executed successfully. Exact-head CI and live Clone acceptance remain required.
+
+### Database host isolation gate added 2026-12-09
+
+- Added `GREENCO_CLONE_DATABASE_HOST` as a separate owner-verified hostname allowlist. The application compares this value with the hostname parsed from `DATABASE_URL` before opening either a normal or protected read-only PostgreSQL connection.
+- A mismatched host is rejected before a network connection is attempted; only after the hostname matches does the code connect and verify `current_database()` against `GREENCO_CLONE_DATABASE_NAME`.
+- This closes the accidental Master-host connection path at the client boundary, provided the owner configures the actual Clone host correctly. No Render settings were inspected or changed; exact host/name values remain unknown until the owner confirms the workspace and the Clone database is inspected.
