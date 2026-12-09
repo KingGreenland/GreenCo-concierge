@@ -101,6 +101,30 @@ class KnowledgeBootstrapTests(unittest.TestCase):
         self.assertEqual(result["status_counts"], {"queued": 21})
         self.assertEqual(create.call_count, 0)
 
+    def test_invalid_volume_manifest_stops_before_schema_or_catalog_writes(self):
+        fake_database = types.SimpleNamespace(database_url=lambda: "configured", ping=lambda: True)
+        fake_matrix = types.SimpleNamespace(
+            validate_local_library_manifest=lambda: {"valid": False, "expected_volumes": 0, "paths": []},
+            ensure_schema=unittest.mock.Mock(),
+        )
+        fake_catalog = types.SimpleNamespace(ensure_schema=unittest.mock.Mock())
+        modules = {
+            "database": fake_database,
+            "greenco_knowledge_matrix": fake_matrix,
+            "greenco_knowledge_catalog": fake_catalog,
+        }
+        with patch.dict(os.environ, {
+            "RENDER_SERVICE_ID": bootstrap.TEST_SERVICE_ID,
+            "GREENCO_KNOWLEDGE_BOOTSTRAP": "true",
+            "GREENCO_CLONE_MATRIX_ISOLATED": "true",
+            "GREENCO_CLONE_MATRIX_ENABLED": "true",
+        }):
+            with patch.dict(sys.modules, modules):
+                with self.assertRaisesRegex(RuntimeError, "volume manifest validation failed"):
+                    bootstrap.run_if_enabled()
+        fake_matrix.ensure_schema.assert_not_called()
+        fake_catalog.ensure_schema.assert_not_called()
+
     def test_bootstrap_runs_only_after_database_readiness(self):
         topics = sys.modules["greenco_knowledge_matrix"].TOPICS
         jurisdictions = sys.modules["greenco_knowledge_matrix"].JURISDICTIONS
