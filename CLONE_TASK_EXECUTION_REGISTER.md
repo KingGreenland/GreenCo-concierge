@@ -332,3 +332,9 @@ For every task update, record: task ID, prior status, new status, exact commit/d
 - The two system-maintenance/test-audit utilities remain infrastructure components, not independent service-level AI identities.
 - Added roster regression tests excluding Master identities.
 - Clarified that diff proposals are currently returned in memory only; durable proposal storage and the protected-branch/PR write adapter remain open and must wait for Clone database ownership/isolation proof and owner-approved credentials.
+
+## 2026-12-08 — workbench added to system test inventory
+
+- Registered `greenco_program_workbench.py` as the `program_workbench` component in `internal_test_system.COMPONENTS`, with `static` and `synthetic` tests only and no protected execution profile.
+- Bumped internal test catalog version to 0.2.0 and added a focused registry test.
+- This ensures the site-level source inventory and acceptance system does not overlook the new engineering workbench.
