@@ -134,3 +134,8 @@ The coordinator module is an advisory policy layer, not an independent model or 
 - The Clone chat activity reporter no longer falls back to writing Master identity reports on this branch.
 
 These changes remove additional Master execution paths from the Clone's source flow. They do not prove the source is deployed or that live runtime state has changed.
+
+
+## Current Clone system-component extension — 2026-12-09
+
+The original 11 specialist-agent identity list remains intact. The Clone now also registers four infrastructure/system-component identities for writing, language access, reporting, and independent tester coverage: `greenco-clone-control`, `greenco-system-maintenance`, `greenco-knowledge-research-worker`, and `greenco-coordinator-worker`. The combined communication/language/tester roster is 15 identities. These are existing Clone system components, not four newly discovered idle independent AIs. The count of verified idle independent AIs remains zero until a live runtime inventory proves otherwise.
