@@ -300,6 +300,11 @@ def submit_coordinated_work_order(payload: dict, *, max_helpers: int = 2) -> dic
         "authority_granted": False,
     }
     idempotency_key = payload.get("idempotency_key")
+    if idempotency_key is not None and (
+        not isinstance(idempotency_key, str) or not idempotency_key.strip()
+        or len(idempotency_key) > 120
+    ):
+        raise ValueError("idempotency_key must be non-empty text of at most 120 characters.")
     if idempotency_key is None:
         material = json.dumps(
             {"domain": domain, "objective": objective.strip(),
@@ -308,7 +313,7 @@ def submit_coordinated_work_order(payload: dict, *, max_helpers: int = 2) -> dic
         )
         idempotency_key = "clone-coordinated-work:v1:" + hashlib.sha256(material.encode("utf-8")).hexdigest()
 
-    helper_work_orders, helper_order_ids, helper_dispatch_errors = [], [], []
+    helper_work_orders, helper_order_ids, queued_helper_ai_ids, helper_dispatch_errors = [], [], [], []
     support_capabilities = capabilities.get("adapter_capabilities", {}).get("support", [])
     for helper in plan.get("helpers", []):
         helper_id = identity_map.get(helper.get("ai_id"))
@@ -336,6 +341,7 @@ def submit_coordinated_work_order(payload: dict, *, max_helpers: int = 2) -> dic
             if not isinstance(helper_work_id, str) or not helper_work_id:
                 raise ValueError("helper_work_order_id_missing")
             helper_order_ids.append(helper_work_id)
+            queued_helper_ai_ids.append(helper_id)
             helper_work_orders.append(helper_order)
         except Exception as exc:
             helper_dispatch_errors.append({
@@ -345,10 +351,7 @@ def submit_coordinated_work_order(payload: dict, *, max_helpers: int = 2) -> dic
             })
 
     queued_payload["assignment"]["helper_work_order_ids"] = helper_order_ids
-    queued_payload["assignment"]["queued_helper_ai_ids"] = [
-        item.get("payload", {}).get("ai_id")
-        for item in helper_work_orders if isinstance(item, dict)
-    ]
+    queued_payload["assignment"]["queued_helper_ai_ids"] = queued_helper_ai_ids
     queued_payload["assignment"]["helper_dispatch_errors"] = helper_dispatch_errors
     order = coordinator_work_orders.enqueue_work_order(
         source="clone_concierge",
