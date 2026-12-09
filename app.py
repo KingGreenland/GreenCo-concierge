@@ -274,6 +274,9 @@ CLONE_AGENT_MODULES = {
     "greenco-creator-agent": "creator_agent",
     "greenco-video-evolution-ai": "video_evolution",
     "greenco-integration-deployment-ai": "integration_deployment_ai",
+    "greenco-system-maintenance": "greenco_system_maintenance",
+    "greenco-knowledge-research-worker": "greenco_knowledge_research_worker",
+    "greenco-coordinator-worker": "coordinator_work_orders",
 }
 CLONE_AGENT_TEST_COMPONENTS = {
     "greenco-concierge-evolution-test": "clone_concierge",
@@ -288,6 +291,9 @@ CLONE_AGENT_TEST_COMPONENTS = {
     "greenco-creator-agent": "program_creation_ai",
     "greenco-video-evolution-ai": "video_worker_client",
     "greenco-integration-deployment-ai": "connectivity_and_relay",
+    "greenco-system-maintenance": "independent_agent_testers",
+    "greenco-knowledge-research-worker": "librarian_and_knowledge",
+    "greenco-coordinator-worker": "coordinator_and_work_orders",
 }
 CLONE_AGENT_TESTERS = {}
 CLONE_AGENT_TEST_ACCESS = {}
@@ -356,10 +362,18 @@ def _initialize_clone_agent_testers():
             overlay_pending = sorted(
                 row.get("ai_id") for row in overlay_reports if row.get("upgrade_pending")
             )
+            import importlib
             for ai_id, module_name in CLONE_AGENT_MODULES.items():
-                module = sys.modules.get(module_name)
-                if module is None or module_name == "__main__":
+                if module_name == "__main__":
                     continue
+                module = sys.modules.get(module_name)
+                if module is None:
+                    try:
+                        module = importlib.import_module(module_name)
+                    except Exception as module_error:
+                        print("Clone agent module attachment deferred for "
+                              + ai_id + ": " + type(module_error).__name__, flush=True)
+                        continue
                 module.internal_test_access = CLONE_AGENT_TEST_ACCESS[ai_id]
                 module.agent_tester = CLONE_AGENT_TESTERS[ai_id]
 
