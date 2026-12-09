@@ -245,9 +245,9 @@ def _call_tool(name, args):
         })
     if name == "read_agent_language_context":
         _verify_clone_identity()
-        from greenco_agent_communication import CLONE_AGENT_IDS
+        from greenco_agent_communication import CLONE_WRITING_CAPABLE_IDS
         agent_id = args.get("agent_id")
-        if agent_id not in CLONE_AGENT_IDS:
+        if agent_id not in CLONE_WRITING_CAPABLE_IDS:
             raise ValueError("agent_id is not in the Clone communication roster")
         language_id = args.get("language_id", "en-us")
         version = args.get("version", "1.0.0")
@@ -257,9 +257,9 @@ def _call_tool(name, args):
         return _json_result(_request("/api/clone-interface/communication/language-context?" + query))
     if name == "read_english_volume_section":
         _verify_clone_identity()
-        from greenco_agent_communication import CLONE_AGENT_IDS
+        from greenco_agent_communication import CLONE_WRITING_CAPABLE_IDS
         agent_id = args.get("agent_id")
-        if agent_id not in CLONE_AGENT_IDS:
+        if agent_id not in CLONE_WRITING_CAPABLE_IDS:
             raise ValueError("agent_id is not in the Clone communication roster")
         section = args.get("section", "")
         max_chars = args.get("max_chars", 4000)
@@ -270,8 +270,8 @@ def _call_tool(name, args):
         query = urlencode({"agent_id": agent_id, "section": section, "max_chars": max_chars})
         return _json_result(_request("/api/clone-interface/communication/english-reference?" + query))
     if name == "generate_agent_writing":
-        from greenco_agent_communication import CLONE_AGENT_IDS
-        if args.get("agent_id") not in CLONE_AGENT_IDS:
+        from greenco_agent_communication import CLONE_WRITING_CAPABLE_IDS
+        if args.get("agent_id") not in CLONE_WRITING_CAPABLE_IDS:
             raise ValueError("agent_id is not in the Clone communication roster")
         if args.get("data_sensitivity") != "public":
             raise PermissionError("Only public content may be sent to the external writing provider")
