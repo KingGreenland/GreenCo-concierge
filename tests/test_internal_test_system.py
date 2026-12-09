@@ -25,11 +25,11 @@ class InternalTestSystemTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             source = Path(tmp) / "fixture.py"
             source.write_text(
-                "import database\\n"
-                "database.connection()\\n"
-                "def safe_function():\\n    database.connection()\\n"
-                "if __name__ == '__main__':\\n    database.initialize()\\n"
-                "class UnsafeImport:\\n    database.initialize_once()\\n",
+                "import database\n"
+                "database.connection()\n"
+                "def safe_function():\n    database.connection()\n"
+                "if __name__ == '__main__':\n    database.initialize()\n"
+                "class UnsafeImport:\n    database.initialize_once()\n",
                 encoding="utf-8",
             )
             findings = testing.audit_import_time_side_effects(tmp)
