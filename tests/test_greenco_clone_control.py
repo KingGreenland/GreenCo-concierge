@@ -426,6 +426,16 @@ class CloneControlTests(unittest.TestCase):
 
     @patch.dict("os.environ", {"RENDER_SERVICE_ID": "srv-dc83l9tg1s2s738k9cfg"})
     @patch("coordinator_work_orders.enqueue_work_order")
+    @patch.dict("os.environ", {"RENDER_SERVICE_ID": "srv-dc9j8jou01pc73a9sa10"})
+    @patch("coordinator_work_orders.enqueue_work_order")
+    def test_internal_support_adapter_cannot_be_submitted_directly(self, enqueue):
+        with self.assertRaisesRegex(ValueError, "internal-only"):
+            greenco_clone_control.submit_work_order({
+                "domain": "support", "objective": "Direct support request",
+                "payload": {"operation": "cross_trained_support_review"},
+            })
+        enqueue.assert_not_called()
+
     def test_coordinated_submission_refuses_master_service(self, enqueue):
         result = greenco_clone_control.submit_coordinated_work_order({
             "domain": "software", "objective": "Test", "required_capabilities": ["code_diagnostics"]
