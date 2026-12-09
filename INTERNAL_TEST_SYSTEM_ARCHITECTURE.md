@@ -244,3 +244,23 @@ Clone-only, HTTPS-only, bearer-token protected, rate-limited, accepts only an
 empty JSON object, and returns HTTP 503 when the independent site-acceptance
 report is not accepted. It does not enable deployment, network probes,
 database probes, or generated-code execution.
+
+
+## Domain-specific Clone agent profile checks
+
+Each of the 13 registered Clone service-level testers now receives an `agent_profile_contract` check in addition to tester identity and its assigned component test-plan check. The checks exercise the owning agent's deterministic domain contract with synthetic inputs:
+
+- Program Evolution: known-good/incomplete evidence assessment and supervised-upgrade gates.
+- Fix Coding: syntax-defect detection without source modification or execution.
+- Program Creation: review-only program plan with execution/deployment disabled.
+- Filing/Librarian: English reference retrieval, writing-category classification, and proposal-only knowledge write policy.
+- Concierge: baseline response plus Clone Control handoff; Master remains excluded.
+- Conversation AI, Reasoning Core, and Conversation Blend: response, structured reasoning, and additive blend contracts.
+- Clone Control: Clone ownership and no Master invocation.
+- Creator Agent and Video Evolution: bounded planning with rendering/execution/deployment disabled.
+- Integration/Deployment: release manifest validation without running tests or deploying.
+- Knowledge Research Worker: pure fail-closed checks for Clone identity, Matrix isolation, and database write gates.
+
+The site-level acceptance run now synchronizes overlays once, executes all 13 independent agent testers, and fails if any profile contract fails or any overlay upgrade is pending. Each profile check writes bounded evidence to that agent's operational log. These checks may perform read-only Matrix retrieval when the Clone Matrix gate is verified; they do not write knowledge, enqueue work, call external model providers, execute generated source, deploy, or modify Master.
+
+A profile-contract pass is not a live worker heartbeat or a substitute for the 100-case program execution campaign. The latter remains blocked until the Clone-owned sandbox isolation controls and durable evidence path are independently verified.
