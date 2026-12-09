@@ -202,3 +202,12 @@ These are real repository work packages discovered while reconstructing the user
 - internal_test_capacity performs at most five sequential GET /health calls to 127.0.0.1 with 1.5-second request timeout and 8-second total budget.
 - No database external IP allowlist was changed; diagnostics run from inside the clone service over the private database route.
 - Set the clone-only GREENCO_CLONE_INTERNAL_TEST_OWNER_APPROVED flag, deploy the latest branch, and inspect GREENCO_CLONE_PROTECTED_DIAGNOSTICS. Require all three probes passed before marking complete.
+
+## 2026-12-08 — master build plan and syntax contract added
+
+- Added root-level `CLONE_MASTER_BUILD_PLAN.md` and `CLONE_CONCIERGE_SYNTAX_AND_INTERFACE_CONTRACT.md` to the active Clone branch.
+- The plan consolidates architecture, clone-only authority, portable/self-contained packaging, English and programming-language knowledge, Matrix gates, individual and site-level testing, agent coordination, program creation, operational acceptance, and removal/deployment safeguards.
+- The syntax contract defines versioned JSON contracts for work orders, agent capability declarations, knowledge packages, governed Matrix write proposals, per-agent tests/results, natural-language device command proposals, MCP request envelopes, and completion evidence.
+- Commits: `f9f34ccaafee6bd5e672f2a1ae73f9b2c159f6cf` (build plan), `851c5df19bc125e207c48ea838b57cbea0608131` (syntax contract). Register/log follow-up commit: `160537e7094654d470cad7ae0f80bba78b6980e7`.
+- Status: source documentation is committed and verified present. Exact-head GitHub tests and CodeQL are queued/pending; no test pass is claimed. Render auto-deploy is disabled, so the deployed Clone has not received these documents. No runtime, database, Matrix, worker, Master, or infrastructure mutation was performed.
+- Remaining gate: exact-head CI; database target identity and service-scope proof; ingress hardening; portable clean-install validation; language/Matrix read-write acceptance; independent tester and site-level acceptance; owner-approved Clone deployment.
