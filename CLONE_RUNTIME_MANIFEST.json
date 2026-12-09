@@ -87,7 +87,6 @@
     "greenco_clone_mcp_bridge.py",
     "greenco_conversation_ai.py",
     "greenco_conversation_blend.py",
-    "greenco_filing_system.py",
     "greenco_knowledge_bootstrap.py",
     "greenco_knowledge_catalog.py",
     "greenco_knowledge_client.py",
