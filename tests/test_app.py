@@ -178,6 +178,45 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertEqual(status, 503)
         self.assertFalse(json.loads(body)["site_acceptance"]["accepted"])
 
+    def test_clone_internal_test_status_requires_clone_token(self):
+        with (
+            patch.object(app, "is_clone_deployment", return_value=True),
+            patch.object(Handler, "secure_transport_request", return_value=True),
+            patch.object(Handler, "clone_interface_token_authorized", return_value=False),
+        ):
+            status, _, body = self.get("/api/clone-interface/internal-testing")
+        self.assertEqual(status, 401)
+        self.assertIn("bearer token", json.loads(body)["error"])
+
+    def test_clone_internal_test_status_exposes_100_case_qualification_preflight(self):
+        qualification = {
+            "campaign": "clone_program_creation_and_evolution_qualification",
+            "case_count": 100,
+            "end_to_end_cases_executed": 0,
+            "end_to_end_cases_passed": 0,
+            "gate": "blocked",
+            "execution_authorized": False,
+            "block_reason": "Clone-owned runner not available",
+        }
+        with (
+            patch.object(app, "is_clone_deployment", return_value=True),
+            patch.object(Handler, "secure_transport_request", return_value=True),
+            patch.object(Handler, "clone_interface_token_authorized", return_value=True),
+            patch("app._initialize_clone_agent_testers", return_value={"status": "initialized"}),
+            patch.object(app.internal_test_system, "build_system_assessment", return_value={
+                "source_module_count": 88, "unclassified_source_modules": [],
+            }),
+            patch.object(app.internal_recovery_controller, "build_recovery_snapshot", return_value={"status": "ready"}),
+            patch.object(app.clone_qualification_campaign, "preflight", return_value=qualification) as preflight,
+        ):
+            status, headers, body = self.get("/api/clone-interface/internal-testing")
+        result = json.loads(body)
+        self.assertEqual(status, 200)
+        self.assertEqual(headers.get("Cache-Control"), "no-store")
+        self.assertEqual(result["qualification_campaign"], qualification)
+        self.assertFalse(result["qualification_campaign"]["execution_authorized"])
+        preflight.assert_called_once_with(app.ROOT)
+
     def test_workforce_role_inventory_is_authenticated_and_read_only(self):
         with patch.object(Handler, "authorized", return_value=False):
             status, _, _ = self.get("/api/admin/coordination/workforce-roles")
