@@ -122,7 +122,7 @@ class ProgramLifecycleEngineTests(unittest.TestCase):
         generator, validator, reviewer, evolver, persist, calls = adapters
         def broken_generator(packet):
             calls["generated"].append(packet)
-            return {"files": {"main.py": "def greeting():\n    pass\n"}}
+            return {"files": {"main.py": "def greeting():\n    pass\n", "tests/test_main.py": "def test_greeting():\n    assert True\n"}}
         result = run_program_lifecycle(
             self.payload, generator=broken_generator, validator=validator,
             independent_reviewer=reviewer, evolver=evolver, persist_candidate=persist,
