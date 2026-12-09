@@ -117,7 +117,7 @@ def process_one_task() -> dict:
                 SET status='queued',
                     result_summary=%s,
                     updated_at=NOW()
-                WHERE task_id=%s::uuid AND status='researching'
+                WHERE task_id=%s::uuid AND requested_by=%s AND status='researching'
                 """,
                 ("Transient local triage error: " + type(exc).__name__, task["task_id"], CLONE_REQUESTER),
             )
