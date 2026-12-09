@@ -126,6 +126,7 @@
     "internal_test_capacity.py",
     "internal_test_database.py",
     "internal_test_network.py",
+    "internal_test_result_ledger.py",
     "internal_test_simulator.py",
     "internal_test_system.py",
     "knowledge/developer/accounting-ledger-budgeting-and-revenue-controls.md",
