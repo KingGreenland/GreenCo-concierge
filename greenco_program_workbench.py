@@ -18,7 +18,7 @@ from typing import Any
 VERSION = "greenco-program-workbench/1.0.1"
 TRUSTED_REPOSITORY_ROOT = Path(__file__).resolve().parent
 MAX_FILES = 500
-MAX_FILE_BYTES = 256_000
+MAX_FILE_BYTES = 512_000
 MAX_REVIEW_TOTAL_BYTES = 2_000_000
 MAX_TOTAL_BYTES = 4_000_000
 MAX_PROPOSAL_FILES = 20
@@ -259,7 +259,7 @@ def review_project(agent_id: str, files: list[dict[str, Any]], *,
         seen.add(path)
         source = item.get("source")
         if not isinstance(source, str):
-            raise WorkbenchError("Each source file must be UTF-8 text within the 256 KB limit.")
+            raise WorkbenchError("Each source file must be UTF-8 text within the 512 KB limit.")
         try:
             source_size = len(source.encode("utf-8"))
         except UnicodeEncodeError:
