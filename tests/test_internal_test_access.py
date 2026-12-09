@@ -44,6 +44,16 @@ class SharedAgentTestAccessTests(unittest.TestCase):
         with self.assertRaises(access.AgentTestAccessError):
             access.assess_source_inventory("greenco-librarian", "/tmp")
 
+    def test_agent_operation_log_preserves_agent_attribution(self):
+        from unittest.mock import patch
+        with patch("internal_test_ledger.record_agent_operation", return_value={"id": 7}) as record:
+            result = access.record_agent_operation(
+                "greenco-librarian", "librarian", "indexed reviewed English volume"
+            )
+        self.assertEqual(result["id"], 7)
+        self.assertEqual(record.call_args.kwargs["actor_id"], "greenco-librarian")
+        self.assertEqual(record.call_args.kwargs["component_id"], "librarian")
+
     def test_agent_suite_never_claims_durable_pass_without_ledger(self):
         root = Path(__file__).resolve().parents[1]
         with patch.dict("os.environ", {"DATABASE_URL": ""}):
