@@ -80,7 +80,7 @@ class GreenCoSystemMonitorTests(unittest.TestCase):
     def test_monitor_start_is_singleton_and_can_be_stopped(self):
         import threading
         existing = unittest.mock.Mock()
-        existing.is_alive.return_value = True
+        existing.is_alive.side_effect = [True, True, False]
         with patch.object(monitor, "_MONITOR_THREAD", existing), patch.object(
             monitor, "_MONITOR_STOP_EVENT", threading.Event()
         ), patch.dict(os.environ, {
