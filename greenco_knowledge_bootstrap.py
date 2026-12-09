@@ -357,6 +357,8 @@ def run_if_enabled() -> dict | None:
         return None
     if os.environ.get("GREENCO_CLONE_MATRIX_ISOLATED", "").strip().lower() != "true":
         return {"status": "blocked", "reason": "clone_matrix_isolation_not_verified"}
+    if os.environ.get("GREENCO_CLONE_MATRIX_ENABLED", "").strip().lower() != "true":
+        return {"status": "blocked", "reason": "clone_matrix_access_gate_disabled"}
     import database
     if not database.database_url() or not database.ping():
         raise RuntimeError("Knowledge bootstrap requires a reachable configured database.")
