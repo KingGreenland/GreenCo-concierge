@@ -102,7 +102,7 @@ class ProgramLifecycleEngineTests(unittest.TestCase):
         adapters = self.adapters()
         generator, validator, reviewer, evolver, persist, calls = adapters
         outputs = iter([
-            {"files": {"main.py": "def greeting():\n    pass\n"}},
+            {"files": {"main.py": "def greeting():\n    pass\n", "tests/test_main.py": "def test_greeting():\n    assert True\n"}},
             {"files": self.files},
         ])
         def changing_generator(packet):
