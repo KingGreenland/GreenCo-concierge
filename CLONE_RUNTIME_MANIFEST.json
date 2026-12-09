@@ -240,7 +240,8 @@
       "activation_requirements": [
         "verified_clone_database_identity",
         "clone_scope_isolation",
-        "owner_approved_matrix_activation"
+        "owner_approved_matrix_activation",
+        "GREENCO_CLONE_DATABASE_NAME matches SELECT current_database()"
       ]
     },
     {
@@ -261,7 +262,8 @@
         "verified_clone_database_identity",
         "clone_database_scope_isolation",
         "exact_clone_render_service_id",
-        "GREENCO_CLONE_DB_ISOLATED=true"
+        "GREENCO_CLONE_DB_ISOLATED=true",
+        "GREENCO_CLONE_DATABASE_NAME matches SELECT current_database()"
       ]
     },
     {
@@ -273,7 +275,8 @@
         "positive_clone_scope_test",
         "negative_master_scope_test",
         "exact_clone_render_service_id",
-        "GREENCO_CLONE_DB_ISOLATED=true"
+        "GREENCO_CLONE_DB_ISOLATED=true",
+        "GREENCO_CLONE_DATABASE_NAME matches SELECT current_database()"
       ]
     },
     {
