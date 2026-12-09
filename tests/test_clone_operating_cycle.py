@@ -81,6 +81,7 @@ class CloneOperatingCycleTests(unittest.TestCase):
             database_ping=lambda: True,
             scope_inventory=lambda: inventory,
             matrix_enabled=True,
+            matrix_check=lambda: {"ready": True, "read_only": True},
         )
         self.assertTrue(ok["ready"])
         self.assertFalse(ok["master_claims_allowed"])
@@ -113,6 +114,7 @@ class CloneOperatingCycleTests(unittest.TestCase):
                 "entries": [{"service_scope": "unclassified"}],
             },
             matrix_enabled=True,
+            matrix_check=lambda: {"ready": True, "read_only": True},
         )
         self.assertFalse(result["ready"])
         self.assertEqual(result["reason"], "unexpected_queue_scope")
@@ -131,6 +133,7 @@ class CloneOperatingCycleTests(unittest.TestCase):
             database_ping=lambda: True,
             scope_inventory=lambda: {},
             matrix_enabled=True,
+            matrix_check=lambda: {"ready": True, "read_only": True},
         )
         self.assertEqual(no_audit["reason"], "scope_audit_unavailable")
 
