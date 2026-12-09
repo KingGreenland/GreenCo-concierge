@@ -5,6 +5,8 @@ never imports prose tasks as executable work and never grants protected authorit
 """
 from __future__ import annotations
 
+from pathlib import Path
+
 SEED_VERSION = "clone-operating-cycle:v2"
 OPERATING_INSTRUCTIONS_VERSION = "clone-standing-instructions:v1"
 REGISTER_TASK_ID = "CLONE-TASK-020"
@@ -31,6 +33,28 @@ SAFE_SEED = {
 }
 
 
+def verify_source_manifest(*, root: Path | None = None) -> dict:
+    """Confirm the versioned standing instructions and approved register task exist."""
+    base = root or Path(__file__).resolve().parent
+    instructions_path = base / "CLONE_STANDING_OPERATING_INSTRUCTIONS.md"
+    register_path = base / "CLONE_TASK_EXECUTION_REGISTER.md"
+    instructions = instructions_path.read_text(encoding="utf-8")
+    register = register_path.read_text(encoding="utf-8")
+    if OPERATING_INSTRUCTIONS_VERSION not in instructions:
+        raise RuntimeError("standing_instructions_version_mismatch")
+    if REGISTER_TASK_ID not in register:
+        raise RuntimeError("approved_register_task_missing")
+    if "index_local_library" not in instructions:
+        raise RuntimeError("approved_seed_operation_missing_from_instructions")
+    return {
+        "verified": True,
+        "instructions_version": OPERATING_INSTRUCTIONS_VERSION,
+        "register_task_id": REGISTER_TASK_ID,
+        "instructions_path": instructions_path.name,
+        "register_path": register_path.name,
+    }
+
+
 def seed_approved_operating_cycle(*, enqueue=None, service_scope=None) -> dict:
     """Enqueue one reviewed safe operation; idempotency is enforced by PostgreSQL."""
     if service_scope is None:
@@ -38,6 +62,15 @@ def seed_approved_operating_cycle(*, enqueue=None, service_scope=None) -> dict:
         service_scope = coordinator_work_orders.current_service_scope()
     if service_scope != CLONE_SCOPE:
         return {"status": "blocked", "reason": "not_clone_scope", "seeded": False}
+    try:
+        manifest = verify_source_manifest()
+    except Exception as exc:
+        return {
+            "status": "blocked",
+            "reason": "standing_instructions_or_register_not_verified",
+            "error_code": type(exc).__name__,
+            "seeded": False,
+        }
     if enqueue is None:
         import coordinator_work_orders
         enqueue = coordinator_work_orders.enqueue_work_order
@@ -55,6 +88,7 @@ def seed_approved_operating_cycle(*, enqueue=None, service_scope=None) -> dict:
         "seed_version": SEED_VERSION,
         "operating_instructions_version": OPERATING_INSTRUCTIONS_VERSION,
         "register_task_id": REGISTER_TASK_ID,
+        "source_manifest": manifest,
         "work_order": order,
         "seeded": True,
         "idempotency_key": SEED_IDEMPOTENCY_KEY,
