@@ -1202,3 +1202,13 @@ This section supersedes any older status statements elsewhere in this document t
 - Corrected the fixture to write valid multi-line Python source with actual newline characters. Verified the committed file content contains the intended newline escapes in the Python string literals.
 - New regression workflow for commit `e86cc48905165b4eaa5b9a1416461477abd314fd` is pending (run `48236617096`). No pass is claimed until it reaches a terminal successful result. The other workflow checks have not yet been confirmed for this new head.
 - No production/master changes, merge, deployment, live Matrix write, public test, external action, purchase, or paid provider call was performed.
+
+
+### 2026-12-09 — Offline clone integration/regression checkpoint accepted
+- Rechecked PR #167 at head `bbab07fceedaad8f4fe10f20c5912e44be321c93`; it remains draft/open/unmerged and targets `feature/concierge-evolution-coordinator`. Work remains isolated on `feature/clone-capability-integration`.
+- All checks for this exact head reached terminal success: CodeQL; Python static analysis; PostgreSQL acceptance; KJV knowledge acceptance; and the full regression jobs.
+- Retrieved and inspected both full regression job logs. Each independently reports 1,276 tests run, `OK`, with 37 skipped.
+- The AST import-time side-effect audit fixture correction is included in this tested head. It now exercises valid multi-line source and asserts the import-time findings, while function-body and main-guard calls are excluded.
+- Closed the offline source/CI regression checkpoint as passed. Explicitly did **not** close runtime acceptance: actual clone worker identity/heartbeats, live Matrix/Librarian read/write and per-agent access, durable audit persistence, scheduled/worker behavior, isolated untrusted-code sandbox, provider-backed translation/speech, and end-to-end program execution still require their respective authorized runtime test paths. CI does not prove these capabilities.
+- Next work is the owner's requested additional isolated testing of the research/evolution system. Begin with the existing `component_evolution_review.py` contracts and `program_evolution_review` registry; test the ordered Librarian research -> evidence assessment -> Evolver review handoff with deterministic synthetic adapters. No live external research provider, paid service, Matrix mutation, code application, merge, deployment, or production action without separate authorization.
+- No production/master changes, merge, deployment, public tests, live Matrix writes, purchases, paid provider calls, or external side effects occurred.
