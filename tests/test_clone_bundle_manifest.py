@@ -25,7 +25,7 @@ class CloneBundleManifestTests(unittest.TestCase):
     def test_path_policy_rejects_traversal_secrets_and_private_data(self):
         for value in ("../app.py", "/etc/passwd", "C:/Windows/win.ini",
                       ".env", "secrets/key.py", "data/customer.json",
-                      "private/owner.md", "keys/private.pem"):
+                      "private/owner.md", "keys/private.pem", ".pytest_cache/results.json", "member_data/users.json", "database_backups/prod.sql", "backups/clone.db"):
             with self.subTest(path=value):
                 self.assertIsNone(verifier._safe_relative_path(value))
 
