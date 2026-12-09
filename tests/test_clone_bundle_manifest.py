@@ -222,6 +222,18 @@ class CloneBundleManifestTests(unittest.TestCase):
         self.assertTrue(expected.issubset(set(manifest["required_files"])))
         self.assertNotIn("greenco_master_control.py", manifest["required_files"])
 
+    def test_portable_manifest_includes_curated_developer_knowledge_volume(self):
+        manifest = json.loads((ROOT / "CLONE_RUNTIME_MANIFEST.json").read_text(encoding="utf-8"))
+        knowledge = {
+            path for path in manifest["required_files"]
+            if path.startswith("knowledge/developer/") and path.endswith(".md")
+        }
+        self.assertGreaterEqual(len(knowledge), 48)
+        self.assertIn("knowledge/developer/english-language-foundation.md", knowledge)
+        self.assertIn("knowledge/developer/python-engineering.md", knowledge)
+        self.assertIn("knowledge/developer/modern-software-and-ai-coding.md", knowledge)
+        self.assertIn("knowledge/developer/testing-debugging-and-reliability-foundations.md", knowledge)
+
 
 if __name__ == "__main__":
     unittest.main()
