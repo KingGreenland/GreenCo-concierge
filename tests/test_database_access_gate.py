@@ -42,7 +42,7 @@ class DatabaseAccessGateTests(unittest.TestCase):
         class FakeConnection:
             def execute(self, sql):
                 self.query = sql
-                return type("Row", (), {"__getitem__": lambda self, key: "greenco_clone_matrix", "get": lambda self, key: "greenco_clone_matrix"})()
+                return {"database_name": "greenco_clone_matrix"}
         fake_connection = FakeConnection()
         with patch.dict(os.environ, {
             "RENDER_SERVICE_ID": database.CLONE_SERVICE_ID,
