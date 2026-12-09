@@ -161,8 +161,8 @@ def submit_coordinated_work_order(payload: dict, *, max_helpers: int = 2) -> dic
     required = payload.get("required_capabilities")
     if not isinstance(domain, str) or not domain.strip():
         raise ValueError("domain is required.")
-    if not isinstance(objective, str) or not objective.strip() or len(objective.strip()) > 1800:
-        raise ValueError("objective must be non-empty text of at most 1,800 characters.")
+    if not isinstance(objective, str) or not objective.strip() or len(objective.strip()) > 500:
+        raise ValueError("objective must be non-empty text of at most 500 characters.")
     if not isinstance(required, list) or not required or len(required) > 24:
         raise ValueError("required_capabilities must contain 1 to 24 capabilities.")
     if any(not isinstance(x, str) or not x.strip() or len(x) > 80 for x in required):
@@ -324,7 +324,7 @@ def submit_coordinated_work_order(payload: dict, *, max_helpers: int = 2) -> dic
             helper_order = coordinator_work_orders.enqueue_work_order(
                 source="clone_concierge_helper",
                 domain="support",
-                objective="Cross-trained support review: " + objective.strip()[:1600],
+                objective="Support review: " + objective.strip()[:480],
                 priority=max(0, priority - 1),
                 payload={
                     "operation": "cross_trained_support_review",
