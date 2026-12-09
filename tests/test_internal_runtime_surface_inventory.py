@@ -55,6 +55,17 @@ def test_alpha():
         self.assertFalse(report["safety"]["project_code_executed"])
         self.assertFalse(report["safety"]["sql_executed"])
 
+    def test_runtime_surface_inventory_is_registered_in_internal_test_catalog(self):
+        import internal_test_system
+        component = next(
+            row for row in internal_test_system.COMPONENTS
+            if row["id"] == "runtime_surface_inventory"
+        )
+        self.assertEqual(component["module"], "internal_runtime_surface_inventory.py")
+        self.assertIn("static", component["safe_tests"])
+        self.assertIn("synthetic", component["safe_tests"])
+        self.assertEqual(component["protected_tests"], [])
+
     def test_missing_app_or_schema_definitions_are_reported(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
