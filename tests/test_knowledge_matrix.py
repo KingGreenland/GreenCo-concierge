@@ -191,6 +191,23 @@ class KnowledgeMatrixUnitTests(unittest.TestCase):
             with self.subTest(path=path.name):
                 self.assertIn(path.relative_to(matrix.ROOT).as_posix(), required)
 
+    def test_invalid_volume_manifest_fails_before_database_access(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "KNOWLEDGE_LIBRARY_VOLUME_INDEX.md").write_text(
+                "| Volume | File |\n|---|---|\n| K-001 | `../../outside.md` |\n",
+                encoding="utf-8",
+            )
+            with (
+                patch.object(matrix, "KNOWLEDGE_DIR", root / "developer"),
+                patch.object(matrix, "ensure_schema") as ensure,
+                patch.object(matrix.database, "connection") as connection,
+            ):
+                with self.assertRaisesRegex(matrix.KnowledgeMatrixError, "escapes"):
+                    matrix.index_local_library()
+                ensure.assert_not_called()
+                connection.assert_not_called()
+
     def test_volume_manifest_rejects_path_traversal(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
