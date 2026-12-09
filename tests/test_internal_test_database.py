@@ -9,9 +9,9 @@ class InternalTestDatabaseTests(unittest.TestCase):
         import database
         connection_context = Mock()
         connection_context.__enter__.return_value = Mock()
-        connection_context.__enter__.return_value.execute.return_value = {"database_name": "greenco_clone_matrix"}
+        connection_context.__enter__.return_value.execute.return_value.fetchone.return_value = {"database_name": "greenco_clone_matrix"}
         with (
-            patch.dict("os.environ", {"DATABASE_URL": "postgresql://configured", "RENDER_SERVICE_ID": database.CLONE_SERVICE_ID, "GREENCO_CLONE_INTERNAL_TEST_OWNER_APPROVED": "true", "GREENCO_CLONE_DATABASE_NAME": "greenco_clone_matrix", "GREENCO_CLONE_DATABASE_HOST": "configured"}),
+            patch.dict("os.environ", {"DATABASE_URL": "postgresql://user:pass@configured/greenco_clone_matrix", "RENDER_SERVICE_ID": database.CLONE_SERVICE_ID, "GREENCO_CLONE_INTERNAL_TEST_OWNER_APPROVED": "true", "GREENCO_CLONE_DATABASE_NAME": "greenco_clone_matrix", "GREENCO_CLONE_DATABASE_HOST": "configured"}),
             patch("database.psycopg.connect", return_value=connection_context) as connect,
         ):
             with database.read_only_connection() as conn:
