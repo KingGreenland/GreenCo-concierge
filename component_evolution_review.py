@@ -362,7 +362,7 @@ def review_component(*, profile: dict, evidence: list[dict],
                      evolution_candidates: list[dict], as_of: str,
                      evolver_run_id: str | None = None,
                      evolver_completed: bool = False) -> dict:
-    """Compare an program to researched standards and run an evolution proposal pass."""
+    """Compare a program to researched standards and run an evolution proposal pass."""
     review_date = _date(as_of, "as_of")
     component = _validate_profile(profile)
     sources = _validate_evidence(evidence, review_date)
@@ -398,15 +398,32 @@ def review_component(*, profile: dict, evidence: list[dict],
             "evidence": [row["source_id"] for row in group],
         }
 
+    required_controls = sorted(component["current_metrics"])
+    if required_controls:
+        missing_controls = [
+            control for control in required_controls
+            if by_control[control]["independent_publisher_domains"] < 2
+        ]
+        coverage_complete = not missing_controls
+    else:
+        missing_controls = [
+            control for control, assessment in by_control.items()
+            if assessment["independent_publisher_domains"] < 2
+        ]
+        coverage_complete = any(
+            assessment["independent_publisher_domains"] >= 2
+            for assessment in by_control.values()
+        )
+
     supported_candidates = [
         row for row in candidates
         if row["eligible_for_proposal"]
         and by_control[row["control"]]["evidence_confidence"] >= 0.45
     ]
     best = supported_candidates[0] if supported_candidates else None
-    if not sources or not any(row["independent_publisher_domains"] >= 2 for row in by_control.values()):
+    if not sources or not coverage_complete:
         decision = "research_required"
-        rationale = "Insufficient independent, current evidence to establish a reliable operating standard."
+        rationale = "Insufficient independent, current evidence for every control required by the component profile."
     elif not evolver_completed:
         decision = "evolver_required"
         rationale = "The research baseline is ready, but the Evolver second pass has not been verified."
@@ -433,6 +450,9 @@ def review_component(*, profile: dict, evidence: list[dict],
         "research": {
             "source_count": len(sources),
             "independent_publisher_domains": len({row["domain"] for row in sources}),
+            "required_controls": required_controls,
+            "missing_controls": missing_controls,
+            "coverage_complete": coverage_complete,
             "sources": sources,
             "control_assessments": by_control,
         },
