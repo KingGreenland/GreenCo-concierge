@@ -5939,6 +5939,10 @@ def start_knowledge_background_tasks():
         import greenco_knowledge_bootstrap
         bootstrap_result = greenco_knowledge_bootstrap.run_if_enabled()
         maintenance_started = greenco_knowledge_bootstrap.start_maintenance_loop()
+        research_worker_state = greenco_knowledge_bootstrap.start_research_worker_if_ready(
+            bootstrap_result
+        )
+        print("GreenCo knowledge research worker: " + json.dumps(research_worker_state), flush=True)
         threading.Thread(
             target=run_protected_clone_diagnostics,
             name="greenco-protected-clone-diagnostics",
@@ -6093,13 +6097,6 @@ if __name__ == "__main__":
         if os.environ.get("RENDER_SERVICE_ID", "").strip() == "srv-dc9j8jou01pc73a9sa10":
             threading.Thread(target=start_knowledge_background_tasks,
                              name="greenco-knowledge-bootstrap", daemon=True).start()
-            if os.environ.get("GREENCO_KNOWLEDGE_RESEARCH_WORKER_ENABLED", "").strip().lower() == "true":
-                try:
-                    import greenco_knowledge_research_worker
-                    _research_worker_state = greenco_knowledge_research_worker.start()
-                    print("GreenCo knowledge research worker: " + json.dumps(_research_worker_state), flush=True)
-                except Exception as _research_worker_error:
-                    print("GreenCo knowledge research worker failed to start: " + type(_research_worker_error).__name__, flush=True)
         if is_clone_deployment():
             if os.environ.get("GREENCO_CLONE_COORDINATOR_WORKER_ENABLED", "").strip().lower() == "true":
                 _COORDINATOR_WORKER_ENABLED.set()
