@@ -174,3 +174,8 @@ A source file or package existing in the repository is not proof that agents hav
 ## Resume check-in — 2026-12-08
 
 The active assignment remains the Clone-only completion of writing, language, communication, knowledge-library access, readable memory summaries, optional speech, and independent operating logs for all 11 Clone-owned agents. PR #162 contains staged source work; it is not deployed or fully accepted. The latest exact-head CI status observed at this check-in was pending for CodeQL, browser smoke, and regression workflows. Resume by refreshing those checks, reconciling PR #160, then resolving the Clone database-identity gate before any deployment. After authorized deployment, run live acceptance for all 11 agent logs, writing/language/library retrieval, readable memory summaries, and speech/typed fallback. Master remains suspended and out of scope. Do not delete or overwrite project history, operating logs, or this checkpoint. Status: IN PROGRESS; no completion claim.
+
+
+## Consolidated Clone integration update — 2026-12-09
+
+The communication roster now retains 11 specialist agents and adds four Clone-owned system components: Clone Control, System Maintenance, Knowledge Research Worker, and Coordinator Worker. All 15 writing-capable identities are included in the shared language service and per-component tester definitions. The 11-specialist count in the historical sections above refers to the specialist-agent set, not the total system-component/tester count. Runtime delivery, passing 15-agent/system-component tests, durable Matrix indexing, and live acknowledgements remain unverified until the Clone-only database boundary and deployment gates are cleared.
