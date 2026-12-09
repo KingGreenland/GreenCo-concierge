@@ -1,6 +1,6 @@
 # Clone Standing Operating Instructions
 
-**Version:** `clone-standing-instructions:v3`  
+**Version:** `clone-standing-instructions:v4`  
 **Owner:** GreenCo Clone Concierge  
 **Scope:** `greenco-concierge-evolution-test` only  
 **Status:** Source-defined; live worker activation remains gated.
@@ -42,7 +42,7 @@ The live Clone dispatcher may route only to a registered domain adapter whose ac
 
 ## Cross-trained helper execution
 
-When the live-roster planner selects helpers, create a distinct approval-gated `support` work order for each helper. Each support order must identify the actual Clone AI ID and the specific uncovered capabilities it contributes. The lead work order depends on the helper orders and cannot be claimed until those support orders are completed. The helper adapter performs a bounded role-specific knowledge draw and structured reasoning review, returns a compact evidence report, and never grants authority or executes arbitrary domain actions. The lead receives completed helper evidence before its adapter runs. A missing reference source is reported as partial support, not represented as a successful knowledge retrieval.
+When the live-roster planner selects helpers, create a distinct internal `support` work order for each helper. These bounded reference/reasoning subtasks may run without separate approval because they do not write source, spend money, contact external services or perform protected actions. The accountable lead work order remains owner-approval-gated. Each support order must identify the actual Clone AI ID and the specific uncovered capabilities it contributes. The lead work order depends on the helper orders and cannot be claimed until those support orders are completed. The helper adapter performs a bounded role-specific knowledge draw and structured reasoning review, returns a compact evidence report, and never grants authority or executes arbitrary domain actions. The lead receives completed helper evidence before its adapter runs. A missing reference source is reported as partial support, not represented as a successful knowledge retrieval.
 
 At claim time, the queue must require a fresh specialist heartbeat, Clone scope, declared adapter capabilities, no conflicting active assignment and completed same-scope dependencies.
 
