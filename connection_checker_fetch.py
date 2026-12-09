@@ -12,6 +12,14 @@ ALLOWED_TYPES={"text/plain","text/html","text/csv","application/pdf","applicatio
 
 class FetchError(ValueError): pass
 
+
+def clamd_scanner(data: bytes) -> bool:
+    """Return True only when the configured ClamAV daemon explicitly reports clean."""
+    if not isinstance(data, bytes) or not data:
+        raise FetchError("invalid_scan_payload")
+    import artifact_security
+    return artifact_security.scan_with_clamd(data) == "clean"
+
 def _resolve_public(host,port):
  try: rows=socket.getaddrinfo(host,port,type=socket.SOCK_STREAM)
  except OSError as e: raise FetchError("dns_resolution_failed") from e
