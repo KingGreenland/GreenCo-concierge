@@ -84,9 +84,12 @@ class DatabaseAccessGateTests(unittest.TestCase):
             self.assertFalse(database.database_identity_matches(FakeConnection()))
 
     def test_normal_connection_refuses_master_database_even_with_clone_flags(self):
+        class Cursor:
+            def fetchone(self):
+                return {"database_name": "master_database"}
         class FakeConnection:
             def execute(self, sql):
-                return {"database_name": "master_database"}
+                return Cursor()
         with patch.dict(os.environ, {
             "RENDER_SERVICE_ID": database.CLONE_SERVICE_ID,
             "GREENCO_CLONE_DB_ISOLATED": "true",
