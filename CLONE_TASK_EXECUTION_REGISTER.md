@@ -471,3 +471,39 @@ This is intentionally a hard stop: the resource name alone does not prove the da
 - No host capability probe could be run because no approved Clone-owned host execution interface is available here. Whether the current host supports namespaces/seccomp/cgroups/AppArmor/virtualization remains unknown; do not assume it does.
 - Generated-program execution remains blocked; the 100-case campaign remains 0/100 executed. No sandbox, Render resource, database/Matrix write, network access, spend, deployment, gate change, or Master/main change occurred.
 - Next: obtain a read-only, owner-authorized capability report for a Clone-owned runtime host; if it cannot prove hardened isolation without privileged or gate changes, stop and request an explicitly approved dedicated isolated runtime. Build deterministic campaign/evidence harness in parallel, without counting harness tests as program-execution passes.
+
+
+## 2026-12-09 — owner instruction and verification correction (no Render)
+
+**Owner instruction:** Do not use Render for any further development, execution, testing, deployment, diagnostics, or infrastructure operations. Continue Clone-only source work through the repository and non-Render verification paths. Do not touch Master/main or public services.
+
+### Verified repository/CI evidence
+
+- Canonical Clone branch: `fix/librarian-retrieval-observability-and-gap-gating`.
+- Commit `1a2b62066ef6b1c87ba01604491549d7e7cf72be`: GitHub component auto-connect workflow completed successfully; GitHub security/regression workflow completed successfully. The regression job log reports **1,591 tests run, OK, 39 skipped**.
+- PR #167 head `030c5a494c954cc3d22728133fcdaefb70bb7d99`: Conversation AI, disposable PostgreSQL acceptance (both jobs), CodeQL, and security/regression workflows all completed successfully. The regression job log reports **1,525 tests run, OK, 37 skipped**.
+- These are GitHub-hosted CI results only. They do not prove live Clone runtime behavior, a running worker, Matrix database isolation, or arbitrary generated-program execution.
+
+### Program creation/evolution status correction
+
+- PR #167 contains a deterministic Work Order Manager example with v1.0.0/v1.1.0 artifacts, SQLite migration tests, version-manifest checks, and program planning/generation foundations.
+- PR #167 is still a draft and is not merged into the canonical Clone branch.
+- The PR's lifecycle engine and sandbox adapter still depend on `sandbox_runner.py`, which invokes Render Sandboxes. **That execution path is disallowed by the owner's no-Render instruction and must not be invoked, merged as an operational execution solution, or counted as completion.**
+- The existing Program Creation AI still explicitly returns `source_written=false`, `execution_enabled=false`, and `deployment_enabled=false` for generated source. Its default planning path is not a completed program factory.
+- The 100-case end-to-end qualification campaign remains **0/100 executed**. Passing unit/regression suites do not count as generated-program execution/repair cases.
+- A safe non-Render, Clone-owned execution boundary is still missing. Do not replace it with an ordinary subprocess, unverified container, or this ChatGPT execution environment. Require independently evidenced isolation, no network/secrets, bounded CPU/memory/processes/output/time, cancellation, cleanup, immutable artifacts, and independent test oracles.
+
+### System Monitor status correction
+
+- `greenco_system_monitor.py` is source present, not a completed operational monitor.
+- Current source measures the current process, PostgreSQL connection/queue metrics, and optional explicitly configured TCP targets. Startup is gated by Render-specific service identity and database readiness.
+- Its current tests cover only three network-probe configuration cases. They do not verify complete agent/service monitoring, alert delivery, recovery actions, restart-safe singleton scheduling, or end-to-end operational reporting.
+- No Render-based startup, database, or runtime test is authorized. System Monitor remains **OPEN / INCOMPLETE** until a non-Render Clone runtime integration and full acceptance evidence exist.
+
+### Roster and task register integrity
+
+- The source register defines **13 independent tester profiles**: 12 service-level profiles plus the knowledge-research-worker profile. Do not reduce this to 12 or conflate tester count with independently running worker count.
+- The ordered register currently contains CLONE-TASK-000 through CLONE-TASK-023. Tasks marked SOURCE INTEGRATED, AUDIT RECORDED, or IMPLEMENTED IN SOURCE remain open wherever their acceptance criteria require live runtime evidence.
+- CLONE-TASK-010 is no longer blocked solely by the absence of a completed GitHub regression run for commit `1a2b62066ef6b1c87ba01604491549d7e7cf72be`; that commit's CI passed as recorded above. The broader acceptance task remains OPEN because the exact candidate, browser/security/runtime, database isolation, and Clone operational evidence are not all satisfied.
+- CLONE-TASK-013 source-level tester-count reconciliation is recorded, but execution against the deployed Clone revision remains unverified.
+- No source deployment, database write, Matrix ingestion, queue activation, service setting change, spending, or Master operation was performed in this checkpoint.
