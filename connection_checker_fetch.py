@@ -86,7 +86,7 @@ def fetch_to_quarantine(session_id,transfer_id,actor):
        (quarantine_id,session_id,transfer_id,requested_url,final_url,content_type,byte_count,sha256,content,review_status)
        VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,'pending')""",
        (qid,session_id,transfer_id,item["url"],current,mime,len(body),digest,body))
-    store.update_transfer(session_id,transfer_id,actor,"complete",content=body,registration_ref="quarantine:"+str(qid))
+    store.update_transfer(session_id,transfer_id,actor,"quarantine",content=body,quarantine_ref="quarantine:"+str(qid))
     return {"quarantine_id":str(qid),"transfer_id":str(transfer_id),"status":"quarantined_pending_review",
             "sha256":digest,"bytes":len(body),"content_type":mime,"final_url":current}
    finally: conn.close()
