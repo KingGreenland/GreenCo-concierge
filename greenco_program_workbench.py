@@ -67,7 +67,7 @@ def _root(repository_root=None) -> Path:
 def _normalize_path(relative_path: str) -> str:
     if not isinstance(relative_path, str) or not relative_path or len(relative_path) > 240:
         raise WorkbenchError("A bounded relative source path is required.")
-    if "\x00" in relative_path or "\\" in relative_path:
+    if "\x00" in relative_path or "\\" in relative_path or re.match(r"^[A-Za-z]:", relative_path):
         raise WorkbenchError("Source paths must use normalized POSIX separators.")
     path = Path(relative_path)
     parts = relative_path.split("/")
@@ -242,7 +242,13 @@ def review_project(agent_id: str, files: list[dict[str, Any]], *,
             raise WorkbenchError("Duplicate source paths are not allowed.")
         seen.add(path)
         source = item.get("source")
-        if not isinstance(source, str) or len(source.encode("utf-8")) > MAX_FILE_BYTES:
+        if not isinstance(source, str):
+            raise WorkbenchError("Each source file must be UTF-8 text within the 256 KB limit.")
+        try:
+            source_size = len(source.encode("utf-8"))
+        except UnicodeEncodeError:
+            raise WorkbenchError("Each source file must contain valid UTF-8 text.") from None
+        if source_size > MAX_FILE_BYTES:
             raise WorkbenchError("Each source file must be UTF-8 text within the 256 KB limit.")
         safe_files.append({"path": path, "source": source, "language": item.get("language")})
     import fix_coding_ai
