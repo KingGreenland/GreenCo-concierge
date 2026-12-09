@@ -36,6 +36,10 @@ Only the following startup seed is currently approved:
 
 No other prose task is converted to executable work automatically. A task must first be mapped to a registered adapter operation, bounded input schema, idempotency key, explicit approval requirement and acceptance test.
 
+## Specialist adapter registry
+
+The live Clone dispatcher may route only to a registered domain adapter whose accountable lead identity matches the specialist selected from the live Clone roster. Current local adapter domains are software, program_creation, creator, video, knowledge, research, engineering and operations. Each accepts only its explicit operation allowlist. A mismatch, unsupported operation, stale agent heartbeat or active assignment blocks enqueue or claim.
+
 ## Actions that remain approval-gated
 
 - Source edits, file deletion, database schema/data destruction, external ingestion, connector/account access, spending, model-provider usage, credentials, production deployment, public release, physical/industrial writes and any action affecting the Master system.
@@ -48,3 +52,8 @@ A task closes only after implementation, automated tests, runtime verification a
 ## Change control
 
 Update the version when the allowlist, worker conditions or authority boundaries change. Preserve the prior version and record the change in the Clone task register. Never edit Master or production as part of Clone development.
+
+
+## Startup source-manifest verification
+
+Before seeding the approved register task, the seeder reads this instructions file and the task execution register from the application source tree. It verifies the exact instructions version, the presence of the approved register task ID and the approved operation name. Missing or mismatched files block seeding.
