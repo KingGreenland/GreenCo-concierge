@@ -43,9 +43,13 @@ def resolve_agent_id(domain: str, requested_ai_id: str | None = None) -> str:
     from greenco_ai_knowledge_draw_points import AGENT_DRAW_POINTS
 
     if requested_ai_id:
-        if requested_ai_id not in AGENT_DRAW_POINTS:
+        candidate = requested_ai_id
+        if (os.environ.get("RENDER_SERVICE_ID", "").strip() == "srv-dc9j8jou01pc73a9sa10"
+                and candidate.endswith("-clone")):
+            candidate = candidate[:-6]
+        if candidate not in AGENT_DRAW_POINTS:
             raise KnowledgeClientError("No knowledge draw point is registered for this AI.")
-        return requested_ai_id
+        return candidate
     candidate = DOMAIN_AGENT_DEFAULTS.get(domain, "greenco-concierge-evolution-test")
     if candidate not in AGENT_DRAW_POINTS:
         return "greenco-concierge-evolution-test"
