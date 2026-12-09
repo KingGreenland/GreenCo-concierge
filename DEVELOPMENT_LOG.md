@@ -1459,3 +1459,8 @@ Preserved all 153 GitHub PR descriptions with exact head/base refs and SHAs, sta
 Priority changed-file review records #139 as a 218-file broad integration diff based on historical `feature/concierge-evolution-coordinator`; #142→#143→#145→#146 as an internal-testing/tester/Librarian/logging dependency chain with #143/#146 closed-unmerged; #147/#148 command gateway closed-unmerged; #150 English volume, #151 source maintenance, #154 MCP bridge, #160 tester isolation, #162/#163/#164 Matrix/language/ledger and #168 test coverage all remain unmerged and based on older Clone revisions. #166 targets main and is not a safe integration path. Full crosswalk and task mapping are recorded in CLONE_TASK_EXECUTION_REGISTER.md.
 
 No PR was merged, rebased, retargeted or closed. CLONE-TASK-025 remains in progress pending full content/review/CI mapping for remaining PRs and exact task acceptance evidence.
+
+
+## 2026-12-09 — refreshed branch heads, tags and releases
+
+Re-enumerated 160 branch refs after reconciliation commits and saved a refreshed inventory at `docs/CLONE_BRANCH_HEAD_INVENTORY_2026-12-09_LATEST.md` (commit `e8468f9e663ceb049a6afe2fbaab7ff015324b01`), read-back verified. GitHub releases endpoint returned zero releases; `refs/tags/` returned no tags. Branches named backup are not proven full repository backups and have no restore evidence. Historical ancestry comparisons remain tied to the exact starting SHA recorded in their report. Task 025/042 remain open; no branch rewrite, merge, restore or deployment.
