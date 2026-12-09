@@ -1205,3 +1205,11 @@ The owner has asked that the three separately started projects be tracked as **I
 - Added the optional `matrix_check=None` parameter and a regression test for the real default-import path, while preserving injected fake-checker tests for deterministic cases.
 - The worker remains disabled. This is a source correction only; no queue was claimed and no Render worker was started.
 - Exact commits: `922ba541676bcd00e3466590f7021134135727c8` and `95786e290b105fc6c06c492e8f91152b5ef71261`. CI has not completed, so this fix is not yet verified by execution.
+
+
+## 2026-12-09 — Make Matrix connection checker genuinely read-only
+
+- Changed `greenco_knowledge_matrix.matrix_connection_check()` to use `database.read_only_connection()` rather than the normal application connection. The check is now enforced by a PostgreSQL read-only session, in addition to its SELECT-only query.
+- Added a unit test asserting the checker uses the read-only context and never opens the writable connection path.
+- Updated the portable manifest to document that this protected diagnostic requires `GREENCO_CLONE_INTERNAL_TEST_OWNER_APPROVED=true` and the exact expected database name.
+- This can make readiness report blocked until the owner-approved read-only diagnostic flag and Clone database identity are correctly configured. No Render settings were changed.
