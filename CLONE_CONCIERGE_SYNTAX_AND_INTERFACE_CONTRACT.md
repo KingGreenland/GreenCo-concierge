@@ -254,3 +254,55 @@ Use `INVENTORIED`, `DESIGNED`, `IMPLEMENTED`, `TESTED`, `RUNTIME-VERIFIED`, `BLO
 - Maintain positive, negative, malformed-input, authorization, cross-scope and rollback tests for every schema change.
 - Keep examples synthetic; never use live customer secrets or real device credentials in fixtures.
 - A new operation requires an adapter, allowlist entry, owner approval policy, tests, logs and rollback before it can be used.
+
+## 10. Program workbench contracts
+
+Every in-repository Clone agent receives a separate test/workbench facade. Agent identity is attribution, not elevated authorization. The workbench is pinned to the Clone repository root and exposes bounded source inventory, allowlisted UTF-8 source reads, deterministic static project review, and hash-pinned unified diff proposals.
+
+Source inventory entries use:
+```json
+{
+  "schema_version": "greenco.program-source-inventory.v1",
+  "requester": "greenco-program-creation-ai",
+  "scope": "clone_repository_only",
+  "files": [
+    {
+      "path": "app.py",
+      "size_bytes": 1200,
+      "sha256": "sha256-of-current-source",
+      "language": "python"
+    }
+  ],
+  "access": "read_only",
+  "repository_mutated": false
+}
+```
+
+A source-change proposal is not an edit:
+```json
+{
+  "schema_version": "greenco.program-change-proposal.v1",
+  "proposal_id": "uuid",
+  "requested_by_agent": "greenco-fix-coding-ai",
+  "files": [
+    {
+      "path": "src/example.py",
+      "operation": "update",
+      "base_sha256": "sha256-of-current-source",
+      "proposed_sha256": "sha256-of-proposed-source"
+    }
+  ],
+  "unified_diff": "reviewable patch text",
+  "status": "proposal_only",
+  "requires_owner_review": true,
+  "requires_tests_before_acceptance": true,
+  "repository_mutated": false,
+  "committed": false,
+  "executed": false,
+  "deployed": false
+}
+```
+
+Existing-file proposals must supply the exact current SHA-256; a mismatch is rejected as stale. New files may only be proposed inside an existing, non-symlinked directory. Paths must be normalized relative paths and must use allowlisted file types. The workbench excludes secrets, credential files, hidden/private/generated directories, symlinks and unsupported file types. Current limits: 500 inventory entries, 4 MB inventory budget, 256 KB per file, 20 files per proposal, 1 MB proposed source aggregate, and 300 KB generated diff.
+
+The workbench does not commit changes or execute code. A separate future repository adapter must create a protected feature branch and pull request, retain the base SHA and proposal evidence, and require owner approval before merge. The separate sandbox runner must be explicitly configured and approved for each execution. Deployment remains a distinct owner-controlled release gate.
