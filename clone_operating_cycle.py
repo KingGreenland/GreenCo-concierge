@@ -7,12 +7,12 @@ from __future__ import annotations
 
 from pathlib import Path
 
-SEED_VERSION = "clone-operating-cycle:v2"
-OPERATING_INSTRUCTIONS_VERSION = "clone-standing-instructions:v1"
+SEED_VERSION = "clone-operating-cycle:v3"
+OPERATING_INSTRUCTIONS_VERSION = "clone-standing-instructions:v2"
 REGISTER_TASK_ID = "CLONE-TASK-020"
 CLONE_SCOPE = "clone"
 CLONE_SERVICE_ID = "srv-dc9j8jou01pc73a9sa10"
-SEED_IDEMPOTENCY_KEY = SEED_VERSION + ":" + REGISTER_TASK_ID + ":librarian-local-library-index"
+SEED_IDEMPOTENCY_KEY = SEED_VERSION + ":" + OPERATING_INSTRUCTIONS_VERSION + ":" + REGISTER_TASK_ID + ":librarian-local-library-index"
 
 SAFE_SEED = {
     "source": "clone_operating_cycle",
