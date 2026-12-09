@@ -24,11 +24,12 @@ class CloneInterfaceClientTests(unittest.TestCase):
             "GREENCO_CLONE_INTERNAL_MODE": "true",
             "GREENCO_CLONE_ID": "greenco-concierge-evolution-test",
             "GREENCO_CLONE_PUBLIC_HOST": "brain.example.org",
+            "GREENCO_CLONE_PUBLIC_URL": "https://brain.example.org",
             "GREENCO_CLONE_SERVICE_ID": "greenco-concierge-evolution-test",
             "GREENCO_CLONE_INTERFACE_TOKEN": "test-token",
             "RENDER_SERVICE_ID": "",
         }, clear=True):
-            client = client_module.CloneConciergeClient(base_url="https://brain.example.org")
+            client = client_module.CloneConciergeClient()
         self.assertEqual(client.expected_host, "brain.example.org")
         self.assertEqual(client.expected_service_id, "greenco-concierge-evolution-test")
 
