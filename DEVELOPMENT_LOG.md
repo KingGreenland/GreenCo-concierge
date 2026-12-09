@@ -1314,3 +1314,11 @@ The owner has asked that the three separately started projects be tracked as **I
 - Recorded PR #164's isolation flag false and no-deployment/no-migration state, plus overlap with PRs #162/#163; no merge or deployment was attempted.
 - Corrected the Internet-gate interpretation in the register: the owner instruction is open for approved Clone testing, then close after testing. No activation occurred because database isolation, canonical integration of PR #140 and malware-scanner acceptance remain unmet. Resuming the Render service is not equivalent to opening the application-level gate.
 - **CLONE-TASK-025 remains IN PROGRESS.** The personal-context retrieval provides summarized conversation evidence, not a complete conversation export; full seven-day enumeration, all-97-branch inventory, and per-task canonical SHA/CI/runtime/rollback reconciliation remain open. No task or phase was falsely closed.
+
+
+## 2026-12-09 — repository branch-count discrepancy
+
+- Enumerated the repository branch names through the GitHub branch-search pagination: 100 names on the first page and 57 on the second; the third page was empty. Total returned: **157 branch names**.
+- The prior CLONE-TASK-042 request and register row stated 97 branches. Updated the acceptance target to reconcile all 157 currently returned names against the original 97-branch request.
+- Exact branch-head SHAs, ancestry, tags, PR/issue relationships, mirrored refs and integrity checks have not yet been captured. CLONE-TASK-042 remains OPEN; no branch was changed, deleted, merged or mirrored in this pass.
+- This is a material discovery for CLONE-TASK-025. The branch-name enumeration is complete for the search result set, but the full branch/SHA inventory and seven-day audit remain incomplete.
