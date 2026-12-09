@@ -325,5 +325,25 @@ class ComponentEvolutionReviewTests(unittest.TestCase):
         self.assertEqual(result["research"]["missing_controls"], list(CONTROL_DOMAINS))
 
 
+    def test_librarian_queue_requires_a_durable_request_receipt(self):
+        from component_evolution_review import queue_librarian_research
+        for receipt in ({}, {"status": "queued"}, {"work_order_id": "order-1", "status": "failed"}):
+            with self.subTest(receipt=receipt):
+                with self.assertRaises(EvolutionReviewError):
+                    queue_librarian_research(
+                        self.profile, lambda **kwargs: receipt,
+                    )
+
+    def test_librarian_queue_accepts_request_id_receipt(self):
+        from component_evolution_review import queue_librarian_research
+        result = queue_librarian_research(
+            self.profile,
+            lambda **kwargs: {"request_id": "request-7", "status": "accepted"},
+        )
+        self.assertEqual(result["librarian_request"]["request_id"], "request-7")
+        self.assertFalse(result["search_performed"])
+        self.assertFalse(result["evidence_verified"])
+
+
 if __name__ == "__main__":
     unittest.main()
