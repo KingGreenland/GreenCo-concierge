@@ -80,3 +80,25 @@ Agents should demonstrate that they can:
 ## Knowledge integrity
 
 This is original GreenCo-authored material. It is not a complete dictionary or authoritative grammar reference. External definitions and usage claims require provenance and rights review. Do not copy proprietary dictionary entries wholesale.
+
+## 9. Language identification and translation workflow
+
+Use a confidence-aware process rather than guessing:
+1. Preserve the original passage and detect the script.
+2. Estimate likely language(s), locale, and code-switching; state uncertainty.
+3. Build a short glossary for technical terms, names, and recurring phrases.
+4. Translate for meaning and intent, not word order alone.
+5. Preserve negation, quantities, dates, units, names, identifiers, URLs, and formatting.
+6. Distinguish literal translation, natural translation, transliteration, and localization.
+7. Review idioms, slang, humor, politeness, and cultural references.
+8. Compare the result with the source and use back-translation only as a diagnostic, not proof of accuracy.
+9. Mark machine translation and retain the source text for review.
+10. Escalate legal, safety, financial, medical, and other consequential translations to qualified human review.
+
+Do not assume that a shared script means a shared language. Do not treat a low-confidence language guess as fact. If the target language or regional variety is missing, ask only when it changes the outcome.
+
+## 10. Dictionary and slang research
+
+For each externally researched word or expression, preserve source, rights status, date checked, region, register, and the specific sense being described. Keep historical dictionary evidence separate from current usage. Do not copy proprietary dictionary entries wholesale. When rights are uncertain, retain a link and write an original GreenCo summary.
+
+A slang entry must include context and a warning when it may be offensive, dated, ironic, or community-specific. Never infer a person's identity or background from their vocabulary. A slang expression must never override formal technical, legal, or safety language.
