@@ -56,6 +56,8 @@ def service_capabilities() -> dict:
             "allowlisted_program_source_read",
             "static_project_review",
             "hash_pinned_change_proposals",
+            "owner_approval_gated_durable_program_proposal_submission",
+            "qualification_campaign_preflight",
             "portable_bundle_integrity_verification",
             "agent_knowledge_retrieval",
             "agent_knowledge_pending_review_proposals",
@@ -81,7 +83,8 @@ def service_capabilities() -> dict:
         "network_accessed": False,
         "database_accessed": False,
         "operational_log": __import__("greenco_operational_log").operational_log_status(),
-        "program_workbench": "read_and_propose_only",
+        "program_workbench": "read_review_and_owner_approval_gated_proposal_only",
+        "durable_proposal_persistence": "clone_database_write_gate_required",
     }
 
 
