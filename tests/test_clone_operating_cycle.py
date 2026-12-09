@@ -1,10 +1,31 @@
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import Mock
 
 import clone_operating_cycle as cycle
 
 
 class CloneOperatingCycleTests(unittest.TestCase):
+    def test_source_manifest_checks_standing_instructions_and_register_task(self):
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "CLONE_STANDING_OPERATING_INSTRUCTIONS.md").write_text(
+                cycle.OPERATING_INSTRUCTIONS_VERSION + " index_local_library", encoding="utf-8"
+            )
+            (root / "CLONE_TASK_EXECUTION_REGISTER.md").write_text(
+                cycle.REGISTER_TASK_ID, encoding="utf-8"
+            )
+            manifest = cycle.verify_source_manifest(root=root)
+            self.assertTrue(manifest["verified"])
+            self.assertEqual(manifest["register_task_id"], cycle.REGISTER_TASK_ID)
+
+            (root / "CLONE_STANDING_OPERATING_INSTRUCTIONS.md").write_text(
+                "wrong version", encoding="utf-8"
+            )
+            with self.assertRaisesRegex(RuntimeError, "standing_instructions_version_mismatch"):
+                cycle.verify_source_manifest(root=root)
+
     def test_refuses_non_clone_scope_without_enqueue(self):
         enqueue = Mock()
         result = cycle.seed_approved_operating_cycle(enqueue=enqueue, service_scope="master")
@@ -21,6 +42,7 @@ class CloneOperatingCycleTests(unittest.TestCase):
         self.assertEqual(kwargs["payload"]["operation"], "index_local_library")
         self.assertEqual(kwargs["idempotency_key"], cycle.SEED_IDEMPOTENCY_KEY)
         self.assertEqual(kwargs["payload"]["register_task_id"], "CLONE-TASK-020")
+        self.assertTrue(result["source_manifest"]["verified"])
         self.assertEqual(
             kwargs["payload"]["operating_instructions_version"],
             cycle.OPERATING_INSTRUCTIONS_VERSION,
