@@ -288,5 +288,56 @@ class ProgramLifecycleEngineTests(unittest.TestCase):
         self.assertTrue(result["accepted"])
         self.assertEqual(result["run_id"], "run-123")
 
+
+    def test_evolver_upgrade_must_pass_static_validation_and_new_independent_review(self):
+        adapters = self.adapters()
+        generator, validator, reviewer, _, persist, calls = adapters
+        upgraded_files = {
+            "main.py": "def greeting():\\n    return 'hello upgraded'\\n",
+            "tests/test_main.py": "import unittest\\nclass TestUpgrade(unittest.TestCase):\\n    def test_smoke(self):\\n        self.assertTrue(True)\\n",
+        }
+        def evolver(packet):
+            calls["evolved"].append(packet)
+            return {
+                "completed": True, "accepted": True, "run_id": "evolver-upgrade-001",
+                "upgrade_applied": True, "files": upgraded_files,
+            }
+        result = run_program_lifecycle(
+            self.payload, generator=generator, validator=validator,
+            independent_reviewer=reviewer, evolver=evolver, persist_candidate=persist,
+        )
+        self.assertEqual(result["status"], "accepted_for_owner_release_review")
+        self.assertEqual(len(calls["validated"]), 2)
+        self.assertEqual(len(calls["reviewed"]), 2)
+        self.assertEqual(result["manifest"]["version"], "0.1.1")
+        self.assertEqual(result["files"], upgraded_files)
+        self.assertTrue(result["evolution_second_pass"]["upgrade_second_layer_verified"])
+        self.assertEqual(calls["persisted"][0]["files"], upgraded_files)
+
+    def test_evolver_upgrade_that_fails_retest_is_never_persisted_or_accepted(self):
+        adapters = self.adapters()
+        generator, _, reviewer, _, persist, calls = adapters
+        validations = iter([
+            {"passed": True, "evidence": ["initial tests passed"]},
+            {"passed": False, "evidence": [], "findings": [{"code": "UPGRADE_REGRESSION"}]},
+        ])
+        def validator(packet):
+            calls["validated"].append(packet)
+            return next(validations)
+        upgraded_files = {
+            "main.py": "def greeting():\\n    return 'changed'\\n",
+            "tests/test_main.py": "import unittest\\nclass TestUpgrade(unittest.TestCase):\\n    def test_smoke(self):\\n        self.assertTrue(True)\\n",
+        }
+        def evolver(packet):
+            return {"completed": True, "accepted": True, "run_id": "evolver-upgrade-002",
+                    "upgrade_applied": True, "files": upgraded_files}
+        result = run_program_lifecycle(
+            self.payload, generator=generator, validator=validator,
+            independent_reviewer=reviewer, evolver=evolver, persist_candidate=persist,
+        )
+        self.assertEqual(result["status"], "evolution_upgrade_validation_failed")
+        self.assertEqual(len(calls["validated"]), 2)
+        self.assertEqual(calls["persisted"], [])
+
 if __name__ == "__main__":
     unittest.main()
