@@ -8,7 +8,8 @@ class InternalTestDatabaseTests(unittest.TestCase):
     def test_database_read_only_connection_sets_session_read_only(self):
         import database
         connection_context = MagicMock()
-        connection_context.__enter__.return_value = Mock()
+        connection_context.__enter__.return_value = MagicMock()
+        connection_context.__enter__.return_value.transaction.return_value = MagicMock()
         connection_context.__enter__.return_value.execute.return_value.fetchone.return_value = {"database_name": "greenco_clone_matrix"}
         with (
             patch.dict("os.environ", {"DATABASE_URL": "postgresql://user:pass@configured/greenco_clone_matrix", "RENDER_SERVICE_ID": database.CLONE_SERVICE_ID, "GREENCO_CLONE_INTERNAL_TEST_OWNER_APPROVED": "true", "GREENCO_CLONE_DATABASE_NAME": "greenco_clone_matrix", "GREENCO_CLONE_DATABASE_HOST": "configured"}),
