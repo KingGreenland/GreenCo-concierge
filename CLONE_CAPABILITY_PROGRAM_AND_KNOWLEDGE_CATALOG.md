@@ -197,3 +197,18 @@ Every program must declare a stable ID/name/version/owner; purpose and non-capab
 Catalog implementation is complete only when the program inventory is reconciled; every Clone agent has a verified role map; required volumes exist with provenance; shared interfaces and permissions pass tests; every program has owner/logs/health/tests/docs/rollback; agents pass common and specialist evaluations; Concierge completes a bounded initiative end-to-end; and all evidence, failures, gaps and rollback checkpoints are recorded.
 
 **Current status:** This document defines the catalog and build method. It does not claim that programs, knowledge volumes, training or runtime connections are already implemented.
+
+
+## 11. Cross-trained specialists and collaborative work
+
+Every active Clone agent has a primary specialty plus registered support capabilities and shared foundations. Specialization determines the preferred lead; cross-training determines who can contribute as a helper or qualified fallback. The static role map and deterministic planner are implemented in greenco_agent_cross_training.py.
+
+The planner:
+- selects one accountable lead, preferring an available primary specialist;
+- adds only helpers who cover capabilities still missing;
+- considers idle/ready agents and rejects busy, offline, degraded, unknown, Master, and legacy identities;
+- protects active assignments and reports duplicate roster entries;
+- reports uncovered skills rather than claiming unsupported expertise;
+- never executes work or grants authority.
+
+This planner is advisory until connected to the Clone's authoritative PostgreSQL work-order dispatch and live agent availability/heartbeat data. Queue idempotency, atomic claims, leases, dependencies, approval gates, and adapter capability checks remain mandatory. Each agent's curriculum should expand adjacent support skills while retaining specialist depth. A capability should be marked demonstrated only after evidence-linked evaluation, not merely because a knowledge volume was read.
