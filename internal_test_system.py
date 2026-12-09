@@ -254,7 +254,8 @@ def audit_import_time_side_effects(root):
 
 
 def build_system_assessment(root):
-    inventory = assess_local_inventory(root)
+    base = Path(root).resolve()
+    inventory = assess_local_inventory(base)
     source_inventory = discover_source_inventory(root)
     unclassified = [row["path"] for row in source_inventory if not row["mapped_to_test_domain"]]
     import_time_findings = audit_import_time_side_effects(root)
