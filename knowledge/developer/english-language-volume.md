@@ -2,7 +2,7 @@
 Version: 1.0.0
 Status: original internal reference; draft for Matrix ingestion and specialist review
 Language: English (en)
-Authority: reference_only
+authority: reference_only
 Rights: original GreenCo-authored material; external dictionary text is not reproduced
 Scope: grammar, vocabulary, syntax, meaning, writing, speech, comprehension, and translation practice
 
