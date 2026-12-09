@@ -202,8 +202,9 @@ def _index_local_library_document(path: Path, content: str) -> dict:
 
 
 def _expected_library_volume_paths(knowledge_root: Path) -> list[Path]:
-    """Read the volume index and verify every listed authored volume exists."""
-    index_path = knowledge_root / "KNOWLEDGE_LIBRARY_VOLUME_INDEX.md"
+    """Read the volume index and verify every listed path stays inside the Clone library."""
+    root = knowledge_root.resolve()
+    index_path = root / "KNOWLEDGE_LIBRARY_VOLUME_INDEX.md"
     if not index_path.is_file():
         raise KnowledgeMatrixError("Knowledge volume index is missing.")
     index_text = index_path.read_text(encoding="utf-8")
@@ -211,13 +212,25 @@ def _expected_library_volume_paths(knowledge_root: Path) -> list[Path]:
                        index_text, flags=re.MULTILINE)
     if not names:
         raise KnowledgeMatrixError("Knowledge volume index contains no registered volumes.")
-    paths = [knowledge_root / name for name in names]
-    missing = [path.name for path in paths if not path.is_file()]
-    if missing:
-        raise KnowledgeMatrixError("Registered knowledge volumes are missing: " + ", ".join(missing[:10]))
+    paths = []
+    seen = set()
+    for name in names:
+        if not isinstance(name, str) or not name.strip():
+            raise KnowledgeMatrixError("Knowledge volume index contains an empty path.")
+        candidate = (root / name.strip()).resolve()
+        try:
+            candidate.relative_to(root)
+        except ValueError:
+            raise KnowledgeMatrixError("Registered knowledge volume escapes the Clone library.") from None
+        if candidate == index_path.resolve() or candidate.suffix.lower() not in {".md", ".txt", ".rst", ".yaml", ".yml", ".json"}:
+            raise KnowledgeMatrixError("Registered knowledge volume has an unsupported path.")
+        if candidate in seen:
+            raise KnowledgeMatrixError("Knowledge volume index contains a duplicate path.")
+        seen.add(candidate)
+        if not candidate.is_file():
+            raise KnowledgeMatrixError("Registered knowledge volume is missing: " + candidate.name)
+        paths.append(candidate)
     return paths
-
-
 def index_local_library():
     ensure_schema()
     run_id=str(uuid.uuid4())
