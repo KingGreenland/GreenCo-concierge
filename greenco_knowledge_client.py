@@ -19,7 +19,7 @@ DOMAIN_AGENT_DEFAULTS = {
     "engineering": "greenco-creator-agent",
     "manufacturing": "greenco-creator-agent",
     "video": "greenco-video-evolution-ai",
-    "knowledge": "greenco-librarian",
+    "knowledge": "greenco-filing-system-clone",
     "research": "greenco-reasoning-core",
     "legal": "greenco-reasoning-core",
     "investment": "greenco-reasoning-core",
