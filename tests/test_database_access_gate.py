@@ -73,6 +73,22 @@ class DatabaseAccessGateTests(unittest.TestCase):
         }, clear=True):
             self.assertFalse(database.database_identity_matches(FakeConnection()))
 
+    def test_normal_connection_refuses_master_database_even_with_clone_flags(self):
+        class FakeConnection:
+            def execute(self, sql):
+                return {"database_name": "master_database"}
+        with patch.dict(os.environ, {
+            "RENDER_SERVICE_ID": database.CLONE_SERVICE_ID,
+            "GREENCO_CLONE_DB_ISOLATED": "true",
+            "GREENCO_CLONE_DATABASE_NAME": "greenco_clone_matrix",
+        }, clear=True), patch.object(database, "database_url", return_value="postgresql://synthetic.invalid/db"), patch.object(
+            database.component_autoconnect, "database_connection",
+            return_value=nullcontext(FakeConnection()),
+        ):
+            with self.assertRaisesRegex(RuntimeError, "does not match"):
+                with database.connection():
+                    self.fail("mismatched database must never be yielded")
+
     def test_schema_initialization_is_deferred_until_clone_database_isolation(self):
         with patch.dict(os.environ, {
             "RENDER_SERVICE_ID": "srv-not-clone",
