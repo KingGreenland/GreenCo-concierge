@@ -781,6 +781,7 @@ class ConciergeHTTPTests(unittest.TestCase):
 
     def test_program_sandbox_execution_requires_explicit_user_approval(self):
         with (
+            patch.object(app, "is_clone_deployment", return_value=True),
             patch.object(Handler, "authorized", return_value=True),
             patch("app.rate_limited", return_value=False),
         ):
@@ -791,6 +792,20 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertEqual(status, 403)
         self.assertIn("Explicit user approval", json.loads(body)["error"])
 
+
+    def test_program_sandbox_execution_rejects_master_before_database_access(self):
+        with (
+            patch.object(app, "is_clone_deployment", return_value=False),
+            patch.object(Handler, "authorized", return_value=True),
+            patch.object(app.database, "initialize", side_effect=AssertionError("Master DB must not be touched")),
+        ):
+            status, _, body = self.post("/api/programs/artifacts/test", {
+                "artifact_id": "11111111-1111-4111-8111-111111111111",
+                "user_approved": True,
+            })
+        self.assertEqual(status, 404)
+        self.assertIn("Clone-only", json.loads(body)["error"])
+
     def test_sandbox_run_is_queued_for_async_execution_and_status_polling(self):
         artifact_id = "11111111-1111-4111-8111-111111111111"
         run_id = "22222222-2222-4222-8222-222222222222"
@@ -799,6 +814,7 @@ class ConciergeHTTPTests(unittest.TestCase):
             "language": "python", "source_text": "print('hello')\\n",
         }
         with (
+            patch.object(app, "is_clone_deployment", return_value=True),
             patch.object(Handler, "authorized", return_value=True),
             patch.object(Handler, "authenticated_email", return_value="owner@example.com"),
             patch.object(app.uuid, "uuid4", return_value=__import__("uuid").UUID(run_id)),
@@ -824,6 +840,7 @@ class ConciergeHTTPTests(unittest.TestCase):
         run_id = "22222222-2222-4222-8222-222222222222"
         requested = {"run_id": run_id, "owner_email": "owner@example.com", "status": "cancellation_requested"}
         with (
+            patch.object(app, "is_clone_deployment", return_value=True),
             patch.object(Handler, "authorized", return_value=True),
             patch.object(Handler, "authenticated_email", return_value="owner@example.com"),
             patch.object(app.database, "initialize"),
@@ -838,6 +855,7 @@ class ConciergeHTTPTests(unittest.TestCase):
         run_id = "22222222-2222-4222-8222-222222222222"
         run = {"run_id": run_id, "status": "passed", "sandbox_id": "sbx-test"}
         with (
+            patch.object(app, "is_clone_deployment", return_value=True),
             patch.object(Handler, "authorized", return_value=True),
             patch.object(Handler, "authenticated_email", return_value="owner@example.com"),
             patch.object(app.database, "initialize"),
