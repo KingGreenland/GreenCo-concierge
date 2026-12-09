@@ -226,6 +226,30 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertFalse(result["qualification_campaign"]["execution_authorized"])
         preflight.assert_called_once_with(app.ROOT)
 
+    def test_clone_site_acceptance_records_hash_bound_test_ledger_entry(self):
+        report = {
+            "accepted": True,
+            "state": "ready",
+            "summary": {"checks_run": 15, "passed": 15, "failed": 0},
+            "results": [{"check_id": "clone_identity", "status": "passed"}],
+            "safety": {"project_code_executed": False, "deployment_performed": False},
+        }
+        ledger = {"recorded": True, "durable": False, "persistence": "local_ephemeral_hash_chained"}
+        with (
+            patch.object(app, "is_clone_deployment", return_value=True),
+            patch("app._initialize_clone_agent_testers", return_value={"status": "initialized"}),
+            patch("app._register_clone_site_acceptance_checks"),
+            patch.object(app.CLONE_SITE_ACCEPTANCE_TESTER, "run", return_value=report),
+            patch.object(app.internal_test_result_ledger, "record_test_run", return_value=ledger) as record,
+            patch.object(app.operational_log, "record_event"),
+            patch.dict("os.environ", {"RENDER_SERVICE_ID": "srv-dc9j8jou01pc73a9sa10"}),
+        ):
+            result = app.run_clone_site_acceptance()
+        self.assertEqual(result["test_ledger"], ledger)
+        record.assert_called_once()
+        self.assertEqual(record.call_args.args[0], "site_acceptance")
+        self.assertEqual(record.call_args.kwargs["context"]["service_id"], "srv-dc9j8jou01pc73a9sa10")
+
     def test_site_acceptance_registers_qualification_campaign_gate(self):
         registered = []
         with (
