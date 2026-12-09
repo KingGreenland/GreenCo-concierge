@@ -97,12 +97,14 @@ def inspect_package(root: str | Path | None = None,
     identity = _clone_identity_status(env)
     required_keys = (
         "DATABASE_URL", "GREENCO_CLONE_INTERFACE_TOKEN", "GREENCO_MATRIX_OWNER",
-        "GREENCO_CLONE_MATRIX_ISOLATED", "GREENCO_INTERNAL_PROGRESS_LOG_PATH",
-        "GREENCO_CLONE_PUBLIC_HOST", "GREENCO_CLONE_ALLOWED_ORIGINS",
+        "GREENCO_CLONE_MATRIX_ISOLATED", "GREENCO_CLONE_DATABASE_NAME",
+        "GREENCO_INTERNAL_PROGRESS_LOG_PATH", "GREENCO_CLONE_PUBLIC_HOST",
+        "GREENCO_CLONE_ALLOWED_ORIGINS",
     )
     missing_keys = [key for key in required_keys if not str(env.get(key, "")).strip()]
     matrix_owner_ready = str(env.get("GREENCO_MATRIX_OWNER", "")).strip().lower() == "clone"
     database_isolation_declared = str(env.get("GREENCO_CLONE_MATRIX_ISOLATED", "")).strip().lower() == "true"
+    clone_database_name_configured = bool(str(env.get("GREENCO_CLONE_DATABASE_NAME", "")).strip())
     progress_path_configured = bool(str(env.get("GREENCO_INTERNAL_PROGRESS_LOG_PATH", "")).strip())
     storage_persistent_declared = str(env.get("GREENCO_STORAGE_PERSISTENT", "")).strip().lower() == "true"
     storage_restart_verified = str(env.get("GREENCO_STORAGE_PERSISTENCE_VERIFIED", "")).strip().lower() == "true"
@@ -128,6 +130,8 @@ def inspect_package(root: str | Path | None = None,
         blockers.append("GREENCO_MATRIX_OWNER must be set to clone before Matrix writes are enabled.")
     if not database_isolation_declared:
         blockers.append("GREENCO_CLONE_MATRIX_ISOLATED must be explicitly true before any Clone database access is enabled.")
+    if not clone_database_name_configured:
+        blockers.append("GREENCO_CLONE_DATABASE_NAME must identify the dedicated Clone database; each connection verifies current_database() before use.")
     if not progress_path_configured:
         blockers.append("A Clone-owned progress-ledger storage path has not been configured.")
     if not public_host_ready:
@@ -164,6 +168,7 @@ def inspect_package(root: str | Path | None = None,
             "missing_keys": missing_keys,
             "matrix_owner_ready": matrix_owner_ready,
             "database_isolation_declared": database_isolation_declared,
+            "clone_database_name_configured": clone_database_name_configured,
             "progress_path_configured": progress_path_configured,
             "storage_persistent_declared": storage_persistent_declared,
             "storage_restart_verified": storage_restart_verified,
