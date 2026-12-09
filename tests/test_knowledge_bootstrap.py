@@ -201,13 +201,14 @@ class KnowledgeBootstrapTests(unittest.TestCase):
         self.assertEqual(result["subject_retrieval_smoke"]["passed"], 21)
         self.assertEqual(result["volume_retrieval_smoke"]["total"], 22)
         self.assertEqual(result["volume_retrieval_smoke"]["passed"], 22)
-        from greenco_ai_knowledge_draw_points import AGENT_DRAW_POINTS
+        from greenco_ai_knowledge_draw_points import AGENT_DRAW_POINTS, draw_point_for
         from greenco_agent_tester import SERVICE_TESTER_PROFILES
         expected_agents = set(SERVICE_TESTER_PROFILES)
         self.assertEqual(len(expected_agents), 13)
         self.assertEqual(set(AGENT_DRAW_POINTS), expected_agents)
         valid_topics = {key for key, _title in matrix.TOPICS}
-        for ai_id, point in AGENT_DRAW_POINTS.items():
+        for ai_id in AGENT_DRAW_POINTS:
+            point = draw_point_for(ai_id)
             with self.subTest(ai_id=ai_id):
                 self.assertTrue(point["topics"])
                 self.assertIn("writing_communication", point["topics"])
