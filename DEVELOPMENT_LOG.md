@@ -1436,3 +1436,8 @@ CLONE-TASK-024 remains open because these are conversation summaries/excerpts, n
 Reconciled recovered Dec 6 conversation references with current GitHub PR metadata and changed-file lists. #121 (adaptive workspaces) is based on the historical founder-runtime-enforcement branch; #125 (Librarian/Matrix) and #126 (Find Me/emergency contract) both build on #121's head and overlap extensively; #127 (universal specialist logic/work tables/Find Me) builds on the historical `feature/concierge-evolution-coordinator` baseline. All four remain open drafts/unmerged and are not based on the current active Clone head. The source review now records the exact refs/SHAs, changed-file scope and dependencies in CLONE_TASK_EXECUTION_REGISTER.md. Do not merge wholesale; review/port only individually verified, non-duplicative components after current-source comparison.
 
 Live Matrix/database isolation, heartbeat, Find Me and emergency behavior remain unverified. Historical CI/CodeQL success is not runtime acceptance.
+
+
+## 2026-12-09 — historical PR exact-head check results
+
+Checked exact GitHub commit checks for PRs #121/#125/#126/#127. #121 has a failed member-acceptance job at the PostgreSQL coordinator work-order capability step; member acceptance scenarios were skipped. #125/#126/#127 had their listed CodeQL/test/member-acceptance or PostgreSQL/KJV checks passing. These are historical PR-head checks only and do not prove current Clone inclusion or live runtime acceptance. Record exact findings in CLONE_TASK_EXECUTION_REGISTER.md; no PR merged.
