@@ -990,3 +990,14 @@ Each task has one primary phase below. Cross-phase dependencies remain in the ta
 3. For every task row, verify canonical-branch source presence, exact-head CI/security results, runtime/deployment evidence, rollback point and owner approval gate. Keep "not checked" distinct from "failed" and "passed".
 4. Reconcile any newly discovered requirement into a unique task ID only if it is not already covered; preserve old task IDs and historical evidence.
 5. Close CLONE-TASK-024/025 only after the full source inventory and per-item evidence audit are complete; do not advance the build phase prematurely.
+
+
+### User-authored acceptance clarifications recovered from prior conversations
+
+These are refinements to existing task rows, not new task IDs:
+
+- **2026-12-05 — Conversation AI / reasoning core:** release only after complete testing, durable/versioned learning, knowledge-library grounding, unfamiliar and multi-step dialogue, inter-module communication, security, recovery and rollback. The reasoning core must explicitly represent plans, constraints/prohibitions, unknowns, risks and verification, and integrate into Concierge. Safeguards must not silently authorize actions. Map to CLONE-TASK-010, 017, 019, 037, 039 and 041.
+- **2026-12-07 — Clone target and promotion rule:** active target is the development Clone (user named greenco-concierge-evolution-test in that conversation); the old greenco-concierge Master remains suspended and must never receive Clone upgrades. Every upgrade must verify Clone target/branch, regression/database/integration/security tests, Clone behavior, commit and rollback reference; promotion requires explicit owner authorization. A task is not complete until its research handoff, required tests, corrected commit, approved deployment and live Clone runtime verification are confirmed. Map to CLONE-TASK-001, 010, 024, 025 and 027.
+- **2026-12-07 — sequencing save point:** validate the internal testing system before deployment or Matrix work; then verify agent interface, Evolver access, durable logs, Librarian/PostgreSQL/recovery/Matrix while preserving existing Matrix data and keeping Master suspended. Map to CLONE-TASK-001, 010, 013, 018, 020, 022, 026 and 037.
+
+The user-authored requirements above were recovered from summarized prior-conversation context, not full conversation exports. They are now preserved as acceptance constraints, but this does not close the exhaustive seven-day audit.
