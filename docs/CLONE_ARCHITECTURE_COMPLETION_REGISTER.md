@@ -143,3 +143,19 @@ This is a source/CI-verified increment, not an operational completion claim. Aut
 - No execution of generated or modified code until sandbox isolation is independently verified.
 - A CI pass does not prove live worker, Matrix, or runtime operation.
 - Every gate must be reported as passed, failed, blocked, or not run. A missing specialist or unavailable environment is a blocker, not a waiver.
+
+
+## Continuous concierge reliability and evolution model — 2026-12-09
+
+Established the governing two-tier product model and whole-concierge reliability charter in [docs/CONTINUOUS_CONCIERGE_RELIABILITY_AND_EVOLUTION_MODEL.md](CONTINUOUS_CONCIERGE_RELIABILITY_AND_EVOLUTION_MODEL.md).
+
+- Tier 1: customer product creation, specialist production, independent testing, repair, acceptance, packaging, and delivery.
+- Tier 2: separately authorized one-cycle paid customer Product Evolution, plus ongoing internal concierge evolution when customer commitments permit.
+- Whole-concierge inspection covers services, agents, APIs, queues, data/Matrix, knowledge, providers, security, customer workflows, UI, deployment, backup, monitoring, and documentation.
+- Critical incident policy includes immediate detection, evidence preservation, pre-authorized containment, known-good recovery, specialist repair, independent retest, and post-incident regression prevention.
+- Research baseline maps free/open-source candidates for observability, tests, browser checks, security/SBOM/license scanning, sandboxing, backup/recovery, and incident alerting. No tools were installed and no paid services enabled.
+- Current source tree snapshot: 508 tracked paths. Existing completion baseline reports 121 production Python files, 27 primary component registrations, 30 declared support dependencies, and 74 previously unclassified modules; counts must be reconciled against the current tree.
+- Repository issue inventory: 93 open issues. Titles have been inventoried and grouped in the model; full issue-body/acceptance-evidence audit remains open.
+- Initial source review confirms useful foundations in `greenco_system_monitor.py`, `internal_test_system.py`, `internal_test_simulator.py`, `internal_test_ledger.py`, `program_evolution_ai.py`, `evolution_governance.py`, `greenco_evolution_handoff.py`, and `concierge_evolution_coordinator.py`. Their source presence is not proof of live operation.
+- Status: **architecture/model baseline recorded; full module/issue audit, function-to-specialist map, reliability control plane, tool evaluation/installation, live runtime acceptance, alert delivery, repair automation, and restore/rollback drills remain open.**
+- No production/master changes, merge, deployment, public testing, Matrix writes, paid provider calls, or external spending occurred.
