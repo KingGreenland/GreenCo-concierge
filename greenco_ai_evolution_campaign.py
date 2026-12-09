@@ -1,4 +1,4 @@
-"""Bounded, resumable evolution campaign for every registered GreenCo AI.
+"""Bounded, resumable evolution campaign for registered Clone AIs only.
 
 This module schedules evidence-backed curriculum work. It does not mutate model
 weights, source code, permissions, deployments, or external systems.
@@ -221,6 +221,7 @@ def run_campaign_cycle(*, limit: int = MAX_AIS_PER_CYCLE) -> dict:
 
     import greenco_ai_registry
     import librarian_orchestrator
+    from greenco_agent_tester import SERVICE_TESTER_PROFILES
 
     registry = greenco_ai_registry.list_ais(limit=500)
     candidates = []
@@ -229,7 +230,7 @@ def run_campaign_cycle(*, limit: int = MAX_AIS_PER_CYCLE) -> dict:
         item = _status(row)
         if item["evolution_state"] in {"retired", "paused"}:
             continue
-        if item["ai_id"] in legacy_master_ids:
+        if item["ai_id"] in legacy_master_ids or item["ai_id"] not in SERVICE_TESTER_PROFILES:
             continue
         candidates.append(item)
 
