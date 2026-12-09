@@ -71,3 +71,23 @@ The authenticated Clone work-order intake endpoint routes requests containing `r
 - The live Clone registry must contain fresh find-me signals for the selected specialists.
 - A synthetic supported software or knowledge operation must be queued, approved by the owner, claimed by the Clone worker, completed by the registered domain adapter, and read back with the correct lead identity and evidence.
 - Helper participation remains advisory until distinct helper subtasks and their own evidence are implemented.
+
+
+## Registered specialist adapters expanded — 2026-12-09
+
+The Coordinator now has local, bounded adapters that match the accountable specialist identity for these domains:
+
+| Work-order domain | Accountable specialist | Registered operation examples | Boundary |
+|---|---|---|---|
+| `software` | Fix Coding AI | `diagnose_and_propose_repair` | Diagnosis and repair handoff only; no source edits or deployment |
+| `program_creation` | Program Creation AI | `create_program_plan` | Reviewable plan only; model source generation remains separately consent- and cost-gated |
+| `creator` | Creator Agent | `create_creator_plan`, `generate_openscad` | Planning and bounded starter geometry; no fabrication or physical writes |
+| `video` | Video Evolution AI | `create_video_plan` | Production plan only; rendering and publishing remain separate |
+| `knowledge` | Librarian | `index_local_library`, `completion_draw`, `research_candidate` | Clone-scoped approved library operations; no arbitrary external ingestion |
+| `research` | Reasoning Core | `analyze_request`, `assess_discrepancies` | Structured analysis and evidence triage |
+| `engineering` | Integration & Deployment AI | `validate_component_contracts`, `prepare_reproducible_release` | Metadata/evidence validation; no deployment |
+| `operations` | Clone Control | Existing approved advisory handoffs | Coordination evidence and owner review only |
+
+The live-roster planner refuses to queue a request when its selected lead does not match the specialist that owns the selected domain adapter. This prevents a coding worker from receiving a task attributed to Program Creation, or another mismatched specialist. The queue still records the actual Clone lead ID, applies per-AI concurrency protection and stores the bounded support-candidate plan.
+
+Only allow-listed operations are accepted. A generic arbitrary operation string is rejected before enqueue. The queue still requires owner approval for coordinated submissions.
