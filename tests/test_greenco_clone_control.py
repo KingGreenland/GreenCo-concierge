@@ -146,5 +146,45 @@ class CloneControlTests(unittest.TestCase):
             with self.subTest(method=method, path=path):
                 self.assertFalse(greenco_clone_control.coordination_route_allowed(method, path))
 
+
+    @patch("greenco_operational_log.record_event")
+    def test_clone_control_exposes_cross_trained_collaboration_without_dispatch(self, record_event):
+        result = greenco_clone_control.plan_specialist_collaboration(
+            required_capabilities=["code_diagnostics", "knowledge_curation"],
+            agent_states=[
+                {"ai_id": "greenco-fix-coding-ai", "state": "idle"},
+                {"ai_id": "greenco-librarian", "state": "idle"},
+            ],
+        )
+        self.assertEqual(result["status"], "planned")
+        self.assertEqual(result["lead_ai_id"], "greenco-fix-coding-ai")
+        self.assertEqual(result["helper_ai_ids"], ["greenco-librarian"])
+        self.assertEqual(result["service_scope"], "clone")
+        self.assertFalse(result["execution_performed"])
+        self.assertFalse(result["authority_granted"])
+        self.assertEqual(result["dispatch_status"], "advisory_only_until_live_queue_verification")
+        self.assertEqual(result["audit_log_status"], "recorded")
+        record_event.assert_called_once()
+
+    @patch("greenco_operational_log.record_event")
+    def test_clone_control_never_preempts_active_specialist(self, record_event):
+        result = greenco_clone_control.plan_specialist_collaboration(
+            required_capabilities=["code_diagnostics"],
+            agent_states=[
+                {"ai_id": "greenco-fix-coding-ai", "state": "idle"},
+                {"ai_id": "greenco-librarian", "state": "idle"},
+            ],
+            active_assignments=[
+                {"ai_id": "greenco-fix-coding-ai", "status": "processing"},
+            ],
+        )
+        self.assertNotEqual(result["lead_ai_id"], "greenco-fix-coding-ai")
+        self.assertTrue(any(
+            item["reason"] == "active_assignment_protected"
+            for item in result["rejected_agents"]
+        ))
+        record_event.assert_called_once()
+
+
 if __name__ == "__main__":
     unittest.main()
