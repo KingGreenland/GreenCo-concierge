@@ -1155,3 +1155,15 @@ The owner has asked that the three separately started projects be tracked as **I
 - Exact commit containing these changes: `9ce91619689cee181db0222c6f6dacf471176ae0` (the implementation was committed immediately before the test commit).
 - GitHub Actions detected the test commit: regression workflow run `48221285214` is pending with no job record yet; component auto-connect run `48221285262` is queued. No test result is available; tests are not claimed to pass.
 - Runtime ingestion remains disabled pending verified Clone database identity and owner authorization. This change does not open the Matrix write gate or change any database contents.
+
+
+## 2026-12-09 — Repair the knowledge-volume ingestion manifest
+
+- The audit found a substantive pre-existing defect: the knowledge index listed 20 volumes by basename, but the loader looked for them directly under `knowledge/` while the authored files live under `knowledge/developer/`. The index also listed 11 files that did not exist, which would make ingestion report missing volumes and leave the intended curriculum incomplete.
+- Corrected `_expected_library_volume_paths` to resolve indexed basenames inside the developer library, permit explicitly rooted `developer/...` paths, reject absolute/drive paths, reject path traversal outside the knowledge root, reject unsupported file types and duplicates, and fail on missing files.
+- Authored the 11 missing engineering curriculum volumes: programming languages/software architecture; web application/interface engineering; database/data engineering; software security/privacy; testing/build/release/reliability; API/workflow integration; algorithms/data structures; distributed systems/cloud architecture; compilers/runtimes/toolchains; mobile/desktop/embedded; and AI/ML/agent systems.
+- Added all 11 documents to `CLONE_RUNTIME_MANIFEST.json` so the portable source bundle includes the full indexed curriculum.
+- Added tests for real repository manifest resolution, safe relative paths, duplicate detection, path traversal rejection, and inclusion of every indexed volume in the portable bundle manifest.
+- Manually checked all 20 indexed volume paths against GitHub on the active feature branch: all 20 now exist. This is a source inventory check, not a runtime ingestion or unit-test pass.
+- GitHub Actions remain unavailable as acceptance evidence: the latest observed component auto-connect runs remained queued and regression runs were cancelled. A local clone/test attempt was blocked because this execution environment cannot resolve github.com. No test pass is claimed.
+- Matrix ingestion remains blocked until the correct Render workspace is confirmed and Clone database identity/isolation is verified. No database schema or content was changed. Master, production, Render configuration, credentials, and paid resources remain untouched.
