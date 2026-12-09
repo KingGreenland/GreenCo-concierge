@@ -402,11 +402,37 @@ def _register_clone_site_acceptance_checks():
 
         def check_component_catalog(context):
             errors = internal_test_system.validate_registry()
-            required = {"program_workbench", "clone_portable_bundle", "clone_bundle_packager", "knowledge_research_worker", "clone_site_acceptance_tester"}
+            required = {
+                "program_workbench", "clone_portable_bundle", "clone_bundle_packager",
+                "knowledge_research_worker", "clone_site_acceptance_tester",
+                "clone_qualification_campaign", "program_proposal_store",
+            }
             present = {row.get("id") for row in internal_test_system.COMPONENTS}
             missing = sorted(required - present)
             passed = not errors and not missing
             return {"passed": passed, "detail": "Internal component catalog is valid." if passed else "Catalog errors or missing components: " + ";".join(errors + missing)}
+
+        def check_qualification_campaign(context):
+            report = clone_qualification_campaign.preflight(context["repository_root"])
+            safety = report.get("safety", {})
+            safe = (
+                report.get("case_count") == 100
+                and report.get("execution_authorized") is False
+                and safety.get("generated_code_executed") is False
+                and safety.get("network_accessed") is False
+                and safety.get("database_accessed") is False
+                and safety.get("repository_mutated") is False
+                and safety.get("deployment_performed") is False
+            )
+            return {
+                "passed": safe,
+                "detail": "100-case qualification catalog is complete and execution remains owner-gated." if safe else "Qualification catalog or execution safety gate is invalid.",
+                "evidence": {
+                    "case_count": report.get("case_count"),
+                    "gate": report.get("gate"),
+                    "end_to_end_cases_executed": report.get("end_to_end_cases_executed"),
+                },
+            }
 
         def check_database_gate(context):
             enabled = database.database_writes_enabled()
@@ -442,6 +468,7 @@ def _register_clone_site_acceptance_checks():
             ("portable_bundle_integrity", check_portable_bundle),
             ("offline_static_synthetic_suite", check_offline_suite),
             ("component_catalog", check_component_catalog),
+            ("qualification_campaign_gate", check_qualification_campaign),
             ("database_access_gate", check_database_gate),
             ("operational_log_gate", check_operational_log_gate),
             ("matrix_write_gate", check_matrix_gate),
