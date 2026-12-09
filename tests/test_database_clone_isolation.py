@@ -1,0 +1,45 @@
+import os
+import unittest
+from unittest.mock import patch
+
+import database
+
+
+class CentralCloneDatabaseIsolationTests(unittest.TestCase):
+    def _clone_environment(self, isolated):
+        return {
+            "RENDER_SERVICE_ID": "",
+            "GREENCO_CLONE_INTERNAL_MODE": "true",
+            "GREENCO_CLONE_ID": "greenco-concierge-evolution-test",
+            "GREENCO_CLONE_MATRIX_ISOLATED": "true" if isolated else "false",
+            "DATABASE_URL": "postgresql://not-used.invalid/clone",
+        }
+
+    def test_every_database_connection_is_blocked_before_clone_isolation(self):
+        with patch.dict(os.environ, self._clone_environment(False)), \
+             patch.object(database.component_autoconnect, "database_connection") as write_connection, \
+             patch.object(database.psycopg, "connect") as read_connection:
+            with self.assertRaisesRegex(RuntimeError, "all database connections are blocked"):
+                with database.connection():
+                    pass
+            with self.assertRaisesRegex(RuntimeError, "all database connections are blocked"):
+                with database.read_only_connection():
+                    pass
+        write_connection.assert_not_called()
+        read_connection.assert_not_called()
+
+    def test_master_service_identity_is_not_misclassified_as_clone(self):
+        with patch.dict(os.environ, {
+            "RENDER_SERVICE_ID": "srv-dc83l9tg1s2s738k9cfg",
+            "GREENCO_CLONE_INTERNAL_MODE": "true",
+            "GREENCO_CLONE_ID": "greenco-concierge-evolution-test",
+            "GREENCO_CLONE_MATRIX_ISOLATED": "false",
+        }):
+            with patch.object(database.component_autoconnect, "database_connection") as connection:
+                manager = database.connection()
+                connection.assert_not_called()
+                manager.close() if hasattr(manager, "close") else None
+
+
+if __name__ == "__main__":
+    unittest.main()
