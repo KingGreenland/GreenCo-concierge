@@ -112,3 +112,33 @@ For each PR:
 10. Only close/merge after owner-approved integration and verified acceptance.
 
 **Current status:** all 78 PRs have a branch/base/title/workstream index. Full diff-by-diff review, dependency graph, and acceptance reconciliation remain open.
+
+## CI evidence spot-check — core Clone/Matrix PRs
+
+Exact-head GitHub check-run spot-check on 2026-12-09 (not a substitute for reviewing every workflow log):
+
+| PR | Head SHA | Observed check results | Interpretation |
+|---|---|---|---|
+| #166 / #139 | `86bed3e6e838806db16dfc93667526c278e3e20d` | Regression test failed; component-autoconnect passed | Same head is the current Clone branch head and draft/active PR source; branch is not the live deployed commit. |
+| #164 | `96161d2e…` | CodeQL and Python analysis passed; regression and browser smoke failed | Portable-brain integration candidate is not accepted. |
+| #163 | `6522f6b7…` | CodeQL and Python analysis passed; regression failed | Progress-ledger migration candidate is not accepted. |
+| #162 | `b58e61a3…` | CodeQL and Python analysis passed; regression and browser smoke failed | Writing/language/Matrix candidate is not accepted. |
+| #160 | `bd127ab1…` | CodeQL and Python analysis passed; regression failed | Clone isolation candidate is not accepted. |
+| #159 | `bc8716b5…` | CodeQL and Python analysis passed; regression failed | Non-blocking completion documentation candidate still has regression failures. |
+| #157 | `f3faf78d…` | Regression, KJV acceptance, PostgreSQL acceptance, CodeQL and analysis passed | Workflow timeout fix has positive exact-head CI evidence; still requires diff/branch review. |
+| #154 | `a182b65d…` | CodeQL and Python analysis passed; regression failed | MCP bridge hardening candidate is not accepted. |
+| #151 | `eb3587e8…` | CodeQL passed; regression failed | Source-classification/monthly-maintenance candidate is not accepted. |
+| #150 | `3520a72a…` | CodeQL passed; regression failed | English volume candidate is not accepted. |
+| #149 | `7770cd19…` | Regression checks failed | CI branch-coverage candidate is not accepted. |
+| #145 | `b75b0e4b…` | CodeQL, Python analysis and regression checks passed | Librarian admission candidate has positive exact-head CI evidence; runtime/source admission still requires separate gates. |
+| #142 | `b98b3bb5…` | Most checks cancelled | No passing acceptance conclusion from this run. |
+| #140 | `fb42f6bd…` | CodeQL, Python analysis, KJV, PostgreSQL and one regression check passed; other regression runs cancelled | Connection Checker candidate has partial CI evidence, not a complete acceptance. |
+| #138 | `ba44a5bb…` | CodeQL, Python analysis, KJV, PostgreSQL and regression checks passed | Network mapper candidate has positive CI evidence; no live network probes are authorized by that fact. |
+
+### Failure details captured from the #166 regression job
+
+The failed suite reported failures in speech curriculum coverage, Master/Coordinator impersonation rejection, clone bundle source-integrity checks, transitive import manifest coverage, widget route, work-order/governance allowlist parity, exact Clone database approval gate, first self-report registration, Clone-owned coordination work-order intake, worker verification status, and portable bundle verification. These failures need individual root-cause and test repairs; a passing static analyzer or component-autoconnect check does not offset them.
+
+### CI review rule
+
+A PR is not accepted solely because CodeQL passes or because another PR on a related branch passed. Each candidate must pass its own exact-head regression, browser (where relevant), PostgreSQL, KJV/knowledge, security, and specialized acceptance checks. Cancelled checks are `not_run`, not pass. Failed test logs need a repair commit and a fresh exact-head run.
