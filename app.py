@@ -83,7 +83,10 @@ for _greenco_agent_module in (
     greenco_knowledge_client, librarian_orchestrator,
     greenco_reasoning_core, greenco_master_control,
     greenco_conversation_ai, greenco_conversation_blend,
-    greenco_language_intelligence,
+    greenco_language_intelligence, creator_agent, creator_integrations,
+    video_evolution, adaptive_learning, self_improvement, model_gateway,
+    sandbox_runner, coordinator_governance, coordinator_intake,
+    central_federation_worker,
 ):
     _greenco_agent_module.internal_test_access = internal_test_access
 
