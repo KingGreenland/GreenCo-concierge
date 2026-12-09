@@ -285,3 +285,47 @@ Required safeguards:
 **Explicit non-task clarification:** The phrase “wild tangent” in the conversation was the owner's description of interrupting or briefly taking the discussion off track. It was not a request for a “Wild Talent” project or a new talent platform. Do not create or schedule such a project based on that misinterpretation.
 
 **Current status:** Deferred requirements captured; implementation is not started by this entry. Resume only after current clone integration/regression work is resolved. Clone-only isolation, no merge/deployment/public testing, and no spending or paid provider calls without explicit approval remain in force.
+
+
+## Expanded Evolution-system verification — 2026-12-09
+
+**Status:** Synthetic/offline implementation and regression verification passed. Live clone runtime integration remains open.
+
+### Implemented and verified in this increment
+1. **Research-to-Evolver review (component_evolution_review.py):**
+   - Requires independent, current evidence for every control area explicitly measured in the component profile before declaring a research baseline ready.
+   - Measures freshness from the source verification/retrieval date, not publication age alone; retains publication age as context. Withdrawn, superseded, draft, and stale-retrieval evidence cannot establish a current baseline.
+   - Requires each candidate to cite known evidence, including at least one source for its own control domain.
+   - Normalizes and validates evidence/candidate IDs, rejects duplicates, malformed/unhashable references, empty test steps, and incomplete Librarian/Evolver receipts.
+   - Retains the rule that no proposal writes, executes, installs, applies, or deploys code; owner review and rollback remain required.
+2. **Program Evolution AI lifecycle (program_evolution_ai.py):**
+   - Added idempotent start protection so repeated start requests do not launch duplicate maintenance loops.
+   - Added bounded stop control for the maintenance and presence heartbeat loops.
+   - Invalid interval configuration falls back safely; configured intervals are bounded to 60–3,600 seconds.
+   - A cycle is reported as completed only when its final summary is durably persisted; otherwise it reports completed_unpersisted.
+   - Added tests confirming upgrade findings are staged for owner review with execution/deployment flags false; Master escalations require approval; Librarian follow-ups are capped and use internal intake; runtime diagnosis requests a repair proposal rather than an autonomous patch.
+3. **Evolution governance (evolution_governance.py):**
+   - Rejects malformed risk values, naive timestamps, credential-bearing evidence, unvalidated proposal objects, and non-boolean canary controls.
+   - Preserves distinct-actor approval, passing-test requirement, explicit approval for sensitive changes, monitoring readiness, verified rollback, and owner pre-authorization.
+
+### Test evidence
+- tests.test_component_evolution_review: 28 tests passed.
+- tests.test_program_evolution_ai: 17 tests passed.
+- tests.test_evolution_governance: 15 tests passed.
+- Two independent full regression jobs on commit c0e2f6a772f82feb06065e073a3b30253a0fc117: each ran **1,308 tests; OK; 37 skipped**.
+- Latest checked PR head after the above changes: c0e2f6a772f82feb06065e073a3b30253a0fc117. CodeQL, Python analysis, PostgreSQL acceptance, KJV knowledge acceptance, Conversation AI tests, and both full regression jobs completed successfully.
+- A test-only assertion mistake in the first run was corrected: ineligible negative-score candidates are intentionally not assigned to proposed_change; the retained ranked-candidate record is the correct place to verify rejection. The final tested head passed.
+
+### What this does not prove yet
+- No live Evolver model/agent run was invoked; the research and Evolver adapters in the component review are still injected contracts and are not yet wired to independently verified live clone workers.
+- No real external research source was fetched by the clone's Librarian adapter in this increment.
+- No live Matrix/Librarian writes, live clone run_cycle(), worker heartbeat, durable observation/proposal persistence, scheduled maintenance loop, or end-to-end approval/rollback was exercised.
+- No code was applied, no permissions changed, no purchase or paid provider call occurred, and no deployment or production/master change occurred.
+
+### Next isolated Evolution test sequence
+1. Inspect and verify actual clone runtime identity and database grants before any live cycle.
+2. Wire a permissioned Librarian research adapter and verify real request receipt, source retrieval, provenance, status, and rights metadata.
+3. Wire the Evolver adapter to the registered clone AI and require a durable completed run ID and candidate evidence.
+4. Exercise a low-risk component as a proposal-only pilot; compare researched baseline and Evolver improvements without applying changes.
+5. Verify cycle persistence, start/stop, presence heartbeat, audit trail, owner approval, and rollback in the isolated clone environment.
+6. Keep all live writes and activation behind the established owner approval and connection gates.
