@@ -61,7 +61,7 @@ Build shared capabilities once behind versioned interfaces. Each component must 
 - Complete the Clone English foundation: reading, interpretation, vocabulary, spelling, grammar, syntax, writing, editing, document formats and clear owner-facing explanations.
 - Add reviewed dictionary/usage material, idioms and clearly labeled slang/register notes with provenance and rights status.
 - Add language identification and translation with confidence and uncertainty reporting.
-- Catalog programming languages, markup, data formats, APIs, compiler/runtime concepts and software architecture.
+- Include the 48 existing `knowledge/developer/*.md` reference volumes in the portable source package so every agent can read the same curated foundation while Matrix ingestion is gated. Catalog programming languages, markup, data formats, APIs, compiler/runtime concepts and software architecture.
 - Compare sources before deduplication; retain provenance, source links, rights status, content hashes and version history.
 - Use approved Matrix retrieval and governed write proposals; verify every write with read-after-write retrieval.
 - Do not use copyrighted dictionaries or reference works as stored training material without an appropriate license. Link-only references remain links.
