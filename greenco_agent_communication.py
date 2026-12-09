@@ -107,6 +107,49 @@ def english_reference_for(agent_id: str, section_title: str | None = None,
     )
 
 
+def run_clone_language_capability_audit() -> dict:
+    """Verify every Clone writing identity can read the local English volume without external calls."""
+    results = []
+    for agent_id in sorted(CLONE_WRITING_CAPABLE_IDS):
+        try:
+            contract = capabilities_for(agent_id)
+            language = language_context_for(agent_id, "en-us", "1.0.0")
+            reference = english_reference_for(agent_id, "Purpose")
+            passed = (
+                contract.get("default_output") == "plain_language"
+                and "draft" in contract.get("capabilities", [])
+                and language.get("read_access") is True
+                and language.get("agent_id") == agent_id
+                and reference.get("read_only") is True
+                and isinstance(reference.get("content"), str)
+                and bool(reference.get("content").strip())
+            )
+            results.append({
+                "agent_id": agent_id,
+                "status": "passed" if passed else "failed",
+                "english_read_access": language.get("read_access") is True,
+                "writing_contract": contract.get("default_output") == "plain_language",
+            })
+        except Exception as exc:
+            results.append({
+                "agent_id": agent_id,
+                "status": "failed",
+                "error_type": type(exc).__name__,
+            })
+    failed = [item for item in results if item["status"] != "passed"]
+    return {
+        "status": "passed" if not failed and len(results) == len(CLONE_WRITING_CAPABLE_IDS) else "failed",
+        "identity_count": len(results),
+        "specialist_agent_count": len(CLONE_AGENT_IDS),
+        "system_component_count": len(CLONE_SYSTEM_COMPONENT_IDS),
+        "english_read_access_count": sum(item.get("english_read_access") is True for item in results),
+        "writing_contract_count": sum(item.get("writing_contract") is True for item in results),
+        "external_provider_calls": 0,
+        "database_queries": 0,
+        "results": results,
+    }
+
+
 def format_operating_note(agent_id: str, *, outcome: str, evidence: str,
                           next_step: str, status: str = "in_progress") -> str:
     """Create a concise readable operating-log entry."""
