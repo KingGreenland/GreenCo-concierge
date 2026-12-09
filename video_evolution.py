@@ -98,6 +98,10 @@ def create_video_project(message: str, preferences: dict | None = None) -> dict:
         )
     ][:scene_count]
 
+    import greenco_agent_knowledge
+    shared_knowledge = greenco_agent_knowledge.draw_for_agent(
+        "greenco-video-evolution-ai", text, limit=5
+    )
     return {
         "version": PROJECT_VERSION,
         "status": "production_plan_only",
@@ -125,6 +129,7 @@ def create_video_project(message: str, preferences: dict | None = None) -> dict:
             "block_deceptive_impersonation": True,
             "require_human_review_before_publication": True,
         },
+        "shared_knowledge_context": shared_knowledge,
         "evolution": {
             "feedback_schema": FEEDBACK_VERSION,
             "learn_from_project_feedback_only_with_opt_in": True,
