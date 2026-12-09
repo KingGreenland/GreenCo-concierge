@@ -1322,3 +1322,11 @@ The owner has asked that the three separately started projects be tracked as **I
 - The prior CLONE-TASK-042 request and register row stated 97 branches. Updated the acceptance target to reconcile all 157 currently returned names against the original 97-branch request.
 - Exact branch-head SHAs, ancestry, tags, PR/issue relationships, mirrored refs and integrity checks have not yet been captured. CLONE-TASK-042 remains OPEN; no branch was changed, deleted, merged or mirrored in this pass.
 - This is a material discovery for CLONE-TASK-025. The branch-name enumeration is complete for the search result set, but the full branch/SHA inventory and seven-day audit remain incomplete.
+
+
+## 2026-12-09 — inspect failed PR #166 acceptance job logs
+
+- Retrieved the exact job logs for PR #166 head 4248907aa4e971a97635d0f91b692245dec069f7.
+- Disposable PostgreSQL jobs 147998191146 and 147998191630 both timed out while creating greenco_network_connection_log_time_idx on greenco_network_connection_log(service_id, component, occurred_at DESC). This is a candidate-branch fixture/DDL performance failure, not a failure observed on the canonical Clone branch.
+- Conversation AI job 147998191027 ran 154 tests and failed with 8 failures and 6 errors. Visible assertions expected local Markdown fallback and gap queuing, while the candidate returned no fallback and matrix_access_not_verified; the tests conflict with the current database-only/no-filesystem-fallback retrieval contract.
+- Added FAIL-006 and FAIL-007 to the failure register with exact job IDs and remediation requirements. No source code was changed, no fallback was re-enabled, and PR #166 remains draft/unmerged.
