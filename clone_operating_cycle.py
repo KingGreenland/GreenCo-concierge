@@ -66,8 +66,15 @@ def verify_clone_queue_readiness(*, service_id: str, database_ping, scope_invent
         inventory = scope_inventory()
         if not isinstance(inventory, dict) or inventory.get("read_only") is not True:
             return {"ready": False, "reason": "scope_audit_unavailable"}
-        # Legacy and Master rows may exist historically, but this worker must never
-        # claim them. The queue's service_scope claim filter enforces clone-only reads.
+        entries = inventory.get("entries")
+        if not isinstance(entries, list):
+            return {"ready": False, "reason": "scope_inventory_malformed"}
+        allowed_scopes = {"clone", "master", "legacy_unscoped"}
+        if any(not isinstance(row, dict) or row.get("service_scope") not in allowed_scopes
+               for row in entries):
+            return {"ready": False, "reason": "unexpected_queue_scope"}
+        # Historical Master and legacy rows may exist, but the worker's SQL claim
+        # partition is fixed to clone and never falls back to an unscoped query.
         return {
             "ready": True,
             "reason": "clone_database_and_scope_audit_passed",
