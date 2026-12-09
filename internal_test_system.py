@@ -170,7 +170,7 @@ def build_system_assessment(root):
             "Inventory validation is not a runtime health check.",
             "No component code was imported or executed.",
             "No database, network, model provider, or sandbox was contacted.",
-            "Cross-component scenarios and protected read-only probes remain future work.",
+            "Cross-component scenarios run only against deterministic fake adapters; real worker dispatch and protected read-only probes remain future work.",
         ],
     }
 
@@ -249,10 +249,31 @@ def run_offline_suite(root):
            "Parsed %d Python source modules; %d syntax/read errors; %d files exceeded the 1 MB limit."
            % (parsed, len(syntax_errors), len(oversized)))
 
+    # This imports and executes only the isolated fake-adapter harness. It never
+    # imports or executes production GreenCo modules or contacts real services.
+    simulation = None
+    try:
+        from internal_test_simulator import run_contract_suite
+        simulation = run_contract_suite()
+        for scenario in simulation.get("tests", []):
+            record(
+                "simulation." + str(scenario.get("test_id", "unknown")),
+                scenario.get("status") == "passed",
+                str(scenario.get("detail", "Synthetic integration scenario returned no detail.")),
+            )
+        if simulation.get("status") != "passed":
+            record("simulation.contract_suite_status", False, "Synthetic integration simulator did not pass.")
+    except Exception as exc:
+        record("simulation.contract_suite_available", False,
+               "Synthetic integration simulator failed safely: " + type(exc).__name__)
+
+    simulation_summary = simulation.get("summary", {}) if isinstance(simulation, dict) else {}
+    simulation_safety = simulation.get("safety", {}) if isinstance(simulation, dict) else {}
+
     failed = sum(item["status"] == "failed" for item in results)
     return {
         "system_version":SYSTEM_VERSION,
-        "suite":"offline_static_and_synthetic",
+        "suite":"offline_static_synthetic_and_fake_integration_simulation",
         "status":"passed" if failed == 0 else "failed",
         "summary":{
             "tests_run":len(results),
@@ -260,6 +281,15 @@ def run_offline_suite(root):
             "failed":failed,
             "source_modules_discovered":len(source_rows),
             "source_modules_parsed":parsed,
+            "simulation_tests_run":int(simulation_summary.get("tests_run", 0)),
+            "simulation_tests_failed":int(simulation_summary.get("failed", 0)),
+        },
+        "simulation":{
+            "status":simulation.get("status", "failed") if isinstance(simulation, dict) else "failed",
+            "summary":simulation_summary,
+            "safety":simulation_safety,
+            "production_modules_imported":False,
+            "production_code_executed":False,
         },
         "tests":results,
         "syntax_errors":syntax_errors[:100],
