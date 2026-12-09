@@ -436,3 +436,10 @@ Scope: read-only repository reconciliation on `fix/librarian-retrieval-observabi
 - Clone/Master database separation and verified backup/restore remain unproven. No database writes, migrations, external allowlist changes, credential reads, deployments, or paid resources were used.
 
 **CLONE-TASK-025 status: IN PROGRESS.** Remaining gates: finish exact PR/file/dependency reconciliation; map every surviving change to stable task IDs; verify an approved backup and restore path without exposing secrets; recover and reconcile the remaining conversation transcripts; then update the register with exact test/runtime evidence and rollback references. Do not close this task until those gates are satisfied.
+
+
+## 2026-12-09 — Database preservation gate recheck
+
+Read-only Render MCP inspection in workspace `tea-dc82m7mtlv9c73c8utug` confirms database `dpg-dc8464h5efls73a8u210-a` remains available on the Free plan (PostgreSQL 18, Ohio), with expiry `2027-01-01T16:10:58Z` and an empty external IP allowlist. The workspace currently lists both Clone service `srv-dc9j8jou01pc73a9sa10` and Master service `srv-dc83l9tg1s2s738k9cfg`; service co-location and the presence of DATABASE_URL key names do not prove which database each service uses. No secret values were read.
+
+The Render inspection interface exposed resource metadata but no backup inventory or restore verification. Consequently, snapshot availability/retention, a private logical export, and successful restore into a separate disposable database remain **UNVERIFIED**. No backup/export/restore was performed. Keep the database and empty allowlist unchanged; do not run migrations, imports, DDL/DML, credential or environment changes, or delete the resource. The database preservation and Clone/Master isolation gates remain BLOCKED pending an approved, private, verifiable backup/restore procedure and independent non-secret database identity proof.
