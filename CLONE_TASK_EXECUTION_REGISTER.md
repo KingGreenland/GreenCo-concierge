@@ -151,3 +151,17 @@ For every task update, record: task ID, prior status, new status, exact commit/d
 
 
 | CLONE-TASK-023 | 100 | Connect Concierge intent and approved plans to role-aware Clone work orders, cross-trained lead/helper selection, agent lifecycle checks, safe adapter execution, and return of task progress/evidence to the Concierge. | concierge / clone-control / agent registry / operations / testing | Concierge-owned work-order creation; capability and availability checked against live Clone roster; one accountable lead; helpers only for uncovered capabilities; active jobs never preempted; protected actions remain approval-gated; per-agent notes and end-to-end tests. | OPEN — cross-training planner exists as advisory source code; automatic assignment/dispatch integration and live multi-agent collaboration are not yet implemented or verified. |
+
+
+## Concierge-directed specialist queue integration checkpoint — 2026-12-09
+
+- Implemented `submit_coordinated_work_order()` in Clone Control. It requires Clone service scope, reads the live Clone AI registry, rejects stale heartbeat signals, maps Clone-suffixed IDs to the approved skill catalogue, checks active work for each candidate, and chooses an accountable lead only when the requested skills are fully covered.
+- Integrated capability-directed requests into the authenticated `/api/admin/coordination/work-orders` endpoint. Requests with `required_capabilities` use the live-roster planner; ordinary existing Clone work-order submissions retain their existing path.
+- The work-order payload preserves the selected domain adapter operation, stores the real Clone lead AI ID for the queue's existing per-AI concurrency gate and worker-note attribution, and includes helper candidates plus a roster snapshot. Unsupported operations are rejected before queue insertion.
+- Added authenticated Clone-only `/api/admin/coordination/work-order-status?work_order_id=...` readback and allowed it through the Clone route policy. It returns durable state, bounded result/evidence and worker notes.
+- Added tests for live roster selection, primary specialist lead, helper skill coverage, stale roster refusal, Master-scope refusal, unsupported adapter operation rejection and status route policy. Existing direct status tests cover evidence and Master denial.
+- Important boundary: helpers are recorded as support candidates, not falsely represented as executing or reserved. Distinct helper subtask creation and execution evidence remain open. The registered domain adapter performs the actual queued task; no arbitrary code execution, source writes, deployment or protected action is enabled by this path.
+- Exact-head CI for commit `99e1dd45781d49b56c5c68a5e831d245bd321ade` showed the component workflow queued and the security/regression workflow pending. Subsequent source commits were added after that run snapshot; latest exact-head CI status still needs to be fetched. No passing CI result or runtime test has been established.
+- No worker opt-in, environment change, deployment, live queue write, Matrix ingestion or Master change has occurred.
+- **CLONE-TASK-023 remains OPEN** until exact-head tests pass and the end-to-end live Clone test proves queue creation, owner approval, worker claim, adapter execution, heartbeat/lease, specialist attribution, evidence readback and restart safety. Helper participation remains a separate subtask.
+- **CLONE-TASK-022 remains OPEN** until the same runtime operating-cycle evidence is proven, including the approved local-library indexing order.
