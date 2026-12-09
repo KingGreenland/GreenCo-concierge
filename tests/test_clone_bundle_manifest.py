@@ -77,6 +77,12 @@ class CloneBundleManifestTests(unittest.TestCase):
     def test_path_policy_accepts_the_pinned_runtime_file(self):
         self.assertEqual(verifier._safe_relative_path(".python-version"), ".python-version")
 
+    def test_path_policy_accepts_github_workflow_sources(self):
+        self.assertEqual(
+            verifier._safe_relative_path(".github/workflows/tests.yml"),
+            ".github/workflows/tests.yml",
+        )
+
     def test_missing_required_file_fails_integrity(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
