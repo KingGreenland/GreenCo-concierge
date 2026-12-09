@@ -74,6 +74,16 @@ class CloneDatabaseIdentityTests(unittest.TestCase):
         connector.assert_called_once()
         self.assertTrue(connection.closed)
 
+    def test_direct_complaint_connector_rejects_wrong_clone_database(self):
+        import complaint_reporting
+        connection = FakeConnection("greenco_concierge_db")
+        with patch.dict(os.environ, self._clone_env()), \
+             patch.object(complaint_reporting.psycopg, "connect", return_value=connection) as connect:
+            with self.assertRaises(greenco_database_identity.CloneDatabaseIdentityError):
+                complaint_reporting._db()
+        connect.assert_called_once()
+        self.assertTrue(connection.closed)
+
     def test_master_service_override_never_runs_clone_database_identity_probe(self):
         connection = FakeConnection("greenco_concierge_db")
         with patch.dict(os.environ, {
