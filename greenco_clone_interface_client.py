@@ -30,8 +30,8 @@ def _configured_public_host() -> str:
 
 def _expected_service_identity() -> str:
     return (
-        os.environ.get("GREENCO_CLONE_SERVICE_ID", "").strip()
-        or os.environ.get("RENDER_SERVICE_ID", "").strip()
+        os.environ.get("RENDER_SERVICE_ID", "").strip()
+        or os.environ.get("GREENCO_CLONE_SERVICE_ID", "").strip()
         or os.environ.get("GREENCO_CLONE_ID", "").strip()
         or DEFAULT_RENDER_SERVICE_ID
     )
