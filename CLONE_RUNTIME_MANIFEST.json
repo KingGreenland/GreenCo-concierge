@@ -17,7 +17,8 @@
     "install": "python -m pip install -r requirements.txt",
     "start": "python app.py",
     "test": "python -m unittest discover -v",
-    "integrity_check": "python scripts/verify_clone_bundle.py"
+    "integrity_check": "python scripts/verify_clone_bundle.py",
+    "build_bundle": "python scripts/build_clone_bundle.py --output /tmp/greenco-clone-source-bundle.zip"
   },
   "required_files": [
     ".python-version",
@@ -65,7 +66,9 @@
     "AGENT_PLATFORM_PLAN.md",
     "tests/test_internal_test_access.py",
     "tests/test_internal_test_system.py",
-    "tests/test_independent_agent_testers.py"
+    "tests/test_independent_agent_testers.py",
+    "scripts/build_clone_bundle.py",
+    "tests/test_clone_bundle_builder.py"
   ],
   "excluded_paths": [
     ".git/",
