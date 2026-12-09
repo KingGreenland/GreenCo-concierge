@@ -389,14 +389,14 @@ class CoordinatorWorkerTests(unittest.TestCase):
             report = capability_report()
         self.assertTrue(report["required_capabilities_enforced_before_claim"])
         self.assertTrue(report["adapter_minimum_capabilities_enforced"])
-        self.assertEqual(report["configured_adapter_domains"], ["engineering", "knowledge", "operations", "research", "software"])
+        self.assertEqual(report["configured_adapter_domains"], ["creator", "engineering", "knowledge", "operations", "program_creation", "research", "software", "video"])
         self.assertEqual(
             report["adapter_capabilities"]["engineering"],
             ["component_contract_validation", "release_manifest_validation", "dependency_audit_evidence_review", "migration_validation_evidence_review", "health_check_evidence_review", "rollback_plan_evidence_review"],
         )
         self.assertEqual(
             report["adapter_capabilities"]["operations"],
-            ["master_coordination", "authority_boundaries"],
+            ["clone_coordination", "owner_authority_boundaries"],
         )
         self.assertEqual(
             report["adapter_capabilities"]["software"],
@@ -404,7 +404,20 @@ class CoordinatorWorkerTests(unittest.TestCase):
         )
         self.assertEqual(
             report["adapter_capabilities"]["research"],
-            ["evidence_staging", "conflict_detection", "discrepancy_assessment"],
+            ["evidence_staging", "conflict_detection", "discrepancy_assessment",
+             "reasoning", "risk_analysis", "dependency_analysis"],
+        )
+        self.assertEqual(
+            report["adapter_capabilities"]["program_creation"],
+            ["program_design", "program_scaffolding", "api_design"],
+        )
+        self.assertEqual(
+            report["adapter_capabilities"]["creator"],
+            ["product_design", "engineering_design", "workflow_design"],
+        )
+        self.assertEqual(
+            report["adapter_capabilities"]["video"],
+            ["video_production", "media_quality", "storyboarding"],
         )
         self.assertFalse(report["worker_runtime_verified"])
 
