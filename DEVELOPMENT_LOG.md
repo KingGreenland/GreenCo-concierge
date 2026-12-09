@@ -1096,3 +1096,5 @@ This section supersedes any older status statements elsewhere in this document t
 - Added universal and domain-specific program logic contracts; generated code execution and deployment remain disabled.
 - Updated CI workflow branch filters so the integration branch is checked. Latest checks were queued at the time of this entry; no pass is claimed.
 - Remaining gates and exact limitations: see `CLONE_CAPABILITY_INTEGRATION_PLAN.md`.
+
+- Added a shared fail-closed test-access API and bound it during clone app startup to the loaded Concierge, Coordinator, Librarian, language, reasoning, program-creation, coding, and Evolver modules. This grants offline test visibility only; it does not grant protected test, DB, network, sandbox, or execution authority. Independently deployed workers still require separate verification.
