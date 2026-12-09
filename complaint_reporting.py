@@ -147,6 +147,8 @@ def _migrate_legacy_plaintext(conn):
 
 
 def _db():
+    import database
+    database._require_clone_database_isolation()
     url = os.environ.get("DATABASE_URL", "").strip()
     if not url:
         raise RuntimeError("DATABASE_URL is not configured")
