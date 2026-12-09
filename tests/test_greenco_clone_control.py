@@ -215,9 +215,10 @@ class CloneControlTests(unittest.TestCase):
 
 
     @patch.dict("os.environ", {"RENDER_SERVICE_ID": "srv-dc9j8jou01pc73a9sa10"})
-    @patch("coordinator_work_orders.enqueue_work_order", return_value={
-        "work_order_id": "00000000-0000-4000-8000-000000000099", "status": "queued"
-    })
+    @patch("coordinator_work_orders.enqueue_work_order", side_effect=[
+        {"work_order_id": "00000000-0000-4000-8000-000000000091", "status": "blocked_approval"},
+        {"work_order_id": "00000000-0000-4000-8000-000000000099", "status": "blocked_approval"},
+    ])
     @patch("coordinator_work_orders.capability_report", return_value={
         "configured_adapter_domains": ["software"],
         "adapter_capabilities": {"software": ["code_diagnostics", "code_repair_proposal"]},
@@ -244,11 +245,23 @@ class CloneControlTests(unittest.TestCase):
         self.assertEqual(result["assigned_helper_ai_ids"], ["greenco-librarian-clone"])
         self.assertTrue(result["requires_approval"])
         self.assertFalse(result["execution_performed"])
-        queued = enqueue.call_args.kwargs
+        self.assertEqual(result["helper_dispatch_status"], "queued")
+        self.assertEqual(result["helper_work_order_ids"], ["00000000-0000-4000-8000-000000000091"])
+        self.assertEqual(len(enqueue.call_args_list), 2)
+        helper_order = enqueue.call_args_list[0].kwargs
+        queued = enqueue.call_args_list[1].kwargs
+        self.assertEqual(helper_order["domain"], "support")
+        self.assertEqual(helper_order["payload"]["ai_id"], "greenco-librarian-clone")
+        self.assertTrue(helper_order["requires_approval"])
+        self.assertEqual(queued["dependencies"], ["00000000-0000-4000-8000-000000000091"])
         self.assertTrue(queued["requires_approval"])
         self.assertEqual(queued["payload"]["ai_id"], "greenco-fix-coding-ai-clone")
         self.assertEqual(
             queued["payload"]["assignment"]["helper_ai_ids"], ["greenco-librarian-clone"]
+        )
+        self.assertEqual(
+            queued["payload"]["assignment"]["helper_work_order_ids"],
+            ["00000000-0000-4000-8000-000000000091"],
         )
         self.assertEqual(queued["source"], "clone_concierge")
         active.assert_any_call("greenco-fix-coding-ai-clone")
