@@ -130,6 +130,10 @@ def inspect_package(root: str | Path | None = None,
         blockers.append("GREENCO_CLONE_MATRIX_ISOLATED must be explicitly true before any Clone database access is enabled.")
     if not progress_path_configured:
         blockers.append("A Clone-owned progress-ledger storage path has not been configured.")
+    if not public_host_ready:
+        blockers.append("GREENCO_CLONE_PUBLIC_HOST must identify the exact HTTPS Clone host.")
+    if not website_origin_ready:
+        blockers.append("GREENCO_CLONE_ALLOWED_ORIGINS must list the separate website origin before iframe embedding is enabled.")
     if not storage_persistent_declared:
         blockers.append("Persistent storage has not been explicitly declared; local ledger files may be lost when the host is replaced.")
     if not storage_restart_verified:
