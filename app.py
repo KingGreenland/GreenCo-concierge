@@ -6169,7 +6169,7 @@ if __name__ == "__main__":
                         service_id=os.environ.get("RENDER_SERVICE_ID", "").strip(),
                         database_ping=database.ping,
                         scope_inventory=coordinator_work_orders.work_order_scope_inventory,
-            matrix_enabled=os.environ.get("GREENCO_CLONE_MATRIX_ENABLED", "").strip().lower() == "true",
+                        matrix_enabled=os.environ.get("GREENCO_CLONE_MATRIX_ENABLED", "").strip().lower() == "true",
                     )
                     _AUTO_START_DECISION = coordinator_auto_start.evaluate_auto_start(
                         os.environ, database_available=bool(_CLONE_QUEUE_READINESS.get("ready"))
