@@ -77,7 +77,7 @@ class CloneMCPBridgeTests(unittest.TestCase):
         self.assertIn("english_language_volume_1", reader["inputSchema"]["properties"]["document_key"]["enum"])
 
     def test_clone_internal_test_status_verifies_identity_before_read(self):
-        payload = {"clone_id": bridge.CLONE_ID, "master_included": False, "tester_count": 11}
+        payload = {"clone_id": bridge.CLONE_ID, "master_included": False, "tester_count": 15}
         with patch.object(bridge, "_request", side_effect=[GOOD_STATUS, payload]) as request:
             result = bridge._call_tool("clone_internal_test_status", {})
         self.assertEqual(result["structuredContent"], payload)
@@ -162,7 +162,7 @@ class CloneMCPBridgeTests(unittest.TestCase):
     def test_agent_communication_capabilities_are_clone_verified(self):
         payload = {
             "scope": "clone_owned_agents_only",
-            "agents": [{"agent_id": agent_id} for agent_id in sorted(__import__("greenco_agent_communication").CLONE_AGENT_IDS)],
+            "agents": [{"agent_id": agent_id} for agent_id in sorted(__import__("greenco_agent_communication").CLONE_WRITING_CAPABLE_IDS)],
         }
         with patch.object(bridge, "_request", side_effect=[GOOD_STATUS, payload]) as request:
             result = bridge._call_tool("agent_communication_capabilities", {})
@@ -172,7 +172,7 @@ class CloneMCPBridgeTests(unittest.TestCase):
     def test_agent_communication_capabilities_reject_master_identity(self):
         payload = {
             "scope": "clone_owned_agents_only",
-            "agents": [{"agent_id": "greenco-master-control"}] + [{"agent_id": agent_id} for agent_id in sorted(__import__("greenco_agent_communication").CLONE_AGENT_IDS - {"greenco-librarian"})],
+            "agents": [{"agent_id": "greenco-master-control"}] + [{"agent_id": agent_id} for agent_id in sorted(__import__("greenco_agent_communication").CLONE_WRITING_CAPABLE_IDS - {"greenco-librarian"})],
         }
         with patch.object(bridge, "_request", side_effect=[GOOD_STATUS, payload]):
             with self.assertRaisesRegex(RuntimeError, "Master-bound"):
