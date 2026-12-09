@@ -239,7 +239,7 @@ def run_subject_retrieval_smoke(matrix) -> dict:
 
 
 VOLUME_RETRIEVAL_QUERIES = [
-    ("english-language-foundation", "morphology inflected forms"),
+    ("english-language-foundation", "roots prefixes suffixes parts of speech"),
     ("english-vocabulary-starter-glossary", "accurate allocate corroborate provenance"),
     ("english-slang-and-idiom-starter-guide", "break the ice touch base informal idiom"),
     ("software-web-program-building-foundations", "frontend backend"),
@@ -253,9 +253,9 @@ VOLUME_RETRIEVAL_QUERIES = [
     ("programming-languages-and-software-architecture", "high cohesion low coupling architecture"),
     ("web-application-and-interface-engineering", "semantic HTML accessibility API authorization"),
     ("database-and-data-engineering", "transactions migrations provenance data quality"),
-    ("software-security-and-privacy-engineering", "threat modeling least privilege prompt injection"),
+    ("software-security-and-privacy-engineering", "threat modeling authorization privacy"),
     ("testing-build-release-and-reliability", "acceptance criteria exact commit test evidence"),
-    ("api-integration-and-workflow-engineering", "idempotency leases retries dead letter"),
+    ("api-integration-and-workflow-engineering", "idempotency leases retries dead-letter queue"),
     ("algorithms-data-structures-and-computational-thinking", "hash maps graph traversal complexity"),
     ("distributed-systems-and-cloud-architecture", "partial failure circuit breaker graceful shutdown"),
     ("compilers-runtimes-and-language-toolchains", "lexical analysis semantic analysis reproducible build"),
