@@ -447,3 +447,87 @@ def component_evolver_second_pass(payload: dict, *, research_adapter: Callable,
         "decision": review.get("decision"),
         "review": review,
     }
+
+
+
+def librarian_matrix_research_adapter(request: dict) -> list[dict]:
+    """Read only approved, dated, trust-registered evidence from the Librarian Matrix."""
+    import component_evolution_review
+    import greenco_knowledge_matrix
+    from urllib.parse import urlparse
+
+    if not isinstance(request, dict):
+        raise ProgramLifecycleError("Librarian research request must be an object.")
+    component_name = request.get("subjects", ["GreenCo software component"])[0]
+    if not isinstance(component_name, str) or not component_name.strip():
+        component_name = "GreenCo software component"
+    registry = component_evolution_review.TRUSTED_SOURCE_REGISTRY
+    evidence = []
+    seen_source_ids = set()
+    authority_map = {
+        "government_standard": "government_standard",
+        "government_advisory": "government_advisory",
+        "recognized_standard": "recognized_standard",
+        "maintainer_documentation": "maintainer_documentation",
+    }
+    for control in component_evolution_review.CONTROL_DOMAINS:
+        query = component_name + " " + control.replace("_", " ")
+        results = greenco_knowledge_matrix.search(query, limit=20)
+        if not results:
+            results = greenco_knowledge_matrix.search(control.replace("_", " "), limit=20)
+        for item in results:
+            source_id = item.get("source_id")
+            url = item.get("source")
+            publisher = item.get("publisher")
+            published_at = item.get("published_at")
+            retrieved_at = item.get("retrieved_at")
+            if not all(isinstance(value, str) and value.strip() for value in
+                       (source_id, url, publisher, published_at, retrieved_at)):
+                continue
+            if source_id in seen_source_ids:
+                continue
+            parsed = urlparse(url)
+            if parsed.scheme != "https" or not parsed.hostname:
+                continue
+            host = parsed.hostname.lower().rstrip(".")
+            trusted_domain = next(
+                (domain for domain in registry if host == domain or host.endswith("." + domain)),
+                None,
+            )
+            if trusted_domain is None:
+                continue
+            trust = registry[trusted_domain]
+            if publisher.strip().casefold() != trust["publisher"].casefold():
+                continue
+            matrix_authority = item.get("authority_level")
+            if matrix_authority in {"primary", "standards"}:
+                preferred = next((a for a in trust["authorities"] if a in {
+                    "government_standard", "recognized_standard", "maintainer_documentation"
+                }), None)
+            elif matrix_authority == "official_guidance":
+                preferred = next((a for a in trust["authorities"] if a in {
+                    "government_advisory", "maintainer_documentation"
+                }), None)
+            else:
+                preferred = None
+            authority = authority_map.get(preferred)
+            if authority not in trust["authorities"]:
+                continue
+            excerpt = item.get("excerpt")
+            title = item.get("title")
+            if not isinstance(excerpt, str) or not excerpt.strip() or not isinstance(title, str) or not title.strip():
+                continue
+            evidence.append({
+                "source_id": source_id,
+                "title": title,
+                "url": url,
+                "publisher": publisher,
+                "control": control,
+                "authority": authority,
+                "claim": excerpt[:8000],
+                "status": "final",
+                "published_at": published_at[:10],
+                "retrieved_at": retrieved_at[:10],
+            })
+            seen_source_ids.add(source_id)
+    return evidence
