@@ -144,7 +144,8 @@
     "signal_command_contract.py",
     "video_worker_client.py",
     "revenue_share.py",
-    "greenco_evolution_handoff.py"
+    "greenco_evolution_handoff.py",
+    "greenco_ai_knowledge_draw_points.py"
   ],
   "knowledge_roots": [
     "knowledge/"
