@@ -1,9 +1,9 @@
 # GreenCo Clone — Master Completion Ledger
 
-Last updated: 2026-12-08
+Last updated: 2026-12-09
 Scope: isolated development clone `greenco-concierge-evolution-test` only.
 Repository: `KingGreenland/GreenCo-concierge`
-Working branch: `fix/librarian-retrieval-observability-and-gap-gating`
+Working branch: `fix/clone-internal-testing-coverage-2026-12-09` (draft PR #168; base remains `fix/librarian-retrieval-observability-and-gap-gating`)
 Render service: `srv-dc9j8jou01pc73a9sa10`
 Matrix database resource: `dpg-dc8464h5efls73a8u210-a`
 
@@ -421,3 +421,17 @@ No item in this ledger may be marked complete solely because source exists, a PR
 - Added disposable-PostgreSQL acceptance tests and wired them into the PR #140 PostgreSQL workflow. They are running on exact head `63168cf7bdaac5fe9712bb14044b7ee9172e57f4`; no migration has been applied to the live Clone database.
 - Prior exact head `f67391bb957d6fa40b85ea64d37eab8f2dfcbb07` passed 1,221 regression tests, CodeQL, Conversation AI, and disposable-PostgreSQL acceptance. Newer exact-head checks remain pending at this checkpoint.
 - PR #140 remains draft/unmerged and is based on `feature/concierge-evolution-coordinator`, not the Render-configured Clone branch. No deployment or gate activation occurred.
+
+## 2026-12-09 — internal engineering gateway and qualification preflight
+
+- Reconfirmed the work order scope: finish the Clone's internal engineering tools and test capabilities that will be used to investigate, repair, verify, and close the remaining Clone build register. This is not a general site-build milestone.
+- Added the authenticated Clone-only `POST /api/clone-interface/internal-testing/run-site-acceptance` route. It requires exact Clone service identity, HTTPS, the Clone bearer token, rate-limit clearance, and an empty JSON request. Failed acceptance returns HTTP 503, never a false success.
+- Added route regression tests for non-Clone rejection, missing bearer-token rejection, accepted reports, and failed acceptance. These tests are included in the main application test suite.
+- Added `clone_qualification_campaign.py` and its tests. It validates the existing 100-case qualification catalog as exactly 100 unique, ordered IDs; exposes a preflight; rejects mocked/host-subprocess evidence; and keeps any evidence envelope awaiting independent review and owner approval.
+- Registered the qualification campaign in `internal_test_system.COMPONENTS` and the reviewed source-domain inventory. The Clone internal-testing status endpoint now exposes the qualification preflight.
+- Updated `INTERNAL_TEST_SYSTEM_ARCHITECTURE.md` with the new routes, gate rules, and limitations.
+- Working branch: `fix/clone-internal-testing-coverage-2026-12-09`; draft PR #168; base branch remains the existing Clone feature branch. Latest code-bearing changes at commit `99f90358fc2680d25b695eb50fee7a8ecebda993`; documentation follow-up is separate.
+- GitHub security/regression workflow for `99f90358fc2680d25b695eb50fee7a8ecebda993` was queued at the time of this ledger update. No exact-head pass is claimed. Earlier CI on prior intermediate commits is not evidence for the current head.
+- Current qualification: **0/100 end-to-end cases executed; 0/100 passed**. The available runner identifies as Render Sandboxes, not a verified Clone-owned isolated runner. Gate 0 remains blocked.
+- No deployment, merge, database write/migration, Matrix write, external network probe, Internet-gate change, secret change, paid resource, or Master/public Concierge action occurred.
+- Remaining immediate work: obtain exact-head CI results; fix any failures; implement durable proposal/evidence persistence through a reviewed Clone-scoped store; build or provision a genuinely Clone-owned isolated execution boundary and independently prove its controls; only then run approved qualification cases. Do not represent static, mocked, or fake-adapter checks as generated-program execution.
