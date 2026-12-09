@@ -31,124 +31,15 @@ class AgentTestAccessError(ValueError):
     """Raised when an agent requests an unsupported test operation."""
 
 
-CLONE_SERVICE_ID = "srv-dc9j8jou01pc73a9sa10"
-_LOCAL_LOG_ROOT = Path(tempfile.gettempdir()) / "greenco-clone-agent-logs"
-_LOCAL_LOG_LOCK = threading.Lock()
-_LOCAL_LOG_MAX_BYTES = 1_000_000
-_LOCAL_LOG_KEEP_LINES = 500
-
-
-def _database_log_isolation_verified() -> bool:
-    return (
-        os.environ.get("RENDER_SERVICE_ID", "").strip() == CLONE_SERVICE_ID
-        and os.environ.get("GREENCO_CLONE_DB_ISOLATED", "").strip().lower() == "true"
-    )
-
-
-def _local_log_path(agent_id: str) -> Path:
-    safe_id = _requester(agent_id)
-    root = _LOCAL_LOG_ROOT
-    if root.is_symlink():
-        raise AgentTestAccessError("Local operating-log directory cannot be a symlink.")
-    root.mkdir(mode=0o700, parents=True, exist_ok=True)
-    path = root / (safe_id + ".jsonl")
-    if path.is_symlink():
-        raise AgentTestAccessError("Local operating-log file cannot be a symlink.")
-    return path
-
-
-def _append_local_agent_event(agent_id: str, event_type: str, metadata=None,
-                              severity: str = "info", correlation_id=None) -> dict:
-    if not isinstance(event_type, str) or not re.fullmatch(r"[A-Za-z0-9_.:-]{1,120}", event_type):
-        raise AgentTestAccessError("A valid operating-log event type is required.")
-    if severity not in {"info", "warning", "error", "critical"}:
-        raise AgentTestAccessError("Unsupported operating-log severity.")
-    import greenco_operational_log
-    safe_metadata = greenco_operational_log.sanitize_metadata(metadata or {})
-    event = {
-        "event_id": str(uuid.uuid4()),
-        "system_id": _requester(agent_id),
-        "occurred_at": datetime.now(timezone.utc).isoformat(),
-        "event_type": event_type,
-        "severity": severity,
-        "actor_id": _requester(agent_id),
-        "correlation_id": str(correlation_id)[:120] if correlation_id else None,
-        "metadata": safe_metadata,
-        "sink": "local_file",
-        "durable": False,
-    }
-    path = _local_log_path(agent_id)
-    with _LOCAL_LOG_LOCK:
-        if path.exists() and path.stat().st_size > _LOCAL_LOG_MAX_BYTES:
-            try:
-                lines = path.read_text(encoding="utf-8").splitlines()[-_LOCAL_LOG_KEEP_LINES:]
-                temp_path = path.with_suffix(".jsonl.tmp")
-                temp_path.write_text("\n".join(lines) + ("\n" if lines else ""), encoding="utf-8")
-                os.replace(temp_path, path)
-            except OSError:
-                pass
-        with path.open("a", encoding="utf-8") as handle:
-            handle.write(json.dumps(event, ensure_ascii=False, sort_keys=True) + "\n")
-    return {
-        "recorded": True, "durable": False, "system_id": event["system_id"],
-        "event_id": event["event_id"], "sink": "local_file",
-        "reason": "clone_database_isolation_not_verified",
-    }
-
-
 def _record_agent_event(agent_id: str, event_type: str, metadata=None, *, severity="info", correlation_id=None):
-    if _database_log_isolation_verified():
-        try:
-            import greenco_operational_log
-            return greenco_operational_log.record_event(agent_id, event_type, severity=severity, correlation_id=correlation_id, metadata=metadata or {})
-        except Exception:
-            pass
     try:
-        return _append_local_agent_event(agent_id, event_type, metadata, severity=severity, correlation_id=correlation_id)
+        import greenco_operational_log
+        return greenco_operational_log.record_event(
+            agent_id, event_type, severity=severity,
+            correlation_id=correlation_id, metadata=metadata or {},
+        )
     except Exception:
         return {"recorded": False, "durable": False, "sink": "unavailable"}
-
-
-def _read_agent_events(agent_id: str, limit: int = 100) -> list[dict]:
-    limit = max(1, min(int(limit), 500))
-    if _database_log_isolation_verified():
-        try:
-            import greenco_operational_log
-            return greenco_operational_log.read_events(agent_id, limit=limit)
-        except Exception:
-            pass
-    path = _local_log_path(agent_id)
-    if not path.is_file():
-        return []
-    with _LOCAL_LOG_LOCK:
-        try:
-            lines = path.read_text(encoding="utf-8").splitlines()[-limit:]
-        except OSError:
-            return []
-    events = []
-    for line in lines:
-        try:
-            item = json.loads(line)
-        except json.JSONDecodeError:
-            continue
-        if item.get("system_id") == agent_id:
-            events.append(item)
-    return events
-
-
-class LocalAgentOperationalLog:
-    """Per-agent log facade: local-only until Clone database isolation is proven."""
-
-    def __init__(self, system_id: str):
-        self.system_id = _requester(system_id)
-
-    def record(self, event_type: str, *, severity="info", actor_id=None,
-               correlation_id=None, metadata=None):
-        return _record_agent_event(self.system_id, event_type, metadata=metadata, severity=severity, correlation_id=correlation_id)
-
-    def read(self, *, limit=100):
-        return _read_agent_events(self.system_id, limit=limit)
-
 
 def _requester(agent_id: str) -> str:
     if not isinstance(agent_id, str) or not _AGENT_ID.fullmatch(agent_id.strip()):
@@ -189,8 +80,7 @@ def service_capabilities() -> dict:
         "agent_identity_is_attribution_not_authorization": True,
         "network_accessed": False,
         "database_accessed": False,
-        "operational_log_sink": "clone_database" if _database_log_isolation_verified() else "local_ephemeral_file",
-        "database_log_writes_enabled": _database_log_isolation_verified(),
+        "operational_log": __import__("greenco_operational_log").operational_log_status(),
         "program_workbench": "read_and_propose_only",
     }
 
@@ -312,7 +202,7 @@ class AgentTestAccess:
     def __init__(self, agent_id: str):
         self.agent_id = _requester(agent_id)
         self.service_version = VERSION
-        self.operational_log = LocalAgentOperationalLog(self.agent_id)
+        self.operational_log = create_agent_log(self.agent_id)
 
     def record_operational_event(self, event_type: str, *, severity="info", metadata=None):
         """Append a sanitized event only to this agent's own stream."""
@@ -427,8 +317,9 @@ def create_agent_access(agent_id: str) -> AgentTestAccess:
 
 
 def create_agent_log(agent_id: str):
-    """Return an agent-scoped local-first operational log writer/reader."""
-    return LocalAgentOperationalLog(_requester(agent_id))
+    """Return an agent-scoped operational log writer/reader with local-first storage."""
+    import greenco_operational_log
+    return greenco_operational_log.create_system_log(_requester(agent_id))
 
 
 def bind_loaded_modules(modules, repository_root=None) -> list[str]:
