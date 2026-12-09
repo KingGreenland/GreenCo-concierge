@@ -45,6 +45,21 @@ class EvolverTrainingTests(unittest.TestCase):
         self.assertEqual(result["status"], "needs_training")
         self.assertIn("runtime", result["missing_evidence"])
 
+
+    def test_synthetic_assignment_runs_one_hundred_rubric_cases_without_code_execution(self):
+        report = evolver_training.assess_synthetic_assignment()
+        self.assertEqual(report["status"], "passed", report)
+        self.assertEqual(report["case_count"], 100)
+        self.assertEqual(report["passed_cases"], 100)
+        self.assertEqual(report["failed_cases"], 0)
+        self.assertEqual(report["qualification_kind"], "evolver_rubric_only")
+        self.assertEqual(report["missing_evidence_cases"], 97)
+        self.assertTrue(report["logic_failure_detected"])
+        self.assertTrue(report["handoff_failure_detected"])
+        self.assertFalse(report["source_execution"])
+        self.assertFalse(report["end_to_end_program_execution"])
+        self.assertEqual(len(report["case_result_sha256"]), 64)
+
     def test_synthetic_assignment_tests_both_pass_and_fail_paths(self):
         result = evolver_training.assess_synthetic_assignment()
         self.assertEqual(result["status"], "passed", result)
