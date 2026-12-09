@@ -1150,6 +1150,16 @@ class Handler(BaseHTTPRequestHandler):
                         "program_plan_handoff": True,
                         "program_workbench": __import__("greenco_program_workbench").capabilities(),
                         "sandbox_runtime": sandbox_runner.status(),
+                        "database_runtime": {
+                            "normal_access_enabled": database.database_writes_enabled(),
+                            "protected_diagnostics_enabled": database.protected_diagnostics_enabled(),
+                            "normal_access_block_reason": None if database.database_writes_enabled()
+                                else "clone_database_identity_and_scope_isolation_not_verified",
+                            "matrix_write_authorized": os.environ.get(
+                                "GREENCO_CLONE_MATRIX_ISOLATED", ""
+                            ).strip().lower() == "true",
+                        },
+                        "operational_log_runtime": operational_log.operational_log_status(),
                         "model_backed_autonomous_reasoning": False,
                         "unattended_external_actions": False,
                     },
