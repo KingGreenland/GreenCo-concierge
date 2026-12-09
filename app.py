@@ -259,7 +259,7 @@ CLONE_AGENT_MODULES = {
     "greenco-program-evolution-ai": "program_evolution_ai",
     "greenco-fix-coding-ai": "fix_coding_ai",
     "greenco-program-creation-ai": "program_creation_ai",
-    "greenco-filing-system-clone": "greenco_filing_system",
+    "greenco-filing-system-clone": "greenco_knowledge_matrix",
     "greenco-conversation-ai": "greenco_conversation_ai",
     "greenco-reasoning-core": "greenco_reasoning_core",
     "greenco-conversation-blend": "greenco_conversation_blend",
@@ -2496,8 +2496,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(503, {"error": "Knowledge matrix database is not configured"})
             else:
                 try:
-                    import greenco_filing_system
-                    self.json_response(200, greenco_filing_system.matrix_status())
+                    import greenco_knowledge_matrix
+                    self.json_response(200, greenco_knowledge_matrix.matrix_status())
                 except Exception:
                     self.json_response(503, {"error": "Knowledge matrix status is unavailable"})
         elif path in {"/api/admin/knowledge/research-tasks", "/api/admin/filing/tasks"}:
@@ -2507,12 +2507,12 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(503, {"error": "Knowledge matrix database is not configured"})
             else:
                 try:
-                    import greenco_filing_system
+                    import greenco_knowledge_matrix
                     params = parse_qs(parsed.query)
                     status = params.get("status", [None])[0]
                     limit_value = params.get("limit", ["50"])[0]
                     limit = int(limit_value)
-                    tasks = greenco_filing_system.list_research_tasks(status=status, limit=limit)
+                    tasks = greenco_knowledge_matrix.list_research_tasks(status=status, limit=limit)
                     self.json_response(200, {
                         "tasks": tasks,
                         "task_count": len(tasks),
@@ -2969,8 +2969,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(400, {"error": "Unsupported Filing System request fields"})
                 return
             try:
-                import greenco_filing_system
-                result = greenco_filing_system.submit_request(
+                import librarian_orchestrator
+                result = librarian_orchestrator.submit_request(
                     objective=payload.get("objective"),
                     subjects=payload.get("subjects"),
                     requested_by="administrator",
@@ -2983,7 +2983,7 @@ class Handler(BaseHTTPRequestHandler):
                     "request": result,
                     "message": "Filing System request queued. Local indexing runs only when the coordinator worker is enabled; external research remains gated for review."
                 })
-            except greenco_filing_system.LibrarianRequestError as exc:
+            except librarian_orchestrator.LibrarianRequestError as exc:
                 self.json_response(400, {"error": str(exc)})
             except Exception:
                 self.json_response(503, {"error": "Filing System request could not be queued"})
@@ -3002,8 +3002,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(429, {"error": "Knowledge indexing limit reached"})
                 return
             try:
-                import greenco_filing_system
-                result = greenco_filing_system.index_local_library()
+                import greenco_knowledge_matrix
+                result = greenco_knowledge_matrix.index_local_library()
                 self.json_response(200 if not result["errors"] else 207, {
                     "indexing": result,
                     "message": "Internal knowledge library indexing finished; review the counts and errors before queueing external research."
