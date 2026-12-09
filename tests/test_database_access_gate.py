@@ -106,6 +106,12 @@ class DatabaseAccessGateTests(unittest.TestCase):
                     self.fail("wrong database host must be rejected before connecting")
             connector.assert_not_called()
 
+    def test_database_host_allowlist_rejects_non_postgresql_url_schemes(self):
+        with patch.dict(os.environ, {
+            "GREENCO_CLONE_DATABASE_HOST": "clone-db.synthetic.invalid",
+        }, clear=True):
+            self.assertFalse(database.database_url_host_matches("https://clone-db.synthetic.invalid/db"))
+
     def test_database_writes_require_owner_configured_host(self):
         with patch.dict(os.environ, {
             "RENDER_SERVICE_ID": database.CLONE_SERVICE_ID,
