@@ -14,7 +14,11 @@ from urllib.parse import urlencode
 
 CLONE_ID = "greenco-concierge-evolution-test"
 CLONE_SERVICE_ID = os.environ.get("GREENCO_CLONE_SERVICE_ID", "srv-dc9j8jou01pc73a9sa10").strip()
-CLONE_BASE = os.environ.get("GREENCO_CLONE_BASE_URL", "https://greenco-concierge-evolution-test.onrender.com").strip().rstrip("/")
+CLONE_BASE = (
+    os.environ.get("GREENCO_CLONE_BASE_URL")
+    or os.environ.get("GREENCO_CLONE_PUBLIC_URL")
+    or "https://greenco-concierge-evolution-test.onrender.com"
+).strip().rstrip("/")
 PROTOCOL_VERSION = "2025-03-26"
 MAX_MESSAGE = 1200
 CLONE_LOG_IDS = (
