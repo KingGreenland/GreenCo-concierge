@@ -19,7 +19,7 @@ Method: GitHub compare API, exact base/head commit SHAs. `ahead_by` and `behind_
 | `development` | `98a9b069375ab301f932cd75a0dac4be906034c0` | diverged | 111 | 2238 | `n/a` | 111 |
 
 ## Scope and limits
-- Ancestry comparisons recorded so far: 100 of 159 non-active branches.
+- Ancestry comparisons recorded so far: 115 of 159 non-active branches.
 - Continue in batches and re-enumerate current branch heads before final reconciliation.
 - Branch names and head SHAs are point-in-time observations. Moving branches require fresh comparison.
 - No merge, branch rewrite, deletion, backup creation, restore, deployment, or runtime action was performed.
@@ -121,3 +121,19 @@ Method: GitHub compare API, exact base/head commit SHAs. `ahead_by` and `behind_
 | `feature/runtime-artifact-and-operations-readiness` | `1025969cc9594b25cf1521db2c818dedd104032d` | diverged | 60 | 2685 | `n/a` | 60 |
 | `feature/runtime-artifact-release-validation` | `b66edbf0fa71de42acda182a4c83e78a14cc5caa` | behind | 0 | 2638 | `n/a` | 0 |
 | `feature/secure-concierge-communications` | `4783fd7d67d20492e5955e78f2c909f2578e1824` | diverged | 7 | 2926 | `n/a` | 7 |
+
+| `feature/secure-concierge-hardening` | `b55d4e85f662cc1cc19300342eb3ad2bfa20eac2` | diverged | 4 | 2925 | `n/a` | 4 |
+| `feature/signal-finder-device-bridge` | `30a39ebd1e97237731d08b1dbff7ed458e2643ac` | behind | 0 | 3182 | `n/a` | 0 |
+| `feature/site-concierge-sync-2026-12-06` | `ef13cac503175f62f5a849d6fa7966c4872da69b` | diverged | 27 | 1333 | `n/a` | 27 |
+| `feature/system-wide-operational-logs-2026-12-07` | `54e36c3bcdb077827433c5af2e74dcae6b61592a` | diverged | 194 | 1082 | `n/a` | 194 |
+| `feature/universal-email-service` | `d7c790487149c07dd5ed4a6790a481cc41d6c7ca` | behind | 0 | 3030 | `n/a` | 0 |
+| `feature/universal-specialist-logic-integration` | `5bb22add88c924c9efd15dc4c7458ed4b1cb9bc6` | diverged | 143 | 1333 | `n/a` | 143 |
+| `feature/user-identity-passkey-foundation` | `0d5a61af9033e5235d2fd351406e7a4c23a272a8` | behind | 0 | 2620 | `n/a` | 0 |
+| `feature/versioned-project-artifacts` | `78852f3325495266ac35726e262b584160fd8e7c` | diverged | 217 | 2781 | `n/a` | 217 |
+| `feature/video-evolution-isolated-development` | `3962db12d4855e1f3923a51cb1540f6b8b592174` | diverged | 23 | 2192 | `n/a` | 23 |
+| `feature/video-production-package-v2` | `621160d3894ddd23464b124ce0c24b2abde6c2df` | diverged | 2 | 2192 | `n/a` | 2 |
+| `feature/virtual-acceptance-test-1` | `3acde214cd518d2d63ddd2d72481cb110b36c146` | behind | 0 | 2308 | `n/a` | 0 |
+| `feature/virtual-acceptance-test-1-final-check` | `b94912eecb2a122086ee3e3addcf2b872bcb710a` | diverged | 8 | 2467 | `n/a` | 8 |
+| `feature/virtual-acceptance-test-1-verify` | `6982e47acb7234a88eaee5878bbd1fc10bbda625` | diverged | 7 | 2467 | `n/a` | 7 |
+| `fix/audit-regression-status-report` | `abc17a543fce7d1f16907e746b5b2aef49d6a8f7` | diverged | 1 | 2774 | `n/a` | 1 |
+| `fix/ci-branch-coverage-2026-12-08` | `7770cd1933f73a03c889240df547738eff0a4971` | diverged | 143 | 3175 | `n/a` | 143 |
