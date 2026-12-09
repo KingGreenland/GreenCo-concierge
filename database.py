@@ -13,6 +13,25 @@ import component_autoconnect
 
 INQUIRY_RETENTION_DAYS = 365
 
+CLONE_SERVICE_ID = "srv-dc9j8jou01pc73a9sa10"
+
+
+def database_writes_enabled() -> bool:
+    """Permit normal database access only after explicit Clone isolation approval."""
+    return (
+        os.environ.get("RENDER_SERVICE_ID", "").strip() == CLONE_SERVICE_ID
+        and os.environ.get("GREENCO_CLONE_DB_ISOLATED", "").strip().lower() == "true"
+    )
+
+
+def protected_diagnostics_enabled() -> bool:
+    """Permit narrowly scoped read-only diagnostics only on Clone with owner approval."""
+    return (
+        os.environ.get("RENDER_SERVICE_ID", "").strip() == CLONE_SERVICE_ID
+        and os.environ.get("GREENCO_CLONE_INTERNAL_TEST_OWNER_APPROVED", "").strip().lower() == "true"
+    )
+
+
 SCHEMA_STATEMENTS = (
     """
     CREATE TABLE IF NOT EXISTS inquiries (
@@ -424,6 +443,8 @@ def database_url():
 
 @contextmanager
 def connection():
+    if not database_writes_enabled():
+        raise RuntimeError("Clone database access is disabled until database identity and scope isolation are verified.")
     url = database_url()
     if not url:
         raise RuntimeError("DATABASE_URL is not configured")
@@ -433,7 +454,9 @@ def connection():
 
 @contextmanager
 def read_only_connection():
-    """Open a bounded PostgreSQL session that cannot write or mutate schema."""
+    """Open a bounded diagnostic-only read session after explicit owner approval."""
+    if not protected_diagnostics_enabled():
+        raise RuntimeError("Protected database diagnostics require Clone service identity and owner approval.")
     url = database_url()
     if not url:
         raise RuntimeError("DATABASE_URL is not configured")
@@ -667,6 +690,8 @@ def list_coordinator_scale_requests(limit=50):
 
 
 def initialize():
+    if not database_writes_enabled():
+        return False
     with connection() as conn:
         for statement in SCHEMA_STATEMENTS:
             conn.execute(statement)
@@ -676,6 +701,7 @@ def initialize():
             (INQUIRY_RETENTION_DAYS,),
         )
         conn.execute("DELETE FROM program_artifacts WHERE expires_at <= NOW()")
+    return True
 
 
 _INITIALIZE_LOCK = threading.Lock()
@@ -684,8 +710,10 @@ _INITIALIZE_ADVISORY_KEY = 741092812
 
 
 def initialize_once():
-    """Run base-schema DDL once per process and serialize first-time initialization across instances."""
+    """Run base-schema DDL only after explicit Clone DB isolation approval."""
     global _INITIALIZED_DATABASE_URL
+    if not database_writes_enabled():
+        return False
     current_url = database_url()
     if not current_url:
         raise RuntimeError("DATABASE_URL is not configured")
@@ -701,6 +729,7 @@ def initialize_once():
             finally:
                 lock_conn.execute("SELECT pg_advisory_unlock(%s)", (_INITIALIZE_ADVISORY_KEY,))
         _INITIALIZED_DATABASE_URL = current_url
+    return True
 
 
 def create_inquiry(name, email, interest, message):
