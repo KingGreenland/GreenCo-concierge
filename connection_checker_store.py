@@ -15,9 +15,9 @@ DDL = (
 """CREATE TABLE IF NOT EXISTS connection_checker_transfers (
  transfer_id UUID PRIMARY KEY, session_id UUID NOT NULL REFERENCES connection_checker_sessions(session_id) ON DELETE RESTRICT,
  url TEXT NOT NULL, requester VARCHAR(180) NOT NULL,
- status VARCHAR(20) NOT NULL CHECK(status IN ('requested','transferring','registered','failed')),
+ status VARCHAR(20) NOT NULL CHECK(status IN ('requested','transferring','quarantined','registered','failed')),
  content_sha256 CHAR(64), bytes_received BIGINT NOT NULL DEFAULT 0,
- registration_ref VARCHAR(180), error_code VARCHAR(80),
+ quarantine_ref VARCHAR(180), registration_ref VARCHAR(180), error_code VARCHAR(80),
  requested_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
  registered_at TIMESTAMPTZ)""",
 "CREATE INDEX IF NOT EXISTS connection_checker_transfers_session_idx ON connection_checker_transfers(session_id, status)",
@@ -53,8 +53,36 @@ def validate_url(url):
  return url.strip()
 
 def initialize():
+ raise CheckerError("Runtime schema creation is disabled; apply the reviewed migration only after Clone/Master database isolation is proven")
+
+def verify_schema():
+ """Read-only schema check; request handlers must never run DDL."""
+ required = (
+  "connection_checker_sessions",
+  "connection_checker_transfers",
+  "connection_checker_quarantine",
+  "connection_checker_events",
+ )
+ query = """SELECT
+  to_regclass('connection_checker_sessions') AS sessions,
+  to_regclass('connection_checker_transfers') AS transfers,
+  to_regclass('connection_checker_quarantine') AS quarantine,
+  to_regclass('connection_checker_events') AS events"""
  with database.connection() as conn:
-  for stmt in DDL: conn.execute(stmt)
+  row = conn.execute(query).fetchone()
+ if not row:
+  raise CheckerError("Connection Checker schema is unavailable")
+ missing = [name for name in required if row.get(name.split("connection_checker_")[-1])]
+ # Use explicit result aliases above; fail closed on absent tables.
+ missing = [name for name, alias in (
+  ("connection_checker_sessions", "sessions"),
+  ("connection_checker_transfers", "transfers"),
+  ("connection_checker_quarantine", "quarantine"),
+  ("connection_checker_events", "events"),
+ ) if not row.get(alias)]
+ if missing:
+  raise CheckerError("Connection Checker schema is incomplete: " + ",".join(missing))
+ return {"ready": True, "tables": list(required)}
 
 def _event(conn,sid,kind,actor,tid=None,details=None):
  conn.execute("INSERT INTO connection_checker_events(session_id,transfer_id,event_type,actor,details) VALUES(%s,%s,%s,%s,%s::jsonb)",
@@ -85,7 +113,7 @@ def request_download(sid,actor,url):
   _event(c,sid,"download_requested",actor,tid,{"url":url})
   return _snapshot(c,sid)
 
-def update_transfer(sid,tid,actor,action,content=None,registration_ref=None,error_code=None):
+def update_transfer(sid,tid,actor,action,content=None,quarantine_ref=None,registration_ref=None,error_code=None):
  with database.connection() as c:
   s=c.execute("SELECT * FROM connection_checker_sessions WHERE session_id=%s FOR UPDATE",(sid,)).fetchone()
   if not s or s["status"]!="active": raise CheckerError("Session is not active")
@@ -93,6 +121,11 @@ def update_transfer(sid,tid,actor,action,content=None,registration_ref=None,erro
   if not t: raise CheckerError("Transfer not found")
   if action=="start" and t["status"]=="requested":
    c.execute("UPDATE connection_checker_transfers SET status='transferring',updated_at=NOW() WHERE transfer_id=%s",(tid,))
+  elif action=="quarantine" and t["status"]=="transferring":
+   if not isinstance(content,bytes) or not quarantine_ref or len(quarantine_ref)>180: raise CheckerError("Quarantined bytes and durable quarantine reference required")
+   c.execute("""UPDATE connection_checker_transfers SET status='quarantined',content_sha256=%s,bytes_received=%s,
+    quarantine_ref=%s,updated_at=NOW() WHERE transfer_id=%s""",
+    (hashlib.sha256(content).hexdigest(),len(content),quarantine_ref,tid))
   elif action=="complete" and t["status"]=="transferring":
    if not isinstance(content,bytes) or not registration_ref or len(registration_ref)>180: raise CheckerError("Bytes and durable Librarian registration reference required")
    c.execute("""UPDATE connection_checker_transfers SET status='registered',content_sha256=%s,bytes_received=%s,
@@ -102,7 +135,7 @@ def update_transfer(sid,tid,actor,action,content=None,registration_ref=None,erro
    if not isinstance(error_code,str) or not re.fullmatch(r"[a-z0-9_]{1,80}",error_code): raise CheckerError("Invalid bounded failure code")
    c.execute("UPDATE connection_checker_transfers SET status='failed',error_code=%s,updated_at=NOW() WHERE transfer_id=%s",(error_code,tid))
   else: raise CheckerError("Invalid transfer state transition")
-  _event(c,sid,{"start":"download_started","complete":"download_registered","fail":"download_failed"}[action],actor,tid)
+  _event(c,sid,{"start":"download_started","quarantine":"download_quarantined","complete":"download_registered","fail":"download_failed"}[action],actor,tid)
   _auto_close(c,sid)
   return _snapshot(c,sid)
 
@@ -125,6 +158,9 @@ def close(sid,actor):
  with database.connection() as c:
   s=c.execute("SELECT * FROM connection_checker_sessions WHERE session_id=%s FOR UPDATE",(sid,)).fetchone()
   if not s or s["status"]!="active": raise CheckerError("Session is not active")
+  pending=c.execute("SELECT COUNT(*) AS n FROM connection_checker_transfers WHERE session_id=%s AND status IN ('requested','transferring')",(sid,)).fetchone()["n"]
+  if pending:
+   raise CheckerError("Cannot close while transfers are pending; seal the batch and wait for terminal transfer states")
   c.execute("UPDATE connection_checker_sessions SET status='closed',closed_at=NOW(),close_reason='administrator_manual_close' WHERE session_id=%s",(sid,))
   _event(c,sid,"session_manually_closed",actor)
   return _snapshot(c,sid)
