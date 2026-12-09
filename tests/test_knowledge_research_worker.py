@@ -47,6 +47,7 @@ class ResearchWorkerTests(unittest.TestCase):
                 "GREENCO_CLONE_MATRIX_ISOLATED": "true",
                 "GREENCO_CLONE_MATRIX_ENABLED": "true",
             }),
+            patch.object(worker.database, "database_writes_enabled", return_value=True),
             patch.object(worker.matrix, "ensure_schema"),
             patch.object(worker.database, "connection", side_effect=connection),
             patch.object(worker.matrix, "search", return_value=evidence),
@@ -94,7 +95,7 @@ class ResearchWorkerTests(unittest.TestCase):
             "RENDER_SERVICE_ID": worker.CLONE_SERVICE_ID,
             "GREENCO_CLONE_MATRIX_ISOLATED": "true",
             "GREENCO_CLONE_MATRIX_ENABLED": "true",
-        }), patch.object(worker.matrix, "ensure_schema"), patch.object(
+        }), patch.object(worker.database, "database_writes_enabled", return_value=True), patch.object(worker.matrix, "ensure_schema"), patch.object(
             worker.database, "connection", side_effect=connection
         ):
             result = worker.process_one_task()
